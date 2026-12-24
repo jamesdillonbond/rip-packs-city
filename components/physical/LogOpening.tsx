@@ -6,6 +6,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
+import { TCGPLAYER_CREDIT } from "@/lib/physical/price-credit"
 import type { ChecklistCard } from "@/lib/physical/set-progress"
 import { textIncludes } from "@/lib/filter-match"
 import { asOpening, MAX_PACKS, money, resultText, type Opening } from "@/lib/physical/openings"
@@ -190,7 +191,7 @@ export default function LogOpening({ groupId }: { groupId: string }) {
         ))}
       </ul>
       {shown.length > limit ? <button type="button" onClick={() => setLimit((n) => n + 60)} style={{ ...btn(), marginTop: 10 }}>Show more</button> : null}
-      <p style={{ ...muted, fontSize: 11, marginTop: 18 }}>Your own record, not verified, and never used for pull rates. Prices are TCGplayer&apos;s market price for the card in general, saved as they are today, before fees and shipping.</p>
+      <p style={{ ...muted, fontSize: 11, marginTop: 18 }}>Your own record, not verified, and never used for pull rates. Prices are TCGplayer&apos;s market price for the card in general, saved as they are today, before fees and shipping. {TCGPLAYER_CREDIT}</p>
     </div>
   )
 }

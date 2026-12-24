@@ -57,7 +57,6 @@
     "@supabase/ssr": "^0.10.2",
     "@supabase/supabase-js": "^2.99.3",
     "@tanstack/react-query": "^5.95.0",
-    "@tesseract.js-data/eng": "^1.0.0",
     "@vercel/analytics": "^2.0.1",
     "@vercel/speed-insights": "^2.0.0",
     "deepmerge": "file:vendor/deepmerge",
@@ -65,6 +64,7 @@
     "lucide-react": "^1.11.0",
     "next": "^16.4.5",
     "oauth-1.0a": "^2.2.6",
+    "onnxruntime-web": "1.22.0",
     "pdf-lib": "^1.17.1",
     "pngjs": "^7.0.0",
     "qrcode": "^1.5.4",
@@ -75,7 +75,6 @@
     "sha3": "^2.1.4",
     "sharp": "0.35.5",
     "stripe": "^22.0.0",
-    "tesseract.js": "^7.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

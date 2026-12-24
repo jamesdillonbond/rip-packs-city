@@ -1537,6 +1537,14 @@ export const CARD_SCAN_PAGE = "/cards/scan"
 export function cardScanPage(pathname: string | undefined): boolean {
   return pathname === CARD_SCAN_PAGE
 }
+// ⚠ A WORKER OBEYS THE POLICY ON ITS OWN SCRIPT, NOT THE PAGE'S. The reader runs in a worker loaded from /ocr/, so until
+// 2026-12-24 those files carried the site-wide script-src, the browser refused to compile the engine in Chrome and Safari
+// alike, and no photo was ever read on the live site while /cards/scan itself had the right policy. This one is what the
+// worker needs and nothing else: our own scripts, compiling WebAssembly, and fetching from our own origin.
+export const CARD_READER_CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; frame-ancestors 'none'"
+export function cardReaderFile(pathname: string | undefined): boolean {
+  return !!pathname && /^\/ocr\/[\w.-]+$/.test(pathname)
+}
 
 function applySecurityHeaders(response: NextResponse, pathname?: string) {
   const wallet = walletDiscoveryAllowed(pathname)
@@ -1608,6 +1616,7 @@ function applySecurityHeaders(response: NextResponse, pathname?: string) {
     "Content-Security-Policy",
     pathname && isMediaProxyPath(pathname)
       ? MEDIA_PROXY_CSP
+      : cardReaderFile(pathname) ? CARD_READER_CSP
       : policy(scan ? "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'" : "script-src 'self' 'unsafe-inline'"),
   )
   return response

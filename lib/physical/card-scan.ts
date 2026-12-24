@@ -8,7 +8,8 @@
  *   One Piece "OP01-002"        (the number carries its set)
  *   Lorcana   "158/204 • EN • 1" (the trailing 1 is the set number = TCGCSV abbreviation)
  *   Riftbound "OGN • 001/298"
- * The text comes from on-device OCR (the photo never leaves the phone) or from typing; this module only parses it.
+ * The text comes from the on-device reader (text-reader.ts; the photo never leaves the phone) or from typing; this module
+ * only parses it.
  * Pure — no network.
  */
 
@@ -47,34 +48,64 @@ export function parseCardText(raw: string, gameHint?: ScanGame | null): ScanCand
     if (!out.some((o) => o.game === cc.game && o.setCode === cc.setCode && numberKey(o.number) === numberKey(cc.number))) out.push(cc)
   }
 
-  // One Piece: OP01-002, ST10-001, EB02-061, PRB01-001, P-001
-  for (const m of text.matchAll(/\b((?:OP|ST|EB|PRB)[0-9OoIl]{2}|P)\s*-\s*([0-9OoIl|]{3})\b/gi)) {
-    const prefix = m[1].toUpperCase().replace(/^(OP|ST|EB|PRB)(.+)$/, (_x, a: string, b: string) => a + digits(b))
+  // One Piece: OP01-002, ST10-001, EB02-061, PRB01-001, P-001. The rarity mark is printed right after the number, so a
+  // read runs on ("OP02-105GO", "OP08-047R2"), and a word can run into it ("PiratesOP05-059"). The shape is enough.
+  for (const m of text.matchAll(/((?:[O0]P|ST|EB|PRB)\s?[0-9OoIl]{2}|(?<![A-Za-z0-9])P)\s*-\s*([0-9OoIl|]{3})/gi)) {
+    const prefix = m[1].toUpperCase().replace(/\s/g, "").replace(/^0P/, "OP").replace(/^(OP|ST|EB|PRB)(.+)$/, (_x, a: string, b: string) => a + digits(b))
     push({ game: "one_piece", setCode: null, number: `${prefix}-${digits(m[2])}`, how: "one_piece" })
+  }
+  // Lorcana promos: 25/P3 • EN • 10, 3/C2 • EN • 2. The catalogue files these under the promo set by the first number alone.
+  for (const m of text.matchAll(new RegExp(`(?<![A-Za-z0-9/])(${D}{1,3})\\s*/\\s*[A-Z]{1,2}[0-9]{1,2}\\s*[•.\\-]?\\s*EN`, "g"))) {
+    push({ game: "lorcana", setCode: "DLPC", number: String(Number(digits(m[1]))), how: "lorcana" })
   }
   // Lorcana: 158/204 • EN • 1
   for (const m of text.matchAll(new RegExp(`\\b(${D}{1,3})\\s*/\\s*(${D}{2,3})\\s*[•.\\-]?\\s*EN\\s*[•.\\-]?\\s*(${D}{1,2})\\b`, "g"))) {
     push({ game: "lorcana", setCode: String(Number(digits(m[3]))), number: `${digits(m[1])}/${digits(m[2])}`, how: "lorcana" })
   }
-  // Pokémon (modern): SSP EN 122/191
-  for (const m of text.matchAll(new RegExp(`\\b([A-Z]{2,4})\\s*EN\\s*(${D}{1,3})\\s*/\\s*(${D}{2,3})\\b`, "g"))) {
+  // Pokémon (modern): SSP EN 122/191. The code and its small "EN" are one box, so they read as one word ("TEFEN159/162").
+  for (const m of text.matchAll(new RegExp(`(?<![A-Za-z])([A-Z]{3})\\s*[Ee][NnMmH]\\s*(${D}{1,3})\\s*/\\s*(${D}{2,3})`, "g"))) {
     push({ game: "pokemon", setCode: m[1], number: `${digits(m[2])}/${digits(m[3])}`, how: "set_en" })
   }
+  // Pokémon promos with no set total: SVP EN 045, MEP EN 012; and SM211, SWSH050, XY111, BW28, DP16, HGSS18.
+  for (const m of text.matchAll(/(?<![A-Za-z])(SVP|MEP)\s*[Ee][NnMmH]\s*([0-9]{3})(?![0-9]?\s*\/)/g)) {
+    push({ game: "pokemon", setCode: m[1], number: m[2], how: "set_en" })
+  }
+  for (const m of text.matchAll(/(?<![A-Za-z])(SWSH|HGSS|SM|XY|BW|DP)\s?([0-9]{2,3})(?![0-9]|\s*\/)/gi)) {
+    push({ game: "pokemon", setCode: null, number: `${m[1].toUpperCase()}${m[2]}`, how: "special" })
+  }
   // Pokémon special numbering: TG01/TG30, GG01/GG70, SV001/SV122, RC1/RC32
-  for (const m of text.matchAll(/\b(TG|GG|SV|RC)\s*([0-9OoIl]{1,3})\s*\/\s*(TG|GG|SV|RC)\s*([0-9OoIl]{1,3})\b/gi)) {
+  for (const m of text.matchAll(/(TG|GG|SV|RC)\s*([0-9OoIl]{1,3})\s*\/\s*(TG|GG|SV|RC)\s*([0-9OoIl]{1,3})/gi)) {
     push({ game: "pokemon", setCode: null, number: `${m[1].toUpperCase()}${digits(m[2])}/${m[3].toUpperCase()}${digits(m[4])}`, how: "special" })
   }
-  // A set code next to a number with no language mark: Riftbound "OGN • 001/298", or a Pokémon line OCR'd without EN.
-  for (const m of text.matchAll(new RegExp(`\\b([A-Z]{3})\\s*[•.\\-]?\\s*(${D}{1,3})\\s*/\\s*(${D}{2,3})\\b`, "g"))) {
-    if (m[1] === "EN") continue
-    push({ game: null, setCode: m[1], number: `${digits(m[2])}/${digits(m[3])}`, how: "set_code" })
+  // A set code next to a number with no language mark: Riftbound "OGN • 001/298", "SFD • 232*/221", "RAD • 112a/167", or
+  // a Pokémon line read without its EN.
+  for (const m of text.matchAll(new RegExp(`(?<![A-Za-z])([A-Z]{3})\\s*[•.\\-]?\\s*(${D}{1,3})([ab*]?)\\s*/\\s*(${D}{2,3})`, "g"))) {
+    push({ game: m[3] ? "riftbound" : null, setCode: m[1], number: `${digits(m[2])}${m[3]}/${digits(m[4])}`, how: "set_code" })
   }
-  // Number only (older Pokémon, or a set code the OCR missed): 122/191
-  for (const m of text.matchAll(new RegExp(`(?<![A-Za-z0-9])(${D}{1,3})\\s*/\\s*(${D}{2,3})(?![0-9])`, "g"))) {
-    const a = digits(m[1])
-    const b = digits(m[2])
-    if (!/^\d+$/.test(a) || !/^\d+$/.test(b) || Number(b) === 0) continue
-    push({ game: null, setCode: null, number: `${a}/${b}`, how: "number_only" })
+  // Riftbound runes have no total: RAD • R02 • EN
+  for (const m of text.matchAll(/(?<![A-Za-z])([A-Z]{3})\s*[•.\-]\s*(R[0-9]{2}[ab]?)(?![A-Za-z0-9])/g)) {
+    push({ game: "riftbound", setCode: m[1], number: m[2], how: "set_code" })
+  }
+  // The slash read as 1, 7 or 0, where the words around it say what the line is: "681204-EN-6", "PREEN 1170131".
+  if (!out.some((c) => c.setCode)) {
+    for (const m of text.matchAll(/(?<![0-9/])([0-9]{1,3})[17]([0-9]{3})\s*[•.\-]\s*EN\s*[•.\-]\s*([0-9]{1,2})(?![0-9])/g)) {
+      push({ game: "lorcana", setCode: String(Number(m[3])), number: `${m[1]}/${m[2]}`, how: "lorcana" })
+    }
+    for (const m of text.matchAll(/(?<![A-Za-z])([A-Z]{3})\s*[Ee][NnMmH]\s*([0-9]{3})[170]([0-9]{3})(?![0-9])/g)) {
+      push({ game: "pokemon", setCode: m[1], number: `${m[2]}/${m[3]}`, how: "set_en" })
+    }
+  }
+  // Number only (older Pokémon, or a set code the read missed): 122/191. Plain digits first, wherever they sit ("J033/034");
+  // then letters that look like digits, in a word of their own.
+  const numberOnly = [/(?<![0-9/])([0-9]{1,3})\s*\/\s*([0-9]{2,})/g, new RegExp(`(?<![A-Za-z0-9])(${D}{1,3})\\s*/\\s*(${D}{2,3})(?![0-9])`, "g")]
+  for (const re of numberOnly) {
+    for (const m of text.matchAll(re)) {
+      const a = digits(m[1])
+      // No set has a thousand cards: a fourth digit is the rarity dot or star read as one ("62/1240" for 62/124 ●).
+      const b = digits(m[2]).slice(0, 3)
+      if (!/^\d+$/.test(a) || !/^\d+$/.test(b) || Number(a) === 0 || Number(b) === 0) continue
+      push({ game: null, setCode: null, number: `${a}/${b}`, how: "number_only" })
+    }
   }
   // Last resort: a slash OCR'd as 7 or 1 ("0397182" for "039/182"), only when nothing above found a number.
   if (out.length === 0) {
@@ -83,6 +114,22 @@ export function parseCardText(raw: string, gameHint?: ScanGame | null): ScanCand
     }
   }
   return out.slice(0, 6)
+}
+
+/**
+ * The identity line alone, out of everything read off a card. The reader returns rules text, artist and copyright too; only
+ * this is shown to the collector and sent for the lookup. Reading it back gives the same first candidate. "" = no card number.
+ */
+export function cardLine(raw: string, gameHint?: ScanGame | null): string {
+  const found = parseCardText(raw, gameHint)
+  const say = (c: ScanCandidate) =>
+    c.how === "set_en" ? `${c.setCode} EN ${c.number}`
+      : c.how === "lorcana" ? (c.setCode === "DLPC" ? `${c.number}/P1 • EN` : `${c.number} • EN • ${c.setCode}`)
+        : c.how === "set_code" ? `${c.setCode} • ${c.number}`
+          : c.number
+  // A line that names its set is the card. Bare numbers can be anything with a slash in it, so up to three are kept.
+  if (found.length === 0) return ""
+  return found[0].setCode || found[0].how === "one_piece" ? say(found[0]) : [...new Set(found.map(say))].slice(0, 3).join(" ")
 }
 
 /**
@@ -97,7 +144,8 @@ export function confusableNumbers(number: string, max = 40): string[] {
   const m = number.match(/^(\d{1,3})\/(\d{2,3})$/)
   if (!m) return []
   const [, a, b] = m
-  const out = new Set<string>()
+  // A three-digit total can be a two-digit one with the rarity mark stuck to it ("14/830" for 14/83 ●), so that is first.
+  const out = new Set<string>(b.length === 3 ? [`${a}/${b.slice(0, 2)}`] : [])
   const one = (s: string) => {
     const r: string[] = []
     for (let i = 0; i < s.length; i++) for (const c of CONFUSABLE[s[i]] ?? "") r.push(s.slice(0, i) + c + s.slice(i + 1))

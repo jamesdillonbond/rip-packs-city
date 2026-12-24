@@ -1,24 +1,27 @@
 "use client"
 
 // Card scanner (2026-12-22). Three ways in, one way out:
-//   live camera → capture the guide strip → on-device OCR
-//   "Use a photo" (file input, the phone's own camera app) → on-device OCR
+//   live camera → capture the guide strip → read on the device
+//   "Use a photo" (file input, the phone's own camera app) → read on the device
 //   typing the line
 // → /api/physical/scan-match → candidate cards to tap. "Add to my profile" saves the picked card as a
-// self-reported raw claim (/api/physical/claims). The OCR engine (tesseract.js) loads from our own /ocr/ on first use (~7 MB,
-// cached after) and only the recognised TEXT is sent anywhere.
+// self-reported raw claim (/api/physical/claims). The reader (lib/physical/text-reader.ts) loads from our own /ocr/ on first use
+// (~7 MB, cached after) and only the card line it found is sent anywhere.
 //
 // States are explicit: idle · loading engine · reading · looking up · results · nothing found · error.
 // A failed lookup says it failed (and why, in the route's own copy); it never shows as "no match".
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
-import { parseCardText, SCAN_GAMES, type ScanGame } from "@/lib/physical/card-scan"
+import { cardLine, parseCardText, SCAN_GAMES, type ScanGame } from "@/lib/physical/card-scan"
 import { certCandidates } from "@/lib/physical/psa"
 import CertDispute from "@/components/physical/CertDispute"
 import { cardDay } from "@/lib/physical/profile-section"
+import { TCGPLAYER_CREDIT } from "@/lib/physical/price-credit"
 import { refusal } from "@/lib/physical/refusal"
 import { reloadIfAnotherPagesHeaders } from "@/lib/physical/scan-document"
+import { underGuide } from "@/lib/physical/text-lines"
+import type { TextReader } from "@/lib/physical/text-reader"
 
 type Card = {
   single_id: string
@@ -56,7 +59,6 @@ type Lookup =
   | { state: "error"; message: string }
 
 const GAME_LABEL: Record<ScanGame, string> = { pokemon: "Pokémon", one_piece: "One Piece", lorcana: "Lorcana", riftbound: "Riftbound" }
-const WHITELIST = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/-•. "
 /** The guide box: the bottom strip of a card held to fill the frame. */
 const GUIDE = { x: 0.06, y: 0.62, w: 0.88, h: 0.22 }
 /** Slab mode: the label at the top of a PSA slab held to fill the frame. */
@@ -86,20 +88,28 @@ function usd(v: number | null): string {
   return v == null ? "—" : `$${v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type OcrWorker = { recognize: (img: any) => Promise<{ data: { text: string } }>; terminate: () => Promise<unknown>; setParameters: (p: Record<string, string>) => Promise<unknown> }
+type Crop = { x: number; y: number; w: number; h: number }
+/** The widest picture worth reading; a phone photo is three times that and the reader works from this size anyway. */
+const WIDEST = 1600
 
-/** Grey-scale and enlarge a crop so small print reads better. */
-function prepare(source: CanvasImageSource, sw: number, sh: number, crop: { x: number; y: number; w: number; h: number }): HTMLCanvasElement {
+/** Cut the part to read out of the camera frame or photo. */
+function cut(source: CanvasImageSource, sw: number, sh: number, crop: Crop): HTMLCanvasElement {
+  const x = Math.max(0, crop.x * sw), y = Math.max(0, crop.y * sh)
+  const w = Math.min(sw - x, crop.w * sw), h = Math.min(sh - y, crop.h * sh)
+  const k = Math.min(1, WIDEST / Math.max(1, w))
   const c = document.createElement("canvas")
-  const scale = Math.max(1, Math.min(3, 1600 / Math.max(1, crop.w * sw)))
-  c.width = Math.round(crop.w * sw * scale)
-  c.height = Math.round(crop.h * sh * scale)
-  const ctx = c.getContext("2d")!
-  ctx.filter = "grayscale(1) contrast(1.4)"
-  ctx.drawImage(source, crop.x * sw, crop.y * sh, crop.w * sw, crop.h * sh, 0, 0, c.width, c.height)
+  c.width = Math.max(1, Math.round(w * k))
+  c.height = Math.max(1, Math.round(h * k))
+  c.getContext("2d")!.drawImage(source, x, y, w, h, 0, 0, c.width, c.height)
   return c
 }
+/** A browser that refuses the engine can leave it waiting for good instead of failing, so the wait has an end. */
+function withinTwoMinutes<T>(work: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>
+  return Promise.race([work, new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error("reader did not start")), 120_000) })]).finally(() => clearTimeout(timer))
+}
+/** A hand is never exact: read a little past the drawn guide, above, below and to the sides. */
+const around = (g: Crop): Crop => ({ x: 0, y: Math.max(0, g.y - 0.06), w: 1, h: Math.min(1, g.h + 0.12) })
 
 export default function CardScanner() {
   const [game, setGame] = useState<ScanGame | null>(null)
@@ -115,7 +125,7 @@ export default function CardScanner() {
   const [slab, setSlab] = useState<Slab>({ state: "idle" })
   const videoRef = useRef<HTMLVideoElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
-  const workerRef = useRef<OcrWorker | null>(null)
+  const readerRef = useRef<TextReader | null>(null)
 
   const stopCamera = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => t.stop())
@@ -129,7 +139,7 @@ export default function CardScanner() {
   useEffect(() => { mountedRef.current = true; return () => {
     mountedRef.current = false
     streamRef.current?.getTracks().forEach((t) => t.stop())
-    void workerRef.current?.terminate()
+    readerRef.current?.close()
   } }, [])
 
   const pick = useCallback((id: string) => {
@@ -182,22 +192,27 @@ export default function CardScanner() {
     }
   }, [via, printing])
 
-  const ocr = useCallback(async (canvas: HTMLCanvasElement) => {
+  /** Reads each picture in turn until one holds a card line; the later ones are wider looks at the same photo. */
+  const readText = useCallback(async (pictures: Array<() => HTMLCanvasElement>) => {
     try {
-      if (!workerRef.current) {
+      if (!readerRef.current) {
         setLookup({ state: "busy", what: "Loading the card reader (about 7 MB the first time)…" })
-        const { createWorker } = await import("tesseract.js")
-        const w = (await createWorker("eng", 1, { workerPath: "/ocr/worker.min.js", corePath: "/ocr/", langPath: "/ocr", gzip: true, workerBlobURL: false })) as unknown as OcrWorker
-        await w.setParameters({ tessedit_char_whitelist: WHITELIST })
+        const { createTextReader } = await import("@/lib/physical/text-reader")
+        const r = await withinTwoMinutes(createTextReader())
         if (!mountedRef.current) {
-          void w.terminate()
+          r.close()
           return
         }
-        workerRef.current = w
+        readerRef.current = r
       }
       setLookup({ state: "busy", what: mode === "slab" ? "Reading the label…" : "Reading the card…" })
-      const { data } = await workerRef.current.recognize(canvas)
-      const text = data.text.replace(/\s+/g, " ").trim()
+      let text = "", line = ""
+      for (const picture of pictures) {
+        text = await readerRef.current.read(picture())
+        if (!mountedRef.current) return
+        line = cardLine(text, game)
+        if (mode === "slab" || line) break
+      }
       if (mode === "slab") {
         // A slab: pull the cert number off the label; PSA itself says what the card and grade are.
         const found = certCandidates(text)
@@ -210,16 +225,16 @@ export default function CardScanner() {
         setSlab({ state: "read", candidates: found })
         return
       }
-      setTyped(text)
-      if (!text) {
-        setLookup({ state: "error", message: "Couldn't read any text. Hold the card flat, fill the box with the bottom line, and try again — or type it below." })
+      if (!line) {
+        setLookup({ state: "error", message: "Couldn't find a card number. Hold the card flat with its bottom line in the box and try again, or type the card's name below." })
         return
       }
-      await find(text, "scan")
+      setTyped(line)
+      await find(line, "scan")
     } catch {
       setLookup({ state: "error", message: "The card reader couldn't start on this device. You can type the line below instead." })
     }
-  }, [find, mode])
+  }, [find, mode, game])
 
   const addSlab = useCallback(async (certNumber: string) => {
     setSlab({ state: "busy" })
@@ -266,8 +281,11 @@ export default function CardScanner() {
   const capture = useCallback(async () => {
     const v = videoRef.current
     if (!v || !v.videoWidth) return
-    await ocr(prepare(v, v.videoWidth, v.videoHeight, mode === "slab" ? GUIDE_SLAB : GUIDE))
-  }, [ocr, mode])
+    // The preview hides the edges of the frame, so the guide is mapped from what is on screen to the frame itself.
+    const box = { w: v.clientWidth, h: v.clientHeight }
+    const part = underGuide({ w: v.videoWidth, h: v.videoHeight }, box, around(mode === "slab" ? GUIDE_SLAB : GUIDE))
+    await readText([() => cut(v, v.videoWidth, v.videoHeight, part)])
+  }, [readText, mode])
 
   const fromPhoto = useCallback(async (file: File | undefined) => {
     if (!file) return
@@ -276,17 +294,19 @@ export default function CardScanner() {
       const img = new Image()
       img.src = url
       await img.decode()
-      // A whole-card photo: read the bottom third, where every covered game prints its line.
-      // A slab photo: read all of it (a label close-up fills the frame); a card photo: the bottom third.
-      await ocr(prepare(img, img.naturalWidth, img.naturalHeight, mode === "slab" ? { x: 0, y: 0, w: 1, h: 1 } : { x: 0, y: 0.66, w: 1, h: 0.34 }))
+      // Every covered game prints its line at the foot of the card, so the lower half first. A close-up of the line, or a
+      // card high in the picture, is found by the second look at all of it. A slab photo is read whole.
+      const whole = () => cut(img, img.naturalWidth, img.naturalHeight, { x: 0, y: 0, w: 1, h: 1 })
+      await readText(mode === "slab" ? [whole] : [() => cut(img, img.naturalWidth, img.naturalHeight, { x: 0, y: 0.5, w: 1, h: 0.5 }), whole])
     } catch {
       setLookup({ state: "error", message: "Couldn't open that photo. Try another, or type the line below." })
     } finally {
       URL.revokeObjectURL(url)
     }
-  }, [ocr, mode])
+  }, [readText, mode])
 
   const busy = lookup.state === "busy"
+  const pickedUrl = (lookup.state === "done" ? lookup.cards.find((c) => c.single_id === picked)?.tcgplayer_url : null) ?? null
   const pickedPrintings = (lookup.state === "done" ? lookup.cards.find((c) => c.single_id === picked)?.printings : null) ?? []
 
   return (
@@ -441,6 +461,7 @@ export default function CardScanner() {
                   Added{claim.quantity > 1 ? ` — you now have ${claim.quantity}` : ""}. <Link href="/cards" style={{ color: "var(--rpc-red-text)" }}>My physical cards</Link>
                 </span>
               ) : null}
+              {pickedUrl ? <a href={pickedUrl} target="_blank" rel="noopener noreferrer nofollow" style={{ ...muted, color: "var(--rpc-red-text)", display: "inline-flex", alignItems: "center", minHeight: 44 }}>See it on TCGplayer ↗</a> : null}
               {claim.state === "error" ? <span data-testid="scan-claim-error" style={{ ...muted, color: "var(--rpc-text-secondary)" }}>{claim.message}</span> : null}
             </div>
           </>
@@ -449,7 +470,7 @@ export default function CardScanner() {
       </> : null}
       <p style={{ ...muted, fontSize: 11, marginTop: 18 }}>
         Prices are TCGplayer&apos;s market price for the card in general (via TCGCSV), not a value for your copy — condition
-        and grading change what a card is worth. Not advice to buy or sell.
+        and grading change what a card is worth. Not advice to buy or sell. {TCGPLAYER_CREDIT}
       </p>
     </div>
   )

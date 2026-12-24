@@ -6,6 +6,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
+import { TCGPLAYER_CREDIT } from "@/lib/physical/price-credit"
 import { hasBaseSet, setProgress, type ChecklistCard, type SetScope } from "@/lib/physical/set-progress"
 import { cardDay } from "@/lib/physical/profile-section"
 
@@ -153,7 +154,7 @@ export default function PhysicalSetChecklist({ groupId }: { groupId: string }) {
       ) : null}
       <p style={{ ...muted, fontSize: 11, marginTop: 18, lineHeight: 1.5 }}>
         Your own record, not verified. Prices are TCGplayer&apos;s market price for the card in general (via TCGCSV), read
-        nightly for recent sets and weekly for older ones. Not advice to buy or sell.
+        nightly for recent sets and weekly for older ones. Not advice to buy or sell. {TCGPLAYER_CREDIT}
       </p>
     </div>
   )

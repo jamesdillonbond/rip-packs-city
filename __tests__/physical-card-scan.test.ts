@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { confusableNumbers, numberKey, parseCardText } from "@/lib/physical/card-scan"
+import { cardLine, confusableNumbers, numberKey, parseCardText } from "@/lib/physical/card-scan"
 
 // 2026-12-22 card scanner: the printed identity line → match candidates. Examples are the real formats read from
 // TCGCSV that day (Surging Sparks SSP 122/191, Romance Dawn OP01-002, The First Chapter 158/204 set "1", Origins OGN 001/298).
@@ -69,5 +69,48 @@ describe("OCR misreads measured on real cards (2026-12-22)", () => {
   it("a slash read as 7 is a last-resort guess, only when nothing else was found", () => {
     expect(parseCardText("IEE 0397152 M")).toEqual([{ game: null, setCode: null, number: "039/152", how: "slash_guess" }])
     expect(parseCardText("1234567 and 4/102").every((c) => c.how !== "slash_guess")).toBe(true)
+  })
+})
+
+// Read off simulated phone photos of real cards on 2026-12-24: each text is what the reader returned, each card is what it was.
+describe("what the reader really returns", () => {
+  it.each([
+    ["Tashigi Navy OP02-105GO", { game: "one_piece", number: "OP02-105" }],
+    ["TrafalgarLaw ST03-008C1 EO", { game: "one_piece", number: "ST03-008" }],
+    ["AnimalKingdomPiratesOP05-059", { game: "one_piece", number: "OP05-059" }],
+    ["illus.ShinNagasowo 62/1240 02012Pokemon", { number: "62/124" }],
+    ["CLB J033/034 O2023Pokemon", { number: "033/034" }],
+    ["PK. TEFEM159/162 D2O24", { game: "pokemon", setCode: "TEF", number: "159/162" }],
+    ["PREEN 1170131 C2025Pokemon", { game: "pokemon", setCode: "PRE", number: "117/131" }],
+    ["HimenoRC19/RC25", { game: "pokemon", number: "RC19/RC25" }],
+    ["GWorks SM211 WhenyourPokimon-GXis", { game: "pokemon", number: "SM211" }],
+    ["SVP EN 172 aims", { game: "pokemon", setCode: "SVP", number: "172" }],
+    ["LisaParfenova Disney Lorcana 25/P3·EN·10", { game: "lorcana", setCode: "DLPC", number: "25" }],
+    ["LadyShalirin 3/CC2-EN-2", { game: "lorcana", setCode: "DLPC", number: "3" }],
+    ["Kristen Kalubs 681204-EN-6 Disney", { game: "lorcana", setCode: "6", number: "68/204" }],
+    ["alltheesame SFD·232*/221 AndieTong", { game: "riftbound", setCode: "SFD", number: "232*/221" }],
+    ["RAD·112a/167·EN TUTU", { game: "riftbound", setCode: "RAD", number: "112a/167" }],
+    ["RAD·R02·EN GregGhielmetti", { game: "riftbound", setCode: "RAD", number: "R02" }],
+  ])("%s", (text, card) => {
+    expect(parseCardText(text)[0]).toMatchObject(card)
+    // The line shown and sent is short, holds no other print, and reads back as the same card.
+    const line = cardLine(text)
+    expect(line.length).toBeLessThanOrEqual(24)
+    expect(parseCardText(line)[0]).toMatchObject(card)
+  })
+  it("rules text, artists and copyright are not card numbers", () => {
+    for (const t of ["weakness x2 resistance -30 retreat", "©2025 Pokémon / Nintendo / Creatures / GAME FREAK", "LV.28 #148 HP 120", "This card gains +2000 power", "MAP-1234 POP 5"]) {
+      expect(cardLine(t)).toBe("")
+    }
+  })
+  it("typed in small letters still works", () => {
+    expect(parseCardText("op01-002")[0].number).toBe("OP01-002")
+    expect(parseCardText("sm211")[0].number).toBe("SM211")
+  })
+  it("a two-digit total with the rarity mark stuck to it is the first retry", () => {
+    expect(confusableNumbers("14/830")[0]).toBe("14/83")
+  })
+  it("bare numbers keep up to three, because any of them may be the card", () => {
+    expect(cardLine("20/100 then 13/109")).toBe("20/100 13/109")
   })
 })

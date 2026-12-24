@@ -1,7 +1,8 @@
 import { describe, it, expect, vi } from "vitest"
 import { readFileSync } from "node:fs"
 import path from "node:path"
-import { CARD_SCAN_PAGE } from "@/proxy"
+import { NextRequest } from "next/server"
+import { CARD_SCAN_PAGE, cardReaderFile, proxy } from "@/proxy"
 import { loadedAsAnotherPage, reloadIfAnotherPagesHeaders } from "@/lib/physical/scan-document"
 
 // 2026-12-24: opening the scanner from the "Scan or search a card" button left the camera and the photo reader blocked,
@@ -46,5 +47,31 @@ describe("the scanner's own headers", () => {
   it("names the same page the proxy gives the camera to, and the scanner calls it", () => {
     expect(loadedAsAnotherPage(`${S}${CARD_SCAN_PAGE}`)).toBe(false)
     expect(readFileSync(path.join(process.cwd(), "components/physical/CardScanner.tsx"), "utf8")).toMatch(/^ {4}reloadIfAnotherPagesHeaders\(\)$/m)
+  })
+})
+
+// 2026-12-24, the same day: the page allowed WebAssembly but the reader's own files did not, and a worker obeys the policy
+// on its own script. No photo was ever read on the live site, in Chrome or Safari, and the page waited for good.
+describe("the reader's files", () => {
+  const policy = async (p: string) => (await proxy(new NextRequest(`${S}${p}`))).headers.get("content-security-policy") ?? ""
+  it("every file the build copies is served, signed out, with a policy that lets the worker compile the engine", async () => {
+    const script = readFileSync(path.join(process.cwd(), "scripts/physical/copy-ocr-assets.mjs"), "utf8")
+    const files = [...script.matchAll(/^ {2}\["[^"]+", "([^"]+)"\]/gm)].map((m) => m[1])
+    expect(files.length).toBeGreaterThanOrEqual(6)
+    for (const f of files) {
+      const res = await proxy(new NextRequest(`${S}/ocr/${f}`))
+      expect(res.status, f).toBe(200)
+      expect(res.headers.get("location")).toBeNull()
+      const csp = res.headers.get("content-security-policy")!
+      expect(csp).toMatch(/script-src 'self' 'wasm-unsafe-eval'(;|$)/)
+      expect(csp).toContain("connect-src 'self'")
+      expect(csp).not.toMatch(/'unsafe-eval'|'unsafe-inline'|https?:/)
+    }
+  })
+  it("nothing else gains it", async () => {
+    for (const p of ["/privacy", "/sealed", "/ocr", "/ocr/a/b.js", "/x/ocr/a.js"]) {
+      expect(cardReaderFile(p), p).toBe(false)
+      expect(await policy(p), p).not.toContain("wasm-unsafe-eval")
+    }
   })
 })

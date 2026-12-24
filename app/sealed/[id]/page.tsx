@@ -4,6 +4,7 @@ import { notFound } from "next/navigation"
 import { cache } from "react"
 import { OG_INHERITED, TWITTER_INHERITED } from "@/lib/seo"
 import SealedPriceChart from "@/components/sealed/SealedPriceChart"
+import { TCGPLAYER_CREDIT } from "@/lib/physical/price-credit"
 import { PRODUCT_TYPE_LABEL, PUBLIC_PRODUCT_TYPES, SEALED_DISCLOSURE } from "@/lib/sealed/public-board-shape"
 import { fetchSealedLaunchStatusCached, isSealedBoardPublic } from "@/lib/sealed/public-board"
 import { fetchSealedProductPage, fetchSealedSetSiblings, isSealedProductId, largerImage, sealedBreadcrumbLd, type SealedProductPage } from "@/lib/sealed/product-history"
@@ -204,7 +205,7 @@ export default async function SealedProductRoute(props: { params: Promise<{ id: 
       ) : null}
       <p style={{ ...muted, marginTop: 16, fontSize: 11 }}>
         Market price is TCGplayer&apos;s market price, via TCGCSV. MSRP is shown only where we hold a sourced launch price.
-        {product.msrp_standard ? " This one is the $59.99 every Pokémon Center Elite Trainer Box we could read on the store carries; the store does not serve this product's own page to us, so it was not read for this product." : ""} Not advice to buy or sell. {SEALED_DISCLOSURE}
+        {product.msrp_standard ? " This one is the $59.99 every Pokémon Center Elite Trainer Box we could read on the store carries; the store does not serve this product's own page to us, so it was not read for this product." : ""} Not advice to buy or sell. {SEALED_DISCLOSURE} {TCGPLAYER_CREDIT}
       </p>
     </main>
   )

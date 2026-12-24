@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
 import CertDispute from "@/components/physical/CertDispute"
 import { announceClaimsChanged } from "@/lib/physical/claims-changed"
+import { TCGPLAYER_CREDIT } from "@/lib/physical/price-credit"
 import { refusal } from "@/lib/physical/refusal"
 
 /** Raw cards listed before "Show all": a big import must not bury what sits below the list. */
@@ -207,7 +208,7 @@ export default function MyPhysicalCards() {
                 <span style={{ display: "block", color: "var(--rpc-text-primary)", fontSize: 13, lineHeight: 1.25 }}>{c.card?.name ?? "Card"}</span>
                 <span style={{ ...muted, fontSize: 11, display: "block" }}>{c.card?.set_name}{c.card?.card_number ? ` · ${c.card.card_number}` : ""}</span>
                 <span style={{ ...mono, fontSize: 13, display: "block", marginTop: 4, color: "var(--rpc-text-primary)" }}>{c.market_usd != null ? usd(c.market_usd) : "—"}</span>
-                <span style={{ ...muted, fontSize: 10, display: "block" }}>{c.market_usd != null ? "TCGplayer market" : list.state === "ok" && list.pricesUnavailable ? "Price unavailable" : "No market price"}</span>
+                <span style={{ ...muted, fontSize: 10, display: "block" }}>{c.market_usd != null ? (c.card?.tcgplayer_url ? <a href={c.card.tcgplayer_url} target="_blank" rel="noopener noreferrer nofollow" aria-label={`${c.card.name} on TCGplayer`} style={{ color: "inherit", display: "inline-block", padding: "6px 0" }}>TCGplayer market ↗</a> : "TCGplayer market") : list.state === "ok" && list.pricesUnavailable ? "Price unavailable" : "No market price"}</span>
                 {(c.printings?.length ?? 0) > 1 ? (
                   <label style={{ ...muted, fontSize: 10, display: "block", marginTop: 6 }}>
                     Printing
@@ -230,6 +231,7 @@ export default function MyPhysicalCards() {
         </section>
       ) : null}
       {list.state === "ok" && !list.complete ? <p style={{ ...muted, marginTop: 10 }}>Showing your newest {list.claims.length}{list.total != null ? ` of ${list.total}` : ""}.</p> : null}
+      {raw.length > 0 ? <p style={{ ...muted, fontSize: 11, marginTop: 18 }}>{TCGPLAYER_CREDIT}</p> : null}
     </div>
   )
 }

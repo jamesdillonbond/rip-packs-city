@@ -8,22 +8,21 @@ import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/re
 // are stubbed; what is asserted is what the reader sees, what is sent (text only) and that the camera is let go.
 
 const ocr = vi.hoisted(() => ({
-  text: "SSP EN 122/191",
+  text: "SSP EN 122/191" as string | string[],
   startFails: false,
   created: 0,
   terminated: 0,
-  params: [] as Array<Record<string, string>>,
   read: [] as unknown[],
   hold: null as Promise<void> | null,
 }))
-vi.mock("tesseract.js", () => ({
-  createWorker: async () => {
+vi.mock("@/lib/physical/text-reader", () => ({
+  createTextReader: async () => {
     if (ocr.startFails) throw new Error("no wasm")
     ocr.created++
+    await ocr.hold
     return {
-      setParameters: async (p: Record<string, string>) => { ocr.params.push(p); await ocr.hold },
-      recognize: async (img: unknown) => { ocr.read.push(img); return { data: { text: ocr.text } } },
-      terminate: async () => { ocr.terminated++ },
+      read: async (img: unknown) => { ocr.read.push(img); return Array.isArray(ocr.text) ? (ocr.text[ocr.read.length - 1] ?? "") : ocr.text },
+      close: () => { ocr.terminated++ },
     }
   },
 }))
@@ -45,12 +44,17 @@ const videoSize = (w: number, h: number) => {
   Object.defineProperty(HTMLVideoElement.prototype, "videoWidth", { get: () => w, configurable: true })
   Object.defineProperty(HTMLVideoElement.prototype, "videoHeight", { get: () => h, configurable: true })
 }
+const previewSize = (w: number, h: number) => {
+  Object.defineProperty(HTMLVideoElement.prototype, "clientWidth", { get: () => w, configurable: true })
+  Object.defineProperty(HTMLVideoElement.prototype, "clientHeight", { get: () => h, configurable: true })
+}
+const cropped = (n = 0) => drawImage.mock.calls[n].slice(1, 5).map((v: number) => Math.round(v))
 const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }))
 const choosePhoto = (container: HTMLElement, files: File[] = [new File(["x"], "card.jpg", { type: "image/jpeg" })]) =>
   fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files } })
 
 beforeEach(() => {
-  Object.assign(ocr, { text: "SSP EN 122/191", startFails: false, created: 0, terminated: 0, params: [], read: [], hold: null })
+  Object.assign(ocr, { text: "SSP EN 122/191", startFails: false, created: 0, terminated: 0, read: [], hold: null })
   drawImage.mockClear(); stopTrack.mockClear()
   lookups = []
   decodeFails = false
@@ -72,18 +76,22 @@ afterEach(() => {
   vi.restoreAllMocks()
   delete (navigator as unknown as { mediaDevices?: unknown }).mediaDevices
   delete (HTMLVideoElement.prototype as unknown as { videoWidth?: unknown }).videoWidth
-  delete (HTMLVideoElement.prototype as unknown as { videoHeight?: unknown }).videoHeight
+  for (const k of ["videoHeight", "clientWidth", "clientHeight"]) delete (HTMLVideoElement.prototype as unknown as Record<string, unknown>)[k]
 })
 
 describe("CardScanner — camera", () => {
-  it("reads only the guide box, then looks the text up; no picture leaves the device", async () => {
+  it("reads what is under the drawn guide, not the same fraction of a frame the preview crops; no picture leaves the device", async () => {
+    // A 1000 x 2000 frame in a 300 x 400 preview shows at 300 x 600, so 100 px hang over above and below. The guide's
+    // rows (0.56 to 0.90 of the preview, a little past the drawn box) are 324 to 460 px of that picture: 1080 to 1533.
+    previewSize(300, 400)
+    ocr.text = "Illus. danciao retreat SSP EN 122/191 ©2024 Pokémon/Nintendo"
     render(<CardScanner />)
     click("Use camera")
     await waitFor(() => expect(screen.getByRole("button", { name: "Read card" })).toBeTruthy())
     click("Read card")
     await waitFor(() => expect(screen.getByTestId("scan-cards").textContent).toContain("Pikachu"))
-    // The crop taken from a 1000 x 2000 frame: the box drawn over the card's bottom line.
-    expect(drawImage.mock.calls[0].slice(1, 5).map((n: number) => Math.round(n))).toEqual([60, 1240, 880, 440])
+    expect(cropped()).toEqual([0, 1080, 1000, 453])
+    // Only the card line is shown and sent, not everything printed around it.
     expect((screen.getByLabelText("Card line") as HTMLInputElement).value).toBe("SSP EN 122/191")
     expect(lookups.map((l) => l.url)).toEqual(["/api/physical/scan-match?q=SSP%20EN%20122%2F191"])
     expect(lookups[0].init?.body).toBeUndefined()
@@ -100,7 +108,6 @@ describe("CardScanner — camera", () => {
     await waitFor(() => expect(lookups).toHaveLength(2))
     expect(ocr.created).toBe(1)
     expect(ocr.read).toHaveLength(2)
-    expect(ocr.params[0].tessedit_char_whitelist).toContain("0123456789/")
     unmount()
     expect(ocr.terminated).toBe(1)
     expect(stopTrack).toHaveBeenCalledTimes(1)
@@ -157,12 +164,21 @@ describe("CardScanner — camera", () => {
 })
 
 describe("CardScanner — photo", () => {
-  it("reads the bottom third of the photo and frees it afterwards", async () => {
+  it("reads the lower half of the photo and frees it afterwards", async () => {
     const { container } = render(<CardScanner />)
     choosePhoto(container)
     await waitFor(() => expect(screen.getByTestId("scan-cards")).toBeTruthy())
-    expect(drawImage.mock.calls[0].slice(1, 5).map((n: number) => Math.round(n))).toEqual([0, 792, 900, 408])
+    expect(cropped()).toEqual([0, 600, 900, 600])
+    expect(ocr.read).toHaveLength(1)
     await waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:card"))
+  })
+
+  it("no card line in the lower half: looks once more at the whole photo", async () => {
+    ocr.text = ["The Four Emperors", "Shanks OP01-120SEC"]
+    const { container } = render(<CardScanner />)
+    choosePhoto(container)
+    await waitFor(() => expect(lookups.map((l) => l.url)).toEqual(["/api/physical/scan-match?q=OP01-120"]))
+    expect(cropped(1)).toEqual([0, 0, 900, 1200])
   })
 
   it("a photo that cannot be opened says that, not 'no match', and is still freed", async () => {
@@ -185,11 +201,11 @@ describe("CardScanner — photo", () => {
 })
 
 describe("CardScanner — reading the text", () => {
-  it("no readable text is its own message, and nothing is looked up", async () => {
-    ocr.text = "  \n "
+  it.each(["  \n ", "weakness resistance retreat"])("no card number in it (%j) is its own message, and nothing is looked up", async (text) => {
+    ocr.text = text
     const { container } = render(<CardScanner />)
     choosePhoto(container)
-    await waitFor(() => expect(screen.getByTestId("scan-error").textContent).toContain("Couldn't read any text"))
+    await waitFor(() => expect(screen.getByTestId("scan-error").textContent).toContain("Couldn't find a card number"))
     expect(lookups).toHaveLength(0)
   })
 

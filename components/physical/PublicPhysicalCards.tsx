@@ -8,6 +8,7 @@
 // without revealing that this collector keeps cards they may have set to private.
 
 import { useEffect, useState } from "react"
+import { TCGPLAYER_CREDIT } from "@/lib/physical/price-credit"
 import { asPublicPhysicalCards, type PublicPhysicalCards as Section } from "@/lib/physical/profile-section"
 
 const mono: React.CSSProperties = { fontFamily: "var(--font-mono)" }
@@ -87,7 +88,7 @@ export default function PublicPhysicalCards({ username }: { username: string }) 
       ) : more > 0 ? <p style={{ ...muted, margin: "8px 0 0" }}>And {n(more, "more card", "more cards")}.</p> : null}
       {d.cards > 0 ? (
         <p style={{ ...muted, margin: "10px 0 0" }}>
-          Self-reported by the collector.{d.show_value ? " Prices are for the card in general, not these copies, and aren't part of Portfolio FMV." : ""}
+          Self-reported by the collector.{d.show_value ? " Prices are for the card in general, not these copies, and aren't part of Portfolio FMV. " + TCGPLAYER_CREDIT : ""}
         </p>
       ) : null}
     </section>
