@@ -212,3 +212,4 @@ Seven Pokémon Center-exclusive ETBs are verified at $59.99 from the store's own
 - It reads the tables directly, with no database function. The arithmetic matches `get_tcg_set_overview`: Journey Together $1.19 a pack and $78.74 top card in both, 12-24.
 - A price more than 14 days older than the set's newest is dropped, because the nightly refresh only writes what TCGplayer still prices.
 - A card whose only price is a reverse holo (21 sets have some) is priced at it in the card list and never enters the hit average.
+- Second push the same day: a public-profile section (off by default) and logging packs you opened, both preview only. How they work: the last section of `scan-to-claim.md`.
