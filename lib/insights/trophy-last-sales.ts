@@ -14,8 +14,11 @@
 // since; and 63 that a collector holds still carry a weight above 0 in a pack's pool. Neither source can say it.
 
 import { supabaseAdmin } from "@/lib/supabase"
+import { readPinnacleOneOfOnes } from "@/lib/insights/pinnacle-one-of-ones"
+import { PINNACLE_TROPHY_COLLECTION } from "@/lib/insights/trophy-collections"
 
-/** Collections whose sales reach `sales_market`; Panini, Candy and Pinnacle keep theirs elsewhere or have none here. */
+/** Collections whose sales reach `sales_market`. Pinnacle's are read by lib/insights/pinnacle-one-of-ones.ts; Panini and
+ *  Candy keep theirs elsewhere or have none here. */
 const SALE_COLLECTIONS: ReadonlySet<string> = new Set(["nba_top_shot", "nfl_all_day", "laliga_golazos", "ufc_strike"])
 
 /** `sales` is partitioned by year. The earliest 1-of-1 sale on file is 2023-01-20, so older partitions are not read. */
@@ -26,7 +29,7 @@ const PAGE = 1000
 export const LAST_SALES_BUDGET_MS = 5000
 
 type BoardRow = Record<string, unknown>
-export type WithLastSale<T> = T & { last_sale_usd: number | null; last_sale_at: string | null }
+export type WithLastSale<T> = T & { last_sale_usd: number | null; last_sale_at: string | null; not_pulled: boolean | null }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any
@@ -77,19 +80,21 @@ export async function withLastSales<T extends BoardRow>(
   budgetMs: number = LAST_SALES_BUDGET_MS,
 ): Promise<{ rows: WithLastSale<T>[]; ok: boolean }> {
   const ids = new Map<string, string[]>()
+  const pins: string[] = []
   for (const r of rows) {
     const c = String(r.collection)
+    if (r.is_one_of_one === true && c === PINNACLE_TROPHY_COLLECTION && typeof r.edition_id === "string") pins.push(r.edition_id)
     if (r.is_one_of_one !== true || !SALE_COLLECTIONS.has(c) || typeof r.edition_id !== "string") continue
     const list = ids.get(c)
     if (list) list.push(r.edition_id)
     else ids.set(c, [r.edition_id])
   }
-  const blank = () => rows.map((r) => ({ ...r, last_sale_usd: null, last_sale_at: null }))
-  if (ids.size === 0) return { rows: blank(), ok: true }
+  const blank = () => rows.map((r) => ({ ...r, last_sale_usd: null, last_sale_at: null, not_pulled: null }))
+  if (ids.size === 0 && pins.length === 0) return { rows: blank(), ok: true }
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
     const last = await Promise.race([
-      readSales(db, ids),
+      Promise.all([readSales(db, ids), readPinnacleOneOfOnes(db, pins)]),
       new Promise<null>((resolve) => {
         timer = setTimeout(() => {
           console.error(`[insights/trophies] last sales over ${budgetMs} ms`)
@@ -97,11 +102,13 @@ export async function withLastSales<T extends BoardRow>(
         }, budgetMs)
       }),
     ])
-    if (!last) return { rows: blank(), ok: false }
+    if (!last || !last[0] || !last[1]) return { rows: blank(), ok: false }
+    const [sold, pinnacle] = [last[0], last[1]]
     return {
       rows: rows.map((r) => {
-        const s = last.get(String(r.edition_id))
-        return { ...r, last_sale_usd: s?.usd ?? null, last_sale_at: s?.at ?? null }
+        const pin = r.collection === PINNACLE_TROPHY_COLLECTION ? pinnacle.get(String(r.edition_id)) : undefined
+        const s = pin ?? sold.get(String(r.edition_id))
+        return { ...r, last_sale_usd: s?.usd ?? null, last_sale_at: s?.at ?? null, not_pulled: pin?.not_pulled ?? null }
       }),
       ok: true,
     }

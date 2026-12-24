@@ -44,7 +44,7 @@ describe("withLastSales", () => {
   it("asks only about 1-of-1s in collections whose sales are in sales_market", async () => {
     const { db, asked, tables, eqs } = fakeDb(none)
     await withLastSales(
-      [row("a"), row("ten", { is_one_of_one: false }), row("pan", { collection: "panini_blockchain" }), row("pin", { collection: "disney_pinnacle" }), row("ad", { collection: "nfl_all_day" })],
+      [row("a"), row("ten", { is_one_of_one: false }), row("pan", { collection: "panini_blockchain" }), row("ad", { collection: "nfl_all_day" })],
       db,
     )
     expect(asked).toEqual([["a"], ["ad"]])

@@ -65,6 +65,8 @@ export type Row = {
   /** The one copy's last sale (1-of-1s only). null = none on file, which is not "never sold". */
   last_sale_usd?: number | null
   last_sale_at?: string | null
+  /** Disney Pinnacle 1-of-1s: true when no collector has pulled it. null = not known, never "pulled". */
+  not_pulled?: boolean | null
 }
 
 type ApiResponse = {
@@ -217,6 +219,8 @@ function TrophyTile({ r, hero = false }: { r: Row; hero?: boolean }) {
           <div className="rpc-tr-sold">
             Last sold {fmtSale(Number(r.last_sale_usd))} · {soldIn}
           </div>
+        ) : r.not_pulled === true ? (
+          <div className="rpc-tr-sold">Not pulled yet</div>
         ) : null}
         <div className="rpc-tr-stats">
           <span className="rpc-tr-circ">{r.is_one_of_one ? "1 minted" : isContradictedOne(r) ? "count unconfirmed" : `${fmtInt(r.circulation_count)} minted`}</span>
@@ -520,7 +524,7 @@ export default function TrophiesBoardClient({
             <strong>top-tier</strong> edition in every collection we track: its
             Ultimate tier, or Legendary where a collection has no Ultimate
             (LaLiga Golazos, Candy MLB), and Disney Pinnacle&apos;s Legendary and
-            Genesis editions. UFC Strike&apos;s Flow market has closed, so its
+            Genesis editions and one-of-one Sapphire Flares. UFC Strike&apos;s Flow market has closed, so its
             values are the last ones seen before it closed.
           </p>
           <p>
@@ -529,6 +533,8 @@ export default function TrophiesBoardClient({
             An unpriced trophy isn&apos;t worthless; it&apos;s a grail nobody has
             put a number on yet. FMV from the RPC model. &ldquo;Last sold&rdquo; is
             the latest sale we have on file for a 1-of-1&apos;s only copy.
+            &ldquo;Not pulled yet&rdquo; is a Disney Pinnacle 1-of-1 no
+            collector has revealed, by Disney Pinnacle&apos;s own supply count.
           </p>
         </div>
 

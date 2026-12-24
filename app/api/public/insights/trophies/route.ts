@@ -32,7 +32,8 @@
 //              player_name, set_name, team_name, tier, series,
 //              circulation_count, thumbnail_url, video_url, is_one_of_one,
 //              is_ultimate, fmv_usd, confidence, fmv_computed_at,
-//              last_sale_usd, last_sale_at  (1-of-1s only; null = none on file, not "never sold") }, ...]
+//              last_sale_usd, last_sale_at  (1-of-1s only; null = none on file, not "never sold"),
+//              not_pulled  (Disney Pinnacle 1-of-1s: true = no collector has pulled it; null = not known) }, ...]
 //   }
 //
 // CACHE: 1-hour s-maxage. FMV recomputes on its own cron and trophies move

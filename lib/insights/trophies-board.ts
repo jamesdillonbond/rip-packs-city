@@ -26,8 +26,10 @@ export const TROPHIES_COLS =
 
 /** Disney Pinnacle's grail editions: a mint of one, or its top edition types. */
 const PINNACLE_TOP_EDITION_TYPES = ["Legendary Edition", "Genesis Edition"]
+/** The Limited Edition finish that is a one of one by Disney Pinnacle's rules, one per design (Holiday 2026 on). */
+const PINNACLE_ONE_OF_ONE_FINISH = "Sapphire Flare"
 const PINNACLE_COLS =
-  "render_id, character_name, characters, set_name, edition_type, total_minted, thumbnail_url, fmv_usd, fmv_computed_at"
+  "render_id, character_name, characters, set_name, edition_type, variant, total_minted, thumbnail_url, fmv_usd, fmv_computed_at"
 
 export interface TrophiesBoardOptions {
   collection?: string | null
@@ -97,9 +99,12 @@ function readEditionsView(db: Db, collection: string | null, type: string | null
  *  into the board's row shape; the tile links to the pin page by render_id. */
 async function readPinnacle(db: Db, type: string | null, sort: string, limit: number) {
   let q = db.from("pinnacle_catalog").select(PINNACLE_COLS).not("thumbnail_url", "is", null)
-  // Every Pinnacle 1-of-1 is a Legendary or Genesis edition (17 of 17, 10-18), so
-  // the top edition types ARE the grail set; a 1-of-1 pick narrows within them.
-  q = q.in("edition_type", PINNACLE_TOP_EDITION_TYPES)
+  // The grail set: the top edition types, and the Limited Edition finish minted once per design. Until 12-24 it was
+  // the edition types alone (17 of 17 1-of-1s on 10-18), which left out the first 15 Sapphire Flares. ⛔ Never
+  // `total_minted = 1` by itself: a pin part-way through minting also reads 1.
+  q = type === "ultimate"
+    ? q.in("edition_type", PINNACLE_TOP_EDITION_TYPES)
+    : q.or(`edition_type.in.(${PINNACLE_TOP_EDITION_TYPES.map((t) => `"${t}"`).join(",")}),variant.eq."${PINNACLE_ONE_OF_ONE_FINISH}"`)
   if (type === "one_of_one") q = q.eq("total_minted", 1)
   if (sort === "circulation") {
     q = q

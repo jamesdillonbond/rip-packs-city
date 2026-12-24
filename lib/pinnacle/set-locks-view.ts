@@ -70,10 +70,11 @@ const limitedRelease = (key: string, set: string): QualifyingSet[] => [
 const backgroundOnly = (key: string, set: string, designs: number): QualifyingSet[] =>
   ["Standard", "Silver Sparkle", "Golden", "Digital Display"].map((variant) => ({ key, set, variant, designs, earns: ["background"] }))
 
-const holidayRewards = (le: string): LockEvent["rewards"] => ({
+/** `boxes` = Collector Boxes OFFERED (rules, sections 4a and 6: five of each, one Muppets box kept by Disney Pinnacle). */
+const holidayRewards = (le: string, boxes: number): LockEvent["rewards"] => ({
   early_access: `An entry in the Early Access stage of the ${le.replace(/^The /, "")} Limited Edition Pack draw ($50 a pack)`,
   collector_pack: "The right to request Collector Packs ($20 each) in their draw",
-  collector_box: "The right to request a Collector Box ($500) in its draw",
+  collector_box: `The right to request a Collector Box ($500) in its draw. Every box holds a Sapphire Flare, a one-of-one pin; ${boxes} boxes are offered, handed out at random`,
   background: "The set's pinbook background",
 })
 
@@ -83,7 +84,7 @@ export const LOCK_EVENTS: LockEvent[] = [
     title: "Holiday 2026: Disney Princess",
     opens: "2026-12-23T20:00:00Z",
     closes: "2026-12-29T17:00:00Z",
-    rewards: holidayRewards("Disney Princess Holiday Vol.2"),
+    rewards: holidayRewards("Disney Princess Holiday Vol.2", 5),
     source: HOLIDAY_RULES,
     verified_at: "2026-12-24",
     sets: [
@@ -104,7 +105,7 @@ export const LOCK_EVENTS: LockEvent[] = [
     title: "Holiday 2026: Pixar",
     opens: "2026-12-23T20:00:00Z",
     closes: "2026-12-29T17:00:00Z",
-    rewards: holidayRewards("Pixar Winter Holiday Vol.1"),
+    rewards: holidayRewards("Pixar Winter Holiday Vol.1", 5),
     source: HOLIDAY_RULES,
     verified_at: "2026-12-24",
     sets: [
@@ -143,7 +144,7 @@ export const LOCK_EVENTS: LockEvent[] = [
     title: "Holiday 2026: The Muppets",
     opens: "2026-12-24T17:00:00Z",
     closes: "2026-12-29T17:00:00Z",
-    rewards: holidayRewards("The Muppets Vol.2"),
+    rewards: holidayRewards("The Muppets Vol.2", 4),
     source: HOLIDAY_RULES,
     verified_at: "2026-12-24",
     sets: [

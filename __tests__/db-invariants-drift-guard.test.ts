@@ -4326,6 +4326,13 @@ const PINS = [
     // 11-25: the card mark clear takes p_returned_pdas (the asks skipped this run) — the ever-marked set timed it out.
     migration: "supabase/migrations/20261125154323_audit_20261125_candy_owner_moved_clear_bounded_to_returned_asks.sql",
   },
+  {
+    // Added 2026-12-24: what the Pinnacle burning did to cheap pins. Bought-and-burned is the SAME wallet, after the buy;
+    // a pin with no ask now is unlisted, never a price; Starter, Legendary and Genesis pins are in no ask count.
+    fn: "get_pinnacle_burn_market",
+    test: "supabase/tests/get_pinnacle_burn_market.sql",
+    migration: "supabase/migrations/20261224212847_audit_20261224_pinnacle_burn_market.sql",
+  },
 ]/**
  * Find the first `CREATE OR REPLACE FUNCTION public.<name>` occurrence that is
  * NOT inside a `--` line comment. Migrations frequently carry the prior version

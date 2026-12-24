@@ -22,10 +22,13 @@ Trevor, 12-24: "continuing to build out features, roadmaps, research, and featur
 
 - **Did Pin-Mas pay? (12-24, 10:00 AM PT, finale doors not open yet)** Stocking Stuffer $10: $7.93 with its free bonus. Holiday Collection $50: $26.42 over 11 of 12 doors. Pinnacle Reserve $300: $509 over 11 of 12, or $433 without one $2,705 pack.
 
+- **What the burning did to cheap pins (12-24, 1:28 PM PT, `get_pinnacle_burn_market`).** 344 recastable pins had a $1 lowest ask at noon on 12-15; 41 did on 12-19 and 100 on 12-24. Of the 344, 218 now ask more and 27 have no listing. Pins from $3 up moved both ways. Wallets that burn made 6,622 of the 6,944 purchases at $2 or less since 12-16; 2,758 pins were burned by the wallet that bought them, half within about 3 minutes, for $2,977. No $1 pin went unburned, so this is timing and not a proven cause.
+- **One-of-ones (12-24).** 38 in the catalog: 7 Genesis, 16 Apex, 15 Sapphire Flare. Every $500 Collector Box holds one Sapphire Flare by the official rules, and 14 boxes are offered (5 Princess, 5 Pixar, 4 Muppets). Three have sold: Qui-Gon Jinn vs. Darth Maul $30,150, Nemo & Dory $10,990, Donald Duck $7,500. Not pulled yet: the 15 Sapphire Flares, Snow White and Steamboat Willie (`atlas_edition_supply.hidden` = 1; it is not "in a sealed pack", since that drop is fully opened).
+
 **Shipped 12-24.** Draw closes and off-feed sales on `/insights/drops`; `/insights/pinnacle-set-locks`; lane `pinnacle-burns` + `/insights/pinnacle-burns`; Limited Release in `pinnacle_market_index_daily`; concierge boards `pinnacle_set_locks` and `pinnacle_burns`.
 
 **Next, in order.**
-1. **The Forge's offers, once it opens.** What a pin is worth in Prisms against its lowest ask is the "Trade In or Sell?" question Top Shot already has a tool for. *Gate:* Disney Pinnacle publishing Prism values. *Falsifier:* values shown only inside a signed-in app; then no tool, only the burn board.
+1. **The Forge's offers, once it opens.** (Looked again 12-24 1:27 PM PT: no Prism value published. The ask side is built: cheapest live ask per finish on the burns board.) What a pin is worth in Prisms against its lowest ask is the "Trade In or Sell?" question Top Shot already has a tool for. *Gate:* Disney Pinnacle publishing Prism values. *Falsifier:* values shown only inside a signed-in app; then no tool, only the burn board.
 2. **Did the holiday packs pay?** Built ahead of the opens (12-24, `20261224180009`): a Collector Pack holds 4 sealed packs and a Collector Box 13, so Pack Reality values them part by part from `pinnacle_pack_bundles`. *Check from 12-30:* LE Packs and Daily Chance Packs appear as drops, Collector Packs and Boxes as bundles, each with a value or "not enough opened yet". A new product that holds packs needs rows in that table, read from its official rules.
 3. **Locked supply on the pin page and the squeeze board.** The issuer's per-pin locked count is a true number and changes how many copies can be listed. It is a lock figure, so it needs Trevor's word against the 09-27 "no lock UI" decision (below).
 4. ~~Name a still-held unnamed pin from the buyer's wallet.~~ Not needed: 16 unnamed sales were left after the burns lane caught up. Reopen above ~100.
@@ -101,6 +104,8 @@ Read from the registry (`lib/collections.ts`), the shared `[collection]` routes,
 | Pin page: chance per capsule | — | ✓ (12-06) | the issuer's own odds; only for a pin a capsule release sells |
 | Insights: supply burned (Top Shot / All Day squeeze) | ✓ | ✓ (12-24) | `/insights/pinnacle-burns` over `get_pinnacle_burn_board`; burns only, since locks are not attributable |
 | Insights: products that hold packs (Top Shot boxes and cases) | ✓ | ✓ (12-24) | calendars, Collector Packs and Boxes in Pack Reality's `bundles`, from `pinnacle_pack_bundles` |
+| Trophy Room: last sale of a 1-of-1 | ✓ (12-24) | ✓ (12-24) | from `pinnacle_sales`; Pinnacle also says "Not pulled yet", which Top Shot's data cannot support |
+| Burns board: what happened to $1 pins, cheapest ask per finish | — | ✓ (12-24) | `/insights/pinnacle-burns`; the ask side of the Forge tool, ready for Prism values |
 | Pin page: copies burned | ✓ (burned count) | ✓ (12-24) | chip at 25+ copies or 5 % of the mint, linking the burns board |
 | Insights: lock-event helper | ✗ | ✓ (12-24) | `/insights/pinnacle-set-locks`; add the next event to `LOCK_EVENTS` (`lib/pinnacle/set-locks-view.ts`) from its official rules |
 | Concierge: capsule odds | — | ✓ (12-06) | `get_insight_board` board `pinnacle_capsules`; never estimates odds for a pin outside a capsule release |

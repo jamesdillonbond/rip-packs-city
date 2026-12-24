@@ -172,6 +172,20 @@ describe("TrophiesBoardClient — league / brand pills", () => {
 
 // 2026-12-24: a 1-of-1's value is often an asking price; what its only copy last sold for sits beside it.
 describe("TrophiesBoardClient — last sale of a 1-of-1", () => {
+  it("says a Pinnacle 1-of-1 is not pulled yet only when that is known, and a sale outranks it", () => {
+    const pin = { ...ufcRow, collection: "disney_pinnacle", is_one_of_one: true, last_sale_usd: null, last_sale_at: null } as Row
+    const { container } = render(
+      <TrophiesBoardClient
+        initialRows={[
+          { ...pin, edition_id: "p1", not_pulled: true }, { ...pin, edition_id: "p2", not_pulled: false }, { ...pin, edition_id: "p3", not_pulled: null },
+          { ...pin, edition_id: "p4", not_pulled: true, last_sale_usd: 7500, last_sale_at: "2026-01-27T22:58:53Z" },
+        ]}
+        initialFetchedAt="2026-12-24T00:00:00Z"
+      />,
+    )
+    const lines = Array.from(container.querySelectorAll(".rpc-tr-grid .rpc-tr-sold")).map((n) => n.textContent)
+    expect(lines).toEqual(["Not pulled yet", "Last sold $7,500 · Jan 2026"])
+  })
   const sold = { ...ufcRow, edition_id: "s1", collection: "nba_top_shot", fmv_usd: 9000, last_sale_usd: 1600, last_sale_at: "2026-02-21T09:21:52Z" } as Row
   it("prints the price and the month, and prints nothing (never a claim) when no sale is on file", () => {
     const { container } = render(
