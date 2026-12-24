@@ -202,10 +202,11 @@ jobs:
           # --budget-sec 0 (2026-12-06): the supply re-read always runs; the per-edition holder reads that spent
           # this budget are now written for every edition by the census step below, from the same pass.
           node scripts/ufc-aptos-supply.mjs $flag --budget-sec 0
-      # AUDIT (2026-12-24): the change feed keeps ufc_aptos_census current; this re-walks the 40 editions walked longest ago
-      # against the chain and corrects them. `upserted` + `removed` in the run's extra = Moments the feed had wrong (a
-      # handful can be the minutes between the two reads). A full walk every run spent the free monthly API credit by 12-15.
-      - name: Aptos holder census (audit walk, 40 editions)
+      # AUDIT (2026-12-24): the change feed keeps ufc_aptos_census current; this re-walks the 3 editions walked longest ago
+      # against the chain (what the keyless limit allows in 15 minutes: ~110 pages of 100) and corrects them. `upserted` +
+      # `removed` in the run's extra = Moments the feed had wrong. The first walk, 12-24: 10 editions, 12,638 Moments, 0.
+      # A full walk every run spent the free monthly API credit by 12-15.
+      - name: Aptos holder census (audit walk, 3 editions)
         if: ${{ !cancelled() }}
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
@@ -216,4 +217,4 @@ jobs:
           set -euo pipefail
           flag=""
           if [ "$APPLY" = "true" ]; then flag="--apply"; fi
-          node scripts/ufc-aptos-census.mjs $flag --budget-sec 900 --max-collections 40 --min-age-hours 48
+          node scripts/ufc-aptos-census.mjs $flag --budget-sec 900 --max-collections 3 --min-age-hours 48

@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
-import { censusRow, passIsTrusted, diffPass, holderCounts, walkQueue, CENSUS_QUERY } from "../scripts/ufc-aptos-census.mjs"
+import { censusRow, passIsHealthy, passIsTrusted, diffPass, holderCounts, walkQueue, CENSUS_QUERY } from "../scripts/ufc-aptos-census.mjs"
 
 const A = "0x" + "a".repeat(64)
 const B = "0x" + "b".repeat(64)
@@ -59,7 +59,31 @@ describe("passIsTrusted", () => {
   })
 })
 
+describe("passIsHealthy", () => {
+  it("an audit that trusted nothing is a failed run, however few editions it tried; nothing due is fine", () => {
+    expect(passIsHealthy({ due: 3, read: 3, trusted: 0, untrusted: 3 })).toBe(false)
+    expect(passIsHealthy({ due: 3, read: 3, trusted: 2, untrusted: 1 })).toBe(true)
+    expect(passIsHealthy({ due: 40, read: 26, trusted: 10, untrusted: 16 })).toBe(false)
+    expect(passIsHealthy({ due: 0, read: 0, trusted: 0, untrusted: 0 })).toBe(true)
+  })
+})
+
 describe("diffPass", () => {
+  // 2026-12-24: the change feed writes the same table every 5 minutes.
+  it("leaves alone a row written after the pass began, for both the owner and a delete", () => {
+    const started = "2026-12-24T18:00:00.000Z"
+    const stored = new Map<string, { token_data_id: string; owner_address: string; serial_number: number | null; read_at: string }>([
+      ["0x1", { token_data_id: "0x1", owner_address: "0xnew", serial_number: 1, read_at: "2026-12-24T18:01:00Z" }],
+      ["0x2", { token_data_id: "0x2", owner_address: "0xold", serial_number: 2, read_at: "2026-12-24T17:00:00Z" }],
+      ["0x3", { token_data_id: "0x3", owner_address: "0xnew", serial_number: 3, read_at: "2026-12-24T18:02:00Z" }],
+      ["0x4", { token_data_id: "0x4", owner_address: "0xgone", serial_number: 4, read_at: "2026-12-24T17:00:00Z" }],
+    ])
+    const seen = (id: string, owner: string, serial: number) => ({ token_data_id: id, owner_address: owner, serial_number: serial, aptos_collection_id: "c", edition_id: null })
+    const { upserts, deletes } = diffPass([seen("0x1", "0xstale", 1), seen("0x2", "0xmoved", 2)], stored, started)
+    expect(upserts.map((r: { token_data_id: string }) => r.token_data_id)).toEqual(["0x2"])
+    expect(deletes).toEqual(["0x4"])
+  })
+
   const row = (id: string, owner: string, serial: number | null = 1) => ({ token_data_id: id, aptos_collection_id: "0xc", edition_id: null, owner_address: owner, serial_number: serial })
   it("writes only tokens that are new or changed hands, and deletes tokens no longer held", () => {
     const stored = new Map([["0x1", { owner_address: A, serial_number: 1 }], ["0x2", { owner_address: A, serial_number: 1 }], ["0x3", { owner_address: A, serial_number: 1 }]])

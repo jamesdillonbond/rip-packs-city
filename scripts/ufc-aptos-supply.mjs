@@ -83,6 +83,17 @@ export function unmappedError(unmapped) {
   return `${unmapped.length} new UFC Strike collection${unmapped.length === 1 ? "" : "s"} on Aptos not mapped to an edition: ${names}${unmapped.length > 5 ? "; …" : ""}`
 }
 
+// PostgREST answers PGRST002 for 10-20 s after every migration ("Could not query the database for the schema cache").
+// 2026-12-24: one such answer on write 535 of 591 ended the step with 57 supplies unwritten and no run logged.
+export async function writeWithRetry(write, wait = (ms) => new Promise((r) => setTimeout(r, ms))) {
+  for (let i = 0; ; i++) {
+    const { error } = await write()
+    if (!error) return
+    if (i >= 4 || !/^PGRST00[0-3]$/.test(String(error.code ?? ""))) throw error
+    await wait(3000 * (i + 1))
+  }
+}
+
 async function main() {
   let db = null
   let cols
@@ -134,8 +145,7 @@ async function main() {
     if (c.current_supply != null && Number(c.current_supply) !== cur) stats.supply_changed++
     out.push({ aptos_collection_id: c.aptos_collection_id, current_supply: cur, supply_read_at: nowIso() })
     if (APPLY) {
-      const { error } = await db.from("ufc_aptos_collections").update({ current_supply: cur, supply_read_at: nowIso() }).eq("aptos_collection_id", c.aptos_collection_id)
-      if (error) throw error
+      await writeWithRetry(() => db.from("ufc_aptos_collections").update({ current_supply: cur, supply_read_at: nowIso() }).eq("aptos_collection_id", c.aptos_collection_id))
     }
   }
 

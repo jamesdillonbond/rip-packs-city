@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
-import { holderRow, holderQuery, unmappedError } from "../scripts/ufc-aptos-supply.mjs"
+import { holderRow, holderQuery, unmappedError, writeWithRetry } from "../scripts/ufc-aptos-supply.mjs"
 
 const read = (held: unknown, owners: unknown, issuer: unknown) => ({ h: { aggregate: { count: held, owners } }, s: { aggregate: { count: issuer } } })
 
@@ -69,5 +69,23 @@ describe("unmappedError (a new edition nobody has mapped)", () => {
   it("the logged row is red only for the supply listing or an unmapped collection", () => {
     const src = readFileSync(join(process.cwd(), "scripts/ufc-aptos-supply.mjs"), "utf8")
     expect(src).toMatch(/p_ok: supplyComplete && stats\.supply_read > 0 && stats\.unmapped_collections\.length === 0/)
+  })
+})
+
+// 2026-12-24: a schema-cache answer on write 535 of 591 ended the step with 57 supplies unwritten.
+describe("writeWithRetry", () => {
+  const answers = (...codes: Array<string | null>) => { let i = 0; return { calls: () => i, write: async () => ({ error: codes[i++] ? { code: codes[i - 1], message: "x" } : null }) } }
+  it("waits out PostgREST's schema-cache reload", async () => {
+    const a = answers("PGRST002", "PGRST002", null)
+    await writeWithRetry(a.write, async () => {})
+    expect(a.calls()).toBe(3)
+  })
+  it("throws any other error at once, and gives up on a reload that never ends", async () => {
+    const other = answers("42501", null)
+    await expect(writeWithRetry(other.write, async () => {})).rejects.toMatchObject({ code: "42501" })
+    expect(other.calls()).toBe(1)
+    const stuck = answers(...Array(9).fill("PGRST002"))
+    await expect(writeWithRetry(stuck.write, async () => {})).rejects.toMatchObject({ code: "PGRST002" })
+    expect(stuck.calls()).toBe(5)
   })
 })

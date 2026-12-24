@@ -10,7 +10,7 @@
 --   · a collection with no source (UFC without a fresh Aptos census) reports mcap_usd NULL, never $0;
 --   · UFC Strike (2026-12-06): with a census read within 4 days, collector-held = Moments on Aptos minus UFC
 --     Strike's own wallets and its own live listings; Moments still on Flow are not counted; burned stays
---     unknown; a census older than 4 days is no source at all;
+--     unknown; a census older than 4 days is no source at all, unless the change feed keeps it complete (2026-12-24);
 --   · unknown collection → zero rows; unknown grain → 22023; p_limit clamps 1..500;
 --   · team highlights are not players; known caps rank ahead of unknown ones;
 --   · refresh_market_cap_current: entity rows match each page's own slug rule
@@ -24,7 +24,7 @@
 --     or before the baseline day is not.
 --
 -- The function DDL below is a VERBATIM copy of the committed migrations (market_cap_edition_rows:
--- supabase/migrations/20261206212733_audit_20261206_ufc_market_cap_from_aptos_census.sql; the others as registered in the drift guard,
+-- supabase/migrations/20261224184522_audit_20261224_ufc_market_cap_reads_the_change_feed.sql; the others as registered in the drift guard,
 -- originally supabase/migrations/20261003213500_audit_20261003_market_cap_current_daily_history_and_four_more_supply_sources.sql);
 -- __tests__/db-invariants-drift-guard.test.ts fails CI if a copy drifts from it.
 --
@@ -70,6 +70,9 @@ CREATE TABLE public.atlas_edition_supply (
 CREATE TABLE public.edition_fmv_current (edition_id uuid, fmv_usd numeric, confidence text);
 CREATE TABLE public.ufc_aptos_collections (aptos_collection_id text, edition_id uuid, current_supply integer, issuer_held integer, census_read_at timestamptz);
 CREATE TABLE public.ufc_aptos_listings (token_data_id text, edition_id uuid, seller text, last_checked_at timestamptz);
+CREATE TABLE public.t_ufc_complete (ok boolean);
+INSERT INTO public.t_ufc_complete VALUES (false);
+CREATE FUNCTION public.ufc_aptos_census_is_complete() RETURNS boolean LANGUAGE sql STABLE AS 'SELECT ok FROM public.t_ufc_complete';
 CREATE TABLE public.pinnacle_catalog (
   render_id text, edition_id text, set_name text, edition_type text, series_name text,
   total_minted integer, fmv_usd numeric, fmv_confidence text, characters text[], franchises text[]
@@ -231,10 +234,11 @@ AS $function$
      AND c.slug = 'panini_blockchain'
     LEFT JOIN mv_candy_scarcity_board cs
       ON c.slug = 'candy_mlb' AND cs.external_id = e.external_id
-    -- UFC Strike (2026-12-06): the Aptos holder census. Fresh = read to its end within 4 days.
+    -- UFC Strike (2026-12-06): the Aptos holder census. Fresh = read to its end within 4 days, or (2026-12-24) kept
+    -- current by the change feed: the whole census complete, whenever each edition was last walked.
     LEFT JOIN ufc_aptos_collections ua
       ON c.slug = 'ufc_strike' AND ua.edition_id = e.id
-     AND ua.census_read_at > now() - interval '4 days'
+     AND (ua.census_read_at > now() - interval '4 days' OR (SELECT public.ufc_aptos_census_is_complete()))
     -- UFC Strike's own live listings sit in listing objects, not in its wallets: still issuer stock.
     LEFT JOIN (
       SELECT l.edition_id, count(*) AS n
@@ -740,6 +744,11 @@ SELECT _assert_eq((SELECT supply_source FROM market_cap_edition_rows('ufc_strike
 UPDATE public.ufc_aptos_collections SET census_read_at = now() - interval '5 days';
 SELECT _assert((SELECT mcap_usd IS NULL AND collector_held IS NULL AND mcap_minted_usd = 3000 FROM get_market_cap_board('collection', 'ufc_strike')),
   'a stale Aptos census reports an UNKNOWN UFC cap, not the old one');
+-- 2026-12-24: the change feed keeps the census current without walking an edition. Complete = every edition counts.
+UPDATE public.t_ufc_complete SET ok = true;
+SELECT _assert((SELECT mcap_usd IS NOT NULL AND collector_held IS NOT NULL FROM get_market_cap_board('collection', 'ufc_strike')),
+  'a census the change feed keeps complete is a source, however long ago the edition was walked');
+UPDATE public.t_ufc_complete SET ok = false;
 -- Parts above the whole (own stock exceeds what is on Aptos) is not a reading either.
 UPDATE public.ufc_aptos_collections SET census_read_at = now(), current_supply = 10;
 SELECT _assert((SELECT mcap_usd IS NULL FROM get_market_cap_board('collection', 'ufc_strike')), 'UFC own stock above the Aptos supply is unknown, not negative');

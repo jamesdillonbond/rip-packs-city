@@ -45,8 +45,9 @@ const COLLECTIONS_FILE = argS("--collections-file", null)
 const t0 = Date.now()
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 // Keyless callers get 40,000 compute units per 5 minutes; three walkers at 120 ms had 1,000+ reads refused a run and
-// trusted 0-4 editions (12-21 -> 12-24). One walker at 1.6 s stays under it.
-const PACE = process.env.APTOS_API_KEY ? 50 : 1600
+// trusted 0-4 editions (12-21 -> 12-24); one walker at 1.6 s still had 177 refused and gave up on 16 of 26. The limit let
+// 131 pages through in 15 minutes, so one page every 8 s.
+const PACE = process.env.APTOS_API_KEY ? 50 : 8000
 const headers = { "content-type": "application/json", ...(process.env.APTOS_API_KEY ? { authorization: `Bearer ${process.env.APTOS_API_KEY}` } : {}) }
 
 export const CENSUS_QUERY = `query($c:String!,$a:String!){current_token_datas_v2(where:{collection_id:{_eq:$c},token_data_id:{_gt:$a}},order_by:{token_data_id:asc},limit:100){token_data_id token_properties current_token_ownerships(where:{amount:{_gt:"0"}}){owner_address}}}`
@@ -115,15 +116,26 @@ export function walkQueue(cols, minAgeHours, nowMs) {
 }
 
 // Pure: what a trusted pass writes. `stored` = Map(token_data_id -> {owner_address, serial_number}).
-export function diffPass(rows, stored) {
+// Nothing due is a good run. Otherwise something must have been TRUSTED: with a 3-edition audit, "3 or fewer untrusted"
+// alone would call a walk that trusted nothing healthy.
+export function passIsHealthy({ due, read, trusted, untrusted }) {
+  return due === 0 || (trusted > 0 && untrusted <= Math.max(3, Math.ceil(read * 0.05)))
+}
+
+// `startedAt` (ISO): a stored row written after the pass began is newer than what the pass saw (the change feed runs
+// every 5 minutes beside this walk), so the pass neither overwrites nor deletes it.
+/** @param {any[]} rows @param {Map<string, any>} stored @param {string | null} [startedAt] */
+export function diffPass(rows, stored, startedAt = null) {
+  const newer = (r) => startedAt != null && r?.read_at != null && Date.parse(r.read_at) >= Date.parse(startedAt)
   const upserts = []
   const seen = new Set()
   for (const r of rows) {
     seen.add(r.token_data_id)
     const prev = stored.get(r.token_data_id)
+    if (newer(prev)) continue
     if (!prev || prev.owner_address !== r.owner_address || (prev.serial_number ?? null) !== (r.serial_number ?? null)) upserts.push(r)
   }
-  const deletes = [...stored.keys()].filter((id) => !seen.has(id))
+  const deletes = [...stored.keys()].filter((id) => !seen.has(id) && !newer(stored.get(id)))
   return { upserts, deletes }
 }
 
@@ -176,6 +188,7 @@ async function main() {
     const c = queue[next++]
     if (!c) return
     const id = c.aptos_collection_id
+    const passStarted = new Date().toISOString()
     const { rows, complete, ambiguous } = await readCollection(id, c.edition_id)
     stats.read++
     stats.tokens_seen += rows.length
@@ -190,13 +203,13 @@ async function main() {
 
     const stored = new Map()
     for (let from = 0; ; from += 1000) {
-      const { data, error } = await db.from("ufc_aptos_census").select("token_data_id, owner_address, serial_number")
+      const { data, error } = await db.from("ufc_aptos_census").select("token_data_id, owner_address, serial_number, read_at")
         .eq("aptos_collection_id", id).order("token_data_id", { ascending: true }).range(from, from + 999)
       if (error) throw error
       for (const r of data) stored.set(r.token_data_id, r)
       if (data.length < 1000) break
     }
-    const { upserts, deletes } = diffPass(rows, stored)
+    const { upserts, deletes } = diffPass(rows, stored, passStarted)
     const now = new Date().toISOString()
     for (let k = 0; k < upserts.length; k += 500) {
       const { error } = await db.from("ufc_aptos_census").upsert(upserts.slice(k, k + 500).map((r) => ({ ...r, read_at: now })), { onConflict: "token_data_id" })
@@ -219,7 +232,7 @@ async function main() {
   if (APPLY) {
     // ok = something was read and most of what was read could be trusted. An untrusted collection keeps its rows.
     // Nothing due (every edition walked within --min-age-hours) is a good run, not a failed one.
-    const ok = (stats.read > 0 || queue.length === 0) && stats.untrusted <= Math.max(3, Math.ceil(stats.read * 0.05))
+    const ok = passIsHealthy({ due: queue.length, read: stats.read, trusted: stats.trusted, untrusted: stats.untrusted })
     const { error } = await db.rpc("log_pipeline_run", {
       p_pipeline: "ufc-aptos-census", p_started_at: new Date(t0).toISOString(), p_rows_found: stats.tokens_seen,
       p_rows_written: stats.upserted, p_rows_skipped: stats.untrusted, p_ok: ok,
