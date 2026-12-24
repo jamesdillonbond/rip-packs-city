@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 12:40 PM PT — ⏳ CODE next — Top Shot "Coming up": the auctions Top Shot has announced (Trevor, 12:26 PM PT: "Yes"; **1:35 PM PT code slot reserved**, behind the 12:54, 1:00 and 1:05 ones, ahead of the 1:45)
+
+- **The push:** `/insights/trade-in-auctions` lists the auctions Top Shot marks as upcoming, first to open first: opening and closing time in PT, what a bid uses, how many win, and the prize's lowest ask now when the prize is one Moment. Four show, the rest sit behind a toggle. The concierge gets the same list (`get_trade_in`, mode `auction_upcoming`).
+- **What counts as announced:** state `draft`, not hidden, opening time ahead, seen in the last 3 hours. Checked 12:30 PM PT against `nbatopshot.com/auctions`: the same auctions, id for id, Trade Ticket ones included.
+- **Defect found, NOT fixed yet (waits for Trevor):** the auction lane reads only the first 20 of Top Shot's list. Four live or coming auctions were last read at 10:56 AM PT: the Luka Dončić one opened at noon and still reads `draft`, "5 Silver Forge Packs" ended at noon and still reads `open`. Until it is fixed, "Coming up" leaves out the 12-25 Gold Forge and 12-26 Silver Forge auctions. SQL ready: `docs/pending-sql/20261224-topshot-auction-list-reads-100.sql` (one string: ask for 100).
+- **Revert:** `git revert` the commit "Top Shot: the auctions coming up".
+
 ### 2026-12-24 · 12:35 PM PT — 🗄 DB live (empty), ⏳ CODE at 1:45 PM PT — Panini Challenges: every live challenge, its cards, and what finishing it costs (Trevor, 12:15 PM PT: "Yes do it all")
 - **DB, applied 12:22 PM PT (`20261224202243`):** `panini_challenges`, `panini_challenge_cards` (RLS on, service_role only) and `get_panini_challenges(text)` (anon EXECUTE false, 43 ms on a 25-card test that rolled itself back). Both tables are empty until the runner's first read, and the page says so.
 - **CODE, behind Candy 12:54, Pinnacle 1:00 and physical cards 1:05:** `/panini-blockchain/challenges`, `/api/panini-challenges`, the runner step (`scripts/panini-challenges.mjs`, FULL runs only: 2 AM, 10 AM, 6 PM PT; `PANINI_CHALLENGES=0` turns it off) and its half of `/api/cron/panini-ingest`. A card list that does not add up to Panini's own count is stored as unread and shows no cost. The signed-in account's have / need counts are never read out.
