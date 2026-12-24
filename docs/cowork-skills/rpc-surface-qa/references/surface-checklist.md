@@ -72,6 +72,22 @@ and ~390px (note the resize cap — see the browser doc).
     pack."), no fake rows.
   - `/nba-top-shot/edition/124:4493` — Special Serials board + Recent Sales.
   - A pin page `/pinnacle/moment/<render_id>` — per-render FMV + floor; title single-suffixed.
+- ⭐ **2026-12-20: the standalone Pack Sniper board is RETIRED** (Trevor, "Do all of these"; ledger
+  2026-12-20 ~7:55 PM PT). `/insights/pack-sniper` 308s to `/nba-top-shot/packs` (`?collection=nfl-all-day`
+  → `/nfl-all-day/packs`), and `/nba-top-shot|nfl-all-day/pack-sniper` 308 to the same tabs
+  (`next.config.ts`). It left the /insights hub, the footer and the sitemap on purpose, so a missing
+  hub/footer link is NOT a finding. Its rows now live in each pack page's **PACK SNIPER** panel
+  (`components/packs/PackPageSniper.tsx`, client-fetched from the unchanged
+  `/api/public/insights/pack-sniper`), and the full ranked list in the Sniper tab's Packs toggle
+  (`/<c>/sniper?section=packs`). What to check now: (1) both old URLs 308 (`fetch(p,{redirect:"manual"})`
+  → `opaqueredirect`) and land on the Packs tab; (2) the two API legs below, unchanged; (3) on
+  `/nba-top-shot/pack/dist/4184` the panel renders one of its three states, and its "no other listed pack
+  below EV" line agrees with the feed (high-variance packs are left out of that line by design — compare
+  against `!highVariance && grossEV > lowestAsk`); (4) outbound clicks now land under
+  `surface='pack-page-sniper'` as well as the old `pack-sniper` — report both. The Packs tab hydrates
+  ~240 `/pack/dist/` links but its SERVED HTML carries 0 (client-fetched list); pack pages are in the
+  sitemap, so this is not a crawlability defect unless a page starts CLAIMING server-rendered rows.
+  (Sampled 2026-12-24.) The old-board sub-checks below are kept for the API legs and as history.
 - **Pack Sniper** (the only insights surface with a live upstream — Dapper Studio GQL — so most
   break-prone):
   - (a) anon-load `/insights/pack-sniper` — ranked deals render (an honestly-empty gated board is OK;
@@ -124,7 +140,11 @@ Run from the connected repo. Flag only NEW violations.
 - `app/sitemap.ts` / `/sitemap.xml` — an index of child sitemaps; sum `<loc>` across children. **Dated
   samples, not a target:** 33,423 on 2026-08-27; **~75.2K on 2026-10-17** (9 children, 0–8, all 200;
   children 1–8 = 75,078); **~130.4K on 2026-12-02** (9 children all 200; child 0 = 202 incl. Pinnacle hubs, child 4 = 8,649 incl.
-  4,023 Pinnacle). ⚠ **Fetch the children through a BROWSER, never a curl burst** — the `Entity page sweep` firewall rule (#235)
+  4,023 Pinnacle); **188,849 on 2026-12-24 (13 children, 0–12, all 200, 0 duplicates)**. ⚠ 2026-12-24:
+  even a cloud Playwright Chromium was handed the Checkpoint after ~25 spaced requests (the 13 sitemap
+  children plus a handful of page fetches), and every page after that read 403 at both widths. Do the
+  sitemap count and the page loads in DIFFERENT browsers (sitemap in cloud Playwright, pages in Claude in
+  Chrome), and read a 403 titled "Vercel Security Checkpoint" as void, not as a broken page. ⚠ **Fetch the children through a BROWSER, never a curl burst** — the `Entity page sweep` firewall rule (#235)
   answers a scripted fetcher's rapid requests with a Vercel Security Checkpoint 403, which reads like missing children (12-02: 6 of 9).
   The growth is catalogue growth (more collections and editions), not a defect. Flag a
   child that is not 200, or a total that FALLS sharply, not a total above an old sample.

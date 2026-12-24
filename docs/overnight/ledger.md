@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 9:50 AM PT — 📊 artifact + docs (weekly surface QA): Rewards Console footer stops saying the tables are empty; QA checklist knows the Pack Sniper board is retired; privacy footer suffix handed off (Cowork scheduled task, cloud)
+
+- **Artifact refreshed:** `rpc-rewards-console` (RPC Rewards Console, https://claude.ai/artifact/PCpBNJpZ2N1iXnqv7BxkG1, version 2). The footer said "Tables empty until the program goes live"; `points_ledger` holds 564 rows from 25 users (2026-06-05 → 2026-10-04). It now says every section reads live and raffles stay held until official rules ship. Published bytes `cmp`-equal to `docs/cowork-skills/rpc-rewards-console.html` (wrapper stripped). The other 12 dashboards match their repo sources, and every table, view and function they name exists.
+- **Docs:** `docs/cowork-skills/rpc-surface-qa/references/surface-checklist.md` records the 12-20 Pack Sniper retirement (308s, the pack-page panel, `surface='pack-page-sniper'`), the 12-24 sitemap sample (188,849 URLs, 13 children, all 200, 0 duplicates), and that the Vercel checkpoint now catches a cloud Playwright after ~25 requests. `rpc-surface-qa.skill` re-packed (guard: 11 match). The installed skill updates only when the bundle is re-uploaded.
+- **Handoff:** `docs/handoff-2026-12-24-privacy-footer-suffix-expired.md`. The footer still reads "PRIVACY (UPDATED NOV 20)", past its 12-20 drop date, and `__tests__/privacy-discloses-email-open-tracking.test.ts` pins the suffix.
+- **Revert:** `git revert` the commit titled "weekly surface QA: Rewards Console footer, QA checklist, privacy-suffix handoff", then republish the old source to the same artifact URL (version 1 is in its history).
+
 ### 2026-12-24 · 9:49 AM PT — ✨ CODE + DB — NFL All Day: "your players" on Big Weeks, a proven Founding Collector chip on profiles, and no multiple printed on fewer than five sales
 
 Second half of the All Day pass (Trevor, 7:46 AM PT). Roadmap: `docs/strategy/collections/nfl-all-day.md`, 12-24 section. Both migrations are live; preflight passed at 9:15 AM PT. **Code pushes in a 10:50 AM PT slot (reserved)**, behind Candy's 10:14 and Panini's 10:18. Held since 9:17 AM by pacing rule 5: 3 statement-timeout kills since 7:46 AM PT against 0 on each of the three days before, none since 8:50.

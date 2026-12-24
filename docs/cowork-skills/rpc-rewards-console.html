@@ -171,7 +171,7 @@ h2{border-bottom-color:rgba(255,255,255,0.12)!important;}
     <b>Security.</b> Every points mutation is written only by <span class="mono">service_role</span> or the <span class="mono">SECURITY&nbsp;DEFINER</span> functions (<span class="mono">award_points / redeem_shop_item / fulfill_redemption / admin_adjust_points / draw_raffle</span>). RLS is on for all rewards tables; <span class="lock">anon and authenticated are SELECT-only — no write path exists</span>.<br>
     <b>Delivery.</b> Pro + cosmetics deliver instantly at redeem (Pro → <span class="mono">pro_users</span>, cosmetic → <span class="mono">user_cosmetics</span> + equipped). Moments + swag stay in the queue for manual fulfillment.<br>
     <b>To grant/adjust manually:</b> <span class="mono">admin_adjust_points(user_id, delta, status_delta, reason, 'owner')</span>. <b>To draw a raffle:</b> <span class="mono">draw_raffle(shop_item_id, 'owner')</span> (raffle items are held inactive until official rules ship).<br>
-    <b>Source:</b> Supabase <span class="mono">bxcqstmqfzmuolpuynti</span>. Tables empty until the program goes live.
+    <b>Source:</b> Supabase <span class="mono">bxcqstmqfzmuolpuynti</span>. Every section above reads live; raffles stay held until official rules ship.
   </div>
 </div>
 
