@@ -211,3 +211,22 @@ describe("MyPhysicalCards — copy counts", () => {
     expect(screen.getByTestId("raw-qty").textContent).toBe("2")
   })
 })
+
+describe("MyPhysicalCards — printing (2026-12-24)", () => {
+  it("asks only when the card comes more than one way; choosing one sends it and re-reads", async () => {
+    const f = serve({ GET: [listOf([raw({ printing: null, printings: ["Normal", "Reverse Holofoil"] }), raw({ id: "r2", printing: "Holofoil", printings: ["Holofoil"] })]), listOf([raw({ printing: "Reverse Holofoil", printings: ["Normal", "Reverse Holofoil"] })])], PATCH: [{ body: { id: "r1", printing: "Reverse Holofoil" } }] })
+    render(<MyPhysicalCards />)
+    const pickers = await screen.findAllByLabelText("Printing of Snivy")
+    expect(pickers).toHaveLength(1)
+    expect(screen.getByText("Not said (lowest price shown)")).toBeTruthy()
+    fireEvent.change(pickers[0], { target: { value: "Reverse Holofoil" } })
+    await waitFor(() => expect(screen.queryByText("Not said (lowest price shown)")).toBeNull())
+    expect(JSON.parse(String(f.mock.calls.find((c) => c[1]?.method === "PATCH")![1]!.body))).toEqual({ id: "r1", printing: "Reverse Holofoil" })
+  })
+  it("a refused printing shows the route's words", async () => {
+    serve({ GET: [listOf([raw({ printing: null, printings: ["Normal", "Reverse Holofoil"] })])], PATCH: [{ status: 409, body: { error: "You already have that printing listed. Raise its count and remove this one." } }] })
+    render(<MyPhysicalCards />)
+    fireEvent.change(await screen.findByLabelText("Printing of Snivy"), { target: { value: "Normal" } })
+    expect((await screen.findByTestId("remove-error")).textContent).toContain("already have that printing")
+  })
+})

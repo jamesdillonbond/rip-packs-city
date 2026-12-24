@@ -3,6 +3,7 @@ import { notFound } from "next/navigation"
 import { physicalScanAllowed, physicalScanEnabled } from "@/lib/physical/flags"
 import { getCurrentUser } from "@/lib/auth/supabase-server"
 import MyPhysicalCards from "@/components/physical/MyPhysicalCards"
+import PhysicalSets from "@/components/physical/PhysicalSets"
 
 // /cards — the signed-in user's physical cards (2026-12-22). Same switch as /cards/scan: 404 unless the account is
 // allowed (PHYSICAL_SCAN). Signed-in only (not a public path in proxy.ts). Raw cards are the user's own record; a PSA
@@ -26,9 +27,10 @@ export default async function MyCardsRoute() {
         My physical cards
       </h1>
       <p style={{ fontFamily: "var(--font-mono)", fontSize: 13, color: "var(--rpc-text-secondary)", margin: "0 0 18px", lineHeight: 1.5 }}>
-        Cards you scanned or typed are listed as <span style={{ color: "var(--rpc-text-primary)" }}>In my collection</span> — your own record.
+        Cards you scanned, typed or imported are listed as <span style={{ color: "var(--rpc-text-primary)" }}>In my collection</span> — your own record.
         A PSA slab you add by cert number is checked with PSA: that confirms the card and grade, not who holds the slab.
       </p>
+      <PhysicalSets />
       <MyPhysicalCards />
     </main>
   )

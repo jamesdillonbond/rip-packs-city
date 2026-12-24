@@ -4,9 +4,10 @@
 // and grade, one profile per cert). Same switch as the scanner: 404 unless physicalScanAllowed for this account.
 //
 //   GET                                         — { claims: [...], complete, total } for the signed-in user
-//   POST { kind: "raw", singleId, via }         — add a scanned/typed card ("In my collection"); a repeat adds 1
+//   POST { kind: "raw", singleId, via, printing? } — add a card ("In my collection"); a repeat adds 1. printing is one of
+//                                                 the card's own (Normal, Reverse Holofoil …) or left out = not said
 //   POST { kind: "graded", grader: "psa", certNumber } — check the cert with PSA, then save it verified
-//   PATCH { id, quantity }                      — set how many copies of a raw card (1–999)
+//   PATCH { id, quantity } or { id, printing }  — set how many copies of a raw card (1–999), or which printing it is
 //   DELETE { id }                               — remove one of the user's own claims
 //
 // Prices are read from the TCGCSV catalogue at read time and labelled as TCGplayer's market price for the card in
@@ -15,37 +16,21 @@
 
 import { NextRequest, NextResponse } from "next/server"
 import { supabaseAdmin as supabase } from "@/lib/supabase"
-import { requireUser } from "@/lib/auth/supabase-server"
 import { apiErrorResponse } from "@/lib/api-error"
 import { boundedRead } from "@/lib/api/bounded-read"
 import { bumpAnonRates } from "@/lib/abuse/anon-rate"
-import { physicalScanAllowed, physicalScanEnabled } from "@/lib/physical/flags"
+import { NO_STORE, physicalBad as bad, physicalGate as gate, UUID_RE as UUID } from "@/lib/physical/api-gate"
 import { lookupPsaCert, normalizeCertNumber, PSA_FAILURE_COPY } from "@/lib/physical/psa"
 
 export const dynamic = "force-dynamic"
-const NO_STORE = { "Cache-Control": "no-store" }
 /** Newest claims returned per GET; `complete` says when there are more. */
 export const CLAIMS_PAGE = 500
 /** Slab checks a day, all accounts together. Raise only with a paid PSA plan. */
 export const PSA_SITE_DAILY = 90
-/** Per-user cap; the table's row-cap trigger (2,000) is the backstop. */
-export const MAX_CLAIMS = 2000
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
-const off = () => NextResponse.json({ error: "Not found" }, { status: 404, headers: NO_STORE })
-const bad = (error: string, status = 400) => NextResponse.json({ error }, { status, headers: NO_STORE })
-
-/** The signed-in account, or the Response to return (401 signed out, 404 not on the preview list). */
-async function gate(): Promise<{ id: string } | Response> {
-  if (!physicalScanEnabled()) return off()
-  let u: { id: string }
-  try {
-    u = await requireUser()
-  } catch (res) {
-    return res as Response
-  }
-  return physicalScanAllowed(u.id) ? u : off()
-}
+/** Per-user cap; the table's row-cap trigger (5,000 since 2026-12-24) is the backstop. */
+export const MAX_CLAIMS = 5000
+/** Where a raw add can come from: the camera, the typed box / name search, or a set checklist. */
+const VIA = ["scan", "typed", "checklist"] as const
 
 type ClaimRow = {
   id: string
@@ -53,6 +38,7 @@ type ClaimRow = {
   tcg_single_id: string | null
   added_via: string
   quantity: number
+  printing: string | null
   grader: string | null
   cert_number: string | null
   grade: string | null
@@ -67,12 +53,15 @@ type ClaimRow = {
 }
 type PriceRow = { single_id: string; sub_type: string | null; market_usd: number | null; priced_on: string | null }
 
-/** Same printing preference as match_tcg_card: Holofoil, then Normal, then the highest. */
-export function pickPrice(rows: PriceRow[]): { market_usd: number; priced_on: string | null } | null {
-  const priced = rows.filter((r) => typeof r.market_usd === "number")
+/**
+ * A claim's price: its own printing's, or — when the collector has not said which printing it is — the LOWEST of the
+ * card's printings, so an unanswered question never raises a total (same rule as get_physical_collection_sets). A
+ * printing with no market price is unpriced; another printing's price is never borrowed.
+ */
+export function pickPrice(rows: PriceRow[], printing: string | null = null): { market_usd: number; priced_on: string | null } | null {
+  const priced = rows.filter((r) => typeof r.market_usd === "number" && (printing == null || r.sub_type === printing))
   if (priced.length === 0) return null
-  const rank = (r: PriceRow) => (r.sub_type === "Holofoil" ? 2 : r.sub_type === "Normal" ? 1 : 0)
-  priced.sort((a, b) => rank(b) - rank(a) || (b.market_usd as number) - (a.market_usd as number))
+  priced.sort((a, b) => (a.market_usd as number) - (b.market_usd as number))
   return { market_usd: priced[0].market_usd as number, priced_on: priced[0].priced_on }
 }
 
@@ -83,7 +72,7 @@ export async function GET() {
     supabase
       .from("physical_card_claims")
       .select(
-        "id, kind, tcg_single_id, added_via, quantity, grader, cert_number, grade, verified_by, verified_at, verified_subject, verified_year, verified_set, verified_card_number, created_at, tcg_singles(game, name, group_name, card_number, rarity, image_url, tcgplayer_url)",
+        "id, kind, tcg_single_id, added_via, quantity, printing, grader, cert_number, grade, verified_by, verified_at, verified_subject, verified_year, verified_set, verified_card_number, created_at, tcg_singles(game, name, group_name, card_number, rarity, image_url, tcgplayer_url)",
         { count: "exact" },
       )
       .eq("user_id", g.id)
@@ -117,11 +106,14 @@ export async function GET() {
   }
 
   const claims = rows.map((r) => {
-    const price = r.kind === "raw" && r.tcg_single_id && !pricesError ? pickPrice(bySingle.get(r.tcg_single_id) ?? []) : null
+    const price = r.kind === "raw" && r.tcg_single_id && !pricesError ? pickPrice(bySingle.get(r.tcg_single_id) ?? [], r.printing ?? null) : null
     return {
       id: r.id,
       kind: r.kind,
       quantity: r.quantity,
+      printing: r.printing ?? null,
+      // The printings TCGplayer lists for this card, so the page can ask which one it is. Empty when that read failed.
+      printings: r.tcg_single_id ? (bySingle.get(r.tcg_single_id) ?? []).map((p) => p.sub_type).filter((x): x is string => !!x).sort() : [],
       added_via: r.added_via,
       created_at: r.created_at,
       card: r.tcg_singles
@@ -154,11 +146,13 @@ export async function POST(req: NextRequest) {
   if (body.kind === "raw") {
     const singleId = typeof body.singleId === "string" ? body.singleId : ""
     if (!UUID.test(singleId)) return bad("Pick your card from the results first.")
-    const via = body.via === "scan" ? "scan" : "typed"
-    const { data, error } = await supabase.rpc("add_raw_card_claim", { p_user_id: g.id, p_tcg_single_id: singleId, p_added_via: via })
+    const via = (VIA as readonly string[]).includes(String(body.via)) ? String(body.via) : "typed"
+    const printing = typeof body.printing === "string" && body.printing ? body.printing.slice(0, 40) : null
+    const { data, error } = await supabase.rpc("add_raw_card_claim", { p_user_id: g.id, p_tcg_single_id: singleId, p_added_via: via, p_printing: printing })
     if (error) {
       const code = (error as { code?: string }).code
       if (code === "23503") return bad("That card isn't in our catalogue. Scan or type it again.")
+      if (code === "22023") return bad("That card doesn't come in that printing. Pick another, or leave it unsaid.")
       if (code === "P0001" && /row cap/.test((error as { message?: string }).message ?? "")) return bad(`You can add up to ${MAX_CLAIMS} physical cards.`, 409)
       return apiErrorResponse(error, "api/physical/claims/raw")
     }
@@ -233,7 +227,7 @@ export async function POST(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   const g = await gate()
   if (g instanceof Response) return g
-  let body: { id?: unknown; quantity?: unknown } = {}
+  let body: { id?: unknown; quantity?: unknown; printing?: unknown } = {}
   try {
     body = ((await req.json()) ?? {}) as typeof body
   } catch {
@@ -242,6 +236,7 @@ export async function PATCH(req: NextRequest) {
   const id = String(body.id ?? "")
   const quantity = body.quantity
   if (!UUID.test(id)) return bad("id required")
+  if (quantity === undefined && typeof body.printing === "string" && body.printing) return setPrinting(g.id, id, body.printing.slice(0, 40))
   if (typeof quantity !== "number" || !Number.isInteger(quantity) || quantity < 1 || quantity > 999) return bad("Quantity must be a whole number from 1 to 999. To take a card off, remove it.")
   // A slab is one card by definition, so only raw rows change count. user_id in the filter: the service role bypasses RLS.
   const { data, error } = await supabase
@@ -255,6 +250,38 @@ export async function PATCH(req: NextRequest) {
   const row = Array.isArray(data) ? (data[0] as { id: string; quantity: number } | undefined) : undefined
   if (!row) return NextResponse.json({ error: "Not found" }, { status: 404, headers: NO_STORE })
   return NextResponse.json({ id: row.id, quantity: row.quantity }, { headers: NO_STORE })
+}
+
+/** Say which printing a raw card is. The printing must be one TCGplayer lists for that card. */
+async function setPrinting(userId: string, id: string, printing: string) {
+  const own = await boundedRead(
+    supabase.from("physical_card_claims").select("tcg_single_id").eq("id", id).eq("user_id", userId).eq("kind", "raw").limit(1),
+    "api/physical/claims/printing-own",
+  )
+  if (own.error) return apiErrorResponse(own.error, "api/physical/claims/printing-own")
+  const single = ((own.data ?? []) as { tcg_single_id: string | null }[])[0]?.tcg_single_id
+  if (!single) return NextResponse.json({ error: "Not found" }, { status: 404, headers: NO_STORE })
+  const known = await boundedRead(
+    supabase.from("tcg_single_prices").select("sub_type").eq("single_id", single).eq("sub_type", printing).limit(1),
+    "api/physical/claims/printing-known",
+  )
+  if (known.error) return apiErrorResponse(known.error, "api/physical/claims/printing-known")
+  if (((known.data ?? []) as unknown[]).length === 0) return bad("That card doesn't come in that printing.")
+  const { data, error } = await supabase
+    .from("physical_card_claims")
+    .update({ printing, updated_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("user_id", userId)
+    .eq("kind", "raw")
+    .select("id, printing")
+  if (error) {
+    // The unique index: this card is already listed in that printing, so the two rows are one card with two counts.
+    if ((error as { code?: string }).code === "23505") return bad("You already have that printing listed. Raise its count and remove this one.", 409)
+    return apiErrorResponse(error, "api/physical/claims/printing")
+  }
+  const row = Array.isArray(data) ? (data[0] as { id: string; printing: string } | undefined) : undefined
+  if (!row) return NextResponse.json({ error: "Not found" }, { status: 404, headers: NO_STORE })
+  return NextResponse.json({ id: row.id, printing: row.printing }, { headers: NO_STORE })
 }
 
 export async function DELETE(req: NextRequest) {

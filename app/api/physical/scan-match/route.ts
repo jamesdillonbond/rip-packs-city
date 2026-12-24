@@ -15,6 +15,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
 import { apiErrorResponse } from "@/lib/api-error"
+import { boundedRead } from "@/lib/api/bounded-read"
 import { withBoardBudget } from "@/lib/insights/board-page-fetch"
 import { anonIpKey, bumpAnonRates } from "@/lib/abuse/anon-rate"
 import { physicalScanAllowed, physicalScanEnabled } from "@/lib/physical/flags"
@@ -41,11 +42,30 @@ export type ScanCard = {
   matched: ScanCandidate
   /** True when the card was found only by varying the read's set total (OCR look-alikes); the page asks for a check. */
   fuzzy: boolean
+  /** The printings TCGplayer lists for the card, so the page can ask which one it is. null = that read failed. */
+  printings: string[] | null
 }
 
 const num = (v: unknown): number | null => {
   const n = typeof v === "number" ? v : typeof v === "string" ? Number(v) : NaN
   return Number.isFinite(n) ? n : null
+}
+
+/** Fills printings in place. The match stands without them, so a failed read leaves null and the page does not ask. */
+async function addPrintings(cards: ScanCard[]): Promise<void> {
+  if (cards.length === 0) return
+  const { data, error } = await boundedRead(
+    supabaseAdmin.from("tcg_single_prices").select("single_id, sub_type").in("single_id", cards.map((c) => c.single_id)).limit(500),
+    "api/physical/scan-match/printings",
+    4_000,
+  )
+  if (error || !Array.isArray(data)) {
+    console.error("[physical] scan printings read", (error as { message?: string } | null)?.message ?? "no rows array")
+    return
+  }
+  const by = new Map<string, string[]>()
+  for (const r of data as { single_id: string; sub_type: string }[]) by.set(r.single_id, [...(by.get(r.single_id) ?? []), r.sub_type])
+  for (const c of cards) c.printings = (by.get(c.single_id) ?? []).sort()
 }
 
 export async function GET(req: NextRequest) {
@@ -114,6 +134,7 @@ export async function GET(req: NextRequest) {
         set_match: r.set_match === true,
         matched: c,
         fuzzy: false,
+        printings: null,
       })
     }
     // A set-code hit is the card; stop before number-only candidates bury it under other sets.
@@ -158,9 +179,12 @@ export async function GET(req: NextRequest) {
           set_match: false,
           matched: base,
           fuzzy: true,
+          printings: null,
         })
       }
     }
   }
-  return NextResponse.json({ ok: true, parsed, cards: cards.slice(0, 24) }, { headers: NO_STORE })
+  const shown = cards.slice(0, 24)
+  await addPrintings(shown)
+  return NextResponse.json({ ok: true, parsed, cards: shown }, { headers: NO_STORE })
 }

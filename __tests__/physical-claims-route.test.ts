@@ -73,7 +73,16 @@ describe("claims route — raw", () => {
     const r = await post({ kind: "raw", singleId: SINGLE, via: "scan" })
     expect(r.status).toBe(201)
     expect(await r.json()).toEqual({ id: "c1", quantity: 3 })
-    expect(rpc).toHaveBeenCalledWith("add_raw_card_claim", { p_user_id: ME, p_tcg_single_id: SINGLE, p_added_via: "scan" })
+    expect(rpc).toHaveBeenCalledWith("add_raw_card_claim", { p_user_id: ME, p_tcg_single_id: SINGLE, p_added_via: "scan", p_printing: null })
+  })
+  it("sends the printing the collector chose; one the card does not come in is the caller's 400", async () => {
+    rpc.mockResolvedValueOnce({ data: [{ id: "c1", quantity: 1 }], error: null })
+    await post({ kind: "raw", singleId: SINGLE, via: "checklist", printing: "Reverse Holofoil" })
+    expect(rpc.mock.calls[0][1]).toMatchObject({ p_added_via: "checklist", p_printing: "Reverse Holofoil" })
+    rpc.mockResolvedValueOnce({ data: null, error: { message: "unknown printing for this card", code: "22023" } })
+    const r = await post({ kind: "raw", singleId: SINGLE, printing: "Foil" })
+    expect(r.status).toBe(400)
+    expect((await r.json()).error).toContain("printing")
   })
   it("a failed write or one that returns no row is an error, never 'added'", async () => {
     rpc.mockResolvedValueOnce({ data: null, error: { message: "boom", code: "XX000" } })
@@ -145,12 +154,21 @@ describe("claims route — PSA slab", () => {
 
 describe("claims route — GET and DELETE", () => {
   const claim = { id: "c1", kind: "raw", tcg_single_id: SINGLE, added_via: "scan", quantity: 2, grader: null, cert_number: null, grade: null, verified_by: null, verified_at: null, verified_subject: null, verified_year: null, verified_set: null, verified_card_number: null, created_at: "2026-12-22T00:00:00Z", tcg_singles: { game: "pokemon", name: "Snivy", group_name: "Black Bolt", card_number: "001/086", rarity: "Common", image_url: null, tcgplayer_url: null } }
-  it("prices the raw card Holofoil-first", async () => {
+  // Re-pinned 2026-12-24 (was "Holofoil-first"): a copy whose printing nobody stated must not raise the total.
+  it("prices an unsaid printing at the card's lowest, and lists the printings to choose from", async () => {
     results["physical_card_claims:select"] = [{ data: [claim], error: null, count: 1 }]
     results["tcg_single_prices:select"] = [{ data: [{ single_id: SINGLE, sub_type: "Normal", market_usd: 0.1, priced_on: "2026-12-22" }, { single_id: SINGLE, sub_type: "Holofoil", market_usd: 0.5, priced_on: "2026-12-22" }], error: null }]
     const b = await (await (await route()).GET()).json()
     expect(b).toMatchObject({ complete: true, total: 1, prices_unavailable: false })
-    expect(b.claims[0]).toMatchObject({ id: "c1", quantity: 2, market_usd: 0.5, card: { name: "Snivy" } })
+    expect(b.claims[0]).toMatchObject({ id: "c1", quantity: 2, market_usd: 0.1, printing: null, printings: ["Holofoil", "Normal"], card: { name: "Snivy" } })
+  })
+  it("prices a stated printing at its own market price, and never borrows another's", async () => {
+    const prices = { data: [{ single_id: SINGLE, sub_type: "Normal", market_usd: 0.1, priced_on: "2026-12-22" }, { single_id: SINGLE, sub_type: "Reverse Holofoil", market_usd: 0.5, priced_on: "2026-12-22" }, { single_id: SINGLE, sub_type: "Holofoil", market_usd: null, priced_on: null }], error: null }
+    for (const [printing, want] of [["Reverse Holofoil", 0.5], ["Holofoil", null]] as const) {
+      results["physical_card_claims:select"] = [{ data: [{ ...claim, printing }], error: null, count: 1 }]
+      results["tcg_single_prices:select"] = [{ ...prices }]
+      expect((await (await (await route()).GET()).json()).claims[0].market_usd).toBe(want)
+    }
   })
   it("a failed price read says prices are unavailable — no $0", async () => {
     results["physical_card_claims:select"] = [{ data: [claim], error: null, count: 1 }]
@@ -190,5 +208,33 @@ describe("claims route — PATCH quantity", () => {
     results["physical_card_claims:update"] = [{ data: [], error: null }, { data: null, error: { message: "boom" } }]
     expect((await patch({ id: SINGLE, quantity: 2 })).status).toBe(404)
     expect((await patch({ id: SINGLE, quantity: 2 })).status).toBeGreaterThanOrEqual(500)
+  })
+})
+
+describe("claims route — PATCH printing (2026-12-24)", () => {
+  const patch = async (body: unknown) => (await route()).PATCH(new NextRequest("https://www.rippackscity.com/api/physical/claims", { method: "PATCH", body: JSON.stringify(body) }))
+  const own = { data: [{ tcg_single_id: SINGLE }], error: null }
+  it("saves a printing the card comes in, on the caller's own row", async () => {
+    results["physical_card_claims:select"] = [own]
+    results["tcg_single_prices:select"] = [{ data: [{ sub_type: "Reverse Holofoil" }], error: null }]
+    results["physical_card_claims:update"] = [{ data: [{ id: SINGLE, printing: "Reverse Holofoil" }], error: null }]
+    const r = await patch({ id: SINGLE, printing: "Reverse Holofoil" })
+    expect(await r.json()).toEqual({ id: SINGLE, printing: "Reverse Holofoil" })
+    expect(calls.filter((c) => c.table === "physical_card_claims" && c.op === "eq" && c.args[0] === "user_id")).toHaveLength(2)
+  })
+  it("not theirs → 404, not a printing of that card → 400, neither writes", async () => {
+    results["physical_card_claims:select"] = [{ data: [], error: null }, own]
+    expect((await patch({ id: SINGLE, printing: "Normal" })).status).toBe(404)
+    results["tcg_single_prices:select"] = [{ data: [], error: null }]
+    expect((await patch({ id: SINGLE, printing: "Gold" })).status).toBe(400)
+    expect(calls.some((c) => c.op === "update")).toBe(false)
+  })
+  it("a printing already listed on another row is 409 with what to do", async () => {
+    results["physical_card_claims:select"] = [own]
+    results["tcg_single_prices:select"] = [{ data: [{ sub_type: "Normal" }], error: null }]
+    results["physical_card_claims:update"] = [{ data: null, error: { message: "dup", code: "23505" } }]
+    const r = await patch({ id: SINGLE, printing: "Normal" })
+    expect(r.status).toBe(409)
+    expect((await r.json()).error).toContain("already have that printing")
   })
 })

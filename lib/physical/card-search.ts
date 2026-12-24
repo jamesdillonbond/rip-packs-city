@@ -16,6 +16,8 @@ export type SearchCard = {
   tcgplayer_url: string | null
   market_usd: number | null
   priced_on: string | null
+  /** The printings TCGplayer lists, so the page can ask which one it is. */
+  printings: string[]
 }
 type Row = {
   id: string
@@ -62,7 +64,7 @@ export function rankCards(rows: Row[], q: string): SearchCard[] {
   return rows
     .map((r) => {
       const p = price(r.tcg_single_prices)
-      return { single_id: r.id, game: r.game, set_name: r.group_name, set_code: r.set_code, name: r.name, card_number: r.card_number, rarity: r.rarity, image_url: r.image_url, tcgplayer_url: r.tcgplayer_url, market_usd: p?.usd ?? null, priced_on: p?.on ?? null }
+      return { single_id: r.id, game: r.game, set_name: r.group_name, set_code: r.set_code, name: r.name, card_number: r.card_number, rarity: r.rarity, image_url: r.image_url, tcgplayer_url: r.tcgplayer_url, market_usd: p?.usd ?? null, priced_on: p?.on ?? null, printings: (r.tcg_single_prices ?? []).map((x) => x.sub_type).sort() }
     })
     .sort((a, b) => Number(b.name.toLowerCase().startsWith(whole)) - Number(a.name.toLowerCase().startsWith(whole)) || (b.market_usd ?? -1) - (a.market_usd ?? -1) || a.single_id.localeCompare(b.single_id))
 }

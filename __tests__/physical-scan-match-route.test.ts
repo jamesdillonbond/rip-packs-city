@@ -7,7 +7,9 @@ import { NextRequest } from "next/server"
 
 const rpc = vi.fn()
 const bump = vi.fn()
-vi.mock("@/lib/supabase", () => ({ supabaseAdmin: { rpc: (...a: unknown[]) => rpc(...a) } }))
+/** The printings read after a match (2026-12-24): .from().select().in().limit(). */
+const printings = vi.fn(async (): Promise<{ data: unknown; error: unknown }> => ({ data: [], error: null }))
+vi.mock("@/lib/supabase", () => ({ supabaseAdmin: { rpc: (...a: unknown[]) => rpc(...a), from: () => ({ select: () => ({ in: () => ({ limit: () => printings() }) }) }) } }))
 vi.mock("@/lib/abuse/anon-rate", () => ({ anonIpKey: () => "1.2.3.4", bumpAnonRates: (...a: unknown[]) => bump(...a) }))
 const me = { id: "15548e5c-6241-4d15-9e49-1eaed584f2a2" as string | null }
 vi.mock("@/lib/auth/supabase-server", () => ({ getCurrentUser: async () => (me.id ? { id: me.id } : null) }))
@@ -53,6 +55,17 @@ describe("scan-match route", () => {
     expect(rpc).toHaveBeenCalledTimes(1)
     expect(rpc.mock.calls[0][1]).toEqual({ p_game: "pokemon", p_set_code: "SSP", p_number: "122/191", p_limit: 12 })
     expect(body.cards[0]).toMatchObject({ single_id: "a", market_usd: 1.5, set_match: true })
+  })
+  it("carries each card's printings; a failed printings read leaves them unknown and the match stands", async () => {
+    process.env.PHYSICAL_SCAN = "1"
+    bump.mockResolvedValue({ allowed: true })
+    rpc.mockResolvedValue({ data: [row({ single_id: "a", set_match: true })], error: null })
+    printings.mockResolvedValueOnce({ data: [{ single_id: "a", sub_type: "Reverse Holofoil" }, { single_id: "a", sub_type: "Normal" }], error: null })
+    expect((await (await get("?q=SSP%20EN%20122/191")).json()).cards[0].printings).toEqual(["Normal", "Reverse Holofoil"])
+    printings.mockResolvedValueOnce({ data: null, error: { message: "boom" } })
+    const r = await get("?q=SSP%20EN%20122/191")
+    expect(r.status).toBe(200)
+    expect((await r.json()).cards[0]).toMatchObject({ single_id: "a", printings: null })
   })
   it("no exact match → one retry with the total's look-alikes, flagged fuzzy", async () => {
     process.env.PHYSICAL_SCAN = "1"
@@ -118,5 +131,23 @@ describe("/cards page (my physical cards)", () => {
     await expect(mod.default()).rejects.toThrow("NEXT_NOT_FOUND")
     process.env.PHYSICAL_SCAN_USERS = "15548e5c-6241-4d15-9e49-1eaed584f2a2"
     await expect(mod.default()).resolves.toBeTruthy()
+  })
+})
+
+describe("/cards/import and /cards/set/<id> pages (2026-12-24)", () => {
+  it("follow the same switch, and a set id that is not a number is 404", async () => {
+    vi.doMock("next/navigation", () => ({ notFound: () => { throw new Error("NEXT_NOT_FOUND") } }))
+    const imp = (await import("@/app/cards/import/page")).default
+    const set = (await import("@/app/cards/set/[groupId]/page")).default
+    const open = (groupId: string) => set({ params: Promise.resolve({ groupId }) })
+    for (const users of [null, "someone-else"]) {
+      if (users) { process.env.PHYSICAL_SCAN = "users"; process.env.PHYSICAL_SCAN_USERS = users }
+      await expect(imp()).rejects.toThrow("NEXT_NOT_FOUND")
+      await expect(open("24073")).rejects.toThrow("NEXT_NOT_FOUND")
+    }
+    process.env.PHYSICAL_SCAN_USERS = "15548e5c-6241-4d15-9e49-1eaed584f2a2"
+    await expect(imp()).resolves.toBeTruthy()
+    await expect(open("24073")).resolves.toBeTruthy()
+    await expect(open("24073x")).rejects.toThrow("NEXT_NOT_FOUND")
   })
 })

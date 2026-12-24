@@ -6,11 +6,15 @@
 
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
+import { announceClaimsChanged } from "@/lib/physical/claims-changed"
 
 type Claim = {
   id: string
   kind: "raw" | "graded"
   quantity: number
+  /** Which printing this copy is; null = not said. printings = what TCGplayer lists for the card. */
+  printing?: string | null
+  printings?: string[]
   added_via: string
   created_at: string
   card: { game: string; name: string; set_name: string; card_number: string | null; rarity: string | null; image_url: string | null; tcgplayer_url: string | null } | null
@@ -95,24 +99,28 @@ export default function MyPhysicalCards() {
         return
       }
       void load()
+      announceClaimsChanged()
     } catch {
       setRemoveError("Couldn't remove that card — check your connection.")
     }
   }, [load])
 
-  const setQuantity = useCallback(async (id: string, quantity: number) => {
+  const patch = useCallback(async (id: string, change: { quantity: number } | { printing: string }, failed: string) => {
     setRemoveError(null)
     try {
-      const res = await fetch("/api/physical/claims", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, quantity }) })
+      const res = await fetch("/api/physical/claims", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, ...change }) })
       if (!res.ok) {
-        setRemoveError(await errorCopy(res, "Couldn't change the count."))
+        setRemoveError(await errorCopy(res, `${failed}.`))
         return
       }
       void load()
+      announceClaimsChanged()
     } catch {
-      setRemoveError("Couldn't change the count — check your connection.")
+      setRemoveError(`${failed} — check your connection.`)
     }
   }, [load])
+  const setQuantity = useCallback((id: string, quantity: number) => patch(id, { quantity }, "Couldn't change the count"), [patch])
+  const setPrinting = useCallback((id: string, printing: string) => patch(id, { printing }, "Couldn't change the printing"), [patch])
 
   const raw = list.state === "ok" ? list.claims.filter((c) => c.kind === "raw") : []
   const slabs = list.state === "ok" ? list.claims.filter((c) => c.kind === "graded") : []
@@ -123,7 +131,8 @@ export default function MyPhysicalCards() {
   return (
     <div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 18 }}>
-        <Link href="/cards/scan" style={{ ...btn(true), display: "inline-flex", alignItems: "center", textDecoration: "none" }}>Scan a card</Link>
+        <Link href="/cards/scan" style={{ ...btn(true), display: "inline-flex", alignItems: "center", textDecoration: "none" }}>Scan or search a card</Link>
+        <Link href="/cards/import" style={{ ...btn(), display: "inline-flex", alignItems: "center", textDecoration: "none" }}>Import from another app</Link>
       </div>
 
       <section style={{ border: "1px solid var(--rpc-border-subtle)", borderRadius: 12, padding: 14, marginBottom: 22, background: "var(--rpc-surface)" }}>
@@ -148,7 +157,7 @@ export default function MyPhysicalCards() {
       {list.state === "loading" ? <p data-testid="cards-loading" style={muted}>Loading your cards…</p> : null}
       {list.state === "error" ? <p data-testid="cards-error" style={{ ...muted, color: "var(--rpc-text-secondary)" }}>{list.message}</p> : null}
       {list.state === "ok" && list.claims.length === 0 ? (
-        <p data-testid="cards-empty" style={muted}>No physical cards yet. Scan one, or add a PSA slab by its cert number above.</p>
+        <p data-testid="cards-empty" style={muted}>No physical cards yet. Scan one, import a list from another app, or add a PSA slab by its cert number above.</p>
       ) : null}
 
       {slabs.length > 0 ? (
@@ -182,7 +191,7 @@ export default function MyPhysicalCards() {
             {list.state === "ok" && list.pricesUnavailable
               ? "Prices couldn't be loaded just now."
               : priced.length > 0
-                ? `${usd(pricedTotal)} at TCGplayer market for ${raw.length === 1 ? "this card" : priced.length === raw.length ? "all cards" : `${priced.length} of ${raw.length} cards`} — the card in general, not your copy's condition.`
+                ? `${usd(pricedTotal)} at TCGplayer market for ${raw.length === 1 ? "this card" : priced.length === raw.length ? "all cards" : `${priced.length} of ${raw.length} cards`}${list.state === "ok" && !list.complete ? " shown here" : ""} — the card in general, not your copy's condition.`
                 : "No TCGplayer market price for these cards yet."}
           </p>
           <ul data-testid="cards-raw" style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 10 }}>
@@ -198,6 +207,15 @@ export default function MyPhysicalCards() {
                 <span style={{ ...muted, fontSize: 11, display: "block" }}>{c.card?.set_name}{c.card?.card_number ? ` · ${c.card.card_number}` : ""}</span>
                 <span style={{ ...mono, fontSize: 13, display: "block", marginTop: 4, color: "var(--rpc-text-primary)" }}>{c.market_usd != null ? usd(c.market_usd) : "—"}</span>
                 <span style={{ ...muted, fontSize: 10, display: "block" }}>{c.market_usd != null ? "TCGplayer market" : list.state === "ok" && list.pricesUnavailable ? "Price unavailable" : "No market price"}</span>
+                {(c.printings?.length ?? 0) > 1 ? (
+                  <label style={{ ...muted, fontSize: 10, display: "block", marginTop: 6 }}>
+                    Printing
+                    <select aria-label={`Printing of ${c.card?.name ?? "card"}`} value={c.printing ?? ""} onChange={(e) => e.target.value && void setPrinting(c.id, e.target.value)} style={{ ...mono, display: "block", width: "100%", minHeight: 36, marginTop: 2, fontSize: 12, borderRadius: 6, border: "1px solid var(--rpc-border)", background: "var(--rpc-surface)", color: "var(--rpc-text-primary)" }}>
+                      {c.printing == null ? <option value="">Not said (lowest price shown)</option> : null}
+                      {c.printings!.map((p) => <option key={p} value={p}>{p}</option>)}
+                    </select>
+                  </label>
+                ) : c.printing ? <span style={{ ...muted, fontSize: 10, display: "block" }}>{c.printing}</span> : null}
                 <span style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 6, flexWrap: "wrap" }}>
                   <button type="button" aria-label={`One fewer ${c.card?.name ?? "card"}`} disabled={c.quantity <= 1} onClick={() => void setQuantity(c.id, c.quantity - 1)} style={{ ...btn(), minHeight: 32, minWidth: 32, padding: 0, fontSize: 14, opacity: c.quantity <= 1 ? 0.4 : 1 }}>−</button>
                   <span data-testid="raw-qty" style={{ ...mono, fontSize: 12, color: "var(--rpc-text-primary)" }}>{c.quantity}</span>

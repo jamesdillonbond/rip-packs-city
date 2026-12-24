@@ -31,6 +31,8 @@ type Card = {
   set_match: boolean
   fuzzy?: boolean
   matched?: { number: string }
+  /** The card's printings; null or absent when that read failed, and then the page does not ask. */
+  printings?: string[] | null
 }
 type Claim =
   | { state: "idle" }
@@ -100,6 +102,7 @@ export default function CardScanner() {
   const [typed, setTyped] = useState("")
   const [lookup, setLookup] = useState<Lookup>({ state: "idle" })
   const [picked, setPicked] = useState<string | null>(null)
+  const [printing, setPrinting] = useState<string | null>(null)
   const [via, setVia] = useState<"scan" | "typed">("typed")
   const [claim, setClaim] = useState<Claim>({ state: "idle" })
   const [camera, setCamera] = useState<"off" | "starting" | "on" | "denied">("off")
@@ -125,8 +128,15 @@ export default function CardScanner() {
     void workerRef.current?.terminate()
   } }, [])
 
+  const pick = useCallback((id: string) => {
+    setPicked(id)
+    setPrinting(null)
+    setClaim({ state: "idle" })
+  }, [])
+
   const find = useCallback(async (text: string, from: "scan" | "typed" = "typed") => {
     setPicked(null)
+    setPrinting(null)
     setVia(from)
     setClaim({ state: "idle" })
     setLookup({ state: "busy", what: "Looking it up…" })
@@ -153,7 +163,7 @@ export default function CardScanner() {
       const res = await fetch("/api/physical/claims", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ kind: "raw", singleId, via }),
+        body: JSON.stringify({ kind: "raw", singleId, via, ...(printing ? { printing } : {}) }),
       })
       if (!res.ok) {
         setClaim({ state: "error", message: (await routeError(res)) ?? "Couldn't add it. Try again." })
@@ -166,7 +176,7 @@ export default function CardScanner() {
     } catch {
       setClaim({ state: "error", message: "Couldn't add it — check your connection and try again." })
     }
-  }, [via])
+  }, [via, printing])
 
   const ocr = useCallback(async (canvas: HTMLCanvasElement) => {
     try {
@@ -267,6 +277,7 @@ export default function CardScanner() {
   }, [ocr, mode])
 
   const busy = lookup.state === "busy"
+  const pickedPrintings = (lookup.state === "done" ? lookup.cards.find((c) => c.single_id === picked)?.printings : null) ?? []
 
   return (
     <div data-testid="card-scanner">
@@ -379,7 +390,7 @@ export default function CardScanner() {
             <ul data-testid="scan-cards" style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 10 }}>
               {lookup.cards.map((c) => (
                 <li key={c.single_id}>
-                  <button type="button" aria-pressed={picked === c.single_id} onClick={() => setPicked(c.single_id)} style={{ width: "100%", textAlign: "left", padding: 8, borderRadius: 10, cursor: "pointer", background: "var(--rpc-surface)", border: `2px solid ${picked === c.single_id ? "var(--rpc-red)" : "var(--rpc-border-subtle)"}`, color: "var(--rpc-text-secondary)" }}>
+                  <button type="button" aria-pressed={picked === c.single_id} onClick={() => pick(c.single_id)} style={{ width: "100%", textAlign: "left", padding: 8, borderRadius: 10, cursor: "pointer", background: "var(--rpc-surface)", border: `2px solid ${picked === c.single_id ? "var(--rpc-red)" : "var(--rpc-border-subtle)"}`, color: "var(--rpc-text-secondary)" }}>
                     <span style={{ display: "flex", justifyContent: "center", background: "var(--rpc-black)", borderRadius: 6, aspectRatio: "5 / 7", overflow: "hidden", marginBottom: 6 }}>
                       {c.image_url ? (
                         // eslint-disable-next-line @next/next/no-img-element
@@ -395,6 +406,14 @@ export default function CardScanner() {
                 </li>
               ))}
             </ul>
+            {pickedPrintings.length > 1 ? (
+              <div data-testid="scan-printings" role="group" aria-label="Which printing is it" style={{ marginTop: 14, display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+                <span style={muted}>Which printing?</span>
+                {[...pickedPrintings, null].map((p) => (
+                  <button key={p ?? "unsaid"} type="button" aria-pressed={printing === p} onClick={() => setPrinting(p)} style={{ ...btn(printing === p), fontSize: 12, padding: "0 12px" }}>{p ?? "Not sure"}</button>
+                ))}
+              </div>
+            ) : null}
             <div style={{ marginTop: 14, display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
               <button
                 type="button"

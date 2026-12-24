@@ -56,6 +56,26 @@ describe("CardScanner", () => {
     typeAndFind("snivy")
     await waitFor(() => expect(document.body.textContent).toContain("That matches a lot of cards."))
   })
+  it("asks which printing only when the card comes more than one way, and sends the answer", async () => {
+    const f = vi.fn(async (url: string, _init?: RequestInit) =>
+      String(url).startsWith("/api/physical/claims")
+        ? new Response(JSON.stringify({ id: "c1", quantity: 1 }), { status: 201 })
+        : new Response(JSON.stringify({ ok: true, cards: [card({ printings: ["Normal", "Reverse Holofoil"] }), card({ single_id: "b", name: "Servine", printings: ["Holofoil"] }), card({ single_id: "c", name: "Serperior", printings: null })] }), { status: 200 }),
+    )
+    vi.stubGlobal("fetch", f)
+    render(<CardScanner />)
+    typeAndFind("snivy")
+    await waitFor(() => expect(screen.getByTestId("scan-cards")).toBeTruthy())
+    for (const one of ["Servine", "Serperior"]) {
+      fireEvent.click(screen.getByText(one))
+      expect(screen.queryByTestId("scan-printings")).toBeNull()
+    }
+    fireEvent.click(screen.getByText("Snivy"))
+    fireEvent.click(screen.getByRole("button", { name: "Reverse Holofoil" }))
+    fireEvent.click(screen.getByTestId("scan-claim"))
+    await screen.findByTestId("scan-claim-done")
+    expect(JSON.parse(String(f.mock.calls.find((c) => String(c[0]) === "/api/physical/claims")![1]!.body))).toEqual({ kind: "raw", singleId: "a", via: "typed", printing: "Reverse Holofoil" })
+  })
   it("a name with no match says so in words about a name, not a number", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ok: true, cards: [], more: false }), { status: 200 })))
     render(<CardScanner />)

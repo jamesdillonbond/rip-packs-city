@@ -15,6 +15,18 @@ const root = process.cwd()
 
 const PINS = [
   {
+    // Added 2026-12-24 (new). A collection import SETS counts, so the same file twice changes nothing.
+    fn: "import_raw_card_claims",
+    test: "supabase/tests/import_raw_card_claims.sql",
+    migration: "supabase/migrations/20261224173321_audit_20261224_physical_claims_printing_import_and_sets.sql",
+  },
+  {
+    // Added 2026-12-24 (new). A stated printing is priced at its own price, an unsaid one at the lowest; unpriced copies are counted.
+    fn: "get_physical_collection_sets",
+    test: "supabase/tests/import_raw_card_claims.sql",
+    migration: "supabase/migrations/20261224173321_audit_20261224_physical_claims_printing_import_and_sets.sql",
+  },
+  {
     // Added 2026-12-23 (new). The hourly price-history writer reads and writes the PARENT tables: buckets land on
     // both sides of a partition boundary (it named the 2026 partitions, and would have written nothing from the
     // first hour of 2027 while reporting nothing missing).

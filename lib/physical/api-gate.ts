@@ -1,5 +1,5 @@
 // The physical-cards preview gate for API routes (2026-12-24): one copy of "off → 404, signed out → 401, not on the
-// preview list → the same 404 as off". Used by /api/physical/search.
+// preview list → the same 404 as off". Used by /api/physical/{claims,search,import,sets}.
 
 import { NextResponse } from "next/server"
 import { requireUser } from "@/lib/auth/supabase-server"
