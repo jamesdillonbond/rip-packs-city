@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 11:32 AM PT — 🩹 code — the card scanner's camera and photo reader work from the button, not only from the address bar (Cowork cloud, attended)
+
+- **Found** reading the live headers after the 11:16 AM push. `proxy.ts` allows the camera and WebAssembly on `/cards/scan` alone, but a browser keeps the headers of the page it last loaded in FULL. From the "Scan or search a card" button on `/cards`, or the redirect after signing in, both were blocked, and the page read as "camera denied". Live since 12-22, preview account only. Reproduced in Chrome with a simulated camera: direct ON, from the button BLOCKED.
+- **Fix:** `lib/physical/scan-document.ts`. The scanner reloads itself once when the document was loaded as another page; at most one reload in 30 seconds, none without session storage. Same Chrome run after: ON from all three ways in.
+- **Pacing:** the preview's first real try is next, and this breaks it, so it goes now.
+- **Revert:** `git revert` the commit "Card scanner: the camera works from an in-app link". No DB change.
+
 ### 2026-12-24 · 11:21 AM PT — 🗄 DB + ⚡ code — MFL: squad value by day, promotions and relegations, Clubs and Packs in the sitemap (Claude cloud, attended: Trevor "Do it all", 11:06 AM PT)
 
 - **Applied 11:09 AM PT:** `20261224190922_audit_20261224_mfl_squad_value_daily_and_division_moves` — table `mfl_squad_value_daily` (one row per squad per Pacific day, ~4,400 a day, RLS on), `mfl_squad_values_apply` and `get_mfl_division_moves` (service role only; anon has no EXECUTE).
@@ -25,7 +32,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **Scheduled task "Rpc surface qa"** (`trig_017kM9bfFu6zGuBZV72xb5Ny`, Thursdays 9:15 AM PT): prompt rewritten in place with the same exception; the Pack Sniper checks now follow the 12-20 retirement (redirects, the pack-page panel, both outbound-click surfaces); the CI mobile checks replace the unreachable 390px Chrome window; the 12-24 firewall-checkpoint caveat; the 12-24 sitemap sample; the privacy-suffix line now says the flag ended. Re-signed by the laptop.
 - **Revert:** `git revert` the commit titled "surface QA: copy-only fixes allowed; prompt follows the Pack Sniper retirement"; restore the old prompt from this session's start (it is quoted in full in the 12-24 9:15 AM PT run).
 
-### 2026-12-24 · 11:15 AM PT — 🗄 DB live, CODE right behind the 11:14 AM PT push — physical cards: a public profile section (off by default) and logging packs you opened (Cowork cloud, attended)
+### 2026-12-24 · 11:15 AM PT — 🗄 DB live, CODE LIVE 11:16 AM PT, every CI job green — physical cards: a public profile section (off by default) and logging packs you opened (Cowork cloud, attended)
 
 - **DB applied 11:13 AM PT on Trevor's yes** (asked and answered 11:12): `20261224191308`, two empty tables (`physical_profile_settings`, `physical_openings`) and three service_role functions (`get_public_physical_cards`, `get_set_pack_price`, `log_physical_opening`). Nothing existing changed. Live bodies equal the tested ones by md5; anon and authenticated cannot execute them; `check_secdef_anon_execute_violations()` is `[]`. A self-aborting trial save on production: hidden before opting in, the same save twice added one card, no price in the cards-only view; 0 rows left.
 - **Code** ("Physical cards: show them on your profile, log packs you opened"), preview accounts only. How it works and how it was tested: last section of `docs/physical/scan-to-claim.md`.
