@@ -48,7 +48,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **UFC Hot Floors: not built.** A sweep is 3+ copies of one edition by one buyer; no UFC edition sold more than 2 in 30 days. Bar changed to 3 sweeps in 30 days.
 - **Revert:** `git revert` the commit "New UFC editions on Aptos add themselves"; `DROP FUNCTION public.add_ufc_aptos_edition(text, integer, integer, jsonb, text)`.
 
-### 2026-12-24 · 12:56 PM PT — ✨ CODE (1:10 PM PT slot, behind Pinnacle 1:00 and physical cards 1:05) — MFL Player Prices board; the daily Player read catches up a missed day (Claude cloud, attended: Trevor "Yes do it all", 12:15 PM PT)
+### 2026-12-24 · 12:45 PM PT — ✨ CODE (out 1:06 PM PT, right behind Pinnacle 1:01, physical cards 1:02 and the pack summary 1:04, to share one cache reset) — MFL Player Prices board; the daily Player read catches up a missed day (Claude cloud, attended: Trevor "Yes do it all", 12:15 PM PT)
 
 - **Board:** `/insights/mfl-player-prices` and its JSON twin: what a fresh pull, rating and age each do to an MFL Player's sale price, from the ladders the Player pages already price with (no new price model, no DB change). Registered in the hub, menu, sitemap (133), llms.txt, smoke list; linked from the MFL overview and Players section.
 - **Daily Player read:** `lib/flow-items/mfl-catalog.ts` takes the seventh read longest ago (median read time of 15 sampled Players a slice) instead of the UTC day's. Checked against production 12:20 PM PT: it picks slice 2, the one 12-19 missed, so 12-25 5:23 AM PT catches it up. If the read times cannot be read it falls back to the calendar and the run fails saying so.
