@@ -98,6 +98,11 @@ const TOOLS: Tool[] = [
     fullLoad: true,
   },
   {
+    href: "/admin/cert-disputes",
+    title: "Slab Disputes",
+    blurb: "A collector says a PSA slab on someone else's profile is theirs. See both sides, email them, and move the slab or leave it.",
+  },
+  {
     href: "/admin/storage-fix",
     title: "Flow Storage Fix",
     blurb: "A collector stuck on error 1103? Check the account, see if Dapper already refilled it, and send the fix from your Flow Wallet.",

@@ -81,9 +81,14 @@ export default function PrivacyPage() {
             magic-link authentication so we can identify your saved profile
             across devices. If you add a wallet address or a marketplace username
             to your profile, we store that public identifier and read publicly
-            available on-chain and marketplace data about it. Rip Packs City is
-            read-only: there is no wallet connection anywhere on the site, and RPC
-            never moves, sells or spends anything on your behalf.
+            available on-chain and marketplace data about it. RPC never asks for
+            your keys, never holds your collectibles, and never moves, sells or
+            spends anything on its own. Connecting a Flow wallet is optional and
+            happens in two places: claiming a giveaway pack, where you sign to
+            show the wallet is yours, and finishing a trade, which you approve in
+            your own wallet. We receive that wallet&apos;s public address. The
+            connection opens through Flow&apos;s wallet picker and, on a phone,
+            WalletConnect.
             If you use the AI concierge, your messages and our responses
             are processed by Anthropic&apos;s Claude API to generate replies, and
             we store the conversation (your messages, our replies, the page you
@@ -95,7 +100,16 @@ export default function PrivacyPage() {
             you save wallets, pin trophy moments, or fill out your bio, that
             information is stored against your user account. If you redeem a
             physical reward, we collect the shipping address you give us for
-            that delivery only. Page views, clicks on
+            that delivery only. If you add physical cards to your account, we
+            store what you save: which cards, how many, which printing, any packs
+            you log, and the cert number of a graded slab. The card scanner reads
+            a card or slab label on your own device, and the photo never leaves
+            it; we receive only the text it read. Your physical cards are private
+            unless you choose to show them on your public profile, and a cert
+            number is never shown there. If you tell us a slab listed by someone
+            else is yours, we use the photo you email us only to settle that, and
+            we ask the other collector about the slab without saying who asked.
+            Page views, clicks on
             marketplace links, and browser error reports (the error message,
             a stack trace, the page path, and a truncated browser type) are
             recorded with your browser&apos;s user agent and the referring page,
@@ -133,7 +147,9 @@ export default function PrivacyPage() {
             advertising. We do not use click-tracking links: a link in our
             email goes straight to the page it names. Alerts you choose to receive on Telegram are delivered by
             Telegram. Cloudflare Workers proxy a small number of public
-            marketplace API calls. None of these vendors receive more than the
+            marketplace API calls. When you add a graded slab, its cert number,
+            and nothing about you, is sent to PSA to confirm the card and grade.
+            None of these vendors receive more than the
             data necessary to perform their function, and none sells it.
             Retention: feature-usage events 31 days; concierge transcripts 90
             days; anonymous page-view telemetry 180 days; daily holdings
@@ -222,7 +238,7 @@ export default function PrivacyPage() {
             limited liability company.
           </Section>
 
-          <LastUpdated text="Last updated: December 6, 2026. Changed: a one-hour cookie remembers the page you asked to sign in from (see Cookies and storage)." />
+          <LastUpdated text="Last updated: December 24, 2026. Changed: what we keep when you add physical cards, that a slab's cert number is checked with PSA, and where you can connect a Flow wallet (see What we collect and Where it's stored)." />
         </div>
       </main>
 

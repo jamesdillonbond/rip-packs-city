@@ -6,7 +6,9 @@
 
 import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
+import CertDispute from "@/components/physical/CertDispute"
 import { announceClaimsChanged } from "@/lib/physical/claims-changed"
+import { refusal } from "@/lib/physical/refusal"
 
 /** Raw cards listed before "Show all": a big import must not bury what sits below the list. */
 const FIRST_RAW = 12
@@ -41,19 +43,12 @@ const btn = (primary = false): React.CSSProperties => ({
   color: primary ? "#fff" : "var(--rpc-text-secondary)",
 })
 
-async function errorCopy(res: Response, fallback: string): Promise<string> {
-  try {
-    const b = (await res.json()) as { error?: unknown }
-    return typeof b?.error === "string" ? b.error : fallback
-  } catch {
-    return fallback
-  }
-}
+const errorCopy = async (res: Response, fallback: string): Promise<string> => (await refusal(res, fallback)).message
 
 export default function MyPhysicalCards() {
   const [list, setList] = useState<List>({ state: "loading" })
   const [cert, setCert] = useState("")
-  const [certState, setCertState] = useState<{ state: "idle" | "busy" } | { state: "error" | "done"; message: string }>({ state: "idle" })
+  const [certState, setCertState] = useState<{ state: "idle" | "busy" } | { state: "error" | "done"; message: string; dispute?: string }>({ state: "idle" })
   const [allRaw, setAllRaw] = useState(false)
   const [removeError, setRemoveError] = useState<string | null>(null)
 
@@ -81,7 +76,8 @@ export default function MyPhysicalCards() {
     try {
       const res = await fetch("/api/physical/claims", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "graded", grader: "psa", certNumber: cert }) })
       if (!res.ok) {
-        setCertState({ state: "error", message: await errorCopy(res, "Couldn't add that slab. Try again.") })
+        const r = await refusal(res, "Couldn't add that slab. Try again.")
+        setCertState({ state: "error", message: r.message, dispute: r.disputable ? cert : undefined })
         return
       }
       const b = (await res.json()) as { slab?: { grade?: unknown; subject?: unknown } }
@@ -155,6 +151,7 @@ export default function MyPhysicalCards() {
         {certState.state === "error" || certState.state === "done" ? (
           <p data-testid={certState.state === "error" ? "slab-error" : "slab-done"} style={{ ...muted, color: "var(--rpc-text-secondary)", marginTop: 8 }}>{certState.message}</p>
         ) : null}
+        {certState.state === "error" && certState.dispute ? <CertDispute key={certState.dispute} cert={certState.dispute} /> : null}
       </section>
 
       {removeError ? <p data-testid="remove-error" style={{ ...muted, color: "var(--rpc-text-secondary)" }}>{removeError}</p> : null}

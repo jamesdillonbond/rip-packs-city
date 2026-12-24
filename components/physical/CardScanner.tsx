@@ -15,7 +15,9 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { parseCardText, SCAN_GAMES, type ScanGame } from "@/lib/physical/card-scan"
 import { certCandidates } from "@/lib/physical/psa"
+import CertDispute from "@/components/physical/CertDispute"
 import { cardDay } from "@/lib/physical/profile-section"
+import { refusal } from "@/lib/physical/refusal"
 import { reloadIfAnotherPagesHeaders } from "@/lib/physical/scan-document"
 
 type Card = {
@@ -46,7 +48,7 @@ type Slab =
   | { state: "read"; candidates: string[] }
   | { state: "busy" }
   | { state: "done"; message: string }
-  | { state: "error"; message: string }
+  | { state: "error"; message: string; dispute?: string }
 type Lookup =
   | { state: "idle" }
   | { state: "busy"; what: string }
@@ -224,7 +226,8 @@ export default function CardScanner() {
     try {
       const res = await fetch("/api/physical/claims", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "graded", grader: "psa", certNumber }) })
       if (!res.ok) {
-        setSlab({ state: "error", message: (await routeError(res)) ?? "Couldn't add that slab. Try again." })
+        const r = await refusal(res, "Couldn't add that slab. Try again.")
+        setSlab({ state: "error", message: r.message, dispute: r.disputable ? certNumber : undefined })
         return
       }
       // A 2xx must carry PSA's grade; anything else is not shown as added.
@@ -355,6 +358,7 @@ export default function CardScanner() {
             </p>
           ) : null}
           {slab.state === "error" ? <p data-testid="slab-error" style={{ ...muted, color: "var(--rpc-text-secondary)" }}>{slab.message}</p> : null}
+          {slab.state === "error" && slab.dispute ? <CertDispute key={slab.dispute} cert={slab.dispute} /> : null}
         </div>
       ) : null}
       {mode === "card" ? <>

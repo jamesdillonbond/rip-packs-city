@@ -65,6 +65,9 @@ export function pickPrice(rows: PriceRow[], printing: string | null = null): { m
   return { market_usd: priced[0].market_usd as number, priced_on: priced[0].priced_on }
 }
 
+/** disputable: the page may offer "This is my slab" (/api/physical/cert-dispute). */
+const heldElsewhere = () => NextResponse.json({ error: "That slab is already on another collector's profile.", disputable: true }, { status: 409, headers: NO_STORE })
+
 export async function GET() {
   const g = await gate()
   if (g instanceof Response) return g
@@ -174,7 +177,7 @@ export async function POST(req: NextRequest) {
     )
     if (existing.error) return apiErrorResponse(existing.error, "api/physical/claims/cert-exists")
     const owner = ((existing.data ?? []) as { id: string; user_id: string }[])[0]
-    if (owner) return bad(owner.user_id === g.id ? "That slab is already in your profile." : "That slab is already on another collector's profile.", 409)
+    if (owner) return owner.user_id === g.id ? bad("That slab is already in your profile.", 409) : heldElsewhere()
 
     // PSA's free API answers 100 calls a day (psacard.com/publicapi/documentation, read 2026-12-24), so the site-wide cap
     // stays under that: past it PSA refuses and the collector would read "couldn't reach PSA" instead of the real reason.
@@ -210,7 +213,7 @@ export async function POST(req: NextRequest) {
       .single()
     if (error) {
       const code = (error as { code?: string }).code
-      if (code === "23505") return bad("That slab is already on another collector's profile.", 409)
+      if (code === "23505") return heldElsewhere()
       if (code === "P0001" && /row cap/.test((error as { message?: string }).message ?? "")) return bad(`You can add up to ${MAX_CLAIMS} physical cards.`, 409)
       return apiErrorResponse(error, "api/physical/claims/graded")
     }
