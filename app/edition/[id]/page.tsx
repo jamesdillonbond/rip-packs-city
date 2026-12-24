@@ -4,7 +4,7 @@
 // SEO-rendering implementation moved to
 // app/(collections)/[collection]/edition/[slug]/page.tsx in Phase 1B.
 
-import { notFound, redirect } from "next/navigation"
+import { notFound, permanentRedirect } from "next/navigation"
 import { getCollectionByDbSlug } from "@/lib/collection-slug"
 import { lookupLegacyEdition, UUID_RE } from "@/lib/edition/legacy-redirect"
 
@@ -28,5 +28,8 @@ export default async function LegacyEditionRedirect(
   const coll = getCollectionByDbSlug(target.collectionDbSlug)
   if (!coll) notFound()
 
-  redirect(`/${coll.urlSlug}/edition/${encodeURIComponent(target.externalId)}`)
+  // 2026-12-23: permanent (308). An edition's uuid maps to one canonical address for good, and this
+  // line is reached only after a SUCCESSFUL lookup: a failed read throws above and a miss 404s, so
+  // nothing temporary is ever answered as permanent.
+  permanentRedirect(`/${coll.urlSlug}/edition/${encodeURIComponent(target.externalId)}`)
 }

@@ -537,14 +537,19 @@ async function getPlayerAliasMap(): Promise<Map<string, string>> {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY
   if (!url || !key) throw new SitemapReadIncomplete('player aliases: supabase env missing, so nothing could be read')
   const sb: any = createClient(url, key)
-  // 31 rows on 2026-09-25 (Curry + #139); the 1,000 clamp is a real bound here.
+  // 31 rows on 2026-09-25 (Curry + #139), 178 on 2026-12-23. One page, and the page SAYS when it is
+  // full: at 1,000 rows PostgREST has clamped the read, the aliases past the clamp would be listed
+  // under the URL that redirects, and nothing would report it (the partial-read class). A non-list
+  // answer is not an answered-empty either.
   const { data, error } = await sb
     .from('player_name_aliases')
     .select('collection_id, alias_slug, players(name)')
     .limit(1000)
   if (error) throw new SitemapReadIncomplete('player_name_aliases read failed: ' + error.message)
+  if (!Array.isArray(data)) throw new SitemapReadIncomplete('player_name_aliases returned no list')
+  if (data.length >= 1000) throw new SitemapReadIncomplete('player_name_aliases reached the 1,000-row clamp; page this read')
   const out = new Map<string, string>()
-  for (const r of (data ?? []) as Array<{ collection_id: string | null; alias_slug: string | null; players: { name: string | null } | Array<{ name: string | null }> | null }>) {
+  for (const r of data as Array<{ collection_id: string | null; alias_slug: string | null; players: { name: string | null } | Array<{ name: string | null }> | null }>) {
     const coll = r.collection_id ? getCollectionByUuid(r.collection_id) : null
     const rel = Array.isArray(r.players) ? r.players[0] : r.players
     const name = rel?.name
@@ -856,6 +861,11 @@ async function getCollectionSeries(): Promise<SeriesRow[]> {
     if (error) {
       // R47: a failed read is not "this site has no series".
       throw new SitemapReadIncomplete('collection_series read failed: ' + error.message)
+    }
+    // 2026-12-23: a full page is a clamped read, and the series past the clamp would vanish from the
+    // sitemap with nothing reporting it. Say so; whoever meets this pages the read.
+    if (Array.isArray(data) && data.length >= 1000) {
+      throw new SitemapReadIncomplete('collection_series reached the 1,000-row clamp; page this read')
     }
     return ((data ?? []) as Array<{
       display_label: string | null

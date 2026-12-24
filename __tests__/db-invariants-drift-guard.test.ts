@@ -838,8 +838,11 @@ const PINS = [
   {
     fn: "get_team_activity",
     test: "supabase/tests/get_team_sets.sql",
+    // 2026-12-23: re-pinned twice. First the recent-first probe (a team of 60+ editions under
+    // the narrow gate reads the collection's newest 500 sales), then the last 60 days in two
+    // stages for every narrow team, both ahead of the unbounded per-edition read.
     migration:
-      "supabase/migrations/20260929055624_audit_20260928_pinnacle_tiles_named_by_pin.sql",
+      "supabase/migrations/20261224055406_audit_20261223_get_team_activity_recent_window_two_stages.sql",
   },
   {
     // Added 2026-09-26. A Pinnacle character page's Top sales matched

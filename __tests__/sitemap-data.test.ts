@@ -973,6 +973,30 @@ describe("segment 3 — set/player/team entities + top moments", () => {
     delete h.t.player_name_aliases
   })
 
+  it("an alias read that fills the 1,000-row page fails the segment: aliases past the clamp would be listed under the URL that redirects (2026-12-23)", async () => {
+    h.t.editions = ok([
+      { id: "a1", external_id: "5:5", collection_id: TS_ID, updated_at: null, player_name: "Jimmy Butler", set_name: "Base Set", team_name: "Miami Heat" },
+    ])
+    h.t.players = ok([{ id: "p3", collection_id: TS_ID, name: "Jimmy Butler" }])
+    const alias = (i: number) => ({ collection_id: TS_ID, alias_slug: `alias-${i}`, players: { name: `Player ${i}` } })
+    try {
+      // 999 rows is a complete answer: the segment builds.
+      h.t.player_name_aliases = ok(Array.from({ length: 999 }, (_, i) => alias(i)))
+      const s = await buildSitemapSegment(3)
+      expect(s.some((x) => x.url === `${BASE}/nba-top-shot/player/jimmy-butler`)).toBe(true)
+      // 1,000 (or more: the mock clamps like PostgREST) is a full page, so the list may be cut.
+      h.t.player_name_aliases = ok(Array.from({ length: 1000 }, (_, i) => alias(i)))
+      await expect(buildSitemapSegment(3)).rejects.toThrow(/player_name_aliases reached the 1,000-row clamp/)
+      h.t.player_name_aliases = ok(Array.from({ length: 1400 }, (_, i) => alias(i)))
+      await expect(buildSitemapSegment(3)).rejects.toThrow(SitemapReadIncomplete)
+      // a non-list answer is not "no aliases"
+      h.t.player_name_aliases = ok(null)
+      await expect(buildSitemapSegment(3)).rejects.toThrow(/player_name_aliases returned no list/)
+    } finally {
+      delete h.t.player_name_aliases
+    }
+  })
+
   it("dedupes entity slugs keeping the most-recent lastModified", async () => {
     h.t.editions = ok([
       { id: "x1", external_id: "1:1", collection_id: TS_ID, updated_at: "2026-06-01T00:00:00.000Z", player_name: null, set_name: "Shared Set", team_name: null },
@@ -1214,6 +1238,16 @@ describe("buildSitemapSegment — defensive catch arms", () => {
     h.t.collection_series = ok(42 as never)
     h.t.profile_bio = ok([{ username: "trevor", updated_at: null }])
     await expect(buildSitemapSegment(0)).rejects.toThrow(SitemapReadIncomplete)
+  })
+
+  it("a collection_series read that fills the 1,000-row page REJECTS: series past the clamp would vanish unreported (2026-12-23)", async () => {
+    const row = (i: number) => ({ display_label: `Series ${i}`, collection_id: TS_ID, series_number: i })
+    h.t.profile_bio = ok([{ username: "trevor", updated_at: null }])
+    h.t.collection_series = ok(Array.from({ length: 999 }, (_, i) => row(i)))
+    const s = await buildSitemapSegment(0)
+    expect(s.filter((x) => x.url.includes("/series/")).length).toBeGreaterThan(0)
+    h.t.collection_series = ok(Array.from({ length: 1000 }, (_, i) => row(i)))
+    await expect(buildSitemapSegment(0)).rejects.toThrow(/collection_series reached the 1,000-row clamp/)
   })
 
   it("a non-iterable pack_distributions payload REJECTS rather than dropping the pack pages", async () => {

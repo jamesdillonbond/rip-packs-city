@@ -13,7 +13,8 @@
 --   3. Another franchise's sales never appear; an unknown slug is [].
 --
 -- The function DDL below is VERBATIM from the committed migration
--- (get_team_activity / get_team_checklist / get_team_top_editions / get_series_editions:
+-- (get_team_activity: supabase/migrations/20261224055406_audit_20261223_get_team_activity_recent_window_two_stages.sql, re-pinned twice on 2026-12-23:
+-- the recent-first probe, then the last 60 days in two stages; get_team_checklist / get_team_top_editions / get_series_editions:
 -- supabase/migrations/20260929055624_audit_20260928_pinnacle_tiles_named_by_pin.sql; the rest:)
 -- (supabase/migrations/20260926213521_audit_20260926_pinnacle_franchise_pages_show_sets_and_recent_sales.sql).
 -- __tests__/db-invariants-drift-guard.test.ts fails CI on drift.
@@ -165,6 +166,8 @@ DECLARE
   v_edition_ids uuid[];
   v_n_eds       int;
   v_window      int;
+  v_found       int;
+  v_since       timestamptz := now() - interval '60 days';
   result        jsonb;
 BEGIN
   -- 2026-09-26: Disney Pinnacle has no `editions` rows, so this section read
@@ -259,8 +262,132 @@ BEGIN
   v_n_eds  := COALESCE(array_length(v_edition_ids, 1), 0);
   v_window := v_safe_limit + v_safe_offset;
 
+  IF v_n_eds >= 60 AND (v_n_eds::bigint * v_window::bigint) <= 2000 THEN
+    -- 2026-12-23: RECENT-FIRST PROBE, ahead of the per-edition path below. That path reads every
+    -- edition's own newest rows (carolina-panthers, 153 editions: 744 rows, 2,314 buffers, ~900 disk
+    -- reads cold) to return 6, and under a storage stall those scattered reads blew the 8 s budget on
+    -- team hubs. A team that sells every day has its newest rows among the collection's newest 500,
+    -- which are the pages every writer and reader keeps in memory (same team: 139 rows, 195 buffers).
+    -- EXACT, never approximate: if the collection's newest 500 sales hold at least limit+offset of the
+    -- team's, those ARE the team's newest limit+offset (ties on sold_at are unordered in every lane).
+    -- Fewer than that proves nothing, so the per-edition path below runs as before.
+    -- The inner LIMIT is a literal on purpose (a parameter there is planned as 10 % of the table in a
+    -- generic plan). Under 60 editions the per-edition path is cheaper than a missed probe, so it is
+    -- skipped. Measured 12-23: serves 31 of 32 All Day teams of 60+ editions, 0 of 15 on Top Shot,
+    -- where a miss adds 388 buffers of the newest pages.
+    WITH probe AS MATERIALIZED (
+      SELECT w.edition_id, w.serial_number, w.price_usd, w.sold_at, w.marketplace
+      FROM (
+        SELECT s.edition_id, s.serial_number, s.price_usd, s.sold_at, s.marketplace
+        FROM sales s
+        WHERE s.collection_id = p_collection_id
+        ORDER BY s.sold_at DESC
+        LIMIT 500
+      ) w
+      WHERE w.edition_id = ANY (v_edition_ids)
+      ORDER BY w.sold_at DESC
+      LIMIT v_window
+    )
+    SELECT (SELECT count(*) FROM probe),
+           (SELECT COALESCE(jsonb_agg(to_jsonb(t.*)), '[]'::jsonb) FROM (
+              SELECT
+                COALESCE(e.external_id, e.id::text) AS route_slug,
+                e.player_name,
+                e.set_name,
+                e.team_name,
+                e.play_type,
+                e.tier::text                        AS tier,
+                e.thumbnail_url,
+                ts.serial_number,
+                ts.price_usd,
+                ts.sold_at,
+                ts.marketplace
+              FROM (
+                SELECT p.edition_id, p.serial_number, p.price_usd, p.sold_at, p.marketplace
+                FROM probe p
+                ORDER BY p.sold_at DESC
+                LIMIT v_safe_limit OFFSET v_safe_offset
+              ) ts
+              JOIN editions e ON e.id = ts.edition_id
+              ORDER BY ts.sold_at DESC
+            ) t)
+    INTO v_found, result;
+    IF v_found >= v_window THEN
+      RETURN result;
+    END IF;
+  END IF;
+
   IF v_n_eds > 0 AND (v_n_eds::bigint * v_window::bigint) <= 2000 THEN
-    -- NARROW TEAM: take each edition's own most-recent window via
+    -- 2026-12-23 (second change): THE LAST 60 DAYS, IN TWO STAGES, ahead of the unbounded
+    -- per-edition read below. That read fetches limit+offset rows from EVERY edition (atlanta-dream,
+    -- 188 editions: about 2,800 buffers and 600 to 870 disk reads when cold) and was still timing
+    -- out for teams the probe above misses. Stage one asks each edition only for the time of its
+    -- newest sale in the window, which the covering index answers without the table
+    -- (idx_sales_YYYY_edition_sold_cover), and the time bound removes every older year's partition.
+    -- Stage two reads rows for the limit+offset editions that sold most recently, and no others.
+    -- EXACT, never approximate. Among the window's sales, the newest limit+offset belong to the
+    -- limit+offset editions whose newest sale is latest (each of those editions holds one sale at
+    -- least that new, so nothing from another edition can outrank them all). And when the window
+    -- holds limit+offset team sales, nothing older than the window can belong in the answer.
+    -- With fewer, the rows found prove nothing and the unbounded read below runs as before.
+    WITH newest AS MATERIALIZED (
+      SELECT ed.id, n.sold_at
+      FROM unnest(v_edition_ids) AS ed(id)
+      CROSS JOIN LATERAL (
+        SELECT s.sold_at
+        FROM sales s
+        WHERE s.collection_id = p_collection_id
+          AND s.edition_id = ed.id
+          AND s.sold_at >= v_since
+        ORDER BY s.sold_at DESC
+        LIMIT 1
+      ) n
+      ORDER BY n.sold_at DESC
+      LIMIT v_window
+    ), recent AS MATERIALIZED (
+      SELECT c.edition_id, c.serial_number, c.price_usd, c.sold_at, c.marketplace
+      FROM newest t
+      CROSS JOIN LATERAL (
+        SELECT s.edition_id, s.serial_number, s.price_usd, s.sold_at, s.marketplace
+        FROM sales s
+        WHERE s.collection_id = p_collection_id
+          AND s.edition_id = t.id
+          AND s.sold_at >= v_since
+        ORDER BY s.sold_at DESC
+        LIMIT v_window
+      ) c
+      ORDER BY c.sold_at DESC
+      LIMIT v_window
+    )
+    SELECT (SELECT count(*) FROM recent),
+           (SELECT COALESCE(jsonb_agg(to_jsonb(t.*)), '[]'::jsonb) FROM (
+              SELECT
+                COALESCE(e.external_id, e.id::text) AS route_slug,
+                e.player_name,
+                e.set_name,
+                e.team_name,
+                e.play_type,
+                e.tier::text                        AS tier,
+                e.thumbnail_url,
+                ts.serial_number,
+                ts.price_usd,
+                ts.sold_at,
+                ts.marketplace
+              FROM (
+                SELECT r.edition_id, r.serial_number, r.price_usd, r.sold_at, r.marketplace
+                FROM recent r
+                ORDER BY r.sold_at DESC
+                LIMIT v_safe_limit OFFSET v_safe_offset
+              ) ts
+              JOIN editions e ON e.id = ts.edition_id
+              ORDER BY ts.sold_at DESC
+            ) t)
+    INTO v_found, result;
+    IF v_found >= v_window THEN
+      RETURN result;
+    END IF;
+
+    -- NARROW TEAM, UNBOUNDED: take each edition's own most-recent window via
     -- sales_YYYY_edition_id_sold_at_idx, then merge. Bounded by the gate above.
     SELECT COALESCE(jsonb_agg(to_jsonb(t.*)), '[]'::jsonb) INTO result FROM (
       SELECT
@@ -390,6 +517,149 @@ SELECT _assert_eq((public.get_team_sets(:ts::uuid, 'trail-blazers', NULL) -> 0 -
 UPDATE public.fmv_snapshots SET floor_price_usd = 5 WHERE edition_id = '00000000-0000-0000-0000-0000000000e1';
 SELECT _assert_eq((public.get_team_sets(:ts::uuid, 'trail-blazers', NULL) -> 0 ->> 'cheapest_entry_usd'), '5',
   'cheapest entry: an in-bound floor is kept (min(5, 8))');
+
+-- ── 4. 2026-12-23: get_team_activity's recent-first probe (the non-Pinnacle lanes) ──
+-- A team of 60+ editions under the narrow gate reads the collection's newest 500 sales first. The
+-- property pinned here is EXACTNESS: the probe may answer only when it holds limit+offset of the
+-- team's sales, and a probe that holds FEWER must hand over to the per-edition path, never return
+-- what it found. Every sold_at below is distinct, so the expected order is fully determined.
+ALTER TABLE public.editions ADD COLUMN player_name text, ADD COLUMN play_type text, ADD COLUMN tier text;
+CREATE TABLE public.sales (collection_id uuid, edition_id uuid, serial_number int, price_usd numeric,
+  sold_at timestamptz, marketplace text);
+\set ad '''00000000-0000-0000-0000-0000000000ad'''
+-- 60 Probe Team editions (the probe's floor), 59 for Small Team (one under it), 1 Other.
+INSERT INTO public.editions (id, collection_id, external_id, team_name, set_name, player_name)
+  SELECT ('00000000-0000-0000-0001-' || lpad(g::text, 12, '0'))::uuid, :ad::uuid, 'p' || g, 'Probe Team', 'S', 'P' || g FROM generate_series(1, 60) g;
+INSERT INTO public.editions (id, collection_id, external_id, team_name, set_name, player_name)
+  SELECT ('00000000-0000-0000-0002-' || lpad(g::text, 12, '0'))::uuid, :ad::uuid, 's' || g, 'Small Team', 'S', 'S' || g FROM generate_series(1, 59) g;
+INSERT INTO public.editions (id, collection_id, external_id, team_name, set_name, player_name)
+  VALUES ('00000000-0000-0000-0003-000000000001', :ad::uuid, 'o1', 'Other', 'S', 'O');
+-- Eight Probe Team sales, one per edition p1..p8, p1 the newest (1 minute ago .. 8 minutes ago),
+-- and the same shape for Small Team (s1..s8).
+INSERT INTO public.sales
+  SELECT :ad::uuid, ('00000000-0000-0000-0001-' || lpad(g::text, 12, '0'))::uuid, g, g, now() - make_interval(mins => g), 'm' FROM generate_series(1, 8) g;
+INSERT INTO public.sales
+  SELECT :ad::uuid, ('00000000-0000-0000-0002-' || lpad(g::text, 12, '0'))::uuid, g, g, now() - make_interval(mins => g, secs => 30), 'm' FROM generate_series(1, 8) g;
+
+-- 4a. All eight are inside the collection's newest 500: the probe answers, newest first.
+SELECT _assert_eq((SELECT string_agg(x->>'route_slug', ',') FROM jsonb_array_elements(public.get_team_activity(:ad::uuid, 'probe-team', 6, 0)) x),
+  'p1,p2,p3,p4,p5,p6', 'probe: the six newest team sales, newest first');
+SELECT _assert_eq((SELECT string_agg(x->>'route_slug', ',') FROM jsonb_array_elements(public.get_team_activity(:ad::uuid, 'probe-team', 3, 3)) x),
+  'p4,p5,p6', 'probe: limit 3 offset 3 is rows four to six');
+SELECT _assert_eq((public.get_team_activity(:ad::uuid, 'probe-team', 6, 0) -> 0 ->> 'team_name'), 'Probe Team', 'probe: the row carries its edition (team_name)');
+SELECT _assert_eq((public.get_team_activity(:ad::uuid, 'probe-team', 6, 0) -> 0 ->> 'price_usd'), '1', 'probe: and its sale (price_usd)');
+SELECT _assert_eq((SELECT count(*)::text FROM jsonb_array_elements(public.get_team_activity(:ad::uuid, 'probe-team', 6, 0)) x WHERE x->>'team_name' <> 'Probe Team'),
+  '0', 'probe: no other team''s sale is returned');
+-- A team under the floor skips the probe and reads the same answer from the per-edition path.
+SELECT _assert_eq((SELECT string_agg(x->>'route_slug', ',') FROM jsonb_array_elements(public.get_team_activity(:ad::uuid, 'small-team', 6, 0)) x),
+  's1,s2,s3,s4,s5,s6', 'under 60 editions: per-edition path, same shape of answer');
+
+-- 4b. THE EXACTNESS CASE. 495 newer Other sales push the window so that only p1..p3 remain inside
+-- the collection's newest 500 (495 + p1, s1, p2, s2, p3). The probe now holds 3 of the 6 asked for. Returning those
+-- three would publish a partial list as the answer; the function must fall through and return six.
+INSERT INTO public.sales
+  SELECT :ad::uuid, '00000000-0000-0000-0003-000000000001', g, 1, now() - make_interval(secs => g / 10.0), 'm' FROM generate_series(1, 495) g;
+SELECT _assert_eq((SELECT count(*)::text FROM (SELECT s.edition_id FROM public.sales s WHERE s.collection_id = :ad::uuid ORDER BY s.sold_at DESC LIMIT 500) w
+    JOIN public.editions e ON e.id = w.edition_id WHERE e.team_name = 'Probe Team'),
+  '3', 'fixture: exactly three Probe Team sales are inside the newest 500');
+SELECT _assert_eq((SELECT string_agg(x->>'route_slug', ',') FROM jsonb_array_elements(public.get_team_activity(:ad::uuid, 'probe-team', 6, 0)) x),
+  'p1,p2,p3,p4,p5,p6', 'a probe holding 3 of 6 hands over: all six come back, never the three');
+SELECT _assert_eq((SELECT string_agg(x->>'route_slug', ',') FROM jsonb_array_elements(public.get_team_activity(:ad::uuid, 'probe-team', 3, 3)) x),
+  'p4,p5,p6', 'holding 3 is enough for the LIMIT but not for limit+offset: page two still comes back whole');
+-- ...while a request the three DO satisfy is still answered by the probe, and correctly.
+SELECT _assert_eq((SELECT string_agg(x->>'route_slug', ',') FROM jsonb_array_elements(public.get_team_activity(:ad::uuid, 'probe-team', 2, 1)) x),
+  'p2,p3', 'limit 2 offset 1 needs three, the probe holds three: rows two and three');
+
+-- 4c. None inside the newest 500 at all: the per-edition path answers alone.
+INSERT INTO public.sales
+  SELECT :ad::uuid, '00000000-0000-0000-0003-000000000001', g, 1, now() - make_interval(secs => g / 100.0), 'm' FROM generate_series(1, 600) g;
+SELECT _assert_eq((SELECT string_agg(x->>'route_slug', ',') FROM jsonb_array_elements(public.get_team_activity(:ad::uuid, 'probe-team', 6, 0)) x),
+  'p1,p2,p3,p4,p5,p6', 'no team sale in the newest 500: the per-edition path returns the same six');
+-- The wide lane (editions x window over 2000: 60 x 34) is untouched and agrees.
+SELECT _assert_eq((SELECT string_agg(x->>'route_slug', ',') FROM jsonb_array_elements(public.get_team_activity(:ad::uuid, 'probe-team', 34, 0)) x),
+  'p1,p2,p3,p4,p5,p6,p7,p8', 'wide lane: all eight, newest first');
+SELECT _assert_eq(public.get_team_activity(:ad::uuid, 'no-such-team', 6, 0)::text, '[]', 'unknown team -> []');
+
+-- 4d. The probe reads the NEWEST 500, not any 500. Ten Probe Team sales four days old and 490 Other
+-- sales three days old fill the OLDEST 500 rows of the table; a probe walking the wrong way would
+-- find those ten, see "at least six" and answer with them.
+INSERT INTO public.sales
+  SELECT :ad::uuid, ('00000000-0000-0000-0001-' || lpad(g::text, 12, '0'))::uuid, g, 99, now() - interval '4 days' - make_interval(mins => g), 'm' FROM generate_series(11, 20) g;
+INSERT INTO public.sales
+  SELECT :ad::uuid, '00000000-0000-0000-0003-000000000001', g, 1, now() - interval '3 days' - make_interval(secs => g), 'm' FROM generate_series(1, 490) g;
+SELECT _assert_eq((SELECT string_agg(x->>'route_slug', ',') FROM jsonb_array_elements(public.get_team_activity(:ad::uuid, 'probe-team', 6, 0)) x),
+  'p1,p2,p3,p4,p5,p6', 'old team sales at the far end do not displace the newest six');
+
+-- ── 5. 2026-12-23 (second change): the last 60 days, in two stages (narrow teams) ──
+-- Stage one asks each edition for the time of its newest sale in the window; stage two reads rows
+-- for the limit+offset editions that sold most recently. Pinned here: the answer is the same list
+-- the unbounded per-edition read gives, and a window holding FEWER than limit+offset hands over to
+-- that read instead of returning what it found. None of these teams reaches the probe's 60 editions.
+--   Mix Team:  m1 sold 1,3,5,7,9,11 minutes ago, m2 sold 2,4,6 minutes ago, m3..m9 once each, 20..26
+--              minutes ago. serial_number is the minute, so an answer reads as a list of minutes.
+--   Half Team: h1..h3 sold 1..3 hours ago; h4..h8 sold 100..104 days ago (outside the window).
+--   Old Team:  o1..o8 sold 200..207 days ago; nothing in the window.
+INSERT INTO public.editions (id, collection_id, external_id, team_name, set_name, player_name)
+  SELECT ('00000000-0000-0000-0005-' || lpad(g::text, 12, '0'))::uuid, :ad::uuid, 'm' || g, 'Mix Team', 'S', 'M' || g FROM generate_series(1, 9) g;
+INSERT INTO public.editions (id, collection_id, external_id, team_name, set_name, player_name)
+  SELECT ('00000000-0000-0000-0006-' || lpad(g::text, 12, '0'))::uuid, :ad::uuid, 'h' || g, 'Half Team', 'S', 'H' || g FROM generate_series(1, 8) g;
+INSERT INTO public.editions (id, collection_id, external_id, team_name, set_name, player_name)
+  SELECT ('00000000-0000-0000-0007-' || lpad(g::text, 12, '0'))::uuid, :ad::uuid, 'o' || g, 'Old Team', 'S', 'O' || g FROM generate_series(1, 8) g;
+INSERT INTO public.sales
+  SELECT :ad::uuid, '00000000-0000-0000-0005-000000000001', g, 1, now() - make_interval(mins => g, secs => 10), 'm' FROM unnest(ARRAY[1,3,5,7,9,11]) g;
+INSERT INTO public.sales
+  SELECT :ad::uuid, '00000000-0000-0000-0005-000000000002', g, 1, now() - make_interval(mins => g, secs => 10), 'm' FROM unnest(ARRAY[2,4,6]) g;
+INSERT INTO public.sales
+  SELECT :ad::uuid, ('00000000-0000-0000-0005-' || lpad(g::text, 12, '0'))::uuid, 17 + g, 1, now() - make_interval(mins => 17 + g, secs => 10), 'm' FROM generate_series(3, 9) g;
+INSERT INTO public.sales
+  SELECT :ad::uuid, ('00000000-0000-0000-0006-' || lpad(g::text, 12, '0'))::uuid, g, 1, now() - make_interval(hours => g), 'm' FROM generate_series(1, 3) g;
+INSERT INTO public.sales
+  SELECT :ad::uuid, ('00000000-0000-0000-0006-' || lpad(g::text, 12, '0'))::uuid, g, 1, now() - make_interval(days => 96 + g), 'm' FROM generate_series(4, 8) g;
+INSERT INTO public.sales
+  SELECT :ad::uuid, ('00000000-0000-0000-0007-' || lpad(g::text, 12, '0'))::uuid, g, 1, now() - make_interval(days => 199 + g), 'm' FROM generate_series(1, 8) g;
+
+-- 5a. Two editions interleave. The six newest are minutes 1..6, three from each edition: one
+-- edition's own six (1,3,5,7,9,11) is the wrong answer, and so is one row from each of six editions.
+SELECT _assert_eq((SELECT string_agg(x->>'serial_number', ',') FROM jsonb_array_elements(public.get_team_activity(:ad::uuid, 'mix-team', 6, 0)) x),
+  '1,2,3,4,5,6', 'two stages: interleaved editions come back merged, newest first');
+SELECT _assert_eq((SELECT string_agg(x->>'route_slug', ',') FROM jsonb_array_elements(public.get_team_activity(:ad::uuid, 'mix-team', 6, 0)) x),
+  'm1,m2,m1,m2,m1,m2', 'two stages: each row carries its own edition');
+-- Stage one keeps the editions that sold MOST recently (the other end is minutes 25 and 26).
+SELECT _assert_eq((SELECT string_agg(x->>'serial_number', ',') FROM jsonb_array_elements(public.get_team_activity(:ad::uuid, 'mix-team', 2, 0)) x),
+  '1,2', 'two stages: limit 2 is the two newest sales');
+SELECT _assert_eq((SELECT string_agg(x->>'serial_number', ',') FROM jsonb_array_elements(public.get_team_activity(:ad::uuid, 'mix-team', 3, 3)) x),
+  '4,5,6', 'two stages: limit 3 offset 3 is rows four to six');
+SELECT _assert_eq((SELECT string_agg(x->>'serial_number', ',') FROM jsonb_array_elements(public.get_team_activity(:ad::uuid, 'mix-team', 12, 0)) x),
+  '1,2,3,4,5,6,7,9,11,20,21,22', 'two stages: a deeper page crosses into the single-sale editions in order');
+
+-- 5b. THE EXACTNESS CASE. The window holds three Half Team sales and six are asked for. Returning
+-- the three would publish a partial list as the answer; the unbounded read must supply all six.
+SELECT _assert_eq((SELECT string_agg(x->>'route_slug', ',') FROM jsonb_array_elements(public.get_team_activity(:ad::uuid, 'half-team', 6, 0)) x),
+  'h1,h2,h3,h4,h5,h6', 'a window holding 3 of 6 hands over: the older sales complete the list');
+-- 5c. A request the window does satisfy is answered from the window, and with the window's rows.
+SELECT _assert_eq((SELECT string_agg(x->>'route_slug', ',') FROM jsonb_array_elements(public.get_team_activity(:ad::uuid, 'half-team', 3, 0)) x),
+  'h1,h2,h3', 'the window holds exactly the three asked for');
+-- 5d. Nothing in the window at all.
+SELECT _assert_eq((SELECT string_agg(x->>'route_slug', ',') FROM jsonb_array_elements(public.get_team_activity(:ad::uuid, 'old-team', 6, 0)) x),
+  'o1,o2,o3,o4,o5,o6', 'no sale in the window: the unbounded read answers alone');
+SELECT _assert_eq((SELECT count(*)::text FROM jsonb_array_elements(public.get_team_activity(:ad::uuid, 'old-team', 30, 0)) x),
+  '8', 'a team with fewer sales than the limit returns all of them');
+
+-- 5e. The window bounds BOTH stages, the same way. Blend Team: b1 sold at 10..15 minutes and again
+-- at 200..205 days; b2 sold once, a minute ago, and never before. Reading either stage on the wrong
+-- side of the bound answers with b1 alone (its six recent rows, or its six old ones).
+INSERT INTO public.editions (id, collection_id, external_id, team_name, set_name, player_name)
+  SELECT ('00000000-0000-0000-0008-' || lpad(g::text, 12, '0'))::uuid, :ad::uuid, 'b' || g, 'Blend Team', 'S', 'B' || g FROM generate_series(1, 2) g;
+INSERT INTO public.sales
+  SELECT :ad::uuid, '00000000-0000-0000-0008-000000000001', g, 1, now() - make_interval(mins => g, secs => 20), 'm' FROM generate_series(10, 15) g;
+INSERT INTO public.sales
+  SELECT :ad::uuid, '00000000-0000-0000-0008-000000000001', g, 1, now() - make_interval(days => g), 'm' FROM generate_series(200, 205) g;
+INSERT INTO public.sales
+  VALUES (:ad::uuid, '00000000-0000-0000-0008-000000000002', 1, 1, now() - interval '1 minute 20 seconds', 'm');
+SELECT _assert_eq((SELECT string_agg(x->>'serial_number', ',') FROM jsonb_array_elements(public.get_team_activity(:ad::uuid, 'blend-team', 6, 0)) x),
+  '1,10,11,12,13,14', 'both stages read the same side of the bound: the one-sale edition leads');
+SELECT _assert_eq((SELECT string_agg(x->>'serial_number', ',') FROM jsonb_array_elements(public.get_team_activity(:ad::uuid, 'blend-team', 9, 0)) x),
+  '1,10,11,12,13,14,15,200,201', 'a page deeper than the window continues into the old sales');
 
 SELECT '✓ get_team_sets + get_team_activity: all assertions passed' AS result;
 
