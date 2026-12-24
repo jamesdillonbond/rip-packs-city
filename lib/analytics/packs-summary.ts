@@ -19,16 +19,18 @@
 // 'nba_top_shot') gave `{}` both ways.
 //
 // Three things this file must keep true:
-//  - A FAILED READ THROWS. `unstable_cache` stores a resolved value and never a
-//    rejection, so a failure is never kept for ten minutes as an answer.
+//  - A FAILED READ THROWS, and so does an answer with no collections object.
+//    Nothing but a real answer is ever kept.
 //  - `minutes_since_refresh` is derived when the answer is SERVED, from each
 //    collection's own `last_refresh`. Kept as the database computed it, it
-//    would read up to ten minutes young on every cache hit.
-//  - A kept answer has a last day. `unstable_cache` goes on serving the old
-//    value while a background refresh fails, with nothing to say so; past
-//    MAX_KEPT_AGE_MS the route answers an error instead of an old count.
+//    would read up to an hour young on a kept answer.
+//  - A kept answer has a last day (MAX_KEPT_AGE_MS). Past it the request waits
+//    for a fresh read; it is neither served nor answered with an error. An
+//    answer with no readable `as_of` cannot say how old it is and is treated the
+//    same way. How, and the 12-24 mistake that rule comes from:
+//    lib/analytics/kept-read.ts.
 
-import { unstable_cache } from "next/cache"
+import { keptReader } from "@/lib/analytics/kept-read"
 import { supabaseAdmin } from "@/lib/supabase"
 import { rpcWithRetry } from "@/lib/analytics/rpc-with-retry"
 
@@ -49,6 +51,12 @@ function isPayload(v: unknown): v is PacksSummaryPayload {
   return !!c && typeof c === "object" && !Array.isArray(c)
 }
 
+/** When the answer was read, or null: an answer that cannot say is never served from the kept copy. */
+function readAtMs(v: PacksSummaryPayload): number | null {
+  const at = typeof v.as_of === "string" ? Date.parse(v.as_of) : NaN
+  return Number.isFinite(at) ? at : null
+}
+
 async function readAllCollections(): Promise<PacksSummaryPayload> {
   const t0 = Date.now()
   const { data, error } = await rpcWithRetry<unknown>(supabaseAdmin, "analytics_packs_summary", {
@@ -67,27 +75,20 @@ async function readAllCollections(): Promise<PacksSummaryPayload> {
   return data
 }
 
-const keptRead = unstable_cache(readAllCollections, ["analytics-packs-summary-all-v1"], {
-  revalidate: PACKS_SUMMARY_KEEP_SECONDS,
+const ALL = "all"
+
+const reader = keptReader<PacksSummaryPayload>({
+  cacheKey: "analytics-packs-summary-all-v2",
+  label: "analytics/packs/summary",
+  keepSeconds: PACKS_SUMMARY_KEEP_SECONDS,
+  maxAgeMs: MAX_KEPT_AGE_MS,
+  read: () => readAllCollections(),
+  readAtMs,
 })
 
-// Requests that arrive together on one instance share one read instead of
-// starting one each (the post-deploy case: five panels, one cold cache).
-let inFlight: Promise<PacksSummaryPayload> | null = null
-
+/** Every collection's summary: kept up to MAX_KEPT_AGE_MS, freshly read past it. Throws when the read fails. */
 export function readPacksSummaryAll(): Promise<PacksSummaryPayload> {
-  if (!inFlight) {
-    inFlight = keptRead().finally(() => {
-      inFlight = null
-    })
-  }
-  return inFlight
-}
-
-/** How old the kept answer is, or null when it carries no readable `as_of`. */
-export function keptAgeMs(all: PacksSummaryPayload, nowMs: number): number | null {
-  const at = typeof all.as_of === "string" ? Date.parse(all.as_of) : NaN
-  return Number.isFinite(at) ? nowMs - at : null
+  return reader(ALL)
 }
 
 function restamp(stats: PacksSummaryStats, nowMs: number): PacksSummaryStats {

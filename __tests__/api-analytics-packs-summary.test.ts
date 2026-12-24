@@ -10,7 +10,9 @@ import { describe, it, expect, beforeEach, vi } from "vitest"
 //     key it does not answer;
 //   - minutes_since_refresh is derived when the answer is served;
 //   - a failed read is an error, never an empty summary, and is not kept;
-//   - a kept answer past its last day is an error, not an old count.
+//   - a kept answer past its last day is neither served nor answered with an
+//     error: the request gets a fresh read (the 1:04 PM 12-24 version answered
+//     500 here, to the first visitor after every quiet hour).
 
 const rpc: { data: any; error: any; throws?: boolean; calls: any[] } = {
   data: null,
@@ -18,8 +20,17 @@ const rpc: { data: any; error: any; throws?: boolean; calls: any[] } = {
   calls: [],
 }
 
+// `kept.value` set: what `unstable_cache` does with something kept, however old:
+// hand it back at once and read again behind the request. Unset: nothing is
+// kept, so the read runs and its result is returned.
+const kept: { value: any; behind: Promise<unknown>[] } = vi.hoisted(() => ({ value: undefined, behind: [] }))
+
 vi.mock("next/cache", () => ({
-  unstable_cache: (fn: any) => fn, // run the underlying read, skip the keeping
+  unstable_cache: (fn: any) => async (...args: any[]) => {
+    if (kept.value === undefined) return fn(...args)
+    kept.behind.push(fn(...args).catch(() => {}))
+    return kept.value
+  },
 }))
 
 vi.mock("@/lib/supabase", () => ({
@@ -52,6 +63,8 @@ function all(asOfMinutesAgo = 0) {
 }
 
 beforeEach(() => {
+  kept.value = undefined
+  kept.behind = []
   rpc.data = null
   rpc.error = null
   rpc.throws = false
@@ -152,13 +165,43 @@ describe("GET /api/analytics/packs/summary", () => {
     expect((await res.json()).collections).toEqual({})
   })
 
-  it("a kept answer past its last day is an error; one inside it is served", async () => {
-    const lastDayMin = MAX_KEPT_AGE_MS / 60_000
-    rpc.data = all(lastDayMin - 5)
-    expect((await GET(req())).status).toBe(200)
-    rpc.data = all(lastDayMin + 5)
+  it("a kept answer inside its last day is served as it is, with its own read time", async () => {
+    kept.value = all(MAX_KEPT_AGE_MS / 60_000 - 5)
+    kept.value.collections.topshot.packs_tracked = 111
+    rpc.data = all(0)
+    const res = await GET(req("?collections=topshot"))
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body.collections.topshot.packs_tracked).toBe(111)
+    expect(body.as_of).toBe(kept.value.as_of)
+  })
+
+  it("a kept answer past its last day is not served and not an error: the request gets the fresh read", async () => {
+    kept.value = all(MAX_KEPT_AGE_MS / 60_000 + 5)
+    kept.value.collections.topshot.packs_tracked = 111
+    rpc.data = all(0)
+    const res = await GET(req("?collections=topshot"))
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body.collections.topshot.packs_tracked).toBe(3000)
+    expect(body.as_of).toBe(rpc.data.as_of)
+    // The fresh read is the one already running behind the request, not a second walk.
+    expect(rpc.calls.length).toBe(1)
+  })
+
+  it("a kept answer past its last day and a failed fresh read is an error, never the old counts", async () => {
+    kept.value = all(MAX_KEPT_AGE_MS / 60_000 + 5)
+    rpc.error = { message: "canceling statement due to statement timeout", code: "57014" }
     const res = await GET(req())
     expect(res.status).toBe(500)
     expect((await res.json()).collections).toBeUndefined()
+  })
+
+  it("a kept answer with no readable read time is not served: the request gets the fresh read", async () => {
+    kept.value = { ...all(0), as_of: undefined }
+    kept.value.collections.topshot.packs_tracked = 111
+    rpc.data = all(0)
+    const body = await (await GET(req("?collections=topshot"))).json()
+    expect(body.collections.topshot.packs_tracked).toBe(3000)
   })
 })

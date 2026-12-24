@@ -1,0 +1,230 @@
+import { describe, it, expect, beforeEach, vi } from "vitest"
+
+// lib/analytics/kept-read.ts keeps a slow database answer for a few minutes.
+//
+// The fake below does what `unstable_cache` does in a route handler, read from
+// its source: with something kept it hands the kept value back AT ONCE, however
+// old, and (when the value is past its time) runs the read again behind the
+// request without waiting for it. That behaviour is the whole reason the helper
+// exists, so a pass-through fake would test nothing here.
+//
+// What must stay true:
+//   - a kept answer young enough is served without waiting for any read;
+//   - one past its last day is neither served nor refused: the caller gets the
+//     fresh read, and that read is the ONE the cache started, not a second;
+//   - when that read fails the caller gets the failure, never the old answer;
+//   - a failed read is never kept.
+
+const cache = vi.hoisted(() => ({
+  store: new Map<string, unknown>(),
+  pastItsTime: true,
+  // true: the refresh behind the request is over before the kept value is handed back
+  refreshWinsTheRace: false,
+  behind: [] as Promise<unknown>[],
+}))
+
+vi.mock("next/cache", () => ({
+  unstable_cache:
+    (fn: (...a: unknown[]) => Promise<unknown>, keyParts: string[]) =>
+    async (...args: unknown[]) => {
+      const k = JSON.stringify([keyParts, args])
+      if (!cache.store.has(k)) {
+        const v = await fn(...args)
+        cache.store.set(k, v)
+        return v
+      }
+      const keptValue = cache.store.get(k)
+      if (cache.pastItsTime) {
+        const refresh = fn(...args).then(
+          (v) => {
+            cache.store.set(k, v)
+          },
+          () => {}
+        )
+        cache.behind.push(refresh)
+        if (cache.refreshWinsTheRace) await refresh
+      }
+      return keptValue
+    },
+}))
+
+import { keptReader } from "@/lib/analytics/kept-read"
+
+interface Answer {
+  at: number | null
+  n: number
+}
+
+const HOUR = 60 * 60 * 1000
+const minutesAgo = (m: number) => Date.now() - m * 60_000
+
+/** A database whose answers are queued by the test; each read takes the next one. */
+function database() {
+  const queue: Array<() => Promise<Answer>> = []
+  const db = {
+    reads: [] as string[],
+    answer: (a: Answer) => queue.push(async () => a),
+    fail: (msg: string) =>
+      queue.push(async () => {
+        throw new Error(msg)
+      }),
+    /** A read that stays open until the returned function is called. */
+    hold: (a: Answer | Error) => {
+      let release!: () => void
+      const gate = new Promise<void>((r) => (release = r))
+      queue.push(async () => {
+        await gate
+        if (a instanceof Error) throw a
+        return a
+      })
+      return release
+    },
+    read: async (key: string): Promise<Answer> => {
+      db.reads.push(key)
+      const next = queue.shift()
+      if (!next) throw new Error(`unexpected read of ${key}`)
+      return next()
+    },
+  }
+  return db
+}
+
+let seq = 0
+function reader(db: ReturnType<typeof database>, cacheKey = `t-${++seq}`) {
+  const read = keptReader<Answer>({
+    cacheKey,
+    label: "test",
+    keepSeconds: 600,
+    maxAgeMs: HOUR,
+    read: db.read,
+    readAtMs: (v) => v.at,
+  })
+  /** Put an answer in the kept copy as an earlier request (or another region) left it. */
+  const keep = (key: string, a: Answer) => cache.store.set(JSON.stringify([[cacheKey], [key]]), a)
+  return { read, keep }
+}
+
+beforeEach(() => {
+  cache.store.clear()
+  cache.pastItsTime = true
+  cache.refreshWinsTheRace = false
+  cache.behind = []
+  vi.spyOn(console, "warn").mockImplementation(() => {})
+})
+
+describe("keptReader", () => {
+  it("reads once when nothing is kept, and keeps the answer", async () => {
+    const db = database()
+    const { read } = reader(db)
+    db.answer({ at: minutesAgo(0), n: 1 })
+    expect((await read("all")).n).toBe(1)
+    cache.pastItsTime = false
+    expect((await read("all")).n).toBe(1)
+    expect(db.reads).toEqual(["all"])
+  })
+
+  it("serves a kept answer inside its last day without waiting for the refresh behind it", async () => {
+    const db = database()
+    const { read, keep } = reader(db)
+    keep("all", { at: minutesAgo(25), n: 1 })
+    const release = db.hold({ at: minutesAgo(0), n: 2 })
+    // The refresh is still open: an answer here proves nothing waited for it.
+    expect((await read("all")).n).toBe(1)
+    expect(db.reads.length).toBe(1)
+    release()
+    await Promise.all(cache.behind)
+    cache.pastItsTime = false
+    expect((await read("all")).n).toBe(2)
+  })
+
+  it("does not serve a kept answer past its last day: the caller gets the fresh read", async () => {
+    const db = database()
+    const { read, keep } = reader(db)
+    keep("all", { at: minutesAgo(180), n: 1 })
+    const release = db.hold({ at: minutesAgo(0), n: 2 })
+    const pending = read("all")
+    release()
+    expect((await pending).n).toBe(2)
+    // ONE read: the wait joined the read the cache started behind the request
+    // instead of starting a second walk.
+    expect(db.reads.length).toBe(1)
+    await Promise.all(cache.behind)
+    cache.pastItsTime = false
+    expect((await read("all")).n).toBe(2)
+    expect(db.reads.length).toBe(1)
+  })
+
+  it("still gets the fresh read when the refresh behind the request finishes before it can be joined", async () => {
+    const db = database()
+    const { read, keep } = reader(db)
+    keep("all", { at: minutesAgo(180), n: 1 })
+    db.answer({ at: minutesAgo(0), n: 2 })
+    // The read is over, and no longer there to join, when the helper gets the
+    // old kept value back: it must use that read's result, not walk again.
+    cache.refreshWinsTheRace = true
+    expect((await read("all")).n).toBe(2)
+    expect(db.reads.length).toBe(1)
+  })
+
+  it("answers the failure, never the old answer, when the fresh read fails", async () => {
+    const db = database()
+    const { read, keep } = reader(db)
+    keep("all", { at: minutesAgo(180), n: 1 })
+    // The cache swallows its refresh's failure; the request must not.
+    const release = db.hold(new Error("statement timeout"))
+    const pending = read("all")
+    release()
+    await expect(pending).rejects.toThrow("statement timeout")
+    expect(db.reads.length).toBe(1)
+  })
+
+  it("an answer that cannot say when it was read is served fresh, never from the kept copy", async () => {
+    const db = database()
+    const { read } = reader(db)
+    db.answer({ at: null, n: 1 })
+    // Nothing kept: this request's own read is fresh by construction. One read.
+    expect((await read("all")).n).toBe(1)
+    expect(db.reads.length).toBe(1)
+    // Now it is kept, and cannot be dated: the next request waits for a read.
+    cache.pastItsTime = false
+    db.answer({ at: null, n: 2 })
+    expect((await read("all")).n).toBe(2)
+    expect(db.reads.length).toBe(2)
+  })
+
+  it("shares one read between calls that arrive together with nothing kept", async () => {
+    const db = database()
+    const { read } = reader(db)
+    const release = db.hold({ at: minutesAgo(0), n: 1 })
+    const five = [read("all"), read("all"), read("all"), read("all"), read("all")]
+    release()
+    expect((await Promise.all(five)).map((a) => a.n)).toEqual([1, 1, 1, 1, 1])
+    expect(db.reads.length).toBe(1)
+  })
+
+  it("never keeps a failed read: the next call reads again", async () => {
+    const db = database()
+    const { read } = reader(db)
+    db.fail("connection reset")
+    await expect(read("all")).rejects.toThrow("connection reset")
+    db.answer({ at: minutesAgo(0), n: 7 })
+    expect((await read("all")).n).toBe(7)
+    expect(db.reads.length).toBe(2)
+  })
+
+  it("keeps each key's answer apart, and each reader's", async () => {
+    const db = database()
+    const a = reader(db, "reader-a").read
+    const b = reader(db, "reader-b").read
+    cache.pastItsTime = false
+    db.answer({ at: minutesAgo(0), n: 1 })
+    db.answer({ at: minutesAgo(0), n: 2 })
+    db.answer({ at: minutesAgo(0), n: 3 })
+    expect((await a("topshot")).n).toBe(1)
+    expect((await a("allday")).n).toBe(2)
+    // Same key, another reader: its own read, not reader-a's kept answer.
+    expect((await b("topshot")).n).toBe(3)
+    expect((await a("topshot")).n).toBe(1)
+    expect(db.reads).toEqual(["topshot", "allday", "topshot"])
+  })
+})
