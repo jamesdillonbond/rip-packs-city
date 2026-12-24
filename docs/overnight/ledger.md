@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 3:06 PM PT — ✅ CODE live 2:52 PM PT (`c10da68`) — Candy sealed packs and pull odds read back; one concierge line follows, right behind the 3:20 PM PT push, no slot of its own (Cowork cloud, attended)
+
+- **Read live:** one collector's Packs tab went from 9 sealed packs to **239, from 93 collections** (nearly all DC comics), and says so on the Binder too; phone 390 and desktop 1280, light and dark, no sideways scroll, no console error. Aaron Judge's Base card reads 1 in 10 packs, a Rainbow 1 in 167.
+- **Found by asking:** the concierge answered "no sealed-pack line" for that wallet. The question goes to `check_wallet`, and the line was only on the breakdown tool. Added there, for a wallet with cards and for one that holds packs alone. My question is marked `is_smoke_test` (14689).
+- **CI on `c10da68`:** red on two things that are not this change, both already being fixed by their owners: the unregistered UFC pin and the `.onnx` files in the corruption guard.
+- **Revert of the follow-up:** `git revert` "Concierge: a Candy wallet's sealed packs". Everything else: the 2:15 PM entry below.
+
 ### 2026-12-24 · 3:00 PM PT — ⏳ CODE — the file-corruption guard learns `.onnx`; goes right behind the 3:20 PM PT push, no slot of its own (Cowork cloud, attended)
 
 - `Tree corruption` went red on `main` with the 2:47 PM entry's push: the scanner's two models are binary and the guard's list of binary types did not name them. One word in `scripts/check-tree-corruption.mjs`; 12,018 files clean. Nothing on the site changes.
