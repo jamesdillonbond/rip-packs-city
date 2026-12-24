@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 2:15 PM PT — 🗄 DB live, ⏳ CODE next — Candy: sealed packs of every product, by wallet, and the odds of pulling a card on its own page (Cowork cloud, attended: Trevor "Keep going", 1:55 PM PT; **goes out right behind the 2:45 PM PT push**)
+
+- **`20261224220511_audit_20261224_candy_sealed_packs_every_product`** (applied 2:05 PM PT; new objects only, no existing one touched; all `service_role` only, anon read back `false`). `candy_sealed_packs` (one row per sealed pack token), its one writer `candy_note_sealed_packs()`, the wallet read `get_candy_wallet_sealed_packs()` and the per-product count `candy_sealed_pack_supply`. Seeded with 2,743 packs RPC already knew (2,501 Base Series, 242 confirmed in Magic Eden's escrow).
+- **Why:** `candy_packs` holds the Base Series pack only, so All-Star Game, Postseason, DC and older MLB packs appeared nowhere, and the Packs tab told such a wallet it "holds no sealed Candy packs". Read-back on one seller: 94 sealed packs from 16 collections, none of them on RPC before.
+- **CODE:** the three Candy walks file the pack assets they already read (no new chain call); a Sealed Packs panel on the Binder and the Packs tab (`/api/candy-sealed-packs`, public GET); the concierge's Candy wallet answer; "Found in These Packs" with the odds on 2026 Base, All-Star Game, Postseason and Award Winners card pages (`lib/candy/pack-odds.ts`).
+- **"Still sealed" per product** stays off the Packs tab until 12-27 ~2:05 PM PT: the view answers three days after tracking began, so a half-walked product never shows a count.
+- **Terms:** candy.io section 11 (effective 2026-11-30) bars bots, scripts and scraping without written permission, so the Gold Series auction list stays hand-kept; no lane was built.
+- **Revert:** code, find the commit by message "Candy: sealed packs of every product" and `git revert` it first; then the DB lines in the migration header.
+
 ### 2026-12-24 · 2:00 PM PT — ⏳ CODE next, right behind the 2:45 PM PT push — trophy cases take MFL Players and Clubs (Claude cloud, attended: Trevor "Keep going", 1:43 PM PT)
 
 - **What:** an MFL chip in the trophy picker (Clubs by division, then Players by rating, read live from the collector's saved Flow wallets); a pin is checked on chain and stores only what the chain says; the slab shows "79 OVR" or "DIV 8", the whole card, and links to the item's own page; share cards and the PDF draw it. Challenge cases refuse MFL. Packs are not pinnable.
