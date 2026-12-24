@@ -56,6 +56,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **Defect the live check found:** the hand run of `ballerz-evm-read` at 1:51 PM PT failed with HTTP 429. Flow's node serves 676 separate reads to this sandbox and refuses them to Vercel. The token read now goes through Multicall3 (`0xca11…ca11`, deployed on Flow EVM), and a 429 or 5xx is retried after 2, 5, 10 and 20 seconds. Checked against the chain: 11 requests, 225 of 225 tokens, 17 Ballerz and 135 Sneakerz on EVM.
 - **New:** `/ballerz/market?kind=versus` puts two Ballerz side by side with who wins at H-O-R-S-E and Rumble. The chances are computed from the contracts' rules (`lib/flow-items/ballerz-versus.ts`) and match 200,000 simulated games (54.0 % and 40.1 %). A form on every Baller page starts it.
 - **Pushed on Trevor's go (1:43 PM PT: "Yes do it all").** No database change.
+- **Read live 2:28 PM PT:** `ballerz-evm-read` ok from Vercel in 5.9 s, 225 tokens, 17 Ballerz and 135 Sneakerz on EVM, 0 transfers, cursor at block 89,452,214: its first good run since 12-20. The head-to-head page renders two real Ballerz. Vercel shows this commit's own build as cancelled: the next push superseded it and carries it.
 - **Revert:** `git revert` the commit "Ballerz: head to head, and a Flow EVM read the node accepts".
 
 ### 2026-12-24 · 2:24 PM PT — ⏳ CODE at 2:50 PM PT, right behind the 2:45 slot — the card scanner reads cards: new on-device reader, its files get the policy they need, TCGplayer's credit line (Cowork cloud, attended: Trevor "Keep going", 1:25 PM PT)
