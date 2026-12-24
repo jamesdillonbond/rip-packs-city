@@ -249,3 +249,10 @@ The thread "Autonomous roadmap and issue sweep" is being archived. Nothing waits
 - `n_ins_since_vacuum` is 6,493. The trigger is about 17,082 (1,000 + 0.02 × 804,112 `reltuples`), so it is 38 % of the way there, or 0.8 % of the table. At ~6.5k inserts a day the third daily ingest after the vacuum crosses it, around 12-25. `n_dead_tup` is 6,662, far below the ordinary trigger (~160.9k).
 - `relpages` 11,594 and `relallvisible` 11,502 (99.2 %) are the figures the 9:21 PM PT VACUUM stamped, not a live reading of the visibility map.
 - **Next read:** `last_autovacuum` should move by ~12-25. If `n_ins_since_vacuum` passes ~17.1k and it has not, that is the failure.
+
+## ~7:20 PM PT 12-23 — both fixes above SHIPPED (Claude Code cloud; Trevor: "Have it go faster, don't settle for poor performance")
+
+- **Mint lag: healed at the source.** Migration `20261224031404` adds `sync_pinnacle_wmc_mint_counts`, and the catalogue route now calls it (Phase 4) for exactly the renders whose `total_minted` the run changed. A wallet row follows in the same run, not within 24 h. The 24-slot rotation stays as the backstop.
+- **Whitespace: fixed in both derive functions** (same migration). They write and compare the name trimmed, as the post-pass does.
+- **Backlog healed now:** 2,250 rows through the new function, 32 padded names trimmed. **0 drifted across all 24 slots at 7:19 PM PT** (139,497 Pinnacle wallet rows read).
+- **First run on the new code:** the 11:45 PM PT floor refresh. Read `extra.wmc_mint_sync_complete` (true) and `wmc_mint_synced` on its `pinnacle-catalog-floor-refresh` row. Detail and revert: ledger 7:19 PM PT 12-23.
