@@ -273,6 +273,26 @@ export function mintedCountRaises(
   return out
 }
 
+/**
+ * The renders whose catalog mint count ENDED a run different from where it started (2026-12-23). These are the
+ * renders whose Pinnacle wallet rows are now behind: `sync_pinnacle_wmc_mint_counts` is called for exactly this set,
+ * so a wallet row follows a raised count in the same run and no longer waits for its render's hour of the 24-slot
+ * drift rotation (2,314 rows were up to 24 h behind on 12-23, while Gingerbread Vol.1 was minting).
+ * A render with no count at the end is left out (the sync never writes NULL), and so is one that had no catalog row
+ * when the run began: its wallet rows are not derived yet, and the underived arm gives them the count it finds.
+ */
+export function mintedCountChanges(
+  before: Map<string, number | null>,
+  after: Map<string, number | null>,
+): string[] {
+  const out: string[] = []
+  for (const [renderId, n] of after) {
+    if (n == null || !before.has(renderId)) continue
+    if (before.get(renderId) !== n) out.push(renderId)
+  }
+  return out
+}
+
 export function atlasLowAskCents(edition: unknown): number | null {
   const e = rec(edition)
   const n = Number(e?.lowAskCents)

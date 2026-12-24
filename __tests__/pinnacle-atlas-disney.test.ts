@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest"
 import {
   atlasMintedCounts,
   mintedCountRaises,
+  mintedCountChanges,
   atlasEditionToCatalogRow,
   atlasErrorMessage,
   atlasLowAskCents,
@@ -308,5 +309,26 @@ describe("live mint counts — raise-only", () => {
       { render_id: "E", total_minted: 3 },
     ])
     expect(raises).toEqual([{ render_id: "A", total_minted: 640 }, { render_id: "D", total_minted: 7 }])
+  })
+})
+
+// 2026-12-23 — which renders' wallet rows are now behind. The catalogue route calls
+// sync_pinnacle_wmc_mint_counts for exactly this set (2,314 wallet rows were up to 24 h behind on 12-23).
+describe("mintedCountChanges — the renders whose mint count a run changed", () => {
+  it("names a render whose count ended different, whether it rose in the upsert or in the raise", () => {
+    const before = new Map<string, number | null>([["A", 276], ["B", 500], ["C", null], ["D", 12]])
+    const after = new Map<string, number | null>([["A", 307], ["B", 500], ["C", 7], ["D", 11]])
+    expect(mintedCountChanges(before, after)).toEqual(["A", "C", "D"])
+  })
+
+  it("leaves out a render with no count at the end and one with no catalog row when the run began", () => {
+    const before = new Map<string, number | null>([["A", 276]])
+    const after = new Map<string, number | null>([["A", null], ["NEW", 40]])
+    expect(mintedCountChanges(before, after)).toEqual([])
+  })
+
+  it("is empty when nothing moved", () => {
+    const m = new Map<string, number | null>([["A", 276], ["B", null]])
+    expect(mintedCountChanges(m, new Map(m))).toEqual([])
   })
 })

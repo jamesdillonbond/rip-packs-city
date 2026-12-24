@@ -14,12 +14,16 @@
 // Phases:
 //   1.  SearchEditions sweep → catalog upsert (full mode only). The same pages
 //       carry Dapper's per-edition lowAskCents, which feed the floor phase.
+//   1a. total_minted raised to the chain's count (both modes).
 //   1b. mint-gap check + 1c. chain fill (unchanged; full mode only).
 //   2.  Floors = Dapper's lowAskCents per render, written only from a COMPLETE
 //       edition sweep (pinnacle_catalog_set_floor_asks NULLs every render absent
 //       from the map, so a partial sweep would erase real floors).
 //   3.  Live listings = every OPEN listing (SearchMarketplaceTransactions
 //       completed:false), REPLACED only from a complete sweep (R123).
+//   4.  Wallet rows follow the mint counts this run changed (2026-12-23):
+//       sync_pinnacle_wmc_mint_counts for exactly those renders, last, under a
+//       deadline. A wallet row used to wait up to 24 h for its drift slot.
 //
 // Auth: Bearer RPC_ADMIN_TOKEN (admin/cron-job.org; ?token= retired) OR Bearer
 // INGEST_SECRET_TOKEN (GitHub Actions) OR Bearer CRON_SECRET (Vercel cron).
@@ -38,6 +42,7 @@ import {
   atlasLowAskCents,
   atlasMintedCounts,
   mintedCountRaises,
+  mintedCountChanges,
   dbAtlasDisneyCall,
   sweepAtlasEditions,
   sweepAtlasOpenListings,
@@ -54,6 +59,11 @@ const UPSERT_CHUNK = 500;
 // floors_only: catalog rows read per .in() call, and the most total_minted raises written per run.
 const MINTED_READ_CHUNK = 300;
 const MINTED_RAISE_MAX = 500;
+// Phase 4: wallet rows written per sync_pinnacle_wmc_mint_counts call (each is a non-HOT update through 22 indexes,
+// and service_role's statement_timeout is 30 s), and the point in the run after which no further call starts
+// (maxDuration is 300 s; one call is bounded by that 30 s, and the run log is still to be written).
+const WMC_SYNC_ROWS = 200;
+const WMC_SYNC_DEADLINE_MS = 230_000;
 // Renders read from the chain per run when the search lacks them (newest first).
 const CHAIN_FILL_MAX = 60;
 
@@ -134,6 +144,27 @@ async function handle(req: NextRequest): Promise<NextResponse> {
     if (r?.id != null && typeof r.renderId === "string" && r.renderId) renderByEdition.set(String(r.id), r.renderId);
   }
 
+  // render_id → total_minted as the catalog holds it, for the renders named. Shared by Phase 1a and by the
+  // before-picture a full run takes ahead of its upsert (Phase 4 needs to know which counts this run changed).
+  type MintedRow = { render_id: string; edition_id: string | null; total_minted: number | null };
+  const readMinted = async (ids: string[]): Promise<{ rows: MintedRow[]; error: string | null }> => {
+    const rows: MintedRow[] = [];
+    for (let i = 0; i < ids.length; i += MINTED_READ_CHUNK) {
+      const { data, error } = await supabase
+        .from("pinnacle_catalog")
+        .select("render_id, edition_id, total_minted")
+        .in("render_id", ids.slice(i, i + MINTED_READ_CHUNK));
+      if (error) return { rows, error: error.message };
+      rows.push(...((data ?? []) as MintedRow[]));
+    }
+    return { rows, error: null };
+  };
+  const mintedMap = (rows: MintedRow[]) =>
+    new Map<string, number | null>(rows.map((c) => [c.render_id, c.total_minted == null ? null : Number(c.total_minted)]));
+  // The counts as they stood BEFORE this run wrote anything. null = not read (floors_only takes it from Phase 1a's
+  // own read; a full run whose before-read failed falls back to the same, and says so).
+  let mintedBefore: Map<string, number | null> | null = null;
+
   let upserted = 0;
   let unkeyed = 0;
   let limitedError: string | null = null;
@@ -150,6 +181,11 @@ async function handle(req: NextRequest): Promise<NextResponse> {
         if (row) rows.push(row);
         else unkeyed++;
       }
+      // The upsert writes Atlas's numMinted over total_minted, so a count can change here without ever being a
+      // "raise" in Phase 1a. Take the before-picture first.
+      const pre = await readMinted([...atlasMintedCounts(sweep.editions).keys()]);
+      if (pre.error) errors.push(`total_minted before-read: ${pre.error}`);
+      else mintedBefore = mintedMap(pre.rows);
       for (let i = 0; i < rows.length; i += UPSERT_CHUNK) {
         const chunk = rows.slice(i, i + UPSERT_CHUNK);
         const { error } = await supabase.from("pinnacle_catalog").upsert(chunk, { onConflict: "render_id" });
@@ -167,27 +203,18 @@ async function handle(req: NextRequest): Promise<NextResponse> {
   // Atlas's numMinted and the chain's numberMinted. Raise-only (mintedCountRaises): a lower value is never written,
   // and a failed chain batch is simply absent. A failed catalog read/write fails the run.
   let mintedRaised = 0;
+  let mintChangedRenders: string[] = [];
   let mintedRaiseCandidates = 0;
   let mintedChainEditions = 0;
   const mintedChainErrors: string[] = [];
   if (sweep.editions.length > 0) {
     const live = atlasMintedCounts(sweep.editions);
-    const ids = [...live.keys()];
-    const current: Array<{ render_id: string; edition_id: string | null; total_minted: number | null }> = [];
-    let readOk = true;
-    for (let i = 0; i < ids.length; i += MINTED_READ_CHUNK) {
-      const { data, error } = await supabase
-        .from("pinnacle_catalog")
-        .select("render_id, edition_id, total_minted")
-        .in("render_id", ids.slice(i, i + MINTED_READ_CHUNK));
-      if (error) {
-        errors.push(`total_minted read: ${error.message}`);
-        readOk = false;
-        break;
-      }
-      current.push(...((data ?? []) as Array<{ render_id: string; edition_id: string | null; total_minted: number | null }>));
-    }
+    const read = await readMinted([...live.keys()]);
+    const current = read.rows;
+    const readOk = read.error == null;
+    if (read.error) errors.push(`total_minted read: ${read.error}`);
     if (readOk) {
+      const mintedAfter = mintedMap(current);
       const editionOf = new Map<string, number>();
       for (const c of current) {
         const e = Number(c.edition_id);
@@ -212,7 +239,10 @@ async function handle(req: NextRequest): Promise<NextResponse> {
           break;
         }
         mintedRaised++;
+        mintedAfter.set(r.render_id, r.total_minted);
       }
+      // Only raises that were WRITTEN are in mintedAfter, so a failed update is not synced as if it had landed.
+      mintChangedRenders = mintedCountChanges(mintedBefore ?? mintedMap(current), mintedAfter);
     }
   }
 
@@ -394,6 +424,60 @@ async function handle(req: NextRequest): Promise<NextResponse> {
     errors.push(`live listings: ${e instanceof Error ? e.message : String(e)}`);
   }
 
+  // ── Phase 4 (2026-12-23): the wallet rows follow the mint counts this run changed ──
+  // A raised total_minted used to reach wallet_moments_cache.mint_count only on the render's hour of the 24-slot
+  // drift rotation, so a held pin read e.g. 276 where its edition was at 307 for up to a day (2,314 rows on 12-23).
+  // Now the run heals exactly the renders it changed. Last, so floors and listings are never held up by it, in
+  // row-bounded calls, and under a deadline: what it does not reach waits for the rotation, and the run SAYS so
+  // (ok=false) — a sync that stopped early is not a finished one. `written` is the UPDATE's own row count.
+  let wmcMintSynced = 0;
+  let wmcMintSyncCalls = 0;
+  let wmcMintSyncComplete: boolean | null = null; // null = nothing changed, so nothing to sync
+  let wmcMintSyncError: string | null = null;
+  if (mintChangedRenders.length > 0) {
+    wmcMintSyncComplete = false;
+    try {
+      for (;;) {
+        if (Date.now() - startedAt > WMC_SYNC_DEADLINE_MS) {
+          wmcMintSyncError = `stopped at the ${WMC_SYNC_DEADLINE_MS / 1000} s deadline`;
+          break;
+        }
+        const { data, error } = await supabase.rpc("sync_pinnacle_wmc_mint_counts", {
+          p_render_ids: mintChangedRenders,
+          p_limit: WMC_SYNC_ROWS,
+        });
+        wmcMintSyncCalls++;
+        if (error) {
+          wmcMintSyncError = error.message;
+          break;
+        }
+        const picked = (data as { picked?: unknown } | null)?.picked;
+        const written = (data as { written?: unknown } | null)?.written;
+        if (typeof picked !== "number" || !Number.isInteger(picked) || typeof written !== "number" || !Number.isInteger(written)) {
+          wmcMintSyncError = "the sync returned no row counts";
+          break;
+        }
+        wmcMintSynced += written;
+        if (picked < WMC_SYNC_ROWS) {
+          wmcMintSyncComplete = true;
+          break;
+        }
+        if (written === 0) {
+          // A full page picked and none written cannot make progress; do not spin until the deadline.
+          wmcMintSyncError = `${picked} rows picked and none written`;
+          break;
+        }
+      }
+    } catch (e) {
+      wmcMintSyncError = e instanceof Error ? e.message : String(e);
+    }
+    if (!wmcMintSyncComplete) {
+      errors.push(
+        `wmc mint sync: ${wmcMintSyncError ?? "did not finish"} — ${wmcMintSynced} row(s) written for ${mintChangedRenders.length} render(s); the rest wait for their drift slot`,
+      );
+    }
+  }
+
   const durationMs = Date.now() - startedAt;
   const ok = errors.length === 0;
   try {
@@ -408,7 +492,7 @@ async function handle(req: NextRequest): Promise<NextResponse> {
       p_collection_slug: "disney_pinnacle",
       p_cursor_before: null,
       p_cursor_after: null,
-      p_extra: { source: "atlas", floors_only: floorsOnly, pages: sweep.pages, total_count: total, editions_seen: sweep.editions.length, editions_complete: sweep.complete, upserted, unkeyed, limited_error: limitedError, floor_listed: floorListed, floor_rows: floorRows, floor_pages: floorPages, floor_total: floorTotal, floor_complete: floorComplete, floor_agrees_with_listings: floorAgreesWithListings, live_listings_seen: liveListings.length, live_unmapped: liveUnmapped, live_duplicates: liveDuplicates, live_written: liveWritten, live_deleted: liveDeleted, minted_raised: mintedRaised, minted_raise_candidates: mintedRaiseCandidates, minted_chain_editions: mintedChainEditions, minted_chain_errors: mintedChainErrors.slice(0, 3), minted_renders_missing: mintGap?.missing_renders ?? null, minted_pins_missing: mintGap?.missing_pins ?? null, minted_renders_missing_recent: mintGap?.missing_recent_renders ?? null, minted_missing_sample: Array.isArray(mintGap?.sample) ? mintGap!.sample.slice(0, 10) : null, mint_gap_error: mintGapError, chain_filled: chainFilled, chain_filled_recent: chainFilledRecent, chain_wmc_derived: chainDerived, chain_errors: chainErrors.slice(0, 3), duration_ms: durationMs, errors: errors.slice(0, 5) },
+      p_extra: { source: "atlas", floors_only: floorsOnly, pages: sweep.pages, total_count: total, editions_seen: sweep.editions.length, editions_complete: sweep.complete, upserted, unkeyed, limited_error: limitedError, floor_listed: floorListed, floor_rows: floorRows, floor_pages: floorPages, floor_total: floorTotal, floor_complete: floorComplete, floor_agrees_with_listings: floorAgreesWithListings, live_listings_seen: liveListings.length, live_unmapped: liveUnmapped, live_duplicates: liveDuplicates, live_written: liveWritten, live_deleted: liveDeleted, minted_raised: mintedRaised, minted_raise_candidates: mintedRaiseCandidates, minted_chain_editions: mintedChainEditions, minted_chain_errors: mintedChainErrors.slice(0, 3), wmc_mint_changed_renders: mintChangedRenders.length, wmc_mint_synced: wmcMintSynced, wmc_mint_sync_calls: wmcMintSyncCalls, wmc_mint_sync_complete: wmcMintSyncComplete, wmc_mint_sync_error: wmcMintSyncError, minted_renders_missing: mintGap?.missing_renders ?? null, minted_pins_missing: mintGap?.missing_pins ?? null, minted_renders_missing_recent: mintGap?.missing_recent_renders ?? null, minted_missing_sample: Array.isArray(mintGap?.sample) ? mintGap!.sample.slice(0, 10) : null, mint_gap_error: mintGapError, chain_filled: chainFilled, chain_filled_recent: chainFilledRecent, chain_wmc_derived: chainDerived, chain_errors: chainErrors.slice(0, 3), duration_ms: durationMs, errors: errors.slice(0, 5) },
     });
   } catch {
     // best-effort observability

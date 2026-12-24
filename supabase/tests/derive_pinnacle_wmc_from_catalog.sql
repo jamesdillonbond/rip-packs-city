@@ -23,11 +23,13 @@
 --   * the drift arm is its OWN function on its own :55 job (derive_pinnacle_wmc_drift_slot); the :37 call no
 --     longer touches drift, and a kill log carries kept_derived 0 (2026-12-05 afternoon). The cases below
 --     run both through _pin_both() unless they test the split.
+--   * the name is written and compared TRIMMED in both functions, as the wallet-walk post-pass writes it, and a
+--     catalog name that is blank after trimming is no name (2026-12-23).
 --
--- The function DDL below is a VERBATIM copy of the committed migration
--- (supabase/migrations/20261205224900_audit_20261205_pinnacle_drift_arm_own_job_at_55.sql;
--- derive_pinnacle_wmc_drift_slot since 2026-12-22: supabase/migrations/20261223020009_audit_20261222_pinnacle_drift_slot_reads_per_render.sql;
--- the finished-slot log since 2026-12-22 evening: supabase/migrations/20261223022040_audit_20261222_pinnacle_drift_slot_logs_a_finished_slot.sql).
+-- The function DDL below is a VERBATIM copy of the committed migration, both functions since 2026-12-23:
+-- supabase/migrations/20261224031404_audit_20261223_pinnacle_wmc_mint_sync_and_trimmed_names.sql
+-- (before it: 20261205224900_audit_20261205_pinnacle_drift_arm_own_job_at_55.sql for the underived arm, and
+-- 20261223022040_audit_20261222_pinnacle_drift_slot_logs_a_finished_slot.sql for the drift slot).
 -- __tests__/db-invariants-drift-guard.test.ts fails CI if this copy drifts from it.
 -- Runs inside a rolled-back transaction so it leaves no residue.
 
@@ -88,9 +90,14 @@ BEGIN
   --   arm B runs only if the budget is not spent (a skipped slot waits a day). Every chunk is a separate
   --   statement inside this call, so a slow hour derives fewer rows instead of none, and the call ends
   --   well inside the 90 s statement_timeout. The return value is still the rows actually updated.
+  -- 2026-12-23: the name is written TRIMMED, and a catalog name that is blank after trimming counts as no name.
+  --   Two catalog names carry a stray space ("Angus " and " DUM-Series Pit Droid"). This arm and the drift slot
+  --   wrote them as they are; backfill_pinnacle_wmc_metadata_from_editions (the wallet-walk post-pass) writes
+  --   NULLIF(btrim(...), ''). Each undid the other: 64 wallet rows on those two renders were rewritten day after
+  --   day, and 32 always read as drifted. All three writers now agree on the post-pass's expression.
   LOOP
   UPDATE wallet_moments_cache w
-  SET character_name = c.character_name,
+  SET character_name = btrim(c.character_name),
       set_name       = c.set_name,
       mint_count     = COALESCE(c.total_minted, w.mint_count),
       image_url      = c.thumbnail_url,
@@ -123,7 +130,7 @@ BEGIN
     AND w.collection_id = '7dd9dd11-e8b6-45c4-ac99-71331f959714'
     AND w.render_id IS NOT NULL
     AND w.character_name IS NULL
-    AND c.character_name IS NOT NULL
+    AND NULLIF(btrim(c.character_name), '') IS NOT NULL
     AND w.id IN (
       SELECT u.id
         FROM wallet_moments_cache u
@@ -131,7 +138,7 @@ BEGIN
        WHERE u.collection_id = '7dd9dd11-e8b6-45c4-ac99-71331f959714'
          AND u.render_id IS NOT NULL
          AND u.character_name IS NULL
-         AND uc.character_name IS NOT NULL
+         AND NULLIF(btrim(uc.character_name), '') IS NOT NULL
        LIMIT 200
     );
   GET DIAGNOSTICS v_n = ROW_COUNT;
@@ -204,6 +211,9 @@ BEGIN
   --   the 24 slots. Per-render: ~7k buffers for slot 2 (1.1 s with 2.2k cold reads). Same ids on all 24
   --   slots (484 = 484). The 90 s in this function's SET never arms in its own call; the 120 s server
   --   default is what kills it (docs/reference/database.md).
+  -- 2026-12-23: the name is compared and written TRIMMED (see derive_pinnacle_wmc_from_catalog), so a row the
+  --   wallet-walk post-pass trimmed is no longer "drifted" and is not rewritten with the catalog's stray space.
+  --   A catalog name that is blank after trimming counts as no name, as a NULL one always has.
   BEGIN
     SELECT array_agg(w.id ORDER BY w.id) INTO v_ids
       FROM pinnacle_catalog c
@@ -233,10 +243,10 @@ BEGIN
             ) AS arr
           ) a
       ) ch
-     WHERE c.character_name IS NOT NULL
+     WHERE NULLIF(btrim(c.character_name), '') IS NOT NULL
        AND abs(hashtext(c.render_id)) % 24 = v_slot
        AND (
-         w.character_name IS DISTINCT FROM c.character_name
+         w.character_name IS DISTINCT FROM btrim(c.character_name)
          OR w.set_name IS DISTINCT FROM c.set_name
          OR w.image_url IS DISTINCT FROM c.thumbnail_url
          OR w.mint_count IS DISTINCT FROM COALESCE(c.total_minted, w.mint_count)
@@ -263,7 +273,7 @@ BEGIN
     END IF;
     BEGIN
     UPDATE wallet_moments_cache w
-    SET character_name = c.character_name,
+    SET character_name = btrim(c.character_name),
         set_name       = c.set_name,
         mint_count     = COALESCE(c.total_minted, w.mint_count),
         image_url      = c.thumbnail_url,
@@ -295,10 +305,10 @@ BEGIN
     WHERE w.render_id = c.render_id
       AND w.id = ANY (v_ids[v_i : v_i + 49])
       AND w.collection_id = '7dd9dd11-e8b6-45c4-ac99-71331f959714'
-      AND c.character_name IS NOT NULL
+      AND NULLIF(btrim(c.character_name), '') IS NOT NULL
       AND abs(hashtext(c.render_id)) % 24 = v_slot
       AND (
-        w.character_name IS DISTINCT FROM c.character_name
+        w.character_name IS DISTINCT FROM btrim(c.character_name)
         OR w.set_name IS DISTINCT FROM c.set_name
         OR w.image_url IS DISTINCT FROM c.thumbnail_url
         OR w.mint_count IS DISTINCT FROM COALESCE(c.total_minted, w.mint_count)
@@ -506,6 +516,40 @@ END $chk$;
 DROP TRIGGER _boom ON public.wallet_moments_cache;
 SELECT _assert_eq((SELECT count(*) FILTER (WHERE NOT ok)::text || '|' || count(*) FILTER (WHERE ok)::text FROM public.pipeline_runs), '2|8',
   'an uncaught drift-arm error logs no drift-arm run, failed or ok (the caller records it)');
+
+-- 2026-12-23 — the name is written and compared TRIMMED. Two catalog names carry a stray space ("Angus " and
+-- " DUM-Series Pit Droid"); the wallet-walk post-pass (backfill_pinnacle_wmc_metadata_from_editions) writes the
+-- trimmed name, and until now both functions here wrote it back padded, so the same rows were rewritten day after
+-- day and 32 always read as drifted. p-trim is a row the post-pass trimmed (must NOT be rewritten), p-pad one
+-- these functions padded earlier (healed once), p-new an underived row (filled trimmed). A catalog name that is
+-- blank after trimming is no name at all: the underived row on it stays underived (and does not jam the chunk
+-- loop), and a named row on it is not erased. Both renders are picked IN this hour's slot. d-in is still drifted
+-- from the case above, so the first call heals it too.
+CREATE TEMP TABLE _slot2 AS
+  SELECT (SELECT 'R-PAD-' || g FROM generate_series(1,500) g WHERE abs(hashtext('R-PAD-' || g)) % 24 = extract(hour FROM (now() AT TIME ZONE 'UTC'))::int LIMIT 1) AS r_pad,
+         (SELECT 'R-BLK-' || g FROM generate_series(1,500) g WHERE abs(hashtext('R-BLK-' || g)) % 24 = extract(hour FROM (now() AT TIME ZONE 'UTC'))::int LIMIT 1) AS r_blk;
+INSERT INTO public.pinnacle_catalog SELECT r_pad, ' Angus ', ARRAY['Angus '], 'Highlands', 5, 'https://img/pad' FROM _slot2;
+INSERT INTO public.pinnacle_catalog SELECT r_blk, '   ',     ARRAY[]::text[], 'Highlands', 5, 'https://img/blk' FROM _slot2;
+INSERT INTO public.wallet_moments_cache (collection_id, moment_id, render_id, character_name, set_name, image_url, player_name, mint_count)
+  SELECT :pin::uuid, 'p-trim', r_pad, 'Angus',   'Highlands', 'https://img/pad', 'Angus', 5 FROM _slot2;
+INSERT INTO public.wallet_moments_cache (collection_id, moment_id, render_id, character_name, set_name, image_url, player_name, mint_count)
+  SELECT :pin::uuid, 'p-pad',  r_pad, ' Angus ', 'Highlands', 'https://img/pad', 'Angus', 5 FROM _slot2;
+INSERT INTO public.wallet_moments_cache (collection_id, moment_id, render_id)
+  SELECT :pin::uuid, 'p-new', r_pad FROM _slot2;
+INSERT INTO public.wallet_moments_cache (collection_id, moment_id, render_id)
+  SELECT :pin::uuid, 'b-new', r_blk FROM _slot2;
+INSERT INTO public.wallet_moments_cache (collection_id, moment_id, render_id, character_name, set_name, image_url, player_name, mint_count)
+  SELECT :pin::uuid, 'b-old', r_blk, 'Kept', 'Highlands', 'https://img/blk', 'Kept', 5 FROM _slot2;
+SELECT _assert_eq(public._pin_both()::text, '3',
+  'three rows written: the underived row, the padded row and d-in. The trimmed row and both rows on the blank-named render are not');
+SELECT _assert_eq((SELECT string_agg(moment_id || '=[' || character_name || ']', ',' ORDER BY moment_id) FROM public.wallet_moments_cache WHERE moment_id LIKE 'p-%'),
+  'p-new=[Angus],p-pad=[Angus],p-trim=[Angus]', 'a padded catalog name is written trimmed, and a trimmed row is NOT padded again');
+SELECT _assert_eq((SELECT player_name FROM public.wallet_moments_cache WHERE moment_id = 'p-new'), 'Angus', 'the filled player_name is trimmed as before');
+SELECT _assert((SELECT character_name FROM public.wallet_moments_cache WHERE moment_id = 'b-new') IS NULL, 'a blank catalog name is no name: the underived row stays underived');
+SELECT _assert_eq((SELECT character_name FROM public.wallet_moments_cache WHERE moment_id = 'b-old'), 'Kept', 'a blank catalog name never erases a name a row already has');
+SELECT _assert_eq(public._pin_both()::text, '0', 'idempotent: the trimmed rows are not drift, so the next call writes nothing');
+SELECT _assert_eq((SELECT ok::text || '|' || rows_found::text || '|' || rows_written::text || '|' || (extra->>'left') FROM public.pipeline_runs ORDER BY id DESC LIMIT 1),
+  'true|0|0|0', 'and its drift call reads 0 ids: the 32-row standing remainder is gone');
 
 SELECT '✓ derive_pinnacle_wmc_from_catalog: all assertions passed' AS result;
 

@@ -15,6 +15,14 @@ const root = process.cwd()
 
 const PINS = [
   {
+    // Added 2026-12-23 (new). The catalogue route's own heal for the mint counts it has just changed: Pinnacle
+    // wallet rows follow pinnacle_catalog.total_minted in the same run, row-bounded, and no longer wait up to 24 h
+    // for their render's drift slot (2,314 rows behind on 12-23 while Gingerbread Vol.1 was minting).
+    fn: "sync_pinnacle_wmc_mint_counts",
+    test: "supabase/tests/sync_pinnacle_wmc_mint_counts.sql",
+    migration: "supabase/migrations/20261224031404_audit_20261223_pinnacle_wmc_mint_sync_and_trimmed_names.sql",
+  },
+  {
     // Added 2026-12-23 (new). How much of a member's weekly change is editions that had NO price a week ago
     // (the 12-21 email read "+61.2 %" for one first-priced 1-of-1): counted only on a positive record at both
     // ends of the week, collection-scoped, NULL when a snapshot row is missing.
@@ -26,9 +34,10 @@ const PINS = [
     // Added 2026-12-05 (new). The Pinnacle wallet-cache drift arm on its own pg_cron job at :55 (jobid 976),
     // moved out of derive_pinnacle_wmc_from_catalog's :37 call after a read-side kill.
     // 2026-12-22: the slot read probes per render (it walked every Pinnacle wallet row and outran its budget cold).
+    // 2026-12-23: the name is compared and written trimmed (two writers were undoing each other over a stray space).
     fn: "derive_pinnacle_wmc_drift_slot",
     test: "supabase/tests/derive_pinnacle_wmc_from_catalog.sql",
-    migration: "supabase/migrations/20261223022040_audit_20261222_pinnacle_drift_slot_logs_a_finished_slot.sql",
+    migration: "supabase/migrations/20261224031404_audit_20261223_pinnacle_wmc_mint_sync_and_trimmed_names.sql",
   },
   {
     // Added 2026-12-05 (new). An OUT regular's projected stats handed to his teammates — 60 %, by minutes share
@@ -1918,7 +1927,8 @@ const PINS = [
     // underived arm named and is recorded as a failed `pinnacle-wmc-drift-arm` run.
     // Repointed 2026-12-05: the drift arm writes in 50-row chunks under a 75 s budget; a kill keeps earlier chunks.
     // Repointed 2026-12-05 afternoon: the drift arm left this call for its own :55 job.
-    migration: "supabase/migrations/20261205224900_audit_20261205_pinnacle_drift_arm_own_job_at_55.sql",
+    // Repointed 2026-12-23: the name is written trimmed; a blank-after-trim catalog name is no name.
+    migration: "supabase/migrations/20261224031404_audit_20261223_pinnacle_wmc_mint_sync_and_trimmed_names.sql",
   },
   {
     // Pinned 2026-12-04 (new): Candy's wallet-price sync. The once-a-day full force pass (killed at
