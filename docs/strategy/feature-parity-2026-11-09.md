@@ -25,7 +25,7 @@
 | Sniper | ✓ | ✓ | ✓ | ✓ | ✓ live Aptos asks (back 11-26) | ✓ | — by decision (10-26) |
 | Pack Sniper | ✓ | ✓ | — packs are not resold (0 listed, 10-26) | ✗ no priced pack rows (0 of 32, 10-17) | — | — 0 of 351 listed packs clear their floor (10-25) | — |
 | Hot Floors | ✓ | ✓ | ✓ | ✗ | — | ✓ | — trading again, but 3 sweep sessions in 30 d (re-read 11-23) |
-| Play · Challenges | ✓ | — no All Day quests on Atlas (10-28) | — | — | — | — | — |
+| Play · Challenges | ✓ | — no All Day quests on Atlas (10-28) | — | — | — | ✓ Challenges `/challenges` (12-24); no Play hub | — |
 | Product index (series counterpart) | series pages | series pages | series pages | series pages | series pages | ✓ `/product` | ✓ `/browse` (12-24) |
 | Team pages (`teamPages`) | ✓ | ✓ | — characters | ✓ | — | ◐ via franchise hubs | ✓ |
 
