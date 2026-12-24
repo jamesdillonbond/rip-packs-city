@@ -1292,21 +1292,52 @@ describe("POST /api/sentinel — full battery", () => {
   // `sold_at` (market time), this on `ingested_at` (did we write anything) — so
   // the fix had to make it cheaper WITHOUT deleting it.
 
-  it("bounds the partition key so the common path cannot scan every partition", async () => {
-    const f = greenFixtures()
-    f.sales = { count: 1500, error: null } as never
-    const spy = installRecordingFilters(f)
-    stubFetch([sniperOk, telegramOk, resendOk])
+  // ⚠ STRENGTHENED 2026-12-23. This asserted only that SOME `sold_at` filter was
+  // sent. A filter can exist and prune nothing — an UPPER bound, the epoch, a
+  // floor a decade back — so the DIRECTION and the VALUE are pinned here, against
+  // a frozen clock, at instants on both sides of the one edge the rule has.
+  //
+  // ⚠ The bound is a YEAR FLOOR, not a rolling window: Jan 1 (UTC) of the year
+  // that (now − 45 days) falls in. It is therefore up to ~410 days wide BY DESIGN
+  // (Feb 14 still reads from Jan 1 of the previous year), so "less than a year
+  // wide" is NOT a property of the route and is deliberately not asserted.
+  it("bounds the partition key from BELOW, at the start of the year of (now − 45 days), so the common path cannot scan every partition", async () => {
+    const cases: Array<[now: string, floor: string]> = [
+      ["2026-08-13T17:20:00.000Z", "2026-01-01T00:00:00.000Z"], // mid-year
+      ["2027-01-20T03:00:00.000Z", "2026-01-01T00:00:00.000Z"], // New Year carry-over: late-December sales still count
+      ["2027-02-14T23:59:59.000Z", "2026-01-01T00:00:00.000Z"], // last second inside the 45 days
+      ["2027-02-15T00:00:00.000Z", "2027-01-01T00:00:00.000Z"], // first instant past them
+    ]
+    for (const [nowIso, floor] of cases) {
+      const f = greenFixtures()
+      f.sales = { count: 1500, error: null } as never
+      const spy = installRecordingFilters(f)
+      stubFetch([sniperOk, telegramOk, resendOk])
 
-    const report = await (await POST(post())).json()
-    expect(check(report, "Sales Ingest (2h)").status).toBe("ok")
+      vi.useFakeTimers({ toFake: ["Date"] })
+      vi.setSystemTime(new Date(nowIso))
+      let report: { checks: Check[] }
+      try {
+        report = await (await POST(post())).json()
+      } finally {
+        vi.useRealTimers()
+      }
+      expect(check(report, "Sales Ingest (2h)").status, nowIso).toBe("ok")
 
-    const cols = (spy.filters.sales ?? []).map((x) => x.col)
-    // ingested_at is the QUESTION; sold_at is what makes it affordable. Both.
-    expect(cols).toContain("ingested_at")
-    expect(cols, "sold_at bound missing — the planner would scan all 8 partitions").toContain("sold_at")
-    // And the expensive unbounded probe must NOT run on the healthy path.
-    expect(spy.queryCount.sales).toBe(1)
+      const on = (col: string) => (spy.filters.sales ?? []).filter((x) => x.col === col)
+      // ingested_at is the QUESTION — the last two hours, exactly.
+      expect(on("ingested_at"), nowIso).toEqual([
+        { op: "gte", col: "ingested_at", val: new Date(Date.parse(nowIso) - 2 * 3_600_000).toISOString() },
+      ])
+      // sold_at is what makes it affordable: ONE filter, a lower bound, at the
+      // year floor. `toEqual` on the whole list is what rejects an added upper
+      // bound as well as a moved floor.
+      expect(on("sold_at"), `${nowIso}: sold_at bound wrong or missing — the planner would scan all 8 partitions`).toEqual([
+        { op: "gte", col: "sold_at", val: floor },
+      ])
+      // And the expensive unbounded probe must NOT run on the healthy path.
+      expect(spy.queryCount.sales, nowIso).toBe(1)
+    }
   })
 
   it("does not pay for the unbounded scan when the count is merely below a floor", async () => {
@@ -1891,7 +1922,12 @@ describe("POST /api/sentinel — records its own run durably", () => {
     }
   }
 
-  it("writes the row in the twenty hours when a green sentinel sends nothing", async () => {
+  // ⚠ RETITLED 2026-12-23. This was "writes the row in the twenty hours when a
+  // green sentinel sends nothing" and drives ONE of them. The property is true of
+  // the route at all twenty, and the sweep directly below already asserts it at
+  // every hour of the day — so the title was narrowed to the hour this case
+  // drives rather than the loop duplicated.
+  it("writes the row at an off-schedule hour (19:30 UTC), when a green sentinel sends nothing", async () => {
     // Sending nothing is CORRECT outside the six-hourly window — but the ROW must
     // exist anyway. If it did not, the sentinel's invocation cadence would be
     // invisible five hours in six, and making that cadence visible is the entire

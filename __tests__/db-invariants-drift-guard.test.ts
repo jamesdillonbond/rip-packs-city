@@ -845,6 +845,32 @@ const PINS = [
       "supabase/migrations/20261224055406_audit_20261223_get_team_activity_recent_window_two_stages.sql",
   },
   {
+    // Added 2026-12-23. The Analytics tab's "top sales" and /api/top-sales. The
+    // body asks the small partial indexes for sales of $100 and up first and
+    // returns them only when they fill the limit, which is exact; otherwise the
+    // original read runs. The pin holds the equivalence (fill, no fill, ties at
+    // the $100 edge, missing editions, NULL limit). It cannot see cost: the
+    // first version of this change was right and took 86 times the pages on
+    // the no-fill path (LaLiga, 30 days: 10,266 against 119), so the
+    // registered migration is the SECOND one.
+    fn: "get_top_sales",
+    test: "supabase/tests/get_top_sales.sql",
+    migration:
+      "supabase/migrations/20261224063600_audit_20261223_get_top_sales_gates_the_original_read_through_its_limit.sql",
+  },
+  {
+    // Added 2026-12-23. The daily job that gives an unwatched pipeline its first
+    // cadence-watchlist row had one way in (12+ active days in 14), which a
+    // weekly lane can never pass and a new lane waits 12 days for. Pins both
+    // new ways in and every way they must stay shut: a two-day-old lane, a
+    // missed day, a slow new lane, a finite backfill, an uneven sparse lane, a
+    // weekly lane that already stopped, and a row a person deactivated.
+    fn: "arm_unwatched_pipelines",
+    test: "supabase/tests/arm_unwatched_pipelines.sql",
+    migration:
+      "supabase/migrations/20261224071049_audit_20261223_arm_unwatched_pipelines_weekly_and_new_lanes.sql",
+  },
+  {
     // Added 2026-09-26. A Pinnacle character page's Top sales matched
     // pinnacle_editions.character_name (one character per set-level key), so
     // catalog-only characters read "No recorded sales yet" over real sales.

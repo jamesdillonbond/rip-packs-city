@@ -265,17 +265,37 @@ describe("sentinel — Pipeline Success Coverage", () => {
     expect(c.detail).not.toContain("some-unwatched-job")
   })
 
-  it("escalates to critical only at crit_at, and that is above the observed ceiling", async () => {
+  // ⚠ RETITLED 2026-12-23. This was "escalates to critical only at crit_at, and
+  // that is above the observed ceiling". The second half was never asserted and
+  // CANNOT be: the ceiling (2 dead — the worst 48h window in the 20 days to
+  // 2026-08-17) is a dated measurement that lives in a route COMMENT. No value in
+  // the route or in this fixture carries it, so a test has nothing to read it
+  // from, and pinning the literal here would only restate the default below.
+  // What a test CAN hold is the edge itself, on both sides, wherever it sits.
+  it("escalates to critical only at crit_at — 3 by default, and wherever config moves it", async () => {
     const mk = (n: number): Roll[] =>
       Array.from({ length: n }, (_, i) => ({ pipeline: `dead-${i}`, runs: 2, ok_count: 0, rows_written: 0 }))
+    const at = async (n: number, config?: Parameters<typeof install>[0]["config"]) => {
+      install({ watchlist: mk(n).map((r) => r.pipeline), rollup: mk(n), config })
+      const c = await runCheck()
+      // Guards the cases below against a fixture that under-delivers: the status
+      // is only evidence about the edge if the arm really saw n dead pipelines.
+      expect(c.value, `${n} dead`).toBe(n)
+      return c.status
+    }
 
-    // 2 dead = the worst 48h window seen in the 20 days to 2026-08-17. Must NOT
-    // fail the GHA job: a red scheduled workflow that stays red gets skimmed.
-    install({ watchlist: mk(2).map((r) => r.pipeline), rollup: mk(2) })
-    expect((await runCheck()).status).toBe("warn")
+    // Every count below the default edge warns. Must NOT fail the GHA job: a red
+    // scheduled workflow that stays red gets skimmed.
+    expect(await at(1)).toBe("warn")
+    expect(await at(2)).toBe("warn")
+    expect(await at(3)).toBe("critical")
 
-    install({ watchlist: mk(3).map((r) => r.pipeline), rollup: mk(3) })
-    expect((await runCheck()).status).toBe("critical")
+    // And the edge is crit_at, not the literal 3: moved to 5, a count of 3 or 4
+    // no longer pages and 5 does.
+    const moved = [{ check_name: "Pipeline Success Coverage", warn_at: 1, crit_at: 5, enabled: true }]
+    expect(await at(3, moved)).toBe("warn")
+    expect(await at(4, moved)).toBe("warn")
+    expect(await at(5, moved)).toBe("critical")
   })
 
   it("takes both thresholds from sentinel_threshold_config", async () => {

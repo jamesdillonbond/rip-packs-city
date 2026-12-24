@@ -2114,11 +2114,16 @@ async function runSentinelWithin(clock: WallBudgetClock) {
     // error mean the same thing here: the tripwire did not evaluate.
     if (error || !Array.isArray(data)) {
       const shape = data === null ? "null" : typeof data;
+      // ⚠ Marked INCONCLUSIVE on a saturation error (2026-12-23), as Pipeline Success
+      // below has been since 09-13. Without the marker the Measurement Blackout arm,
+      // which counts warns carrying it, saw one blind tripwire fewer than there were:
+      // the same Supabase 522 counted 5 blind arms through Success and 4 through here.
+      const sat = error ? isSaturationError(error.message) : false;
       checks.push({
         name: "Pipeline Silence",
         status: "warn",
         detail: error
-          ? `RPC error: ${error.message}`
+          ? `${sat ? INCONCLUSIVE : ""}RPC error: ${error.message}`
           : `RPC returned an unexpected payload shape (${shape}, expected array) — the tripwire did not evaluate`,
       });
     } else {
@@ -2979,6 +2984,8 @@ async function runSentinelWithin(clock: WallBudgetClock) {
     // whatever scopes that token carries. Opting in explicitly is the whole point.
     const ghToken = process.env.GITHUB_ACTIONS_READ_TOKEN;
     const WATCHED = ["edge-fn-drift.yml", "db-pin-staleness.yml", "migration-parity.yml"];
+    // Conclusions that say nothing about the detector's verdict (see the streak loop).
+    const NO_VERDICT = new Set(["cancelled", "skipped", "neutral", "stale"]);
 
     if (!ghToken) {
       // ⚠ NOT a silent skip. An unconfigured arm that says nothing is indistinguishable
@@ -3038,9 +3045,21 @@ async function runSentinelWithin(clock: WallBudgetClock) {
             unreadable.push(`${wf} (no completed runs)`);
             continue;
           }
+          // ⚠ 2026-12-23: ONLY `failure` USED TO COUNT, and every other conclusion ended
+          // the streak as if it were a pass. Twelve `timed_out` or `startup_failure` runs
+          // in a row therefore read "All 3 watched detectors green" — a detector that
+          // never reached a verdict, reported as one that reached a good one. Three
+          // classes now: a run that ended with NO verdict or a bad one is red; a run that
+          // was called off (a newer push cancels it, a path filter skips it) is evidence
+          // of nothing and is stepped over; only `success` ends a streak.
+          const conclusive = completed.filter((x) => !NO_VERDICT.has(String(x?.conclusion)));
+          if (conclusive.length === 0) {
+            unreadable.push(`${wf} (no conclusive runs: ${completed.length} cancelled or skipped)`);
+            continue;
+          }
           let streak = 0;
-          for (const run of completed) {
-            if (run?.conclusion === "failure") streak++;
+          for (const run of conclusive) {
+            if (run?.conclusion !== "success") streak++;
             else break;
           }
           if (streak > 0) streaks.push(`${wf.replace(".yml", "")} ${streak}x`);
