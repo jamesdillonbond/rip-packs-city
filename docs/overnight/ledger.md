@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 12:48 PM PT — 🗄️ DB + 🧹 CODE (scripts) — new UFC Strike editions on Aptos add themselves (Cowork cloud; Trevor 12:16 PM PT: "Yes do it all")
+
+- **`20261224202202`, applied 12:22 PM PT:** `add_ufc_aptos_edition` (service role only) turns the issuer's token metadata into an edition, its fighter, set, series row and crosswalk row, and re-queues sales the feed skipped before it was mapped. Called by `scripts/ufc-aptos-supply.mjs` for any issuer collection the crosswalk does not hold. Until now that was typed by hand.
+- **Held, never guessed:** unreadable metadata, an unknown tier, a size that disagrees with the chain, a fighter name close to one we carry, an edition that exists, a Flow edition that may be migrating. Held ones keep the run ok=false with the reason.
+- **Checked:** the naming rule reproduces all 8 hand-written editions; a self-aborting run on production added, matched, created and held as designed and left 0 rows; pin `supabase/tests/add_ufc_aptos_edition.sql`. No new edition exists yet, so the first real one has not been seen.
+- **Census:** the 3-edition audit cap no longer applies to an edition never walked, or one launch would have marked the whole census incomplete for days.
+- **UFC Hot Floors: not built.** A sweep is 3+ copies of one edition by one buyer; no UFC edition sold more than 2 in 30 days. Bar changed to 3 sweeps in 30 days.
+- **Revert:** `git revert` the commit "New UFC editions on Aptos add themselves"; `DROP FUNCTION public.add_ufc_aptos_edition(text, integer, integer, jsonb, text)`.
+
 ### 2026-12-24 · 12:56 PM PT — ✨ CODE (1:10 PM PT slot, behind Pinnacle 1:00 and physical cards 1:05) — MFL Player Prices board; the daily Player read catches up a missed day (Claude cloud, attended: Trevor "Yes do it all", 12:15 PM PT)
 
 - **Board:** `/insights/mfl-player-prices` and its JSON twin: what a fresh pull, rating and age each do to an MFL Player's sale price, from the ladders the Player pages already price with (no new price model, no DB change). Registered in the hub, menu, sitemap (133), llms.txt, smoke list; linked from the MFL overview and Players section.

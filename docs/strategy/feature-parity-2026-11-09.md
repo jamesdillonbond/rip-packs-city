@@ -11,7 +11,7 @@
 > **2026-12-24:** Candy gained a collection browser (`/candy-mlb/browse`), previous / next and issue / season hops on set pages, and mirrored card art. It is the counterpart of the series pages and of Panini's `/product` index.
 > **2026-12-24:** Panini gained a browse bar on every page and a card-art products gallery (search, league, line, season, sort), and one product narrows Market, Sniper and Packs.
 > **2026-12-11 evening:** Panini also gained New Collectors (`/insights/panini-new-collectors`, the Top Shot New Collectors twin, by month), a per-username "one card away" card on the Sets tab, Set Completion on product pages and a Newest products card on the product index.
-> **2026-12-24:** UFC column re-read (six cells; it was still written as a closed archive). Top Owners and ask alerts closed the same day. Gap left: Hot Floors, held until ≥ 20 sales in 30 days from ≥ 5 buyers ([ufc-strike.md](collections/ufc-strike.md)).
+> **2026-12-24:** UFC column re-read (six cells; it was still written as a closed archive). Top Owners and ask alerts closed the same day. Hot Floors re-measured: no UFC edition sold 3 copies in 30 days, so the board would be empty; bar is 3 sweeps in 30 days ([ufc-strike.md](collections/ufc-strike.md)).
 >
 > **2026-12-11:** Panini gained Set Completers (`/insights/panini-set-completers` + a "Closest to Completing" section on set pages), the twin of Top Shot's board — counts are floors read from Panini's serial pages.
 

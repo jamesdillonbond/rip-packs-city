@@ -26,8 +26,8 @@
 3. ✅ **Aptos Activity on the overview** (`/api/ufc/activity`, `components/ufc/UfcAptosActivity.tsx`): sales, bundles, listings still open, 30-day sales with the number of buyers, 7-day migration.
 4. ✅ **Top Owners on UFC edition pages** (`get_ufc_edition_top_owners`): exact, UFC's own wallets out, a listed Moment counts for its seller. Empty while the census is stale.
 5. ✅ **Price alerts on UFC editions.** The button was already there and the two ask alerts could never fire: `edition_live_ask` had no UFC source. Now it reads the Aptos floor (listings checked within 48 h). No UFC alert had been set, so nobody missed one.
-6. **Hot Floors: still no.** The reopen bar (≥ 20 sales in 30 days) is met by count, and the count is two people. New bar: ≥ 20 sales in 30 days **from at least 5 buyers**.
-7. **Series 3 / new editions:** unchanged; the supply lane names the first unmapped collection.
+6. **Hot Floors: measured again 12-24 12:16 PM PT, not built; the bar was the wrong one.** The board lists sweeps: one buyer, 3+ copies of ONE edition, no gap over 60 minutes, 7 days. In 30 days no UFC edition sold more than 2 copies, so it would open empty. "≥ 20 sales from ≥ 5 buyers" could pass with that still true. **New bar: 3 sweeps in 30 days** (the same measure Candy is held to).
+7. ✅ **New editions add themselves** (12-24, `add_ufc_aptos_edition`, called by the supply lane). UFC Strike's metadata carries fighter, event, method, tier, series, size and art; the naming rule reproduces all 8 hand-written editions. Doubtful cases are held and named in the run's error. No new edition has appeared yet, so the first real one is still to be watched.
 
 ## 2026-12-11 — Fight Card on the overview, fight-day results, the migration woke up (Cowork cloud)
 
@@ -75,7 +75,7 @@
 |---|---|---|---|
 | sales | `scripts/ufc-aptos-sales-ingest.mjs` | `sales` (APT), `apt_usd_daily` | `ufc-aptos-sales-ingest` |
 | wallet links | `ufc-aptos-wallet-link.mjs`, `ufc-aptos-identity-link.mjs` | `ufc_aptos_wallet_links` (internal) | `ufc-aptos-wallet-link` |
-| linked holdings | `ufc-aptos-holdings.mjs` | `ufc_aptos_holdings` | `ufc-aptos-holdings` |
+| ~~linked holdings~~ | retired 12-24: script and table are gone; the change feed keeps `ufc_aptos_census` | | |
 | listings | `ufc-aptos-listings.mjs` | `ufc_aptos_listings` → `v_ufc_aptos_edition_floor` | `ufc-aptos-listings` |
 | fight traits | `ufc-aptos-traits.mjs` (missing editions only, ESPN-unplaced first, one at a time: the IPFS gateways throttle the runner; ~105 per run) | `ufc_aptos_edition_traits` → `get_ufc_moment_fight_context` | `ufc-aptos-traits` |
 | supply | `ufc-aptos-supply.mjs --budget-sec 0` (supply re-read + new-edition alert; holder reads moved to the census) | `ufc_aptos_collections.current_supply` | `ufc-aptos-supply` (red = an unmapped new edition) |
