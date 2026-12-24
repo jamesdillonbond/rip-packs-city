@@ -256,3 +256,8 @@ The thread "Autonomous roadmap and issue sweep" is being archived. Nothing waits
 - **Whitespace: fixed in both derive functions** (same migration). They write and compare the name trimmed, as the post-pass does.
 - **Backlog healed now:** 2,250 rows through the new function, 32 padded names trimmed. **0 drifted across all 24 slots at 7:19 PM PT** (139,497 Pinnacle wallet rows read).
 - **First run on the new code:** the 11:45 PM PT floor refresh. Read `extra.wmc_mint_sync_complete` (true) and `wmc_mint_synced` on its `pinnacle-catalog-floor-refresh` row. Detail and revert: ledger 7:19 PM PT 12-23.
+
+## ~11:55 PM PT 12-23 — first scheduled run on the wallet mint sync: watch closed (read-only check)
+
+- **The 11:45 PM PT floor refresh ran the new code and finished its sync:** ok, 91 renders raised, 91 named to the sync, **3,024 wallet rows written in 16 calls**, `wmc_mint_sync_complete` true, no sync error, 54 s for the whole run (33–66 s before the change). At 11:52 PM PT all 24 slots read **0 drifted** over 138,648 Pinnacle wallet rows, seven minutes after a 91-render raise that would have left about 3,000 rows behind for up to a day.
+- **Drift arm on the trimmed-name body:** 4 of 4 runs ok since 7:55 PM PT (slots 3–6), each `rows_found` 0, `left` 0, 4.9–10.3 s. Still to come: the 1:37 AM PT full run, the first on the before-picture path (check-in set for 1:50 AM PT).
