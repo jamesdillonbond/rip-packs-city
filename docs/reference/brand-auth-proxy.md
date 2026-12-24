@@ -101,3 +101,6 @@ Found twice in one evening (Claude Code cloud, autonomous sweep; ledger 11-28 6:
 - **Residual:** the oversize (>8 MB) path 302s the browser to whichever gateway won. If that is ever ipfs.io, the browser meets the bot check. In the 40 most recent oversize redirects (11-30 ~4:45 AM PT) the winners were ipfs.dapperlabs.com and ipfs.filebase.io only, none ipfs.io.
 - **Not new, not from the folder-file change:** the Vercel error group `ipfs-media: another gateway answered first` (the abort reason given to race losers) dates from **2026-09-05** at ~4 per 7 days. The 11-30 overnight pass attributed it to `27d723393`; it predates it. Where it surfaces as an Error has not been traced (minified stack) — fix it only after finding that path, not by guessing.
 
+## A worker obeys the policy on its own script (2026-12-24)
+
+A worker loaded from a URL takes its Content-Security-Policy from **that file's** response, not from the page that started it. `/cards/scan` allowed `'wasm-unsafe-eval'`, its worker's file under `/ocr/` did not, and for two days no card was read on the live site in Chrome or Safari. The page showed "Loading" for good. `proxy.ts` now gives `/ocr/<file>` its own small policy (`CARD_READER_CSP`). A new worker, or a new file one loads, needs the same check: open the real page in a browser with the real headers and carry the feature to its last step.
