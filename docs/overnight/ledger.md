@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 2:24 PM PT — ⏳ CODE at 2:50 PM PT, right behind the 2:45 slot — the card scanner reads cards: new on-device reader, its files get the policy they need, TCGplayer's credit line (Cowork cloud, attended: Trevor "Keep going", 1:25 PM PT)
+
+- **What:** `/ocr/*` gets its own CSP so the reader's worker can start; it never had on the live site, in Chrome or Safari. tesseract.js replaced by two small PP-OCRv3 models (`assets/ocr/`, Apache-2.0) on `onnxruntime-web`; the card-line parser learned the formats real cards print; the camera reads what is under the drawn guide. TCGplayer's prescribed credit on every page that shows its prices.
+- **Checked:** 101 of 118 fresh simulated phone photos read right, against 33 of 94 for the old reader when allowed to start; the real page in Chrome and WebKit with the real headers.
+- **DB:** none. **Dependencies:** `tesseract.js` and `@tesseract.js-data/eng` out, `onnxruntime-web` 1.22.0 in.
+- **Revert:** `git revert` the code commit that follows; the scanner goes back to not reading.
+
 ### 2026-12-24 · 2:15 PM PT — 🗄 DB live, ⏳ CODE next — Candy: sealed packs of every product, by wallet, and the odds of pulling a card on its own page (Cowork cloud, attended: Trevor "Keep going", 1:55 PM PT; **goes out right behind the 2:45 PM PT push**)
 
 - **`20261224220511_audit_20261224_candy_sealed_packs_every_product`** (applied 2:05 PM PT; new objects only, no existing one touched; all `service_role` only, anon read back `false`). `candy_sealed_packs` (one row per sealed pack token), its one writer `candy_note_sealed_packs()`, the wallet read `get_candy_wallet_sealed_packs()` and the per-product count `candy_sealed_pack_supply`. Seeded with 2,743 packs RPC already knew (2,501 Base Series, 242 confirmed in Magic Eden's escrow).
