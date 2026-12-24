@@ -49,7 +49,7 @@ type RawAuction = {
 
 type Parsed = AuctionResult & { atlas_edition_id: string | null; upgrade_player: string | null }
 
-function int(v: unknown): number | null {
+export function int(v: unknown): number | null {
   const s = typeof v === "number" ? String(v) : typeof v === "string" ? v : ""
   return /^\d{1,12}$/.test(s) ? Number(s) : null
 }
@@ -70,9 +70,6 @@ export function parseAuction(a: RawAuction, nowMs: number): Parsed | null {
   const clearing = int(lot.clearingPrice)
   if (!winners || winners > MAX_COMPETITIVE_SPOTS || !clearing) return null
   const perWinner = int(lot.rewardsPerSpot) || 1
-  const prize = (a.featured_prize && typeof a.featured_prize === "object" ? a.featured_prize : null) as Record<string, unknown> | null
-  const editionId = typeof prize?.editionId === "string" && prize.editionId !== "0" ? prize.editionId : null
-  const single = perWinner === 1
   return {
     auction_id: a.auction_id,
     title: a.title.trim(),
@@ -83,8 +80,7 @@ export function parseAuction(a: RawAuction, nowMs: number): Parsed | null {
     lowest_winning_tickets: a.currency === "tickets" ? clearing : null,
     prize_external_id: null,
     prize_low_ask: null,
-    atlas_edition_id: single ? editionId : null,
-    upgrade_player: single && !editionId ? /^(.+) Origins \/99 Upgrade$/.exec(a.title.trim())?.[1] ?? null : null,
+    ...prizeOf(a.title.trim(), a.featured_prize, perWinner),
   }
 }
 
@@ -95,22 +91,28 @@ export function nameKey(s: string): string {
 
 type Read<T> = PromiseLike<{ data: T[] | null; error: { message?: string } | null }>
 
-/**
- * Newest first. Throws when the auction list cannot be read (the page's degraded notice), and leaves a prize's link or
- * ask empty when only that lookup fails: a missing ask reads "—", which claims nothing.
- */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export async function fetchAuctionResults(db: any, nowMs: number = Date.now()): Promise<AuctionResult[]> {
-  const list = (await (db
-    .from("topshot_atlas_auctions")
-    .select("auction_id,title,state,currency,hidden,current_end_at,lots,featured_prize")
-    .eq("state", "settled")
-    .order("current_end_at", { ascending: false })
-    .order("auction_id")
-    .limit(READ_LIMIT) as Read<RawAuction>))
-  if (list.error || !Array.isArray(list.data)) throw new Error(list.error?.message ?? "auction results read failed")
-  const rows = list.data.map((a) => parseAuction(a, nowMs)).filter((r): r is Parsed => r !== null)
+/** What a prize lookup needs to know, and the two fields it fills. */
+export type PrizeRow = {
+  atlas_edition_id: string | null
+  upgrade_player: string | null
+  prize_external_id: string | null
+  prize_low_ask: number | null
+}
 
+/** Which one Moment each winner gets, from the raw row: Top Shot's edition id, or the player of an Origins /99 upgrade. */
+export function prizeOf(title: string, featuredPrize: unknown, perWinner: number): { atlas_edition_id: string | null; upgrade_player: string | null } {
+  const prize = (featuredPrize && typeof featuredPrize === "object" ? featuredPrize : null) as Record<string, unknown> | null
+  const editionId = typeof prize?.editionId === "string" && prize.editionId !== "0" ? prize.editionId : null
+  const single = perWinner === 1
+  return {
+    atlas_edition_id: single ? editionId : null,
+    upgrade_player: single && !editionId ? /^(.+) Origins \/99 Upgrade$/.exec(title)?.[1] ?? null : null,
+  }
+}
+
+/** Fills each row's prize link and today's lowest ask. A lookup that fails leaves both empty and is logged. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function attachPrizes(db: any, rows: PrizeRow[]): Promise<void> {
   const atlasIds = [...new Set(rows.map((r) => r.atlas_edition_id).filter((v): v is string => !!v))]
   const byAtlas = new Map<string, string>()
   if (atlasIds.length > 0) {
@@ -165,6 +167,25 @@ export async function fetchAuctionResults(db: any, nowMs: number = Date.now()): 
     }
     for (const r of rows) if (r.prize_external_id) r.prize_low_ask = ask.get(r.prize_external_id) ?? null
   }
+}
+
+/**
+ * Newest first. Throws when the auction list cannot be read (the page's degraded notice), and leaves a prize's link or
+ * ask empty when only that lookup fails: a missing ask reads "—", which claims nothing.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function fetchAuctionResults(db: any, nowMs: number = Date.now()): Promise<AuctionResult[]> {
+  const list = (await (db
+    .from("topshot_atlas_auctions")
+    .select("auction_id,title,state,currency,hidden,current_end_at,lots,featured_prize")
+    .eq("state", "settled")
+    .order("current_end_at", { ascending: false })
+    .order("auction_id")
+    .limit(READ_LIMIT) as Read<RawAuction>))
+  if (list.error || !Array.isArray(list.data)) throw new Error(list.error?.message ?? "auction results read failed")
+  const rows = list.data.map((a) => parseAuction(a, nowMs)).filter((r): r is Parsed => r !== null)
+
+  await attachPrizes(db, rows)
   return rows.map(({ atlas_edition_id: _a, upgrade_player: _u, ...r }) => r)
 }
 

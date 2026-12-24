@@ -8,7 +8,8 @@
 // 2026-12-18: a second, independent read feeds the "Open on Top Shot now" panel (Top Shot's own auction list and
 // official bid values). Its failure is announced by the degraded notice and never touches the board's rows.
 //
-// 2026-12-24: a third, independent read lists finished auctions with the lowest bid that won ("What winning took").
+// 2026-12-24: a third, independent read lists finished auctions with the lowest bid that won ("What winning took"), and a
+// fourth the auctions Top Shot has announced and not opened yet ("Coming up").
 //
 // Metadata + JSON-LD live in layout.tsx.
 
@@ -19,6 +20,8 @@ import { fetchBoardForPage } from "@/lib/insights/board-page-fetch"
 import { DEFAULT_MIN_BID, fetchBidBoard, type BidRow } from "@/lib/insights/trade-in-bid-board"
 import OpenAuctionsPanel from "./OpenAuctionsPanel"
 import AuctionResultsPanel from "./AuctionResultsPanel"
+import UpcomingAuctionsPanel from "./UpcomingAuctionsPanel"
+import { fetchUpcomingAuctions, type UpcomingAuction } from "@/lib/insights/trade-in-upcoming-auctions"
 import { fetchAuctionResults, type AuctionResult } from "@/lib/insights/trade-in-auction-results"
 import { annotateOfficialValues, fetchOpenTradeInAuctions, openAuctionsToShow, type OpenAuctions } from "@/lib/insights/trade-in-open-auctions"
 
@@ -37,6 +40,7 @@ export default async function TradeInAuctionsPage() {
     },
   )
   const resultsRead = fetchBoardForPage<AuctionResult[]>("Finished Trade-In Auctions", [], (db) => fetchAuctionResults(db))
+  const upcomingRead = fetchBoardForPage<UpcomingAuction[]>("Coming Auctions", [], (db) => fetchUpcomingAuctions(db))
   const { data: rows, fetchedAt, ok } = await fetchBoardForPage<BidRow[]>(
     "Trade-In Auction Values",
     [],
@@ -50,18 +54,19 @@ export default async function TradeInAuctionsPage() {
   )
   const open = await openRead
   const results = await resultsRead
+  const upcoming = await upcomingRead
   // "Now" is the read's own stamp (when we asked), so the page stays a pure function of what it read.
   const openNow = open.ok && open.fetchedAt ? openAuctionsToShow(open.data, Date.parse(open.fetchedAt)) : []
   return (
     <>
       <DegradedDataNotice
-        summary={summarizeDegraded([boardStatus("Trade-In Auction Values", ok), boardStatus("Open Trade-In Auctions", open.ok), boardStatus("Finished Trade-In Auctions", results.ok)])}
+        summary={summarizeDegraded([boardStatus("Trade-In Auction Values", ok), boardStatus("Open Trade-In Auctions", open.ok), boardStatus("Coming Auctions", upcoming.ok), boardStatus("Finished Trade-In Auctions", results.ok)])}
       />
       <TradeInAuctionsClient
         initialRows={rows}
         initialFetchedAt={ok ? fetchedAt : null}
         initialFailed={!ok}
-        openAuctionsSlot={<><OpenAuctionsPanel auctions={openNow} /><AuctionResultsPanel results={results.data} /></>}
+        openAuctionsSlot={<><OpenAuctionsPanel auctions={openNow} /><UpcomingAuctionsPanel auctions={upcoming.data} /><AuctionResultsPanel results={results.data} /></>}
       />
     </>
   )
