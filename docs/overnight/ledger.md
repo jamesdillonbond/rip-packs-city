@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 2:24 PM PT — 🗄 DB live, ⏳ CODE next — UFC Strike: ask history starts recording, and the special serials row fits a phone (**3:20 PM PT code slot reserved**, behind the 2:45 ones)
+
+- **DB, applied 2:22 PM PT, `20261224222256`:** `ufc_aptos_edition_ask_daily`, `record_ufc_aptos_edition_ask_daily()`, pg_cron 1078 `rpc-ufc-aptos-edition-ask-daily` (8:17 PM PST daily), cadence watch (info). Lowest live single ask per edition per day in APT and dollars; a listings book more than 24 h old records nothing and logs `ok=false`. Run once by hand: 426 editions. Not back-fillable, which is why it starts before there is a reader.
+- **The 2:18 PM push, read back live 2:20 PM PT:** the UFC special-serials board answers 200 with holders and art; an Aptos-only binder sorts by Serial both ways with 0 calls to the Flow list (it answered 503 before); special serial owners show on edition pages. Not seen by me: the Paid column, which only a wallet's signed-in owner gets, and the concierge tool, which needs a sign-in.
+- **Found by that check, fixed in the next push:** on a phone the special serials row ran past its card and cut the owner off, on every collection's edition pages; UFC's copy promised a jersey match no fighter has; the board offered "Most recently moved" with a date on 2 of 834 rows, so UFC loses that option.
+- **Revert:** the block at the top of the migration; `git revert` "Special serials fit a phone".
+
 ### 2026-12-24 · 2:22 PM PT — ✨ + 🔧 CODE — Ballerz: two Ballerz head to head, and the Flow EVM read asks in 11 requests instead of 676
 
 - **First push read live (1:45 PM PT, `a84a3556e`):** Traits, Teams, a team page, a filtered catalog, a Baller page, header search and a 281-Baller binder all render the right numbers in a browser. Its CI run was red on two shards from `get_special_serial_owners_board` (another session's migration and pin), nothing in this work.
@@ -59,7 +66,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **Housekeeping:** `support_conversations` 14631 and 14632 were this session's own concierge checks at 10:13 AM PT, logged as visitor questions; marked `is_smoke_test`.
 - **Revert:** drop function `get_pinnacle_burn_market()`.
 
-### 2026-12-24 · 1:34 PM PT — 🗄 DB live, ⏳ CODE next — UFC Strike: what you paid follows a Moment to Aptos, special serials name their owner, an Aptos binder sorts, and the concierge knows the Aptos market (Trevor, 1:25 PM PT: "Keep going"; **2:15 PM PT code slot reserved**, behind the 1:35 and 1:45 ones)
+### 2026-12-24 · 1:34 PM PT — 🗄 DB live, ✨ CODE — UFC Strike: what you paid follows a Moment to Aptos, special serials name their owner, an Aptos binder sorts, and the concierge knows the Aptos market (Trevor, 1:25 PM PT: "Keep going"; pushed 2:18 PM PT, `0ca8830`)
 
 - **DB, applied 1:31 PM PT, `20261224213116`:** new `get_ufc_aptos_cost_basis(flow address)` (service_role only) gives each Moment the linked Aptos accounts hold now the price its owner paid, on Aptos or on Flow before it migrated, and nothing once someone else bought it later. `get_edition_special_serials` reads the UFC holder from the Aptos census first; every other collection's answer is unchanged. Two indexes on `espn_mma_fight_sides` (19k rows) for the Fight Card and fighter fights reads.
 - **Measured before building:** 1,944 held Moments bought on Aptos and 17,533 bought on Flow by the linked wallet (164 wallets); the owner's binder showed a dash for all of them. Special serial owners known: 2 of 1,250 before, 424 of the #1s and 425 of the last mints now. A 1,855-Moment wallet costs 3,118 blocks.

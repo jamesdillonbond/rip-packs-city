@@ -33,6 +33,7 @@
 10. ✅ **Sorting an Aptos binder works** (12-24). FMV, Serial, Acquired and Paid did nothing to Aptos rows, and on an Aptos-only binder the click answered with a Top Shot username error.
 11. ✅ **Concierge: `get_ufc_aptos_market`** (12-24): what sold or was listed lately, and who holds the most of an edition.
 12. ✅ **UFC Strike on the Special Serial Owners board** (12-24, `ufc_special_serial_owners`, sign-in only): 834 #1s and last mints with 258 holders. No jersey tag. The concierge's `get_special_serial_owners` answers UFC too; it refused before.
+13. ⏳ **Ask history has started** (12-24, `ufc_aptos_edition_ask_daily`, 8:17 PM PT daily): the lowest ask per edition per day, in APT and dollars. First day: 426 editions. **Next:** draw it on the edition page once there are two weeks of it (01-07); it cannot be back-filled.
 
 ## 2026-12-11 — Fight Card on the overview, fight-day results, the migration woke up (Cowork cloud)
 
