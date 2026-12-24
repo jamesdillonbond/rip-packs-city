@@ -1,5 +1,7 @@
 # Physical cards — where this stands (2026-11-23)
 
+> **Forward plan (2026-12-24): [roadmap-2026-12-24.md](roadmap-2026-12-24.md)** — what is live, what is built and waiting, what comes next, and what the research found.
+
 Start here before touching anything under `lib/physical/`, `app/api/physical/`, `components/physical/`, `scripts/physical/` or this folder. Every number below is a DATED SAMPLE; re-derive before quoting it.
 
 > **2026-12-22 — scan-to-claim is live for Trevor's account only.** TCG cards (Pokémon, One Piece, Lorcana,
@@ -203,3 +205,9 @@ Left out on purpose:
 Seven Pokémon Center-exclusive ETBs are verified at $59.99 from the store's own listing (read in Trevor's Chrome). Pokémon's launch bar is now 44 of 70 (63%); 75% needs 53. Page 2 of the store's ETB search was refused for unusual activity, so eight Pokémon Center ETBs are still unread: Prismatic Evolutions, Journey Together, Destined Rivals, Mega Lucario, Phantasmal Flames, Ascended Heroes, 30th Celebration and Delta Reign. Reading them gives 52 of 70, one short; one more standard product with a publisher or distributor price is needed on top.
 
 **Update ~9:58 AM PT:** page 2 loaded on a second try, but the store no longer lists the eight missing Pokémon Center ETBs on their own; some appear only inside bundles with other items, at bundle prices. The Prismatic Evolutions Booster Bundle (PKU10025) is not on PHD Games' Prismatic sheet either; its $26.94 appears only at retailers, which does not meet the verified-source rule. Pokémon stays at 44 of 70. What would move it: a TPCi sell sheet for those products, or Trevor accepting a named retailer's launch price (e.g. Best Buy) as a source.
+
+## Built 2026-12-24 (Trevor: "continuing to build out features, roadmaps, research … related to physical cards")
+
+- **`/sealed/set/<id>` shows what is in the packs** (`lib/sealed/set-singles.ts`, `components/sealed/SetSinglesPanel.tsx`): the ten dearest single cards for any set with singles in the catalogue (276 sets with sealed product on 12-24: Pokémon 161, One Piece 87, Lorcana 19, Riftbound 9; Magic and Japanese Pokémon have none), and for the eight sets with a pull-rate study, what a pack's hits average against the pack price. The hit number is unknown when any rated rarity has no price, and the copy says it leaves out commons, uncommons, regular rares and reverse holos.
+- It reads the tables directly, with no database function. The arithmetic matches `get_tcg_set_overview`: Journey Together $1.19 a pack and $78.74 top card in both, 12-24.
+- A price more than 14 days older than the set's newest is dropped, because the nightly refresh only writes what TCGplayer still prices.

@@ -110,3 +110,12 @@ catalogue card; profile-page display for other collectors (nothing is public yet
 - **Still open (not started):** a dispute path for a squatted cert; linking a slab to its catalogue card; any public
   display of physical cards on a profile (nothing is public); widening the preview beyond Trevor (`PHYSICAL_SCAN=1`);
   Magic singles (held back on volume).
+
+### 2026-12-24 — name search, printings, import, set checklists, and PSA's real limit
+
+- **Search by name:** typing words with no card number in `/cards/scan` searches the catalogue (`/api/physical/search`, `lib/physical/card-search.ts`): every word must appear in the card's name, set, number or set code.
+- **PSA:** free accounts get **100 calls a day** (psacard.com/publicapi/documentation), so the site-wide cap went from 500 to 90 (`PSA_SITE_DAILY`). PSA's published schema (`api.psacard.com/publicapi/swagger.json`, `PublicPSACert`) has the field names `readPsaBody` expects, so the "unverified shape" warning above no longer applies. The first real check is still the proof.
+- **Printing** (`physical_card_claims.printing`, migration `20261224173321`): one row per card per printing. A stated printing is priced at its own market price; an unsaid one at the card's lowest; filled in automatically only when the card has one printing.
+- **Import** (`/cards/import`, `lib/physical/collection-import.ts`): the file is read in the browser. TCGplayer's Product ID is our `source_product_id`, so that match is exact; Collectr rows match on game, set, number and name. A save SETS counts, so the same file twice changes nothing. ⚠ TCGplayer's SELLER export has a "TCGplayer Id" that is a SKU; it is never read as a product id.
+- **Sets** (`/cards/set/<id>`, `lib/physical/set-progress.ts`): the numbered set, every card, every printing. A missing card with no price is counted, never costed at $0.
+- **Cap:** 5,000 cards a profile.
