@@ -13,7 +13,7 @@
 
 **Shipped, scripts:** the sales script reads the buyer from where the Moment ended up, holds the cursor at a sale that cannot be priced yet, and never reads past the indexer's own progress marker (also in the listings lane) — `scripts/lib/ufc-aptos-sale.mjs`.
 
-**Shipped, database (Trevor: "Do it all", 8:57 AM PT; applied 8:59 AM PT, migration `20261224165949`):** a change feed. pg_cron `rpc-ufc-aptos-feed`, every 5 minutes, reads only what CHANGED (all of 12-14 → 12-24 took 29 keyless requests in the replay; one census pass takes about 5,300) and keeps holders, binders, set progress, listings and sales current from it. The GitHub workflow stays as the slower second reader; its census step is now a 40-edition audit walk and its per-wallet holdings step is retired. The 5 swapped sales rows are repaired (`20261224170132`).
+**Shipped, database (Trevor: "Do it all", 8:57 AM PT; applied 8:59 AM PT, migration `20261224165949`):** a change feed. pg_cron `rpc-ufc-aptos-feed`, every 5 minutes, reads only what CHANGED (all of 12-14 → 12-24 took 29 keyless requests in the replay; one census pass takes about 5,300) and keeps holders, binders, set progress, listings and sales current from it. The GitHub workflow stays as the slower second reader; its census step is now a 3-edition audit walk and its per-wallet holdings step is retired. The 5 swapped sales rows are repaired (`20261224170132`).
 
 **The market moved in December.** 27 single-Moment sales on chain since 12-09, after one in October and none in November; 12-23 alone was $242 (Dern and Dvalishvili at 250 APT, McGregor UFC 178 at 200). Plus 3 bundles of 65 Moments. **But two buyers made all 27** (22 and 5), most of them against UFC Strike's own store, so it is not yet a broad market. Migration continues: 530,863 Moments on Aptos, +4,144 since 12-06.
 
@@ -21,7 +21,7 @@
 
 ### Roadmap (ranked, 12-24)
 
-1. ✅ **Change feed applied** 12-24 8:59 AM PT, caught up 10:07 AM PT: the 14 lost sales are booked, the census equals the issuer's supply (530,863), and the 5 swapped sales rows are repaired.
+1. ✅ **Change feed applied** 12-24 8:59 AM PT, caught up 10:07 AM PT: the 14 lost sales are booked, the census equals the issuer's supply (530,863), and the 5 swapped sales rows are repaired. UFC market cap reads the feed too (`20261224184522`): $1.17M over 590 of 625 editions, from $36.7K over 26.
 2. ✅ **"Where does this Moment live" and Aptos binders read our own copy** while the feed is current (`get_ufc_moment_chain`, `ufc_aptos_held_by`); the live indexer read is the fallback. A collector's listed Moments now count in their binder (they sit in a listing object, and the live read missed them).
 3. ✅ **Aptos Activity on the overview** (`/api/ufc/activity`, `components/ufc/UfcAptosActivity.tsx`): sales, bundles, listings still open, 30-day sales with the number of buyers, 7-day migration.
 4. ✅ **Top Owners on UFC edition pages** (`get_ufc_edition_top_owners`): exact, UFC's own wallets out, a listed Moment counts for its seller. Empty while the census is stale.
