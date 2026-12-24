@@ -10,7 +10,7 @@
 > **2026-12-24:** Candy gained a collection browser (`/candy-mlb/browse`), previous / next and issue / season hops on set pages, and mirrored card art. It is the counterpart of the series pages and of Panini's `/product` index.
 > **2026-12-24:** Panini gained a browse bar on every page and a card-art products gallery (search, league, line, season, sort), and one product narrows Market, Sniper and Packs.
 > **2026-12-11 evening:** Panini also gained New Collectors (`/insights/panini-new-collectors`, the Top Shot New Collectors twin, by month), a per-username "one card away" card on the Sets tab, Set Completion on product pages and a Newest products card on the product index.
-> **2026-12-24:** UFC column re-read (six cells; it was still written as a closed archive). Gaps left: Top Owners, price alerts, Hot Floors ([ufc-strike.md](collections/ufc-strike.md)).
+> **2026-12-24:** UFC column re-read (six cells; it was still written as a closed archive). Top Owners and ask alerts closed the same day. Gap left: Hot Floors, held until ≥ 20 sales in 30 days from ≥ 5 buyers ([ufc-strike.md](collections/ufc-strike.md)).
 >
 > **2026-12-11:** Panini gained Set Completers (`/insights/panini-set-completers` + a "Closest to Completing" section on set pages), the twin of Top Shot's board — counts are floors read from Panini's serial pages.
 
@@ -35,13 +35,13 @@
 | Edition: FMV, chart, sales history | ✓ | ✓ | ✓ | ✓ | ✓ Flow + Aptos (11-26) | ✓ | ✓ |
 | Edition: listings / % listed | ✓ | ✓ | ✓ | ✓ | ✓ Aptos (12-06) | ✓ | ✓ |
 | Edition: offers | ✓ | ✓ | — none exist upstream (10-26) | — none exist upstream (07-28) | — | ✓ | ✓ |
-| Edition: Top Owners | ✓ | ✗ needs an ownership walk (Dune cap) | ✓ (≥ 95 % attributable pins) | ✗ not built | ✗ next: exact from the Aptos census (12-24) | ✓ counts only | ✓ exact (census) |
+| Edition: Top Owners | ✓ | ✗ needs an ownership walk (Dune cap) | ✓ (≥ 95 % attributable pins) | ✗ not built | ✓ exact, Aptos (12-24) | ✓ counts only | ✓ exact (census) |
 | Edition: found in packs | ✓ | ✓ | ✓ | ◐ | — | ✓ by product | — pack contents unknown |
 | Edition: special serials | ✓ | ✓ | ✓ serial premium | ◐ | ◐ | ✓ | ✓ |
 | Edition: parallel printings ladder (row added 11-23; n/r = not re-read) | ✓ | ✓ (12-11, Other Versions of This Play, with the premium over the widest version) | — render grain | n/r | n/r | ✓ (11-23, product + player + card number + family) | ✓ (10-26) |
 | Edition: "Featured in Insights" chips (row added 11-23) | ✓ | ✓ (10-26) | ✓ (11-23) | ✗ no chip branch in the edition page | n/r | ✓ (11-23: deals, sealed, floor move, bid vs floor) | ✓ (10-26) |
 | Edition: ask history | ✓ | ◐ | ✓ lowest-ask line on the pin chart (11-23; tracked since 10-19) | ◐ | — | ✓ | ✓ (from 10-26) |
-| Edition: price alerts | ✓ | ✓ | ✓ | ✓ | — | ✓ | ✓ |
+| Edition: price alerts | ✓ | ✓ | ✓ | ✓ | ✓ ask alerts work since 12-24 (offered before, never fired) | ✓ | ✓ |
 | Player / character page + season stats | ✓ | ✓ | ✓ character | ✓ (ESPN box scores, 11-08) | ✓ UFC record, next and last fights (12-11) | ✓ (season stats via the ESPN crosswalk, 11-23) | ✓ |
 | Player checklists (10-31) | ✓ | ✓ | ✓ character checklist (11-23, render grain) | ✓ | ✓ | ✓ by Panini username (11-23) | ✓ |
 | Team checklists | ✓ | ✓ | ✓ franchise checklist (11-23) | ✓ | — | ✓ franchise hub Panini panel, by username (11-23) | ✓ |

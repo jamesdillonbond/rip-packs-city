@@ -21,11 +21,11 @@
 
 ### Roadmap (ranked, 12-24)
 
-1. ✅ **Change feed applied** 12-24 8:59 AM PT, and the 5 swapped sales rows repaired.
-2. **Read "where does this Moment live" and Aptos binders from the census** once it is current; the live indexer read stays as the fallback. Removes the anonymous rate-limit errors (production has no Aptos key).
-3. **Aptos Activity on the overview:** sales, new listings and migrations as they happen, from `ufc_aptos_token_events`. No other UFC site shows this.
-4. **Top Owners on UFC edition pages** — a parity gap (Candy has it exact); the census answers it exactly.
-5. **Price alerts on UFC editions** — a parity gap; asks would be minutes old, not half a day.
+1. ✅ **Change feed applied** 12-24 8:59 AM PT, caught up 10:07 AM PT: the 14 lost sales are booked, the census equals the issuer's supply (530,863), and the 5 swapped sales rows are repaired.
+2. ✅ **"Where does this Moment live" and Aptos binders read our own copy** while the feed is current (`get_ufc_moment_chain`, `ufc_aptos_held_by`); the live indexer read is the fallback. A collector's listed Moments now count in their binder (they sit in a listing object, and the live read missed them).
+3. ✅ **Aptos Activity on the overview** (`/api/ufc/activity`, `components/ufc/UfcAptosActivity.tsx`): sales, bundles, listings still open, 30-day sales with the number of buyers, 7-day migration.
+4. ✅ **Top Owners on UFC edition pages** (`get_ufc_edition_top_owners`): exact, UFC's own wallets out, a listed Moment counts for its seller. Empty while the census is stale.
+5. ✅ **Price alerts on UFC editions.** The button was already there and the two ask alerts could never fire: `edition_live_ask` had no UFC source. Now it reads the Aptos floor (listings checked within 48 h). No UFC alert had been set, so nobody missed one.
 6. **Hot Floors: still no.** The reopen bar (≥ 20 sales in 30 days) is met by count, and the count is two people. New bar: ≥ 20 sales in 30 days **from at least 5 buyers**.
 7. **Series 3 / new editions:** unchanged; the supply lane names the first unmapped collection.
 
