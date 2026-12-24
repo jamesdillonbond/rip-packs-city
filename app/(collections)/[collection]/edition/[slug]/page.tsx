@@ -394,6 +394,12 @@ async function fetchCandyTopOwners(editionId: string): Promise<TopOwnerRow[]> {
   return sectionRows<TopOwnerRow>("candy edition top owners", "get_candy_edition_top_owners", { p_edition_id: editionId, p_limit: 10 })
 }
 
+// UFC Strike (2026-12-24): exact, from every UFC Moment on Aptos (ufc_aptos_census, kept current by the change
+// feed). UFC's own wallets are left out and a listed Moment counts for its seller; no rows while the census is stale.
+async function fetchUfcTopOwners(editionId: string): Promise<TopOwnerRow[]> {
+  return sectionRows<TopOwnerRow>("ufc edition top owners", "get_ufc_edition_top_owners", { p_edition_id: editionId, p_limit: 10 })
+}
+
 // Resolve owner wallet addresses → @username so the Special Serials owner cell
 // matches the Recent Sales rows (which resolve usernames client-side). The
 // special-serials section is server-rendered, so we read wallet_usernames here.
@@ -1804,7 +1810,7 @@ async function EditionBottomSections({
       ? fetchPackProvenance(detail.id, isAllDay).then((r) => r.data)
       : Promise.resolve(null)
     ).catch(() => null),
-    (isTopShot ? fetchTopOwners(detail.id) : isCandy ? fetchCandyTopOwners(detail.id) : Promise.resolve([] as TopOwnerRow[])).catch(() => [] as TopOwnerRow[]),
+    (isTopShot ? fetchTopOwners(detail.id) : isCandy ? fetchCandyTopOwners(detail.id) : isUfcAptosBinder(collection) ? fetchUfcTopOwners(detail.id) : Promise.resolve([] as TopOwnerRow[])).catch(() => [] as TopOwnerRow[]),
     (isPinnacle ? Promise.resolve([] as RelatedEdition[]) : fetchRelated(detail.id)).catch(() => [] as RelatedEdition[]),
     (isPanini && detail.external_id
       ? fetchPaniniEditionSerials(detail.external_id)
@@ -2085,8 +2091,8 @@ async function EditionBottomSections({
         </Section>
       )}
 
-      {/* ── Top Owners (Top Shot current-season ownership index) ── */}
-      {(isTopShot || isCandy) && topOwners.length > 0 && (
+      {/* ── Top Owners (Top Shot current-season ownership index; Candy and UFC from an on-chain census) ── */}
+      {(isTopShot || isCandy || isUfcAptosBinder(collection)) && topOwners.length > 0 && (
         <Section title="Top Owners">
           <div className="rpc-mono" style={{ marginTop: -6, marginBottom: 10, fontSize: 11, color: "var(--rpc-text-muted)" }}>
             {/* `total_moments` is how many of this edition's moments RPC has
@@ -2095,10 +2101,14 @@ async function EditionBottomSections({
                 contradicted the Mint chip above). Same honest lower-bound
                 framing as PACK PROVENANCE on this page. */}
             Biggest holders of this edition — {fmtCount(topOwners[0].total_holders)} collectors hold{" "}
-            {detail.circulation_count != null
+            {isUfcAptosBinder(collection)
+              ? <>{fmtCount(topOwners[0].total_moments)} of its Moments on Aptos</>
+              : detail.circulation_count != null
               ? <>{fmtCount(topOwners[0].total_moments)} of its {fmtCount(detail.circulation_count)} {isCandy ? "cards" : "moments"}</>
               : <>{fmtCount(topOwners[0].total_moments)} of its {isCandy ? "cards" : "moments"}</>}{" "}
-            {isCandy
+            {isUfcAptosBinder(collection)
+              ? <>(read from the chain; UFC Strike&rsquo;s own unsold stock is left out, and a listed Moment counts for its seller. Moments still on Flow aren&rsquo;t counted).</>
+              : isCandy
               ? <>(every Candy card on chain, from the daily wallet census; Candy&rsquo;s own unsold stock and Magic Eden&rsquo;s listing escrow are left out — a listed card counts for its seller).</>
               : <>(indexed holdings, a lower bound; parent + child Dapper wallets combined).</>}
           </div>

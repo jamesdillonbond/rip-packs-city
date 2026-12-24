@@ -2705,7 +2705,7 @@ const PINS = [
     fn: "edition_live_ask",
     test: "supabase/tests/edition_live_ask.sql",
     migration:
-      "supabase/migrations/20261020041750_audit_20261019_edition_live_ask_probes_floor_views_by_edition_id.sql",
+      "supabase/migrations/20261224171705_audit_20261224_ufc_aptos_reads_from_the_feed.sql",
   },
   {
     fn: "get_special_serial_owners_board",
@@ -2857,6 +2857,30 @@ const PINS = [
     // 2026-11-05 (#213): All Day circulation <= 50 caps at the last NON-PREMIUM sale (not #1 / jersey / last mint).
     // Re-pinned 2026-11-17: Top Shot circulation <= 50 takes the same rule.
     migration: "supabase/migrations/20261117153744_audit_20261117_topshot_stale_cap_skips_premium_serials.sql",
+  },
+  {
+    // 2026-12-24 (Trevor, "Do it all"): UFC reads over the Aptos change feed. Caught up in 30 min AND census complete.
+    fn: "ufc_aptos_feed_is_current",
+    test: "supabase/tests/ufc_aptos_reads.sql",
+    migration: "supabase/migrations/20261224171705_audit_20261224_ufc_aptos_reads_from_the_feed.sql",
+  },
+  {
+    // 2026-12-24 (Trevor, "Do it all"): UFC reads over the Aptos change feed. Never names a holder but UFC.
+    fn: "get_ufc_moment_chain",
+    test: "supabase/tests/ufc_aptos_reads.sql",
+    migration: "supabase/migrations/20261224171705_audit_20261224_ufc_aptos_reads_from_the_feed.sql",
+  },
+  {
+    // 2026-12-24 (Trevor, "Do it all"): UFC reads over the Aptos change feed. A listed Moment counts for its seller.
+    fn: "get_ufc_edition_top_owners",
+    test: "supabase/tests/ufc_aptos_reads.sql",
+    migration: "supabase/migrations/20261224171705_audit_20261224_ufc_aptos_reads_from_the_feed.sql",
+  },
+  {
+    // 2026-12-24 (Trevor, "Do it all"): UFC reads over the Aptos change feed. No wallet address; live listings only.
+    fn: "get_ufc_aptos_activity",
+    test: "supabase/tests/ufc_aptos_reads.sql",
+    migration: "supabase/migrations/20261224171705_audit_20261224_ufc_aptos_reads_from_the_feed.sql",
   },
   {
     // 2026-12-24 (Trevor, "Do it all"): the UFC Aptos change feed. One spelling per Aptos address.

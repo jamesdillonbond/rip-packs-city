@@ -21,7 +21,9 @@
 //     the edition page's own ask (2026-10-19; service-role only, like every panini_*);
 // and an ask is used ONLY when the edition has an FMV and the ask is <= 3x it
 // (the estate's disconnected-ask multiple): a lone ask on an unpriced edition is
-// the troll shape. Pinnacle and UFC have no source here and get none.
+// the troll shape. Pinnacle has no source here and gets none.
+//   UFC: v_ufc_aptos_edition_floor.floor_usd, the cheapest single ask on Aptos, listings checked within 48 h
+//     (2026-12-24; until then a UFC ask alert could never fire).
 //
 // ⚠ SQL TWIN: public.edition_live_ask(collection_id, edition_key) applies this
 // same rule for the FMV-alert functions (20261010142824, known-issues #183).
@@ -33,7 +35,7 @@
 
 import { COLLECTION_UUID_BY_SLUG } from "@/lib/collections"
 
-export type LiveAskSource = "allday_floor" | "edition_offers" | "badge_editions" | "candy_confirmed_floor" | "panini_confirmed_ask"
+export type LiveAskSource = "allday_floor" | "edition_offers" | "badge_editions" | "candy_confirmed_floor" | "panini_confirmed_ask" | "ufc_aptos_floor"
 
 export interface LiveAsk {
   ask: number
@@ -49,6 +51,8 @@ export interface LiveAskResult {
 const ALL_DAY = COLLECTION_UUID_BY_SLUG["nfl-all-day"]
 const CANDY = COLLECTION_UUID_BY_SLUG["candy-mlb"]
 const PANINI = COLLECTION_UUID_BY_SLUG["panini-blockchain"]
+const UFC = COLLECTION_UUID_BY_SLUG["ufc"]
+const UFC_LISTING_MAX_AGE_HOURS = 48
 const MAX_ASK_AGE_DAYS = 7
 const MAX_ASK_TO_FMV = 3
 const CHUNK = 300
@@ -148,6 +152,23 @@ export async function resolveLiveAsks(
       }
       for (const r of (data ?? []) as Array<{ external_id: string; low_ask_usd: unknown }>) {
         offer(r.external_id, r.low_ask_usd, "panini_confirmed_ask", 1)
+      }
+    }
+  }
+
+  if (collectionId === UFC && ids.length > 0) {
+    const keyById = new Map([...idByKey].map(([k, id]) => [id, k]))
+    const checkedSince = new Date(Date.now() - UFC_LISTING_MAX_AGE_HOURS * 3_600_000).toISOString()
+    for (let i = 0; i < ids.length; i += CHUNK) {
+      const slice = ids.slice(i, i + CHUNK)
+      const { data, error } = await db.from("v_ufc_aptos_edition_floor").select("edition_id, floor_usd").in("edition_id", slice).gt("checked_at", checkedSince)
+      if (error) {
+        errors.push(`v_ufc_aptos_edition_floor: ${error.message}`)
+        continue
+      }
+      for (const r of (data ?? []) as Array<{ edition_id: string; floor_usd: unknown }>) {
+        const k = keyById.get(r.edition_id)
+        if (k) offer(k, r.floor_usd, "ufc_aptos_floor", 1)
       }
     }
   }

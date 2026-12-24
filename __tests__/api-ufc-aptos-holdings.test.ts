@@ -22,6 +22,8 @@ const db = {
   census: [] as Array<{ token_data_id: string; edition_id: string | null; serial_number: number | null }>,
   censusComplete: true as boolean,
   censusError: null as unknown,
+  feedCurrent: false as boolean,
+  heldBy: [] as Array<{ token_data_id: string; edition_id: string | null; serial_number: number | null }>,
 }
 
 function thenable<T>(resolveWith: () => T, extra: Record<string, unknown> = {}) {
@@ -42,6 +44,13 @@ vi.mock("@/lib/supabase", () => ({
           db.holdingsError ? { data: null, error: db.holdingsError } : { data: db.holdings.slice(lo, hi + 1), error: null },
         )
         b.range = (a: number, z: number) => { lo = a; hi = z; call.range = [a, z]; return b }
+        return b
+      }
+      if (name === "ufc_aptos_feed_is_current") return thenable(() => ({ data: db.feedCurrent, error: null }))
+      if (name === "ufc_aptos_held_by") {
+        let lo = 0, hi = 999
+        const b = thenable(() => ({ data: db.heldBy.slice(lo, hi + 1), error: null }))
+        b.range = (a: number, z: number) => { lo = a; hi = z; return b }
         return b
       }
       if (name === "ufc_aptos_census_is_complete") {
@@ -86,6 +95,8 @@ beforeEach(() => {
   db.floors = []
   db.floorError = null
   db.rpcCalls = []
+  db.feedCurrent = false
+  db.heldBy = []
   db.census = []
   db.censusComplete = true
   db.censusError = null
@@ -283,5 +294,21 @@ describe("GET /api/ufc/aptos-holdings", () => {
       const body = await (await GET(req(`https://t/api/ufc/aptos-holdings?wallet=${WALLET}`))).json()
       expect(body.moments[0].low_ask_usd).toBeNull()
     })
+  })
+})
+
+// 2026-12-24: while the change feed is current, every Aptos account is read from RPC's own copy.
+describe("GET /api/ufc/aptos-holdings?aptos= with a current feed", () => {
+  it("serves the account from the copy, past one page, without asking the indexer", async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal("fetch", fetchMock)
+    db.feedCurrent = true
+    db.heldBy = Array.from({ length: 1001 }, (_, i) => ({ token_data_id: "0xt" + i, edition_id: null, serial_number: i + 1 }))
+    const body = await (await GET(req("https://t/api/ufc/aptos-holdings?aptos=0x" + "a".repeat(64)))).json()
+    expect(body.count).toBe(1001)
+    expect(body.capped).toBe(false)
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(db.rpcCalls.find((c) => c.name === "ufc_aptos_held_by")?.args).toEqual({ p_accounts: ["0x" + "a".repeat(64)] })
+    vi.unstubAllGlobals()
   })
 })

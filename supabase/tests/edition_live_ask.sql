@@ -1,13 +1,13 @@
 -- DB invariant: public.edition_live_ask(uuid, text) -- the LIVE low ask of ONE edition, read
 -- by both FMV-alert functions (check_triggered_fmv_alerts, dispatch_triggered_fmv_alerts).
 -- The SQL twin of lib/asks/edition-live-ask.ts. Pinned: source priority (All Day floor / Candy
--- confirmed floor / Panini confirmed ask > edition_offers seen <= 7 d > badge_editions <= 7 d), freshness on
+-- confirmed floor / Panini confirmed ask / UFC Aptos floor > edition_offers seen <= 7 d > badge_editions <= 7 d), freshness on
 -- low_ask_confirmed_at (NOT updated_at) for edition_offers, the <= 3x FMV gate with the first
 -- CONNECTED candidate winning, no FMV -> no ask, a zero ask ignored, and the EDITION key: a
 -- same-named key in another collection is never read (#183: the old name match mixed parallels).
 --
 -- The function DDL below is a VERBATIM copy of the committed migration
--- (supabase/migrations/20261020041750_audit_20261019_edition_live_ask_probes_floor_views_by_edition_id.sql);
+-- (supabase/migrations/20261224171705_audit_20261224_ufc_aptos_reads_from_the_feed.sql);
 -- __tests__/db-invariants-drift-guard.test.ts fails CI if this copy drifts.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
@@ -22,6 +22,7 @@ CREATE TABLE edition_offers (collection_id uuid, external_id text, low_ask numer
 CREATE TABLE badge_editions (collection_id uuid, external_id text, low_ask numeric, updated_at timestamptz);
 CREATE TABLE panini_market_board (external_id text, low_ask_usd numeric);
 CREATE TABLE collections (id uuid, slug text);
+CREATE TABLE v_ufc_aptos_edition_floor (edition_id uuid, floor_usd numeric, checked_at timestamptz);
 
 -- >>> BEGIN verbatim edition_live_ask (keep byte-identical to the migration) >>>
 CREATE OR REPLACE FUNCTION public.edition_live_ask(p_collection_id uuid, p_edition_key text)
@@ -34,6 +35,8 @@ AS $function$
   -- lib/asks/edition-live-ask.ts (resolveLiveAsks); keep the two rules identical.
   --   priority 1: allday_edition_floor_ask (ghost listings excluded) / candy_listing_floor.confirmed_floor_usd
   --               / panini_market_board.low_ask_usd (Panini: lowest ask re-confirmed in 7 d; 2026-10-19)
+  --               / v_ufc_aptos_edition_floor.floor_usd (UFC: cheapest single ask on Aptos, listings
+  --                 checked within 48 h; 2026-12-24)
   --   priority 2: edition_offers.low_ask last SEEN (low_ask_confirmed_at) within 7 days
   --   priority 3: badge_editions.low_ask updated within 7 days
   -- An ask is returned only when the edition has an FMV and the ask is <= 3x it
@@ -60,6 +63,10 @@ AS $function$
      WHERE m.external_id = p_edition_key
        AND EXISTS (SELECT 1 FROM public.collections pc
                     WHERE pc.id = p_collection_id AND pc.slug = 'panini_blockchain')
+    UNION ALL
+    SELECT u.floor_usd, 'ufc_aptos_floor', 1
+      FROM public.v_ufc_aptos_edition_floor u
+     WHERE u.edition_id = (SELECT ed.id FROM ed) AND u.checked_at > now() - interval '48 hours'
     UNION ALL
     SELECT o.low_ask, 'edition_offers', 2
       FROM public.edition_offers o
@@ -142,6 +149,16 @@ SELECT _assert_eq((SELECT ask::text||'/'||source FROM edition_live_ask('00000000
 SELECT _assert_eq((SELECT count(*)::text FROM edition_live_ask('00000000-0000-0000-0000-00000000cccc','p2')), '0', 'Panini: an ask > 3x FMV is not an ask');
 SELECT _assert_eq((SELECT count(*)::text FROM edition_live_ask('00000000-0000-0000-0000-00000000cccc','p3')), '0', 'Panini: no board row -> no ask');
 SELECT _assert_eq((SELECT count(*)::text FROM edition_live_ask('00000000-0000-0000-0000-00000000aaaa','p1')), '0', 'the Panini board is never read for the same key in another collection');
+
+-- 2026-12-24: UFC (collection dddd). u1 has a live Aptos ask; u2's listings were last checked 3 days ago.
+INSERT INTO editions VALUES
+  ('00000000-0000-0000-0000-0000000000d1','u1','00000000-0000-0000-0000-00000000dddd'),
+  ('00000000-0000-0000-0000-0000000000d2','u2','00000000-0000-0000-0000-00000000dddd');
+INSERT INTO edition_fmv_current VALUES ('00000000-0000-0000-0000-0000000000d1', 20), ('00000000-0000-0000-0000-0000000000d2', 20);
+INSERT INTO v_ufc_aptos_edition_floor VALUES
+  ('00000000-0000-0000-0000-0000000000d1', 9, now()), ('00000000-0000-0000-0000-0000000000d2', 9, now() - interval '3 days');
+SELECT _assert_eq((SELECT ask::text||'/'||source FROM edition_live_ask('00000000-0000-0000-0000-00000000dddd','u1')), '9/ufc_aptos_floor', 'UFC: the cheapest single ask on Aptos is read');
+SELECT _assert_eq((SELECT count(*)::text FROM edition_live_ask('00000000-0000-0000-0000-00000000dddd','u2')), '0', 'UFC: listings nobody checked in 48 h are not an ask');
 
 SELECT '✓ edition_live_ask invariants pass' AS result;
 ROLLBACK;

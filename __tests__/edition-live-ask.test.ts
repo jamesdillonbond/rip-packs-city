@@ -51,6 +51,20 @@ describe("resolveLiveAsks", () => {
     expect(asks.has("3:3")).toBe(false) // no ask anywhere
   })
 
+  // 2026-12-24: UFC had no source here, so a "lowest ask drops" alert on a UFC edition could never fire.
+  it("UFC reads its Aptos floor, and reports a failed floor read", async () => {
+    const UFC = COLLECTION_UUID_BY_SLUG["ufc"]
+    const base = { editions: { data: [EDS[0]] }, edition_fmv_current: { data: [{ edition_id: "e1", fmv_usd: 10 }] } }
+    const good = await resolveLiveAsks(db({ ...base, v_ufc_aptos_edition_floor: { data: [{ edition_id: "e1", floor_usd: "7.5" }] } }), UFC, ["1:1"])
+    expect(good.asks.get("1:1")).toEqual({ ask: 7.5, source: "ufc_aptos_floor" })
+    const bad = await resolveLiveAsks(db({ ...base, v_ufc_aptos_edition_floor: { error: { message: "timeout" } } }), UFC, ["1:1"])
+    expect(bad.asks.size).toBe(0)
+    expect(bad.errors.join()).toContain("v_ufc_aptos_edition_floor")
+    // another collection never reads it
+    const ts = await resolveLiveAsks(db({ ...base, v_ufc_aptos_edition_floor: { data: [{ edition_id: "e1", floor_usd: 7.5 }] } }), TS, ["1:1"])
+    expect(ts.asks.size).toBe(0)
+  })
+
   it("an edition with NO FMV gets no ask (the lone-ask troll shape stays unpriced)", async () => {
     const { asks } = await resolveLiveAsks(db({
       editions: { data: [EDS[0]] },

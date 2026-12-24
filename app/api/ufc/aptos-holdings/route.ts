@@ -6,8 +6,8 @@
 // WHY (2026-11-16, Trevor's gate B in claude/ufc-reopen-on-aptos-plan-2026-11-16.md): UFC Strike
 // moved from Flow to Aptos. A collector's Flow binder shows only what is still on Flow; what they
 // migrated sits in an Aptos wallet the chain never names. `ufc_aptos_wallet_links` derives that
-// wallet from matching Flow burns to Aptos mints, and `ufc_aptos_holdings` holds what each linked
-// wallet owns (both filled by .github/workflows/ufc-aptos-sales-ingest.yml).
+// wallet from matching Flow burns to Aptos mints; what each linked wallet owns comes from
+// `ufc_aptos_census`, kept current by the change feed (pg_cron rpc-ufc-aptos-feed, 2026-12-24).
 //
 // ⛔ HONESTY CONTRACT — three states, never two:
 //   - read failed            → apiErrorResponse (5xx). The client says it could not load, never $0.
@@ -114,7 +114,31 @@ async function liveAptosHoldings(owner: string): Promise<{ holdings: Holding[]; 
 // (scripts/ufc-aptos-census.mjs, about twice a day). An account the census shows above the live read's reach
 // is served from the census, when the census is complete; every other account stays on the live read, which
 // is current to the block. Any failure here returns null and the live read answers as before.
+// 2026-12-24: the change feed keeps the census minutes old, so while it is current EVERY account is read from it
+// (ufc_aptos_held_by, which also counts what the account has listed: a listed Moment sits in a listing object, and
+// the live read misses it). The two paths below are what answers when the feed is behind.
 const CENSUS_OVER = (MAX_APTOS_PAGES - 5) * 100
+
+async function currentHoldings(owner: string): Promise<{ holdings: Holding[]; capped: boolean } | null> {
+  try {
+    const fresh = await boundedRead(supabaseAdmin.rpc("ufc_aptos_feed_is_current"), "api/ufc/aptos-holdings/feed-current")
+    if (fresh.error || fresh.data !== true) return null
+    const holdings: Holding[] = []
+    for (let from = 0; ; from += PAGE) {
+      const { data, error } = await boundedRead(
+        supabaseAdmin.rpc("ufc_aptos_held_by", { p_accounts: [owner] }).select("token_data_id, edition_id, serial_number").order("token_data_id", { ascending: true }).range(from, from + PAGE - 1),
+        "api/ufc/aptos-holdings/ufc_aptos_held_by",
+      )
+      if (error) return null
+      const rows = (data ?? []) as Holding[]
+      holdings.push(...rows)
+      if (rows.length < PAGE) return { holdings, capped: false }
+      if (holdings.length >= MAX_ROWS) return { holdings, capped: true }
+    }
+  } catch {
+    return null
+  }
+}
 
 async function censusHoldingsIfLarge(owner: string): Promise<{ holdings: Holding[]; capped: boolean } | null> {
   try {
@@ -159,7 +183,7 @@ export async function GET(req: NextRequest) {
     const holdings: Holding[] = []
     let capped = false
     if (aptosOwner) {
-      const live = (await censusHoldingsIfLarge(aptosOwner)) ?? (await liveAptosHoldings(aptosOwner))
+      const live = (await currentHoldings(aptosOwner)) ?? (await censusHoldingsIfLarge(aptosOwner)) ?? (await liveAptosHoldings(aptosOwner))
       holdings.push(...live.holdings)
       capped = live.capped
     }

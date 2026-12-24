@@ -17,6 +17,7 @@ import { getEntityLabels } from "@/lib/entity-labels"
 import { ufcAptosSupplySentence, type UfcAptosSupplyTotals, type UfcAptosSupplyBoards as UfcAptosSupplyBoardsData } from "@/lib/ufc-aptos"
 import UfcAptosSupplyBoards from "@/components/ufc/UfcAptosSupplyBoards"
 import UfcFightCardPanel from "@/components/ufc/UfcFightCard"
+import UfcAptosActivityPanel from "@/components/ufc/UfcAptosActivity"
 import { pctOffForAsk } from "@/lib/market-format"
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -562,6 +563,9 @@ export default function CollectionOverviewClient({
       {/* UFC Strike: this week's UFC card with every fighter's Moments and cheapest Aptos ask (2026-12-11).
           Fetches its own data; renders nothing while loading or in a week with no card. */}
       {isUfc && <UfcFightCardPanel accent={accent} />}
+
+      {/* UFC Strike: what sold and what was listed on Aptos, from the change feed (2026-12-24). Fetches its own data. */}
+      {isUfc && <UfcAptosActivityPanel accent={accent} />}
 
       {/* UFC Strike: per-edition supply on Aptos, from the holder census (2026-12-06). Absent while stats load. */}
       {isUfc && stats && !statsUnavailable && (
