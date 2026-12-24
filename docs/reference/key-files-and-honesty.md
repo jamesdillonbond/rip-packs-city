@@ -3031,3 +3031,20 @@ A cached (ISR) page is rebuilt only when someone next asks for it — the stale 
 ### ⚠ An EMPTY answer is not a COMPLETE one: a script can publish a failed read too (2026-12-22)
 
 `scripts/candy-wallet-origin-trace.mjs` read `getSignaturesForAddress` from a public node that had started answering `[]`, printed `signatures: 0, listing_complete: true`, and never asked the second node. It also dropped `getTransaction → null` with `if (tx)`, so a trace with no evidence printed `fetch_errors: 0`. Two traces looked clean. **Only a POSITIVE CONTROL found it:** a wallet with 568 known signatures read 0. The production lane over the same nodes (`lib/candy/chain-sales.ts` `walkSignatures`) was immune because it PROVES completeness (a probe must land on the cursor, or the walk must pass the floor or come from the archive node). The script had copied the node list but not the proof. **Rule:** a listing is complete only when something proves it reached its end. An empty page proves nothing, and a null item is a miss to count, never a row to skip. Before believing a zero from an instrument, run it on a subject whose answer you already know.
+
+### ⚠ An empty state after a WINDOWED read may only conclude about the window (2026-12-24, the Sniper's sorts)
+
+The Sniper feed sorts before it caps (R127), so every sort but Best Discount reads the top of the book in that order. All Day's Most Expensive answered with its 199 most expensive listings, none below FMV; the client dropped them all and said THE FLOOR IS QUIET / "No deals match your filters. Try widening your search." while Best Discount listed four deals. No filter was the reason and the floor was not quiet: the sort had picked a window with no deal in it. The same shape as the 12-04 Pinnacle case, from a different cause.
+
+- **Before an empty state says "none", ask what was read.** If the answer is "the first N by some order", the true sentence is "none of those N", and it should name the order that would find one. `sortWindowHoldsNoDeal` (lib/sniper/helpers.ts) keys on what the SERVER sent, never on the client filters.
+- **Keep the mirror.** Best Discount with nothing below FMV is a quiet floor, an answer with no listings is a quiet floor, and a failed read keeps its failure copy; each has its own test.
+- **How it was found:** not by loading the page (every earlier sample loaded it and saw rows) but by using its controls. A page sweep is silent about every state a control leads to.
+
+### ⚠ A list key built from fields that can be empty makes every such row the same row (2026-12-24, Top Shot Sniper)
+
+The Sniper table keyed its rows on `source-flowId-listingResourceID`. Top Shot's edition-floor rows carry neither id (they describe an edition's lowest ask, not one moment), and they were 1,000 of the 1,011 rows the feed returned, so all of them keyed as "topshot--null". Nothing errored and nothing logged in production (React's duplicate-key warning is development-only). Seen on the live page: a sort left the old rows where they were and appended new ones (38 rows became 72), Depth on one row opened on 37 of 38 with the first row's numbers, and 37 rows shared one DOM id. The feed answered every sort correctly.
+
+- **An identity is read from what a row IS** (`sniperRowId`: the moment id, else the edition), and the same function feeds the key, the DOM id, the expansion state and the highlight. Four hand-built copies of an identity drift.
+- **A test for it needs the head of the list to change key.** While every position keeps its key React patches rows in place and a shared key is harmless; the first draft of the re-order test passed against the defect. The live shape is a moment row first in one answer and a floor row first in the next.
+- **A "sold" claim needs an id too.** Every floor row shared the id "", so when the floor rows left an answer the page would have named the first of them SOLD.
+
