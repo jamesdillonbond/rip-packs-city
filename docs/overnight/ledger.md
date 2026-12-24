@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 2:44 PM PT — ✨ CODE — Pinnacle: what happened to the $1 pins, the one-of-ones nobody has pulled, and what a Collector Box holds (Trevor, 1:25 PM PT: "Keep going")
+
+- Goes out in the reserved 2:45 PM PT slot; four more pushes are queued right behind it to share one cache reset. Rule 5 read 2:33 PM PT: 6 timeout kills since 7:46 AM against 9 / 2 / 8.
+- **`/insights/pinnacle-burns`** (page, API field `market`, concierge `cheap_pins`): how lowest asks moved since 12-15 by starting price, pins with a $1 ask per day, who buys pins to burn, cheapest live ask per finish. A failed second read costs only that part.
+- **Trophy Room:** Pinnacle 1-of-1s show their last sale (three on file, top $30,150) or "Not pulled yet" (17, from Disney Pinnacle's own supply count). The board's edition-type filter left out the 15 Sapphire Flares; fixed.
+- **Set locks:** the Collector Box reward says each box holds a one-of-one and how many boxes are offered (rules 4a, 4e, 6).
+- **Checks:** tsc, ci:guards 0, lint ratchet at 150, 2,756 targeted tests. One test fails on `main` without this change: `record_ufc_aptos_edition_ask_daily.sql` waits for its registration in the UFC push at 3:20.
+- **Revert:** `git revert` the code commit. The function can stay; nothing else reads it.
+
 ### 2026-12-24 · 2:42 PM PT — ⏳ DOCS — evening audit: one more code push is ready (marketplace status) and again takes no slot of its own; it goes right behind UFC Strike's reserved 3:20 PM push, and not before 3:27 PM (Claude Code cloud, evening-audit thread)
 
 - **What waits:** the marketplace status stops being served at any age (server keep removed; a browser asks again after five minutes). Six files, no database change. Built and tested; preflight running.
