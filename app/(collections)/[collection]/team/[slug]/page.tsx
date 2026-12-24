@@ -148,7 +148,9 @@ export async function generateMetadata(props: { params: Promise<{ collection: st
     return { title: { absolute: `${slug.replace(/-/g, " ")} | ${coll.displayName} | Rip Packs City` } }
   }
   if (!detail) return NOT_FOUND_METADATA
-  return teamPageMetadata(detail as unknown as Record<string, unknown>, collection, slug)
+  // Same cache()'d read the page body makes (lib/panini/label-set.ts): no second round trip.
+  const paniniLabelSet = collection === "panini-blockchain" ? await paniniLabelSetFor("team_name", detail.team_name) : null
+  return teamPageMetadata(detail as unknown as Record<string, unknown>, collection, slug, paniniLabelSet)
 }
 
 // ── Page ────────────────────────────────────────────────────────────────────
@@ -183,10 +185,8 @@ export default async function TeamPage(props: { params: Promise<{ collection: st
 
   // Panini Entertainment (2026-11-08): a Bad Egg Co. / Moonbirds line is a Franchise
   // with a Cast, a band is a Band with a Lineup — the product decides, not the collection.
-  const labels = getEntityLabels(
-    collection,
-    collection === "panini-blockchain" ? await paniniLabelSetFor("team_name", detail.team_name) : null,
-  )
+  const paniniLabelSet = collection === "panini-blockchain" ? await paniniLabelSetFor("team_name", detail.team_name) : null
+  const labels = getEntityLabels(collection, paniniLabelSet)
   const isFranchise = detail.is_franchise === true
   const noun = isFranchise ? labels.team /* Franchise */ : labels.team /* Team */
   const rosterLabel = labels.roster
@@ -246,7 +246,7 @@ export default async function TeamPage(props: { params: Promise<{ collection: st
     <div>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: jsonLdScript(teamJsonLd(detail as unknown as Record<string, unknown>, collection, slug)) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdScript(teamJsonLd(detail as unknown as Record<string, unknown>, collection, slug, paniniLabelSet)) }}
       />
       <Breadcrumbs
         items={[

@@ -59,7 +59,11 @@ describe("a collection shell for a tool the collection does not have promises no
     const src = stripComments(readFileSync(join(ROOT, "packs", "layout.tsx"), "utf8")) as string
     expect(src).toMatch(/<h1[^>]*>\s*No pack tools for \{label\}\s*<\/h1>/)
     expect(src).toContain("RPC reads none for {label} today")
-    // It only points at the Sniper tab where the collection has one.
-    expect(src).toMatch(/hasSniper\s*\?/)
+    // It names no tab but the Overview and makes no present-tense market claim
+    // (FeatureTabGate's rule: the missing tab can be the sniper, and a collection
+    // without packs can be one whose market has closed).
+    expect(src).not.toMatch(/Sniper/)
+    expect(src).not.toMatch(/live deals|market state/i)
+    expect(src).toMatch(/Head back to the Overview/)
   })
 })

@@ -8,9 +8,14 @@ import { publishedCollections } from "@/lib/collections"
 // builder typed every "team" as a SportsTeam, and on Pinnacle the "team" column
 // holds the franchise.
 //
-// ⚠ Not covered here, and still open: Panini and Candy are MIXED catalogues
-// (sport lines beside The Rolling Stones, DC, WWE …), and nothing in the player
-// payload says which kind a given subject is. That needs a per-entity field.
+// 2026-12-24: Panini is a MIXED catalogue and its page already knows which line
+// a subject is on (lib/panini/label-set.ts → `labelSet`). Live that night, 312
+// music / entertainment "players" (songs, albums, tours, characters) published
+// Person + a SportsTeam affiliation; the builder now takes the label set.
+//
+// ⚠ Not covered here, and still open: Candy is mixed too (sport lines beside DC,
+// WWE …) and nothing in its player payload says which kind a subject is. That
+// needs a per-entity field.
 
 type Node = { "@type": string; name: string; affiliation?: { "@type": string; name: string } }
 const subject = (ld: unknown) => (ld as { "@graph": Node[] })["@graph"][0]
@@ -27,6 +32,36 @@ describe("playerJsonLd — a character is not affiliated with a sports team", ()
     const ld = playerJsonLd({ name: "Damian Lillard", team: "Portland Trail Blazers" }, "nba-top-shot", "damian-lillard")
     expect(subject(ld).affiliation).toEqual({ "@type": "SportsTeam", name: "Portland Trail Blazers" })
   })
+
+  it("a Panini music subject is a Thing with no sports team: a song is not a Person", () => {
+    const ld = playerJsonLd({ name: "(I Can't Get No) Satisfaction", team: "The Rolling Stones" }, "panini-blockchain", "i-cant-get-no-satisfaction", "music")
+    expect(subject(ld)["@type"]).toBe("Thing")
+    expect(subject(ld).name).toBe("(I Can't Get No) Satisfaction")
+    expect(subject(ld).affiliation).toBeUndefined()
+    expect(JSON.stringify(ld)).not.toContain("SportsTeam")
+    expect(JSON.stringify(ld)).not.toContain('"Person"')
+  })
+
+  it("a Panini entertainment character carries no sports team", () => {
+    const ld = playerJsonLd({ name: "Arthur", team: "Moonbirds" }, "panini-blockchain", "arthur", "entertainment")
+    expect(subject(ld).affiliation).toBeUndefined()
+    expect(JSON.stringify(ld)).not.toContain("SportsTeam")
+  })
+
+  it("a Panini music subject named like its band is still not a SportsTeam", () => {
+    // isTeamSubject() types a row whose name is its team as a SportsTeam; on a music line that is the band.
+    const ld = playerJsonLd({ name: "The Rolling Stones", team: "The Rolling Stones", team_slug: "the-rolling-stones" }, "panini-blockchain", "the-rolling-stones", "music")
+    expect(JSON.stringify(ld)).not.toContain("SportsTeam")
+  })
+
+  it.each([["sports" as const], [null], [undefined]])(
+    "CONTROL: a Panini sports player (label set %s) keeps Person + its SportsTeam",
+    (labelSet) => {
+      const ld = playerJsonLd({ name: "Patrick Mahomes II", team: "Kansas City Chiefs" }, "panini-blockchain", "patrick-mahomes-ii", labelSet)
+      expect(subject(ld)["@type"]).toBe("Person")
+      expect(subject(ld).affiliation).toEqual({ "@type": "SportsTeam", name: "Kansas City Chiefs" })
+    },
+  )
 
   it("the registry still has exactly the entertainment collection this keys on", () => {
     // If a second all-entertainment collection is published, or Pinnacle's label

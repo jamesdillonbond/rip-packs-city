@@ -20,6 +20,8 @@ import { ogImageDataUriFirst } from "@/lib/og/img-data"
 import { boundedRead } from "@/lib/api/bounded-read"
 import { OG_FETCH_TIMEOUT_MS } from "@/lib/og/og-fetch"
 import { isTeamSubject } from "@/lib/player-route"
+import { ogPlayerNoun } from "@/lib/entity-labels"
+import { paniniLabelSetFor } from "@/lib/panini/label-set"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -78,10 +80,13 @@ export async function GET(req: NextRequest) {
   const candidates = [detail.headshot_url ?? null, ...thumbs].filter(Boolean)
   const portrait = await ogImageDataUriFirst(candidates)
   const editions = detail.edition_count != null ? Number(detail.edition_count) : null
+  // Panini only: the product decides the noun (never throws; a failed read is the sports noun).
+  const paniniLabelSet = collection === "panini-blockchain" ? await paniniLabelSetFor("player_name", detail.name) : null
+  const noun = ogPlayerNoun({ isCharacter, teamSubject, labelSet: paniniLabelSet })
   return renderEntityOg({
     eyebrow: forHub
-      ? `${isCharacter ? "CHARACTER" : teamSubject ? "TEAM" : "PLAYER"} HUB`
-      : `${label.toUpperCase()} · ${isCharacter ? "CHARACTER" : teamSubject ? "TEAM" : "PLAYER"}`,
+      ? (noun ? `${noun} HUB` : "HUB")
+      : (noun ? `${label.toUpperCase()} · ${noun}` : label.toUpperCase()),
     title: detail.name ?? "Player",
     subtitle: teamSubject ? null : (detail.team ?? null),
     accent,

@@ -412,7 +412,9 @@ export async function generateMetadata(props: { params: Promise<{ collection: st
     return { title: { absolute: `${slug.replace(/-/g, " ")} | ${coll.displayName} | Rip Packs City` } }
   }
   if (!detail) return NOT_FOUND_METADATA
-  return playerPageMetadata(detail as unknown as Record<string, unknown>, collection, slug)
+  // Same cache()'d read the page body makes (lib/panini/label-set.ts): no second round trip.
+  const paniniLabelSet = collection === "panini-blockchain" ? await paniniLabelSetFor("player_name", detail.name) : null
+  return playerPageMetadata(detail as unknown as Record<string, unknown>, collection, slug, paniniLabelSet)
 }
 
 // ── Page ────────────────────────────────────────────────────────────────────
@@ -492,7 +494,7 @@ export default async function PlayerPage(props: { params: Promise<{ collection: 
     <div>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: jsonLdScript(playerJsonLd(detail as unknown as Record<string, unknown>, collection, slug)) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdScript(playerJsonLd(detail as unknown as Record<string, unknown>, collection, slug, paniniLabelSet)) }}
       />
       <Breadcrumbs
         items={[

@@ -402,6 +402,59 @@ describe("playerPageMetadata", () => {
   })
 })
 
+describe("Panini music and entertainment lines are not described in sports words (2026-12-24)", () => {
+  // Live that night: "(I Can't Get No) Satisfaction (Player) on Panini Blockchain. Team: The Rolling Stones."
+  // and "The Rolling Stones team on Panini Blockchain. 177 players. … Roster grid and team breakdown."
+  const SPORTS_WORDS = /\b(Player|players|Team|team|Roster|roster)\b/
+
+  it("a music subject takes NO noun (a song is not a player, nor an artist) and names its Band", () => {
+    const m = playerPageMetadata(
+      { name: "(I Can't Get No) Satisfaction", team: "The Rolling Stones", edition_count: 4 },
+      "panini-blockchain", "i-cant-get-no-satisfaction", "music",
+    )
+    expect(m.description).toBe(
+      "(I Can't Get No) Satisfaction on Panini Blockchain. Band: The Rolling Stones. 4 editions. Card grid, live asks, and set breakdown."
+    )
+    expect(m.description).not.toMatch(SPORTS_WORDS)
+    expect(m.description).not.toMatch(/Artist/)
+  })
+
+  it("an entertainment subject is a Character of a Franchise", () => {
+    const m = playerPageMetadata({ name: "Arthur", team: "Moonbirds", edition_count: 2 }, "panini-blockchain", "arthur", "entertainment")
+    expect(m.description).toBe(
+      "Arthur (Character) on Panini Blockchain. Franchise: Moonbirds. 2 editions. Card grid, live asks, and set breakdown."
+    )
+    expect(m.description).not.toMatch(SPORTS_WORDS)
+  })
+
+  it("a band page counts card subjects and offers no roster", () => {
+    const m = teamPageMetadata({ team_name: "The Rolling Stones", player_count: 177, edition_count: 1235 }, "panini-blockchain", "the-rolling-stones", "music")
+    expect(m.description).toBe(
+      "The Rolling Stones band on Panini Blockchain. 177 card subjects. 1,235 editions. Card grid and band breakdown."
+    )
+    expect(m.description).not.toMatch(SPORTS_WORDS)
+  })
+
+  it("an entertainment brand page is a franchise with a cast", () => {
+    const m = teamPageMetadata({ team_name: "Moonbirds", player_count: 40, edition_count: 80 }, "panini-blockchain", "moonbirds", "entertainment")
+    expect(m.description).toBe(
+      "Moonbirds franchise on Panini Blockchain. 40 characters. 80 editions. Cast grid and franchise breakdown."
+    )
+    expect(m.description).not.toMatch(SPORTS_WORDS)
+  })
+
+  it.each([["sports" as const], [null], [undefined]])("CONTROL: a Panini sports page (label set %s) keeps the sports words", (labelSet) => {
+    const pl = playerPageMetadata({ name: "Patrick Mahomes II", team: "Kansas City Chiefs", edition_count: 3 }, "panini-blockchain", "patrick-mahomes-ii", labelSet)
+    expect(pl.description).toBe(
+      "Patrick Mahomes II (Player) on Panini Blockchain. Team: Kansas City Chiefs. 3 editions. Card grid, live asks, and set breakdown."
+    )
+    const tm = teamPageMetadata({ team_name: "Kansas City Chiefs", player_count: 30, edition_count: 90 }, "panini-blockchain", "kansas-city-chiefs", labelSet)
+    expect(tm.description).toBe(
+      "Kansas City Chiefs team on Panini Blockchain. 30 players. 90 editions. Roster grid and team breakdown."
+    )
+  })
+})
+
 describe("teamPageMetadata", () => {
   it("team payload → lowercased 'team' noun + 'players' + roster copy", () => {
     const m = teamPageMetadata(
@@ -567,6 +620,30 @@ describe("teamJsonLd", () => {
     const team = teamJsonLd({ team_name: "Lakers" }, "nba-top-shot", "lakers") as any
     expect(team["@graph"][0]["@type"]).toBe("SportsTeam")
     expect(team["@graph"][0].name).toBe("Lakers")
+  })
+
+  // 2026-12-24: /panini-blockchain/team/the-rolling-stones published a SportsTeam
+  // named "The Rolling Stones". Panini's "team" field holds the band or the brand
+  // on an entertainment product; the page passes the label set it already resolved.
+  it("a Panini band is a MusicGroup and an entertainment line an Organization, never a SportsTeam", () => {
+    const band = teamJsonLd({ team_name: "The Rolling Stones" }, "panini-blockchain", "the-rolling-stones", "music") as any
+    expect(band["@graph"][0]["@type"]).toBe("MusicGroup")
+    expect(band["@graph"][0].name).toBe("The Rolling Stones")
+    const line = teamJsonLd({ team_name: "Moonbirds" }, "panini-blockchain", "moonbirds", "entertainment") as any
+    expect(line["@graph"][0]["@type"]).toBe("Organization")
+    expect(JSON.stringify([band, line])).not.toContain("SportsTeam")
+  })
+
+  it("CONTROL: a Panini sports team, and a page with no label set, stay SportsTeam", () => {
+    for (const ls of ["sports", null, undefined] as const) {
+      const t = teamJsonLd({ team_name: "Trail Blazers" }, "panini-blockchain", "trail-blazers", ls) as any
+      expect(t["@graph"][0]["@type"]).toBe("SportsTeam")
+    }
+  })
+
+  it("a franchise stays an Organization whatever the label set says", () => {
+    const fran = teamJsonLd({ team_name: "Marvel", is_franchise: true }, "disney-pinnacle", "marvel", "music") as any
+    expect(fran["@graph"][0]["@type"]).toBe("Organization")
   })
 })
 

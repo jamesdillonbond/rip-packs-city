@@ -51,6 +51,36 @@ describe("the metadata the layouts actually export carries it", () => {
     expect(live.robots).toBeUndefined()
   })
 
+  // 2026-12-24: the shell's metadata says what the shell says. /ufc/packs was
+  // titled "Pack Drop Tools — UFC Strike Pack Analysis & EV Calculator" over a page
+  // that says there are no pack tools; a shared link previewed with that title.
+  it("a gated tab is titled as unavailable in the title, the description and both social cards", () => {
+    const m = pageMetadata("packs", "UFC Strike", "ufc")
+    expect(m.title).toBe("Packs isn't available for UFC Strike")
+    expect(String(m.description)).toContain("doesn't expose the Packs tab")
+    expect(String(m.openGraph?.title)).toBe("Packs isn't available for UFC Strike | Rip Packs City")
+    expect(String(m.openGraph?.description)).toBe(String(m.description))
+    expect(String((m.twitter as { title?: string }).title)).toBe("Packs isn't available for UFC Strike")
+    expect(JSON.stringify(m)).not.toMatch(/EV Calculator|Pack Drop Tools|Pack Analysis/)
+    // canonical and robots are unchanged by the title
+    expect(m.alternates?.canonical).toBe("https://www.rippackscity.com/ufc/packs")
+    expect(m.robots).toEqual({ index: false, follow: true })
+  })
+
+  it.each(cases)("%s/%s: unavailable in the title exactly when the collection lacks the tab", (id, tab) => {
+    const label = publishedCollections().find((c) => c.id === id)!.label
+    const m = pageMetadata(tab, label, id)
+    if (Object.keys(m).length === 0) return // a tab with no PAGE_META has no metadata of this kind
+    const gated = !collectionHasPage(id, tab as CollectionPage)
+    expect(/isn't available for/.test(String(m.title)), `${id}/${tab}`).toBe(gated)
+    expect(/doesn't expose the/.test(String(m.description)), `${id}/${tab}`).toBe(gated)
+  })
+
+  it("CONTROL: an unknown collection keeps the tab's template (unknownCollectionMetadata owns it)", () => {
+    const m = pageMetadata("packs", "Flow", "totally-bogus-slug")
+    expect(String(m.title)).not.toMatch(/isn't available/)
+  })
+
   it("pageMetadata still returns {} for a page with no PAGE_META (control)", () => {
     expect(pageMetadata("not-a-page", "X", "ufc")).toEqual({})
   })

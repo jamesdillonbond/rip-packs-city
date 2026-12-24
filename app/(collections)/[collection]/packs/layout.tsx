@@ -25,22 +25,21 @@ export default async function PacksLayout(props: { children: ReactNode; params: 
 
   const collection = getCollection(id)
   const label = collection?.label ?? "this collection"
-  const hasSniper = collectionHasPage(id, "sniper")
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", padding: "80px 24px", gap: 14 }}>
       <div style={{ fontSize: 48 }}>{collection?.icon ?? "\u{1F4E6}"}</div>
       {/* 2026-12-24: this read "Pack tools coming soon … either doesn't sell packs today or the
           pipeline isn't seeded yet". The registry already answers which (no "packs" page = RPC reads
           no pack market for it; UFC Strike's roadmap rules one out: there is none on Aptos), so the
-          page says that, and promises nothing. */}
+          page says that, and promises nothing. It names no tab but the Overview, and makes no
+          present-tense market claim: the same rule as FeatureTabGate (a collection without packs
+          can also be one whose market has closed). */}
       <h1 style={{ margin: 0, fontFamily: "var(--font-display)", fontWeight: 900, fontSize: 24, letterSpacing: "0.06em", color: "var(--rpc-text-primary)", textTransform: "uppercase" }}>
         No pack tools for {label}
       </h1>
       <div style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--rpc-text-secondary)", lineHeight: 1.7, maxWidth: 460 }}>
-        Pack EV needs a pack market to read, and RPC reads none for {label} today, so there is nothing to price here.{" "}
-        {hasSniper
-          ? "The Sniper and Overview tabs carry its live deals and market state."
-          : "The Overview tab carries its market state."}
+        Pack EV needs a pack market to read, and RPC reads none for {label} today, so there is nothing to price here.
+        Head back to the Overview for what {label} does carry.
       </div>
       <Link
         href={`/${id}/overview`}

@@ -114,6 +114,24 @@ export function getEntityLabels(collectionUrlSlug: string, labelSet?: PaniniLabe
 }
 
 /**
+ * The eyebrow noun on a player / team social card (app/api/og/{player,team}).
+ * 2026-12-24: both cards printed "PANINI BLOCKCHAIN · PLAYER" over a Rolling
+ * Stones song and "· TEAM" over the band. A music subject takes NO noun (null):
+ * it may be a song, an album, a tour or a member, and the registry cannot say
+ * which. Absent / "sports" label set = the nouns the cards always used.
+ */
+export function ogPlayerNoun(opts: { isCharacter: boolean; teamSubject: boolean; labelSet?: PaniniLabelSet | null }): string | null {
+  if (opts.labelSet === "music") return null
+  if (opts.isCharacter || opts.labelSet === "entertainment") return "CHARACTER"
+  return opts.teamSubject ? "TEAM" : "PLAYER"
+}
+
+export function ogTeamNoun(opts: { isFranchise: boolean; labelSet?: PaniniLabelSet | null }): string {
+  if (opts.isFranchise || opts.labelSet === "entertainment") return "FRANCHISE"
+  return opts.labelSet === "music" ? "BAND" : "TEAM"
+}
+
+/**
  * Canonical slugification matching the Postgres expression used in entity RPCs.
  * Order: trim whitespace, lowercase, replace any run of non-alphanumerics with
  * a single hyphen. Leading/trailing hyphens are intentionally NOT stripped to

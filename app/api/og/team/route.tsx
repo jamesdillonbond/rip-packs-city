@@ -8,6 +8,8 @@ import { renderEntityOg } from "@/lib/og/entity-card"
 import { boundedRead } from "@/lib/api/bounded-read"
 import { OG_FETCH_TIMEOUT_MS } from "@/lib/og/og-fetch"
 import { usdSignFirst } from "@/lib/usd-format"
+import { ogTeamNoun } from "@/lib/entity-labels"
+import { paniniLabelSetFor } from "@/lib/panini/label-set"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -58,8 +60,10 @@ export async function GET(req: NextRequest) {
   const isFranchise = detail.is_franchise === true
   const edCount = detail.edition_count != null ? Number(detail.edition_count) : null
   const fmvTotal = detail.fmv_total_usd != null ? Number(detail.fmv_total_usd) : null
+  // Panini only: the product decides the noun (never throws; a failed read is the sports noun).
+  const paniniLabelSet = collection === "panini-blockchain" ? await paniniLabelSetFor("team_name", detail.team_name) : null
   return renderEntityOg({
-    eyebrow: forHub ? "TEAM HUB" : `${label.toUpperCase()} · ${isFranchise ? "FRANCHISE" : "TEAM"}`,
+    eyebrow: forHub ? "TEAM HUB" : `${label.toUpperCase()} · ${ogTeamNoun({ isFranchise, labelSet: paniniLabelSet })}`,
     title: detail.team_name ?? "Team",
     // A Pinnacle franchise counts PINS (the render catalog, 2026-09-26).
     subtitle: forHub ? null : edCount ? `${edCount.toLocaleString("en-US")} ${isFranchise ? (edCount === 1 ? "pin" : "pins") : (edCount === 1 ? "edition" : "editions")}` : null,

@@ -13,6 +13,7 @@
 // A failed read falls back to the sports nouns (it only changes a heading word,
 // never a figure) and is logged — it must not fail the page.
 
+import { cache } from "react"
 import { supabaseAdmin } from "@/lib/supabase"
 import type { PaniniLabelSet } from "@/lib/entity-labels"
 import { withBoardBudget } from "@/lib/insights/board-page-fetch"
@@ -52,7 +53,7 @@ type Column = "team_name" | "player_name" | "set_name"
  * The label set for a Panini page about `name` in `column` (a team / player / set
  * page). Reads ≤ 50 of its editions, then their products. Never throws.
  */
-export async function paniniLabelSetFor(column: Column, name: string | null | undefined): Promise<PaniniLabelSet> {
+async function readPaniniLabelSet(column: Column, name: string | null | undefined): Promise<PaniniLabelSet> {
   const n = String(name ?? "").trim()
   if (!n) return "sports"
   try {
@@ -81,3 +82,10 @@ export async function paniniLabelSetFor(column: Column, name: string | null | un
     return "sports"
   }
 }
+
+/**
+ * React-`cache()`d (2026-12-24): a page's `generateMetadata` and its render both
+ * need the label set, and this makes them share ONE pair of reads per request
+ * (the same arrangement as `fetchEntityDetailRaw`, lib/entity-detail-gate.ts).
+ */
+export const paniniLabelSetFor = cache(readPaniniLabelSet)

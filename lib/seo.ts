@@ -648,8 +648,19 @@ export function pageMetadata(page: string, collectionLabel: string, collectionId
       .replace(/\{label\}/g, collectionLabel)
       .replace(/\{venue\}/g, cm?.venue ?? "")
       .replace(/\{closedOn\}/g, cm ? formatClosedOn(cm.closedOn) : "")
-  const title = fill(meta.title)
-  const description = fill(meta.description)
+  // 2026-12-24: a tab a collection does not ship renders the "isn't available"
+  // shell (FeatureTabGate, packs/layout.tsx) and is already noindex below, but it
+  // kept the tab's own title: /ufc/packs read "Pack Drop Tools — UFC Strike Pack
+  // Analysis & EV Calculator" in the browser tab and in a shared link's preview,
+  // over a page saying there are no pack tools. The shell's metadata now says what
+  // the shell says. An unknown collection is not "gated" (unknownCollectionMetadata
+  // owns that case), so it keeps the template.
+  const gated = Boolean(getCollection(collectionId)) && !collectionHasPage(collectionId, page as CollectionPage)
+  const pageLabel = ownMeta(PAGE_LABELS as Record<string, string>, page) ?? page
+  const title = gated ? `${pageLabel} isn't available for ${collectionLabel}` : fill(meta.title)
+  const description = gated
+    ? `${collectionLabel} doesn't expose the ${pageLabel} tab on Rip Packs City. The Overview carries what RPC tracks for ${collectionLabel}.`
+    : fill(meta.description)
   const canonical = `${BASE_URL}/${collectionId}/${page}`
   // 2026-10-14 (live audit): every tab page — all seven /overview pages, sitemap
   // priority 0.9 — had NO og:image and NO twitter:image. Next merges metadata
@@ -1419,6 +1430,11 @@ export function playerPageMetadata(
   payload: Payload,
   collectionUrlSlug: string,
   playerSlug: string,
+  // The Panini page's label set (lib/panini/label-set.ts). 2026-12-24: on Panini's
+  // music and entertainment lines the description read "(I Can't Get No)
+  // Satisfaction (Player) on Panini Blockchain. Team: The Rolling Stones." A music
+  // subject may be a song, an album or a tour, so it takes no noun at all.
+  labelSet?: "sports" | "entertainment" | "music" | null,
 ): Metadata {
   const collectionLabel = ownMeta(COLLECTION_DISPLAY_NAMES, collectionUrlSlug) ?? "Flow"
   const isCharacter = payload["is_character"] === true
@@ -1428,18 +1444,20 @@ export function playerPageMetadata(
   const teamSubject = isTeamSubject(collectionUrlSlug, { name, team, team_slug: s(payload, "team_slug"), player_slug: playerSlug })
   // UFC Strike Moments show fighters (2026-12-06; same nouns as lib/entity-labels.ts).
   const isUfcFighterPage = collectionUrlSlug === "ufc" || collectionUrlSlug === "ufc-strike"
-  const noun = isCharacter ? "Character" : teamSubject ? "Team" : isUfcFighterPage ? "Fighter" : "Player"
+  const musicLine = labelSet === "music"
+  const entertainmentLine = labelSet === "entertainment"
+  const noun = isCharacter || entertainmentLine ? "Character" : teamSubject ? "Team" : isUfcFighterPage ? "Fighter" : "Player"
   const editionCount = n(payload, "edition_count")
   const fmvTotal = n(payload, "fmv_total_usd")
   const headshot = s(payload, "headshot_url")
-  const teamLabel = isCharacter ? "Franchise" : "Team"
+  const teamLabel = isCharacter || entertainmentLine ? "Franchise" : musicLine ? "Band" : "Team"
   // Panini (2026-09-27) sells CARDS, and records no sales feed to take a top sale from.
   const isPanini = collectionUrlSlug === "panini-blockchain"
   // Candy sells cards too (Trevor, 2026-11-25); its title said "Moments" until 2026-12-06.
   const sellsCards = isPanini || collectionUrlSlug === "candy-mlb"
   const title = `${name} — ${isCharacter ? "Pins" : sellsCards ? "Cards" : "Moments"} & Market Value | ${collectionLabel} | Rip Packs City`
   const descParts = [
-    `${name} (${noun}) on ${collectionLabel}.`,
+    musicLine ? `${name} on ${collectionLabel}.` : `${name} (${noun}) on ${collectionLabel}.`,
     team && !teamSubject ? `${teamLabel}: ${team}.` : null,
     // A Pinnacle character page counts PINS (the render catalog, 2026-09-26).
     editionCount ? `${isCharacter ? countNoun(editionCount, "pin", "pins") : countNoun(editionCount, "edition", "editions")}.` : null,
@@ -1469,10 +1487,15 @@ export function teamPageMetadata(
   payload: Payload,
   collectionUrlSlug: string,
   teamSlug: string,
+  // The Panini page's label set. 2026-12-24: "The Rolling Stones team on Panini
+  // Blockchain. 177 players. … Roster grid and team breakdown." described a band.
+  labelSet?: "sports" | "entertainment" | "music" | null,
 ): Metadata {
   const collectionLabel = ownMeta(COLLECTION_DISPLAY_NAMES, collectionUrlSlug) ?? "Flow"
   const isFranchise = payload["is_franchise"] === true
-  const noun = isFranchise ? "Franchise" : "Team"
+  const musicLine = labelSet === "music"
+  const castLine = isFranchise || labelSet === "entertainment"
+  const noun = castLine ? "Franchise" : musicLine ? "Band" : "Team"
   const teamName = s(payload, "team_name") ?? "Team"
   const playerCount = n(payload, "player_count")
   const editionCount = n(payload, "edition_count")
@@ -1482,11 +1505,12 @@ export function teamPageMetadata(
   const title = `${teamName} — ${isFranchise ? "Pins" : teamSellsCards ? "Cards" : "Moments"} & Market Value | ${collectionLabel} | Rip Packs City`
   const descParts = [
     `${teamName} ${noun.toLowerCase()} on ${collectionLabel}.`,
-    playerCount ? `${isFranchise ? countNoun(playerCount, "character", "characters") : countNoun(playerCount, "player", "players")}.` : null,
+    // A band's card subjects are songs, albums and tours as well as members: no "players", no "artists".
+    playerCount ? `${castLine ? countNoun(playerCount, "character", "characters") : musicLine ? countNoun(playerCount, "card subject", "card subjects") : countNoun(playerCount, "player", "players")}.` : null,
     // A Pinnacle franchise page counts PINS (the render catalog, 2026-09-26).
     editionCount ? `${isFranchise ? countNoun(editionCount, "pin", "pins") : countNoun(editionCount, "edition", "editions")}.` : null,
     fmvTotal ? `Aggregate FMV ${fmtUsd(fmvTotal)}${fmvClosedQualifier(collectionUrlSlug)}.` : null,
-    isFranchise ? "Cast grid and franchise breakdown." : "Roster grid and team breakdown.",
+    castLine ? "Cast grid and franchise breakdown." : musicLine ? "Card grid and band breakdown." : "Roster grid and team breakdown.",
   ].filter(Boolean) as string[]
   const description = descParts.join(" ")
   const canonical = `${BASE_URL}/${collectionUrlSlug}/team/${encodeURIComponent(teamSlug)}`
@@ -1726,7 +1750,21 @@ export function editionJsonLd(
 }
 
 // Player → Person (+ BreadcrumbList).
-export function playerJsonLd(detail: Payload, collectionUrlSlug: string, slug: string): LdValue {
+//
+// `labelSet` (2026-12-24) is the Panini page's label set (lib/panini/label-set.ts).
+// Panini files every card subject under `player_name`, and on its music and
+// entertainment lines that subject is a song, an album, a tour or a character:
+// live on 12-24, 1,962 editions across 312 such "players" published
+// `Person` + `affiliation: { "@type": "SportsTeam", name: "The Rolling Stones" }`
+// (one of them is "(I Can't Get No) Satisfaction"). A music subject is a `Thing`
+// (the registry cannot tell a song from a band member — a NAME is not a PERSON),
+// and neither line carries the sports affiliation. Absent / "sports" = unchanged.
+export function playerJsonLd(
+  detail: Payload,
+  collectionUrlSlug: string,
+  slug: string,
+  labelSet?: "sports" | "entertainment" | "music" | null,
+): LdValue {
   const label = ownMeta(COLLECTION_DISPLAY_NAMES, collectionUrlSlug) ?? "Flow"
   const url = `${BASE_URL}${playerPagePath(collectionUrlSlug, slug)}`
   const name = s(detail, "name") ?? "Player"
@@ -1734,14 +1772,18 @@ export function playerJsonLd(detail: Payload, collectionUrlSlug: string, slug: s
   const team = s(detail, "team")
   // A TEAM Moment row is a SportsTeam, not a Person affiliated with itself (2026-11-04).
   const teamSubject = isTeamSubject(collectionUrlSlug, { name, team, team_slug: s(detail, "team_slug"), player_slug: slug })
-  const person: LdValue = { "@type": teamSubject ? "SportsTeam" : "Person", "@id": url, url, name }
+  const nonSportsLine = labelSet === "music" || labelSet === "entertainment"
+  const person: LdValue = {
+    "@type": teamSubject && !nonSportsLine ? "SportsTeam" : labelSet === "music" ? "Thing" : "Person",
+    "@id": url, url, name,
+  }
   if (headshot) person.image = headshot
   // A Pinnacle "team" is a FRANCHISE (a film or a series), and its "player" a
   // character: live on 2026-12-23, /disney-pinnacle/character/figaro published
   // `affiliation: { "@type": "SportsTeam", name: "Pinocchio" }`. No affiliation
   // there — a film is not an organisation the character belongs to either.
   const entertainment = getCollection(collectionUrlSlug)?.sport === "Entertainment"
-  if (team && !teamSubject && !entertainment) person.affiliation = { "@type": "SportsTeam", name: team }
+  if (team && !teamSubject && !entertainment && !nonSportsLine) person.affiliation = { "@type": "SportsTeam", name: team }
   return {
     "@context": "https://schema.org",
     "@graph": [
@@ -1795,16 +1837,30 @@ export function franchiseHubJsonLd(opts: { name: string; path: string; league: s
   }
 }
 
-// Team → SportsTeam / Organization (+ BreadcrumbList).
-export function teamJsonLd(detail: Payload, collectionUrlSlug: string, slug: string): LdValue {
+// Team → SportsTeam / Organization / MusicGroup (+ BreadcrumbList).
+//
+// `labelSet` (2026-12-24) is the Panini product label set the page already
+// resolves for its headings (lib/panini/label-set.ts). Panini is one collection
+// mixing sports products with entertainment lines, and its "team" field holds the
+// band or the brand there: live on 12-24, /panini-blockchain/team/the-rolling-stones
+// published `"@type": "SportsTeam", name: "The Rolling Stones"`. A band is a
+// MusicGroup; an entertainment line is a franchise, typed as Pinnacle's are.
+// Absent, null or "sports" keeps SportsTeam, so no other collection changes.
+export function teamJsonLd(
+  detail: Payload,
+  collectionUrlSlug: string,
+  slug: string,
+  labelSet?: "sports" | "entertainment" | "music" | null,
+): LdValue {
   const label = ownMeta(COLLECTION_DISPLAY_NAMES, collectionUrlSlug) ?? "Flow"
   const url = `${BASE_URL}/${collectionUrlSlug}/team/${encodeURIComponent(slug)}`
   const name = s(detail, "team_name") ?? "Team"
   const isFranchise = detail["is_franchise"] === true
+  const type = isFranchise || labelSet === "entertainment" ? "Organization" : labelSet === "music" ? "MusicGroup" : "SportsTeam"
   return {
     "@context": "https://schema.org",
     "@graph": [
-      { "@type": isFranchise ? "Organization" : "SportsTeam", "@id": url, url, name },
+      { "@type": type, "@id": url, url, name },
       breadcrumbJsonLd([
         { name: "Home", url: BASE_URL },
         { name: label, url: collectionCrumbUrl(collectionUrlSlug) },
