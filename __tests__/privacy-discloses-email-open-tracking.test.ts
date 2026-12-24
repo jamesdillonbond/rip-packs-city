@@ -22,7 +22,11 @@ describe("/privacy discloses the email open image", () => {
   it("states that links are not click-tracked (click tracking stays OFF: it would wrap sign-in links)", () => {
     expect(page).toMatch(/We do not use click-tracking links/)
   })
-  it("flags the change where the policy promises to: on a surface the home page renders", () => {
-    expect(footer).toMatch(/href="\/privacy"[^>]*>PRIVACY \(UPDATED NOV 20\)</)
+  // Re-pinned 2026-12-24: the footer flagged the change ("PRIVACY (UPDATED NOV 20)")
+  // for its 30-day window, 2026-11-20 → 2026-12-20. The window is over, so the link
+  // is plain again and the dated claim must not come back.
+  it("the footer's Nov 20 flag ended with its window: the link reads plain PRIVACY", () => {
+    expect(footer).toMatch(/href="\/privacy"[^>]*>PRIVACY</)
+    expect(footer).not.toMatch(/UPDATED NOV 20/)
   })
 })
