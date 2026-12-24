@@ -1,14 +1,28 @@
 import { describe, it, expect, beforeEach, vi } from "vitest"
 
 // Pins lib/marketplace-status.ts — the per-collection marketplace-status read.
-// getMarketplaceStatus wraps the DB read in next/cache unstable_cache, so we
-// mock next/cache to run the underlying fn directly, and mock supabaseAdmin to
-// stub the v_collection_marketplace_status row. Covers: hyphen->underscore slug
-// normalization (SLUG_TO_DB_SLUG + generic hyphen replace), the DB-row status
-// mapping / boolean coercion, and the empty-slug + missing-row unknown fallbacks.
+// Mocks supabaseAdmin to stub the v_collection_marketplace_status row. Covers:
+// hyphen->underscore slug normalization (SLUG_TO_DB_SLUG + generic hyphen
+// replace), the DB-row status mapping / boolean coercion, the empty-slug +
+// missing-row unknown fallbacks, and that NOTHING is kept between two reads.
+//
+// The status used to sit in next/cache `unstable_cache`, which hands a kept
+// value back however old it is (2026-12-24). The fake below does exactly that:
+// it keeps the first answer for good. So if the status is ever put back behind
+// `unstable_cache`, "a status that flipped is seen by the very next read" fails.
+// (A pass-through fake, which this file had, could not tell the two apart.)
+
+const keptForGood = vi.hoisted(() => ({ store: new Map<string, unknown>(), calls: 0 }))
 
 vi.mock("next/cache", () => ({
-  unstable_cache: (fn: any) => fn, // run the underlying read, skip caching
+  unstable_cache:
+    (fn: (...a: unknown[]) => Promise<unknown>, keyParts: string[]) =>
+    async (...args: unknown[]) => {
+      keptForGood.calls += 1
+      const k = JSON.stringify([keyParts, args])
+      if (!keptForGood.store.has(k)) keptForGood.store.set(k, await fn(...args))
+      return keptForGood.store.get(k)
+    },
 }))
 
 const state: { single: { data: any; error: any }; eqArg: any } = {
@@ -51,6 +65,43 @@ const ROW = {
 beforeEach(() => {
   state.single = { data: null, error: null }
   state.eqArg = null
+  keptForGood.store.clear()
+  keptForGood.calls = 0
+})
+
+describe("getMarketplaceStatus — nothing is kept between reads", () => {
+  it("a status that flipped is seen by the very next read", async () => {
+    state.single = { data: { ...ROW, slug: "nba_top_shot", status: "healthy", buy_ctas_enabled: true }, error: null }
+    const before = await getMarketplaceStatus("nba-top-shot")
+    expect(before.status).toBe("healthy")
+    expect(before.buyCtasEnabled).toBe(true)
+
+    // The marketplace goes down for maintenance.
+    state.single = {
+      data: { ...ROW, slug: "nba_top_shot", status: "degraded", buy_ctas_enabled: false, notes: "Dapper maintenance" },
+      error: null,
+    }
+    const after = await getMarketplaceStatus("nba-top-shot")
+    expect(after.status).toBe("degraded")
+    expect(after.buyCtasEnabled).toBe(false)
+    expect(after.notes).toBe("Dapper maintenance")
+  })
+
+  it("a read that failed is followed by a real read, not by the failure", async () => {
+    state.single = { data: null, error: { message: "boom" } }
+    expect((await getMarketplaceStatus("ufc")).readFailed).toBe(true)
+    state.single = { data: ROW, error: null }
+    const s = await getMarketplaceStatus("ufc")
+    expect(s.readFailed).toBeUndefined()
+    expect(s.status).toBe("shutdown")
+  })
+
+  it("does not go through unstable_cache at all", async () => {
+    state.single = { data: ROW, error: null }
+    await getMarketplaceStatus("ufc")
+    await getMarketplaceStatus("ufc")
+    expect(keptForGood.calls).toBe(0)
+  })
 })
 
 describe("getMarketplaceStatus — slug normalization", () => {

@@ -32,6 +32,13 @@
 // time on an instance, so the wait costs no second walk and the fresh answer is
 // kept for the next request.
 //
+// ⚠ KEYS MUST COME FROM A CLOSED SET (a registry key, a constant). The helper
+// holds the newest answer per key for the life of the server instance, so a key
+// taken straight from a query string would let a caller grow that map without
+// bound. Both users validate the key first. And ask whether the read needs
+// keeping at all: the marketplace status was kept and costs 1.5 ms to read
+// (lib/marketplace-status.ts); the keep was removed, not moved here.
+//
 // A FAILED READ THROWS and is never kept: `unstable_cache` stores a resolved
 // value only. `read` must therefore throw on an error AND on an answer of the
 // wrong shape, so an empty stand-in can never be kept as the market's state.

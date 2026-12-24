@@ -4,9 +4,10 @@
 // collection / overview are all client components, so they fetch status
 // through this route instead of importing the helper directly.
 //
-// The helper itself is `unstable_cache`-backed at 5 minutes; we add a
-// matching CDN cache header so repeat visits within the same window
-// don't even hit our function.
+// The helper reads the database on every call (3 buffers, 1.5 ms). The CDN
+// header below is the only cache: one function call per collection per 5
+// minutes, and never an answer more than about 6 minutes old. Do not add a
+// second keep underneath it (lib/marketplace-status.ts says why).
 
 import { NextRequest, NextResponse } from "next/server"
 import { getMarketplaceStatus } from "@/lib/marketplace-status"

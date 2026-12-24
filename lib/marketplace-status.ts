@@ -2,14 +2,28 @@
 //
 // Server-side helper backing the per-collection marketplace-status surface.
 // Reads from the `v_collection_marketplace_status` view (one row per
-// collection) and caches with Next.js `unstable_cache` for 5 minutes so we
-// don't slam the DB on every render — the view content changes maybe weekly.
+// collection). The view content changes maybe weekly.
+//
+// ⚠ NOT KEPT IN `unstable_cache` (removed 2026-12-24). It was, for 5 minutes,
+// "so we don't slam the DB". Two measurements say the keep bought nothing and
+// cost a false claim:
+//   - the read is 3 buffers and 1.5 ms (EXPLAIN on production, 12-24), and its
+//     two callers are already bounded: the route answers through the CDN
+//     (`s-maxage=300`, one function call per collection per 5 minutes) and the
+//     Deals board renders at most once per 5 minutes;
+//   - `unstable_cache` hands a kept value back at once HOWEVER OLD it is and
+//     only then starts a refresh behind the request (read from its source; see
+//     lib/analytics/kept-read.ts). So the first visitor after a quiet night got
+//     last night's status, and the browser then held it for the whole session.
+//     On the day a marketplace goes down for maintenance that is "healthy, buy
+//     here" shown to the first people to arrive.
+// The CDN's own stale window is bounded (60 s past the 5 minutes), so with the
+// keep gone the oldest status a browser can be handed is about 6 minutes.
 //
 // The frontend uses hyphen slugs ("nba-top-shot", "ufc"); the DB view uses
 // underscore slugs ("nba_top_shot", "ufc_strike"). This helper accepts either
 // and normalises internally via `SLUG_TO_DB_SLUG`.
 
-import { unstable_cache } from "next/cache"
 import { supabaseAdmin } from "@/lib/supabase"
 import { SLUG_TO_DB_SLUG } from "@/lib/collections"
 import { ownLookup } from "@/lib/safe-lookup"
@@ -75,12 +89,11 @@ async function readMarketplaceStatus(dbSlug: string): Promise<MarketplaceStatus>
     .eq("slug", dbSlug)
     .maybeSingle()
 
-  // ⛔ A failed read THROWS so `unstable_cache` does not store it (it caches a
-  // resolved value, never a rejection). Until 2026-10-09 an error returned the
-  // unknown fallback, which was cached for 5 min (then 5 more at the CDN, then
-  // for the session in the client Map) as "Marketplace status uncertain — buy
-  // flows disabled" on healthy collections. A genuinely missing row (`!data`
-  // with no error) is a real answer and stays cached.
+  // ⛔ A failed read THROWS, so the caller can tell it from an answer. Until
+  // 2026-10-09 an error returned the unknown fallback, which was kept for 5 min
+  // (then 5 more at the CDN, then for the session in the client Map) as
+  // "Marketplace status uncertain — buy flows disabled" on healthy collections.
+  // A genuinely missing row (`!data` with no error) is a real answer.
   if (error) throw new Error(`marketplace status read failed: ${error.message ?? "unknown"}`)
   if (!data) {
     return { ...UNKNOWN_FALLBACK, slug: dbSlug }
@@ -101,14 +114,6 @@ async function readMarketplaceStatus(dbSlug: string): Promise<MarketplaceStatus>
   }
 }
 
-// Cached per-slug. 5 minute revalidate window. Tagged so we can bust manually
-// if we ever want to ship a `/api/admin/refresh-marketplace-status` endpoint.
-const cachedReadMarketplaceStatus = unstable_cache(
-  async (dbSlug: string) => readMarketplaceStatus(dbSlug),
-  ["marketplace-status-v1"],
-  { revalidate: 300, tags: ["marketplace-status"] }
-)
-
 /**
  * Read marketplace status for one collection.
  *
@@ -123,9 +128,9 @@ export async function getMarketplaceStatus(
   const dbSlug = normaliseSlug(collectionSlug)
   if (!dbSlug) return { ...UNKNOWN_FALLBACK }
   try {
-    return await cachedReadMarketplaceStatus(dbSlug)
+    return await readMarketplaceStatus(dbSlug)
   } catch {
-    // Not cached anywhere: the caller sees readFailed and must not render a verdict.
+    // The caller sees readFailed and must not render a verdict.
     return { ...UNKNOWN_FALLBACK, slug: dbSlug, readFailed: true }
   }
 }
