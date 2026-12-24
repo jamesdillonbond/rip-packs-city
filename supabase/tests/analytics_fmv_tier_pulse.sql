@@ -1,18 +1,21 @@
 -- DB invariant: public.analytics_fmv_tier_pulse — the FMV Health card and the
 -- site-wide FMV dashboard. Added 2026-09-28 with its Pinnacle arm: Pinnacle's
--- FMV lives on pinnacle_catalog and never reaches fmv_snapshots_2026, so the
+-- FMV lives on pinnacle_catalog and never reaches fmv_snapshots, so the
 -- card read "No FMV coverage yet." for 1,580 priced pins.
 --
 -- Claims:
 --   1. Pinnacle rows come from pinnacle_catalog, grouped by variant, counting
 --      only pins priced in the last 24 h and not ASK_ONLY.
---   2. A Pinnacle row in fmv_snapshots_2026 is not counted a second time.
+--   2. A Pinnacle row in fmv_snapshots is not counted a second time.
 --   3. The p_collections filter selects 'pinnacle'; other arms are unchanged.
 --   4. (2026-10-20, #64) An active Panini's snapshots never reach the board —
 --      it has no /analytics/fmv key, and its slug would fall through as its own.
+--   5. (2026-12-23) The snapshot arm reads the partitioned parent fmv_snapshots, not one
+--      year's partition by name: a snapshot inside the 24 hours that sits in the EARLIER
+--      partition counts, one older than 24 hours does not, and the code names no year.
 --
 -- The function DDL below is VERBATIM from the committed migration
--- (supabase/migrations/20261020150000_audit_20261020_snapshot_panini_spliced_platform_stats_and_fmv_tier_pulse.sql).
+-- (supabase/migrations/20261224043143_audit_20261223_seven_more_functions_read_the_parent_table_not_the_2026_partition.sql).
 -- __tests__/db-invariants-drift-guard.test.ts fails CI on drift.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
@@ -21,7 +24,17 @@ BEGIN;
 
 CREATE TABLE public.collections (id uuid PRIMARY KEY, slug text, is_active boolean);
 CREATE TABLE public.editions (id uuid PRIMARY KEY, tier text);
-CREATE TABLE public.fmv_snapshots_2026 (edition_id uuid, collection_id uuid, fmv_usd numeric, confidence text, computed_at timestamptz);
+-- 2026-12-23: a PARTITIONED fmv_snapshots split 12 hours before now, so the 24-hour window
+-- straddles a partition boundary on every run whatever the date.
+CREATE TABLE public.fmv_snapshots (edition_id uuid, collection_id uuid, fmv_usd numeric, confidence text, computed_at timestamptz NOT NULL)
+  PARTITION BY RANGE (computed_at);
+DO $fixture$
+DECLARE v_split timestamptz := now() - interval '12 hours';
+BEGIN
+  EXECUTE format('CREATE TABLE public.fmv_snapshots_older PARTITION OF public.fmv_snapshots FOR VALUES FROM (MINVALUE) TO (%L)', v_split);
+  EXECUTE format('CREATE TABLE public.fmv_snapshots_newer PARTITION OF public.fmv_snapshots FOR VALUES FROM (%L) TO (MAXVALUE)', v_split);
+END
+$fixture$;
 CREATE TABLE public.pinnacle_catalog (render_id text PRIMARY KEY, variant text, fmv_usd numeric, fmv_confidence text, fmv_computed_at timestamptz);
 
 CREATE OR REPLACE FUNCTION public.analytics_fmv_tier_pulse(p_collections text[] DEFAULT NULL::text[])
@@ -44,7 +57,9 @@ BEGIN
         WHEN 'ufc_strike'      THEN 'ufc'
         ELSE c.slug::text
       END)::text AS coll
-    FROM fmv_snapshots_2026 s
+    -- 2026-12-23: the parent table, not one year's partition by name. The time bound below
+    -- removes every partition outside it when the query starts, so the cost is the same.
+    FROM fmv_snapshots s
     JOIN collections c ON c.id = s.collection_id
     WHERE s.computed_at >= now() - interval '24 hours'
       AND s.confidence != 'ASK_ONLY'
@@ -54,7 +69,7 @@ BEGIN
     ORDER BY s.edition_id, s.computed_at DESC
   ),
   -- 2026-09-28: Pinnacle's FMV lives on pinnacle_catalog (one row per pin) and
-  -- is never written to fmv_snapshots_2026 (measured: 0 rows), so the FMV Health
+  -- is never written to fmv_snapshots (measured: 0 rows), so the FMV Health
   -- card read "No FMV coverage yet." for a collection with 1,580 priced pins.
   -- Same filters as the arm above: computed in the last 24 h, not ASK_ONLY, has
   -- a price. Pinnacle has no rarity tier; the pin's variant stands in for it.
@@ -97,7 +112,7 @@ INSERT INTO public.collections VALUES
   ('00000000-0000-0000-0000-00000000000a', 'nba_top_shot', true),
   ('7dd9dd11-e8b6-45c4-ac99-71331f959714', 'disney_pinnacle', true);
 INSERT INTO public.editions VALUES ('00000000-0000-0000-0000-0000000000e1', 'RARE'), ('00000000-0000-0000-0000-0000000000e2', 'RARE');
-INSERT INTO public.fmv_snapshots_2026 VALUES
+INSERT INTO public.fmv_snapshots VALUES
   ('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-00000000000a', 10, 'HIGH', now()),
   -- a stray Pinnacle snapshot must not double-count
   ('00000000-0000-0000-0000-0000000000e2', '7dd9dd11-e8b6-45c4-ac99-71331f959714', 99, 'HIGH', now());
@@ -121,10 +136,23 @@ SELECT _assert_eq((SELECT string_agg(collection || ':' || edition_count, ',' ORD
 -- snapshot itself was eligible (recent, priced, not ASK_ONLY).
 INSERT INTO public.collections VALUES ('c0ffee00-0000-0000-0000-000000000064', 'panini_blockchain', true);
 INSERT INTO public.editions VALUES ('00000000-0000-0000-0000-0000000000e3', 'RARE');
-INSERT INTO public.fmv_snapshots_2026 VALUES
+INSERT INTO public.fmv_snapshots VALUES
   ('00000000-0000-0000-0000-0000000000e3', 'c0ffee00-0000-0000-0000-000000000064', 25, 'HIGH', now());
 SELECT _assert_eq((SELECT count(*)::text FROM public.analytics_fmv_tier_pulse(NULL) WHERE collection = 'panini_blockchain'), '0', 'an active Panini has no board row');
 SELECT _assert_eq((SELECT sum(edition_count)::text FROM public.analytics_fmv_tier_pulse(NULL)), '4', 'board total unchanged: 1 Top Shot + 3 Pinnacle');
+
+-- 5. The partition boundary (2026-12-23). e4's only snapshot is 18 hours old, which is
+-- inside the window and in the EARLIER partition: it counts. e5's is 30 hours old: it
+-- does not.
+INSERT INTO public.editions VALUES ('00000000-0000-0000-0000-0000000000e4', 'RARE'), ('00000000-0000-0000-0000-0000000000e5', 'RARE');
+INSERT INTO public.fmv_snapshots VALUES
+  ('00000000-0000-0000-0000-0000000000e4', '00000000-0000-0000-0000-00000000000a', 5, 'MEDIUM', now() - interval '18 hours'),
+  ('00000000-0000-0000-0000-0000000000e5', '00000000-0000-0000-0000-00000000000a', 400, 'HIGH', now() - interval '30 hours');
+SELECT _assert_eq((SELECT count(*)::text FROM public.fmv_snapshots_older), '2', 'fixture: both new snapshots sit in the earlier partition');
+SELECT _assert_eq((SELECT edition_count::text || '/' || total_fmv_usd::text FROM public.analytics_fmv_tier_pulse(ARRAY['topshot'])), '2/15',
+  'a snapshot inside 24 hours in the earlier partition counts (10 + 5); the 30-hour one does not');
+SELECT _assert((SELECT regexp_replace(prosrc, '--[^\n]*', '', 'g') !~ '_20[0-9][0-9]' FROM pg_proc WHERE oid = 'public.analytics_fmv_tier_pulse(text[])'::regprocedure),
+  'the code names no year''s partition');
 
 SELECT '✓ analytics_fmv_tier_pulse: all assertions passed' AS result;
 

@@ -9,7 +9,11 @@
 --   * wallet is lowercased/trimmed; username resolves from seeded_wallets or
 --     wallet_usernames;
 --   * FMV per moment: disney_pinnacle -> wmc.fmv_usd; every other collection ->
---     the LATEST non-null fmv_snapshots_2026 for the held edition;
+--     the LATEST non-null snapshot for the held edition, read through the partitioned
+--     parent fmv_snapshots (2026-12-23: it named one year's partition, so from the first
+--     day of the next year every wallet would have been priced from that year's last
+--     snapshot for good). An edition whose only snapshot sits in the EARLIER partition
+--     is still priced, and the code names no year's partition (section 7);
 --   * total_moments / total_fmv_usd / collections_held aggregate across held
 --     collections; per-collection sum_fmv rounded;
 --   * top_collection + top_collection_pct + concentration_label thresholds
@@ -18,7 +22,7 @@
 --   * an empty wallet -> zeros / '[]' (never an error).
 --
 -- The function DDL below is a VERBATIM copy of the committed migration
--- (supabase/migrations/20260729000200_audit_20260729_snapshot_holdings_summary_ddl.sql);
+-- (supabase/migrations/20261224043143_audit_20261223_seven_more_functions_read_the_parent_table_not_the_2026_partition.sql);
 -- __tests__/db-invariants-drift-guard.test.ts fails CI if this copy drifts from it.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
@@ -33,7 +37,17 @@ CREATE TABLE public.wallet_moments_cache (
   wallet_address text, collection_id uuid, edition_key text, tier text, fmv_usd numeric);
 CREATE TABLE public.editions (
   id uuid PRIMARY KEY, external_id text, collection_id uuid, tier text);
-CREATE TABLE public.fmv_snapshots_2026 (edition_id uuid, fmv_usd numeric, computed_at timestamptz);
+-- 2026-12-23: a PARTITIONED fmv_snapshots, split one day before now, so "latest snapshot"
+-- is exercised on both sides of a partition boundary whatever the date.
+CREATE TABLE public.fmv_snapshots (edition_id uuid, fmv_usd numeric, computed_at timestamptz NOT NULL)
+  PARTITION BY RANGE (computed_at);
+DO $fixture$
+DECLARE v_split timestamptz := now() - interval '1 day';
+BEGIN
+  EXECUTE format('CREATE TABLE public.fmv_snapshots_older PARTITION OF public.fmv_snapshots FOR VALUES FROM (MINVALUE) TO (%L)', v_split);
+  EXECUTE format('CREATE TABLE public.fmv_snapshots_newer PARTITION OF public.fmv_snapshots FOR VALUES FROM (%L) TO (MAXVALUE)', v_split);
+END
+$fixture$;
 
 -- >>> BEGIN verbatim holdings_summary (keep byte-identical to the migration) >>>
 CREATE OR REPLACE FUNCTION public.holdings_summary(p_wallet text)
@@ -81,13 +95,22 @@ BEGIN
       AND e.collection_id = wmc.collection_id
       AND c.slug != 'disney_pinnacle'
     -- Correlated latest-non-null FMV for ONLY the editions this wallet holds.
-    -- Replaces a DISTINCT ON over all 914,600 fmv_snapshots_2026 rows.
+    -- Replaces a DISTINCT ON over all 914,600 snapshot rows.
     -- No computed_at age filter, deliberately (May 7 fix).
+    -- 2026-12-23: reads the parent table, not one year's partition by name. Named by
+    -- year, every wallet would have been priced from that year's last snapshot for good
+    -- once the next year's partition took the new rows.
+    -- The two computed_at bounds are NOT an age filter and change no row: no snapshot
+    -- is older than the floor (the partition before it holds 0 rows) and none is dated
+    -- in the future. They let the planner skip the partitions that cannot hold a row,
+    -- which otherwise cost 2 buffers per held edition each.
     LEFT JOIN LATERAL (
       SELECT fs.fmv_usd
-      FROM fmv_snapshots_2026 fs
+      FROM fmv_snapshots fs
       WHERE fs.edition_id = e.id
         AND fs.fmv_usd IS NOT NULL
+        AND fs.computed_at >= '2026-01-01 00:00:00+00'::timestamptz
+        AND fs.computed_at <= now()
       ORDER BY fs.computed_at DESC
       LIMIT 1
     ) uf ON true
@@ -210,7 +233,7 @@ INSERT INTO public.editions (id, external_id, collection_id, tier) VALUES
   ('e3333333-3333-3333-3333-333333333333'::uuid, 'k3', :TS::uuid, 'COMMON');
 
 -- k1 latest snapshot 100 must win over the older 999.
-INSERT INTO public.fmv_snapshots_2026 (edition_id, fmv_usd, computed_at) VALUES
+INSERT INTO public.fmv_snapshots (edition_id, fmv_usd, computed_at) VALUES
   ('e1111111-1111-1111-1111-111111111111'::uuid, 999, now() - interval '2 days'),
   ('e1111111-1111-1111-1111-111111111111'::uuid, 100, now()),
   ('e2222222-2222-2222-2222-222222222222'::uuid, 50, now());
@@ -255,6 +278,27 @@ SELECT _assert_eq(
   (SELECT c ->> 'sum_fmv_usd' FROM jsonb_array_elements(public.holdings_summary('0xWALLET') -> 'collections') c WHERE c ->> 'slug' = 'disney_pinnacle'),
   '30.00', 'closed Pinnacle per-collection sum_fmv retained (30.00)');
 SELECT _assert((SELECT (c ->> 'market_closed_at') IS NOT NULL FROM jsonb_array_elements(public.holdings_summary('0xWALLET') -> 'collections') c WHERE c ->> 'slug' = 'disney_pinnacle'), 'closed Pinnacle collection entry carries market_closed_at');
+
+-- ── 7. the partition boundary (2026-12-23) ───────────────────────────────────
+-- A second wallet, so the totals above stay as they were. k4's ONLY snapshot is two days
+-- old (the earlier partition): it must still be priced. k5 has an older 3 and a newer 9:
+-- the newer one wins across the boundary.
+INSERT INTO public.editions (id, external_id, collection_id, tier) VALUES
+  ('e4444444-4444-4444-4444-444444444444'::uuid, 'k4', :TS::uuid, 'COMMON'),
+  ('e5555555-5555-5555-5555-555555555555'::uuid, 'k5', :TS::uuid, 'COMMON');
+INSERT INTO public.wallet_moments_cache (wallet_address, collection_id, edition_key, tier, fmv_usd) VALUES
+  ('0xrollover', :TS::uuid, 'k4', NULL, NULL),
+  ('0xrollover', :TS::uuid, 'k5', NULL, NULL);
+INSERT INTO public.fmv_snapshots (edition_id, fmv_usd, computed_at) VALUES
+  ('e4444444-4444-4444-4444-444444444444'::uuid, 7, now() - interval '2 days'),
+  ('e5555555-5555-5555-5555-555555555555'::uuid, 3, now() - interval '3 days'),
+  ('e5555555-5555-5555-5555-555555555555'::uuid, 9, now() - interval '1 hour');
+SELECT _assert_eq((SELECT count(*)::text FROM public.fmv_snapshots_older), '3', 'fixture: three snapshots sit in the earlier partition (999, 7, 3)');
+SELECT _assert_eq((SELECT count(*)::text FROM public.fmv_snapshots_newer), '3', 'fixture: three snapshots sit in the later partition (100, 50, 9)');
+SELECT _assert_eq((public.holdings_summary('0xrollover') ->> 'total_fmv_usd'), '16.00',
+  'an edition whose only snapshot is in the earlier partition is priced (7), and the later partition wins where both hold one (9)');
+SELECT _assert((SELECT regexp_replace(prosrc, '--[^\n]*', '', 'g') !~ '_20[0-9][0-9]' FROM pg_proc WHERE oid = 'public.holdings_summary(text)'::regprocedure),
+  'the code names no year''s partition');
 
 SELECT '✓ holdings_summary: all assertions passed' AS result;
 

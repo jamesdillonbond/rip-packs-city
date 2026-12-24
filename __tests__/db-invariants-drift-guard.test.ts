@@ -1015,8 +1015,10 @@ const PINS = [
     // Re-pointed 2026-10-20: 20261019181549 spliced Panini out in place; this snapshot carries the body.
     test: "supabase/tests/analytics_fmv_tier_pulse.sql",
     // 2026-09-28: Pinnacle FMV Health reads pinnacle_catalog (never snapshots).
+    // Re-pinned 2026-12-23: reads the parent fmv_snapshots, not the 2026 partition by name
+    // (the card would have gone empty a day into 2027).
     migration:
-      "supabase/migrations/20261020150000_audit_20261020_snapshot_panini_spliced_platform_stats_and_fmv_tier_pulse.sql",
+      "supabase/migrations/20261224043143_audit_20261223_seven_more_functions_read_the_parent_table_not_the_2026_partition.sql",
   },
   {
     fn: "analytics_listings_summary",
@@ -2059,7 +2061,10 @@ const PINS = [
   {
     fn: "holdings_summary",
     test: "supabase/tests/holdings_summary.sql",
-    migration: "supabase/migrations/20260806000200_audit_20260806_snapshot_holdings_summary_market_closed.sql",
+    // Re-pinned 2026-12-23: the per-edition price lookup reads the parent fmv_snapshots, not
+    // the 2026 partition by name (every wallet would have kept its last 2026 price for good).
+    migration:
+      "supabase/migrations/20261224043143_audit_20261223_seven_more_functions_read_the_parent_table_not_the_2026_partition.sql",
   },
   {
     fn: "resolve_canonical_owner",
