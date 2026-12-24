@@ -31,15 +31,23 @@ export type WithLastSale<T> = T & { last_sale_usd: number | null; last_sale_at: 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any
 
-async function readSales(db: Db, ids: string[]): Promise<Map<string, { usd: number; at: string }> | null> {
-  const chunks: string[][] = []
-  for (let i = 0; i < ids.length; i += CHUNK) chunks.push(ids.slice(i, i + CHUNK))
+/**
+ * ⚠ `collection` + `serial_number = 1` are what make this read cheap, not a narrowing: a 1-of-1's only copy is #1 (257 of
+ * 257 sales on file, 2026-12-24), and together they match the small partial index idx_sales_<year>_serial1. By edition
+ * alone the same read took ~7 s and missed its budget on every filtered view the first hour it was live; with them, 50 ms.
+ */
+async function readSales(db: Db, idsByCollection: Map<string, string[]>): Promise<Map<string, { usd: number; at: string }> | null> {
+  const chunks: Array<{ collection: string; ids: string[] }> = []
+  for (const [collection, ids] of idsByCollection)
+    for (let i = 0; i < ids.length; i += CHUNK) chunks.push({ collection, ids: ids.slice(i, i + CHUNK) })
   const answers = await Promise.all(
     chunks.map((c) =>
       db
         .from("sales_market")
         .select("edition_id, price_usd, sold_at")
-        .in("edition_id", c)
+        .eq("collection", c.collection)
+        .eq("serial_number", 1)
+        .in("edition_id", c.ids)
         .gte("sold_at", SINCE)
         .gt("price_usd", 0)
         .order("sold_at", { ascending: false })
@@ -68,15 +76,16 @@ export async function withLastSales<T extends BoardRow>(
   db: Db = supabaseAdmin,
   budgetMs: number = LAST_SALES_BUDGET_MS,
 ): Promise<{ rows: WithLastSale<T>[]; ok: boolean }> {
-  const ids = [
-    ...new Set(
-      rows
-        .filter((r) => r.is_one_of_one === true && SALE_COLLECTIONS.has(String(r.collection)) && typeof r.edition_id === "string")
-        .map((r) => r.edition_id as string),
-    ),
-  ]
+  const ids = new Map<string, string[]>()
+  for (const r of rows) {
+    const c = String(r.collection)
+    if (r.is_one_of_one !== true || !SALE_COLLECTIONS.has(c) || typeof r.edition_id !== "string") continue
+    const list = ids.get(c)
+    if (list) list.push(r.edition_id)
+    else ids.set(c, [r.edition_id])
+  }
   const blank = () => rows.map((r) => ({ ...r, last_sale_usd: null, last_sale_at: null }))
-  if (ids.length === 0) return { rows: blank(), ok: true }
+  if (ids.size === 0) return { rows: blank(), ok: true }
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
     const last = await Promise.race([

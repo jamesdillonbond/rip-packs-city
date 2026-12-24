@@ -6,18 +6,20 @@ type Answer = { data: unknown; error: { message: string } | null }
 function fakeDb(answer: (ids: string[]) => Answer | Promise<Answer>) {
   const asked: string[][] = []
   const tables: string[] = []
+  const eqs: unknown[][] = []
   const db = {
     from(t: string) {
       tables.push(t)
       let ids: string[] = []
       const q: Record<string, unknown> = {}
       for (const fn of ["select", "gte", "gt", "order"]) q[fn] = () => q
+      q.eq = (...a: unknown[]) => { eqs.push(a); return q }
       q.in = (_c: string, v: string[]) => { ids = v; asked.push(v); return q }
       q.limit = () => Promise.resolve(answer(ids))
       return q
     },
   }
-  return { db, asked, tables }
+  return { db, asked, tables, eqs }
 }
 const row = (id: string, over: Record<string, unknown> = {}) => ({ edition_id: id, collection: "nba_top_shot", is_one_of_one: true, fmv_usd: 9000, ...over })
 const none = () => ({ data: [], error: null })
@@ -40,13 +42,15 @@ describe("withLastSales", () => {
   })
 
   it("asks only about 1-of-1s in collections whose sales are in sales_market", async () => {
-    const { db, asked, tables } = fakeDb(none)
+    const { db, asked, tables, eqs } = fakeDb(none)
     await withLastSales(
       [row("a"), row("ten", { is_one_of_one: false }), row("pan", { collection: "panini_blockchain" }), row("pin", { collection: "disney_pinnacle" }), row("ad", { collection: "nfl_all_day" })],
       db,
     )
-    expect(asked).toEqual([["a", "ad"]])
-    expect(tables).toEqual(["sales_market"])
+    expect(asked).toEqual([["a"], ["ad"]])
+    expect(tables).toEqual(["sales_market", "sales_market"])
+    // the two filters that let the read use the serial-1 index; by edition alone it took ~7 s and missed its budget
+    expect(eqs).toEqual([["collection", "nba_top_shot"], ["serial_number", 1], ["collection", "nfl_all_day"], ["serial_number", 1]])
   })
 
   it("reads nothing when no row qualifies", async () => {
