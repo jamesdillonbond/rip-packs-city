@@ -222,3 +222,30 @@ The thread "Autonomous roadmap and issue sweep" is being archived. Nothing waits
 - **`apply-fmv-haircut` cron-job.org slot move:** a Cowork/Chrome steer in `docs/overnight/focus.md`, unchanged.
 - **Trevor only:** link Supabase ticket SU-604983 from the dashboard link in Support's auto-reply (storage fsync stalls).
 - **Lesson promoted:** the sealed-board generic-plan case and the rejected variant are now in `docs/reference/database.md` (generic-plan section).
+
+## ~6:30 PM PT 12-23 — scheduled verification (cloud, read-only; nothing changed in the database)
+
+**Check 1 — Pinnacle drift arm. The job is healthy. The drifted count is 2,346, not ~0, and the cause is new: live minting, not the read.**
+
+- **Runs, last 24 h: 24 of 24 ok**, one per hour at :55 from 6:55 PM PT 12-22 to 5:55 PM PT 12-23. Every row has `left` 0 and `rows_written = rows_found`; 874 rows healed in total. 23 runs took 3.4–8.9 s, one took 22.1 s (11:55 AM PT). The read fix holds.
+- **Drifted rows at ~6:24 PM PT (per-render read, all 24 slots): 2,346, against 484 before the fix.** Per slot: 0:125 1:0 2:64 3:48 4:77 5:27 6:39 7:54 8:222 9:280 10:168 11:179 12:123 13:132 14:104 15:215 16:63 17:36 18:75 19:36 20:0 21:83 22:69 23:127.
+- **By arm: 2,314 are `mint_count` only, 32 are `character_name`, 0 are set, image or player.** They sit on 95 renders in 54 wallets.
+- **The 2,314 are a lag behind a moving catalogue, not unhealed rows.** The Gingerbread Vol.1 pins are still minting (Limited Release catalogue rows created 12-22 1:38 PM PT, plus the Open Editions). Each run of `app/api/admin/backfill-pinnacle-catalog/route.ts` raises `total_minted` to the chain's count: `minted_raised` was 63, 40, 46, 31, 21, 43, 85 over the last 30 h and **94 at 5:45 PM PT 12-23**. Every wallet row of a raised render is then behind until its slot's hour, up to 24 h later.
+  - All 2,314 rows have the wallet value BELOW the catalogue, none above, which is what a raise-only writer leaves.
+  - Slot 1 is the only slot that has run since the 5:45 PM PT raise, and it reads 0. Slots 21, 22, 23 and 0 healed 80, 89, 118 and 79 rows between 1:55 and 4:55 PM PT and were behind again after 5:45 PM PT.
+  - Example: `LRV1-DIGB-CIND-S2` reads 307 in the catalogue and 276 on all 116 of its wallet rows (4 wallets). A few wallets hold many copies, which is why 95 renders make 2,314 rows.
+  - The raise is a bare `.update({ total_minted })`, so `pinnacle_catalog.updated_at` does not move (newest is 1:38 PM PT). Do not date a mint-count change from that column.
+- **The 32 are two writers disagreeing about whitespace, and they will never reach 0.** Two catalogue names carry a stray space: `LEEV1-YOTH-ANGU-E6` "Angus␠" (23 rows, 10 wallets) and `LEV2-SWDR-PIT-S6` "␠DUM-Series Pit Droid" (9 rows, 6 wallets). The drift arm writes `c.character_name` as it is; `backfill_pinnacle_wmc_metadata_from_editions` (the wallet-walk post-pass) writes `btrim` of it. Each undoes the other, so the same 32 rows are rewritten every day. This is read from the two function bodies and the current rows, not from a watched rewrite.
+- **For the night pass:** "expect ~0 drifted" is the wrong test while a release is minting. Read `left` = 0 with `rows_written = rows_found`, and count the non-mint arms.
+
+**Smallest fixes (not shipped: this run was read-only).**
+1. Whitespace: in `derive_pinnacle_wmc_drift_slot`, compare and write `NULLIF(btrim(c.character_name), '')`, the post-pass's expression. Check `derive_pinnacle_wmc_from_catalog` for the same verbatim write. One migration plus the verbatim test copy.
+2. Mint lag: either accept it (bounded at 24 h, self-healing, a held pin shows e.g. 276 where the edition is at 307), or heal at the source: after the raise step in the catalogue route, set `mint_count` on the wallet rows of the raised renders only (at most 94 a run so far, one `idx_wmc_render_id` probe each). That is route code plus a migration, so a Claude Code task. Trevor's call.
+
+**Check 2 — `sealed_price_snapshots` autovacuum. Not yet run, and not yet due. Not a failure.**
+
+- `reloptions` still holds `autovacuum_vacuum_insert_scale_factor=0.02`.
+- `last_vacuum` is 9:21 PM PT 12-22 (the manual one). `last_autovacuum` is still 5:14 PM PT 12-13 (`autovacuum_count` 15).
+- `n_ins_since_vacuum` is 6,493. The trigger is about 17,082 (1,000 + 0.02 × 804,112 `reltuples`), so it is 38 % of the way there, or 0.8 % of the table. At ~6.5k inserts a day the third daily ingest after the vacuum crosses it, around 12-25. `n_dead_tup` is 6,662, far below the ordinary trigger (~160.9k).
+- `relpages` 11,594 and `relallvisible` 11,502 (99.2 %) are the figures the 9:21 PM PT VACUUM stamped, not a live reading of the visibility map.
+- **Next read:** `last_autovacuum` should move by ~12-25. If `n_ins_since_vacuum` passes ~17.1k and it has not, that is the failure.
