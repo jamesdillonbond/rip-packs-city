@@ -255,7 +255,7 @@ Trevor, 7:47 AM PT: "continuing to build out features, roadmaps, research, and f
 | Portfolio value by day | ✓ | "Squad value by day" in the Binder, from 12-24 |
 | Trophy cases | ✗ | |
 | Trade room | ✗ | |
-| Insights board | ✗ | nearest: rating risers, pack returns, transfer-window volume, all already computed for the overview |
+| Insights board | ✓ | MFL Player Prices, 12-24 |
 
 **Best next parity steps:** see Next below.
 
@@ -275,7 +275,12 @@ Trevor, 7:47 AM PT: "continuing to build out features, roadmaps, research, and f
 - **Promoted and relegated:** a panel in the Clubs section and a line on each Club's page, from `mfl_club_division_changes` (`get_mfl_division_moves`, 45-day window). Today it holds 6 up and 13 down. ⚠ That is only the Clubs RPC happened to have read before the Season 19 turn and not since, not the whole turn. January 19 is the first turn it will see in full.
 - **Squad value by day** (`mfl_squad_value_daily`): the Binder's squad estimate for every squad RPC has found, once each morning, inside the `mfl-club-catalog` run (after the census and the Player catalog). The price list comes from the Binder's own pricing function (`lib/flow-items/mfl-squad-value.ts`), and SQL only adds up, so the two share one price model. ⚠ They can still differ a little: the Binder reads each Player's rating live, the daily row uses the weekly catalog read (up to 7 days old, 14 if a day is missed; about 4 % of Players change rating in a week). First run 12-24: $334.26 on both sides for one squad, $127.25 against $127.71 for another (one Player, 56 stored, 57 live). No day is written from an incomplete price list. Forward only from 12-24: past holdings are not known.
 
-**Next, in order:** check the first unattended run (December 25, 5:47 AM PT: Clubs, Pack types and squad values) · make the daily Player read take the slice read longest ago instead of the calendar day's, so a missed day is caught up the next morning (12-19 was missed: 60,266 Players hold 12-12 ratings until 12-26, 5:23 AM PT) · say under "Squad value by day" that a new rating can take up to a week to count · one MFL Insights board from the overview's data · refresh the season calendar for Season 20 and read the January 19 turn in the moves panel · squad value on the dashboard tile once there are two weeks of days · trophy cases.
+**Third batch, 12-24 (Trevor 12:15 PM PT: "Yes do it all"), code only:**
+
+- **MFL Player Prices** (`/insights/mfl-player-prices`, JSON `/api/public/insights/mfl-player-prices`; read `lib/insights/mfl-player-prices.ts`). First numbers, 30 days to 12-24: just-pulled Players sold for 1.8× everyone else at ratings 45–54, 3.5× at 55–64, 3.8× at 65–74, 3.9× at 75+, at the same mix of ratings and positions. ⚠ Not all freshness: pulled Players are younger, and the page says so. By age when sold, against the same rating and position: 3.3× at 22 or under, 2.0× at 23–25, 1.25× at 26–28, 0.91× at 29–31, 0.5× at 32 or over.
+- **The daily Player read takes the seventh read longest ago**, so a missed day (12-19) is caught up the next morning. Every seventh then runs one day later than before; the weekly cycle is unchanged.
+
+**Next, in order:** check the first unattended run (December 25, 5:47 AM PT: Clubs, Pack types and squad values) · refresh the season calendar for Season 20 and read the January 19 turn in the moves panel · squad value on the dashboard tile once there are two weeks of days · trophy cases.
 
 ## UI flow
 
