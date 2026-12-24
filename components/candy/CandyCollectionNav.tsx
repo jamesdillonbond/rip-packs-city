@@ -57,18 +57,15 @@ export function CandyCollectionNavView({ collection, n, setName = null }: { coll
           )}
         </div>
       ) : null}
-      <div className="rpc-mono rpc-cb-count">
-        {n.total > 1 ? `${fmtCount(n.position)} of ${fmtCount(n.total)} in ${n.within} · ` : ""}
+      <div className="rpc-mono rpc-cb-count rpc-cb-nav-meta">
+        {n.total > 1 ? <span>{`${fmtCount(n.position)} of ${fmtCount(n.total)} in ${n.within}`}</span> : null}
         <Link prefetch={false} href={candyBrowseHref(collection, { brand: n.item.brand ?? "", line: n.item.line ?? "" })} data-testid="candy-nav-browse">
           Browse {n.item.line ? `all ${n.item.line}` : "all collections"}
         </Link>
         {n.item.listed > 0 && setName ? (
-          <>
-            {" · "}
-            <Link prefetch={false} href={`/${collection}/market?set=${encodeURIComponent(setName)}`} data-testid="candy-nav-asks">
-              {fmtCount(n.item.listed)} {n.item.listed === 1 ? "card" : "different cards"} for sale
-            </Link>
-          </>
+          <Link prefetch={false} href={`/${collection}/market?set=${encodeURIComponent(setName)}`} data-testid="candy-nav-asks">
+            {fmtCount(n.item.listed)} {n.item.listed === 1 ? "card" : "different cards"} for sale
+          </Link>
         ) : null}
       </div>
     </nav>

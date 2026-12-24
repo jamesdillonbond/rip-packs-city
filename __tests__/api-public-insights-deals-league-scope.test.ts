@@ -44,7 +44,7 @@ describe("deals board — league / brand scope", () => {
     expect(body.meta.filters.property).toBe("fifa-world-cup")
   })
   it("Candy: keeps only the brand's collections, in the board's order, up to the limit", async () => {
-    h.tables.candy_collections = { data: [{ name: "Batman (1940-2011) #1" }, { name: "Superman (1939-2011) #1" }], error: null }
+    h.tables.candy_collections = { data: [{ name: "Batman (1940-2011) #1" }, { name: "Superman #1 (chain name)", display_name: "Superman (1939-2011) #1" }], error: null }
     h.tables.cross_collection_deals_board = { data: [deal("aaron-judge", "2026 MLB Base Series ICONs"), deal("batman-1", "Batman (1940-2011) #1"), deal("superman-1", "Superman (1939-2011) #1")], error: null }
     const res = await GET(req("collection=candy_mlb&property=dc&limit=1"))
     expect(res.status).toBe(200)

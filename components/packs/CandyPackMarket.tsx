@@ -17,6 +17,9 @@ import Link from "next/link"
 import { getOwnerKeyForChain, ownerKeyMatchesChain } from "@/lib/owner-key"
 import MomentMedia from "@/components/MomentMedia"
 import CandyPackSniper from "@/components/packs/CandyPackSniper"
+import CandyPackPull from "@/components/candy/CandyPackPull"
+import type { CandyPackPullView } from "@/lib/candy/pack-pull-model"
+import { GOLD_AUCTIONS_READ_ON, GOLD_AUCTIONS_SOURCE, GOLD_LAUNCH_FINAL, GOLD_PACK_AUCTIONS } from "@/lib/candy/gold-pack-auctions"
 
 interface PackMarketResponse {
   product: { name: string; imageUrl: string | null; retailUsd: number | null; declaredSupply: number | null }
@@ -64,6 +67,8 @@ interface PackMarketResponse {
   other_products_asks_error?: boolean
   /** Recorded pack sales not matched to a product yet; null = that count could not be read. */
   other_products_pending?: number | null
+  /** Packs of other sets whose contents Candy published (2026-12-24); null = the read failed. */
+  pack_pulls?: CandyPackPullView[] | null
   sales_error: boolean
   owned: { wallet: string; count: number; listed?: number; serials: number[] } | null
   owned_error: string | null
@@ -211,7 +216,7 @@ export default function CandyPackMarket() {
               NASCAR collector does not read a missing filter as missing data. */}
           <div data-testid="candy-pack-brand">
             <Note>
-              League: <Link prefetch={false} href="/candy-mlb/property/mlb" style={{ color: "var(--rpc-text-primary)" }}>MLB</Link>. This page models the 2026 Base Series pack: its pull value, supply and asks. Recorded sales of Candy&apos;s other sealed packs are listed under &ldquo;Other sealed Candy packs&rdquo; below.
+              League: <Link prefetch={false} href="/candy-mlb/property/mlb" style={{ color: "var(--rpc-text-primary)" }}>MLB</Link>. The figures up here are the 2026 Base Series pack&apos;s. Pull values for the All-Star Game and Postseason packs, and recorded sales of Candy&apos;s other sealed packs, are further down.
             </Note>
           </div>
         </div>
@@ -374,6 +379,28 @@ export default function CandyPackMarket() {
         )}
       </Section>
 
+      {/* 2026-12-24: packs whose contents Candy published, so their pull value is a count over the minted cards. */}
+      {data.pack_pulls === undefined ? null : data.pack_pulls === null ? (
+        <Section title="Other packs' pull value">
+          <Note>The pull value of the All-Star Game and Postseason packs couldn&apos;t load right now.</Note>
+        </Section>
+      ) : (
+        data.pack_pulls
+          .filter((p) => p.pull.status !== "mismatch")
+          .map((p) => (
+            <Section key={p.setSlug} title={`${p.name} pack`}>
+              <CandyPackPull pack={p} />
+              <div style={{ marginTop: 8 }}>
+                <Note>
+                  <Link prefetch={false} href={`/candy-mlb/set/${p.setSlug}`} style={{ color: "var(--rpc-text-primary)" }}>
+                    See every card in the set
+                  </Link>
+                </Note>
+              </div>
+            </Section>
+          ))
+      )}
+
       {/* 2026-12-06: Candy sells sealed packs for many products (DC comics, All-Star Game, older MLB sets).
           RPC records their sales and their confirmed Magic Eden asks but models only the Base pack above — no EV. */}
       <Section title="Other sealed Candy packs">
@@ -432,7 +459,7 @@ export default function CandyPackMarket() {
             </div>
             <div style={{ marginTop: 8 }}>
               <Note>
-                Sales RPC has recorded on Magic Eden and OpenSea, newest first. RPC does not model these packs&apos; contents, so there is no pull value for them.
+                Sales RPC has recorded on Magic Eden and OpenSea, newest first. Most have no pull value because Candy has not published what is in them; the ones that do are above.
                 {data.other_products_asks_error
                   ? " Asks couldn't load right now."
                   : " An ask counts only while Magic Eden holds the pack for sale, checked a few times a day; a dash means that pack hasn't been checked yet."}
@@ -441,6 +468,42 @@ export default function CandyPackMarket() {
             </div>
           </>
         )}
+      </Section>
+
+      {/* 2026-12-24: Candy's own closed auctions, the only regular prices a sealed Gold Series pack has. */}
+      <Section title="Gold Series packs at Candy's auctions">
+        <div style={{ overflowX: "auto" }} data-testid="candy-gold-auctions">
+          <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 340 }}>
+            <thead>
+              <tr>
+                <th scope="col" style={th}>Closed</th>
+                <th scope="col" style={th}>Pack</th>
+                <th scope="col" style={th}>Winning bid</th>
+                <th scope="col" style={th}>Bids</th>
+              </tr>
+            </thead>
+            <tbody>
+              {GOLD_PACK_AUCTIONS.map((a) => (
+                <tr key={`${a.theme}-${a.pack}`}>
+                  <td style={td}>{ptDate(`${a.closed}T20:00:00Z`)}</td>
+                  <td style={{ ...td, color: "var(--rpc-text-primary)" }}>{a.theme} {a.pack}</td>
+                  <td style={td}>{usd(a.winningUsd)}</td>
+                  <td style={td}>{count(a.bids)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div style={{ marginTop: 8 }}>
+          <Note>
+            From{" "}
+            <a href={GOLD_AUCTIONS_SOURCE} target="_blank" rel="noopener noreferrer" style={{ color: "var(--rpc-text-primary)" }}>
+              Candy&apos;s drops page
+            </a>
+            , read {ptDate(`${GOLD_AUCTIONS_READ_ON}T20:00:00Z`)}. At launch the last pack of each theme went for{" "}
+            {GOLD_LAUNCH_FINAL.map((l) => `${l.theme} $${count(l.finalUsd)}`).join(", ")}. Too few of these cards have sold to put a value on a pack&apos;s contents.
+          </Note>
+        </div>
       </Section>
 
       <Section title="My sealed packs">

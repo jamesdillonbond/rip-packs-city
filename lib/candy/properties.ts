@@ -311,20 +311,29 @@ export type CandySetPropertyRead = { ok: true; property: { slug: string; name: s
 
 /**
  * The league / brand a Candy collection (= a set page) belongs to, for its breadcrumb. Two small reads, not
- * the whole board. A name two brands share ("2023 Tickets": MLB and NASCAR) resolves to null — the crumb is
- * left out rather than guessed; so is a failed read (ok:false), which the caller treats the same way.
+ * the whole board. A set carries RPC's display name where there is one (2026-12-24), so both are asked for. A name
+ * two brands still share resolves to null — the crumb is left out rather than guessed; so is a failed read
+ * (ok:false), which the caller treats the same way.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function readCandySetProperty(setName: string, db: any = supabaseAdmin): Promise<CandySetPropertyRead> {
   try {
-    const cols = await withQueryDeadline<unknown>(
-      db.from("candy_collections").select("property_slug").eq("name", setName).neq("kind", "test").limit(10),
-      "candy/set-property",
-      apiReadTimeoutMs(),
-    )
-    if (cols.error || !Array.isArray(cols.data)) return { ok: false, property: null }
+    const by = (column: "name" | "display_name") =>
+      withQueryDeadline<unknown>(
+        db.from("candy_collections").select("property_slug,display_name").eq(column, setName).neq("kind", "test").limit(10),
+        "candy/set-property",
+        apiReadTimeoutMs(),
+      )
+    const reads = await Promise.all([by("name"), by("display_name")])
     const slugs = new Set<string>()
-    for (const r of cols.data as Array<{ property_slug?: unknown }>) if (typeof r?.property_slug === "string" && r.property_slug) slugs.add(r.property_slug)
+    for (const cols of reads) {
+      if (cols.error || !Array.isArray(cols.data)) return { ok: false, property: null }
+      for (const r of cols.data as Array<{ property_slug?: unknown; display_name?: unknown }>) {
+        // A collection renamed by RPC no longer answers to its chain name.
+        if (typeof r?.display_name === "string" && r.display_name && r.display_name !== setName) continue
+        if (typeof r?.property_slug === "string" && r.property_slug) slugs.add(r.property_slug)
+      }
+    }
     if (slugs.size !== 1) return { ok: true, property: null }
     const slug = [...slugs][0]
     const prop = await withQueryDeadline<unknown>(

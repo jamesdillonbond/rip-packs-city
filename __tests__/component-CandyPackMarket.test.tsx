@@ -6,6 +6,7 @@ import { render, cleanup, waitFor } from "@testing-library/react"
 vi.mock("@/components/MomentMedia", () => ({ default: () => null }))
 
 import CandyPackMarket from "@/components/packs/CandyPackMarket"
+import { GOLD_PACK_AUCTIONS } from "@/lib/candy/gold-pack-auctions"
 
 function payload(over: Record<string, unknown> = {}) {
   return {
@@ -84,11 +85,33 @@ describe("CandyPackMarket", () => {
     expect(text).not.toContain("$0.00")
   })
 
+  // 2026-12-24: packs whose contents Candy published, and Candy's own Gold pack auctions.
+  it("modelled packs: a failed read says so, a waiting pack says what it waits for, a mismatch is left out", async () => {
+    const base = { setSlug: "2026-mlb-postseason-icons", name: "2026 MLB Postseason ICONs", address: "x", packs: 1005, priceUsd: 20, slots: 10, sourceUrl: "https://blog.candy.io/x", asks: null, lowestAskUsd: null, asksFailed: false }
+    mockFetch(200, payload({ pack_pulls: [{ ...base, pull: { status: "waiting", priced: 0, needed: 90, groups: [] } }, { ...base, setSlug: "z", name: "Mismatched", pull: { status: "mismatch", regular: 1, expected: 2 } }] }))
+    const c = await mount()
+    expect(c.textContent).toContain("2026 MLB Postseason ICONs pack")
+    expect(c.textContent).toContain("0 of the 90 regular cards")
+    expect(c.textContent).not.toContain("Mismatched")
+    cleanup()
+    mockFetch(200, payload({ pack_pulls: null }))
+    expect((await mount()).textContent).toContain("couldn't load right now")
+  })
+  it("Gold Series auctions carry their source, the day they were read, and no pull value", async () => {
+    mockFetch(200, payload())
+    const c = await mount()
+    const t = c.querySelector('[data-testid="candy-gold-auctions"]')!
+    expect(t.querySelectorAll("tbody tr").length).toBe(GOLD_PACK_AUCTIONS.length)
+    expect(t.textContent).toContain("Power 36/36$625.0021")
+    expect(c.textContent).toContain("read Dec 24, 2026")
+    expect([...GOLD_PACK_AUCTIONS].map((a) => a.closed)).toEqual([...GOLD_PACK_AUCTIONS].map((a) => a.closed).sort().reverse())
+  })
+
   // 2026-12-06: recorded sales of Candy's other sealed packs, by product.
   describe("other sealed Candy packs", () => {
     const prod = { name: "Batman (1940-2011) #181", brandSlug: "dc", salesAll: 12, sales30d: 3, median30dUsd: 19.54, lastSaleAt: "2026-12-05T02:25:37Z", lastSaleUsd: 19.54 }
 
-    it("lists each product with its brand link, last sale and 30-day median; says there is no pull value for them", async () => {
+    it("lists each product with its brand link, last sale and 30-day median; says why most have no pull value", async () => {
       mockFetch(200, payload({ other_products: [prod, { ...prod, name: "Old Pack", brandSlug: "getty-images", sales30d: 0, median30dUsd: null }], other_products_pending: 7 }))
       const c = await mount()
       const table = c.querySelector('[data-testid="candy-other-packs"]')!
@@ -96,7 +119,7 @@ describe("CandyPackMarket", () => {
       expect(table.textContent).toContain("$19.54 · 3 sales")
       expect(table.textContent).toContain("no sale in 30 days")
       expect([...table.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")])).toEqual([["DC", "/candy-mlb/property/dc"], ["Getty Images", "/candy-mlb/property/getty-images"]])
-      expect(c.textContent).toContain("no pull value for them")
+      expect(c.textContent).toContain("Most have no pull value because Candy has not published what is in them")
       expect(c.textContent).toContain("7 more recorded pack sales are still being matched")
     })
 

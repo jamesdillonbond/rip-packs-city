@@ -28,7 +28,7 @@ export async function loadCandyCollections(db: Db, now = Date.now()): Promise<Ca
   try {
     const { data, error } = await db
       .from("candy_collections")
-      .select("address,name,set_id,edition_prefix")
+      .select("address,name,display_name,set_id,edition_prefix")
       .neq("kind", "test")
       .is("registry_key", null)
       .not("set_id", "is", null)
@@ -36,9 +36,11 @@ export async function loadCandyCollections(db: Db, now = Date.now()): Promise<Ca
       .order("address", { ascending: true })
       .limit(1000)
     if (error) return { sets: cache?.sets ?? [], error: error.message ?? String(error) }
-    const sets: CandySet[] = ((data ?? []) as Array<{ address: string; name: string; set_id: string; edition_prefix: string }>).map((r) => ({
+    const sets: CandySet[] = ((data ?? []) as Array<{ address: string; name: string; display_name?: string | null; set_id: string; edition_prefix: string }>).map((r) => ({
       key: r.edition_prefix,
-      name: r.name,
+      // 2026-12-24: RPC's own name when the chain's is shared by two brands ("2023 Tickets": MLB and NASCAR). It is
+      // what editions.set_name gets, so it is also the set page's address.
+      name: r.display_name || r.name,
       setId: r.set_id,
       collectionAddress: r.address,
       meSymbol: "",

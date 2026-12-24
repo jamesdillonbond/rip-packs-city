@@ -140,13 +140,13 @@ export async function GET(req: NextRequest) {
       paniniIds = new Set(list);
     } else {
       const names = await boundedRead(
-        scopeDb.from("candy_collections").select("name").eq("property_slug", slug).neq("kind", "test").order("address", { ascending: true }).limit(1000),
+        scopeDb.from("candy_collections").select("name,display_name").eq("property_slug", slug).neq("kind", "test").order("address", { ascending: true }).limit(1000),
         "api/public/insights/deals/candy_property_names",
       );
       if (names.error) return boardUnavailable(names.error, "insights/deals");
       if (!Array.isArray(names.data) || names.data.length >= 1000) return boardUnavailable(new Error("candy property names: a non-list or clamped read"), "insights/deals");
       if (names.data.length === 0) return unknownLeague();
-      candySets = new Set((names.data as Array<{ name?: unknown }>).map((r) => r.name).filter((n): n is string => typeof n === "string"));
+      candySets = new Set((names.data as Array<{ name?: unknown; display_name?: unknown }>).map((r) => r.display_name || r.name).filter((n): n is string => typeof n === "string"));
     }
   }
   const CANDY_WINDOW = 1000;

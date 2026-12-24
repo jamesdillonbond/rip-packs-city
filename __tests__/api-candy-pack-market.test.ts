@@ -47,6 +47,10 @@ vi.mock("@/lib/supabase", () => {
   return { supabaseAdmin: { from: (t: string) => builder(t) } }
 })
 
+// 2026-12-24: the modelled packs have their own read (and test, candy-pack-pull.test.tsx).
+const pulls = vi.hoisted(() => ({ res: { ok: true, packs: [] } as { ok: boolean; packs: unknown[] | null } }))
+vi.mock("@/lib/candy/pack-pull-server", () => ({ readCandyPackPulls: async () => pulls.res }))
+
 import { GET, CANDY_PACK_ASK_CONFIRMED_HOURS } from "@/app/api/candy-pack-market/route"
 
 const req = (qs = "") => ({ nextUrl: new URL("https://t/api/candy-pack-market" + qs) }) as any
@@ -134,6 +138,13 @@ describe("GET /api/candy-pack-market", () => {
   })
 
   // 2026-11-14 (packs review): a partial failure must not be shared at the CDN for minutes.
+  it("a failed pull-value read is null and no-store, never an empty list", async () => {
+    pulls.res = { ok: false, packs: null }
+    const res = await GET(req(""))
+    pulls.res = { ok: true, packs: [] }
+    expect((await res.json()).pack_pulls).toBeNull()
+    expect(res.headers.get("Cache-Control")).toMatch(/no-store/)
+  })
   it("a failed panel is served no-store; a healthy anonymous answer stays CDN-cacheable", async () => {
     const healthy = await GET(req(""))
     expect(healthy.headers.get("Cache-Control")).toMatch(/s-maxage/)

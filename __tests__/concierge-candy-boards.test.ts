@@ -125,6 +125,15 @@ describe("readCandyPackMarketForConcierge", () => {
       expect(r.other_sealed_packs.products).toEqual([])
       expect(r.other_sealed_packs.sales_not_yet_matched_to_a_product).toBe(488)
     })
+    it("modelled packs of other sets: value when ok, what it waits for when not, read_failed when the read failed", async () => {
+      const p = { setSlug: "s", name: "All-Star", address: "x", packs: 2414, priceUsd: 40, slots: 10, sourceUrl: "u", asks: 12, lowestAskUsd: 50, asksFailed: false }
+      const quantiles = Array.from({ length: 101 }, (_, i) => i)
+      const r = JSON.parse(await readCandyPackMarketForConcierge(BASE, jsonFetch({ ...body(5, 15), pack_pulls: [{ ...p, pull: { status: "ok", averageUsd: 23.41, typicalUsd: 14.87, groups: [], unpricedCopies: 0, unpricedCards: 0, quantiles } }, { ...p, name: "Postseason", pull: { status: "waiting", priced: 0, needed: 90, groups: [] } }, { ...p, name: "Broken", pull: { status: "mismatch", regular: 1, expected: 2 } }] }).f))
+      expect(r.modelled_other_packs.map((x: { pack: string }) => x.pack)).toEqual(["All-Star", "Postseason"])
+      expect(r.modelled_other_packs[0]).toMatchObject({ typical_pack_usd: 14.87, average_pack_usd: 23.41, percent_of_packs_worth_the_ask: 50 })
+      expect(r.modelled_other_packs[1]).toMatchObject({ status: "waiting", average_pack_usd: null, regular_cards_priced: "0 of 90" })
+      expect(JSON.parse(await readCandyPackMarketForConcierge(BASE, jsonFetch(body(5, 15)).f)).modelled_other_packs).toEqual({ read_failed: true })
+    })
     it("a failed or missing read is read_failed, never an empty list", async () => {
       expect(JSON.parse(await readCandyPackMarketForConcierge(BASE, jsonFetch({ ...body(5, 15), other_products: null, other_products_error: true }).f)).other_sealed_packs).toEqual({ read_failed: true })
       expect(JSON.parse(await readCandyPackMarketForConcierge(BASE, jsonFetch(body(5, 15)).f)).other_sealed_packs).toEqual({ read_failed: true })

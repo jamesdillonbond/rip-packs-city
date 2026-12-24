@@ -46,6 +46,7 @@ import { apiErrorResponse } from "@/lib/api-error"
 import { boundedRead } from "@/lib/api/bounded-read"
 import { isSolanaAddress } from "@/lib/address"
 import { marketplaceMomentUrl } from "@/lib/collections"
+import { readCandyPackPulls } from "@/lib/candy/pack-pull-server"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 30
@@ -133,7 +134,7 @@ export async function GET(req: NextRequest) {
   const rawWallet = req.nextUrl.searchParams.get("wallet")?.trim() ?? ""
 
   try {
-    const [marketRes, evRes, asksRes, salesRes, imageRes, productsRes, pendingRes, productAsksRes] = await Promise.all([
+    const [marketRes, evRes, asksRes, salesRes, imageRes, productsRes, pendingRes, productAsksRes, pullsRes] = await Promise.all([
       boundedRead((supabaseAdmin as any).from("candy_pack_market").select("*").limit(1), "candy-pack-market/market"),
       boundedRead(
         (supabaseAdmin as any)
@@ -195,6 +196,8 @@ export async function GET(req: NextRequest) {
           .limit(1000),
         "candy-pack-market/other-product-asks",
       ),
+      // Pull value of the packs whose contents Candy published (2026-12-24: All-Star Game, Postseason).
+      readCandyPackPulls(),
     ])
 
     if (marketRes.error) throw marketRes.error
@@ -410,13 +413,15 @@ export async function GET(req: NextRequest) {
         other_products_error: otherProductsFailed,
         other_products_pending: otherProductsPending,
         other_products_asks_error: otherAsksFailed,
+        // null = the read failed; each pack says itself whether it has a value yet.
+        pack_pulls: pullsRes.packs,
         owned,
         owned_error: ownedError,
         generatedAt: new Date(now).toISOString(),
       },
       // 2026-11-14 (packs review): a PARTIAL failure (asks / sales / EV) is not shared at the CDN —
       // the page says "couldn't load" honestly, but served to everyone for minutes after recovery.
-      { headers: { "Cache-Control": rawWallet || asksFailed || !!salesRes.error || !!evRes.error || otherAsksFailed ? "private, no-store" : "public, s-maxage=120, stale-while-revalidate=300" } },
+      { headers: { "Cache-Control": rawWallet || asksFailed || !!salesRes.error || !!evRes.error || otherAsksFailed || !pullsRes.ok || pullsRes.packs.some((x) => x.asksFailed) ? "private, no-store" : "public, s-maxage=120, stale-while-revalidate=300" } },
     )
   } catch (err) {
     return apiErrorResponse(err, "api/candy-pack-market", "Pack market is unavailable right now.")

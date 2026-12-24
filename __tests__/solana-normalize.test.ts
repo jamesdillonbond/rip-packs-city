@@ -387,6 +387,17 @@ describe("multi-set Candy assets", () => {
 // collection with the normalizer at run time; a registered legacy set keys and tags its
 // editions like any later set, and can never displace a registry set.
 describe("registered Candy collections (candy_collections)", () => {
+  it("a collection whose chain name two brands share is catalogued under RPC's own name (2026-12-24)", async () => {
+    const { loadCandyCollections, resetCandyCollectionsCache } = await import("@/lib/candy/collections")
+    const row = (address: string, display_name: string | null) => ({ address, name: "2023 Tickets", display_name, set_id: "33333333-3333-5333-8333-333333333333", edition_prefix: `c:${address}` })
+    const b: Record<string, unknown> = {}
+    for (const m of ["select", "neq", "is", "not", "order"]) b[m] = () => b
+    b.limit = async () => ({ data: [row("nascar", "2023 NASCAR Tickets"), row("mlb", null)], error: null })
+    resetCandyCollectionsCache()
+    const { sets } = await loadCandyCollections({ from: () => b })
+    resetCandyCollectionsCache()
+    expect(sets.map((s) => s.name)).toEqual(["2023 NASCAR Tickets", "2023 Tickets"])
+  })
   it("a registered legacy collection gets its prefix, set id and Rarity tier; a registry set cannot be overwritten", async () => {
     const { registerCandySets } = await import("@/lib/chains/solana/candy-sets")
     const LEADOFF = "46kCejJ7euGEmLAFqvV1j5yUzEumtwEvS9d65f6PbZ7g"

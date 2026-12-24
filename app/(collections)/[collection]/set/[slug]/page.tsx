@@ -34,6 +34,8 @@ import PaniniSetCompletionSection from "@/components/panini/PaniniSetCompletion"
 import type { PaniniSetCompletion } from "@/lib/insights/panini-set-completers"
 import { readPaniniSetCompletion } from "@/lib/insights/panini-set-completion-server"
 import CandyCollectionNav, { CandyMoreInLine } from "@/components/candy/CandyCollectionNav"
+import CandyPackPull from "@/components/candy/CandyPackPull"
+import { readCandyPackPulls } from "@/lib/candy/pack-pull-server"
 import CandySetCompletionSection from "@/components/candy/CandySetCompletion"
 import type { CandySetCompletion } from "@/lib/candy/set-completers"
 import { readCandySetCompletion } from "@/lib/candy/set-completion-server"
@@ -503,6 +505,13 @@ export default async function SetPage(props: { params: Promise<{ collection: str
         </Section>
       )}
 
+      {/* ── Candy: what the set's sealed pack holds (2026-12-24) ─────────── */}
+      {isCandy && (
+        <Suspense fallback={null}>
+          <CandyPackPullSection slug={slug} />
+        </Suspense>
+      )}
+
       {/* ── Candy: closest to completing (2026-12-11) ────────────────────── */}
       {isCandy && (
         <Section title="Closest to Completing">
@@ -543,6 +552,19 @@ export default async function SetPage(props: { params: Promise<{ collection: str
         </Suspense>
       )}
     </div>
+  )
+}
+
+// Only a set whose pack contents Candy published has this section, and only once its cards have prices (before that the
+// Packs tab says what it is waiting for). A failed read renders nothing here: it is an extra, not the set's own data.
+async function CandyPackPullSection({ slug }: { slug: string }) {
+  const res = await readCandyPackPulls({ setSlug: slug })
+  const pack = res.ok ? res.packs[0] : undefined
+  if (!pack || pack.pull.status !== "ok") return null
+  return (
+    <Section title="What a Sealed Pack Holds" collapse={false}>
+      <CandyPackPull pack={pack} />
+    </Section>
   )
 }
 

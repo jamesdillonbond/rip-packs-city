@@ -2274,6 +2274,13 @@ tr[class*="rpc-holo-"]::after { content: none !important; }
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
+/* A wrapping row, not prose: on touch every `nav a` is a 44px flex box, which put each link and separator on its own line. */
+.rpc-cb-nav-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
+}
 .rpc-cb-step {
   display: flex;
   align-items: center;
@@ -2541,4 +2548,74 @@ tr[class*="rpc-holo-"]::after { content: none !important; }
 @media (prefers-reduced-motion: no-preference) {
   .rpc-browse-sheet { animation: rpc-browse-in 0.18s ease-out; }
   @keyframes rpc-browse-in { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
+}
+
+/* ── Candy pack pull value (2026-12-24, components/candy/CandyPackPull.tsx) ── */
+.rpc-cp-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+}
+.rpc-cp-tile {
+  padding: 12px 14px;
+  background: var(--rpc-surface);
+  border: 1px solid var(--rpc-border);
+  border-radius: 8px;
+}
+.rpc-cp-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--rpc-text-muted);
+}
+.rpc-cp-value {
+  margin-top: 4px;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--rpc-text-primary);
+}
+.rpc-cp-sub,
+.rpc-cp-note {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--rpc-text-muted);
+}
+.rpc-cp-note {
+  margin: 10px 0 0;
+  font-size: 12px;
+}
+.rpc-cp-note a {
+  color: var(--rpc-red-text);
+}
+.rpc-cp-scroll {
+  margin-top: 12px;
+  overflow-x: auto;
+}
+.rpc-cp-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.rpc-cp-table th,
+.rpc-cp-table td {
+  padding: 7px 8px;
+  text-align: right;
+  font-weight: 400;
+  color: var(--rpc-text-secondary);
+  border-bottom: 1px solid var(--rpc-border-subtle);
+}
+.rpc-cp-table th:first-child {
+  padding-left: 0;
+  text-align: left;
+  color: var(--rpc-text-primary);
+}
+.rpc-cp-table thead th {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--rpc-text-muted);
 }

@@ -155,6 +155,24 @@ describe("a Candy set page's brand", () => {
     expect(await readCandySetProperty("x", db({ data: null, error: { message: "boom" } }))).toEqual({ ok: false, property: null })
     expect(await readCandySetProperty("x", db({ data: [{ property_slug: "dc" }], error: null }, { data: null, error: { message: "boom" } }))).toEqual({ ok: false, property: null })
   })
+  it("a collection RPC renamed answers to its new name and no longer to the shared one (2026-12-24)", async () => {
+    const byColumn = (rows: Record<string, unknown[]>) => ({
+      from: (t: string) => {
+        let col = ""
+        const b: Record<string, unknown> = {}
+        for (const m of ["select", "neq"]) b[m] = () => b
+        b.eq = (c: string) => { if (c === "name" || c === "display_name") col = c; return b }
+        b.limit = async () => (t === "candy_collections" ? { data: rows[col] ?? [], error: null } : { data: [{ slug: "x", name: "X" }], error: null })
+        return b
+      },
+    })
+    const mlb = { property_slug: "mlb", display_name: null }
+    const nascar = { property_slug: "nascar", display_name: "2023 NASCAR Tickets" }
+    // "2023 Tickets" on chain is both; NASCAR's was renamed, so the shared name is MLB's alone.
+    expect((await readCandySetProperty("2023 Tickets", byColumn({ name: [mlb, nascar] }))).property).toEqual({ slug: "x", name: "X" })
+    expect((await readCandySetProperty("2023 Tickets", byColumn({ name: [mlb, { ...nascar, display_name: null }] }))).property).toBeNull()
+    expect((await readCandySetProperty("2023 NASCAR Tickets", byColumn({ display_name: [nascar] }))).property).toEqual({ slug: "x", name: "X" })
+  })
   it("each publisher keeps its own remembered scope", () => {
     expect(SCOPE_SOURCES.candy.endpoint).toBe("/api/candy-properties")
     expect(SCOPE_SOURCES.candy.storageKey).not.toBe(SCOPE_SOURCES.panini.storageKey)
