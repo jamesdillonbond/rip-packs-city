@@ -22,11 +22,18 @@ Trevor, 12-24 7:44 AM PT: keep building Candy (features, roadmap, research, pari
 - **Comic Mystery Boxes:** two drops at $10 a box (500 on 12-10; Box No. 2, 250 boxes, Tuesday 12-22 at 1 PM PT). They re-circulate minted comics; no new DC product, consistent with the ended licence.
 - **Market, 30 days to 12-24 8:15 AM PT:** 1,468 sales / $24,821. **DC now leads by dollars** ($12,596 on 487 sales) over MLB ($12,119 on 973). Last 7 days: 120 sales / $5,091 / 111 editions (12-13: 273 / $4,706), so fewer and larger.
 
+**Second batch, the same day (Trevor, 11:56 AM PT: "Do it all")**
+- **What a sealed pack holds** (`lib/candy/pack-pull-model.ts`, on `/candy-mlb/packs` and the set page). This is what the 12-06 "no pull-value model" ruling was waiting for: Candy publishes the pack count and size, and the minted cards match them exactly (All-Star: 2,414 × 10 = 24,140 regular cards + 555 inserts; Postseason: 1,005 × 10 = 10,050 + 8 Legendaries + 150 inserts). So an average pack is supply ÷ packs of every card, and Candy's published odds fall out of the count. If the pool stops adding up the model gives no number.
+  - **All-Star pack, read 12-24:** typical $14.87, average **$23.41**, against a lowest confirmed ask of **$23.18** and a 30-day median sale of $23.19 (6 sales). That the average lands on the market price is the check on the model. About 32 packs in 100 hold more than the ask.
+  - **Postseason pack:** wired and waiting. It turns on by itself when 90 % of its Core, Uncommon and Rare copies have prices.
+- **Two brands no longer share a set page.** `candy_collections.display_name` (migration `20261224200213`): "2022 Sweet Futures ICON Chasers" and "2023 NASCAR Tickets" have their own pages, prices and sales; the MLB pages keep their address. ⚠ It is also what the census writes to `editions.set_name`; a future shared name is fixed by setting it there, then renaming the cards.
+- **Gold Series auction results — closed.** `drops.candy.io` lists every closed auction with its winning bid (the earlier reads tried candy.io, which refuses us). Eight single packs, 12-14 to 12-23: Power $625 and $350, Aces $625 and $500, Rookies $600 and $525, Next Gen $350, 5 Tool $325. The last pack of each launch auction (August to October): Power $1,400, Next Gen $700, Rookies and Award Winners $600, Aces and 5 Tool $500. On the Packs tab with the source and the day read (`lib/candy/gold-pack-auctions.ts`, extended by hand). The two themes sold twice fell 20 % (Aces) and 44 % (Power) inside nine days; Rookies fell 13 % in four.
+- ⛔ **No pull value for the Gold pack.** 27 of its 36 Legendaries have no price and most of its cards sold twice or less in 90 days.
+
 **Next — in order**
-1. **Postseason drop day (Candy: "in the new year").** Trigger: `collector_held > 0` on `c:2026-mlb-postseason-icons`. Then (a) a **pack EV model**: Candy published the slots and odds, which is what the 12-06 "no pull-value model" ruling was waiting for; it needs card prices, so it starts after the first week of sales; (b) check the listing lanes picked up the Magic Eden symbol (null until the first ask); (c) the completer board fills itself at 3:23 AM PT.
-2. **Two brands share a set page** where two collections share a name ("2023 Tickets": MLB and NASCAR; "2022 ICON Chasers": MLB and Sweet Futures). The page mixes both, so previous / next stays off there. Fix: a brand suffix on the slug.
-3. **Hot Floors, January re-read:** 13 sweep sessions by 9 buyers in 30 days, unchanged from 12-06 (13 by 8). Still too thin for a board.
-4. **Gold Series auction results:** still only two unconfirmed figures (12-19 read). Needs candy.io through Trevor's Chrome.
+1. **Postseason drop day** (Candy: "in the new year"; trigger `collector_held > 0`): check the pack panel turned on and agrees with the market, that the listing lanes picked up the Magic Eden symbol, and the completer board. Steer in `docs/overnight/focus.md`.
+2. **Hot Floors, on or after 2027-01-06:** 13 sweeps by 9 buyers in 30 days today, unchanged from 12-06. Same steer.
+3. **Older packs with published contents** (2022 Hall of Fame 10-card and 4-card packs, 2022 Leadoff): the same count model fits any product whose pack count and size Candy or MLB published and whose minted cards add up. Check the identity first; two pack sizes in one set break it.
 
 ## ⭐ 2026-12-11 — the December ICON buyback, Candy's news, and what to build next
 

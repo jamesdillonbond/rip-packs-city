@@ -10,9 +10,10 @@
 2. **`/api/public/wallet-intel` answers a timeout as 503 with `Retry-After`, not 500.** Count its timeouts from the `code=timeout` error line from now on; the precompute decision (queue item 29) should be re-opened on that count.
 3. **Queued, needs Trevor's go-ahead in an attended session:** `docs/pending-sql/20261224-sold-pack-opener-names-work-list.*` (the README has the steps). It stops `sold-pack-opener-names` re-deriving every sold pack (3 kills at 120 s in 72 hours) and moves `rpc-allday-pull-sales-naming` off minute 27. This session's auto-mode check refused the apply at 11:25 AM PT; nothing reached the database. Until it lands each kill of that job is one of the "statement timeout" rows every pass counts.
 
-## STEER — added 2026-12-24 ~11:25 AM PT (Candy browser session, ends after this) — a two-file phone layout fix is a ready patch: carry it with your next code push
+## STEER — added 2026-12-24 ~12:15 PM PT (Candy session) — two dated Candy reads, each on or after its day
 
-`docs/pending-sql/20261224-candy-set-nav-phone-line.patch` (README beside it): on a phone, the line under a Candy set's previous / next breaks into one item per line. Cosmetic, preflight green, no migration. `git apply` it, push it WITH your own code push so it costs no deploy, then delete both files and this steer.
+1. **On or after 2027-01-06: Hot Floors.** Re-read Candy sweep sessions over 30 days (12-24: 13 by 9 buyers, unchanged since 12-06). A board is worth proposing at about 40 sessions by 20 buyers; below that, write the two numbers in `docs/strategy/collections/candy-mlb.md` and move this date a month.
+2. **When 2026 MLB Postseason ICONs go on sale** (Candy: "in the new year"; the census shows `collector_held > 0`). The pack's pull value switches itself on once 90 % of its Core, Uncommon and Rare cards have prices. Check once that `/candy-mlb/set/2026-mlb-postseason-icons` shows "What a Sealed Pack Holds", and that the average sits near what sealed packs sell for (the All-Star pack: $23.41 against a $23.18 ask).
 
 ## STEER — added 2026-12-23 ~3:10 PM PT (Cowork cloud, night-audit thread 12-22 11:28 PM → 12-23, archived after this; Trevor: "Make sure any scheduled tasks live outside of this thread") — the wallet waves changed shape today; what not to re-file; what is still open
 
