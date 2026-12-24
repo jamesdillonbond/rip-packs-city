@@ -67,7 +67,7 @@ export async function GET(req: NextRequest) {
     )
 
     if (error) {
-      console.log("[analytics/packs/fresh] rpc_error", error.message)
+      console.error("[analytics/packs/fresh] rpc_error", error.message)
       return NextResponse.json({ error: "packs_fresh_failed" }, { status: 500 })
     }
 
@@ -85,7 +85,7 @@ export async function GET(req: NextRequest) {
       }
     )
   } catch (e: any) {
-    console.log("[analytics/packs/fresh] error", e?.message || e, `elapsed=${Date.now() - t0}ms`)
+    console.error("[analytics/packs/fresh] error", e?.message || e, `elapsed=${Date.now() - t0}ms`)
     return NextResponse.json({ error: "packs_fresh_failed" }, { status: 500 })
   }
 }

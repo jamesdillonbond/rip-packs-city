@@ -353,6 +353,7 @@ export default function FirstMintBoardClient({ initial, initialDegraded = null }
           <span className="rpc-fm-pill-label">MIN MULTIPLIER</span>
           {(["ALL", "5X", "10X", "50X", "100X"] as MultBucket[]).map((b) => (
             <button
+              aria-pressed={bucket === b}
               key={b}
               className={`rpc-fm-pill ${bucket === b ? "rpc-fm-pill-active" : ""}`}
               onClick={() => setBucket(b)}
@@ -366,6 +367,7 @@ export default function FirstMintBoardClient({ initial, initialDegraded = null }
           <span className="rpc-fm-pill-label">TIER</span>
           {["ALL", ...FIRST_MINT_TIERS[collection]].map((t) => (
             <button
+              aria-pressed={tier === t}
               key={t}
               className={`rpc-fm-pill ${tier === t ? "rpc-fm-pill-active" : ""}`}
               onClick={() => setTier(t)}

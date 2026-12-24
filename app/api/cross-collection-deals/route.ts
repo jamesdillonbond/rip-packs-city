@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
     )
 
     if (error) {
-      console.log("[cross-collection-deals] RPC error:", error.message)
+      console.error("[cross-collection-deals] RPC error:", error.message)
       return NextResponse.json({ error: "Database query failed" }, { status: 500 })
     }
 
@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
       },
     })
   } catch (err) {
-    console.log("[cross-collection-deals] error:", err instanceof Error ? err.message : String(err))
+    console.error("[cross-collection-deals] error:", err instanceof Error ? err.message : String(err))
     return NextResponse.json({ error: "Internal error" }, { status: 500 })
   }
 }

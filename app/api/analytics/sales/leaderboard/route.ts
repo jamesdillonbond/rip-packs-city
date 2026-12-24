@@ -79,7 +79,7 @@ export async function GET(req: NextRequest) {
     )
 
     if (error) {
-      console.log("[analytics/sales/leaderboard] rpc_error", error.message)
+      console.error("[analytics/sales/leaderboard] rpc_error", error.message)
       // 2026-11-14: the shared classifier (retryable / code), not a bare 500.
       return apiErrorResponse(error, "api/analytics/sales/leaderboard", "Couldn't load the leaderboard.")
     }
@@ -104,7 +104,7 @@ export async function GET(req: NextRequest) {
       }
     )
   } catch (e: any) {
-    console.log("[analytics/sales/leaderboard] error", e?.message || e, `elapsed=${Date.now() - t0}ms`)
+    console.error("[analytics/sales/leaderboard] error", e?.message || e, `elapsed=${Date.now() - t0}ms`)
     return apiErrorResponse(e, "api/analytics/sales/leaderboard", "Couldn't load the leaderboard.")
   }
 }

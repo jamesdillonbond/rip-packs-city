@@ -394,7 +394,7 @@ export async function GET(req: NextRequest) {
       })
       onChainIds = Array.isArray(result) ? result.map(String) : []
     } catch (e: any) {
-      console.log("[cache-refresh] FCL getIDs error: " + (e.message || "unknown"))
+      console.error("[cache-refresh] FCL getIDs error: " + (e.message || "unknown"))
       return NextResponse.json({ error: "Failed to query on-chain IDs" }, { status: 502 })
     }
 
@@ -419,7 +419,7 @@ export async function GET(req: NextRequest) {
       // A failed read is not "none cached": it would make every on-chain moment
       // look new and send all of them down the stub + fallback-acquisition path.
       if (cachedErr) {
-        console.log("[cache-refresh] cached-id read failed: " + cachedErr.message)
+        console.error("[cache-refresh] cached-id read failed: " + cachedErr.message)
         return NextResponse.json({ error: "Failed to read cached moments" }, { status: 502 })
       }
       for (const row of data ?? []) {

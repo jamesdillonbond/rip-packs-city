@@ -266,6 +266,7 @@ const td: CSSProperties = { padding: "10px" }
 function FilterChip({ active, onClick, label }: { active: boolean; onClick: () => void; label: string }) {
   return (
     <button
+      aria-pressed={active}
       onClick={onClick}
       className="rpc-mono"
       style={{

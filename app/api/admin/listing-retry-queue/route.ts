@@ -23,13 +23,13 @@ export async function GET(req: NextRequest) {
   try {
     const { data, error } = await supabaseAdmin.rpc("get_listing_retry_queue_stats");
     if (error) {
-      console.log(`[admin-listing-retry-queue] rpc error: ${error.message}`);
+      console.error(`[admin-listing-retry-queue] rpc error: ${error.message}`);
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
     return NextResponse.json(data ?? {});
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    console.log(`[admin-listing-retry-queue] fatal: ${msg}`);
+    console.error(`[admin-listing-retry-queue] fatal: ${msg}`);
     return NextResponse.json({ error: msg }, { status: 500 });
   }
 }

@@ -537,7 +537,7 @@ export async function GET(req: NextRequest) {
     ({ data, error } = await client.rpc("get_trophy_slab_data_by_username", { p_username: username }));
   }
   if (error) {
-    console.log("[trophy-case pdf] rpc error", error?.message || error);
+    console.error("[trophy-case pdf] rpc error", error?.message || error);
     return NextResponse.json({ error: "lookup_failed" }, { status: 502 });
   }
   const slabs: SlabRow[] = Array.isArray(data) ? (data as SlabRow[]) : [];

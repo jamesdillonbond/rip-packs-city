@@ -731,7 +731,7 @@ export default function CandyBoardClient({
                     ? sectionBadge("Floor movers", degraded, movers)
                     : null;
           return (
-            <button key={t.k} className={tab === t.k ? "on" : ""} onClick={() => setTab(t.k)}>
+            <button aria-pressed={tab === t.k} key={t.k} className={tab === t.k ? "on" : ""} onClick={() => setTab(t.k)}>
               {t.label}
               {count != null ? <span className="b">{num(count)}</span> : null}
             </button>
@@ -821,7 +821,7 @@ export default function CandyBoardClient({
             <input placeholder="Filter player…" value={q} onChange={(e) => setQ(e.target.value.trim().toLowerCase())} />
             <div className="cdy-seg">
               {MARKET_TIERS.map((t) => (
-                <button key={t.k} className={tier === t.k ? "on" : ""} onClick={() => setTier(t.k)}>
+                <button aria-pressed={tier === t.k} key={t.k} className={tier === t.k ? "on" : ""} onClick={() => setTier(t.k)}>
                   {t.label}
                 </button>
               ))}

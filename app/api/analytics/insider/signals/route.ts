@@ -166,7 +166,7 @@ export async function GET() {
       },
     })
   } catch (e: any) {
-    console.log("[analytics/insider] error", e?.message || e, `elapsed=${Date.now() - t0}ms`)
+    console.error("[analytics/insider] error", e?.message || e, `elapsed=${Date.now() - t0}ms`)
     return NextResponse.json({ error: "insider_signals_failed" }, { status: 500 })
   }
 }

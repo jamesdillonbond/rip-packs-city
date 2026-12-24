@@ -137,7 +137,7 @@ export async function GET(req: NextRequest) {
     .single()
 
   if (stateErr) {
-    console.log(`[allday-fmv-populate] backfill_state read error: ${stateErr.message}`)
+    console.error(`[allday-fmv-populate] backfill_state read error: ${stateErr.message}`)
     return NextResponse.json(
       { error: "backfill_state read failed", detail: stateErr.message },
       { status: 500 }

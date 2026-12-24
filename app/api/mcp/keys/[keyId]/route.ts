@@ -66,7 +66,7 @@ export async function DELETE(_req: NextRequest, ctx: { params: Promise<{ keyId: 
     .eq("key_id", keyId)
     .limit(1);
   if (lookupErr) {
-    console.log("[mcp/keys DELETE] lookup failed:", lookupErr.message);
+    console.error("[mcp/keys DELETE] lookup failed:", lookupErr.message);
     return NextResponse.json({ error: "Lookup failed" }, { status: 500 });
   }
   const keyRow = (keyRows ?? [])[0] as { wallet_address: string | null; status: string } | undefined;
@@ -105,7 +105,7 @@ export async function DELETE(_req: NextRequest, ctx: { params: Promise<{ keyId: 
     p_wallet_address: keyWallet,
   });
   if (revokeErr) {
-    console.log("[mcp/keys DELETE] revoke failed:", revokeErr.message);
+    console.error("[mcp/keys DELETE] revoke failed:", revokeErr.message);
     return NextResponse.json({ error: "Revoke failed" }, { status: 500 });
   }
 

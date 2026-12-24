@@ -39,7 +39,7 @@ export async function GET(req: NextRequest) {
       { status: 404, headers: { "Cache-Control": "public, s-maxage=60" } },
     )
   }
-  console.log(`[candy/resolve-name] lookup failed for ${name}: ${r.reason}`)
+  console.error(`[candy/resolve-name] lookup failed for ${name}: ${r.reason}`)
   return NextResponse.json(
     { error: "lookup_unavailable", retry: true, message: "Couldn't look up that name right now. Try again, or paste the wallet address." },
     { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "30" } },

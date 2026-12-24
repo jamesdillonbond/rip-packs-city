@@ -72,7 +72,7 @@ export async function GET(req: NextRequest) {
     )
 
     if (error) {
-      console.log("[analytics/fmv/top-movers] rpc_error", error.message)
+      console.error("[analytics/fmv/top-movers] rpc_error", error.message)
       return NextResponse.json({ error: "fmv_top_movers_failed" }, { status: 500 })
     }
 
@@ -90,7 +90,7 @@ export async function GET(req: NextRequest) {
       }
     )
   } catch (e: any) {
-    console.log("[analytics/fmv/top-movers] error", e?.message || e, `elapsed=${Date.now() - t0}ms`)
+    console.error("[analytics/fmv/top-movers] error", e?.message || e, `elapsed=${Date.now() - t0}ms`)
     return NextResponse.json({ error: "fmv_top_movers_failed" }, { status: 500 })
   }
 }

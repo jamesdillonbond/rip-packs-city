@@ -218,7 +218,7 @@ export async function GET(req: NextRequest) {
       }
     )
   } catch (err) {
-    console.log("[overview-stats] error:", err)
+    console.error("[overview-stats] error:", err)
     return NextResponse.json(
       { totalEditions: 0, highConfCount: 0, volume24h: 0, movers: [] },
       { status: 500 }

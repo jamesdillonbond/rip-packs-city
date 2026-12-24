@@ -26,7 +26,7 @@ export async function GET() {
     )
 
     if (error) {
-      console.log("[analytics/fmv/health] rpc_error", error.message)
+      console.error("[analytics/fmv/health] rpc_error", error.message)
       return NextResponse.json({ error: "fmv_health_failed" }, { status: 500 })
     }
 
@@ -41,7 +41,7 @@ export async function GET() {
       },
     })
   } catch (e: any) {
-    console.log("[analytics/fmv/health] error", e?.message || e, `elapsed=${Date.now() - t0}ms`)
+    console.error("[analytics/fmv/health] error", e?.message || e, `elapsed=${Date.now() - t0}ms`)
     return NextResponse.json({ error: "fmv_health_failed" }, { status: 500 })
   }
 }

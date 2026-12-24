@@ -89,7 +89,7 @@ async function run(req: NextRequest) {
       p_pipeline: PIPELINE_NAME, p_started_at: startedAt, p_rows_found: 0, p_rows_written: 0,
       p_rows_skipped: 0, p_ok: false, p_error: "dune_not_configured", p_extra: {},
     })
-    if (error) console.log(`[${PIPELINE_NAME}] log err: ${error.message}`)
+    if (error) console.error(`[${PIPELINE_NAME}] log err: ${error.message}`)
     return NextResponse.json({ ok: false, pipeline: PIPELINE_NAME, error: "dune_not_configured" }, { status: 503 })
   }
 

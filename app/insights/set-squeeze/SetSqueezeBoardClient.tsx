@@ -258,6 +258,7 @@ export default function SetSqueezeBoardClient({
           <span className="rpc-ss-pill-label">SERIES</span>
           {["ALL", ...SERIES_PILLS[collection]].map((s) => (
             <button
+              aria-pressed={series === s}
               key={s}
               className={`rpc-ss-pill ${series === s ? "rpc-ss-pill-active" : ""}`}
               onClick={() => setSeries(s)}
@@ -272,6 +273,7 @@ export default function SetSqueezeBoardClient({
           <span className="rpc-ss-pill-label">TIER</span>
           {["ALL", ...SQUEEZE_TIERS[collection]].map((t) => (
             <button
+              aria-pressed={tier === t}
               key={t}
               className={`rpc-ss-pill ${tier === t ? "rpc-ss-pill-active" : ""}`}
               onClick={() => setTier(t)}

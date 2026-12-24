@@ -25,6 +25,7 @@ export async function GET(request: NextRequest) {
     )
   } catch (err) {
     const name = err instanceof Error ? err.name : 'unknown'
+    // info-level-5xx: an upstream image host failed; the <img> falls back, and this is not our error to group
     console.log(
       `[moment-thumbnail] upstream fetch failed flowId=${flowId} name=${name} reason=${name === 'TimeoutError' ? 'abort_timeout' : 'transport'}`,
     )
@@ -44,6 +45,7 @@ export async function GET(request: NextRequest) {
     blob = await upstream.arrayBuffer()
   } catch (err) {
     const name = err instanceof Error ? err.name : 'unknown'
+    // info-level-5xx: an upstream image host failed; the <img> falls back, and this is not our error to group
     console.log(
       `[moment-thumbnail] upstream body failed flowId=${flowId} name=${name} reason=${name === 'TimeoutError' ? 'abort_body' : 'transport_body'}`,
     )

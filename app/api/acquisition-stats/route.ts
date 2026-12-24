@@ -59,14 +59,14 @@ export async function GET(req: NextRequest) {
     )
 
     if (error) {
-      console.log("[acquisition-stats] RPC error:", error.message)
+      console.error("[acquisition-stats] RPC error:", error.message)
       return NextResponse.json({ error: "Database query failed" }, { status: 500 })
     }
 
     const result = Array.isArray(data) ? data[0] : data
     return NextResponse.json(result ?? { breakdown: [], total_moments: 0, total_spent: 0, locked_count: 0 })
   } catch (err) {
-    console.log("[acquisition-stats] error:", err instanceof Error ? err.message : String(err))
+    console.error("[acquisition-stats] error:", err instanceof Error ? err.message : String(err))
     return NextResponse.json({ error: "Internal error" }, { status: 500 })
   }
 }

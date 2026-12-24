@@ -287,7 +287,7 @@ export async function GET(req: NextRequest) {
       portfolio_clarity_score: clarityPct,
     })
   } catch (err) {
-    console.log("[analytics] error:", err instanceof Error ? err.message : String(err))
+    console.error("[analytics] error:", err instanceof Error ? err.message : String(err))
     if (err instanceof UsernameLookupUnavailableError) return usernameLookupUnavailableResponse()
     if (err instanceof PublicApiError) {
       // Status stays 500 — that is this route's pre-existing contract, and

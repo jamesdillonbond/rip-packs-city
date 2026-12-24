@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
       "api/collection-readiness/collection_readiness",
     )
     if (error) {
-      console.log("[collection-readiness] rpc error:", error.message)
+      console.error("[collection-readiness] rpc error:", error.message)
       return NextResponse.json({ error: "Query failed" }, { status: 500 })
     }
 

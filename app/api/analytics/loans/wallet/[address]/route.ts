@@ -35,7 +35,7 @@ export async function GET(
     )
 
     if (error) {
-      console.log("[analytics/loans/wallet] rpc_error", error.message)
+      console.error("[analytics/loans/wallet] rpc_error", error.message)
       return NextResponse.json({ error: "wallet_failed" }, { status: 500 })
     }
 
@@ -52,7 +52,7 @@ export async function GET(
       },
     })
   } catch (e: any) {
-    console.log("[analytics/loans/wallet] error", e?.message || e, `elapsed=${Date.now() - t0}ms`)
+    console.error("[analytics/loans/wallet] error", e?.message || e, `elapsed=${Date.now() - t0}ms`)
     return NextResponse.json({ error: "wallet_failed" }, { status: 500 })
   }
 }

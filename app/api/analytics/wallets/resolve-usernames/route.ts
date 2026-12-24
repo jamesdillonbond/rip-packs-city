@@ -46,7 +46,7 @@ export async function GET(req: NextRequest) {
     )
 
     if (error) {
-      console.log("[wallets/resolve-usernames] rpc_error", error.message)
+      console.error("[wallets/resolve-usernames] rpc_error", error.message)
       return NextResponse.json({ error: "resolve_usernames_failed" }, { status: 500 })
     }
 
@@ -65,7 +65,7 @@ export async function GET(req: NextRequest) {
       }
     )
   } catch (e: any) {
-    console.log("[wallets/resolve-usernames] error", e?.message || e)
+    console.error("[wallets/resolve-usernames] error", e?.message || e)
     return NextResponse.json({ error: "resolve_usernames_failed" }, { status: 500 })
   }
 }

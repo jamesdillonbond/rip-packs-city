@@ -82,7 +82,7 @@ export async function POST(req: NextRequest) {
   });
 
   if (error) {
-    console.log(`[error-triage/status] rpc error: ${error.message}`);
+    console.error(`[error-triage/status] rpc error: ${error.message}`);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 

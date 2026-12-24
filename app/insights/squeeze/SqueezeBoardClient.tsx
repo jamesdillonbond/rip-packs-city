@@ -602,6 +602,7 @@ export default function SqueezeBoardClient({
           <span className="rpc-sq-pill-label">MAX BUYABLE</span>
           {[null, 25, 10, 5].map((m) => (
             <button
+              aria-pressed={maxBuyable === m}
               key={String(m)}
               className={`rpc-sq-pill ${maxBuyable === m ? "rpc-sq-pill-active" : ""}`}
               onClick={() => setMaxBuyable(m)}
@@ -624,6 +625,7 @@ export default function SqueezeBoardClient({
             { val: 10, label: "≤ 10 (Ultimate)" },
           ].map((m) => (
             <button
+              aria-pressed={maxCirculation === m.val}
               key={String(m.val)}
               title={MAX_MINT_HELP}
               className={`rpc-sq-pill ${maxCirculation === m.val ? "rpc-sq-pill-active" : ""}`}
@@ -649,6 +651,7 @@ export default function SqueezeBoardClient({
             { val: 5000, label: "≥ 5K" },
           ].map((m) => (
             <button
+              aria-pressed={minCirculation === m.val}
               key={String(m.val)}
               className={`rpc-sq-pill ${minCirculation === m.val ? "rpc-sq-pill-active" : ""}`}
               onClick={() => setMinCirculation(m.val)}
@@ -667,6 +670,7 @@ export default function SqueezeBoardClient({
             { val: 250, label: "≥ 250" },
           ].map((m) => (
             <button
+              aria-pressed={minBuyable === m.val}
               key={String(m.val)}
               className={`rpc-sq-pill ${minBuyable === m.val ? "rpc-sq-pill-active" : ""}`}
               onClick={() => setMinBuyable(m.val)}

@@ -115,6 +115,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     // ⚠ `src` is caller-supplied but has already passed `isProxyableAvatarUrl`,
     // so only an allowlisted host can reach this line.
     const name = err instanceof Error ? err.name : "unknown"
+    // info-level-5xx: an upstream image host failed; the <img> falls back, and this is not our error to group
     console.log(
       `[avatar-media] upstream fetch failed reason=${controller.signal.aborted ? "abort_timeout" : "transport"} name=${name}`,
     )

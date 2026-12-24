@@ -88,6 +88,7 @@ export default function MarketPulseClient({ initialRows, fetchedAt }: { initialR
       <div style={{ display: "flex", gap: 8, marginBottom: 18 }}>
         {WINDOWS.map((w) => (
           <button
+            aria-pressed={win === w}
             key={w}
             onClick={() => setWin(w)}
             className="rpc-mono"

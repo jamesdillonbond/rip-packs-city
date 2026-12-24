@@ -44,7 +44,7 @@ export async function GET(req: NextRequest) {
     )
 
     if (error) {
-      console.log("[analytics/pulse/hourly] rpc_error", error.message)
+      console.error("[analytics/pulse/hourly] rpc_error", error.message)
       return NextResponse.json({ error: "pulse_hourly_failed" }, { status: 500 })
     }
 
@@ -62,7 +62,7 @@ export async function GET(req: NextRequest) {
       }
     )
   } catch (e: any) {
-    console.log("[analytics/pulse/hourly] error", e?.message || e, `elapsed=${Date.now() - t0}ms`)
+    console.error("[analytics/pulse/hourly] error", e?.message || e, `elapsed=${Date.now() - t0}ms`)
     return NextResponse.json({ error: "pulse_hourly_failed" }, { status: 500 })
   }
 }

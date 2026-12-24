@@ -126,7 +126,7 @@ export async function POST(req: NextRequest) {
     result = await refreshCandyWallet(supabaseAdmin, wallet, { retire: true, deadlineAt: now + WALK_BUDGET_MS })
   } catch (e) {
     recentWalks.delete(wallet)
-    console.log(`[${PIPELINE_NAME}] walk threw: ${e instanceof Error ? e.message : String(e)}`)
+    console.error(`[${PIPELINE_NAME}] walk threw: ${e instanceof Error ? e.message : String(e)}`)
     return NextResponse.json({ error: "refresh_unavailable" }, { status: 503 })
   }
   if (!result.complete) recentWalks.delete(wallet) // let the reader retry a partial walk

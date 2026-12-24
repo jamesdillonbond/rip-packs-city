@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
     // it to 160 chars made it shorter, not safe. The 502 is kept deliberately —
     // it says the failure is upstream, which is what tells an operator whether
     // WE broke; routing this through apiErrorResponse would flatten it to 500.
-    console.log("[wallet/capability] read failed:", String(e?.message ?? e).slice(0, 300));
+    console.error("[wallet/capability] read failed:", String(e?.message ?? e).slice(0, 300));
     return NextResponse.json(
       { ok: false, error: "capability_read_failed" },
       { status: 502 },

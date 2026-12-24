@@ -89,7 +89,7 @@ export async function POST(
     result = (raw as boolean[]) || []
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
-    console.log(`[breaks/validate-recipients] fcl.query failed: ${msg}`)
+    console.error(`[breaks/validate-recipients] fcl.query failed: ${msg}`)
     return NextResponse.json({ error: `flow query failed: ${msg}` }, { status: 502 })
   }
 

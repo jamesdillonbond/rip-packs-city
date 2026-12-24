@@ -38,7 +38,7 @@ export async function GET(req: NextRequest) {
       p_offset: offset,
     });
     if (error) {
-      console.log(`[admin-listing-retry-rows] rpc error: ${error.message}`);
+      console.error(`[admin-listing-retry-rows] rpc error: ${error.message}`);
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
     return NextResponse.json({ rows: data ?? [], limit, offset });

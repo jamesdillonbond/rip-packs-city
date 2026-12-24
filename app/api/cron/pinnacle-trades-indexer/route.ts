@@ -626,7 +626,7 @@ async function runIndexer(req: NextRequest) {
     })
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
-    console.log(`[${PIPELINE_NAME}] fatal:`, msg)
+    console.error(`[${PIPELINE_NAME}] fatal:`, msg)
     await logPipelineRun({ startedAtIso, ok: false, errorMsg: msg, extra: { phase: "fatal" } })
     return NextResponse.json({ error: msg }, { status: 500 })
   }

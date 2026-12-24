@@ -35,7 +35,7 @@ export async function GET(req: NextRequest) {
       supabaseAdmin.rpc("get_rpc_traction_activity"),
     ]);
     if (overview.error) {
-      console.log(`[admin-analytics-overview] rpc error: ${overview.error.message}`);
+      console.error(`[admin-analytics-overview] rpc error: ${overview.error.message}`);
       return NextResponse.json({ error: overview.error.message }, { status: 500 });
     }
     const base = (overview.data ?? {}) as Record<string, unknown>;
@@ -48,7 +48,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ ...base, traction: traction.data ?? null, traction_error: traction.data ? null : "traction snapshot returned no payload" });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    console.log(`[admin-analytics-overview] fatal: ${msg}`);
+    console.error(`[admin-analytics-overview] fatal: ${msg}`);
     return NextResponse.json({ error: msg }, { status: 500 });
   }
 }

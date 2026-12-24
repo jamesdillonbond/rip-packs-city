@@ -290,6 +290,7 @@ export default function RookiesBoardClient({ initial, initialDegraded = null }: 
           { v: "mint_one", l: "Top mint-1" },
         ].map((opt) => (
           <button
+            aria-pressed={sort === opt.v}
             key={opt.v}
             className={`rpc-rk-pill ${sort === opt.v ? "rpc-rk-pill-active" : ""}`}
             onClick={() => setSort(opt.v as SortKey)}

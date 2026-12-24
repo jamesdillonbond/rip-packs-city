@@ -400,12 +400,14 @@ export default function OfferSpreadBoardClient({
         <div className="rpc-os-pill-group" aria-label="Bid meets floor">
           <span className="rpc-os-pill-label">BID</span>
           <button
+            aria-pressed={!bidMeetsOnly}
             className={`rpc-os-pill ${!bidMeetsOnly ? "rpc-os-pill-active" : ""}`}
             onClick={() => setBidMeetsOnly(false)}
           >
             Any
           </button>
           <button
+            aria-pressed={bidMeetsOnly}
             className={`rpc-os-pill ${bidMeetsOnly ? "rpc-os-pill-active" : ""}`}
             onClick={() => setBidMeetsOnly(true)}
           >

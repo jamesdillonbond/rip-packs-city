@@ -33,7 +33,7 @@ export async function GET(_req: NextRequest, { params }: RouteParams) {
       { p_addr: addr }
     )
     if (error) {
-      console.log("[wallets/position-transfers] rpc_error", error.message)
+      console.error("[wallets/position-transfers] rpc_error", error.message)
       return NextResponse.json({ error: "position_transfers_failed" }, { status: 500 })
     }
 
@@ -47,7 +47,7 @@ export async function GET(_req: NextRequest, { params }: RouteParams) {
       },
     })
   } catch (e: any) {
-    console.log("[wallets/position-transfers] error", e?.message || e)
+    console.error("[wallets/position-transfers] error", e?.message || e)
     return NextResponse.json({ error: "position_transfers_failed" }, { status: 500 })
   }
 }

@@ -180,6 +180,7 @@ export default function AllDayScarcityBoardClient({
           <span className="rpc-ads-pill-label">TIER</span>
           {(["ALL", "LEGENDARY", "RARE", "UNCOMMON", "COMMON", "ULTIMATE"] as TierFilter[]).map((t) => (
             <button
+              aria-pressed={tier === t}
               key={t}
               className={`rpc-ads-pill ${tier === t ? "rpc-ads-pill-active" : ""}`}
               onClick={() => setTier(t)}

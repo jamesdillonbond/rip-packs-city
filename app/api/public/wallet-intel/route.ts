@@ -53,8 +53,11 @@ export async function GET(req: NextRequest) {
     )
 
     if (error) {
-      console.log("[wallet-intel] rpc error:", error.message)
-      return NextResponse.json({ error: "Failed to fetch wallet intel" }, { status: 500 })
+      // 2026-12-24: this branch logged at info level and answered a fixed 500, so a
+      // 25 s read timeout (three in one night's log) reached no Vercel error group
+      // and told the caller a transient failure was permanent. The shared helper
+      // logs at error level and answers a timeout as a retryable 503.
+      return apiErrorResponse(error, "api/public/wallet-intel")
     }
 
     const intel = data && typeof data === "object" ? data : {}
@@ -68,7 +71,6 @@ export async function GET(req: NextRequest) {
     if (moments === null || moments === 0) {
       const idx = await walletIndexState(supabase, wallet)
       if (!idx.ok) {
-        console.log("[wallet-intel] index-state read failed")
         return apiErrorResponse(idx.error, "api/public/wallet-intel")
       }
       if (!idx.indexed) {
@@ -108,11 +110,8 @@ export async function GET(req: NextRequest) {
       },
     })
   } catch (err: any) {
-    console.error("[wallet-intel] error:", err?.message ?? err)
-    // ⚠ ANON-FACING, and this file already had the right answer 14 lines up:
-    // the rpc-error path returns the fixed copy "Failed to fetch wallet intel".
-    // This catch leaked `err.message` instead — the /api/sets shape, to anonymous
-    // visitors. Matched to the existing copy so the status is unchanged.
-    return NextResponse.json({ error: "Failed to fetch wallet intel" }, { status: 500 })
+    // ⚠ ANON-FACING: this catch once leaked `err.message` to anonymous visitors
+    // (the /api/sets shape). The shared helper logs the detail and returns safe copy.
+    return apiErrorResponse(err, "api/public/wallet-intel")
   }
 }

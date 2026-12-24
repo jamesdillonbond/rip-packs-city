@@ -48,7 +48,7 @@ export async function GET(req: NextRequest) {
     )
 
     if (error) {
-      console.log("[loans/lender-performance] rpc_error", error.message)
+      console.error("[loans/lender-performance] rpc_error", error.message)
       return NextResponse.json({ error: "lender_performance_failed" }, { status: 500 })
     }
 
@@ -67,7 +67,7 @@ export async function GET(req: NextRequest) {
       }
     )
   } catch (e: any) {
-    console.log("[loans/lender-performance] error", e?.message || e)
+    console.error("[loans/lender-performance] error", e?.message || e)
     return NextResponse.json({ error: "lender_performance_failed" }, { status: 500 })
   }
 }

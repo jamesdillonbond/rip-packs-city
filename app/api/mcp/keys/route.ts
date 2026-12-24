@@ -173,7 +173,7 @@ export async function POST(req: NextRequest) {
   });
 
   if (error) {
-    console.log("[mcp/keys POST] issue failed:", error.message);
+    console.error("[mcp/keys POST] issue failed:", error.message);
     return NextResponse.json({ error: "Failed to issue key" }, { status: 500 });
   }
 
@@ -235,7 +235,7 @@ export async function GET() {
     const { data, error } = await (supabase as any).rpc("mcp_list_keys", { p_wallet_address: wallet });
     if (error) {
       // Same for a failed list read: a partial list must not render as the whole one.
-      console.log(`[mcp/keys GET] mcp_list_keys failed for ${wallet}:`, error.message);
+      console.error(`[mcp/keys GET] mcp_list_keys failed for ${wallet}:`, error.message);
       return NextResponse.json({ error: "Key list read failed — try again" }, { status: 503 });
     }
     const rows = (data ?? []) as KeyRow[];

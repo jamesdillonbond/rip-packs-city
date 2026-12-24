@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, duration_ms: durationMs, result: data ?? null });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    console.log(`[refresh-flowty-analytics] fatal: ${msg}`);
+    console.error(`[refresh-flowty-analytics] fatal: ${msg}`);
     return NextResponse.json({ ok: false, error: msg }, { status: 500 });
   }
 }

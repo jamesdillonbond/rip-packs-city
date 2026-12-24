@@ -81,6 +81,7 @@ export default function SetCompletersBoardClient({
       <div style={{ marginTop: 18, display: "flex", gap: 8, flexWrap: "wrap" }}>
         {([["completers", "Most completers"], ["rate", "Completion rate"], ["size", "Set size"]] as [SortKey, string][]).map(([k, label]) => (
           <button
+            aria-pressed={sort === k}
             key={k}
             onClick={() => setSort(k)}
             className="rpc-mono"

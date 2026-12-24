@@ -174,6 +174,7 @@ export default function PinnacleScarcityBoardClient({
           <span className="rpc-ps-pill-label">FRANCHISE</span>
           {(["ALL", "Pixar", "Star Wars", "Marvel", "Walt Disney"] as FranchiseFilter[]).map((f) => (
             <button
+              aria-pressed={franchise === f}
               key={f}
               className={`rpc-ps-pill ${franchise === f ? "rpc-ps-pill-active" : ""}`}
               onClick={() => setFranchise(f)}

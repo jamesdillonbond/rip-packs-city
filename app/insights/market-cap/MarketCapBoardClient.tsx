@@ -275,7 +275,7 @@ export default function MarketCapBoardClient({
       </div>
       <div style={{ marginTop: 10, display: "flex", gap: 8, flexWrap: "wrap" }}>
         {DRILL_GROUPS.map((g) => (
-          <button key={g} type="button" onClick={() => load(collection, g)} disabled={loading} className="rpc-mono" style={pillStyle(group === g)}>
+          <button aria-pressed={group === g} key={g} type="button" onClick={() => load(collection, g)} disabled={loading} className="rpc-mono" style={pillStyle(group === g)}>
             {groupLabelFor(g, collection)}
           </button>
         ))}

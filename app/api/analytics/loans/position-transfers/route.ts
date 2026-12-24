@@ -20,7 +20,7 @@ export async function GET() {
       {}
     )
     if (error) {
-      console.log("[loans/position-transfers] rpc_error", error.message)
+      console.error("[loans/position-transfers] rpc_error", error.message)
       return NextResponse.json({ error: "position_transfers_failed" }, { status: 500 })
     }
 
@@ -34,7 +34,7 @@ export async function GET() {
       },
     })
   } catch (e: any) {
-    console.log("[loans/position-transfers] error", e?.message || e)
+    console.error("[loans/position-transfers] error", e?.message || e)
     return NextResponse.json({ error: "position_transfers_failed" }, { status: 500 })
   }
 }

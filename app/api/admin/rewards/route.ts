@@ -324,7 +324,7 @@ export async function POST(req: NextRequest) {
     }
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    console.log(`[admin/rewards] fatal: ${msg}`);
+    console.error(`[admin/rewards] fatal: ${msg}`);
     return NextResponse.json({ error: msg }, { status: 500 });
   }
 }

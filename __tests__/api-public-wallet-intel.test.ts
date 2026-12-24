@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest"
 // Route integration test for /api/public/wallet-intel. Constructs a module-level
 // service-role client via @supabase/supabase-js createClient and wraps the
 // get_wallet_intel_summary RPC. Pins the pre-DB Flow-address guard (400), the
-// happy path, and the rpc-error → 500 (with the generic client-facing message).
+// happy path, and the rpc-error paths (a timeout is a retryable 503; anything else a safe 500).
 
 const state: { data: any; error: any; tables: Record<string, { data: any; error: any }>; reads: string[]; delayMs: number } = {
   delayMs: 0,
@@ -88,7 +88,12 @@ describe("GET /api/public/wallet-intel", () => {
       const p = GET(req(`${BASE}?wallet=0xbd94cade097e50ac`))
       await vi.advanceTimersByTimeAsync(26_000)
       const res = await p
-      expect(res.status).toBe(500)
+      // a timeout is transient: retryable 503 with Retry-After, never a flat 500
+      expect(res.status).toBe(503)
+      expect(res.headers.get("Retry-After")).toBe("30")
+      const body = await res.json()
+      expect(body.code).toBe("timeout")
+      expect(body.retryable).toBe(true)
     } finally {
       vi.useRealTimers()
     }
@@ -135,10 +140,33 @@ describe("GET /api/public/wallet-intel", () => {
     expect(state.reads).toEqual([])
   })
 
-  it("500s with a generic message on an RPC error", async () => {
-    state.error = { message: "internal rpc detail" }
-    const res = await GET(req(`${BASE}?wallet=0xbd94cade097e50ac`))
-    expect(res.status).toBe(500)
-    expect((await res.json()).error).toBe("Failed to fetch wallet intel")
+  it("500s on an RPC error without passing the driver's message through, and logs it at error level", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {})
+    try {
+      state.error = { message: "internal rpc detail" }
+      const res = await GET(req(`${BASE}?wallet=0xbd94cade097e50ac`))
+      expect(res.status).toBe(500)
+      const text = JSON.stringify(await res.json())
+      expect(text).not.toContain("internal rpc detail")
+      expect(text).toContain('"code":"internal"')
+      // the detail reaches the log at error level, where Vercel groups it
+      expect(spy.mock.calls.some((c) => String(c[0]).includes("api/public/wallet-intel") && String(c[0]).includes("internal rpc detail"))).toBe(true)
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it("answers a statement timeout as a retryable 503", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {})
+    try {
+      state.error = { code: "57014", message: "canceling statement due to statement timeout" }
+      const res = await GET(req(`${BASE}?wallet=0xbd94cade097e50ac`))
+      expect(res.status).toBe(503)
+      const body = await res.json()
+      expect(body.retryable).toBe(true)
+      expect(JSON.stringify(body)).not.toContain("canceling statement")
+    } finally {
+      spy.mockRestore()
+    }
   })
 })

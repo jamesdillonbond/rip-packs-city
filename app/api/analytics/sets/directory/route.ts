@@ -70,7 +70,7 @@ export async function GET(req: NextRequest) {
     )
 
     if (error) {
-      console.log("[analytics/sets/directory] rpc_error", error.message)
+      console.error("[analytics/sets/directory] rpc_error", error.message)
       return NextResponse.json({ error: "sets_directory_failed" }, { status: 500 })
     }
 
@@ -88,7 +88,7 @@ export async function GET(req: NextRequest) {
       }
     )
   } catch (e: any) {
-    console.log("[analytics/sets/directory] error", e?.message || e, `elapsed=${Date.now() - t0}ms`)
+    console.error("[analytics/sets/directory] error", e?.message || e, `elapsed=${Date.now() - t0}ms`)
     return NextResponse.json({ error: "sets_directory_failed" }, { status: 500 })
   }
 }

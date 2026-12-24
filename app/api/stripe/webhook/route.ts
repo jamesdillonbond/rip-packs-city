@@ -30,7 +30,7 @@ const endpointSecret = process.env.STRIPE_WEBHOOK_SECRET || ""
 // A failed write or lookup now answers the same retryable 503 the invoice path
 // already uses, so Stripe's exponential backoff re-delivers the event.
 function retryable(step: string, eventId: string, message: string) {
-  console.log(`[stripe/webhook] ${step} failed for ${eventId}: ${message} — 503 so Stripe retries`)
+  console.error(`[stripe/webhook] ${step} failed for ${eventId}: ${message} — 503 so Stripe retries`)
   return NextResponse.json({ error: `${step} failed — Stripe will retry` }, { status: 503 })
 }
 

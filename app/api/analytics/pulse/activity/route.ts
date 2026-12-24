@@ -69,7 +69,7 @@ export async function GET(req: NextRequest) {
     )
 
     if (error) {
-      console.log("[analytics/pulse/activity] rpc_error", error.message)
+      console.error("[analytics/pulse/activity] rpc_error", error.message)
       return NextResponse.json({ error: "pulse_activity_failed" }, { status: 500 })
     }
 
@@ -87,7 +87,7 @@ export async function GET(req: NextRequest) {
       }
     )
   } catch (e: any) {
-    console.log("[analytics/pulse/activity] error", e?.message || e, `elapsed=${Date.now() - t0}ms`)
+    console.error("[analytics/pulse/activity] error", e?.message || e, `elapsed=${Date.now() - t0}ms`)
     return NextResponse.json({ error: "pulse_activity_failed" }, { status: 500 })
   }
 }

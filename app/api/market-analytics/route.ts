@@ -101,7 +101,7 @@ export async function GET(req: NextRequest) {
         })
 
     if (error) {
-      console.log("[market-analytics] daily RPC error:", error.message)
+      console.error("[market-analytics] daily RPC error:", error.message)
       return NextResponse.json({ error: "Query failed" }, { status: 500 })
     }
 
@@ -314,7 +314,7 @@ export async function GET(req: NextRequest) {
 
     return response
   } catch (err) {
-    console.log("[market-analytics] error:", err instanceof Error ? err.message : String(err))
+    console.error("[market-analytics] error:", err instanceof Error ? err.message : String(err))
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
 }

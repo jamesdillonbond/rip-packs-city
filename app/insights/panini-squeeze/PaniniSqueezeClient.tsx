@@ -466,10 +466,10 @@ export default function PaniniSqueezeClient({
         <input placeholder="Filter player or parallel…" value={q} onChange={(e) => setQ(e.target.value.trim().toLowerCase())} />
         <div className="psq-seg">
           {CAPS.map((c) => (
-            <button key={c.k} className={cap === c.k ? "on" : ""} onClick={() => setCap(c.k)}>{c.label}</button>
+            <button aria-pressed={cap === c.k} key={c.k} className={cap === c.k ? "on" : ""} onClick={() => setCap(c.k)}>{c.label}</button>
           ))}
         </div>
-        <div className="psq-seg"><button className={rookie ? "on" : ""} onClick={() => setRookie(!rookie)}>Rookies</button></div>
+        <div className="psq-seg"><button aria-pressed={rookie} className={rookie ? "on" : ""} onClick={() => setRookie(!rookie)}>Rookies</button></div>
         {leagueOptions.length >= 2 ? (
           <div className="psq-seg" role="group" aria-label="League or brand" data-testid="psq-league">
             <button aria-pressed={league === ""} className={league === "" ? "on" : ""} onClick={() => setLeague("")}>All</button>

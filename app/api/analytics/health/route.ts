@@ -26,7 +26,7 @@ export async function GET() {
       {}
     )
     if (error) {
-      console.log("[health] rpc_error", error.message)
+      console.error("[health] rpc_error", error.message)
       return NextResponse.json({ error: "health_failed" }, { status: 500 })
     }
 
@@ -40,7 +40,7 @@ export async function GET() {
       },
     })
   } catch (e: any) {
-    console.log("[health] error", e?.message || e)
+    console.error("[health] error", e?.message || e)
     return NextResponse.json({ error: "health_failed" }, { status: 500 })
   }
 }

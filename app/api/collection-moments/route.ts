@@ -346,7 +346,7 @@ export async function GET(req: NextRequest) {
       : pageDb.rpc("get_wallet_moments_with_fmv", rpcParams))
 
     if (rpcError) {
-      console.log("[collection-moments] RPC error:", JSON.stringify(rpcError))
+      console.error("[collection-moments] RPC error:", JSON.stringify(rpcError))
       return NextResponse.json({ error: "Database query failed" }, { status: 500 })
     }
 

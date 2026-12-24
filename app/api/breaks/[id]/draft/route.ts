@@ -156,7 +156,7 @@ export async function POST(
     )
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
-    console.log(`[breaks/draft] random-source query failed: ${msg}`)
+    console.error(`[breaks/draft] random-source query failed: ${msg}`)
     return NextResponse.json({ error: `flow query failed: ${msg}` }, { status: 502 })
   }
 

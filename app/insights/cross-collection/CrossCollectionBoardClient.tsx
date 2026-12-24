@@ -260,6 +260,7 @@ export default function CrossCollectionBoardClient({ initial, initialFailed = fa
           { v: "ufc", l: "UFC" },
         ].map((opt) => (
           <button
+            aria-pressed={sort === opt.v}
             key={opt.v}
             className={`rpc-cc-pill ${sort === opt.v ? "rpc-cc-pill-active" : ""}`}
             onClick={() => setSort(opt.v as SortKey)}

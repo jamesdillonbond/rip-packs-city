@@ -45,7 +45,7 @@ export async function GET(_req: NextRequest, { params }: RouteParams) {
         console.log("[analytics/sets/detail] not_found", set_id)
         return NextResponse.json({ error: "set_not_found" }, { status: 404 })
       }
-      console.log("[analytics/sets/detail] rpc_error", error.message)
+      console.error("[analytics/sets/detail] rpc_error", error.message)
       return NextResponse.json({ error: "sets_detail_failed" }, { status: 500 })
     }
 
@@ -61,7 +61,7 @@ export async function GET(_req: NextRequest, { params }: RouteParams) {
       },
     })
   } catch (e: any) {
-    console.log("[analytics/sets/detail] error", e?.message || e, `elapsed=${Date.now() - t0}ms`)
+    console.error("[analytics/sets/detail] error", e?.message || e, `elapsed=${Date.now() - t0}ms`)
     return NextResponse.json({ error: "sets_detail_failed" }, { status: 500 })
   }
 }

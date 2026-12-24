@@ -573,7 +573,7 @@ export async function GET(req: NextRequest) {
     });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    console.log(`[flowty-analytics] fatal: ${msg}`);
+    console.error(`[flowty-analytics] fatal: ${msg}`);
     return NextResponse.json({ error: msg }, { status: 500 });
   }
 }
