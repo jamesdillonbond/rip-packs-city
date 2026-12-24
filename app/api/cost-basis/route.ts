@@ -11,6 +11,7 @@ import { boundedRead } from "@/lib/api/bounded-read";
 import { createClient } from "@supabase/supabase-js"
 import { getCollection } from "@/lib/collections"
 import { requireOwnedKey } from "@/lib/auth/owner-key-guard"
+import { isUfcAptosBinder } from "@/lib/ufc-aptos"
 
 /**
  * Resolve a collection slug to its id.
@@ -152,8 +153,18 @@ export async function GET(req: NextRequest) {
     return apiErrorResponse(error, "api/cost-basis");
   }
 
+  // UFC Strike (2026-12-24): the Moments this wallet's linked Aptos accounts hold, at what the collector paid for
+  // them on Aptos, or on Flow before they migrated. Keyed "aptos:<token>", the binder's own id for an Aptos row, so
+  // nothing here can land on a Flow Moment. A failed read leaves those rows at an em dash, never a wrong price.
+  let acquisitions = data ?? []
+  if (collectionSlug && isUfcAptosBinder(collectionSlug)) {
+    const aptos = await boundedRead((supabase as any).rpc("get_ufc_aptos_cost_basis", { p_flow_address: normalized.toLowerCase() }), "api/cost-basis/get_ufc_aptos_cost_basis")
+    if (aptos.error) console.error("[api/cost-basis] ufc aptos:", aptos.error)
+    else if (Array.isArray(aptos.data)) acquisitions = [...acquisitions, ...aptos.data]
+  }
+
   return NextResponse.json(
-    { acquisitions: data ?? [] },
+    { acquisitions },
     { headers: { "Cache-Control": "private, max-age=60" } }
   )
 }

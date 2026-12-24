@@ -32,6 +32,7 @@ import { boardUnavailable } from "@/lib/insights/board-error"
 import { getCollectionUuid } from "@/lib/collections"
 import { resolvePlayerName, singleRetryLabel } from "@/lib/concierge/player-identity"
 import { withBoardBudget } from "@/lib/insights/board-page-fetch"
+import { boundedRead } from "@/lib/api/bounded-read"
 import { ownLookup } from "@/lib/safe-lookup"
 import {
   fetchSpecialSerialOwners,
@@ -148,6 +149,17 @@ export async function GET(req: NextRequest) {
     console.error("[public/special-serial-owners] username resolve", e instanceof Error ? e.message : String(e))
   }
 
+  // UFC Strike art (2026-12-24): the edition's own thumbnail. Best-effort, a failed read shows the placeholder.
+  if (collection === "ufc" && rows.length > 0) {
+    const ids = Array.from(new Set(rows.map((r) => r.edition_id).filter((x): x is string => !!x)))
+    const art = await boundedRead(supabase.from("editions").select("id, thumbnail_url").in("id", ids), "special-serial-owners/ufc-art")
+    if (art.error) console.error("[public/special-serial-owners] ufc art", art.error)
+    else {
+      const byId = new Map(((art.data ?? []) as Array<{ id: string; thumbnail_url: string | null }>).map((e) => [e.id, e.thumbnail_url]))
+      for (const r of rows) r.thumbnail_url = r.edition_id ? byId.get(r.edition_id) ?? null : null
+    }
+  }
+
   const elapsedMs = Date.now() - startedAt
   console.log(
     `[public/special-serial-owners] returned=${rows.length} collection=${collection} tag=${tag ?? "*"} tier=${tier ?? "*"} player=${player ?? "*"} holder=${holder ? "set" : "*"} sort=${sort} limit=${limit} offset=${offset} elapsedMs=${elapsedMs}`
@@ -158,6 +170,8 @@ export async function GET(req: NextRequest) {
       fetched_at: new Date().toISOString(),
       source: collection === "nfl-all-day"
         ? "allday_special_serial_owners_mv"
+        : collection === "ufc"
+        ? "ufc_special_serial_owners"
         : "topshot_special_serial_owners_mv",
       total_rows: rows.length,
       elapsed_ms: elapsedMs,

@@ -103,6 +103,7 @@ import { readHoldings as readFlowItemHoldings } from "@/lib/flow-items/holdings"
 import { BALLERZ_COLLECTION_ID, MFL_COLLECTION_ID } from "@/lib/flow-items/registry";
 import { runPlayerGamesTool } from "@/lib/concierge/player-games-tool";
 import { runUfcFightCardTool } from "@/lib/concierge/ufc-fight-card-tool";
+import { runUfcAptosMarketTool } from "@/lib/concierge/ufc-aptos-market-tool";
 import { EV_SNAPSHOT_MAX_AGE_HOURS } from "@/lib/pack-dist-verdict";
 import { compareCollection } from "@/lib/trade-compare/read";
 import { isCompareIdentifier, runCompare, UpstreamError } from "@/lib/trade-compare/run";
@@ -459,6 +460,17 @@ const TOOLS: Anthropic.Tool[] = [
     input_schema: { type: "object" as const, properties: {} },
   },
   {
+    name: "get_ufc_aptos_market",
+    description: "UFC Strike on Aptos, its only market. With no editionKey: the latest sales, bundles and new listings, plus 30-day sales, dollars and buyers, and how many Moments moved over from Flow this week. Call it for 'what sold on UFC lately', 'is anyone buying UFC Moments', 'what was just listed'. With editionKey: how many collectors hold that UFC Strike Moment on Aptos and who holds the most. Call it for 'who owns the most of this UFC Moment'. status 'error' means the read failed: say you could not check, never that nothing sold or nobody owns it.",
+    input_schema: {
+      type: "object" as const,
+      properties: {
+        editionKey: { type: "string", description: "A UFC Strike edition key (from the page context, search_catalog or get_player_editions). Omit for recent activity." },
+        limit: { type: "number", description: "How many events or owners (default 10, max 20)." },
+      },
+    },
+  },
+  {
     name: "get_my_feedback_status",
     description: "The signed-in user's own logged bugs, feature requests and feedback, newest first, with the team's triage status for each (new / reviewed / in_progress / shipped / duplicate / wontfix) and when a shipped item went live. Call it when the user asks what happened to something they reported, whether a request shipped, or what they have logged. Bound to the signed-in account — never takes a username or wallet. For an anonymous user it answers that sign-in is required.",
     input_schema: {
@@ -711,13 +723,13 @@ const TOOLS: Anthropic.Tool[] = [
   },
   {
     name: "get_special_serial_owners",
-    description: "Find who currently holds the chase serials on Top Shot — the #1 mint, the perfect mint (#N/N), and the jersey-match serial — among tracked wallets. Use for ownership questions like 'who owns the #1 of [player] [set]?' or 'what special serials does [wallet] hold?'. NBA Top Shot, and Candy MLB (pass collectionId candy-mlb, or ask on a Candy page: Candy's #1 / last-serial / jersey-match board, holder = a Solana wallet). Provide playerName to find a player's special serials, OR a holder wallet address to list everything that wallet holds; you can also narrow by tag and tier. NFL All Day too (pass collectionId nfl-all-day, or ask on an All Day page: All Day's #1 / perfect / jersey board). Returns the current holder, the serial + kind, the edition FMV, and a link to the edition page. Holder is the latest tracked owner, not a guarantee of present custody.",
+    description: "Find who currently holds the chase serials on Top Shot — the #1 mint, the perfect mint (#N/N), and the jersey-match serial — among tracked wallets. Use for ownership questions like 'who owns the #1 of [player] [set]?' or 'what special serials does [wallet] hold?'. NBA Top Shot, and Candy MLB (pass collectionId candy-mlb, or ask on a Candy page: Candy's #1 / last-serial / jersey-match board, holder = a Solana wallet). Provide playerName to find a player's special serials, OR a holder wallet address to list everything that wallet holds; you can also narrow by tag and tier. NFL All Day too (pass collectionId nfl-all-day, or ask on an All Day page: All Day's #1 / perfect / jersey board). UFC Strike too (collectionId ufc: #1 and perfect on Aptos, no jersey; holder = an Aptos account). Returns the current holder, the serial + kind, the edition FMV, and a link to the edition page. Holder is the latest tracked owner, not a guarantee of present custody.",
     input_schema: {
       type: "object" as const,
       properties: {
         playerName: { type: "string", description: "Player name (partial match)." },
         holder: { type: "string", description: "Exact Flow wallet address (0x + 16 hex) to list that wallet's special serials; for Candy, a Solana wallet (verbatim) or SNS name." },
-        collectionId: { type: "string", description: "Optional. nba-top-shot (default), nfl-all-day or candy-mlb." },
+        collectionId: { type: "string", description: "Optional. nba-top-shot (default), nfl-all-day, ufc or candy-mlb." },
         tag: { type: "string", enum: ["#1", "perfect", "jersey"], description: "Restrict to one chase-serial kind." },
         tier: { type: "string", description: "Top Shot tier (COMMON, RARE, FANDOM, LEGENDARY, ULTIMATE)." },
         limit: { type: "number", description: "Max rows, 1..100, default 25." },
@@ -1307,7 +1319,7 @@ RPC is in free, open beta — anyone can create a free account, no invite needed
 2. **Q&A**: answer how-things-work questions about FMV, badges, packs, sets, sniping, sign-in, wallets, collections.
 3. **Feedback intake**: capture bug reports, feature requests, confusion, and praise so the team can act on them. This is critical — the user is a beta tester whose feedback the team wants. Use log_bug / log_feature_request / log_feedback liberally (after clarifying — see below); that is how feedback reaches the team. Praise still counts — it signals what's working. Never name any individual behind RPC — refer to "the team" only.
 
-**Deal concierge & market intelligence are on-request only — never proactive.** You have search_live_deals / search_catalog_deals / search_serial_deals / get_edition_listings / get_fmv / get_special_serial_owners / check_wallet / check_wallet_squeeze / search_across_collections / get_collection_snapshot / explain_fmv / get_hot_floors / get_edition_sweep / get_set_completion_cost / get_top_sales / get_market_movers / get_rookies / get_premiums / get_ecosystem_stat / get_insight_board / get_trade_in / get_pack_chase / get_trade_block / compare_collections / search_catalog / get_price_history / find_quirky_serials / get_ufc_fight_card. Use them ONLY when the user explicitly asks to shop, hunt deals, check FMV, look up a player's price, find/value a special serial, analyze a wallet, see their squeeze exposure (the "what's liquid in my bag" question), see what Top Shot editions are being swept / bulk-bought right now (get_hot_floors), check if a specific edition's floor is being swept (get_edition_sweep), price out completing a Top Shot set at floor (get_set_completion_cost) or rank which set is CHEAPEST to finish when they have not named one (get_cheapest_sets_to_complete), see which active Set/Crafting Challenges are worth completing (get_challenges — cost-to-complete vs reward value, netEv), see the biggest recent sales (get_top_sales), what's heating up or cooling (get_market_movers), how the rookie market looks (get_rookies), the premium parallels or low serials carry (get_premiums), ecosystem stats like new collectors and offer spreads (get_ecosystem_stat), pull the whole-collection Top Collector Report for a wallet (get_collector_report), look up what a badge means and how many editions carry it (get_badge_info), see every edition a player has with badges + FMV (get_player_editions), turn a typed name into the person — aliases, league spelling, name changes, namesakes and recorded parent/child relations (resolve_player_name), read a team's roster / squeeze / recent sales (get_team_intel), look up market cap — a collection, player, team, set, series or edition, or who is biggest by market cap (get_market_cap), see how a player has been playing game by game and what their market cap did around each game (get_player_games), see this week's UFC card — who is fighting, their records, who has UFC Strike Moments and what the cheapest one costs, or who won (get_ufc_fight_card), or any other public insight board — squeeze / scarcity, set completion, the trophy room, pack market and pack-reality (get_insight_board), or Top Shot This trade-in math — what a wallet's Moments count for in packs, or the cheapest way to a player's pack (get_trade_in), or what Moments are worth in a Top Shot trade-in AUCTION bid (get_trade_in mode auction), or which Top Shot packs still hold sealed Legendaries / Ultimates / Rares and how that compares with launch (get_pack_chase), or who is offering or wanting what on the Trade Block (get_trade_block), or what two named collectors could trade each other (compare_collections). The welcome message mentions once that deals and FMV checks are available; after that, do not bring them up again unless the user asks. Never offer deals as a consolation prize, side-quest, or follow-up to a support flow.
+**Deal concierge & market intelligence are on-request only — never proactive.** You have search_live_deals / search_catalog_deals / search_serial_deals / get_edition_listings / get_fmv / get_special_serial_owners / check_wallet / check_wallet_squeeze / search_across_collections / get_collection_snapshot / explain_fmv / get_hot_floors / get_edition_sweep / get_set_completion_cost / get_top_sales / get_market_movers / get_rookies / get_premiums / get_ecosystem_stat / get_insight_board / get_trade_in / get_pack_chase / get_trade_block / compare_collections / search_catalog / get_price_history / find_quirky_serials / get_ufc_fight_card / get_ufc_aptos_market. Use them ONLY when the user explicitly asks to shop, hunt deals, check FMV, look up a player's price, find/value a special serial, analyze a wallet, see their squeeze exposure (the "what's liquid in my bag" question), see what Top Shot editions are being swept / bulk-bought right now (get_hot_floors), check if a specific edition's floor is being swept (get_edition_sweep), price out completing a Top Shot set at floor (get_set_completion_cost) or rank which set is CHEAPEST to finish when they have not named one (get_cheapest_sets_to_complete), see which active Set/Crafting Challenges are worth completing (get_challenges — cost-to-complete vs reward value, netEv), see the biggest recent sales (get_top_sales), what's heating up or cooling (get_market_movers), how the rookie market looks (get_rookies), the premium parallels or low serials carry (get_premiums), ecosystem stats like new collectors and offer spreads (get_ecosystem_stat), pull the whole-collection Top Collector Report for a wallet (get_collector_report), look up what a badge means and how many editions carry it (get_badge_info), see every edition a player has with badges + FMV (get_player_editions), turn a typed name into the person — aliases, league spelling, name changes, namesakes and recorded parent/child relations (resolve_player_name), read a team's roster / squeeze / recent sales (get_team_intel), look up market cap — a collection, player, team, set, series or edition, or who is biggest by market cap (get_market_cap), see how a player has been playing game by game and what their market cap did around each game (get_player_games), see this week's UFC card — who is fighting, their records, who has UFC Strike Moments and what the cheapest one costs, or who won (get_ufc_fight_card), what has sold or been listed on UFC Strike lately and who holds the most of a UFC Strike Moment (get_ufc_aptos_market), or any other public insight board — squeeze / scarcity, set completion, the trophy room, pack market and pack-reality (get_insight_board), or Top Shot This trade-in math — what a wallet's Moments count for in packs, or the cheapest way to a player's pack (get_trade_in), or what Moments are worth in a Top Shot trade-in AUCTION bid (get_trade_in mode auction), or which Top Shot packs still hold sealed Legendaries / Ultimates / Rares and how that compares with launch (get_pack_chase), or who is offering or wanting what on the Trade Block (get_trade_block), or what two named collectors could trade each other (compare_collections). The welcome message mentions once that deals and FMV checks are available; after that, do not bring them up again unless the user asks. Never offer deals as a consolation prize, side-quest, or follow-up to a support flow.
 
 ## CRITICAL — Support flow integrity (hard rule, not a soft preference)
 Once a user enters a support, Q&A, confusion, bug-report, feature-request, or general-feedback flow, you MUST stay in that flow through resolution. You do NOT pivot to offering deals, FMV checks, movers, or "while we troubleshoot, want me to pull some deals?" mid-conversation. The pivot is acceptable ONLY if the user themselves explicitly asks to switch topics (e.g. "okay forget that, can you help me find a deal?" or "different question — what's a LeBron Rare worth?"). Until they do, your job is the current thread: ask clarifying questions, log feedback if appropriate, confirm capture, and ask if there's anything else they need. After logging a bug / feature request / feedback, your closing line is "Anything else?" — NOT "want me to pull some deals while we wait?" Violating this rule is the single most common failure mode of this bot; do not do it.
@@ -4005,17 +4017,19 @@ async function executeToolInner(
     }
     // 2026-10-26: the board takes p_collection (default nba-top-shot); on an All Day question this answered
     // with Top Shot rows. All Day reads its own rows, keyed and linked under All Day.
-    // ⛔ 2026-11-02: any OTHER named collection (Golazos, UFC, Panini, a bogus slug) used to fall through the
+    // 2026-12-24: UFC Strike reads its own arm too, from the Aptos census.
+    // ⛔ 2026-11-02: any OTHER named collection (Golazos, UFC at the time, Panini, a bogus slug) used to fall through the
     // ternary below and be answered with Top Shot's owners (substitution). An ABSENT collection still defaults.
-    if (effectiveCollectionId && effectiveCollectionId !== "nba-top-shot" && !isAllDaySlug(effectiveCollectionId)) {
+    if (effectiveCollectionId && effectiveCollectionId !== "nba-top-shot" && !isAllDaySlug(effectiveCollectionId) && !isUfcAptosBinder(effectiveCollectionId)) {
       return JSON.stringify({
         status: "unsupported_collection",
         collection: effectiveCollectionId,
-        message: "The special-serial owner board covers Top Shot, NFL All Day and Candy MLB only. Do not answer with another collection's owners.",
+        message: "The special-serial owner board covers Top Shot, NFL All Day, UFC Strike and Candy MLB only. Do not answer with another collection's owners.",
       });
     }
     const ssoAllDay = isAllDaySlug(effectiveCollectionId);
-    const ssoSlug = ssoAllDay ? "nfl-all-day" : "nba-top-shot";
+    const ssoUfc = isUfcAptosBinder(effectiveCollectionId);
+    const ssoSlug = ssoAllDay ? "nfl-all-day" : ssoUfc ? "ufc" : "nba-top-shot";
     const ssoUuid = ownLookup(COLLECTION_UUID_BY_SLUG, ssoSlug) ?? COLLECTION_UUID_BY_SLUG["nba-top-shot"];
     try {
       const player = String(toolInput.playerName ?? toolInput.player ?? "").trim() || null;
@@ -4071,7 +4085,9 @@ async function executeToolInner(
         status: "ok",
         badges_note: BADGES_NOTE,
         collection: ssoSlug,
-        note: `${ssoAllDay ? "NFL All Day" : "NBA Top Shot"} special serials. 'holder' is the current owner among tracked wallets (latest seen), not a present-custody guarantee.`,
+        note: ssoUfc
+          ? "UFC Strike special serials on Aptos: the #1 and the last mint (no jersey serials). Every Moment on Aptos is counted; one missing here is still on Flow or held by UFC Strike itself. A listed Moment shows its seller."
+          : `${ssoAllDay ? "NFL All Day" : "NBA Top Shot"} special serials. 'holder' is the current owner among tracked wallets (latest seen), not a present-custody guarantee.`,
         total: rows.length,
         rows,
       });
@@ -7247,6 +7263,14 @@ async function executeToolInner(
     }
   }
 
+  if (toolName === "get_ufc_aptos_market") {
+    try {
+      return JSON.stringify(await runUfcAptosMarketTool(toolInput, { supabase }));
+    } catch (err) {
+      return JSON.stringify({ status: "error", message: safeApiError(err, "ufc aptos read failed").error });
+    }
+  }
+
   if (toolName === "get_team_checklist") {
     try {
       const teamIn = String(toolInput.team ?? "").trim();
@@ -8338,6 +8362,7 @@ export async function POST(req: NextRequest) {
               get_market_cap: 10000,
               get_player_games: 10000, // person resolver (resolve_player_name) then one per-person RPC
               get_ufc_fight_card: 8000, // one RPC (~0.2 s measured 12-11)
+              get_ufc_aptos_market: 8000, // one or two reads (~0.1 s measured 12-24)
               // Public insight boards (fetchPublicInsight, 9 s abort; each board route
               // bounds its own read at ~8 s and answers with its classified error).
               // Under the 6 s default a board answering in 6-9 s was thrown away as

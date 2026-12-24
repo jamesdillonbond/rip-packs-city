@@ -223,3 +223,29 @@ describe("computeFilteredSortedRows", () => {
     expect(out.map((r) => r.momentId)).toEqual(["b", "a", "c"])
   })
 })
+
+// 2026-12-24: UFC Strike's Aptos rows never pass through the API's sort, so FMV / Serial / Acquired / Paid left them
+// in arrival order. With one among them the loaded rows are ordered on screen, both chains together.
+describe("server-sorted columns with UFC Strike Aptos rows", () => {
+  const rows = [
+    row({ momentId: "f1", chain: "flow", fmv: 3, serialNumber: 9, costBasis: 2, acquiredAt: "2024-01-01T00:00:00Z" }),
+    row({ momentId: "a1", chain: "aptos", fmv: null, serialNumber: 1, costBasis: null, acquiredAt: null }),
+    row({ momentId: "a2", chain: "aptos", fmv: 8, serialNumber: 4, costBasis: 12, acquiredAt: "2026-01-01T00:00:00Z" }),
+  ]
+  const order = (sortKey: "fmv" | "serial" | "acquired" | "paid", sortDirection: "asc" | "desc") =>
+    computeFilteredSortedRows(rows, view({ sortKey, sortDirection }), ctx()).map((r) => r.momentId).join(" ")
+
+  it("orders by each column in both directions, a row with no value last either way", () => {
+    expect(order("fmv", "desc")).toBe("a2 f1 a1")
+    expect(order("fmv", "asc")).toBe("f1 a2 a1")
+    expect(order("serial", "asc")).toBe("a1 a2 f1")
+    expect(order("serial", "desc")).toBe("f1 a2 a1")
+    expect(order("acquired", "desc")).toBe("a2 f1 a1")
+    expect(order("paid", "desc")).toBe("a2 f1 a1")
+    expect(order("paid", "asc")).toBe("f1 a2 a1")
+  })
+  it("a list with no Aptos row keeps the API's order", () => {
+    const flow = [rows[0], row({ momentId: "f2", chain: "flow", fmv: 50 })]
+    expect(computeFilteredSortedRows(flow, view({ sortKey: "fmv", sortDirection: "desc" }), ctx()).map((r) => r.momentId)).toEqual(["f1", "f2"])
+  })
+})

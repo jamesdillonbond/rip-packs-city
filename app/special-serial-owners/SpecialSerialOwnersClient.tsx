@@ -28,6 +28,7 @@ type TierFilter = "all" | string;
 const COLLECTIONS: { val: BoardCollection; label: string }[] = [
   { val: "nba-top-shot", label: "Top Shot" },
   { val: "nfl-all-day", label: "NFL All Day" },
+  { val: "ufc", label: "UFC Strike" },
 ];
 
 // Both collections carry all three tags. AllDay's jersey tag was enabled
@@ -46,6 +47,12 @@ const TAGS_BY_COLLECTION: Record<BoardCollection, { val: TagFilter; label: strin
     { val: "perfect", label: "Perfect" },
     { val: "jersey", label: "Jersey" },
   ],
+  // Fighters wear no number.
+  ufc: [
+    { val: "all", label: "All" },
+    { val: "#1", label: "#1 Mint" },
+    { val: "perfect", label: "Perfect" },
+  ],
 };
 const TIERS_BY_COLLECTION: Record<BoardCollection, { val: TierFilter; label: string }[]> = {
   "nba-top-shot": [
@@ -62,6 +69,16 @@ const TIERS_BY_COLLECTION: Record<BoardCollection, { val: TierFilter; label: str
     { val: "UNCOMMON", label: "Uncommon" },
     { val: "RARE", label: "Rare" },
     { val: "LEGENDARY", label: "Legendary" },
+    { val: "ULTIMATE", label: "Ultimate" },
+  ],
+  ufc: [
+    { val: "all", label: "All" },
+    { val: "COMMON", label: "Common" },
+    { val: "FANDOM", label: "Fandom" },
+    { val: "UNCOMMON", label: "Uncommon" },
+    { val: "RARE", label: "Rare" },
+    { val: "EPIC", label: "Epic" },
+    { val: "CHAMPION", label: "Champion" },
     { val: "ULTIMATE", label: "Ultimate" },
   ],
 };
@@ -175,10 +192,19 @@ export default function SpecialSerialOwnersClient({ initialPlayer = "", initialC
           </div>
           <p className="rpc-sso-lede">
             Who actually holds the chase serials on{" "}
-            {collection === "nfl-all-day" ? "NFL All Day" : "Top Shot"} — the <strong>#1 mint</strong>,
-            the <strong>perfect mint</strong> (#N&nbsp;of&nbsp;N), and the{" "}
-            <strong>jersey-match</strong>{" "}
-            serial of every edition. Current holder among tracked wallets, with the edition&apos;s FMV.
+            {collection === "ufc" ? (
+              <>
+                UFC Strike: the <strong>#1 mint</strong> and the <strong>perfect mint</strong> (#N&nbsp;of&nbsp;N) of
+                every edition that has moved to Aptos, with the edition&apos;s FMV.
+              </>
+            ) : (
+              <>
+                {collection === "nfl-all-day" ? "NFL All Day" : "Top Shot"} — the <strong>#1 mint</strong>,
+                the <strong>perfect mint</strong> (#N&nbsp;of&nbsp;N), and the{" "}
+                <strong>jersey-match</strong>{" "}
+                serial of every edition. Current holder among tracked wallets, with the edition&apos;s FMV.
+              </>
+            )}
           </p>
         </section>
 
@@ -253,11 +279,11 @@ export default function SpecialSerialOwnersClient({ initialPlayer = "", initialC
             ))}
           </div>
           <label className="rpc-sso-search">
-            <span className="rpc-sso-pill-label">PLAYER</span>
+            <span className="rpc-sso-pill-label">{collection === "ufc" ? "FIGHTER" : "PLAYER"}</span>
             <input
               value={playerInput}
               onChange={(e) => onPlayerChange(e.target.value)}
-              placeholder="Search player…"
+              placeholder={collection === "ufc" ? "Search fighter…" : "Search player…"}
               className="rpc-sso-input"
             />
           </label>
@@ -265,7 +291,7 @@ export default function SpecialSerialOwnersClient({ initialPlayer = "", initialC
             <span className="rpc-sso-pill-label">SORT</span>
             <select value={sort} onChange={(e) => setSort(e.target.value as OwnersSortKey)} className="rpc-sso-select">
               <option value="fmv">Edition FMV (desc)</option>
-              <option value="recent">Most recently held</option>
+              <option value="recent">{collection === "ufc" ? "Most recently moved" : "Most recently held"}</option>
             </select>
           </label>
         </section>
@@ -346,7 +372,14 @@ export default function SpecialSerialOwnersClient({ initialPlayer = "", initialC
 
         <section className="rpc-sso-footer">
           <h3 className="rpc-sso-h3">What this board is</h3>
-          {collection === "nfl-all-day" ? (
+          {collection === "ufc" ? (
+            <p>
+              Every UFC Strike Moment on Aptos is counted, so a <strong>#1 mint</strong> or{" "}
+              <strong>perfect mint</strong> (the last serial, #N&nbsp;of&nbsp;N) missing here is still on Flow or held
+              by UFC Strike itself. A listed Moment shows its seller. The FMV shown is the edition&apos;s cached
+              fair-market value, not a serial-specific estimate. Per-serial last-sale detail lives on the edition page.
+            </p>
+          ) : collection === "nfl-all-day" ? (
             <p>
               For every canonical NFL All Day edition we identify three chase serials — the{" "}
               <strong>#1 mint</strong>, the <strong>perfect mint</strong> (the last serial, #N&nbsp;of&nbsp;N),

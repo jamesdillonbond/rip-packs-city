@@ -11,10 +11,12 @@ describe("boardSeed", () => {
     expect(boardSeed({ player: "LeBron James" })).toEqual({ player: "LeBron James", collection: "nba-top-shot" })
     expect(boardSeed(undefined)).toEqual({ player: "", collection: "nba-top-shot" })
   })
-  it("both spellings of the two covered collections are accepted", () => {
+  it("both spellings of the covered collections are accepted", () => {
     expect(boardSeed({ collection: "nfl-all-day" }).collection).toBe("nfl-all-day")
     expect(boardSeed({ collection: "nfl_all_day" }).collection).toBe("nfl-all-day")
     expect(boardSeed({ collection: "NBA-Top-Shot" }).collection).toBe("nba-top-shot")
+    expect(boardSeed({ collection: "ufc" }).collection).toBe("ufc")
+    expect(boardSeed({ collection: "ufc_strike" }).collection).toBe("ufc")
   })
   it("a present collection the board does not cover is REFUSED, never Top Shot", () => {
     for (const c of ["candy-mlb", "disney-pinnacle", "panini-blockchain", "nope"]) {

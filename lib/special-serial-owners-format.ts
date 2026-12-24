@@ -3,6 +3,7 @@
 // measures). Bodies are byte-identical to the originals; the page imports these.
 
 import { usdSignFirst } from "@/lib/usd-format"
+import { proxyIpfsImageUrl } from "@/lib/ipfs-media"
 
 export function fmtMoney(n: number | null): string {
   const neg = usdSignFirst(n, fmtMoney); if (neg !== null) return neg
@@ -27,6 +28,8 @@ export function tierColor(tier: string | null): string {
     case "LEGENDARY": return "var(--tier-legendary)"
     case "ULTIMATE": return "var(--tier-ultimate)"
     case "RARE": return "var(--tier-rare)"
+    case "CHAMPION": return "var(--tier-champion)" // UFC Strike
+    case "EPIC": return "var(--tier-epic)" // UFC Strike
     case "FANDOM": return "var(--tier-fandom)"
     case "UNCOMMON": return "var(--tier-rare)" // AllDay Uncommon — reuse the rare hue
     case "COMMON": return "var(--tier-common)"
@@ -47,6 +50,7 @@ export interface OwnerRowLike {
   circulation_count?: number | null
   edition_key?: string | null
   nft_id?: string | null
+  thumbnail_url?: string | null
 }
 
 /** "#serial / circulation" when circulation is known, else "#serial". */
@@ -67,6 +71,8 @@ export function momentImg(r: OwnerRowLike, collection: string): string | null {
     if (!r.edition_key) return null
     return `https://media.nflallday.com/editions/${encodeURIComponent(r.edition_key)}/media/image?width=384&format=webp&quality=90`
   }
+  // UFC Strike art is the edition's own, attached by the route; an Aptos holder has no Top Shot media id.
+  if (collection === "ufc") return proxyIpfsImageUrl(r.thumbnail_url ?? null, 160) ?? null
   if (!r.nft_id) return null
   return `https://assets.nbatopshot.com/media/${encodeURIComponent(r.nft_id)}/image?width=384`
 }

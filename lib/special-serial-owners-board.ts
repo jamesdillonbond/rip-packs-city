@@ -28,19 +28,25 @@ export type OwnersSortKey = "fmv" | "recent"
 // appear, and the comment/copy were written to describe the broken behaviour
 // rather than the data. Fixed by audit_20260727_allday_special_serials_jersey_arm
 // (211 jersey rows on a board that previously held 593).
-export type OwnersCollection = "nba-top-shot" | "nfl-all-day"
-export const VALID_COLLECTIONS: OwnersCollection[] = ["nba-top-shot", "nfl-all-day"]
+//
+// UFC Strike joined 2026-12-24 (view ufc_special_serial_owners): every Moment on Aptos is counted, so its #1 and
+// last-mint holders are complete rather than "among tracked wallets". No jersey tag: fighters wear no number.
+export type OwnersCollection = "nba-top-shot" | "nfl-all-day" | "ufc"
+export const VALID_COLLECTIONS: OwnersCollection[] = ["nba-top-shot", "nfl-all-day", "ufc"]
 
 export const VALID_TAGS: SpecialSerialTag[] = ["#1", "perfect", "jersey"]
 export const VALID_TAGS_BY_COLLECTION: Record<OwnersCollection, SpecialSerialTag[]> = {
   "nba-top-shot": ["#1", "perfect", "jersey"],
   "nfl-all-day": ["#1", "perfect", "jersey"],
+  ufc: ["#1", "perfect"],
 }
 
 export const VALID_TIERS = new Set(["COMMON", "RARE", "FANDOM", "LEGENDARY", "ULTIMATE"])
 // AllDay tier vocabulary present on the board (distinct from Top Shot's FANDOM).
 export const VALID_TIERS_ALLDAY = new Set(["COMMON", "UNCOMMON", "RARE", "LEGENDARY", "ULTIMATE"])
+export const VALID_TIERS_UFC = new Set(["COMMON", "UNCOMMON", "FANDOM", "RARE", "EPIC", "CHAMPION", "ULTIMATE"])
 export function validTiersFor(collection: string): Set<string> {
+  if (collection === "ufc") return VALID_TIERS_UFC
   return collection === "nfl-all-day" ? VALID_TIERS_ALLDAY : VALID_TIERS
 }
 
@@ -62,6 +68,8 @@ export type OwnerRow = {
   nft_id: string | null
   holder_seen_at: string | null
   edition_fmv: number | null
+  /** Edition art, attached by the public route for UFC Strike only (the others build theirs from an id). */
+  thumbnail_url?: string | null
 }
 
 function num(v: unknown): number | null {

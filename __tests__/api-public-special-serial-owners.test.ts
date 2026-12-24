@@ -8,7 +8,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest"
 // circuits, keeping the test to the handler's own logic. Pins the 400 collection
 // guard, the happy path, and the fetch-error → 500.
 
-const fetchState: { rows: any[]; err: any; byPlayer: Record<string, any[]> | null; resolve: any } = { rows: [], err: null, byPlayer: null, resolve: null }
+const fetchState: { rows: any[]; err: any; byPlayer: Record<string, any[]> | null; resolve: any; art: { data: any; error: any } } = { rows: [], err: null, byPlayer: null, resolve: null, art: { data: [], error: null } }
 
 vi.mock("@/lib/special-serial-owners-board", async (importOriginal) => {
   const actual = await importOriginal<any>()
@@ -26,7 +26,7 @@ vi.mock("@/lib/special-serial-owners-board", async (importOriginal) => {
 // returning holder_address: null; provide a harmless stub so the import resolves.
 vi.mock("@/lib/supabase", () => ({
   supabaseAdmin: {
-    from: () => ({}),
+    from: () => ({ select: () => ({ in: async () => fetchState.art }) }),
     // #207: resolve_player_name, for the accent-blind retry.
     rpc: async () => ({ data: fetchState.resolve, error: null }),
   },
@@ -42,6 +42,7 @@ beforeEach(() => {
   fetchState.err = null
   fetchState.byPlayer = null
   fetchState.resolve = null
+  fetchState.art = { data: [], error: null }
 })
 
 describe("GET /api/public/special-serial-owners", () => {
@@ -65,6 +66,21 @@ describe("GET /api/public/special-serial-owners", () => {
     expect(body.meta.source).toBe("topshot_special_serial_owners_mv")
     expect(body.meta.total_rows).toBe(1)
     expect(body.rows).toHaveLength(1)
+  })
+
+  // 2026-12-24: UFC Strike joined the board. No jersey tag, its own tiers, and each edition's own art.
+  it("UFC Strike: its own source, tiers and art; a jersey tag is refused; failed art keeps the rows", async () => {
+    fetchState.rows = [{ edition_id: "e1", holder_address: null, serial: 1, tag: "#1" }]
+    fetchState.art = { data: [{ id: "e1", thumbnail_url: "https://ipfs.io/ipfs/Qm1" }], error: null }
+    const ok = await (await GET(req(`${BASE}?collection=ufc&tier=champion`))).json()
+    expect(ok.meta.source).toBe("ufc_special_serial_owners")
+    expect(ok.rows[0].thumbnail_url).toBe("https://ipfs.io/ipfs/Qm1")
+    expect((await GET(req(`${BASE}?collection=ufc&tag=jersey`))).status).toBe(400)
+    fetchState.rows = [{ edition_id: "e1", holder_address: null, serial: 1, tag: "#1" }]
+    fetchState.art = { data: null, error: { message: "boom" } }
+    const bad = await GET(req(`${BASE}?collection=ufc`))
+    expect(bad.status).toBe(200)
+    expect((await bad.json()).rows).toHaveLength(1)
   })
 
   it("500s when the fetch throws", async () => {

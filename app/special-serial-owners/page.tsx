@@ -19,10 +19,12 @@ export default async function SpecialSerialOwnersPage(props: { searchParams: Pro
     // A collection this board does not cover: refuse, never another collection's holders (board-seed.ts).
     return (
       <div data-testid="sso-unsupported-collection" style={{ padding: "48px 16px", maxWidth: 720, margin: "0 auto", fontFamily: "var(--font-mono)", fontSize: 14, color: "var(--rpc-text-secondary)", lineHeight: 1.6 }}>
-        The special-serial holders board covers NBA Top Shot and NFL All Day only.{" "}
+        The special-serial holders board covers NBA Top Shot, NFL All Day and UFC Strike only.{" "}
         <Link href="/special-serial-owners" style={{ color: "var(--rpc-text-primary)" }}>Top Shot</Link>
         {" · "}
         <Link href="/special-serial-owners?collection=nfl-all-day" style={{ color: "var(--rpc-text-primary)" }}>NFL All Day</Link>
+        {" · "}
+        <Link href="/special-serial-owners?collection=ufc" style={{ color: "var(--rpc-text-primary)" }}>UFC Strike</Link>
       </div>
     )
   }

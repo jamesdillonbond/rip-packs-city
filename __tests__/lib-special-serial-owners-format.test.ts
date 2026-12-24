@@ -66,6 +66,10 @@ describe("special-serial-owners-format — editionHref / momentImg", () => {
     expect(momentImg({ serial: 1, edition_key: "42" }, "nfl-all-day")).toContain("media.nflallday.com/editions/42/media/image")
     expect(momentImg({ serial: 1, edition_key: null }, "nfl-all-day")).toBeNull()
   })
+  it("momentImg uses the edition's own art for UFC Strike, and never a Top Shot media id", () => {
+    expect(momentImg({ serial: 1, thumbnail_url: "https://ipfs.io/ipfs/bafyabc/image.png" }, "ufc")).toMatch(/bafyabc/)
+    expect(momentImg({ serial: 1, nft_id: "abc" }, "ufc")).toBeNull()
+  })
   it("momentImg uses TopShot nft-keyed art otherwise", () => {
     expect(momentImg({ serial: 1, nft_id: "abc" }, "nba-top-shot")).toContain("assets.nbatopshot.com/media/abc/image")
     expect(momentImg({ serial: 1, nft_id: null }, "nba-top-shot")).toBeNull()

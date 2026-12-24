@@ -197,3 +197,19 @@ describe("SpecialSerialOwnersClient — seeded from the edition-page link", () =
     expect(url.searchParams.get("collection")).toBe("nfl-all-day")
   })
 })
+
+// 2026-12-24: UFC Strike, from the Aptos census. Fighters wear no number, so no jersey filter and no jersey copy.
+describe("SpecialSerialOwnersClient — UFC Strike", () => {
+  it("reads the UFC board and offers no jersey tag", async () => {
+    const f = okFetch([{ ...ROW, serial: 1, tag: "#1", tier: "CHAMPION", player_name: "Conor McGregor", edition_key: "MCG", holder_address: "0x" + "a".repeat(64), holder_username: null }])
+    vi.stubGlobal("fetch", f)
+    render(<SpecialSerialOwnersClient initialCollection="ufc" />)
+    await waitFor(() => expect(screen.getByText("Conor McGregor")).toBeTruthy())
+    expect((f.mock.calls as unknown[][]).some((c) => String(c[0]).includes("special-serial-owners?collection=ufc"))).toBe(true)
+    expect(screen.queryByText("Jersey")).toBeNull()
+    expect(screen.queryByText(/jersey-match/)).toBeNull()
+    expect(screen.getByText("Champion")).toBeTruthy()
+    expect(screen.getByText("Conor McGregor").getAttribute("href")).toBe("/ufc/edition/MCG")
+    expect(screen.getByText("0xaaaa…aaaa").getAttribute("href")).toBe(`/ufc/collection?wallet=0x${"a".repeat(64)}`)
+  })
+})

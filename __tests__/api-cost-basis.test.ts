@@ -15,12 +15,14 @@ const state: {
   configRow: any
   configError: any
   rpcCalls: Array<{ fn: string; params: any }>
+  ufcAptos: { data: any; error: any }
 } = {
   costBasis: { data: [], error: null },
   acq: { data: null, error: null },
   configRow: null,
   configError: null,
   rpcCalls: [],
+  ufcAptos: { data: [], error: null },
 }
 
 vi.mock("@supabase/supabase-js", () => {
@@ -35,6 +37,7 @@ vi.mock("@supabase/supabase-js", () => {
       rpc: async (fn: string, params: any) => {
         state.rpcCalls.push({ fn, params })
         if (fn === "get_wallet_acquisition_data_scoped") return state.acq
+        if (fn === "get_ufc_aptos_cost_basis") return state.ufcAptos
         return state.costBasis
       },
     }),
@@ -63,6 +66,7 @@ beforeEach(() => {
   state.configRow = null
   state.configError = null
   state.rpcCalls = []
+  state.ufcAptos = { data: [], error: null }
   gate.deny = null
   gate.calls = []
 })
@@ -261,3 +265,37 @@ describe("a collection with no acquisition data says so, rather than answering e
   })
 })
 
+
+// 2026-12-24 — UFC Strike moved to Aptos: what the owner paid follows the Moment there.
+describe("GET /api/cost-basis — UFC Strike's Aptos half", () => {
+  const W = "0xAF78a4360000fe85"
+  const paid = { nft_id: "aptos:0xt1", buy_price: 12, acquired_date: "2026-01-01", acquisition_method: "marketplace", bought_on: "aptos" }
+
+  it("adds the linked Aptos accounts' purchases to a UFC answer", async () => {
+    state.configRow = { collection_id: "ufc-uuid" }
+    state.costBasis = { data: [{ nft_id: "1", buy_price: 3 }], error: null }
+    state.ufcAptos = { data: [paid], error: null }
+    const j = await (await GET(req(`http://x/api/cost-basis?wallet=${W}&collection=ufc`))).json()
+    expect(j.acquisitions.map((a: any) => a.nft_id)).toEqual(["1", "aptos:0xt1"])
+    expect(state.rpcCalls.find((c) => c.fn === "get_ufc_aptos_cost_basis")?.params).toEqual({ p_flow_address: W.toLowerCase() })
+  })
+
+  it("a failed Aptos read keeps the Flow half and claims no price for the rest", async () => {
+    state.configRow = { collection_id: "ufc-uuid" }
+    state.costBasis = { data: [{ nft_id: "1", buy_price: 3 }], error: null }
+    state.ufcAptos = { data: null, error: { message: "boom" } }
+    const res = await GET(req(`http://x/api/cost-basis?wallet=${W}&collection=ufc`))
+    expect(res.status).toBe(200)
+    expect((await res.json()).acquisitions).toEqual([{ nft_id: "1", buy_price: 3, acquisition_method: null }])
+  })
+
+  it("no other collection reads it, and a stranger's wallet reads nothing", async () => {
+    state.configRow = { collection_id: "ts-uuid" }
+    await GET(req(`http://x/api/cost-basis?wallet=${W}&collection=nba-top-shot`))
+    expect(state.rpcCalls.some((c) => c.fn === "get_ufc_aptos_cost_basis")).toBe(false)
+    state.rpcCalls = []
+    gate.deny = new Response("{}", { status: 403 })
+    expect((await GET(req(`http://x/api/cost-basis?wallet=${W}&collection=ufc`))).status).toBe(403)
+    expect(state.rpcCalls).toEqual([])
+  })
+})

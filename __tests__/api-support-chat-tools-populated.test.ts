@@ -994,7 +994,7 @@ describe("concierge tools — no Top Shot substitution for an uncovered collecti
     tag: "#1", holder_address: "0xbd94cade097e50ac", edition_fmv: 250, edition_key: "1:2",
   }
 
-  for (const col of ["laliga-golazos", "ufc-strike", "panini-blockchain", "not-a-collection"]) {
+  for (const col of ["laliga-golazos", "panini-blockchain", "not-a-collection"]) {
     it(`get_special_serial_owners refuses ${col} (no Top Shot owners, no Top Shot links)`, async () => {
       install({ "rpc:get_special_serial_owners_board": { data: [boardRow], error: null } })
       script("get_special_serial_owners", { tag: "#1", collectionId: col })
@@ -1005,6 +1005,18 @@ describe("concierge tools — no Top Shot substitution for an uncovered collecti
       expect(JSON.stringify(r)).not.toContain("/nba-top-shot/")
     })
   }
+
+  // 2026-12-24: UFC Strike has its own arm (the Aptos census), so it answers, and only as UFC Strike.
+  it("get_special_serial_owners answers UFC Strike as UFC Strike", async () => {
+    install({ "rpc:get_special_serial_owners_board": { data: [{ ...boardRow, player_name: "Conor McGregor", edition_key: "MCG" }], error: null } })
+    script("get_special_serial_owners", { tag: "#1", collectionId: "ufc" })
+    await POST(post("who owns the #1s"))
+    const r = toolResult()
+    expect(r).toMatchObject({ status: "ok", collection: "ufc" })
+    expect((r.rows as any[])[0].edition_url).toContain("/ufc/edition/MCG")
+    expect(String(r.note)).toContain("on Aptos")
+    expect(JSON.stringify(r)).not.toContain("/nba-top-shot/")
+  })
 
   it("no-change controls: Top Shot and All Day still answer", async () => {
     for (const col of ["nba-top-shot", "nfl-all-day"]) {

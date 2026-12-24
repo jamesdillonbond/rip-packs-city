@@ -28,7 +28,7 @@ import { acquisitionMethodLabel } from "@/lib/analytics/shape"
 import { track } from "@/lib/telemetry/track"
 import { pickLoading } from "@/lib/schonely"
 import { MarketplaceStatusBanner } from "@/components/marketplace-status"
-import { isUfcAptosBinder, isAptosAccountAddress, aptosHoldingToRow, mergeUfcAptosAnswers, type UfcAptosState, type UfcAptosHoldingsAnswer } from "@/lib/ufc-aptos"
+import { isUfcAptosBinder, isAptosAccountAddress, aptosHoldingToRow, mergeUfcAptosAnswers, withAptosCostBasis, type UfcAptosState, type UfcAptosHoldingsAnswer } from "@/lib/ufc-aptos"
 import AutoSearchReader, { type AutoSearchSource } from "@/components/collection/AutoSearchReader"
 import { useSessionOwner } from "@/lib/hooks/useSessionOwner"
 import { fetchSavedWalletForCollection, fetchSavedUfcAptosAccount } from "@/lib/profile/saved-wallet-for-collection"
@@ -1437,7 +1437,7 @@ function WalletMomentsBody() {
   // James" held only his rows, and clearing the filter still showed only those. When a filter the LIST was read with
   // changes, read the list again. A list read without one already holds everything and is filtered on screen.
   useEffect(function() {
-    if (!hasSearched || !activeWallet || loading) return
+    if (!hasSearched || !activeWallet || loading || isAptosAccountAddress(activeWallet)) return
     const want = viewScope()
     if (["player", "series", "tier"].every(function(k) { return !(k in listScopeRef.current) || listScopeRef.current[k] === want[k] })) return
     setRows([])
@@ -1513,7 +1513,9 @@ function WalletMomentsBody() {
     // For server-sortable columns, re-fetch from page 1 with new sort
     // ⚠ The SAME list filter-sort.ts skips its client re-sort for. A private copy
     // here lacked "paid", so clicking Paid neither re-fetched nor re-sorted.
-    if (SERVER_SORTABLE_KEYS.includes(next) && activeWallet) {
+    // An Aptos account (UFC Strike) has no list on the API to re-read: every row is loaded and sorted on screen.
+    // Asking anyway answered "Top Shot's username lookup is unavailable" over the reader's binder (2026-12-24).
+    if (SERVER_SORTABLE_KEYS.includes(next) && activeWallet && !isAptosAccountAddress(activeWallet)) {
       const newServerSort = sortKeyToServerSort(next, newDir)
       setServerSortBy(newServerSort)
       setRows([])
@@ -1613,8 +1615,9 @@ function WalletMomentsBody() {
   const allRows = useMemo(function() {
     if (!isUfcAptosBinder(collectionSlug)) return rows
     const flow = rows.map(function(r) { return r.chain ? r : { ...r, chain: "flow" as const } })
-    return ufcAptosCurrent ? flow.concat(ufcAptosCurrent.rows) : flow
-  }, [rows, collectionSlug, ufcAptosCurrent])
+    // 2026-12-24: an Aptos row shows what its owner paid (/api/cost-basis answers the wallet's owner only).
+    return ufcAptosCurrent ? flow.concat(withAptosCostBasis(ufcAptosCurrent.rows, costBasis)) : flow
+  }, [rows, collectionSlug, ufcAptosCurrent, costBasis])
 
   const batchEditionStats = useMemo(() => buildBatchEditionStats(allRows), [allRows])
 

@@ -2767,7 +2767,7 @@ const PINS = [
     fn: "get_special_serial_owners_board",
     test: "supabase/tests/get_special_serial_owners_board.sql",
     migration:
-      "supabase/migrations/20260801230900_audit_20260801_snapshot_get_special_serial_owners_board.sql",
+      "supabase/migrations/20261224213643_audit_20261224_ufc_joins_special_serial_owners_board.sql",
   },
   {
     fn: "get_active_challenges",
@@ -2925,6 +2925,17 @@ const PINS = [
     fn: "get_ufc_moment_chain",
     test: "supabase/tests/ufc_aptos_reads.sql",
     migration: "supabase/migrations/20261224171705_audit_20261224_ufc_aptos_reads_from_the_feed.sql",
+  },
+  {
+    // 2026-12-24 (Trevor, "Keep going"): what a UFC collector paid follows the Moment to Aptos; never past a later sale.
+    fn: "get_ufc_aptos_cost_basis",
+    test: "supabase/tests/ufc_aptos_cost_basis.sql",
+    migration: "supabase/migrations/20261224213116_audit_20261224_ufc_aptos_cost_basis_and_special_serial_holders.sql",
+  },
+  {
+    fn: "get_edition_special_serials",
+    test: "supabase/tests/ufc_aptos_cost_basis.sql",
+    migration: "supabase/migrations/20261224213116_audit_20261224_ufc_aptos_cost_basis_and_special_serial_holders.sql",
   },
   {
     // 2026-12-24 (Trevor, "Do it all"): UFC reads over the Aptos change feed. A listed Moment counts for its seller.

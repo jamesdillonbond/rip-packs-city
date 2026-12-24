@@ -154,6 +154,22 @@ export function aptosHoldingToRow(m: UfcAptosHolding): MomentRow {
 }
 
 /**
+ * Aptos rows with what their owner paid, from /api/cost-basis (keyed "aptos:<token>", this row's own momentId).
+ * A row with no entry is returned as it was: no price on record, never $0.
+ */
+export function withAptosCostBasis(
+  rows: MomentRow[],
+  costBasis: ReadonlyMap<string, { buyPrice: number; acquiredDate: string; acquisitionMethod: string | null; costBasisLabel: string | null }>,
+): MomentRow[] {
+  if (costBasis.size === 0) return rows
+  return rows.map((r) => {
+    const cb = r.chain === "aptos" ? costBasis.get(r.momentId) : undefined
+    if (!cb || !(cb.buyPrice > 0)) return r
+    return { ...r, costBasis: cb.buyPrice, costBasisLabel: cb.costBasisLabel, acquisitionMethod: cb.acquisitionMethod ?? undefined, acquiredAt: cb.acquiredDate || null }
+  })
+}
+
+/**
  * Empty-state copy for the UFC binder table, which lists BOTH chains (2026-11-26). "Not linked" and "linked,
  * holds none" are indistinguishable here, so the copy names what was searched and claims nothing more.
  */

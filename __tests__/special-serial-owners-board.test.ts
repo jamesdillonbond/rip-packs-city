@@ -26,19 +26,21 @@ import {
 // Kept as a POSITIVE pin so the tag cannot be silently dropped again.
 
 describe("collection + tag whitelists", () => {
-  it("covers exactly Top Shot and AllDay", () => {
-    expect(VALID_COLLECTIONS).toEqual(["nba-top-shot", "nfl-all-day"])
+  it("covers exactly Top Shot, AllDay and UFC Strike", () => {
+    expect(VALID_COLLECTIONS).toEqual(["nba-top-shot", "nfl-all-day", "ufc"])
   })
 
-  it("gives BOTH collections all three tags — AllDay's jersey tag is real data, not a stub", () => {
+  it("gives Top Shot and AllDay all three tags — AllDay's jersey tag is real data, not a stub", () => {
     expect(VALID_TAGS).toEqual(["#1", "perfect", "jersey"])
     expect(VALID_TAGS_BY_COLLECTION["nba-top-shot"]).toEqual(["#1", "perfect", "jersey"])
     expect(VALID_TAGS_BY_COLLECTION["nfl-all-day"]).toEqual(["#1", "perfect", "jersey"])
     // Every collection on the board must accept every tag the board renders,
     // or the UI can offer a filter the API 400s on.
-    for (const coll of VALID_COLLECTIONS) {
+    for (const coll of ["nba-top-shot", "nfl-all-day"] as const) {
       expect(VALID_TAGS_BY_COLLECTION[coll]).toContain("jersey")
     }
+    // UFC Strike has none to offer: fighters wear no number, so the filter would always be empty.
+    expect(VALID_TAGS_BY_COLLECTION.ufc).toEqual(["#1", "perfect"])
   })
 })
 

@@ -6,7 +6,8 @@
 // so the filter branches and the client-sort comparator ladder are a
 // standalone, unit-tested surface. Deterministic given (rows, view, ctx); the
 // server-sortable columns (fmv/serial/acquired/paid) are already ordered by the
-// API and are intentionally left untouched here.
+// API and are intentionally left untouched here, unless UFC Strike Aptos rows
+// (which the API never sees) are among them.
 
 import { normalizeSetName, buildEditionScopeKey } from "@/lib/wallet-normalize"
 import { playerNameKey } from "@/lib/filter-match"
@@ -36,6 +37,17 @@ export interface FilterSortContext {
 // list CollectionTabClient.toggleSort re-fetches for: a key here that the click
 // handler does NOT re-fetch is sorted by NOBODY (Paid was, until 2026-10-31).
 export const SERVER_SORTABLE_KEYS: SortKey[] = ["fmv", "serial", "acquired", "paid"]
+
+// The value a server-sorted column orders by, null when the row has none.
+function serverSortValue(r: MomentRow, key: SortKey): number | null {
+  const v =
+    key === "fmv" ? r.fmv
+    : key === "serial" ? r.serialNumber ?? r.serial
+    : key === "paid" ? (r.costBasis != null && r.costBasis > 0 ? r.costBasis : r.lastPurchasePrice)
+    : r.acquiredAt ? Date.parse(r.acquiredAt)
+    : null
+  return typeof v === "number" && Number.isFinite(v) ? v : null
+}
 
 export function computeFilteredSortedRows(
   rows: MomentRow[],
@@ -72,6 +84,16 @@ export function computeFilteredSortedRows(
     }
     return true
   })
+
+  // 2026-12-24: UFC Strike's Aptos rows never pass through the API's sort, so FMV, Serial, Acquired and Paid did
+  // nothing to them and an all-Aptos binder could not be sorted by any of the four. With one on screen the loaded
+  // rows are ordered here, both chains together; a row with no value goes last either way.
+  if (SERVER_SORTABLE_KEYS.includes(view.sortKey) && filtered.some((r) => r.chain === "aptos")) {
+    const dir = view.sortDirection === "asc" ? 1 : -1
+    const keyed = filtered.map((r) => ({ r, v: serverSortValue(r, view.sortKey) }))
+    keyed.sort((a, b) => (a.v == null ? (b.v == null ? 0 : 1) : b.v == null ? -1 : (a.v - b.v) * dir))
+    return keyed.map((k) => k.r)
+  }
 
   // Only apply client-side sort for non-server-sortable columns.
   if (!SERVER_SORTABLE_KEYS.includes(view.sortKey)) {

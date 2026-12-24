@@ -5,13 +5,15 @@
 // and the signed-in page 500'd (CI build-render, 2026-10-26, a33bf9e). Keep anything a
 // server component calls out of a "use client" file.
 
-export type BoardCollection = "nba-top-shot" | "nfl-all-day"
+export type BoardCollection = "nba-top-shot" | "nfl-all-day" | "ufc"
 
 const BOARD_COLLECTION_BY_PARAM: Record<string, BoardCollection> = {
   "nba-top-shot": "nba-top-shot",
   nba_top_shot: "nba-top-shot",
   "nfl-all-day": "nfl-all-day",
   nfl_all_day: "nfl-all-day",
+  ufc: "ufc",
+  ufc_strike: "ufc",
 }
 
 /** Seeds from the URL (2026-10-26): edition pages link `?player=<name>[&collection=nfl-all-day]`, and the
