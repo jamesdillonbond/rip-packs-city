@@ -38,6 +38,15 @@ const addCert = (n: string) => {
 }
 
 describe("MyPhysicalCards — the list", () => {
+  it("a long list shows twelve cards until asked, and still totals all of them", async () => {
+    serve({ GET: [listOf(Array.from({ length: 30 }, (_, i) => raw({ id: `r${i}` })))] })
+    render(<MyPhysicalCards />)
+    expect((await screen.findByTestId("cards-raw")).children).toHaveLength(12)
+    expect(screen.getByText(/\$75\.00 at TCGplayer market for all cards/)).toBeTruthy()
+    fireEvent.click(screen.getByRole("button", { name: "Show all 30" }))
+    expect(screen.getByTestId("cards-raw").children).toHaveLength(30)
+  })
+
   it("says it is loading, then that a clean empty read is empty", async () => {
     serve({ GET: [listOf([])] })
     render(<MyPhysicalCards />)

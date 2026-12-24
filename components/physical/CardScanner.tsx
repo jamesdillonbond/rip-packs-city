@@ -15,6 +15,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { parseCardText, SCAN_GAMES, type ScanGame } from "@/lib/physical/card-scan"
 import { certCandidates } from "@/lib/physical/psa"
+import { cardDay } from "@/lib/physical/profile-section"
 
 type Card = {
   single_id: string
@@ -387,7 +388,7 @@ export default function CardScanner() {
                   : `${lookup.cards.length} cards carry that number — tap yours.`}
               </p>
             )}
-            <ul data-testid="scan-cards" style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 10 }}>
+            <ul data-testid="scan-cards" style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(130px, 1fr))", gap: 10 }}>
               {lookup.cards.map((c) => (
                 <li key={c.single_id}>
                   <button type="button" aria-pressed={picked === c.single_id} onClick={() => pick(c.single_id)} style={{ width: "100%", textAlign: "left", padding: 8, borderRadius: 10, cursor: "pointer", background: "var(--rpc-surface)", border: `2px solid ${picked === c.single_id ? "var(--rpc-red)" : "var(--rpc-border-subtle)"}`, color: "var(--rpc-text-secondary)" }}>
@@ -401,7 +402,7 @@ export default function CardScanner() {
                     <span style={{ ...muted, fontSize: 11, display: "block" }}>{c.set_name}{c.card_number ? ` · ${c.card_number}` : ""}{c.rarity ? ` · ${c.rarity}` : ""}</span>
                     {c.set_match ? <span style={{ ...muted, fontSize: 11, display: "block", color: "var(--rpc-red-text)" }}>Exact set match</span> : null}
                     <span style={{ ...mono, fontSize: 13, display: "block", marginTop: 4, color: "var(--rpc-text-primary)" }}>{usd(c.market_usd)}</span>
-                    <span style={{ ...muted, fontSize: 10 }}>{c.market_usd != null ? `TCGplayer market${c.priced_on ? ` · ${c.priced_on}` : ""}` : "No market price"}</span>
+                    <span style={{ ...muted, fontSize: 10 }}>{c.market_usd != null ? `TCGplayer market${cardDay(c.priced_on) ? ` · ${cardDay(c.priced_on)}` : ""}` : "No market price"}</span>
                   </button>
                 </li>
               ))}

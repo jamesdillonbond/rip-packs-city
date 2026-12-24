@@ -146,6 +146,7 @@ const PATTERN_PARAM_VALUES = {
   // 2026-12-24 (set checklists, PHYSICAL_SCAN preview): signed out this answers with the login page, signed in as a
   // member outside the preview it 404s; either way < 500.
   "/cards/set/[groupId]": { groupId: "1" },
+  "/cards/open/[groupId]": { groupId: "1" },
 }
 
 /** Collection ids from the registry itself — never a hand-kept list (a list

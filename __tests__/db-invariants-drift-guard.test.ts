@@ -45,6 +45,25 @@ const PINS = [
     migration: "supabase/migrations/20261224182523_audit_20261224_check_pgcron_missed_slots.sql",
   },
   {
+    // Added 2026-12-24 (new). A logged pack: the same id twice is one opening and adds no card twice; prices frozen on the day.
+    fn: "log_physical_opening",
+    test: "supabase/tests/log_physical_opening.sql",
+    migration: "supabase/migrations/20261224191308_audit_20261224_physical_profile_section_and_openings.sql",
+  },
+  {
+    // Added 2026-12-24 (new). The plain booster pack's newest price within 14 days, NULL when there is none.
+    fn: "get_set_pack_price",
+    test: "supabase/tests/log_physical_opening.sql",
+    migration: "supabase/migrations/20261224191308_audit_20261224_physical_profile_section_and_openings.sql",
+  },
+  {
+    // Added 2026-12-24 (new). Physical cards on a public profile: nothing unless the collector opted in; no price in the
+    // cards-only view; never a cert number or an unverified slab.
+    fn: "get_public_physical_cards",
+    test: "supabase/tests/get_public_physical_cards.sql",
+    migration: "supabase/migrations/20261224191308_audit_20261224_physical_profile_section_and_openings.sql",
+  },
+  {
     // Added 2026-12-24 (new). A collection import SETS counts, so the same file twice changes nothing.
     fn: "import_raw_card_claims",
     test: "supabase/tests/import_raw_card_claims.sql",

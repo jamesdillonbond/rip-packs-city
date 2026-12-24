@@ -19,6 +19,7 @@ import { getCollectionByUuid } from "@/lib/collections";
 import { isMarketClosed } from "@/lib/market-closed";
 import { accentFill, accentText, labelOn } from "@/lib/accent-text"
 import { walletTotalUsd, walletTotalCaption, type HeldPacksTotal } from "@/lib/dashboard/held-packs";
+import PublicPhysicalCards from "@/components/physical/PublicPhysicalCards"
 
 // ── Types ─────────────────────────────────────────────────────────
 interface ProfileBio {
@@ -191,6 +192,8 @@ export default function ProfileClient(props: {
   /** The SSR read FAILED, so `initialWallets` is [] out of an outage rather than
    *  out of an empty collection. Without this the two are indistinguishable. */
   initialFailed?: boolean;
+  /** 2026-12-24: the owner is in the physical-cards preview, so ask whether they show any. */
+  physicalPreview?: boolean;
 }) {
   const params = useParams();
   const username = params?.username as string;
@@ -866,6 +869,9 @@ export default function ProfileClient(props: {
             </div>
           </section>
         )}
+
+        {/* ── Physical cards (opt-in, preview) ── */}
+        {props.physicalPreview && username && <PublicPhysicalCards key={username} username={username} />}
 
         {/* ── Quick Links ── */}
         <section style={{ marginBottom: 32 }}>

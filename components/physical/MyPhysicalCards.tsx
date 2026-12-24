@@ -8,6 +8,9 @@ import { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
 import { announceClaimsChanged } from "@/lib/physical/claims-changed"
 
+/** Raw cards listed before "Show all": a big import must not bury what sits below the list. */
+const FIRST_RAW = 12
+
 type Claim = {
   id: string
   kind: "raw" | "graded"
@@ -51,6 +54,7 @@ export default function MyPhysicalCards() {
   const [list, setList] = useState<List>({ state: "loading" })
   const [cert, setCert] = useState("")
   const [certState, setCertState] = useState<{ state: "idle" | "busy" } | { state: "error" | "done"; message: string }>({ state: "idle" })
+  const [allRaw, setAllRaw] = useState(false)
   const [removeError, setRemoveError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
@@ -194,8 +198,8 @@ export default function MyPhysicalCards() {
                 ? `${usd(pricedTotal)} at TCGplayer market for ${raw.length === 1 ? "this card" : priced.length === raw.length ? "all cards" : `${priced.length} of ${raw.length} cards`}${list.state === "ok" && !list.complete ? " shown here" : ""} — the card in general, not your copy's condition.`
                 : "No TCGplayer market price for these cards yet."}
           </p>
-          <ul data-testid="cards-raw" style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 10 }}>
-            {raw.map((c) => (
+          <ul data-testid="cards-raw" style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(130px, 1fr))", gap: 10 }}>
+            {(allRaw ? raw : raw.slice(0, FIRST_RAW)).map((c) => (
               <li key={c.id} style={{ border: "1px solid var(--rpc-border-subtle)", borderRadius: 10, padding: 8, background: "var(--rpc-surface)" }}>
                 <span style={{ display: "flex", justifyContent: "center", background: "var(--rpc-black)", borderRadius: 6, aspectRatio: "5 / 7", overflow: "hidden", marginBottom: 6 }}>
                   {c.card?.image_url ? (
@@ -217,14 +221,15 @@ export default function MyPhysicalCards() {
                   </label>
                 ) : c.printing ? <span style={{ ...muted, fontSize: 10, display: "block" }}>{c.printing}</span> : null}
                 <span style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 6, flexWrap: "wrap" }}>
-                  <button type="button" aria-label={`One fewer ${c.card?.name ?? "card"}`} disabled={c.quantity <= 1} onClick={() => void setQuantity(c.id, c.quantity - 1)} style={{ ...btn(), minHeight: 32, minWidth: 32, padding: 0, fontSize: 14, opacity: c.quantity <= 1 ? 0.4 : 1 }}>−</button>
+                  <button type="button" aria-label={`One fewer ${c.card?.name ?? "card"}`} disabled={c.quantity <= 1} onClick={() => void setQuantity(c.id, c.quantity - 1)} style={{ ...btn(), minHeight: 44, minWidth: 44, padding: 0, fontSize: 16, opacity: c.quantity <= 1 ? 0.4 : 1 }}>−</button>
                   <span data-testid="raw-qty" style={{ ...mono, fontSize: 12, color: "var(--rpc-text-primary)" }}>{c.quantity}</span>
-                  <button type="button" aria-label={`One more ${c.card?.name ?? "card"}`} disabled={c.quantity >= 999} onClick={() => void setQuantity(c.id, c.quantity + 1)} style={{ ...btn(), minHeight: 32, minWidth: 32, padding: 0, fontSize: 14 }}>+</button>
-                  <button type="button" onClick={() => void remove(c.id)} style={{ ...btn(), minHeight: 32, fontSize: 11, padding: "0 10px" }}>Remove</button>
+                  <button type="button" aria-label={`One more ${c.card?.name ?? "card"}`} disabled={c.quantity >= 999} onClick={() => void setQuantity(c.id, c.quantity + 1)} style={{ ...btn(), minHeight: 44, minWidth: 44, padding: 0, fontSize: 16 }}>+</button>
+                  <button type="button" onClick={() => void remove(c.id)} style={{ ...btn(), minHeight: 44, fontSize: 11, padding: "0 12px" }}>Remove</button>
                 </span>
               </li>
             ))}
           </ul>
+          {raw.length > FIRST_RAW ? <button type="button" aria-expanded={allRaw} onClick={() => setAllRaw((v) => !v)} style={{ ...btn(), marginTop: 10 }}>{allRaw ? "Show fewer" : `Show all ${raw.length}`}</button> : null}
         </section>
       ) : null}
       {list.state === "ok" && !list.complete ? <p style={{ ...muted, marginTop: 10 }}>Showing your newest {list.claims.length}{list.total != null ? ` of ${list.total}` : ""}.</p> : null}

@@ -17,7 +17,8 @@ const permanentRedirect = vi.fn((to: string) => { throw new Error("NEXT_REDIRECT
 vi.mock("next/navigation", () => ({ notFound: () => notFound(), permanentRedirect: (to: string) => permanentRedirect(to) }))
 
 const getPublicProfile = vi.fn()
-vi.mock("@/lib/profile/public-profile", () => ({ getPublicProfile: (...a: unknown[]) => getPublicProfile(...a) }))
+const OWNER = "15548e5c-6241-4d15-9e49-1eaed584f2a2"
+vi.mock("@/lib/profile/public-profile", () => ({ getPublicProfile: (...a: unknown[]) => getPublicProfile(...a), publicProfileOwnerId: () => OWNER }))
 
 vi.mock("@/app/profile/[username]/ProfileClient", () => ({ default: () => null }))
 
@@ -44,6 +45,22 @@ describe("/profile/[username] — unknown handle", () => {
     const el = (await PublicProfilePage({ params: Promise.resolve({ username: "trevor" }) })) as any
     expect(el.props).toMatchObject({ initialFailed: false, initialWalletCount: 0 })
   })
+})
+
+// 2026-12-24: only a profile whose owner is in the physical-cards preview makes that request.
+it("asks for the physical-cards section only when the OWNER is in the preview", async () => {
+  getPublicProfile.mockResolvedValue({ ok: true, data: { username: "trevor", bio: null, trophies: [], wallets: [], wallet_count: 0 } })
+  const asked = async () => ((await PublicProfilePage({ params: Promise.resolve({ username: "trevor" }) })) as any).props.physicalPreview
+  try {
+    expect(await asked()).toBe(false)
+    vi.stubEnv("PHYSICAL_SCAN", "users")
+    vi.stubEnv("PHYSICAL_SCAN_USERS", "33a80b32-393f-4c14-87eb-b89017e65c5e")
+    expect(await asked()).toBe(false)
+    vi.stubEnv("PHYSICAL_SCAN_USERS", OWNER)
+    expect(await asked()).toBe(true)
+  } finally {
+    vi.unstubAllEnvs()
+  }
 })
 
 // 2026-10-28: /profile/<Flow address> is a fossil of two since-fixed link builders

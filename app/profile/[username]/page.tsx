@@ -28,7 +28,8 @@
 
 import { notFound, permanentRedirect } from "next/navigation"
 import ProfileClient from "./ProfileClient"
-import { getPublicProfile } from "@/lib/profile/public-profile"
+import { physicalScanAllowed } from "@/lib/physical/flags"
+import { getPublicProfile, publicProfileOwnerId } from "@/lib/profile/public-profile"
 import { normalizeFlowAddressStrict } from "@/lib/address"
 import { marketWalletHref } from "@/lib/analytics/wallet-href"
 
@@ -63,6 +64,9 @@ export default async function PublicProfilePage(props: {
     notFound()
   }
   const data = result.ok ? result.data : null
+  // 2026-12-24: the physical-cards section is a preview. Only a profile whose OWNER is in it asks for one, so every
+  // other profile makes no extra request. Whether anything shows is the owner's own setting, read by that request.
+  const physicalPreview = data ? physicalScanAllowed(publicProfileOwnerId(data)) : false
 
   // 🚨 `initialFailed` IS THE PROVENANCE OF THE SEED, AND WITHOUT IT THE SEED
   // LIES. `result.ok` was computed here and then discarded, so a failed read
@@ -87,6 +91,7 @@ export default async function PublicProfilePage(props: {
       initialWalletCount={typeof data?.wallet_count === "number" ? data.wallet_count : null}
       initialVerifiedWalletCount={typeof data?.verified_wallet_count === "number" ? data.verified_wallet_count : null}
       initialFailed={!result.ok}
+      physicalPreview={physicalPreview}
     />
   )
 }

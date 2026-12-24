@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { hasBaseSet, setProgress, type ChecklistCard, type SetScope } from "@/lib/physical/set-progress"
+import { cardDay } from "@/lib/physical/profile-section"
 
 type SetBody = { game: string; group_id: number; set_name: string; released_on: string | null; cards: ChecklistCard[] }
 type State = { state: "loading" } | { state: "missing" } | { state: "error"; message: string } | { state: "ok"; set: SetBody }
@@ -90,8 +91,9 @@ export default function PhysicalSetChecklist({ groupId }: { groupId: string }) {
   return (
     <div>
       <h1 style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: "clamp(24px, 5.5vw, 38px)", textTransform: "uppercase", margin: "4px 0 6px", lineHeight: 1.04, overflowWrap: "anywhere" }}>{s.set.set_name}</h1>
-      {s.set.released_on ? <p style={{ ...muted, margin: "0 0 14px" }}>Released {s.set.released_on.slice(0, 10)}</p> : null}
+      {cardDay(s.set.released_on) ? <p style={{ ...muted, margin: "0 0 14px" }}>Released {cardDay(s.set.released_on)}</p> : null}
 
+      <Link href={`/cards/open/${s.set.group_id}`} style={{ ...chip(false), display: "inline-flex", alignItems: "center", textDecoration: "none", marginBottom: 14 }}>Log packs I opened</Link>
       <div role="group" aria-label="What counts as complete" style={{ display: "flex", gap: 6, overflowX: "auto", marginBottom: 12, paddingBottom: 2 }}>
         {(base ? (["base", "cards", "printings"] as const) : (["cards", "printings"] as const)).map((k) => (
           <button key={k} type="button" aria-pressed={scope === k} onClick={() => { setPicked(k); setLimit(PAGE) }} style={chip(scope === k)}>{!base && k === "cards" ? "Every card" : SCOPE_LABEL[k]}</button>
