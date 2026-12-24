@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 10:00 AM PT — 🗄 DB — MFL season turns recorded; the price model's ages count them (Claude cloud, attended: Trevor "Yes do it all")
+
+- **Applied 9:56 AM PT:** `20261224175646_audit_20261224_mfl_season_turns` — table `mfl_season_turns` (Season 19), `mfl_detect_season_turn()` (called by the daily age fit, so Season 20 on January 19 is caught by itself), `get_mfl_player_age()`; replaced `get_mfl_last_age_turn`, `mfl_api_sync_targets` (re-reads the 4,302 pre-turn ages, best Players first) and `mfl_refresh_age_multipliers` (age at sale counts turns). Live bodies matched their files before the replace.
+- **Read after:** last turn 12-08 3:47 PM PT, detector returns nothing new, anon has no EXECUTE on any of the five. The age fit was re-run once on the new body (numbers: `docs/strategy/collections/mfl.md`).
+- **NOT applied:** the Club catalogue and Pack type stats. The connector's confirmation prompt timed out; read afterwards, nothing of it is live. File: `docs/pending-sql/20261224-mfl-club-catalog-and-pack-types.sql` (now skips rewriting unchanged Clubs).
+- **Revert:** re-apply the bodies in `20261212021256`, `20261212024745`, `20261206184050`; `DROP FUNCTION public.get_mfl_player_age(bigint), public.mfl_detect_season_turn(); DROP TABLE public.mfl_season_turns;`
+
 ### 2026-12-24 · 9:58 AM PT — 🩹 CI — `main` is red on "Build + render smoke" from the physical-cards push; the fix goes out behind the 10:14 AM build (Cowork cloud, attended)
 
 - **Cause, ours:** `dfa7e6731` (9:36 AM) added `/cards/set/[groupId]` with no placeholder in `scripts/qa/built-render-smoke.mjs`. The smoke exits before rendering any page on an unregistered param, so every code commit since reads red (`dfa7e6731`, `248d7d4`, `de39f84b1`). **Nothing is wrong on the live site, and a red there is not your commit's.** `npm run preflight` cannot see it: the smoke needs a built app.

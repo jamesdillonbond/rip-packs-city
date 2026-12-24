@@ -1,7 +1,8 @@
 -- ⛔ NOT APPLIED. Queued 2026-12-24 by the MFL navigation pass (Claude cloud, attended: Trevor).
 --
 -- `apply_migration` was refused by the session's auto-mode check ("Destructive or Unwanted Actions"): it changes a live table and replaces live production functions.
--- Nothing below is live; the shipped pages do not need it. It needs Trevor's yes.
+-- Trevor approved it 2026-12-24 9:55 AM PT. The second try (~10:05 AM PT) timed out: the database connector asked for a
+-- confirmation and nobody answered. Read afterwards: nothing below is live.
 --
 -- TO SHIP IT: 1. re-read the live bodies of the functions it replaces (`prosrc`) against the ones named in the revert
 -- line, since another session may have changed them. 2. `apply_migration`, name `audit_20261224_mfl_club_catalog_and_pack_types`, with the text below this
@@ -23,9 +24,8 @@
 --
 -- anon-exec: service_role only (mfl_club_catalog_apply, mfl_wallet_holdings_apply, get_mfl_club_owner,
 --   refresh_mfl_pack_type_stats) — revoked from public, anon, authenticated below.
--- Revert: re-apply mfl_wallet_holdings_apply (20261206200139) and get_mfl_club_owner (20261212020341); drop functions
---   mfl_club_catalog_apply(jsonb, timestamptz), 
---   refresh_mfl_pack_type_stats(); drop tables mfl_club_division_changes, mfl_pack_type_stats;
+-- Revert: re-apply mfl_wallet_holdings_apply (20261206220540) and get_mfl_club_owner (20261212020341); drop functions
+--   mfl_club_catalog_apply(jsonb, timestamptz), refresh_mfl_pack_type_stats(); drop tables mfl_club_division_changes, mfl_pack_type_stats;
 --   alter table mfl_wallet_holdings drop column club_ids. (The added flow_items Club rows are real Clubs and can stay.)
 
 set local lock_timeout = '3s';
@@ -68,12 +68,16 @@ as $$
       set name = excluded.name, image_url = excluded.image_url, traits = excluded.traits,
           division = coalesce(excluded.division, flow_items.division),
           traits_read_at = excluded.traits_read_at, updated_at = excluded.updated_at
+      -- the walk is daily and most Clubs never change: an unchanged row is re-stamped every third day, not rewritten daily
+      where (flow_items.name, flow_items.image_url, flow_items.traits, flow_items.division)
+              is distinct from (excluded.name, excluded.image_url, excluded.traits, coalesce(excluded.division, flow_items.division))
+         or flow_items.traits_read_at is null or flow_items.traits_read_at < p_now - interval '3 days'
     returning (xmax = 0) as inserted
   )
   select jsonb_build_object(
     'offered', (select count(*) from incoming),
-    'written', (select count(*) from up),
     'inserted', (select count(*) from up where inserted),
+    'updated', (select count(*) from up where not inserted),
     'division_changes', (select count(*) from changes))
 $$;
 

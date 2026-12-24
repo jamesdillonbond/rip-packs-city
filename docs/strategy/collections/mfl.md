@@ -259,9 +259,11 @@ Trevor, 7:47 AM PT: "continuing to build out features, roadmaps, research, and f
 
 **Best next parity steps, by value for the work:** Pack types and sections in the sitemap (small) · squad estimate by day (the binder's own number, stored daily) · one MFL Insights board from the overview's data · trophy cases.
 
-**Held for Trevor** (`docs/pending-sql/20261224-mfl-*.sql`, tested on a scratch Postgres 16, not applied): (a) season turns recorded and detected in the database, so the price model's age bands count them too, not only the pages; (b) every Club, a promotion / relegation log, Club ownership from the daily census, and per-Pack-type pull ratings and best pulls.
+**Database (Trevor approved both 9:55 AM PT).** (a) is LIVE since 9:56 AM PT (`20261224175646`); (b) is NOT, its confirmation prompt timed out (`docs/pending-sql/20261224-mfl-club-catalog-and-pack-types.sql`): (a) season turns recorded and detected in the database, so the price model's age bands count them too, not only the pages; (b) every Club, a promotion / relegation log, Club ownership from the daily census, and per-Pack-type pull ratings and best pulls.
 
-**Next, in order:** apply (a) before January 19 so the next turn is caught as it happens · apply (b), then build the Club walker (`?mode=mfl-clubs`) and run it before January 19 so promotions and relegations are logged · Pack type pages gain "what came out" and best pulls from (b) · refresh the season calendar for Season 20.
+**Age fit re-run on the turn-aware body, 12-24 10:00 AM PT** (price against same rating + position, youngest band to oldest; before → after): 3.500 → 3.333 · 2.000 → 2.000 · 1.333 → 1.250 · 1.000 → 0.914 · 0.500 → 0.500, over 9,336 sales.
+
+**Next, in order:** apply (b), then build the Club walker (`?mode=mfl-clubs`) and run it before January 19 so promotions and relegations are logged · Pack type pages gain "what came out" and best pulls from (b) · refresh the season calendar for Season 20.
 
 ## UI flow
 
