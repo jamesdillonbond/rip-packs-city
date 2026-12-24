@@ -6,7 +6,7 @@
 
 **Legend.** ✓ live · ◐ partial (see note) · ✗ gap we could close · — not applicable (the collection has no such thing upstream, or Trevor decided against it; the note says which).
 
-> **2026-12-24:** NFL All Day gained Big Weeks (`/insights/allday-big-weeks`, the Big Nights twin, with a "your players" lookup Top Shot's lacks) and a proven Founding Collector chip on profiles. Its team and player Top Collector boards have run on a full-holder census since 12-14; edition Top Owners waits on the January Dune cycle (collections/nfl-all-day.md, 12-24 section).
+> **2026-12-24:** NFL All Day gained Big Weeks (`/insights/allday-big-weeks`, the Big Nights twin, with a "your players" lookup Top Shot's lacks) and a proven Founding Collector chip on profiles. Its team and player Top Collector boards have run on a full-holder census since 12-14; edition Top Owners fills with the 01-18 census (collections/nfl-all-day.md, 12-24 section).
 > **2026-12-24, noon:** Candy's pack value covers a second pack (All-Star Game) and a third that waits for prices (Postseason).
 > **2026-12-24:** Candy gained a collection browser (`/candy-mlb/browse`), previous / next and issue / season hops on set pages, and mirrored card art. It is the counterpart of the series pages and of Panini's `/product` index.
 > **2026-12-24:** Panini gained a browse bar on every page and a card-art products gallery (search, league, line, season, sort), and one product narrows Market, Sniper and Packs.
@@ -36,7 +36,7 @@
 | Edition: FMV, chart, sales history | ✓ | ✓ | ✓ | ✓ | ✓ Flow + Aptos (11-26) | ✓ | ✓ |
 | Edition: listings / % listed | ✓ | ✓ | ✓ | ✓ | ✓ Aptos (12-06) | ✓ | ✓ |
 | Edition: offers | ✓ | ✓ | — none exist upstream (10-26) | — none exist upstream (07-28) | — | ✓ | ✓ |
-| Edition: Top Owners | ✓ | ✗ needs an ownership walk (Dune cap) | ✓ (≥ 95 % attributable pins) | ✗ not built | ✓ exact, Aptos (12-24) | ✓ counts only | ✓ exact (census) |
+| Edition: Top Owners | ✓ | ✓ top 5 from the monthly census (built 12-24, first rows 01-18) | ✓ (≥ 95 % attributable pins) | ✗ not built | ✓ exact, Aptos (12-24) | ✓ counts only | ✓ exact (census) |
 | Edition: found in packs | ✓ | ✓ | ✓ | ◐ | — | ✓ by product | — pack contents unknown |
 | Edition: special serials | ✓ | ✓ | ✓ serial premium | ◐ | ◐ | ✓ | ✓ |
 | Edition: parallel printings ladder (row added 11-23; n/r = not re-read) | ✓ | ✓ (12-11, Other Versions of This Play, with the premium over the widest version) | — render grain | n/r | n/r | ✓ (11-23, product + player + card number + family) | ✓ (10-26) |
@@ -84,7 +84,7 @@ Price accuracy against realised sales, 7 days (`fmv_sales_backtest`, published, 
 A gap is listed only where the data exists or could exist; "—" cells above are not work.
 
 1. **Candy: 22,578 of 22,768 editions have no price.** The 11-08 scope decision catalogued every Candy collection; the census created the editions, and FMV only follows sales. Candy sales stopped 10-12. This is the Sentinel's Edition Coverage warn (74.3 %). Options are a decision, not a build — see "Needs Trevor".
-2. **All Day Top Owners / Top Collectors.** ✅ Top Collectors done 12-14 (census); edition Top Owners is the remaining half. Original: Needs an ownership walk; the free Dune plan's datapoint cap is ~88 % used by Top Shot. Blocked on spend (no spend before revenue).
+2. **All Day Top Owners / Top Collectors.** ✅ Top Collectors done 12-14 (census); edition Top Owners shipped 12-24, first rows with the 01-18 census. Original: Needs an ownership walk; the free Dune plan's datapoint cap is ~88 % used by Top Shot. Blocked on spend (no spend before revenue).
 3. **Golazos Hot Floors and Pack Sniper.** Both would be empty boards today (0 sales in 7 days; 0 priced pack rows). Build only if the market wakes — the 10-20/21 burst (87 sales) is the kind of event to re-check on.
 4. **Golazos / UFC Top Owners.** `wallet_moments_cache` holds ~155 wallets each: a lower bound too thin to rank honestly. Same class as All Day's.
 5. **Pinnacle in the trade room.** Trevor's 11-03 rule holds assets in the Dapper account; whether a Flow Wallet can move a Pinnacle pin held there is untested.

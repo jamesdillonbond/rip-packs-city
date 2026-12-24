@@ -1,13 +1,3 @@
--- PENDING (12-24, 12:28 PM PT): Trevor said yes in chat, but the database's own confirmation prompt got no answer; nothing was applied.
--- To ship, in this order, BEFORE Mon 01-18 (the next census):
---   1. apply_migration `audit_20261224_allday_edition_owners_from_the_census` with everything below the line;
---   2. save it to supabase/migrations/ under the version Supabase assigns;
---   3. git apply docs/pending-sql/20261224-allday-edition-owners.patch, and put that version in place of __VERSION__ in
---      __tests__/db-invariants-drift-guard.test.ts; preflight; push;
---   4. save the output of `npx tsx scripts/print-top-collector-census-sql.mjs allday` as Dune query 9205183 (updateDuneQuery);
---   5. delete this file and the patch.
--- Skipping it breaks nothing: the January census then runs as it does today.
--- ---------------------------------------------------------------------------------------------------------------
 -- audit_20261224_allday_edition_owners_from_the_census
 --
 -- Trevor 2026-12-24 12:15 PM PT ("Yes do it all"): Top Owners on NFL All Day edition pages, from the January Dune census.
@@ -22,6 +12,9 @@
 -- anon-exec: revoked (get_allday_edition_top_owners, stage_top_collector_census, finalize_top_collector_census) — service_role only.
 -- Revert: DROP FUNCTION public.get_allday_edition_top_owners(uuid, integer); re-apply both functions from 20261128020000;
 --   DELETE the kind='edition' rows from the three tables, restore the old checks, DROP COLUMN low_serial (2 tables).
+
+-- ⚠ Added to this file AFTER the apply (the live run at 1:04 PM PT did not set it): a replay gives up instead of queueing readers.
+SET LOCAL lock_timeout = '3s';
 
 -- The two live bodies must be the ones this file was written from.
 DO $guard$
