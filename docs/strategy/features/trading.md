@@ -86,7 +86,7 @@ Edition pages too (~11:45 AM PT): "N open Trade Block listings offer or want thi
 
 **Open, in order (11-03 thread close):**
 1. **The first real SEALED multi-collection trade** (Trevor ↔ his wife's accounts; the live test of `MULTI_SWAP_CADENCE`). The fork run says it goes through. Her Dapper `0xa3d6…` receives Top Shot / Golazos / UFC, not All Day (no collection; set up on Dapper's side only).
-2. **Listed Moments:** a Moment listed for sale is still in the collection and can be swapped; its listing then cannot fill. No asset risk; a picker hint ("listed — the listing stops working after the trade") is unbuilt. Trevor's and his wife's accounts showed no open listings in `cached_listings_v2` on 11-02.
+2. ✅ **Listed Moments — done 11-04 (re-read 12-23, this line had not been updated):** a Top Shot Moment listed for sale is still in the collection, so the room reads the sale collection (`lib/trade-room/topshot-listed.ts`), marks it in the picker ("listed for sale on Top Shot") and refuses it at both gates, saving picks and planning the signature. Top Shot only; the other collections have no listed read. Original note: a Moment listed for sale is still in the collection and can be swapped; its listing then cannot fill. No asset risk. Trevor's and his wife's accounts showed no open listings in `cached_listings_v2` on 11-02.
 3. **Setting up a collection in a Dapper account from RPC** would need a Dapper-co-signed (allowlisted) setup transaction — a request to Dapper, Trevor's call; not code RPC can ship.
 4. Pinnacle pins and every pack contract stay unsignable from Dapper accounts (Dapper's filter, probed 11-02) — reference: [apis-and-cadence.md](../../reference/apis-and-cadence.md) "Trade swaps across collections".
 
