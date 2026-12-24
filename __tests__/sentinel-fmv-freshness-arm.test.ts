@@ -179,4 +179,33 @@ describe("sentinel — FMV Freshness", () => {
     expect(c.detail).not.toMatch(/\dh ago/)
     expect(c.value).toBeUndefined()
   })
+
+  it("a read with no error and no rows payload does not claim the table is empty", async () => {
+    install({ data: null, error: null })
+    const c = await runCheck()
+    expect(c.status).toBe("critical")
+    expect(c.detail).not.toContain("No FMV snapshots found")
+    expect(c.detail).toContain("not evaluated")
+    expect(c.detail).not.toMatch(/h ago/)
+    expect(c.value).toBeUndefined()
+  })
+
+  it("an unreadable computed_at states no age — never 'NaNh ago'", async () => {
+    install({ data: [{ computed_at: "not-a-timestamp" }], error: null })
+    const c = await runCheck()
+    expect(c.status).toBe("critical")
+    expect(c.detail).not.toContain("NaN")
+    expect(c.detail).not.toMatch(/h ago/)
+    expect(c.detail).toContain("not-a-timestamp")
+    expect(c.value).toBeUndefined()
+  })
+
+  it("a NULL computed_at on the newest row states no age", async () => {
+    // new Date(null) is the epoch, which is a real number: 495,000 hours "ago".
+    install({ data: [{ computed_at: null }], error: null })
+    const c = await runCheck()
+    expect(c.status).toBe("critical")
+    expect(c.detail).not.toMatch(/\dh ago/)
+    expect(c.value).toBeUndefined()
+  })
 })

@@ -16,7 +16,6 @@ const KNOWN_PAGES: readonly CollectionPage[] = [
   "sniper",
   "badges",
   "sets",
-  "vault",
   "market",
   "analytics",
 ];

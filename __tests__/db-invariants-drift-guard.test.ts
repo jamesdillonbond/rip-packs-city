@@ -859,6 +859,19 @@ const PINS = [
       "supabase/migrations/20261224063600_audit_20261223_get_top_sales_gates_the_original_read_through_its_limit.sql",
   },
   {
+    // Added 2026-12-23. The set page's "Recent sales" read had no pin through
+    // five rewrites. For a set of 1,000+ editions in a small collection it now
+    // reads the set's keys from an index before any table row (four Candy sets,
+    // 48 timeouts in 7 days). Pins the answer for that path (nothing in the
+    // year, fewer than a page, more than a page with pages that continue,
+    // another collection's sale of the same edition, a tie on a page edge) and
+    // for the two paths the change does not touch.
+    fn: "get_set_activity",
+    test: "supabase/tests/get_set_activity.sql",
+    migration:
+      "supabase/migrations/20261224073133_audit_20261223_get_set_activity_wide_set_keys_first.sql",
+  },
+  {
     // Added 2026-12-23. The daily job that gives an unwatched pipeline its first
     // cadence-watchlist row had one way in (12+ active days in 14), which a
     // weekly lane can never pass and a new lane waits 12 days for. Pins both

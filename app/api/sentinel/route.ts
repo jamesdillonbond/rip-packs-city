@@ -1126,11 +1126,34 @@ async function runSentinelWithin(clock: WallBudgetClock) {
         status: sat ? "warn" : "critical",
         detail: `${sat ? INCONCLUSIVE : ""}Query error: ${errorText(error.message)}`,
       });
-    } else if (!data || data.length === 0) {
+    } else if (!Array.isArray(data)) {
+      // 2026-12-23: THREE states, not two. No error and no array is a read that
+      // did not answer, which is not the same claim as "the table is empty" —
+      // this branch used to say "No FMV snapshots found at all" for both.
+      checks.push({
+        name: "FMV Freshness",
+        status: "critical",
+        detail: `Read returned no rows payload (${data === null ? "null" : typeof data}) — snapshot age not evaluated`,
+      });
+    } else if (data.length === 0) {
       checks.push({
         name: "FMV Freshness",
         status: "critical",
         detail: "No FMV snapshots found at all",
+      });
+    } else if (
+      typeof data[0]?.computed_at !== "string" ||
+      !Number.isFinite(new Date(data[0].computed_at).getTime())
+    ) {
+      // An unreadable timestamp is NaN, and NaN is under no threshold, so this
+      // already landed on critical — but as "Latest FMV snapshot: NaNh ago" with
+      // a value of "NaNh", an age nobody measured. A NULL is worse: new Date(null)
+      // is the epoch, a real number, so it read "494875.5h ago". Say what was
+      // read instead.
+      checks.push({
+        name: "FMV Freshness",
+        status: "critical",
+        detail: `Latest FMV snapshot has an unreadable computed_at (${errorText(String(data[0]?.computed_at))}) — snapshot age not evaluated`,
       });
     } else {
       const latestFmv = new Date(data[0].computed_at);
@@ -2764,6 +2787,8 @@ async function runSentinelWithin(clock: WallBudgetClock) {
   // way (a `SET ...;` prefix broke its COMMIT) while check_pgcron_recent_failures()
   // named it and had no caller that alerts. 48 h window so a daily job that fails
   // twice is caught. ~40k cached buffers, ~0.5 s. Argument: lib/sentinel/cron-job-failing.ts.
+  // 2026-12-24: the same read also names a SLOW job (4 runs or fewer in 48 h) whose
+  // LATEST run failed: a missed slot nothing retries (a daily All Day job on 12-23).
   try {
     const { data: cjData, error: cjErr } = await supabase.rpc("check_pgcron_recent_failures", {
       p_window: "48 hours",

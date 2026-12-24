@@ -22,7 +22,6 @@ export type CollectionPage =
   | "sets"
   | "challenges"
   | "hot-floors"
-  | "vault"
   | "market"
   | "play"
   | "analytics"
@@ -591,7 +590,10 @@ export const COLLECTIONS: Collection[] = [
     partner: "Real-world assets",
     accent: "#F59E0B",
     icon: "\u{1F3C5}",
-    pages: ["overview", "collection", "sniper", "vault"],
+    // Only the two tabs the Coming Soon shell can stand behind. "sniper" (a
+    // deal-finder on a venue RPC does not index) and "vault" (no route ever
+    // existed) were listed here until 2026-12-23 with nothing behind them.
+    pages: ["overview", "collection"],
     published: false,
     pitch: "Reserved for real-world-asset vaulted card coverage.",
   },
@@ -961,7 +963,6 @@ export const PAGE_LABELS: Record<CollectionPage, string> = {
   sets:                "Sets",
   challenges:          "Challenges",
   "hot-floors":        "Hot Floors",
-  vault:               "Vault",
   market:              "Market",
   play:                "Play",
   analytics:           "Analytics",
@@ -983,5 +984,4 @@ export const PAGE_PITCHES: Record<CollectionPage, string> = {
   "hot-floors":        "Editions whose floor is being actively swept",
   play:                "Challenges, Fast Break, and Road to the Ring",
   analytics:           "Sortable ecosystem-wide intelligence",
-  vault:               "Real-world-asset vaulted cards",
 }
