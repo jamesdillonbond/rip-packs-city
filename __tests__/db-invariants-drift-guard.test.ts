@@ -2927,6 +2927,12 @@ const PINS = [
     migration: "supabase/migrations/20261224171705_audit_20261224_ufc_aptos_reads_from_the_feed.sql",
   },
   {
+    // 2026-12-24: UFC Strike's daily lowest ask on Aptos, APT and dollars; a stale book records nothing.
+    fn: "record_ufc_aptos_edition_ask_daily",
+    test: "supabase/tests/record_ufc_aptos_edition_ask_daily.sql",
+    migration: "supabase/migrations/20261224222256_audit_20261224_ufc_aptos_edition_ask_daily.sql",
+  },
+  {
     // 2026-12-24 (Trevor, "Keep going"): what a UFC collector paid follows the Moment to Aptos; never past a later sale.
     fn: "get_ufc_aptos_cost_basis",
     test: "supabase/tests/ufc_aptos_cost_basis.sql",

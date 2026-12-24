@@ -208,6 +208,8 @@ describe("SpecialSerialOwnersClient — UFC Strike", () => {
     expect((f.mock.calls as unknown[][]).some((c) => String(c[0]).includes("special-serial-owners?collection=ufc"))).toBe(true)
     expect(screen.queryByText("Jersey")).toBeNull()
     expect(screen.queryByText(/jersey-match/)).toBeNull()
+    // almost no UFC row carries a date yet, so "recent" would silently be FMV order
+    expect(screen.queryByText("Most recently held")).toBeNull()
     expect(screen.getByText("Champion")).toBeTruthy()
     expect(screen.getByText("Conor McGregor").getAttribute("href")).toBe("/ufc/edition/MCG")
     expect(screen.getByText("0xaaaa…aaaa").getAttribute("href")).toBe(`/ufc/collection?wallet=0x${"a".repeat(64)}`)

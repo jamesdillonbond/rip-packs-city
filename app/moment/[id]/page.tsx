@@ -1426,7 +1426,9 @@ export default async function MomentPage(
               letterSpacing: "0.04em",
             }}
           >
-            Notable serials — #1, jersey match, and the perfect serial (final mint) — with their last sale and tracked owner where known.
+            {e.collection_slug === "ufc_strike"
+              ? "The #1 and the perfect serial (final mint), with their last sale and who holds them on Aptos."
+              : "Notable serials — #1, jersey match, and the perfect serial (final mint) — with their last sale and tracked owner where known."}
           </div>
           <div
             style={{

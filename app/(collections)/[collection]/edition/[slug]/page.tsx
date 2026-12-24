@@ -2079,7 +2079,9 @@ async function EditionBottomSections({
       {!isPinnacle && !isPanini && (
         <Section title="Special Serials">
           <div className="rpc-mono" style={{ marginTop: -6, marginBottom: 10, fontSize: 11, color: "var(--rpc-text-muted)" }}>
-            Notable serials — #1, jersey match, and the perfect serial (final mint) — with their last sale and tracked owner where known.
+            {isUfcAptosBinder(collection)
+              ? "The #1 and the perfect serial (final mint), with their last sale and who holds them on Aptos."
+              : "Notable serials — #1, jersey match, and the perfect serial (final mint) — with their last sale and tracked owner where known."}
           </div>
           {sortedNotable.length === 0 ? (
             <div style={{ padding: "12px 14px", border: "1px dashed var(--rpc-border)", borderRadius: 6, color: "var(--rpc-text-muted)", fontFamily: "var(--font-mono)", fontSize: 11 }}>
@@ -2091,7 +2093,7 @@ async function EditionBottomSections({
                 const owner = ownerBySerial.get(r.serial) ?? null
                 const accent = r.tag === "#1" || r.tag === "jersey"
                 return (
-                  <div key={`${r.tag}-${r.serial}`} style={{ display: "grid", gridTemplateColumns: "minmax(0,140px) 70px 1fr 140px", gap: 12, alignItems: "center", padding: "8px 10px", border: "1px solid var(--rpc-border)", borderRadius: 4, minWidth: 460 }}>
+                  <div key={`${r.tag}-${r.serial}`} className="rpc-serial-row" style={{ alignItems: "center", padding: "8px 10px", border: "1px solid var(--rpc-border)", borderRadius: 4 }}>
                     <span
                       className="rpc-mono"
                       style={{

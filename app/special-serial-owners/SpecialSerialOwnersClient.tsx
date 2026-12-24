@@ -128,6 +128,7 @@ export default function SpecialSerialOwnersClient({ initialPlayer = "", initialC
     setCollection(c);
     setTag("all");
     setTier("all");
+    if (c === "ufc") setSort("fmv");
   }, []);
 
   // Debounce the player search box so each keystroke doesn't refetch.
@@ -291,7 +292,8 @@ export default function SpecialSerialOwnersClient({ initialPlayer = "", initialC
             <span className="rpc-sso-pill-label">SORT</span>
             <select value={sort} onChange={(e) => setSort(e.target.value as OwnersSortKey)} className="rpc-sso-select">
               <option value="fmv">Edition FMV (desc)</option>
-              <option value="recent">{collection === "ufc" ? "Most recently moved" : "Most recently held"}</option>
+              {/* UFC Strike: only Moments moved since the feed started carry a date (2 of 834 on 12-24), so the order would be FMV's. */}
+              {collection === "ufc" ? null : <option value="recent">Most recently held</option>}
             </select>
           </label>
         </section>
