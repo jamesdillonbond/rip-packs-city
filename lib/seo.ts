@@ -9,6 +9,7 @@ import { COLLECTIONS, PAGE_LABELS, PAGE_PITCHES, collectionHasPage, getCollectio
 import { ASK_STALE_HOURS } from "@/lib/market/ask-freshness"
 import { MAX_ASK_AGE_HOURS_CORROBORATION } from "@/lib/fmv-confidence"
 import { editionTitleContext, subjectWithContext } from "@/lib/edition-title-context"
+import { subjectSingular } from "@/lib/property-words"
 import { editionDescriptionSnippet } from "@/lib/edition/description"
 import { productOrCreativeWork } from "@/lib/jsonld-product"
 import { getInsightsBoard, type InsightsBoard } from "@/lib/insights/board-registry"
@@ -1469,6 +1470,9 @@ export function playerPageMetadata(
   // "Band:" / "Franchise:" sentence is for a payload that carries a team; today's
   // carries none for these subjects.)
   labelSet?: "sports" | "entertainment" | "music" | null,
+  // The league's own word for its people (lib/panini/label-set.ts, 2026-12-24): a
+  // NASCAR driver's description said "(Player)". Absent or unknown = "Player".
+  subjectWord?: string | null,
 ): Metadata {
   const collectionLabel = ownMeta(COLLECTION_DISPLAY_NAMES, collectionUrlSlug) ?? "Flow"
   const isCharacter = payload["is_character"] === true
@@ -1480,7 +1484,7 @@ export function playerPageMetadata(
   const isUfcFighterPage = collectionUrlSlug === "ufc" || collectionUrlSlug === "ufc-strike"
   const musicLine = labelSet === "music"
   const entertainmentLine = labelSet === "entertainment"
-  const noun = isCharacter || entertainmentLine ? "Character" : teamSubject ? "Team" : isUfcFighterPage ? "Fighter" : "Player"
+  const noun = isCharacter || entertainmentLine ? "Character" : teamSubject ? "Team" : isUfcFighterPage ? "Fighter" : (subjectSingular(subjectWord) ?? "Player")
   const editionCount = n(payload, "edition_count")
   const fmvTotal = n(payload, "fmv_total_usd")
   const headshot = s(payload, "headshot_url")

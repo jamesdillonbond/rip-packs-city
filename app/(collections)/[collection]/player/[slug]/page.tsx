@@ -23,7 +23,7 @@ import PlayerFollowButton from "@/components/entity/PlayerFollowButton"
 import { playerPagePath, isTeamSubject } from "@/lib/player-route"
 import { parsePlayerHubSlug } from "@/lib/player-hub"
 import { getEntityLabels } from "@/lib/entity-labels"
-import { paniniLabelSetFor } from "@/lib/panini/label-set"
+import { paniniPageNounsFor } from "@/lib/panini/label-set"
 import { Section, SectionUnavailable, StatCell, RECENT_LOW_TOTAL_LABEL, fmvTotalSub, recentLowTotalSub, fmtCount, fmtUsd, relTime } from "@/components/entity/_shared"
 import EditionsGridPaginated, { type EditionTile } from "@/components/entity/EditionsGridPaginated"
 import { buildPlayerSetCards } from "@/lib/player-page-view"
@@ -415,8 +415,8 @@ export async function generateMetadata(props: { params: Promise<{ collection: st
   }
   if (!detail) return NOT_FOUND_METADATA
   // Same cache()'d read the page body makes (lib/panini/label-set.ts): no second round trip.
-  const paniniLabelSet = collection === "panini-blockchain" ? await paniniLabelSetFor("player_name", detail.name) : null
-  return playerPageMetadata(detail as unknown as Record<string, unknown>, collection, slug, paniniLabelSet)
+  const paniniNouns = collection === "panini-blockchain" ? await paniniPageNounsFor("player_name", detail.name) : null
+  return playerPageMetadata(detail as unknown as Record<string, unknown>, collection, slug, paniniNouns?.labelSet ?? null, paniniNouns?.subjectWord ?? null)
 }
 
 // ── Page ────────────────────────────────────────────────────────────────────
@@ -443,8 +443,11 @@ export default async function PlayerPage(props: { params: Promise<{ collection: 
   // Panini Entertainment (2026-11-08): a Bad Egg / Moonbird is a Character, a band
   // member an Artist — the product decides (lib/panini/label-set.ts), and either one
   // takes the character hero, not the sports one (no position, no jersey, no team).
-  const paniniLabelSet = collection === "panini-blockchain" ? await paniniLabelSetFor("player_name", detail.name) : null
-  const labels = getEntityLabels(collection, paniniLabelSet)
+  // A sports line's league may call its people something else: a Racing page is a
+  // Driver's, a WWE page a Superstar's (2026-12-24, same cached reads).
+  const paniniNouns = collection === "panini-blockchain" ? await paniniPageNounsFor("player_name", detail.name) : null
+  const paniniLabelSet = paniniNouns?.labelSet ?? null
+  const labels = getEntityLabels(collection, paniniLabelSet, paniniNouns?.subjectWord ?? null)
   const isCharacter = detail.is_character === true || paniniLabelSet === "entertainment" || paniniLabelSet === "music"
   // Panini (entity pages opened 2026-09-27): no `sales` rows, and the bridge has
   // no floor source, so floor_total_usd is the FMV total restated (COALESCE in

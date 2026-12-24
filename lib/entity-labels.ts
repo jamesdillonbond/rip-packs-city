@@ -13,6 +13,7 @@
 //   regexp_replace(lower(trim(name)), '[^a-z0-9]+', '-', 'g')
 
 import { isPinnacleUrlSlug } from "./collection-slug"
+import { subjectPlural, subjectSingular } from "./property-words"
 
 export interface EntityLabels {
   /** "Player" | "Character" — singular form for hero block + breadcrumbs. */
@@ -95,17 +96,29 @@ const PANINI_MUSIC: EntityLabels = {
 }
 
 /**
+ * A sports line whose league calls its people something else (2026-12-24): a NASCAR
+ * page is a Driver's, a WWE page a Superstar's. `subjectWord` is the league's
+ * publisher_properties.subject_word, resolved per page by lib/panini/label-set.ts;
+ * absent, "player" or a word lib/property-words.ts does not know = the base nouns.
+ */
+function withSubjectWord(base: EntityLabels, subjectWord: string | null | undefined): EntityLabels {
+  const one = subjectSingular(subjectWord)
+  if (!one || one === "Player") return base
+  return { ...base, player: one, players: subjectPlural(subjectWord) }
+}
+
+/**
  * Labels for a collection's pages. `labelSet` matters only for Panini, whose one
  * collection mixes sports and entertainment products: entity pages pass the set
  * their product resolves to (lib/panini/label-set.ts); collection-wide surfaces
  * omit it and get the sports nouns with Panini's unit.
  */
-export function getEntityLabels(collectionUrlSlug: string, labelSet?: PaniniLabelSet | null): EntityLabels {
+export function getEntityLabels(collectionUrlSlug: string, labelSet?: PaniniLabelSet | null, subjectWord?: string | null): EntityLabels {
   if (isPinnacleUrlSlug(collectionUrlSlug)) return PINNACLE
   if (collectionUrlSlug === "panini-blockchain") {
     if (labelSet === "music") return PANINI_MUSIC
     if (labelSet === "entertainment") return PANINI_ENTERTAINMENT
-    return PANINI_SPORTS
+    return withSubjectWord(PANINI_SPORTS, subjectWord)
   }
   // Candy MLB sells cards too (Trevor, 2026-11-25: "use "cards" for panini and candy").
   if (collectionUrlSlug === "candy-mlb") return PANINI_SPORTS
@@ -120,10 +133,12 @@ export function getEntityLabels(collectionUrlSlug: string, labelSet?: PaniniLabe
  * it may be a song, an album, a tour or a member, and the registry cannot say
  * which. Absent / "sports" label set = the nouns the cards always used.
  */
-export function ogPlayerNoun(opts: { isCharacter: boolean; teamSubject: boolean; labelSet?: PaniniLabelSet | null }): string | null {
+export function ogPlayerNoun(opts: { isCharacter: boolean; teamSubject: boolean; labelSet?: PaniniLabelSet | null; subjectWord?: string | null }): string | null {
   if (opts.labelSet === "music") return null
   if (opts.isCharacter || opts.labelSet === "entertainment") return "CHARACTER"
-  return opts.teamSubject ? "TEAM" : "PLAYER"
+  if (opts.teamSubject) return "TEAM"
+  // A league's own word for its people (driver, superstar); unknown or absent = PLAYER.
+  return (subjectSingular(opts.subjectWord) ?? "Player").toUpperCase()
 }
 
 export function ogTeamNoun(opts: { isFranchise: boolean; labelSet?: PaniniLabelSet | null }): string {

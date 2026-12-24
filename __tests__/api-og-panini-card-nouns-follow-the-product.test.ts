@@ -15,7 +15,7 @@ import { ogPlayerNoun, ogTeamNoun } from "@/lib/entity-labels"
 const capture: { c: OgCapture | null } = { c: null }
 const labelSetCalls: Array<[string, string]> = []
 
-function mockData(labelSet: "sports" | "entertainment" | "music") {
+function mockData(labelSet: "sports" | "entertainment" | "music", subjectWord: string | null = null) {
   vi.doMock("@/lib/supabase", () => ({
     supabaseAdmin: {
       rpc: async (name: string) => {
@@ -31,6 +31,11 @@ function mockData(labelSet: "sports" | "entertainment" | "music") {
     paniniLabelSetFor: async (column: string, name: string) => {
       labelSetCalls.push([column, name])
       return labelSet
+    },
+    // The player card reads the label set and its league's word in one call (2026-12-24).
+    paniniPageNounsFor: async (column: string, name: string) => {
+      labelSetCalls.push([column, name])
+      return { labelSet, subjectWord }
     },
   }))
   vi.doMock("@/lib/og/img-data", () => ({
@@ -87,6 +92,18 @@ describe("Panini social cards take their noun from the product's label set", () 
     const t = await text("team", "?collection=panini-blockchain&slug=the-rolling-stones")
     expect(t).toContain("PANINI BLOCKCHAIN · FRANCHISE")
     expect(t).not.toContain("TEAM")
+  })
+
+  it("a Racing subject's card says DRIVER and a WWE subject's SUPERSTAR, never PLAYER", async () => {
+    mockData("sports", "driver")
+    const d = await text("player", "?collection=panini-blockchain&slug=paint-it-black")
+    expect(d).toContain("PANINI BLOCKCHAIN · DRIVER")
+    expect(d).not.toContain("PLAYER")
+    vi.resetModules()
+    mockData("sports", "superstar")
+    const w = await text("player", "?collection=panini-blockchain&slug=paint-it-black")
+    expect(w).toContain("PANINI BLOCKCHAIN · SUPERSTAR")
+    expect(w).not.toContain("PLAYER")
   })
 
   it("CONTROL: a Panini sports product keeps PLAYER and TEAM", async () => {

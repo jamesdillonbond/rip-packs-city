@@ -21,6 +21,17 @@ export function subjectPlural(word: string | null | undefined): string {
   return SUBJECT_PLURALS[(word ?? "").toLowerCase()] ?? "Players"
 }
 
+/**
+ * "Driver" / "Superstar" / "Fighter" … for a word this file knows; null for a word it does not, so a caller keeps
+ * its own default rather than printing an unknown registry value (2026-12-24: 137 Panini drivers and 326 WWE
+ * superstars were headed "Player" while publisher_properties already held the right word).
+ */
+export function subjectSingular(word: string | null | undefined): string | null {
+  const k = (word ?? "").toLowerCase()
+  if (!Object.prototype.hasOwnProperty.call(SUBJECT_PLURALS, k)) return null
+  return k.charAt(0).toUpperCase() + k.slice(1)
+}
+
 const GROUP_PLURALS: Record<string, string> = {
   team: "Teams",
   nation: "Nations",
