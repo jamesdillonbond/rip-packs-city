@@ -9,8 +9,9 @@ description: >-
   / pack sniper / moment pages", "audit the artifacts", or when the scheduled
   rpc-surface-qa task fires with no other instruction — even if they don't say
   the words "surface QA". It encodes the discipline (report is the default
-  output; never touch route/.tsx/worker code — hand those off; artifacts +
-  additive docs are the only things you may ship), the exact per-surface
+  output; never touch route/.tsx/worker code — hand those off, except a
+  copy-only text fix that passes preflight; artifacts + additive docs are the
+  other things you may ship), the exact per-surface
   checklist, the browser-automation gotchas that make this pass reliable, and
   the known false-positives so you don't re-chase them.
 ---
@@ -34,6 +35,17 @@ the brand tokens, and the two-collection-vocabulary footguns this QA leans on.
   path and those are the highest-risk surfaces. Package any needed code fix as a **Claude-Code
   handoff** in `docs/` of the connected repo, using the `rpc-handoff` skill (normal markdown,
   read on desktop, with a per-item revert path). Verify file paths exist before naming them.
+- ⭐ **One exception (Trevor, 2026-12-24: "Fix it yourself", then "Do what you think is best"): a
+  COPY-ONLY fix you may ship yourself.** It qualifies only if ALL hold: the diff changes visible
+  text (a label, a dated suffix, a sentence) and the comments and tests that pin it, and nothing
+  else, so no logic, props, data reads, routes, styles or `workers/*`; at most a few files; you ran `npm ci` then
+  `npm run preflight` to exit 0 in the cloud clone (it takes ~25 min: run it in the background);
+  any test pinning the old text is RE-PINNED (never deleted) and shown red with the old text
+  planted back; the deploy list shows no production deploy in the last 30 minutes (pacing rule 1 —
+  if other sessions keep the window shut, leave it as a handoff with the diff ready, do not push
+  through it unattended); ledger first, code commit as the tip; then read the SERVED HTML once the
+  deploy is READY. Anything that fails one of these goes to a handoff as before. First case:
+  the footer's expired "PRIVACY (UPDATED NOV 20)" suffix (commit `51ba76b`, 12-24).
 - Respect anything in `docs/overnight/ledger.md` marked "Declined — do not re-suggest", and skim
   the recent ledger so a handoff doesn't collide with queued/declined work.
 
