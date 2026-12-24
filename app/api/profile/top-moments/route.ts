@@ -32,6 +32,7 @@ import { boundedRead } from "@/lib/api/bounded-read";
 import { supabaseAdmin as supabase } from "@/lib/supabase";
 import { COLLECTION_UUID_BY_SLUG } from "@/lib/collections";
 import { ownLookup } from "@/lib/safe-lookup";
+import { readMflTrophyPool } from "@/lib/trophy/mfl-trophy";
 
 // ⚠ HONESTY CANON, and this is the sub-class CLAUDE.md names as WORST: a false
 // claim about the reader's own account. Both lookups below used to destructure
@@ -76,7 +77,9 @@ export async function GET(req: NextRequest) {
   // know answered with the collector's Top Shot Moments under that label. A
   // named filter we cannot honour is refused, never widened. (An ABSENT param
   // still means all collections.)
-  if (collectionSlug && !collectionUuid) {
+  // MFL (2026-12-24) has no Moments in the wallet index: its Players and Clubs are read from the chain below.
+  const isMfl = collectionSlug === "mfl";
+  if (collectionSlug && !collectionUuid && !isMfl) {
     return NextResponse.json({ error: "unknown_collection" }, { status: 400 });
   }
 
@@ -97,6 +100,16 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: owner.error }, { status: owner.status });
   }
   const userId = owner.userId;
+
+  if (isMfl) {
+    try {
+      const pool = await readMflTrophyPool(supabase, userId, { query, limit, offset });
+      return NextResponse.json({ moments: pool.rows, hasMore: pool.hasMore, unread: pool.unread });
+    } catch (e) {
+      console.error("[profile/top-moments] mfl", e instanceof Error ? e.message : e);
+      return apiErrorResponse(e, "api/profile/top-moments", "Couldn't read your wallet from Flow right now.");
+    }
+  }
 
   const { data, error } = await boundedRead(supabase.rpc("get_user_top_owned_moments", {
     p_user_id: userId,

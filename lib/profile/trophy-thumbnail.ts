@@ -52,6 +52,8 @@ const ALLOWED_HOSTS = new Set([
   "arweave.net",
   "storage.googleapis.com",
   "assets.paniniamerica.net",
+  // 2026-12-24: MFL Player cards and Club crests (lib/trophy/mfl-trophy.ts builds the URL from the chain read).
+  "d13e14gtps4iwl.cloudfront.net",
 ]);
 
 /**

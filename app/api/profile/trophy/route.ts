@@ -23,6 +23,8 @@ import { sanitizeTrophyThumbnail } from "@/lib/profile/trophy-thumbnail";
 import { logTrophyFunnelEvent } from "@/lib/trophy/funnel-event";
 import { resolvePaniniTrophyCard, type PaniniTrophyCard } from "@/lib/trophy/panini-card";
 import { PANINI_COLLECTION_ID } from "@/lib/trophy/slab-href";
+import { MFL_TROPHY_COLLECTION_ID } from "@/lib/trophy/mfl-item";
+import { resolveMflTrophy, type MflTrophyItem } from "@/lib/trophy/mfl-trophy";
 import { loadOwnCase, parseCaseId, refuseClosedChallenge, scopeToCase, type OwnCase } from "@/lib/trophy/cases";
 import { checkChallengePin, countOffTeamPieces, parseChallengeRules } from "@/lib/trophy/challenge-rules";
 import { warmCardsLater } from "@/lib/og/card-warm";
@@ -159,6 +161,24 @@ export async function POST(req: NextRequest) {
     panini = res.card;
   }
 
+  // MFL (2026-12-24): same rule as Panini. Ownership and every field come from the chain, in the wallets this user
+  // saved (lib/trophy/mfl-trophy.ts); no challenge takes MFL, so it is refused before any chain read.
+  let mfl: MflTrophyItem | null = null;
+  if (resolvedCollectionId === MFL_TROPHY_COLLECTION_ID) {
+    if (challenge) {
+      return NextResponse.json({ error: `${challenge.title} doesn't take MFL Players or Clubs.`, code: "challenge_ineligible" }, { status: 422 });
+    }
+    const res = await resolveMflTrophy(supabase, user.id, String(momentId));
+    if (!res.ok) {
+      console.error("[trophy POST] mfl resolve failed");
+      return apiErrorResponse(res.error, "api/profile/trophy", "Couldn't check your wallet right now — try again in a moment.");
+    }
+    if (!res.item) {
+      return NextResponse.json({ error: "That Player or Club isn't in a wallet saved to your profile." }, { status: 403 });
+    }
+    mfl = res.item;
+  }
+
   // CHALLENGE RULES — only for a challenge case, after the Panini card (if any)
   // has been verified, so the player label checked is the server's, never the body's.
   if (challenge) {
@@ -230,22 +250,22 @@ export async function POST(req: NextRequest) {
         slot,
         moment_id: momentId,
         collection_id: resolvedCollectionId,
-        edition_id: panini ? panini.editionId : editionId ?? null,
-        player_name: panini ? panini.playerName : playerName ?? null,
-        set_name: panini ? panini.setName : setName ?? null,
-        serial_number: panini ? panini.serialNumber : verifiedSerial ?? serialNumber ?? null,
-        circulation_count: panini ? panini.circulationCount : circulationCount ?? null,
-        tier: panini ? panini.tier : tier ?? null,
+        edition_id: mfl ? null : panini ? panini.editionId : editionId ?? null,
+        player_name: mfl ? mfl.playerName : panini ? panini.playerName : playerName ?? null,
+        set_name: mfl ? mfl.setName : panini ? panini.setName : setName ?? null,
+        serial_number: mfl ? null : panini ? panini.serialNumber : verifiedSerial ?? serialNumber ?? null,
+        circulation_count: mfl ? null : panini ? panini.circulationCount : circulationCount ?? null,
+        tier: mfl ? mfl.tier : panini ? panini.tier : tier ?? null,
         // ART: allowlisted. This URL is rendered on a public profile AND fetched
         // SERVER-SIDE by /api/og/profile/[username], which inlines trophy art as
         // data URIs — so an arbitrary value is both an arbitrary image on
         // someone's public page and a server-side fetch of a host they chose.
         // Rejected values become null and the slab falls back, rather than 400ing
         // a pin that is otherwise fine.
-        thumbnail_url: sanitizeTrophyThumbnail(panini ? panini.thumbnailUrl : thumbnailUrl),
-        video_url: panini ? null : videoUrl ?? null,
-        fmv: panini ? null : fmv ?? null,
-        badges: panini ? null : badges ?? null,
+        thumbnail_url: sanitizeTrophyThumbnail(mfl ? mfl.thumbnailUrl : panini ? panini.thumbnailUrl : thumbnailUrl),
+        video_url: panini || mfl ? null : videoUrl ?? null,
+        fmv: panini || mfl ? null : fmv ?? null,
+        badges: panini || mfl ? null : badges ?? null,
         note: note ?? null,
         pinned_at: new Date().toISOString(),
       },

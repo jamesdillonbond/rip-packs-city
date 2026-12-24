@@ -56,6 +56,7 @@ import { borderCosmetic, bannerCosmetic } from "@/lib/cosmetics";
 import { resolveAvatarUrl } from "@/lib/profile/default-avatar";
 import { canDisplayAvatarUrl } from "@/lib/media/avatar-proxy";
 import { tierAccent, hiResThumb } from "@/lib/trophy/slab-style";
+import { isMflTrophy } from "@/lib/trophy/mfl-item";
 import { editionKey, trophyMarks, type TrophyMark } from "@/lib/og/trophy-marks";
 import { withOfficialArt } from "@/lib/og/official-mark-art";
 import { clip, monoCharBudget, trophyDetail } from "@/lib/og/trophy-detail";
@@ -1136,7 +1137,7 @@ export async function renderProfileCard(
                         src={t.thumbnail_url}
                         width={grid.w}
                         height={grid.h}
-                        style={{ width: grid.w, height: grid.h, objectFit: "cover" }}
+                        style={{ width: grid.w, height: grid.h, objectFit: isMflTrophy(t) ? "contain" : "cover" }}
                       />
                     ) : (
                       <div

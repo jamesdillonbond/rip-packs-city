@@ -38,6 +38,7 @@ import { getPublicChallengeCase } from "@/lib/trophy/public-challenge-case"
 import { isChallengeSlug } from "@/lib/trophy/challenge-link"
 import { borderCosmetic } from "@/lib/cosmetics"
 import { tierAccent, hiResThumb } from "@/lib/trophy/slab-style"
+import { isMflTrophy } from "@/lib/trophy/mfl-item"
 import { brandFonts, brandFamilies, OG_CACHE_HEADERS, ogCacheHeaders, type OgFont } from "@/lib/og/brand-fonts"
 
 export const runtime = "nodejs"
@@ -301,6 +302,8 @@ export async function renderTrophyCaseCard(
 
     const tiles = rows.map((t, i) => ({
       art: uris[i] ?? null,
+      // An MFL card or crest is a shape of its own: cropping it cuts off the Player's head (2026-12-24).
+      whole: isMflTrophy({ collection_id: t.collection_id as string | null, collection_slug: t.collection_slug as string | null }),
       tier: (t.tier as string | null) ?? null,
       player: (t.player_name as string | null) ?? null,
       // Everything the RPC already returned and this card used to throw away.
@@ -446,7 +449,7 @@ export async function renderTrophyCaseCard(
                         src={t.art}
                         width={w}
                         height={h}
-                        style={{ width: w, height: h, objectFit: "cover" }}
+                        style={{ width: w, height: h, objectFit: t.whole ? "contain" : "cover" }}
                       />
                     ) : (
                       <div

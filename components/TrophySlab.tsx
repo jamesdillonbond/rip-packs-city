@@ -15,6 +15,7 @@ import {
 } from "@/lib/trophy/slab-style";
 import { usdSignFirst } from "@/lib/usd-format"
 import { trophySlabHref, type TrophySlabHref } from "@/lib/trophy/slab-href"
+import { isMflTrophy, parseMflTrophyId } from "@/lib/trophy/mfl-item"
 import { momentSubjectName } from "@/lib/entity-href"
 import { specialCats, SPECIAL_CAT_LABEL, type SpecialCat } from "@/lib/badges/glyphs"
 import { specialSerialStyle } from "@/lib/badges/official-art"
@@ -831,7 +832,8 @@ function SlabScreen({
           style={{
             width: "100%",
             height: "100%",
-            objectFit: "cover",
+            // An MFL card is a tall shaped card and a crest is a round one: cropping either cuts its name or edge off.
+            objectFit: isMflTrophy(slab) ? "contain" : "cover",
             position: "relative",
             zIndex: 0,
           }}
@@ -908,7 +910,7 @@ function SlabFooter({ slab }: { slab: TrophySlabData }) {
             letterSpacing: "0.15em",
           }}
         >
-          FMV
+          {isMflTrophy(slab) ? "MFL" : "FMV"}
         </span>
         <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
           <span
@@ -921,7 +923,8 @@ function SlabFooter({ slab }: { slab: TrophySlabData }) {
               lineHeight: 1.1,
             }}
           >
-            {fmtUsd(slab.fmv)}
+            {/* MFL Players have price ranges, not an FMV: name the item instead of drawing an empty price. */}
+            {isMflTrophy(slab) ? (parseMflTrophyId(slab.moment_id)?.kind === "club" ? "Club" : "Player") : fmtUsd(slab.fmv)}
           </span>
           {/* Tier dot + STALE/ASK/EST label removed 2026-07-11 — no confidence
               signaling anywhere on the UI (Trevor). */}

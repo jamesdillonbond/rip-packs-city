@@ -11,6 +11,7 @@ import { applyGaiaDeposits, runBallerzCensus, scanGaiaDeposits } from "@/lib/flo
 import { runMflSquadCensus } from "@/lib/flow-items/mfl-census"
 import { runMflCatalogWalk } from "@/lib/flow-items/mfl-catalog"
 import { runMflClubWalk } from "@/lib/flow-items/mfl-clubs"
+import { refreshMflTrophies } from "@/lib/trophy/mfl-trophy"
 import { OPENSEA_ASKS_PIPELINE, runBallerzEvmRead, runBallerzOpenSeaAsks, type OpenSeaApi } from "@/lib/flow-items/evm"
 import { createFlowEvmSource, postFlowEvm } from "@/lib/flow-items/evm-node"
 
@@ -444,7 +445,17 @@ export async function POST(req: NextRequest) {
   if (mode === "mfl-clubs") {
     await writeInvocationHeartbeat({ pipeline: MFL_CLUBS_PIPELINE, startedAtMs: start })
     const r = await runMflClubWalk(db, { runScript }, new Date().toISOString())
-    const extra = { ...r.counts, elapsed_ms: Date.now() - start }
+    // Pinned MFL trophies follow the day's ratings and divisions. Its own failure flag, and it fails the run.
+    const trophies: Record<string, number | string> = {}
+    try {
+      const t = await refreshMflTrophies(db, { runScript })
+      Object.assign(trophies, { trophies_pinned: t.pinned, trophies_updated: t.updated, trophies_missing: t.missing })
+    } catch (e) {
+      trophies.trophies_error = e instanceof Error ? e.message : String(e)
+      r.ok = false
+      r.error = [r.error, `pinned trophies not refreshed (${trophies.trophies_error})`].filter(Boolean).join("; ")
+    }
+    const extra = { ...r.counts, ...trophies, elapsed_ms: Date.now() - start }
     await logRun(MFL_CLUBS_PIPELINE, startedAt, {
       found: Number(r.counts.rows_offered ?? 0),
       written: Number(r.counts.rows_written ?? 0),

@@ -19,7 +19,7 @@ import { useBodyScrollLock } from "@/lib/hooks/useBodyScrollLock";
 import LeagueFilter, { type LeagueValue } from "@/components/filters/LeagueFilter";
 import SerialFmvBadge, { type SerialFmvData } from "@/components/SerialFmvBadge";
 import SerialBadge from "@/components/collection/SerialBadge";
-import { publishedCollections } from "@/lib/collections";
+import { listedCollections, publishedCollections } from "@/lib/collections";
 import { track } from "@/lib/telemetry/track";
 import { getFunnelContext } from "@/lib/track-funnel";
 import { describeSlots, fillTargets, togglePick } from "@/lib/trophy/fill-slots";
@@ -41,9 +41,12 @@ import {
 import { NEUTRAL_TIER_COLOR, tierColorAlpha } from "@/lib/tier-color";
 import { proxyIpfsImageUrl } from "@/lib/ipfs-media";
 import { fetchJson } from "@/lib/analytics/fetch-json";
+import { isMflTrophy, mflEmptyPoolCopy } from "@/lib/trophy/mfl-item";
 
 /** Body of `/api/profile/top-moments` as the picker reads it. */
 type TopMomentsPage = {
+  /** MFL only: items the wallet holds that could not be listed this time. */
+  unread?: number;
   moments?: unknown[];
   hasMore?: boolean;
   paniniUsernamesLinked?: number;
@@ -238,6 +241,8 @@ export default function TrophyPickerModal({
   const [momentsLoadFailed, setMomentsLoadFailed] = useState(false);
   /** Linked Panini usernames, read with a Panini-filtered list; null = unknown. */
   const [paniniLinked, setPaniniLinked] = useState<number | null>(null);
+  /** MFL (2026-12-24): read live from the chain; how many held items could not be listed. */
+  const [mflUnread, setMflUnread] = useState(0);
   // "Load more" (2026-11-08). The grid shows PICKER_LIMIT rows at a time, highest
   // value first; a collector with 300 Dames never saw a cheap one. `hasMore`
   // comes from the route (a FULL page back); `nextOffset` is the RAW offset of
@@ -300,6 +305,8 @@ export default function TrophyPickerModal({
   const [manualPreview, setManualPreview] = useState<PickerMoment | null>(null);
   const [manualError, setManualError] = useState<string | null>(null);
 
+  const isMfl = collectionFilter === "mfl";
+
   const offered = !!challengeOffer;
   useEffect(() => {
     // 2026-11-08: which CASE. Juiceshack opened the picker 19 times on 11-07 —
@@ -360,6 +367,7 @@ export default function TrophyPickerModal({
     setMoments(null);
     setMomentsLoadFailed(false);
     setPaniniLinked(null);
+    setMflUnread(0);
     setHasMore(false);
     setNextOffset(0);
     setLoadingMore(false);
@@ -387,6 +395,7 @@ export default function TrophyPickerModal({
         setHasMore(typeof d.hasMore === "boolean" ? d.hasMore : page.length >= PICKER_LIMIT);
         setNextOffset(PICKER_LIMIT);
         setPaniniLinked(typeof d.paniniUsernamesLinked === "number" ? d.paniniUsernamesLinked : null);
+        setMflUnread(typeof d.unread === "number" ? d.unread : 0);
       });
     return () => {
       cancelled = true;
@@ -722,7 +731,7 @@ export default function TrophyPickerModal({
                 padding: 0,
               }}
             >
-              ← Back to your Moments
+              {isMfl ? "← Back to your list" : "← Back to your Moments"}
             </button>
 
             <PickPreview m={pending}>
@@ -887,8 +896,12 @@ export default function TrophyPickerModal({
             )}
             <CollectionPicker
               value={collectionFilter}
+              // No challenge takes MFL, so its case does not offer it.
+              mfl={!challengeSlug}
               onChange={(c) => {
                 setCollectionFilter(c);
+                // MFL has no tiers: a tier picked for another collection would hide every row.
+                if (c === "mfl") setTierFilter("ALL");
                 // Reset league filter when leaving Top Shot — only TS has NBA/WNBA values.
                 if (c !== "all" && c !== "nba-top-shot" && leagueFilter !== "all") {
                   setLeagueFilter("all");
@@ -911,18 +924,21 @@ export default function TrophyPickerModal({
                 <LeagueFilter value={leagueFilter} onChange={setLeagueFilter} />
               </div>
             )}
-            <FilterChips
-              tierFilter={tierFilter}
-              onChange={setTierFilter}
-              tiersPresent={tiersPresent}
-            />
-            <SortBar sort={sort} onChange={setSort} />
+            {isMfl ? null : (
+              <FilterChips
+                tierFilter={tierFilter}
+                onChange={setTierFilter}
+                tiersPresent={tiersPresent}
+              />
+            )}
+            {/* MFL comes back in its own order (Clubs, then best-rated Players): it has no FMV, serial or tier to sort by. */}
+            {isMfl ? null : <SortBar sort={sort} onChange={setSort} />}
 
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search by player, set, or team…"
-              aria-label="Search your moments"
+              placeholder={isMfl ? "Search by name, position, country, or city…" : "Search by player, set, or team…"}
+              aria-label={isMfl ? "Search your MFL Players and Clubs" : "Search your moments"}
               style={{
                 width: "100%",
                 marginTop: 10,
@@ -940,7 +956,13 @@ export default function TrophyPickerModal({
                 96" from "owns 500 and we loaded 96", so the copy states what IS
                 true either way — these are the highest-value ones — rather than
                 asserting a truncation we have not measured. */}
-            {serverQuery ? (
+            {isMfl ? (
+              mflUnread > 0 && !momentsLoadFailed ? (
+                <div role="status" data-testid="mfl-unread" style={{ fontFamily: monoFont, fontSize: 10, color: "var(--rpc-text-muted)", marginTop: 6, letterSpacing: "0.04em" }}>
+                  {`${mflUnread} more in your wallet couldn’t be listed this time.`}
+                </div>
+              ) : null
+            ) : serverQuery ? (
               <div
                 role="status"
                 style={{
@@ -991,7 +1013,7 @@ export default function TrophyPickerModal({
                   textAlign: "center",
                 }}
               >
-                Couldn&rsquo;t load your Moments. This is a problem on our side and says nothing
+                Couldn&rsquo;t load your {isMfl ? "MFL Players and Clubs" : "Moments"}. This is a problem on our side and says nothing
                 about what you own — try again in a moment.
               </div>
             ) : filteredSorted.length === 0 ? (
@@ -1012,7 +1034,11 @@ export default function TrophyPickerModal({
                     the name with NOTHING. When it returned Moments and the tier
                     filter (or a pending keystroke) hid them, "nothing you hold
                     matches" was a false statement about the holdings. */}
-                {serverQuery && moments.length === 0
+                {isMfl
+                  ? serverQuery || moments.length > 0
+                    ? "No MFL Player or Club in your saved wallets matches."
+                    : mflEmptyPoolCopy(savedChains ?? null)
+                  : serverQuery && moments.length === 0
                   ? `Nothing you hold matches “${serverQuery}”. Only priced Moments are listed — use the manual tab if you know its ID.`
                   : serverQuery
                     ? "No moments match the current filter."
@@ -1205,7 +1231,7 @@ function PickPreview({ m, children }: { m: PickerMoment; children: React.ReactNo
           alt=""
           loading="lazy"
           decoding="async"
-          style={{ width: 80, height: 80, objectFit: "cover", borderRadius: 6 }}
+          style={{ width: 80, height: 80, objectFit: "cover", objectPosition: isMflTrophy(m) ? "top" : undefined, borderRadius: 6 }}
         />
       ) : (
         <div
@@ -1251,7 +1277,7 @@ function PickPreview({ m, children }: { m: PickerMoment; children: React.ReactNo
             color: "var(--rpc-success-text)",
           }}
         >
-          {m.fmv_usd != null ? fmtUsd(Number(m.fmv_usd)) : "FMV unknown"}
+          {isMflTrophy(m) ? m.tier : m.fmv_usd != null ? fmtUsd(Number(m.fmv_usd)) : "FMV unknown"}
         </div>
       </div>
       {children}
@@ -1389,7 +1415,8 @@ function MomentRow({
           <img
             src={proxyIpfsImageUrl(m.image_url, 320) ?? undefined}
             alt={displayName(m)}
-            style={{ width: "100%", height: "100%", objectFit: "cover" }}
+            // A tall MFL card cropped to its middle shows a shirt; its top shows the Player.
+            style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: isMflTrophy(m) ? "top" : undefined }}
           />
         ) : (
           <div
@@ -1539,7 +1566,7 @@ function MomentRow({
         }}
       >
         <span style={{ fontFamily: condensedFont, fontWeight: 800, fontSize: 14, color: "var(--rpc-success-text)" }}>
-          {fmtUsd(m.fmv_usd)}
+          {isMflTrophy(m) ? m.tier : fmtUsd(m.fmv_usd)}
         </span>
         {m.serial_number != null && (
           <span style={{ fontFamily: monoFont, fontSize: 10, color: "var(--rpc-text-muted)" }}>
@@ -1595,8 +1622,11 @@ function TabBtn({
 function CollectionPicker({
   value,
   onChange,
+  mfl = false,
 }: {
   value: CollectionFilter;
+  /** Offer MFL Players and Clubs, read live from the collector's saved Flow wallets (2026-12-24). */
+  mfl?: boolean;
   onChange: (v: CollectionFilter) => void;
 }) {
   const items: { key: CollectionFilter; label: string; icon: string; accent: string }[] = [
@@ -1608,7 +1638,7 @@ function CollectionPicker({
     // empty list every time, which reads as "you own none" when the truth is
     // "not indexed here", so it stays out until its holdings are.
     // Panini (2026-09-28) is read by the collector's LINKED username instead.
-    ...publishedCollections().filter((c) => (c.dbChain != null && TROPHY_INDEXED_CHAINS.has(c.dbChain)) || TROPHY_USERNAME_COLLECTIONS.has(c.id)).map((c) => ({
+    ...[...publishedCollections(), ...(mfl ? listedCollections().filter((c) => c.id === "mfl") : [])].filter((c) => c.id === "mfl" || (c.dbChain != null && TROPHY_INDEXED_CHAINS.has(c.dbChain)) || TROPHY_USERNAME_COLLECTIONS.has(c.id)).map((c) => ({
       key: c.id,
       label: c.shortLabel,
       icon: c.icon,

@@ -414,6 +414,8 @@ const WATERMARK_BODY: Record<string, string> = {
   laliga_golazos: `<circle cx="12" cy="12" r="9"/><path d="M12 7.6 L15.8 10.4 L14.4 14.9 H9.6 L8.2 10.4 Z"/><path d="M12 3 V7.6 M15.8 10.4 L20.4 9.4 M14.4 14.9 L17.4 18.6 M9.6 14.9 L6.6 18.6 M8.2 10.4 L3.6 9.4"/>`,
   disney_pinnacle: `<path d="M12 2.6 L19 6 V12.2 C19 16.6 16 20 12 21.8 C8 20 5 16.6 5 12.2 V6 Z"/><circle cx="12" cy="11.6" r="2.2"/>`,
   ufc_strike: `<path d="M8 3 H16 L21 8 V16 L16 21 H8 L3 16 V8 Z"/><path d="M9 5.4 H15 L18.6 9 V15 L15 18.6 H9 L5.4 15 V9 Z" opacity="0.6"/>`,
+  // MFL Players and Clubs (2026-12-24): a football pitch from above.
+  mfl: `<rect x="3" y="5" width="18" height="14" rx="1"/><path d="M12 5 V19 M3 9 H6 V15 H3 M21 9 H18 V15 H21"/><circle cx="12" cy="12" r="2.6"/>`,
   candy_mlb: `<circle cx="12" cy="12" r="9"/><path d="M7.4 4.4 C9.6 8 9.6 16 7.4 19.6 M16.6 4.4 C14.4 8 14.4 16 16.6 19.6"/><path d="M7.9 7.6 L9.3 7.2 M8.5 10.4 L9.9 10.2 M8.5 13.6 L9.9 13.8 M7.9 16.4 L9.3 16.8 M16.1 7.6 L14.7 7.2 M15.5 10.4 L14.1 10.2 M15.5 13.6 L14.1 13.8 M16.1 16.4 L14.7 16.8"/>`,
   panini_blockchain: `<rect x="6" y="3" width="12" height="18" rx="1.6"/><rect x="8" y="5.2" width="8" height="9.6" rx="0.6"/><path d="M8 17.4 H16 M9.5 19.2 H14.5"/>`,
 };

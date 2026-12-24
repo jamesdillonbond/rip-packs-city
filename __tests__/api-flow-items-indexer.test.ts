@@ -44,6 +44,8 @@ vi.mock("@/lib/flow-items/catalog", () => ({ readPackTemplates: async () => [], 
 vi.mock("@/lib/flow-items/chain", () => ({ getSealedHeight: async () => 100, runScript: async () => ({}) }))
 const clubWalk = vi.fn()
 vi.mock("@/lib/flow-items/mfl-clubs", () => ({ runMflClubWalk: (...a: unknown[]) => clubWalk(...a) }))
+const trophies = vi.fn()
+vi.mock("@/lib/trophy/mfl-trophy", () => ({ refreshMflTrophies: (...a: unknown[]) => trophies(...a) }))
 
 const url = "https://t/api/flow-items-indexer"
 const TOKEN = "flow-items-token"
@@ -66,7 +68,18 @@ describe("POST /api/flow-items-indexer", () => {
   openWrite.mockReset().mockResolvedValue({ opens: 0, deliveries: 0, items: 0 })
   })
 
+  it("mode=mfl-clubs refreshes the pinned trophies after the walk; a failure there fails the run and says so", async () => {
+    clubWalk.mockResolvedValue({ ok: true, error: null, counts: { rows_offered: 11537, rows_written: 11537 } })
+    trophies.mockResolvedValueOnce({ pinned: 3, updated: 1, missing: 0 })
+    expect((await POST(makeReq({ url: `${url}?mode=mfl-clubs`, auth: `Bearer ${TOKEN}` }))).status).toBe(200)
+    expect(logged.at(-1)).toMatchObject({ p_ok: true, p_extra: { trophies_pinned: 3, trophies_updated: 1 } })
+    trophies.mockRejectedValueOnce(new Error("flow 429"))
+    expect((await POST(makeReq({ url: `${url}?mode=mfl-clubs`, auth: `Bearer ${TOKEN}` }))).status).toBe(500)
+    expect(logged.at(-1)).toMatchObject({ p_ok: false, p_rows_written: 11537, p_error: "pinned trophies not refreshed (flow 429)" })
+  })
+
   it("mode=mfl-clubs logs what landed under its own pipeline, and a failed walk is a 500, never a 200", async () => {
+    trophies.mockResolvedValue({ pinned: 0, updated: 0, missing: 0 })
     clubWalk.mockResolvedValueOnce({ ok: true, error: null, counts: { rows_offered: 11537, rows_written: 11537, division_changes: 4 } })
     expect((await POST(makeReq({ url: `${url}?mode=mfl-clubs`, auth: `Bearer ${TOKEN}` }))).status).toBe(200)
     expect(logged.at(-1)).toMatchObject({ p_pipeline: "mfl-club-catalog", p_rows_found: 11537, p_rows_written: 11537, p_ok: true })
