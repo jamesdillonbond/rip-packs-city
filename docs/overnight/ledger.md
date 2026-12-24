@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 2:00 PM PT — ⏳ CODE next, right behind the 2:45 PM PT push — trophy cases take MFL Players and Clubs (Claude cloud, attended: Trevor "Keep going", 1:43 PM PT)
+
+- **What:** an MFL chip in the trophy picker (Clubs by division, then Players by rating, read live from the collector's saved Flow wallets); a pin is checked on chain and stores only what the chain says; the slab shows "79 OVR" or "DIV 8", the whole card, and links to the item's own page; share cards and the PDF draw it. Challenge cases refuse MFL. Packs are not pinnable.
+- **No DB change.** `trophy_moments.moment_id` holds `player:<id>` / `club:<id>` (the two id ranges overlap), `tier` the rating or division. No MFL tier word is shown: MFL publishes no rating-to-tier table RPC could check.
+- **Daily:** the `mfl-club-catalog` run (5:47 AM PT) re-reads every pinned MFL item from the contract and rewrites the rows that changed (`trophies_pinned` / `trophies_updated` / `trophies_missing` in `extra`; its failure fails the run).
+- **Read back before the push:** the pool, pin check and refresh ran against the live chain on Trevor's public wallet (110 items in 3.6 s cold, a pin check 75 ms, a Player held elsewhere refused); slabs and picker rendered at 390 and 1280 px.
+- **Revert:** `git revert` the commit "Trophy cases take MFL Players and Clubs". Pins made before a revert would link to `/moment/player:<id>`: also `DELETE FROM trophy_moments WHERE collection_id = '46701f87-dc58-4edd-b38a-7b44d7acf6d4'`.
+
 ### 2026-12-24 · 1:47 PM PT — ⏳ DOCS — evening audit: one code push is ready and takes no slot of its own; it goes right behind the next reserved code push, UFC Strike's at 2:15 PM (Claude Code cloud, evening-audit thread)
 
 - **What is waiting (preflight exit 0 at 1:42 PM):** Panini racing and WWE pages say Driver / Superstar where they said Player, and a fix to my own 1:04 PM pack summary, which would answer an error to the first Analytics visitor after a quiet hour (not hit so far: other sessions' deploys have refreshed its kept answer inside the hour).

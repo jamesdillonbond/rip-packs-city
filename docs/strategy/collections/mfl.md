@@ -253,7 +253,7 @@ Trevor, 7:47 AM PT: "continuing to build out features, roadmaps, research, and f
 | Deals (Sniper twin) | ✗ | listings are read twice a day from Chrome, too slow for a deals page |
 | Price alerts, watchlist | ✗ | would key on rating + position, not an item |
 | Portfolio value by day | ✓ | "Squad value by day" in the Binder, from 12-24 |
-| Trophy cases | ✗ | |
+| Trophy cases | ✓ | Players and Clubs, 12-24; not in challenge cases |
 | Trade room | ✗ | |
 | Insights board | ✓ | MFL Player Prices, 12-24 |
 
@@ -280,7 +280,9 @@ Trevor, 7:47 AM PT: "continuing to build out features, roadmaps, research, and f
 - **MFL Player Prices** (`/insights/mfl-player-prices`, JSON `/api/public/insights/mfl-player-prices`; read `lib/insights/mfl-player-prices.ts`). First numbers, 30 days to 12-24: just-pulled Players sold for 1.8× everyone else at ratings 45–54, 3.5× at 55–64, 3.8× at 65–74, 3.9× at 75+, at the same mix of ratings and positions. ⚠ Not all freshness: pulled Players are younger, and the page says so. By age when sold, against the same rating and position: 3.3× at 22 or under, 2.0× at 23–25, 1.25× at 26–28, 0.91× at 29–31, 0.5× at 32 or over.
 - **The daily Player read takes the seventh read longest ago**, so a missed day (12-19) is caught up the next morning. Every seventh then runs one day later than before; the weekly cycle is unchanged.
 
-**Next, in order:** check the first unattended run (December 25, 5:47 AM PT: Clubs, Pack types and squad values) · refresh the season calendar for Season 20 and read the January 19 turn in the moves panel · squad value on the dashboard tile once there are two weeks of days · trophy cases.
+**Fourth batch, 12-24 (Trevor 1:43 PM PT: "Keep going"), code only: trophy cases take MFL Players and Clubs.** Picker chip, pin route, slab, share cards, PDF. `lib/trophy/mfl-item.ts` (ids, links, words; client-safe) and `lib/trophy/mfl-trophy.ts` (wallet pool, ownership check, daily refresh). Nothing shown is taken from the request, as with Panini cards. A sold Player stays pinned until its owner removes it: MFL holdings are not in the wallet index, so the slab's "no longer held" note cannot speak for them.
+
+**Next, in order:** check the first unattended run (December 25, 5:47 AM PT: Clubs, Pack types and squad values) · refresh the season calendar for Season 20 and read the January 19 turn in the moves panel · squad value on the dashboard tile once there are two weeks of days.
 
 ## UI flow
 
