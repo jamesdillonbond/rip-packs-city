@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 1:35 PM PT — 🗄 DB live, ⏳ CODE next — Pinnacle: what the burning did to the $1 pins, one-of-ones nobody has pulled, and what a Collector Box holds (Trevor, 1:25 PM PT: "Keep going"; **2:45 PM PT code slot reserved**, behind 1:35, 1:45 and 2:15)
+
+- **DB, live 1:28 PM PT:** `20261224212847`, read-only function `get_pinnacle_burn_market()`, service role only, ~210 ms. Test `supabase/tests/get_pinnacle_burn_market.sql`. Nothing reads it until the code lands.
+- **Measured:** 344 recastable pins had a $1 lowest ask on 12-15 at noon, 41 on 12-19, 100 today. Wallets that burn made 6,622 of 6,944 purchases at $2 or less since 12-16.
+- **Code, next:** a section on `/insights/pinnacle-burns`; the Trophy Room gains Pinnacle last sales, "Not pulled yet", and the 15 Sapphire Flare 1-of-1s its edition-type filter left out; set-lock copy says what a Collector Box holds.
+- **Housekeeping:** `support_conversations` 14631 and 14632 were this session's own concierge checks at 10:13 AM PT, logged as visitor questions; marked `is_smoke_test`.
+- **Revert:** drop function `get_pinnacle_burn_market()`.
+
 ### 2026-12-24 · 1:34 PM PT — 🗄 DB live, ⏳ CODE next — UFC Strike: what you paid follows a Moment to Aptos, special serials name their owner, an Aptos binder sorts, and the concierge knows the Aptos market (Trevor, 1:25 PM PT: "Keep going"; **2:15 PM PT code slot reserved**, behind the 1:35 and 1:45 ones)
 
 - **DB, applied 1:31 PM PT, `20261224213116`:** new `get_ufc_aptos_cost_basis(flow address)` (service_role only) gives each Moment the linked Aptos accounts hold now the price its owner paid, on Aptos or on Flow before it migrated, and nothing once someone else bought it later. `get_edition_special_serials` reads the UFC holder from the Aptos census first; every other collection's answer is unchanged. Two indexes on `espn_mma_fight_sides` (19k rows) for the Fight Card and fighter fights reads.
