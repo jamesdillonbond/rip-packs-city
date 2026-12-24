@@ -12,6 +12,30 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 8:54 AM PT — ✨ CODE + DB — Disney Pinnacle burns are read from the chain: lane `pinnacle-burns`, /insights/pinnacle-burns, and the RPC Index learns "Limited Release"
+
+Collectors have destroyed 27,770 pins on chain since 12-10 (46 that day, then from 12-17 on; about 7,700 in the 24 h to 8:15 AM PT, by 111 wallets), the week Disney Pinnacle announced The Forge. RPC showed none of it, and its copy said Pinnacle had no burn mechanic.
+
+- **The event.** A burn is `Pinnacle.NFT.ResourceDestroyed` with the burner in the same transaction's `Pinnacle.Withdraw`. `OpenEditionNFTBurned`, the contract's own burn event, never fires. The chain records that a pin was burned, not why; no copy says "recast".
+- **DB (applied before this push):** `20261224162911` (table `pinnacle_burn_events`, `ingest_pinnacle_burns`, `pinnacle_sales_fill_render_from_burns`, `get_pinnacle_burn_board`, one cursor row), `20261224163628` (adds `chain_height` to the board), `20261224163158` (index view: Limited Release sales leave UNKNOWN; 250 sales in the first 19 h). All service_role only; read back.
+- **Lane.** Runs after the response of `/api/cron/pinnacle-events-ingest` (every 15 min) with its own `pipeline_runs` row; rows and cursor move in one statement. Live check: 686 burns read over 25,000 blocks = 686 counted independently. It starts at 12-10 and reads 100,000 blocks a tick, so history fills in about 4 h.
+- **While it is behind** the board says "Still reading the chain", shows no 24-hour figure, and the concierge says "so far".
+- **Unnamed sales.** 741 sales since 12-10 had no `render_id` (pins bought and burned before the holder walk saw them). The burn names the edition, so the lane fills them, never overwriting a name.
+- **Copy corrected:** "Disney Pinnacle has no lock" on the scarcity board; the squeeze board's and the registry's comments.
+- **Tests:** `__tests__/pinnacle-burns-board.test.tsx`, `__tests__/pinnacle-burns-ingest.test.ts`, `supabase/tests/pinnacle_burn_events.sql`. Docs: roadmap 12-24 section, schema-truth, packs.
+- **Revert:** find the commit by message "Pinnacle burns:" and `git revert` it (the lane stops with it). DB: undo as written in the header of `20261224162911`; re-run the view of `20261123221000`.
+
+### 2026-12-24 · 8:54 AM PT — ✨ CODE — /insights/pinnacle-set-locks: which Disney Pinnacle sets can be locked for a draw entry, what each earns, what it costs at live asks, and which ones a wallet already holds
+
+Pinnacle's Holiday 2026 event (12-23 → 1-4) sells its limited packs and boxes through draws that need a complete set, in one finish, locked for a year by **Tue 12-29 9 AM PT**. The rules list 48 qualifying set-and-finish rows and price none. Pinnacle has run release access through locks since October (Gargoyles → Stitch, Mugs Vol.2 → Friends-Giving), so this is a registry of events (`LOCK_EVENTS`, `lib/pinnacle/set-locks-view.ts`), not a one-off page: the next event is one entry read from its official rules.
+
+- **Checked before shipping:** all 52 rows (Holiday + the Pooh Gingerbread background) match the catalog's design count exactly; the catalog floor equals the lowest live listing on every one.
+- **Cost is live asks only, never FMV.** The Set Checklist fills an unlisted design with FMV; a set that must be complete by a deadline cannot be bought at FMV, so one unlisted design means "n of m listed", no price.
+- **Locks:** the generic NFTLocker has never held a Pinnacle pin (All Day as positive control) and the contract's `isLocked()` is edition maturity, so whose pins are locked is unknowable and the "no lock state on Pinnacle" rule (09-27) stands. The issuer's own locked count per pin is in `atlas_edition_supply.locked` (6,925 pins on 461 editions, daily): the lowest count across a set's designs is shown as "up to N sets locked".
+- **Also:** a notice on every qualifying set page, a line on /insights/drops, concierge board `pinnacle_set_locks`, overview news, Packs menu, hub card, sitemap (130), llms.txt, smoke.
+- **Tests:** `__tests__/pinnacle-set-locks.test.tsx` (16), `__tests__/component-PinnacleSetLocksBoard.test.tsx` (5).
+- **Revert:** find the commit by message "Pinnacle set locks:" and `git revert` it. No DB change.
+
 ### 2026-12-24 · 8:49 AM PT — 📝 docs — X big-sale post archived (Mbappe $15,000; scheduled X draft session)
 - `docs/social/posts/2026-12-24/` (README with the posted link + `rpc-big-1.png`), so later runs can see it was posted. Revert: git rm the folder.
 
