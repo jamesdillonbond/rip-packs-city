@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 12:05 PM PT — ⏳ DOCS — Pinnacle pack code: Trevor said yes, 1:00 PM PT slot reserved (behind Ballerz at 12:30)
+
+- Trevor, 12:04 PM PT: yes to pushing `docs/pending-sql/20261224-pinnacle-pack-truth.patch`, deploying `compute-pinnacle-pack-ev` and running it once. Later slots, please go after it.
+- **Revert:** docs only.
+
 ### 2026-12-24 · 12:04 PM PT — 🗄️ DB — `ufc_aptos_holdings` dropped; its alarm retired (Cowork cloud; Trevor 11:57 AM PT: "Yes do it all")
 
 - **`20261224200355`, applied 12:03 PM PT:** 321,189 rows, 135 MB, unread since the change feed. Checked first: no function, view, cron command or foreign key named it, and every row's Moment is in `ufc_aptos_census` (0 missing).
