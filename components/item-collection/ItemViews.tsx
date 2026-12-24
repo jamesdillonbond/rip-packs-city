@@ -82,9 +82,15 @@ import {
 } from "@/lib/flow-items/read"
 import { FLOW_ITEM_UNITS, type FlowItemKind } from "@/lib/flow-items/registry"
 import { itemHref, itemSubtitle, shortAddress, shortDatePt, timeAgo } from "@/lib/flow-items/format"
-import { card, grid, h2, muted, SalesTable, Stat, Unavailable } from "@/components/item-collection/ItemParts"
+import { card, field, grid, h2, muted, SalesTable, Stat, Unavailable } from "@/components/item-collection/ItemParts"
 import { BallerCard, BallerzOverviewPanels, BallerzTeamHeader, readBallerzOverviewExtras } from "@/components/item-collection/BallerViews"
 import { SneakerzMarket, SneakerzOverviewPanel } from "@/components/item-collection/SneakerViews"
+import { MflSeasonStrip, mflViewFrom, mflViewHref } from "@/components/item-collection/MflNav"
+import { MflClubsSection, MflPackTypes } from "@/components/item-collection/MflBrowse"
+import { clubsHref, packTypeHref, readMflPackTypeForPack } from "@/lib/flow-items/mfl-browse"
+import { lastSeasonTurn } from "@/lib/flow-items/mfl-season"
+import ShowMoreRows from "@/components/ui/ShowMoreRows"
+import ShowMoreItems from "@/components/ui/ShowMoreItems"
 import { readSneakerz, readSneakerzSummary } from "@/lib/flow-items/sneakerz-read"
 import { sneakerTeamFor } from "@/lib/flow-items/streetball-gear"
 
@@ -95,14 +101,14 @@ function CompLadder({ rows }: { rows: CompRow[] }) {
   if (ratings.length === 0) return <p style={muted}>Not enough Player sales in the last 30 days to compare by rating yet.</p>
   return (
     <div className="rpc-table-wrapper">
-      <table className="rpc-table">
+      <table className="rpc-table rpc-table--fit">
         <thead>
           <tr>
             <th scope="col">Rating</th>
             {groups.map((g) => <th key={g} scope="col" style={{ textAlign: "right" }}>{g}</th>)}
           </tr>
         </thead>
-        <tbody>
+        <ShowMoreRows initial={10}>
           {ratings.map((o) => (
             <tr key={o}>
               <td className="rpc-table-cell--mono">{o}</td>
@@ -116,7 +122,7 @@ function CompLadder({ rows }: { rows: CompRow[] }) {
               })}
             </tr>
           ))}
-        </tbody>
+        </ShowMoreRows>
       </table>
     </div>
   )
@@ -127,7 +133,7 @@ function ClubLadder({ rows }: { rows: ClubRow[] }) {
   if (shown.length === 0) return <p style={muted}>Not enough Club sales in the last 30 days to compare by division yet.</p>
   return (
     <div className="rpc-table-wrapper">
-      <table className="rpc-table">
+      <table className="rpc-table rpc-table--fit">
         <thead>
           <tr>
             <th scope="col">Division</th>
@@ -165,7 +171,7 @@ function PackReturns({ rows, resale }: { rows: PackReturnRow[]; resale: Read<Pac
   return (
     <>
       <div className="rpc-table-wrapper">
-        <table className="rpc-table">
+        <table className="rpc-table rpc-table--fit">
           <thead>
             <tr>
               <th scope="col">Pack</th>
@@ -212,7 +218,7 @@ function RecentPulls({ pulls, openings, days }: { pulls: RecentPull[]; openings:
   if (pulls.length === 0) return <p style={muted} data-state="empty">{`RPC recorded no Player coming out of a Pack in the last ${days} days.`}</p>
   return (
     <>
-      <div style={grid(150)}>
+      <ShowMoreItems style={grid(150)} initial={6} mobileOnly noun="pulls">
         {pulls.map((p) => (
           <Link key={p.player_id} href={itemHref("mfl", "player", p.player_id)} prefetch={false} className="rpc-card" style={{ padding: 8, display: "block", color: "inherit", textDecoration: "none" }}>
             {p.image_url ? (
@@ -224,7 +230,7 @@ function RecentPulls({ pulls, openings, days }: { pulls: RecentPull[]; openings:
             <div style={{ ...muted, fontSize: 12 }}>{`Pulled ${timeAgo(p.delivered_at)}`}</div>
           </Link>
         ))}
-      </div>
+      </ShowMoreItems>
       {openings !== null ? <p style={{ ...muted, fontSize: 12, marginTop: 8 }}>{`${formatCount(openings)} Packs opened in the last ${days} days.`}</p> : null}
     </>
   )
@@ -269,7 +275,7 @@ function UnpulledPoolPanel({ pool }: { pool: UnpulledPool | null }) {
         {`${formatCount(pool.players)} Players sit in MFL's own distribution account, the account every Pack's Players come from (checked ${timeAgo(pool.checkedAt)}). By rating:`}
       </p>
       <div className="rpc-table-wrapper">
-        <table className="rpc-table">
+        <table className="rpc-table rpc-table--fit">
           <thead>
             <tr>
               <th scope="col">Rating</th>
@@ -322,7 +328,7 @@ function RatingRisersPanel({ risers }: { risers: RatingRisers }) {
         {`${formatCount(risers.playersRisen)} Players' ratings rose between ${shortDatePt(risers.windowFrom)} and ${shortDatePt(risers.windowTo)}${risers.playersFallen > 0 ? `; ${formatCount(risers.playersFallen)} fell` : ""}. The biggest rises:`}
       </p>
       <div className="rpc-table-wrapper">
-        <table className="rpc-table">
+        <table className="rpc-table rpc-table--fit">
           <thead>
             <tr>
               <th scope="col">Player</th>
@@ -362,32 +368,31 @@ const MFL_POSITIONS = ["GK", "CB", "LB", "RB", "LWB", "RWB", "CDM", "CM", "CAM",
 function PlayerCatalog({ rows, comps, fresh }: { rows: CatalogPlayer[]; comps: PlayerComps | null; fresh: Set<number> | null }) {
   return (
     <div className="rpc-table-wrapper">
-      <table className="rpc-table">
+      <table className="rpc-table rpc-table--fit">
         <thead>
           <tr>
             <th scope="col">Player</th>
             <th scope="col" style={{ textAlign: "right" }}>Rating</th>
-            <th scope="col">Position</th>
-            <th scope="col" style={{ textAlign: "right" }}>Age at mint</th>
             <th scope="col" style={{ textAlign: "right" }}>Similar sold for</th>
             <th scope="col">Held by</th>
           </tr>
         </thead>
-        <tbody>
+        <ShowMoreRows initial={20} mobileOnly>
           {rows.map((r) => {
             const v = comps && fresh ? compValueForPlayer(comps, r.overall, positionGroup(r.positions), fresh.has(r.nft_id), r.age_at_mint) : null
             return (
               <tr key={r.nft_id}>
-                <td><Link href={itemHref("mfl", "player", r.nft_id)} prefetch={false}>{r.name ?? `Player #${r.nft_id}`}</Link></td>
+                <td>
+                  <Link href={itemHref("mfl", "player", r.nft_id)} prefetch={false}>{r.name ?? `Player #${r.nft_id}`}</Link>
+                  <div style={{ ...muted, fontSize: 12 }}>{[r.positions?.join(", ") ?? "Position not read", r.age_at_mint !== null ? `${r.age_at_mint} at mint` : null].filter(Boolean).join(" · ")}</div>
+                </td>
                 <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>{r.overall}</td>
-                <td className="rpc-table-cell--muted">{r.positions?.join(", ") ?? "—"}</td>
-                <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>{r.age_at_mint ?? "—"}</td>
-                <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>{!comps || !fresh ? "Unavailable" : v ? `${formatCurrency(v.p25_usd)}–${formatCurrency(v.p75_usd)}` : "No comparable sales"}</td>
+                <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>{!comps || !fresh ? "Unavailable" : v ? `${formatCurrency(v.p25_usd)}–${formatCurrency(v.p75_usd)}` : <span title="No comparable sales">—</span>}</td>
                 <td className="rpc-table-cell--muted">{catalogHolder(r.holder)}</td>
               </tr>
             )
           })}
-        </tbody>
+        </ShowMoreRows>
       </table>
     </div>
   )
@@ -399,7 +404,7 @@ function SquadBoardPanel({ board }: { board: SquadBoard }) {
   return (
     <>
       <div className="rpc-table-wrapper">
-        <table className="rpc-table">
+        <table className="rpc-table rpc-table--fit">
           <thead>
             <tr>
               <th scope="col">Collector</th>
@@ -410,7 +415,7 @@ function SquadBoardPanel({ board }: { board: SquadBoard }) {
               <th scope="col" style={{ textAlign: "right" }}>Best 11</th>
             </tr>
           </thead>
-          <tbody>
+          <ShowMoreRows initial={10}>
             {board.top.map((h) => (
               <tr key={h.address}>
                 <td><Link href={`/mfl/collection?wallet=${encodeURIComponent(h.address)}`} prefetch={false}>{h.username ? `@${h.username}` : shortAddress(h.address)}</Link></td>
@@ -421,7 +426,7 @@ function SquadBoardPanel({ board }: { board: SquadBoard }) {
                 <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>{h.top11Avg !== null ? h.top11Avg.toFixed(1) : "—"}</td>
               </tr>
             ))}
-          </tbody>
+          </ShowMoreRows>
         </table>
       </div>
       {board.strongest.length > 0 ? (
@@ -429,7 +434,7 @@ function SquadBoardPanel({ board }: { board: SquadBoard }) {
           <h3 style={{ ...h2, fontSize: 16, margin: "0 0 4px" }}>Strongest squads RPC found</h3>
           <p style={{ ...muted, fontSize: 12, marginBottom: 8 }}>{"Ranked by the average rating of a squad's best eleven. Ratings are MFL's, read from the chain."}</p>
           <div className="rpc-table-wrapper">
-            <table className="rpc-table">
+            <table className="rpc-table rpc-table--fit">
               <thead>
                 <tr>
                   <th scope="col">Collector</th>
@@ -507,7 +512,7 @@ function ListingBoard({ status, board, maxAge, hrefFor }: {
   return (
     <>
       <div className="rpc-table-wrapper">
-        <table className="rpc-table">
+        <table className="rpc-table rpc-table--fit">
           <thead>
             <tr>
               <th scope="col">Player</th>
@@ -518,7 +523,7 @@ function ListingBoard({ status, board, maxAge, hrefFor }: {
               <th scope="col">Buy</th>
             </tr>
           </thead>
-          <tbody>
+          <ShowMoreRows initial={10}>
             {board.value.rows.map((r) => (
               <tr key={r.listing_id}>
                 <td className="rpc-table-cell--player">
@@ -539,7 +544,7 @@ function ListingBoard({ status, board, maxAge, hrefFor }: {
                 <td className="rpc-table-cell--muted"><a href={mflPlayerHref(r.player_id)} target="_blank" rel="noopener noreferrer">On MFL</a></td>
               </tr>
             ))}
-          </tbody>
+          </ShowMoreRows>
         </table>
       </div>
       {board.value.matched > board.value.rows.length ? <p style={{ ...muted, fontSize: 12, marginTop: 8 }}>{`Showing the ${formatCount(board.value.rows.length)} furthest under, of ${formatCount(board.value.matched)}. Narrow the rating to see others.`}</p> : null}
@@ -631,7 +636,7 @@ function SimilarListingsPanel({ read, overall, group }: { read: Awaited<ReturnTy
       </p>
       {others.length > 0 ? (
         <div className="rpc-table-wrapper">
-          <table className="rpc-table">
+          <table className="rpc-table rpc-table--fit">
             <thead>
               <tr>
                 <th scope="col">Player</th>
@@ -668,28 +673,23 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
   if (!cid) return null
   const isMfl = collection.id === "mfl"
   const dailyP = isMfl ? readMflDailyActivity(DAILY_DAYS) : null
-  const dropsP = isMfl ? readMflPackDrops(30) : null
   const buyersP = isMfl ? readMflTopBuyers(7, 10) : null
   const turnP = isMfl ? readMflLastAgeTurn() : null
-  const [overview, recent, top, ladder, clubs, packReturns, packResale, pulls, squads, pool, risers] = await Promise.all([
+  const [overview, recent, top, ladder, pulls, squads, risers] = await Promise.all([
     readItemOverview(cid, 30),
     readSales(cid, { limit: 15 }),
     readSales(cid, { sort: "price", days: 30, limit: 10 }),
     isMfl ? readCompLadder(30) : Promise.resolve(null),
-    isMfl ? readClubLadder(30) : Promise.resolve(null),
-    isMfl && PACK_RETURNS_PUBLISHED ? readPackReturns() : Promise.resolve(null),
-    isMfl && PACK_RETURNS_PUBLISHED ? readPackResale(30) : Promise.resolve(null),
     isMfl ? readRecentPulls(PULLS_DAYS, 12) : Promise.resolve(null),
     isMfl ? readMflSquadBoard(25) : Promise.resolve(null),
-    isMfl ? readMflUnpulledPool() : Promise.resolve(null),
     isMfl ? readMflRatingRisers(8, 12) : Promise.resolve(null),
   ])
   const daily = dailyP ? await dailyP : null
-  const drops = dropsP ? await dropsP : null
   const buyers = buyersP ? await buyersP : null
-  // MFL's season turn (2026-12-11): shown for 45 days after it starts. A failed read or no turn shows nothing.
+  // MFL's season turn: shown for 45 days after it starts. The recorded turns (lib/flow-items/mfl-season.ts) stand
+  // whether or not the detector's read worked; a later turn it has seen is used when it did.
   const turnRead = turnP ? await turnP : null
-  const turnAt = turnRead?.ok ? recentSeasonTurn(turnRead.value) : null
+  const turnAt = isMfl ? recentSeasonTurn(lastSeasonTurn(turnRead?.ok ? turnRead.value : null)) : null
   const transfers = overview.ok ? kinds0(isMfl).reduce((a, k) => a + (overview.value.byKind[k]?.transfers ?? 0), 0) : 0
   const [ballerFacets, ballerSummary, ballerBoard, ballerAsks, ballerExtras, sneakerSummary, sneakerAsks] = isMfl
     ? [null, null, null, null, null, null, null]
@@ -707,7 +707,7 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
         </p>
         {turnAt ? (
           <p style={{ ...muted, marginTop: 8 }} data-fact="season-turn">
-            {`MFL's season turned on ${shortDatePt(turnAt)}: every Player ages a year at a turn. A Player page whose age RPC read before then says so, and RPC re-reads ages as it goes.`}
+            {`MFL's season turned on ${shortDatePt(turnAt)}: every Player aged a year. Ages on Player pages count that year.`}
           </p>
         ) : null}
       </section>
@@ -718,17 +718,21 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
           <Unavailable what="sales totals" />
         ) : (
           <>
-            <div style={grid(170)}>
+            <div style={grid(isMfl ? 140 : 170)}>
               {kinds.map((k) => {
                 const s = overview.value.byKind[k]
-                return (
+                const door = isMfl ? MFL_DOORS[k as "player" | "club" | "pack"] : null
+                const stat = (
                   <Stat
                     key={k}
                     label={`${FLOW_ITEM_UNITS[k].many} sold`}
                     value={formatCount(s?.sales ?? 0)}
-                    caption={s ? `${formatCurrency(s.volume_usd)} · ${formatCount(s.buyers)} buyers` : "No sales in 30 days"}
+                    caption={<>{s ? `${formatCurrency(s.volume_usd)} · ${formatCount(s.buyers)} buyers` : "No sales in 30 days"}{door ? <span style={{ display: "block", marginTop: 6, color: "var(--rpc-text-primary)" }}>{door.cta}</span> : null}</>}
                   />
                 )
+                return door ? (
+                  <Link key={k} href={mflViewHref(door.view)} data-mfl-door={door.view} style={{ display: "block", color: "inherit", textDecoration: "none" }}>{stat}</Link>
+                ) : stat
               })}
               {!isMfl && ballerFacets?.ok ? <Stat label="Ballerz minted" value={formatCount(ballerFacets.value.total)} caption={`${formatCount(ballerFacets.value.teams.length)} teams`} /> : null}
             </div>
@@ -751,47 +755,32 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
         )}
       </section>
 
+      {isMfl ? <MflSeasonStrip accent={collection.accent} daily={daily?.ok ? daily.value : null} /> : null}
+
       {isMfl && daily ? (
-        <section className="rpc-card" style={card} aria-label="Day by day" id="daily">
+        <section className="rpc-card" style={card} aria-label="Day by day" id="daily" data-jump-section="Day by day">
           <h2 style={h2}>{`Day by day · ${DAILY_DAYS} days`}</h2>
           {daily.ok ? <DailyActivityPanel rows={daily.value} accent={collection.accent} /> : <Unavailable what="the day-by-day sales" />}
         </section>
       ) : null}
 
       {isMfl && ladder ? (
-        <section className="rpc-card" style={card} aria-label="Player prices by rating">
+        <section className="rpc-card" style={card} aria-label="Player prices by rating" id="player-prices" data-jump-section="Player prices">
           <h2 style={h2}>Player prices by rating</h2>
           <p style={{ ...muted, marginBottom: 12 }}>Median sale over the last 30 days, by rating at the time of sale and position group. Sales count in brackets; cells with fewer than 3 sales are left blank. One-cent transfers between wallets are not counted.</p>
           {ladder.ok ? <CompLadder rows={ladder.value} /> : <Unavailable what="Player prices" />}
         </section>
       ) : null}
 
-      {isMfl && drops ? (
-        <section className="rpc-card" style={card} aria-label="Packs MFL sold" id="pack-drops">
-          <h2 style={h2}>Packs MFL sold · 30 days</h2>
-          {drops.ok ? <PackDropsPanel rows={drops.value} /> : <Unavailable what="MFL's own Pack sales" />}
-        </section>
-      ) : null}
-
       {isMfl && buyers ? (
-        <section className="rpc-card" style={card} aria-label="Biggest buyers" id="buyers">
+        <section className="rpc-card" style={card} aria-label="Biggest buyers" id="buyers" data-jump-section="Biggest buyers">
           <h2 style={h2}>Biggest buyers · 7 days</h2>
           {buyers.ok ? <TopBuyersPanel board={buyers.value} /> : <Unavailable what="MFL's biggest buyers" />}
         </section>
       ) : null}
 
-      {isMfl && PACK_RETURNS_PUBLISHED && packReturns ? (
-        <section className="rpc-card" style={card} aria-label="What MFL Packs returned">
-          <h2 style={h2}>What MFL Packs returned</h2>
-          <p style={{ ...muted, marginBottom: 12 }}>
-            {"Openings in the last 30 days, each valued at what recently pulled Players with the same rating and position sold for — the Players MFL delivered for that opening. Openings RPC couldn't match to their Players are left out. A Club Pack always holds one Division 10 Club — see Club prices by division below. Past openings, not odds."}
-          </p>
-          {packReturns.ok ? <PackReturns rows={packReturns.value} resale={packResale} /> : <Unavailable what="Pack returns" />}
-        </section>
-      ) : null}
-
       {isMfl && pulls ? (
-        <section className="rpc-card" style={card} aria-label="Best pulls">
+        <section className="rpc-card" style={card} aria-label="Best pulls" id="pulls" data-jump-section="Best pulls">
           <h2 style={h2}>{`Best pulls · ${PULLS_DAYS} days`}</h2>
           <p style={{ ...muted, marginBottom: 12 }}>The highest-rated Players collectors pulled from MFL Packs this week.</p>
           {pulls.ok ? <RecentPulls pulls={pulls.value.pulls} openings={pulls.value.openings} days={PULLS_DAYS} /> : <Unavailable what="recent pulls" />}
@@ -799,45 +788,30 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
       ) : null}
 
       {isMfl && risers ? (
-        <section className="rpc-card" style={card} aria-label="Ratings on the rise" id="risers">
+        <section className="rpc-card" style={card} aria-label="Ratings on the rise" id="risers" data-jump-section="Risers">
           <h2 style={h2}>Ratings on the rise</h2>
           {risers.ok ? <RatingRisersPanel risers={risers.value} /> : <Unavailable what="rating changes" />}
         </section>
       ) : null}
 
-      {isMfl && pool ? (
-        <section className="rpc-card" style={card} aria-label="Not pulled yet" id="unpulled">
-          <h2 style={h2}>Not pulled yet</h2>
-          {pool.ok ? <UnpulledPoolPanel pool={pool.value} /> : <Unavailable what="the Players not pulled yet" />}
-        </section>
-      ) : null}
-
       {isMfl && squads ? (
-        <section className="rpc-card" style={card} aria-label="Biggest squads" id="squads">
+        <section className="rpc-card" style={card} aria-label="Biggest squads" id="squads" data-jump-section="Squads">
           <h2 style={h2}>Biggest squads RPC found</h2>
           {squads.ok ? <SquadBoardPanel board={squads.value} /> : <Unavailable what="MFL squads" />}
-        </section>
-      ) : null}
-
-      {isMfl && clubs ? (
-        <section className="rpc-card" style={card} aria-label="Club prices by division">
-          <h2 style={h2}>Club prices by division</h2>
-          <p style={{ ...muted, marginBottom: 12 }}>{`Club sales over the last 30 days by division at the time of sale; sales under $1 (transfers) are left out. A typical price is shown only for a division with at least ${CLUB_TYPICAL_MIN_SALES} sales — below that a single price is too often wrong, so only the middle half is shown.`}</p>
-          {clubs.ok ? <ClubLadder rows={clubs.value} /> : <Unavailable what="Club prices" />}
         </section>
       ) : null}
 
       {!isMfl && ballerSummary && ballerBoard ? <BallerzOverviewPanels facets={ballerFacets} summary={ballerSummary} board={ballerBoard} asks={ballerAsks ?? undefined} rarest={ballerExtras?.rarest} streetball={ballerExtras?.streetball} /> : null}
       {!isMfl && sneakerSummary ? <SneakerzOverviewPanel summary={sneakerSummary} asks={sneakerAsks} /> : null}
 
-      <section className="rpc-card" style={card} aria-label="Recent sales">
+      <section className="rpc-card" style={card} aria-label="Recent sales" id="recent-sales" {...(isMfl ? { "data-jump-section": "Recent sales" } : {})}>
         <h2 style={h2}>Recent sales</h2>
         {!recent.ok ? <Unavailable what="recent sales" /> : recent.value.rows.length === 0 ? (
           <p style={muted} data-state="empty">No sales recorded yet.</p>
         ) : (
-          <SalesTable rows={recent.value.rows} urlSlug={collection.id} />
+          <SalesTable rows={recent.value.rows} urlSlug={collection.id} initial={isMfl ? 8 : undefined} />
         )}
-        <p style={{ ...muted, marginTop: 8 }}><Link href={`/${collection.id}/market`}>{isMfl ? "All sales →" : "Browse the catalog →"}</Link></p>
+        <p style={{ ...muted, marginTop: 8 }}><Link href={isMfl ? mflViewHref("sales") : `/${collection.id}/market`}>{isMfl ? "All sales →" : "Browse the catalog →"}</Link></p>
       </section>
 
       {top.ok && top.value.rows.length > 0 ? (
@@ -1021,6 +995,13 @@ function PackDropsPanel({ rows }: { rows: MflPackDropRow[] }) {
   )
 }
 
+/** Where each of MFL's three collections is browsed, from the overview's totals (2026-12-24). */
+const MFL_DOORS = {
+  player: { view: "players", cta: "Browse every Player →" },
+  club: { view: "clubs", cta: "Browse the Clubs →" },
+  pack: { view: "packs", cta: "See every Pack type →" },
+} as const
+
 function kinds0(isMfl: boolean): FlowItemKind[] {
   return isMfl ? ["player", "club", "pack"] : ["baller", "sneaker"]
 }
@@ -1028,6 +1009,50 @@ function kinds0(isMfl: boolean): FlowItemKind[] {
 type SP = Record<string, string | string[] | undefined>
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? null
 const intOrNull = (v: string | null) => (v !== null && /^\d+$/.test(v) ? Number(v) : null)
+
+/** The Packs section of the Market tab (2026-12-24): what MFL sold, what Packs returned and what is left to pull moved here from the overview. */
+async function MflPacksView() {
+  const [types, drops, packReturns, packResale, pool] = await Promise.all([
+    MflPackTypes(),
+    readMflPackDrops(30),
+    PACK_RETURNS_PUBLISHED ? readPackReturns() : Promise.resolve(null),
+    PACK_RETURNS_PUBLISHED ? readPackResale(30) : Promise.resolve(null),
+    readMflUnpulledPool(),
+  ])
+  return (
+    <>
+      {types}
+      <section className="rpc-card" style={card} aria-label="Packs MFL sold" id="pack-drops" data-jump-section="Sold by MFL">
+        <h2 style={h2}>Packs MFL sold · 30 days</h2>
+        {drops.ok ? <PackDropsPanel rows={drops.value} /> : <Unavailable what="MFL's own Pack sales" />}
+      </section>
+      {packReturns ? (
+        <section className="rpc-card" style={card} aria-label="What MFL Packs returned" id="pack-returns" data-jump-section="Returns">
+          <h2 style={h2}>What MFL Packs returned</h2>
+          <p style={{ ...muted, marginBottom: 12 }}>
+            {"Openings in the last 30 days, each valued at what recently pulled Players with the same rating and position sold for — the Players MFL delivered for that opening. Openings RPC couldn't match to their Players are left out. A Club Pack always holds one Division 10 Club — see "}
+            <Link href="/mfl/market?view=clubs#club-prices">Club prices by division</Link>
+            {". Past openings, not odds."}
+          </p>
+          {packReturns.ok ? <PackReturns rows={packReturns.value} resale={packResale} /> : <Unavailable what="Pack returns" />}
+        </section>
+      ) : null}
+      <section className="rpc-card" style={card} aria-label="Not pulled yet" id="unpulled" data-jump-section="Not pulled yet">
+        <h2 style={h2}>Not pulled yet</h2>
+        {pool.ok ? <UnpulledPoolPanel pool={pool.value} /> : <Unavailable what="the Players not pulled yet" />}
+      </section>
+      <p style={muted}><Link href="/mfl/market?view=sales&kind=pack">Every Pack sale →</Link></p>
+    </>
+  )
+}
+
+const RATING_BANDS: Array<{ label: string; min: number | null; max: number | null }> = [
+  { label: "85+", min: 85, max: null },
+  { label: "75–84", min: 75, max: 84 },
+  { label: "65–74", min: 65, max: 74 },
+  { label: "55–64", min: 55, max: 64 },
+  { label: "Under 55", min: null, max: 54 },
+]
 
 export async function ItemMarket({ collection, searchParams }: { collection: Collection; searchParams: SP }) {
   const cid = collectionIdForSlug(collection.id)
@@ -1139,12 +1164,14 @@ export async function ItemMarket({ collection, searchParams }: { collection: Col
     )
   }
 
-  const kindRaw = one(searchParams.kind)
-  const kind = (["player", "club", "pack"] as const).find((k) => k === kindRaw) ?? null
-  const min = intOrNull(one(searchParams.min))
-  const max = intOrNull(one(searchParams.max))
-  const sort = one(searchParams.sort) === "price" ? "price" : "recent"
-  const per = 50
+  const view = mflViewFrom(searchParams)
+  return view === "clubs"
+    ? await MflClubsSection({ searchParams, ladderPanel: (rows) => <ClubLadder rows={rows} /> })
+    : view === "packs" ? await MflPacksView() : view === "sales" ? await MflSales({ cid, searchParams }) : await MflPlayers({ cid, searchParams })
+}
+
+/** The Players section of the Market tab: find one, browse all, and what was listed lately. */
+async function MflPlayers({ cid, searchParams }: { cid: string; searchParams: SP }) {
   const qRaw = one(searchParams.q)
   const q = cleanItemSearch(qRaw)
   const lmin = intOrNull(one(searchParams.lmin))
@@ -1158,8 +1185,7 @@ export async function ItemMarket({ collection, searchParams }: { collection: Col
   const cpos = MFL_POSITIONS.find((x) => x === cposRaw) ?? null
   const cage = intOrNull(one(searchParams.cage))
   const cpage = Math.max(1, intOrNull(one(searchParams.cpage)) ?? 1)
-  const [res, found, listStatus, catalog, catComps] = await Promise.all([
-    readSales(cid, { kind, minOverall: min, maxOverall: max, sort, limit: per, offset: (page - 1) * per, days: sort === "price" ? 30 : undefined }),
+  const [found, listStatus, catalog, catComps] = await Promise.all([
     q ? searchItems(cid, q, 30) : Promise.resolve(null),
     readListingsStatus(),
     readMflPlayerCatalog({ minOverall: cmin, maxOverall: cmax, position: cpos, maxAgeAtMint: cage, page: cpage }),
@@ -1171,17 +1197,17 @@ export async function ItemMarket({ collection, searchParams }: { collection: Col
   const board = listStatus.ok && listStatus.value.walkIsRecent ? await readListingBoard({ minOverall: lmin, maxOverall: lmax, maxAge: lage, limit: 50 }) : null
   const href = (p: Record<string, string | number | null>) => {
     const u = new URLSearchParams()
-    const merged = { kind, min, max, sort: sort === "recent" ? null : sort, lmin, lmax, lage: lageRaw === "all" ? "all" : (intOrNull(lageRaw) ?? null), cmin, cmax, cpos, cage, cpage: null, page: null, ...p }
+    const merged = { lmin, lmax, lage: lageRaw === "all" ? "all" : (intOrNull(lageRaw) ?? null), cmin, cmax, cpos, cage, cpage: null, ...p }
     for (const [k, v] of Object.entries(merged)) if (v !== null && v !== undefined && v !== "") u.set(k, String(v))
     const s = u.toString()
     return `/mfl/market${s ? `?${s}` : ""}`
   }
   return (
     <>
-    <section className="rpc-card" style={card} aria-label="Find a Player or Club">
+    <section className="rpc-card" style={card} aria-label="Find a Player or Club" id="find" data-jump-section="Find">
       <h2 style={h2}>Find a Player or Club</h2>
       <form method="get" action="/mfl/market" role="search" style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-        <input name="q" defaultValue={qRaw ?? ""} placeholder="Name, e.g. Hoffmann" aria-label="Player or Club name" minLength={2} maxLength={40} required style={{ flex: "1 1 220px", maxWidth: 360, padding: "8px 10px" }} />
+        <input name="q" defaultValue={qRaw ?? ""} placeholder="Name, e.g. Hoffmann" aria-label="Player or Club name" minLength={2} maxLength={40} required style={{ ...field, flex: "1 1 220px", maxWidth: 360 }} />
         <button type="submit" className="rpc-chip">Search</button>
       </form>
       {qRaw !== null && !q ? <p style={{ ...muted, marginTop: 12 }}>Type at least 2 letters of a name.</p> : null}
@@ -1192,31 +1218,27 @@ export async function ItemMarket({ collection, searchParams }: { collection: Col
         </div>
       ) : null}
     </section>
-    <section className="rpc-card" style={card} aria-label="Listed under what similar Players sold for" id="listings">
-      <h2 style={h2}>Newly listed under what similar Players sold for</h2>
-      <form method="get" action="/mfl/market#listings" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12, alignItems: "center" }}>
-        <label style={muted}>{"Rating "}<input name="lmin" inputMode="numeric" defaultValue={lmin ?? ""} placeholder="min" size={4} aria-label="Minimum rating of listed Players" /></label>
-        <label style={muted}><input name="lmax" inputMode="numeric" defaultValue={lmax ?? ""} placeholder="max" size={4} aria-label="Maximum rating of listed Players" /></label>
-        {lageRaw ? <input type="hidden" name="lage" value={lageRaw} /> : null}
-        <button type="submit" className="rpc-chip">Apply</button>
-      </form>
-      <ListingBoard status={listStatus} board={board} maxAge={lage} hrefFor={(p) => `${href(p)}#listings`} />
-    </section>
-    <section className="rpc-card" style={card} aria-label="Every MFL Player" id="catalog">
+    <section className="rpc-card" style={card} aria-label="Every MFL Player" id="catalog" data-jump-section="Every Player">
       <h2 style={h2}>Every Player</h2>
       <form method="get" action="/mfl/market#catalog" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12, alignItems: "center" }}>
-        <label style={muted}>{"Rating "}<input name="cmin" inputMode="numeric" defaultValue={cmin ?? ""} placeholder="min" size={4} aria-label="Minimum rating" /></label>
-        <label style={muted}><input name="cmax" inputMode="numeric" defaultValue={cmax ?? ""} placeholder="max" size={4} aria-label="Maximum rating" /></label>
+        <label style={muted}>{"Rating "}<input name="cmin" inputMode="numeric" defaultValue={cmin ?? ""} placeholder="min" size={4} style={field} aria-label="Minimum rating" /></label>
+        <label style={muted}><input name="cmax" inputMode="numeric" defaultValue={cmax ?? ""} placeholder="max" size={4} style={field} aria-label="Maximum rating" /></label>
         <label style={muted}>
           {"Position "}
-          <select name="cpos" defaultValue={cpos ?? ""} aria-label="Position">
+          <select name="cpos" defaultValue={cpos ?? ""} aria-label="Position" style={field}>
             <option value="">Any</option>
             {MFL_POSITIONS.map((x) => <option key={x} value={x}>{x}</option>)}
           </select>
         </label>
-        <label style={muted}>{"Age at mint up to "}<input name="cage" inputMode="numeric" defaultValue={cage ?? ""} placeholder="any" size={4} aria-label="Maximum age when minted" /></label>
+        <label style={muted}>{"Age at mint up to "}<input name="cage" inputMode="numeric" defaultValue={cage ?? ""} placeholder="any" size={4} style={field} aria-label="Maximum age when minted" /></label>
         <button type="submit" className="rpc-chip">Apply</button>
       </form>
+      <div role="group" aria-label="Rating band" style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 12 }}>
+        {RATING_BANDS.map((b) => {
+          const on = cmin === b.min && cmax === b.max
+          return <Link key={b.label} href={`${href({ cmin: on ? null : b.min, cmax: on ? null : b.max })}#catalog`} aria-current={on ? "true" : undefined} className="rpc-chip" style={{ minHeight: 36, display: "inline-flex", alignItems: "center", textDecoration: "none", fontSize: 12, ...(on ? { color: "var(--rpc-text-primary)", borderColor: "var(--rpc-text-secondary)" } : {}) }}>{b.label}</Link>
+        })}
+      </div>
       {!catalog.ok ? <Unavailable what="the Player catalog" /> : catalog.value.rows.length === 0 ? (
         <p style={muted} data-state="empty">No Player matches these filters.</p>
       ) : (
@@ -1224,28 +1246,59 @@ export async function ItemMarket({ collection, searchParams }: { collection: Col
           <PlayerCatalog rows={catalog.value.rows} comps={catComps.ok ? catComps.value : null} fresh={catFresh?.ok ? catFresh.value : null} />
           <Pager page={catalog.value.page} hasMore={catalog.value.hasMore} total={null} hrefFor={(p) => `${href({ cpage: p })}#catalog`} prev="← Higher rated" next="Lower rated →" />
           <p style={{ ...muted, fontSize: 12, marginTop: 8 }}>
-            {`Every Player RPC has read from MFL's contract, highest rated first, ${CATALOG_PAGE_SIZE} a page. "Age at mint" is the age the Player was minted with; a Player ages once it is in the game, so its age today can be higher. "Held by" is the wallet RPC last found it in, among the wallets it knows.`}
+            {`Every Player RPC has read from MFL's contract, highest rated first, ${CATALOG_PAGE_SIZE} a page. "At mint" is the age the Player was minted with; a Player ages once it is in the game, so its age today can be higher. A dash under price means no comparable sales. "Held by" is the wallet RPC last found it in, among the wallets it knows.`}
           </p>
         </>
       )}
     </section>
+    <section className="rpc-card" style={card} aria-label="Listed under what similar Players sold for" id="listings" data-jump-section="New listings">
+      <h2 style={h2}>Newly listed under what similar Players sold for</h2>
+      <form method="get" action="/mfl/market#listings" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12, alignItems: "center" }}>
+        <label style={muted}>{"Rating "}<input name="lmin" inputMode="numeric" defaultValue={lmin ?? ""} placeholder="min" size={4} style={field} aria-label="Minimum rating of listed Players" /></label>
+        <label style={muted}><input name="lmax" inputMode="numeric" defaultValue={lmax ?? ""} placeholder="max" size={4} style={field} aria-label="Maximum rating of listed Players" /></label>
+        {lageRaw ? <input type="hidden" name="lage" value={lageRaw} /> : null}
+        <button type="submit" className="rpc-chip">Apply</button>
+      </form>
+      <ListingBoard status={listStatus} board={board} maxAge={lage} hrefFor={(p) => `${href(p)}#listings`} />
+    </section>
+    </>
+  )
+}
+
+/** Every recorded MFL sale, filtered by type and rating. */
+async function MflSales({ cid, searchParams }: { cid: string; searchParams: SP }) {
+  const page = Math.max(1, intOrNull(one(searchParams.page)) ?? 1)
+  const kindRaw = one(searchParams.kind)
+  const kind = (["player", "club", "pack"] as const).find((k) => k === kindRaw) ?? null
+  const min = intOrNull(one(searchParams.min))
+  const max = intOrNull(one(searchParams.max))
+  const sort = one(searchParams.sort) === "price" ? "price" : "recent"
+  const per = 50
+  const res = await readSales(cid, { kind, minOverall: min, maxOverall: max, sort, limit: per, offset: (page - 1) * per, days: sort === "price" ? 30 : undefined })
+  const href = (p: Record<string, string | number | null>) => {
+    const u = new URLSearchParams({ view: "sales" })
+    for (const [k, v] of Object.entries({ kind, min, max, sort: sort === "recent" ? null : sort, page: null, ...p })) if (v !== null && v !== undefined && v !== "") u.set(k, String(v))
+    return `/mfl/market?${u.toString()}`
+  }
+  return (
     <section className="rpc-card" style={card} aria-label="MFL sales">
       <h2 style={h2}>MFL sales</h2>
       <form method="get" action="/mfl/market" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12, alignItems: "center" }}>
+        <input type="hidden" name="view" value="sales" />
         <label style={muted}>
           {"Type "}
-          <select name="kind" defaultValue={kind ?? ""} aria-label="Type">
+          <select name="kind" defaultValue={kind ?? ""} aria-label="Type" style={field}>
             <option value="">All</option>
             <option value="player">Players</option>
             <option value="club">Clubs</option>
             <option value="pack">Packs</option>
           </select>
         </label>
-        <label style={muted}>{"Rating "}<input name="min" inputMode="numeric" defaultValue={min ?? ""} placeholder="min" size={4} aria-label="Minimum rating" /></label>
-        <label style={muted}><input name="max" inputMode="numeric" defaultValue={max ?? ""} placeholder="max" size={4} aria-label="Maximum rating" /></label>
+        <label style={muted}>{"Rating "}<input name="min" inputMode="numeric" defaultValue={min ?? ""} placeholder="min" size={4} style={field} aria-label="Minimum rating" /></label>
+        <label style={muted}><input name="max" inputMode="numeric" defaultValue={max ?? ""} placeholder="max" size={4} style={field} aria-label="Maximum rating" /></label>
         <label style={muted}>
           {"Sort "}
-          <select name="sort" defaultValue={sort} aria-label="Sort">
+          <select name="sort" defaultValue={sort} aria-label="Sort" style={field}>
             <option value="recent">Most recent</option>
             <option value="price">Highest price (30 days)</option>
           </select>
@@ -1264,12 +1317,11 @@ export async function ItemMarket({ collection, searchParams }: { collection: Col
         <p style={muted} data-state="empty">No sales match these filters.</p>
       ) : (
         <>
-          <SalesTable rows={res.value.rows} urlSlug="mfl" />
+          <SalesTable rows={res.value.rows} urlSlug="mfl" initial={20} mobileOnly />
           <Pager page={page} hasMore={res.value.total !== null ? page * per < res.value.total : res.value.rows.length === per} total={res.value.total} hrefFor={(p) => href({ page: p })} />
         </>
       )}
     </section>
-    </>
   )
 }
 
@@ -1286,7 +1338,7 @@ function Pager({ page, hasMore, total, hrefFor, prev = "← Newer", next = "Olde
 export async function ItemDetail({ collection, kind, nftId }: { collection: Collection; kind: FlowItemKind; nftId: number }) {
   const cid = collectionIdForSlug(collection.id)
   if (!cid) return null
-  const [item, sales, ladder, clubLadder, opening, freshRead, ageRead, holderRead, changeRead, similarRead, ownerRead] = await Promise.all([
+  const [item, sales, ladder, clubLadder, opening, freshRead, ageRead, holderRead, changeRead, similarRead, ownerRead, packTypeRead] = await Promise.all([
     readItem(cid, kind, nftId),
     readSales(cid, { kind, nftId, limit: 50 }),
     kind === "player" ? readPlayerComps(30) : Promise.resolve(null),
@@ -1298,15 +1350,16 @@ export async function ItemDetail({ collection, kind, nftId }: { collection: Coll
     kind === "player" && collection.id === "mfl" ? readMflPlayerRatingChange(nftId) : Promise.resolve(null),
     kind === "player" && collection.id === "mfl" ? readMflSimilarListings(nftId, 8) : Promise.resolve(null),
     kind === "club" && collection.id === "mfl" ? readMflClubOwner(nftId) : Promise.resolve(null),
+    kind === "pack" && collection.id === "mfl" ? readMflPackTypeForPack(nftId) : Promise.resolve(null),
   ])
   // A bounded rating change only (old value read within 10 days of the change). Failed or none: no line.
   const change = changeRead?.ok ? changeRead.value : null
   // Current age comes from MFL's own API (not on chain). Unread or failed: the line is simply absent.
-  const ageRaw = ageRead?.ok ? ageRead.value : null
-  // An age read before the latest season turn is a season old (2026-12-11): shown as such, and not
-  // used to lower the price range.
-  const ageStaleAt = ageRaw?.beforeTurnAt ?? null
-  const age = ageRaw && !ageStaleAt ? ageRaw : null
+  // `age.age` counts every season turn since the read; null = MFL's calendar says a season turned but RPC has
+  // not seen it, so the age is given as read and the price range is not lowered for it (2026-12-24).
+  const ageRead_ = ageRead?.ok ? ageRead.value : null
+  const age = ageRead_ && ageRead_.age !== null ? { ...ageRead_, age: ageRead_.age } : null
+  const packType = packTypeRead?.ok ? packTypeRead.value : null
   // Fresh pulls have their own comparables (2026-11-29). A failed freshness read leaves the
   // Player unpriced ("unavailable") rather than pricing it as an old Player.
   const compsFailed = kind === "player" && (!ladder?.ok || !freshRead?.ok)
@@ -1332,6 +1385,7 @@ export async function ItemDetail({ collection, kind, nftId }: { collection: Coll
   const rarity = rarityRead?.ok && rarityRead.value.atOrAbove > 0 ? rarityRead.value : null
   const holder = holderRead?.ok ? holderRead.value : undefined
 
+  const isMfl = collection.id === "mfl"
   return (
     <div data-item-grain={collection.id} data-item-kind={kind}>
       <section className="rpc-card" style={{ ...card, display: "flex", gap: 16, flexWrap: "wrap" }}>
@@ -1342,7 +1396,8 @@ export async function ItemDetail({ collection, kind, nftId }: { collection: Coll
         <div style={{ flex: "1 1 260px" }}>
           <div className="rpc-label">{`${collection.label} ${unit} · #${nftId}`}</div>
           <h1 style={{ ...h2, fontSize: 26, margin: "6px 0 8px" }}>{title}</h1>
-          {it ? <p style={muted}>{itemSubtitle(kind, it.overall, it.positions, it.division)}{age ? <span data-fact="age" title={`MFL's own figure, read ${timeAgo(age.read_at)}. Players age each season.`}>{` · Age ${age.age}`}</span> : ageRaw && ageStaleAt ? <span data-fact="age" data-age-stale="true">{` · Age ${ageRaw.age} when read ${shortDatePt(ageRaw.read_at)}, before MFL's season turn on ${shortDatePt(ageStaleAt)} (Players age a year at a turn)`}</span> : null}</p> : null}
+          {it ? <p style={muted}>{itemSubtitle(kind, it.overall, it.positions, it.division)}{age ? <span data-fact="age" title={`MFL's own figure, read ${timeAgo(age.readAt)}${age.turnsSince > 0 ? ", plus a year for each season turn since" : ""}.`}>{` · Age ${age.age}`}</span> : ageRead_ ? <span data-fact="age" data-age-stale="true">{` · Age ${ageRead_.readAge} when read ${shortDatePt(ageRead_.readAt)}`}</span> : null}</p> : null}
+          {packType ? <p style={muted} data-fact="pack-type">{"Pack type: "}<Link href={packTypeHref(packType.id)}>{packType.name}</Link></p> : null}
           {rarity && it?.overall != null ? (
             <p style={muted} data-fact="rating-rarity">{`${formatCount(rarity.atOrAbove)} of the ${formatCount(rarity.playersRead)} Players RPC has read on chain are rated ${it.overall} or higher; ${formatCount(rarity.same)} are rated exactly ${it.overall}.`}</p>
           ) : null}
@@ -1363,6 +1418,8 @@ export async function ItemDetail({ collection, kind, nftId }: { collection: Coll
           {!item.ok ? <Unavailable what="this item" /> : null}
           {item.ok && !it && !opened ? <p style={muted}>{kind === "player" ? "RPC has not read this Player from the chain yet." : "RPC has not read this item's details yet; it appears here once it trades."}</p> : null}
           {opened ? <p style={muted} data-state="opened">{`${opened.template_name ? `This ${opened.template_name}` : "This Pack"} was opened ${timeAgo(opened.opened_at)} (${shortDatePt(opened.opened_at)}) and no longer exists on chain.`}</p> : null}
+          {isMfl && kind === "club" && it?.division != null ? <p style={muted}><Link href={clubsHref({ division: it.division })}>{`More Division ${it.division} Clubs`}</Link></p> : null}
+          {isMfl && kind === "player" && it?.overall != null ? <p style={muted}><Link href={`/mfl/market?cmin=${it.overall}&cmax=${it.overall}${it.positions?.[0] ? `&cpos=${encodeURIComponent(it.positions[0])}` : ""}#catalog`}>{`Other ${it.positions?.[0] ? `${it.positions[0]} ` : ""}Players rated ${it.overall}`}</Link></p> : null}
           {kind === "player" ? (
             <div style={{ marginTop: 12 }}>
               {compsFailed ? <Unavailable what="comparable sales" /> : comp ? (

@@ -6,6 +6,37 @@
 import MarketClient from "./MarketClient";
 import { getCollection } from "@/lib/collections";
 import { ItemMarket } from "@/components/item-collection/ItemViews";
+import { mflViewFrom, mflViewHref } from "@/components/item-collection/MflNav";
+import { OG_INHERITED, TWITTER_INHERITED } from "@/lib/seo";
+import type { Metadata } from "next";
+
+// 2026-12-24: MFL's Clubs and Packs are sections of its Market tab (?view=), each with its own title and
+// address. Every other collection, and MFL's Players section, keeps the layout's metadata: nothing is read
+// from searchParams there, so those pages render exactly as before.
+const MFL_VIEW_META = {
+  clubs: { title: "MFL Clubs by Division, City and Country", description: "Browse MFL Clubs by division, city and country, with what each division's Clubs sell for and when a Club last sold." },
+  packs: { title: "MFL Packs: Prices, Resale and Returns", description: "Every MFL Pack type: what MFL charges, what sealed Packs resell for, what openings returned, and the Players not pulled yet." },
+  sales: { title: "MFL Sales: Players, Clubs and Packs", description: "Every recorded MFL sale on Flow, by type and Player rating: price, listing or offer, and when." },
+} as const;
+
+export async function generateMetadata(props: {
+  params: Promise<{ collection: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}): Promise<Metadata> {
+  const { collection } = await props.params;
+  if (getCollection(collection)?.id !== "mfl") return {};
+  const view = mflViewFrom(await props.searchParams);
+  if (view === "players") return {};
+  const m = MFL_VIEW_META[view];
+  const url = mflViewHref(view);
+  const image = "/api/og/collection?id=mfl";
+  return {
+    ...m,
+    alternates: { canonical: url },
+    openGraph: { ...OG_INHERITED, ...m, url, images: [image] },
+    twitter: { ...TWITTER_INHERITED, ...m, images: [image] },
+  };
+}
 
 export default async function MarketPage(props: {
   params: Promise<{ collection: string }>;

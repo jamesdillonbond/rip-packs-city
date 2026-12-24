@@ -10,6 +10,8 @@ import WalletSearchBand from "@/components/WalletSearchBand"
 import { PageContentAnchor } from "@/components/SkipToContent"
 import { CollectionTicker, CollectionBanner } from "@/components/collection-chrome"
 import SectionJumpNav from "@/components/ui/SectionJumpNav"
+import { Suspense } from "react"
+import MflNavBar, { MflNavRow } from "@/components/item-collection/MflNavBar"
 
 export async function generateMetadata(
   props: { params: Promise<{ collection: string }> }
@@ -91,6 +93,13 @@ export default async function CollectionSegmentLayout(props: any) {
             "layout owns the header" rule is not violated. See
             components/WalletSearchBand.tsx for the full rationale. */}
         <WalletSearchBand scope="collection" collectionId={collection.id} />
+        {/* 2026-12-24: MFL is three collections (Players, Clubs, Packs); one row moves between them on every
+            MFL page. The fallback is the same row with nothing lit, so a cached page never lacks it. */}
+        {collection.id === "mfl" ? (
+          <Suspense fallback={<MflNavRow active={null} accent={collection.accent} />}>
+            <MflNavBar accent={collection.accent} />
+          </Suspense>
+        ) : null}
         {/* 2026-11-28/29 (Trevor, on a phone): sticky jump links to the page's
             sections — renders only when a page has 3+ tagged sections. */}
         <SectionJumpNav />

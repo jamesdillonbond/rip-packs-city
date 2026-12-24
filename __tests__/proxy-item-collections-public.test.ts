@@ -14,6 +14,7 @@ describe("isPublicPath — MFL / BALLERZ", () => {
     "/mfl/item/player/93952",
     "/mfl/item/club/3108",
     "/mfl/item/pack/254001",
+    "/mfl/item/pack-type/51",
     "/ballerz/item/baller/12",
     // 2026-12-06: the template-keyed Baller page every catalog card links to.
     "/ballerz/item/baller/t1741",
@@ -34,6 +35,9 @@ describe("isPublicPath — MFL / BALLERZ", () => {
     "/ballerz/item/player/1",
     "/mfl/item/player/abc",
     "/mfl/item/player/1/extra",
+    "/mfl/item/pack-type/t51",
+    "/mfl/item/pack-type/51/extra",
+    "/ballerz/item/pack-type/51",
   ])("GET %s stays gated", (p) => {
     expect(isPublicPath(p, "GET")).toBe(false)
   })

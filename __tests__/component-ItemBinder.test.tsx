@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
-import { render, screen, waitFor, cleanup } from "@testing-library/react"
+import { render, screen, waitFor, cleanup, fireEvent } from "@testing-library/react"
 
 // 2026-11-28: the MFL / BALLERZ binder. Four states that must never blur: no wallet, a failed
 // read ("couldn't read", never "holds nothing"), a wallet with none, and holdings — where an
@@ -14,7 +14,7 @@ vi.mock("next/navigation", () => ({
   useParams: () => ({}),
 }))
 
-import ItemBinder, { teamProgress } from "@/components/item-collection/ItemBinder"
+import ItemBinder, { arrangeHeld, teamProgress } from "@/components/item-collection/ItemBinder"
 
 const W = "0x016d63f926372090"
 const answer = (over: Record<string, unknown> = {}) => ({
@@ -208,5 +208,42 @@ describe("teamProgress", () => {
     expect(teamProgress(["A", "A", "A"], { A: 2 })).toEqual([{ team: "A", held: 2, size: 2 }])
     expect(teamProgress(["A"], null)).toEqual([])
     expect(teamProgress(["A"], undefined)).toEqual([])
+  })
+})
+
+describe("finding and sorting an MFL binder (2026-12-24)", () => {
+  const it_ = (nft_id: string, o: Record<string, unknown> = {}) => ({ kind: "player" as const, nft_id, read: true, name: `P${nft_id}`, image_url: null, overall: 50, positions: ["CB"], division: null, ...o })
+  const names = (x: Array<{ name: string | null }>) => x.map((i) => i.name)
+  const items = [it_("1", { name: "Émile", overall: 60 }), it_("2", { name: "Bruno", overall: null, positions: ["ST"] }), it_("3", { name: "Ana", overall: 88 })]
+  const value = (i: { nft_id: string }) => (i.nft_id === "1" ? 5 : null)
+
+  it("an item without the sorted value goes last, never as zero; the held order is left alone", () => {
+    expect(names(arrangeHeld(items, "", "held", value))).toEqual(["Émile", "Bruno", "Ana"])
+    expect(names(arrangeHeld(items, "", "rating", value))).toEqual(["Ana", "Émile", "Bruno"])
+    expect(names(arrangeHeld(items, "", "value", value))).toEqual(["Émile", "Ana", "Bruno"])
+    expect(names(arrangeHeld(items, "", "name", value))).toEqual(["Ana", "Bruno", "Émile"])
+    expect(names(arrangeHeld([it_("8", { division: 9 }), it_("9", { division: 2 }), it_("7")], "", "division", value))).toEqual(["P9", "P8", "P7"])
+  })
+  it("finds by name without accents, by position and by id", () => {
+    expect(names(arrangeHeld(items, "emi", "held", value))).toEqual(["Émile"])
+    expect(names(arrangeHeld(items, " st ", "held", value))).toEqual(["Bruno"])
+    expect(names(arrangeHeld(items, "3", "held", value))).toEqual(["Ana"])
+  })
+  it("controls appear on a big binder only; a search with no match says so; a long binder folds behind Show all", async () => {
+    SEARCH = new URLSearchParams({ wallet: W })
+    mockFetch(200, answer())
+    const small = render(<ItemBinder collection="mfl" label="MFL" />)
+    await waitFor(() => expect(screen.getByText("Satoshi Miyoshi")).toBeTruthy())
+    expect(screen.queryByLabelText("Sort this binder")).toBeNull()
+    small.unmount()
+    mockFetch(200, answer({ counts: { player: 70 }, items: Array.from({ length: 70 }, (_, i) => it_(String(i + 1), { overall: i })), values: {} }))
+    render(<ItemBinder collection="mfl" label="MFL" />)
+    await waitFor(() => expect(screen.getByLabelText("Sort this binder")).toBeTruthy())
+    expect(screen.queryByText("P70")).toBeNull()
+    expect(screen.getByText(/Show all 70 items/)).toBeTruthy()
+    fireEvent.change(screen.getByLabelText("Sort this binder"), { target: { value: "rating" } })
+    expect(screen.getByText("P70")).toBeTruthy()
+    fireEvent.change(screen.getByLabelText("Find in this binder"), { target: { value: "zzz" } })
+    expect(screen.getByText(/Nothing in this binder matches/)).toBeTruthy()
   })
 })

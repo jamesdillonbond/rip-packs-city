@@ -20,9 +20,40 @@ import { readSneakerProfile, readSneakerTemplateForNft, sneakerHref, sneakerTitl
 import { FLOW_ITEM_UNITS, type FlowItemKind } from "@/lib/flow-items/registry"
 import { readBallerProfile, readBallerTemplateForNft, readBallerz, readItem } from "@/lib/flow-items/read"
 import { ballerHref, topPercent } from "@/lib/flow-items/format"
+import { MflPackTypeDetail, contentsLabel } from "@/components/item-collection/MflBrowse"
+import { packTypeHref, packTypeOf, readMflPackTypes } from "@/lib/flow-items/mfl-browse"
 import { OG_INHERITED, TWITTER_INHERITED } from "@/lib/seo"
 
 const KINDS: Record<string, FlowItemKind[]> = { mfl: ["player", "club", "pack"], ballerz: ["baller", "sneaker"] }
+
+/** /mfl/item/pack-type/<template id>: a Pack TYPE's page (2026-12-24), not one NFT's. Null for anything else. */
+function parsePackType(collection: string, kind: string, id: string): { id: number } | null {
+  const registry = getCollection(collection)
+  if (registry?.id !== "mfl" || kind !== "pack-type" || !/^\d{1,9}$/.test(id)) return null
+  return { id: Number(id) }
+}
+
+async function packTypeMetadata(id: number): Promise<Metadata> {
+  const types = await readMflPackTypes()
+  // A FAILED read keeps the default (indexable): a database blip must not de-index a real Pack type.
+  if (!types.ok) return { title: "MFL Pack type" }
+  const t = packTypeOf(types.value, id)
+  if (!t) return { title: "No such MFL Pack type", robots: { index: false, follow: true } }
+  const contents = contentsLabel(t.slots)
+  // MFL names more than one type alike (two "Rare Pack" designs with different slots): the id tells them apart.
+  const twin = types.value.some((x) => x.id !== t.id && x.name === t.name)
+  const title = `${t.name}${twin ? ` (type ${t.id})` : ""}: price, resale and chances — MFL Packs`
+  const description = `MFL's ${t.name}${contents ? ` holds ${contents}` : ""}. What MFL charges, what sealed Packs resell for, what openings returned, MFL's own chances by rarity, and the latest sales on Flow.`
+  const url = packTypeHref(t.id)
+  const image = "/api/og/collection?id=mfl"
+  return {
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: { ...OG_INHERITED, title, description, url, images: [image] },
+    twitter: { ...TWITTER_INHERITED, title, description, images: [image] },
+  }
+}
 
 function parse(collection: string, kind: string, id: string) {
   const registry = getCollection(collection)
@@ -102,6 +133,8 @@ async function sneakerMetadata(p: { nftId: number | null; templateId: number | n
 
 export async function generateMetadata(props: { params: Promise<{ collection: string; kind: string; id: string }> }): Promise<Metadata> {
   const { collection, kind, id } = await props.params
+  const packType = parsePackType(collection, kind, id)
+  if (packType) return packTypeMetadata(packType.id)
   const p = parse(collection, kind, id)
   if (!p) return { robots: { index: false, follow: false } }
   if (p.kind === "baller") return ballerMetadata(p)
@@ -132,6 +165,8 @@ export async function generateMetadata(props: { params: Promise<{ collection: st
 
 export default async function ItemPage(props: { params: Promise<{ collection: string; kind: string; id: string }> }) {
   const { collection, kind, id } = await props.params
+  const packType = parsePackType(collection, kind, id)
+  if (packType) return <MflPackTypeDetail id={packType.id} />
   const p = parse(collection, kind, id)
   if (!p) notFound()
   if (p.kind === "baller") return <BallerDetail templateId={p.templateId} nftId={p.nftId} />

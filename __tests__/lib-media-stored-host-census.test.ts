@@ -105,10 +105,12 @@ describe("get_stored_media_hosts(): each label names the column it reads", () =>
     expect(new Set(legs.map((l) => `${l[1]}.${l[2]}`)).size).toBe(legs.length)
   })
 
-  // The census leaves this column out because no page reads it. Two test templates there sit on
-  // d3li26z37l6xaz.cloudfront.net, a host outside img-src. If a page starts selecting the column,
-  // this fails: add the column to the census (a new migration) and deal with that host.
-  it("mfl_pack_templates.image_url is still read by no page (the reason it is left out)", () => {
+  // The census leaves this column out. Two test templates there sit on d3li26z37l6xaz.cloudfront.net, a
+  // host outside img-src. Since 2026-12-24 one reader selects it (MFL's Pack types), and it checks every
+  // URL's host with the census's own rule before a page may draw it (showableArt; behaviour pinned in
+  // lib-flow-items-mfl-browse.test.ts). A SECOND reader fails here: route it through that one, or add the
+  // column to the census (a new migration).
+  it("mfl_pack_templates.image_url has one reader, and it checks the host itself (the reason it is left out)", () => {
     expect(legs.some((l) => l[1] === "mfl_pack_templates")).toBe(false)
     const files = ["app", "lib", "components"].flatMap((d) => walkSourceFiles(d, (n) => /\.(ts|tsx)$/.test(n))).map(repoRelative)
     expect(files.length).toBeGreaterThan(1500)
@@ -119,6 +121,9 @@ describe("get_stored_media_hosts(): each label names the column it reads", () =>
       // every read of the table in this file: does its select list name image_url (or take *)?
       return [...src.matchAll(/from\("mfl_pack_templates"\)\s*\.select\(\s*(["'`])([^"'`]*)\1/g)].some((m) => /(^|,|\s)(image_url|\*)(,|\s|$)/.test(m[2]))
     })
-    expect(readers).toEqual([])
+    expect(readers).toEqual(["lib/flow-items/mfl-browse.ts"])
+    const src = stripComments(fs.readFileSync("lib/flow-items/mfl-browse.ts", "utf8"))
+    expect(src).toMatch(/imageUrl: [^\n]*showableArt\(r\.image_url\)/)
+    expect(src).toMatch(/cspAllowsStoredHost\("image"/)
   })
 })

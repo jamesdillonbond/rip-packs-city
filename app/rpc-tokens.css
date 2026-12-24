@@ -1508,6 +1508,12 @@ tr[class*="rpc-holo-"]::after { content: none !important; }
   border-collapse: collapse;
   font-size: 13px;
 }
+/* Sizes to its columns instead of the 900px floor, which put ratings and prices off a phone's edge
+   on the item-collection pages (2026-12-24). A table that still needs more scrolls in its wrapper. */
+.rpc-table.rpc-table--fit { min-width: 0; }
+@media (max-width: 640px) {
+  .rpc-table.rpc-table--fit th, .rpc-table.rpc-table--fit td { padding-left: 10px; padding-right: 10px; }
+}
 .rpc-table thead {
   background: var(--rpc-surface-raised);
   border-bottom: 1px solid var(--rpc-border);

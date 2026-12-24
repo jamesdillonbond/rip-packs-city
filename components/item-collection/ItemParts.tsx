@@ -7,6 +7,7 @@
 import Link from "next/link"
 import { proxyIpfsImageUrl } from "@/lib/ipfs-media"
 import { formatCurrency } from "@/lib/format"
+import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import type { SaleView } from "@/lib/flow-items/read"
 import { FLOW_ITEM_UNITS } from "@/lib/flow-items/registry"
 import { VENUE_LABEL, flowscanTxHref, itemHref, itemSubtitle, shortDatePt, timeAgo } from "@/lib/flow-items/format"
@@ -14,6 +15,8 @@ import { VENUE_LABEL, flowscanTxHref, itemHref, itemSubtitle, shortDatePt, timeA
 export const card: React.CSSProperties = { padding: 16, marginBottom: 16 }
 export const h2: React.CSSProperties = { fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 18, letterSpacing: "0.04em", textTransform: "uppercase", color: "var(--rpc-text-primary)", margin: "0 0 12px" }
 export const muted: React.CSSProperties = { fontFamily: "var(--font-mono)", fontSize: 13, color: "var(--rpc-text-secondary)", lineHeight: 1.6 }
+/** A text box or select that reads as one on the dark cards (the bare control had no visible edge). */
+export const field: React.CSSProperties = { minHeight: 36, padding: "6px 10px", background: "var(--rpc-surface)", border: "1px solid var(--rpc-border)", borderRadius: 6, color: "var(--rpc-text-primary)" }
 export const grid = (min: number): React.CSSProperties => ({ display: "grid", gridTemplateColumns: `repeat(auto-fill, minmax(${min}px, 1fr))`, gap: 12 })
 
 export function Unavailable({ what }: { what: string }) {
@@ -34,20 +37,24 @@ export function Stat({ label, value, caption }: { label: string; value: string; 
   )
 }
 
-export function SalesTable({ rows, urlSlug, showItem = true }: { rows: SaleView[]; urlSlug: string; showItem?: boolean }) {
+/** What a sale row sold, as it was at the time: a Baller's team, else rating + positions, division, or "Pack". */
+const saleDetail = (r: SaleView): string => (r.kind === "baller" && r.team ? r.team : itemSubtitle(r.kind, r.overall_at_sale, r.positions_at_sale, r.division_at_sale))
+
+/** `initial`: rows shown before "Show all" (2026-12-24; long lists must not bury what is under them). `mobileOnly`: cap on phones only. */
+export function SalesTable({ rows, urlSlug, showItem = true, initial, mobileOnly = false }: { rows: SaleView[]; urlSlug: string; showItem?: boolean; initial?: number; mobileOnly?: boolean }) {
   return (
     <div className="rpc-table-wrapper">
-      <table className="rpc-table">
+      <table className="rpc-table rpc-table--fit">
         <thead>
           <tr>
             {showItem ? <th scope="col">Item</th> : null}
-            <th scope="col">Details at sale</th>
+            {showItem ? null : <th scope="col">Details at sale</th>}
             <th scope="col" style={{ textAlign: "right" }}>Price</th>
             <th scope="col">Type</th>
             <th scope="col">When</th>
           </tr>
         </thead>
-        <tbody>
+        <ShowMoreRows initial={initial ?? rows.length} mobileOnly={mobileOnly}>
           {rows.map((r) => (
             <tr key={`${r.transaction_hash}:${r.kind}:${r.nft_id}`}>
               {showItem ? (
@@ -57,11 +64,15 @@ export function SalesTable({ rows, urlSlug, showItem = true }: { rows: SaleView[
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={proxyIpfsImageUrl(r.image_url, 160) ?? undefined} alt="" width={32} height={32} style={{ borderRadius: 4, objectFit: "cover" }} loading="lazy" />
                     ) : null}
-                    <span>{r.name ?? `${FLOW_ITEM_UNITS[r.kind].one} #${r.nft_id}`}</span>
+                    <span>
+                      {r.name ?? `${FLOW_ITEM_UNITS[r.kind].one} #${r.nft_id}`}
+                      {/* what was sold, under its name: its own column pushed the price off a phone (2026-12-24) */}
+                      <span style={{ ...muted, display: "block", fontSize: 12, fontWeight: 400 }}>{saleDetail(r)}</span>
+                    </span>
                   </Link>
                 </td>
               ) : null}
-              <td className="rpc-table-cell--muted">{r.kind === "baller" && r.team ? r.team : itemSubtitle(r.kind, r.overall_at_sale, r.positions_at_sale, r.division_at_sale)}</td>
+              {showItem ? null : <td className="rpc-table-cell--muted">{saleDetail(r)}</td>}
               <td className="rpc-table-cell--mono" style={{ textAlign: "right" }}>{formatCurrency(r.price_usd)}</td>
               <td className="rpc-table-cell--muted">
                 {r.transfer ? <span title="Sold for a cent or two: a collector moving it between wallets. Left out of every price on RPC.">Transfer</span> : r.is_primary ? "Primary" : r.venue === "opensea_flow_evm" ? <span title="Bought on OpenSea on Flow EVM and paid in FLOW. The dollar price is that FLOW at the FLOW price of the minute it sold.">OpenSea</span> : (VENUE_LABEL[r.venue] ?? r.venue)}
@@ -73,7 +84,7 @@ export function SalesTable({ rows, urlSlug, showItem = true }: { rows: SaleView[
               </td>
             </tr>
           ))}
-        </tbody>
+        </ShowMoreRows>
       </table>
     </div>
   )

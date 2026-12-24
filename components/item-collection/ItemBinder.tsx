@@ -7,7 +7,7 @@
 
 import Link from "next/link"
 import { proxyIpfsImageUrl } from "@/lib/ipfs-media"
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { formatCount, formatCurrency } from "@/lib/format"
 import { FLOW_ITEM_UNITS, type FlowItemKind } from "@/lib/flow-items/registry"
@@ -15,6 +15,8 @@ import { ballerHref, itemHref, itemSubtitle, mergePulledPackTypes, sneakerHref, 
 import { teamMatch } from "@/lib/flow-items/streetball-gear"
 import { fetchSavedFlowWalletForItems } from "@/lib/profile/saved-wallet-for-collection"
 import type { MflWalletListings, MflWalletPulls } from "@/lib/flow-items/read"
+import ShowMoreItems from "@/components/ui/ShowMoreItems"
+import { field } from "@/components/item-collection/ItemParts"
 
 interface Held {
   kind: FlowItemKind
@@ -79,6 +81,38 @@ export function rarestOf(items: Held[], rarity: Record<string, { rank: number; s
   }
   return best
 }
+/** How an MFL binder can be ordered (2026-12-24). "held" is the order the wallet returned. */
+export const MFL_BINDER_SORTS = [
+  { id: "held", label: "As held" },
+  { id: "rating", label: "Highest rated" },
+  { id: "value", label: "Highest value" },
+  { id: "division", label: "Top division" },
+  { id: "name", label: "Name" },
+] as const
+export type MflBinderSort = (typeof MFL_BINDER_SORTS)[number]["id"]
+
+/** Find and sort controls show once a wallet holds more than this many items. */
+export const BINDER_CONTROLS_MIN = 12
+
+const foldName = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+
+/** Pure: held items matching a typed name, position or city, in the chosen order. Items without the sorted value go last, never as 0. */
+export function arrangeHeld(items: Held[], q: string, sort: MflBinderSort, valueOf: (i: Held) => number | null): Held[] {
+  const needle = foldName(q.trim())
+  const hit = needle
+    ? items.filter((i) => foldName(i.name ?? "").includes(needle) || (i.positions ?? []).some((p) => p.toLowerCase() === needle) || i.nft_id === needle)
+    : items
+  if (sort === "held") return hit
+  const name = (a: Held, b: Held) => (a.name ?? "").localeCompare(b.name ?? "", "en", { sensitivity: "base" })
+  if (sort === "name") return [...hit].sort((a, b) => Number(!a.name) - Number(!b.name) || name(a, b))
+  const key = (i: Held): number | null => (sort === "rating" ? i.overall : sort === "division" ? (i.division === null ? null : -i.division) : valueOf(i))
+  return [...hit].sort((a, b) => {
+    const x = key(a), y = key(b)
+    if (x === null || y === null) return x === y ? name(a, b) : x === null ? 1 : -1
+    return y - x || name(a, b)
+  })
+}
+
 interface CompValue { p25_usd: number; p75_usd: number; sales: number }
 type ClubValue = { kind: "typical"; median_usd: number; sales: number } | { kind: "range"; p25_usd: number; p75_usd: number; sales: number }
 interface Answer {
@@ -234,6 +268,21 @@ export default function ItemBinder({ collection, label }: { collection: "mfl" | 
   // for THIS wallet yet), so a new wallet can never show the previous wallet's holdings.
   const [result, setResult] = useState<Result | null>(null)
   const [filter, setFilter] = useState<FlowItemKind | "all">("all")
+  const [find, setFind] = useState("")
+  const [sort, setSort] = useState<MflBinderSort>("held")
+  const answer = result && result.wallet === wallet && result.kind === "ok" ? result.data : null
+  const arranged = useMemo(() => {
+    if (!answer) return []
+    const mine = answer.items.filter((i) => filter === "all" || i.kind === filter)
+    if (collection !== "mfl") return mine
+    // The middle of a Player's comparable range, or a Club's typical price (its range's middle): for ordering only.
+    const valueOf = (i: Held): number | null => {
+      if (i.kind === "player") { const v = answer.values[i.nft_id]; return v ? (v.p25_usd + v.p75_usd) / 2 : null }
+      if (i.kind === "club") { const c = answer.club_values?.[i.nft_id]; return c ? (c.kind === "typical" ? c.median_usd : (c.p25_usd + c.p75_usd) / 2) : null }
+      return null
+    }
+    return arrangeHeld(mine, find, sort, valueOf)
+  }, [answer, filter, find, sort, collection])
 
   useEffect(() => {
     if (!wallet) return
@@ -294,7 +343,6 @@ export default function ItemBinder({ collection, label }: { collection: "mfl" | 
       </section>
     )
   }
-  const shown = d.items.filter((i) => filter === "all" || i.kind === filter)
 
   return (
     <section className="rpc-card" style={{ padding: 16 }} data-state="holdings">
@@ -372,8 +420,17 @@ export default function ItemBinder({ collection, label }: { collection: "mfl" | 
       ) : null}
       {d.capped ? <p style={muted}>{`Showing the newest ${formatCount(d.items.length)}; this wallet holds more.`}</p> : null}
       {d.unread > 0 ? <p style={muted}>{`${formatCount(d.unread)} items could not be read this time and show without details.`}</p> : null}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 12, marginTop: 12 }}>
-        {shown.map((i) => {
+      {collection === "mfl" && d.items.length > BINDER_CONTROLS_MIN ? (
+        <div role="group" aria-label="Find and sort" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
+          <input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Name or position" aria-label="Find in this binder" style={{ ...field, flex: "1 1 160px", maxWidth: 280 }} />
+          <select value={sort} onChange={(e) => setSort(e.target.value as MflBinderSort)} aria-label="Sort this binder" style={field}>
+            {MFL_BINDER_SORTS.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+          </select>
+        </div>
+      ) : null}
+      {arranged.length === 0 && find.trim() ? <p style={{ ...muted, marginTop: 12 }} data-state="empty">{`Nothing in this binder matches "${find.trim()}".`}</p> : null}
+      <ShowMoreItems key={`${filter}|${sort}|${find}`} initial={60} noun="items" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 12, marginTop: 12 }}>
+        {arranged.map((i) => {
           const v = d.values[i.nft_id]
           return (
             <Link key={`${i.kind}:${i.nft_id}`} href={i.kind === "baller" && i.template_id != null ? ballerHref(i.template_id) : i.kind === "sneaker" && i.template_id != null ? sneakerHref(i.template_id) : itemHref(collection, i.kind, i.nft_id)} prefetch={false} className="rpc-card" style={{ padding: 8, color: "inherit" }}>
@@ -405,7 +462,7 @@ export default function ItemBinder({ collection, label }: { collection: "mfl" | 
             </Link>
           )
         })}
-      </div>
+      </ShowMoreItems>
     </section>
   )
 }

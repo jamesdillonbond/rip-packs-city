@@ -343,7 +343,7 @@ export async function runItemCollectionTool(input: Record<string, unknown>, acti
             by_rating: Object.fromEntries(up.value.bands.map((b) => [b.label, b.players])),
             ...(up.value.unread > 0 ? { players_whose_rating_rpc_has_not_read: up.value.unread } : {}),
             highest_rated_waiting: up.value.best.slice(0, 5).map((b) => ({ name: b.name ?? `Player #${b.nft_id}`, rating: b.overall, positions: b.positions, page: `${deps.siteBase}/mfl/item/player/${b.nft_id}` })),
-            page: `${deps.siteBase}/mfl/overview#unpulled`,
+            page: `${deps.siteBase}/mfl/market?view=packs#unpulled`,
             rule: "This is what MFL's distribution account holds — the account every Pack's Players come from. RPC does NOT know which Pack type draws which Player, or whether every Player there will ever be put in a Pack, so never state a Pack's odds or say a Pack 'can' or 'will' contain a Player; give the counts and say that.",
           }
   }
@@ -400,7 +400,7 @@ export async function runItemCollectionTool(input: Record<string, unknown>, acti
         status: "ok",
         days: 30,
         types: pd.value.map((r) => ({ name: r.name ?? (r.templateId !== null ? `Pack type ${r.templateId}` : "Pack type not read"), sold: r.sold, sold_usd: r.usd, middle_price_usd: r.medianUsd, buyers: r.buyers, already_opened: r.opened, first_sold_at: r.firstSoldAt, last_sold_at: r.lastSoldAt })),
-        page: `${deps.siteBase}/mfl/overview#pack-drops`,
+        page: `${deps.siteBase}/mfl/market?view=packs#pack-drops`,
         rule: "These are MFL's own primary sales (the price MFL charged), not resales and not a Pack's value. middle_price_usd is the median price paid. Say whether a type is still selling only from last_sold_at; never state odds, what a Pack will pull, or whether it is worth buying.",
       }
     }

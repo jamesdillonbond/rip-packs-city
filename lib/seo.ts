@@ -386,8 +386,8 @@ const PAGE_META_OVERRIDES: Record<string, PageMeta> = {
     description: 'Every MFL Player, Club and Pack sale on Flow, the last 30 days at a glance, and what Players sell for by rating and position.',
   },
   'market:mfl': {
-    title: 'MFL Sales — Players, Clubs & Packs',
-    description: 'Search every recorded MFL sale on Flow by type and Player rating: price, listing or offer, and when.',
+    title: 'MFL Players — Ratings, Prices & New Listings',
+    description: 'Browse every MFL Player by rating, position and age, see what similar Players sold for, and find new listings priced under that. Clubs, Packs and every sale are one tap away.',
   },
   'collection:mfl': {
     title: 'MFL Wallet — Your Players, Clubs & Packs',

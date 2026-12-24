@@ -437,7 +437,7 @@ describe("2026-12-11 — Packs MFL sold", () => {
     let asked: number | undefined
     const out = (await runItemCollectionTool({ collectionId: "mfl" }, null, deps({ readMflPackDrops: async (n?: number) => { asked = n; return { ok: true, value: [row, { ...row, templateId: null, name: null }] } } }))) as any
     expect(asked).toBe(30)
-    expect(out.packs_sold_by_mfl).toMatchObject({ status: "ok", page: "https://rpc.test/mfl/overview#pack-drops" })
+    expect(out.packs_sold_by_mfl).toMatchObject({ status: "ok", page: "https://rpc.test/mfl/market?view=packs#pack-drops" })
     expect(out.packs_sold_by_mfl.types[0]).toMatchObject({ name: "Rare Pack", sold: 90, middle_price_usd: 159.99 })
     expect(out.packs_sold_by_mfl.types[1].name).toBe("Pack type not read")
     expect(out.packs_sold_by_mfl.rule).toContain("never state odds")

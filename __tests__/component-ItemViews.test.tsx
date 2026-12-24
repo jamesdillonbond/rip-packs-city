@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest"
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 import { renderToStaticMarkup } from "react-dom/server"
 import type { ReactElement } from "react"
 
@@ -48,6 +48,18 @@ const streetball = vi.hoisted(() => ({ summary: vi.fn() }))
 vi.mock("@/lib/flow-items/streetball", async (orig) => {
   const actual = await orig<typeof import("@/lib/flow-items/streetball")>()
   return { ...actual, readStreetballSummary: (...a: unknown[]) => streetball.summary(...a) }
+})
+// 2026-12-24: the Clubs / Pack type readers have their own suite (component-MflBrowse).
+const browse = vi.hoisted(() => ({ types: vi.fn(), packType: vi.fn(), clubs: vi.fn(), clubSales: vi.fn() }))
+vi.mock("@/lib/flow-items/mfl-browse", async (orig) => {
+  const actual = await orig<typeof import("@/lib/flow-items/mfl-browse")>()
+  return {
+    ...actual,
+    readMflPackTypes: (...a: unknown[]) => browse.types(...a),
+    readMflPackTypeForPack: (...a: unknown[]) => browse.packType(...a),
+    readMflClubs: (...a: unknown[]) => browse.clubs(...a),
+    readLastClubSales: (...a: unknown[]) => browse.clubSales(...a),
+  }
 })
 vi.mock("@/lib/flow-items/read", async (orig) => {
   const actual = await orig<typeof import("@/lib/flow-items/read")>()
@@ -147,6 +159,10 @@ beforeEach(() => {
   reads.buyers.mockResolvedValue({ ok: false, error: "not mocked" })
   reads.turn.mockReset()
   reads.turn.mockResolvedValue({ ok: true, value: null })
+  browse.types.mockReset().mockResolvedValue({ ok: true, value: [] })
+  browse.packType.mockReset().mockResolvedValue({ ok: true, value: null })
+  browse.clubs.mockReset().mockResolvedValue({ ok: true, value: [] })
+  browse.clubSales.mockReset().mockResolvedValue({ ok: true, value: new Map() })
   reads.squads.mockReset()
   reads.squads.mockResolvedValue({ ok: true, value: { holders: 0, playerHolders: 0, players: 0, clubs: 0, packs: 0, systemPlayers: 0, unrankedPlayers: 0, unrankedAccounts: 0, oldestCheck: null, newestCheck: null, top: [], strongest: [] } })
   reads.search.mockReset()
@@ -234,7 +250,7 @@ describe("ItemMarket", () => {
 
   it("MFL sales: a failed read says so", async () => {
     reads.sales.mockResolvedValue({ ok: false, error: "timeout" })
-    const out = await html(ItemMarket({ collection: mfl, searchParams: {} }))
+    const out = await html(ItemMarket({ collection: mfl, searchParams: { view: "sales" } }))
     expect(out).toContain('data-state="read-failed"')
     // No list was read, so there is no filtered list to qualify.
     expect(out).not.toContain('data-fact="rating-filter-coverage"')
@@ -259,7 +275,7 @@ describe("ItemMarket / ItemDetail — populated paths", () => {
     expect(out).toContain("Page 2 · 120 total")
     expect(out).toContain("← Newer")
     expect(out).toContain("Older →")
-    expect(out).toContain("/mfl/market?kind=player&amp;min=80&amp;max=90&amp;sort=price&amp;page=3")
+    expect(out).toContain("/mfl/market?view=sales&amp;kind=player&amp;min=80&amp;max=90&amp;sort=price&amp;page=3")
     const call = reads.sales.mock.calls.at(-1)?.[1] as Record<string, unknown>
     expect(call).toMatchObject({ kind: "player", minOverall: 80, maxOverall: 90, sort: "price", offset: 50 })
   })
@@ -380,7 +396,7 @@ describe("ItemMarket / ItemDetail — populated paths", () => {
     reads.published = false
     reads.packReturns.mockClear()
     reads.packReturns.mockResolvedValue({ ok: true, value: [{ template_id: 1, template_name: "Kickoff Pack", players_per_pack: 2, openings: 60, attributed: 50, valued: 45, median_usd: 3.15, p25_usd: 2.1, p75_usd: 4.4, mean_usd: 3.6, pack_price_usd: 4.99, computed_at: new Date().toISOString() }] })
-    const out = await html(ItemOverview({ collection: mfl }))
+    const out = await html(ItemMarket({ collection: mfl, searchParams: { view: "packs" } }))
     expect(out).not.toContain("What MFL Packs returned")
     expect(out).not.toContain("$3.15")
     expect(reads.packReturns).not.toHaveBeenCalled()
@@ -390,14 +406,14 @@ describe("ItemMarket / ItemDetail — populated paths", () => {
     const row = (o: Record<string, unknown>) => ({ template_id: 1, template_name: "Kickoff Pack", players_per_pack: 2, openings: 70, attributed: 65, valued: 60, median_usd: 3.15, p25_usd: 2.1, p75_usd: 4.4, mean_usd: 3.6, pack_price_usd: 4.99, computed_at: new Date().toISOString(), stale: false, ...o })
     reads.packReturns.mockResolvedValue({ ok: true, value: [row({}), row({ template_id: 2, template_name: "Rare Player", pack_price_usd: null, median_usd: 73.25 })] })
     reads.resale.mockResolvedValue({ ok: true, value: [{ template_id: 1, resales: 4, median_usd: 9.5, last_sale_at: "x" }, { template_id: 2, resales: 47, median_usd: 109, last_sale_at: "x" }] })
-    const out = await html(ItemOverview({ collection: mfl }))
+    const out = await html(ItemMarket({ collection: mfl, searchParams: { view: "packs" } }))
     expect(out).toContain("Sealed resells for")
     expect(out).toContain("$109.00")
     expect(out).not.toContain("$9.50")
     expect(out).toContain("one Division 10 Club")
     expect(out).not.toContain("Club Packs aren")
     reads.resale.mockResolvedValue({ ok: false, error: "down" })
-    const bad = await html(ItemOverview({ collection: mfl }))
+    const bad = await html(ItemMarket({ collection: mfl, searchParams: { view: "packs" } }))
     expect(bad).not.toContain("Sealed resells for")
     expect(bad).toContain("resale prices are unavailable")
     expect(bad).toContain("$73.25")
@@ -406,7 +422,7 @@ describe("ItemMarket / ItemDetail — populated paths", () => {
   it("What MFL Packs returned: only pack types with enough VALUED openings; price and counts shown; a failed read says unavailable", async () => {
     const row = (o: Record<string, unknown>) => ({ template_id: 1, template_name: "Kickoff Pack", players_per_pack: 2, openings: 70, attributed: 65, valued: 60, median_usd: 3.15, p25_usd: 2.1, p75_usd: 4.4, mean_usd: 3.6, pack_price_usd: 4.99, computed_at: new Date().toISOString(), stale: false, ...o })
     reads.packReturns.mockResolvedValue({ ok: true, value: [row({}), row({ template_id: 2, template_name: "Rare Pack", valued: 5, median_usd: 45.14 })] })
-    const out = await html(ItemOverview({ collection: mfl }))
+    const out = await html(ItemMarket({ collection: mfl, searchParams: { view: "packs" } }))
     expect(out).toContain("What MFL Packs returned")
     expect(out).toContain("Kickoff Pack")
     expect(out).toContain("$4.99")
@@ -419,25 +435,25 @@ describe("ItemMarket / ItemDetail — populated paths", () => {
     expect(out).not.toMatch(/\bEV\b|expected value/i)
     // Under the 50-opening minimum (11-29 re-run on fresh values) → not shown.
     reads.packReturns.mockResolvedValue({ ok: true, value: [row({ valued: 49 })] })
-    expect(await html(ItemOverview({ collection: mfl }))).toContain("Not enough openings matched")
+    expect(await html(ItemMarket({ collection: mfl, searchParams: { view: "packs" } }))).toContain("Not enough openings matched")
     // A table the hourly refresh stopped updating is "out of date", never shown as current.
     reads.packReturns.mockResolvedValue({ ok: true, value: [row({ computed_at: new Date(Date.now() - 4 * 3_600_000).toISOString(), stale: true })] })
-    const stale = await html(ItemOverview({ collection: mfl }))
+    const stale = await html(ItemMarket({ collection: mfl, searchParams: { view: "packs" } }))
     expect(stale).toContain("out of date")
     expect(stale).not.toContain("$3.15")
     reads.packReturns.mockResolvedValue({ ok: false, error: "x" })
-    const failed = await html(ItemOverview({ collection: mfl }))
+    const failed = await html(ItemMarket({ collection: mfl, searchParams: { view: "packs" } }))
     expect(failed).not.toContain("Not enough openings matched")
     expect(failed).toContain("Pack returns")
   })
 
-  it("the overview's Club table shows a typical price only for a division with ≥ 20 sales", async () => {
+  it("the Clubs section's price table shows a typical price only for a division with ≥ 20 sales", async () => {
     reads.clubs.mockResolvedValue({ ok: true, value: [
       { division: 9, sales: 56, median_usd: 35, p25_usd: 35, p75_usd: 37, mean_usd: 37.2, last_sale_at: "2026-11-28" },
       { division: 6, sales: 11, median_usd: 49, p25_usd: 42.5, p75_usd: 53.5, mean_usd: 48, last_sale_at: "2026-11-28" },
       { division: 3, sales: 2, median_usd: 1152.5, p25_usd: 728.75, p75_usd: 1576.25, mean_usd: 1152.5, last_sale_at: "2026-11-01" },
     ] })
-    const out = await html(ItemOverview({ collection: mfl }))
+    const out = await html(ItemMarket({ collection: mfl, searchParams: { view: "clubs" } }))
     expect(out).toContain("Club prices by division")
     expect(out).toContain("$35.00")
     expect(out).not.toContain("$49.00")
@@ -737,7 +753,7 @@ describe("2026-12-06 — MFL: not pulled yet (MFL's distribution account)", () =
 
   it("counts by rating with shares of the Players whose rating was read, the best waiting, and the 'not a Pack's contents' caveat", async () => {
     reads.pool.mockResolvedValue({ ok: true, value: pool })
-    const out = await html(ItemOverview({ collection: mfl }))
+    const out = await html(ItemMarket({ collection: mfl, searchParams: { view: "packs" } }))
     expect(out).toContain("Not pulled yet")
     expect(out).toContain("91,568 Players sit in MFL&#x27;s own distribution account")
     expect(out).toContain(">212<")
@@ -753,11 +769,11 @@ describe("2026-12-06 — MFL: not pulled yet (MFL's distribution account)", () =
   })
 
   it("three states: not counted yet is not 'nothing left'; a failed read says unavailable; BALLERZ never reads it", async () => {
-    const none = await html(ItemOverview({ collection: mfl }))
+    const none = await html(ItemMarket({ collection: mfl, searchParams: { view: "packs" } }))
     expect(none).toContain('data-state="no-pool"')
     expect(none).not.toMatch(/nothing (is )?left|0 Players sit/i)
     reads.pool.mockResolvedValue({ ok: false, error: "timeout" })
-    expect(await html(ItemOverview({ collection: mfl }))).toContain("Couldn&#x27;t load the Players not pulled yet")
+    expect(await html(ItemMarket({ collection: mfl, searchParams: { view: "packs" } }))).toContain("Couldn&#x27;t load the Players not pulled yet")
     reads.pool.mockClear()
     await html(ItemOverview({ collection: ballerz }))
     expect(reads.pool).not.toHaveBeenCalled()
@@ -949,13 +965,24 @@ describe("2026-12-11 — an MFL Club's owner", () => {
   })
 })
 
-describe("2026-12-11 — an age read before MFL's season turn", () => {
-  it("shows the age as read before the turn and does not lower the range for it", async () => {
-    reads.age.mockResolvedValue({ ok: true, value: { age: 34, read_at: "2026-12-10T20:00:00Z", beforeTurnAt: "2026-12-19T17:00:00Z" } })
+describe("2026-12-24 — a Player's age counts the season turns since it was read", () => {
+  const read = { readAge: 31, readAt: "2026-12-07T05:00:00Z", turnsSince: 1, turnAt: "2026-12-08T23:47:59.000Z" }
+  it("shows the age now, and lowers the range for THAT age (31 when read would not have been lowered)", async () => {
+    reads.age.mockResolvedValue({ ok: true, value: { ...read, age: 32 } })
+    reads.mult.mockResolvedValue({ ok: true, value: [{ age_band: 5, sales: 900, multiplier: 0.5 }] })
+    const out = await html(ItemDetail({ collection: mfl, kind: "player", nftId: 93952 }))
+    expect(out).toContain("Age 32")
+    expect(out).not.toContain("Age 31")
+    expect(out).toContain("plus a year for each season turn since")
+    expect(out).not.toContain('data-age-stale="true"')
+    expect(out).toContain("lowered for age 32")
+  })
+  it("a turn MFL scheduled that RPC has not seen: the age as read, with its date, and no adjustment", async () => {
+    reads.age.mockResolvedValue({ ok: true, value: { ...read, age: null, turnsSince: 0, turnAt: null } })
     reads.mult.mockClear()
     const out = await html(ItemDetail({ collection: mfl, kind: "player", nftId: 93952 }))
     expect(out).toContain('data-age-stale="true"')
-    expect(out).toContain("before MFL&#x27;s season turn on")
+    expect(out).toContain("Age 31 when read Dec 6, 2026")
     expect(out).not.toContain("lowered for age")
     expect(reads.mult).not.toHaveBeenCalled()
   })
@@ -980,15 +1007,57 @@ describe("2026-12-11 — MFL biggest buyers", () => {
   })
 })
 
-describe("2026-12-11 — MFL season-turn notice on the overview", () => {
-  it("shows a recent turn; no turn, an old turn or a failed read shows nothing", async () => {
-    reads.turn.mockResolvedValue({ ok: true, value: new Date(Date.now() - 3 * 86_400_000).toISOString() })
-    expect(await html(ItemOverview({ collection: mfl }))).toContain('data-fact="season-turn"')
+describe("MFL season-turn notice on the overview (2026-12-11; recorded turns 2026-12-24)", () => {
+  const at = (iso: string) => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(iso)) }
+  afterEach(() => vi.useRealTimers())
+  it("the recorded Season 19 turn shows for 45 days, whether or not the detector's read worked, then stops", async () => {
+    at("2026-12-24T18:00:00Z")
     reads.turn.mockResolvedValue({ ok: true, value: null })
-    expect(await html(ItemOverview({ collection: mfl }))).not.toContain('data-fact="season-turn"')
-    reads.turn.mockResolvedValue({ ok: true, value: new Date(Date.now() - 60 * 86_400_000).toISOString() })
-    expect(await html(ItemOverview({ collection: mfl }))).not.toContain('data-fact="season-turn"')
+    const out = await html(ItemOverview({ collection: mfl }))
+    expect(out).toContain('data-fact="season-turn"')
+    expect(out).toContain("turned on Dec 8, 2026")
     reads.turn.mockResolvedValue({ ok: false, error: "x" })
+    expect(await html(ItemOverview({ collection: mfl }))).toContain("turned on Dec 8, 2026")
+    at("2027-02-01T18:00:00Z")
     expect(await html(ItemOverview({ collection: mfl }))).not.toContain('data-fact="season-turn"')
+    // A later turn the detector has seen takes over.
+    reads.turn.mockResolvedValue({ ok: true, value: "2027-01-20T08:00:00Z" })
+    expect(await html(ItemOverview({ collection: mfl }))).toContain("turned on Jan 20, 2027")
+  })
+  it("never on BALLERZ", async () => {
+    expect(await html(ItemOverview({ collection: ballerz }))).not.toContain('data-fact="season-turn"')
+  })
+})
+
+describe("2026-12-24 — moving between MFL's collections", () => {
+  it("the overview's totals open each collection", async () => {
+    const out = await html(ItemOverview({ collection: mfl }))
+    for (const v of ["players", "clubs", "packs"]) expect(out).toContain(`data-mfl-door="${v}"`)
+    expect(await html(ItemOverview({ collection: ballerz }))).not.toContain("data-mfl-door")
+  })
+
+  it("each Market section reads only its own data", async () => {
+    reads.catalog.mockClear(); reads.sales.mockClear(); reads.pool.mockClear()
+    await html(ItemMarket({ collection: mfl, searchParams: { view: "clubs" } }))
+    expect(reads.catalog).not.toHaveBeenCalled(); expect(reads.sales).not.toHaveBeenCalled(); expect(reads.pool).not.toHaveBeenCalled()
+    await html(ItemMarket({ collection: mfl, searchParams: {} }))
+    expect(reads.catalog).toHaveBeenCalledTimes(1); expect(reads.sales).not.toHaveBeenCalled(); expect(browse.types).not.toHaveBeenCalled()
+  })
+
+  it("rating bands: a band sets both ends, the chosen one is lit and clears itself", async () => {
+    const out = await html(ItemMarket({ collection: mfl, searchParams: { cmin: "75", cmax: "84", cpos: "cb" } }))
+    expect(out).toContain('href="/mfl/market?cmin=85&amp;cpos=CB#catalog"')
+    const lit = out.match(/<a[^>]*aria-current="true"[^>]*>75–84</)?.[0] ?? ""
+    expect(lit).toContain('href="/mfl/market?cpos=CB#catalog"')
+  })
+
+  it("a Pack links to its type; a Club to its division; a Player to others like it; a failed type read shows no line", async () => {
+    browse.packType.mockResolvedValue({ ok: true, value: { id: 51, templateIds: [51, 99], name: "Standard Pack", tier: "STANDARD", imageUrl: null, openable: true, slots: [], minted: 1, readAt: null } })
+    expect(await html(ItemDetail({ collection: mfl, kind: "pack", nftId: 5 }))).toContain('href="/mfl/item/pack-type/51"')
+    browse.packType.mockResolvedValue({ ok: false, error: "x" })
+    expect(await html(ItemDetail({ collection: mfl, kind: "pack", nftId: 5 }))).not.toContain('data-fact="pack-type"')
+    expect(await html(ItemDetail({ collection: mfl, kind: "player", nftId: 93952 }))).toContain('href="/mfl/market?cmin=81&amp;cmax=81&amp;cpos=CB#catalog"')
+    reads.item.mockResolvedValue({ ok: true, value: { kind: "club", nft_id: 7, name: "Meta Mercenaries", image_url: null, traits: null, overall: null, positions: null, division: 4, holder_address: null, holder_checked_at: null, traits_read_at: null } })
+    expect(await html(ItemDetail({ collection: mfl, kind: "club", nftId: 7 }))).toContain('href="/mfl/market?view=clubs&amp;division=4"')
   })
 })
