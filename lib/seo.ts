@@ -358,6 +358,15 @@ const PAGE_META: Record<string, PageMeta> = {
     description:
       'Every {label} collection in one place, with cover art, cards in circulation, lowest ask and 90-day sales. Search by name, or filter by league, brand, line and season.',
   },
+  // 2026-12-24: BALLERZ' Teams and Traits tabs (no other collection ships them).
+  teams: {
+    title: '{label} Teams — Ratings & Streetball Records',
+    description: 'Every {label} team ranked by average rating, with its best player, its collectors and its record in Streetball games on Flow.',
+  },
+  traits: {
+    title: '{label} Traits — Rarity & Ratings by Look',
+    description: 'Every {label} body, hairstyle and accessory: how many share it, how rare it is and how they rate, plus what counts as a good rating.',
+  },
 }
 
 // Per-collection overrides keyed by `${page}:${collectionId}`.
@@ -410,7 +419,7 @@ const PAGE_META_OVERRIDES: Record<string, PageMeta> = {
   },
   'market:ballerz': {
     title: 'BALLERZ Catalog — Browse Every Baller',
-    description: 'Browse every minted Baller by team and sort by shooting, playmaking, defense or dunks.',
+    description: 'Browse every minted Baller by team, body, hair and accessories, set a minimum rating, and sort by rarity, shooting, playmaking, defense or dunks.',
   },
   'collection:ballerz': {
     title: 'BALLERZ Wallet — Your Ballerz',
@@ -619,6 +628,14 @@ const CLOSED_MARKET_PAGE_META: Record<string, PageMeta> = {
     title: 'Play — {label} Challenges & Final Standings',
     description:
       'Game tools for {label}: Set & Crafting Challenges, lineup optimization, and ROI tracking, scored against the last prices before the {venue} market closed on {closedOn}.',
+  },
+  teams: {
+    title: '{label} Teams — Ratings',
+    description: 'Every {label} team ranked by average rating. The {venue} market closed on {closedOn}; ratings do not change.',
+  },
+  traits: {
+    title: '{label} Traits — Rarity & Ratings by Look',
+    description: 'Every {label} trait, how many share it and how they rate. The {venue} market closed on {closedOn}; traits do not change.',
   },
 }
 

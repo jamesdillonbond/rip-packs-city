@@ -12,6 +12,7 @@ import { runMflSquadCensus } from "@/lib/flow-items/mfl-census"
 import { runMflCatalogWalk } from "@/lib/flow-items/mfl-catalog"
 import { runMflClubWalk } from "@/lib/flow-items/mfl-clubs"
 import { OPENSEA_ASKS_PIPELINE, runBallerzEvmRead, runBallerzOpenSeaAsks, type OpenSeaApi } from "@/lib/flow-items/evm"
+import { createFlowEvmSource, postFlowEvm } from "@/lib/flow-items/evm-node"
 
 // ── Item-grain Flow sales indexer: MFL (players, clubs, packs) + BALLERZ ──────────
 //
@@ -46,10 +47,10 @@ const MFL_CATALOG_PIPELINE = "mfl-player-catalog"
 // (lib/flow-items/mfl-clubs.ts). Daily from vercel.json, after the Player catalog.
 const MFL_CLUBS_PIPELINE = "mfl-club-catalog"
 // 2026-12-06: ?mode=evm — BALLERZ bridged to Flow EVM: their holders and OpenSea (Seaport) sales,
-// read from the EVM explorer (lib/flow-items/evm.ts). Daily from vercel.json, after the census.
+// read from Flow's own EVM node (lib/flow-items/evm.ts, evm-node.ts). Daily from vercel.json, after the census.
 const EVM_PIPELINE = "ballerz-evm-read"
 
-/** A bounded JSON GET for the EVM explorer and the FLOW price read: throws on a non-200 or a timeout. */
+/** A bounded JSON GET for the FLOW price read: throws on a non-200 or a timeout. */
 async function fetchJsonBounded(url: string): Promise<unknown> {
   const res = await fetch(url, { headers: { accept: "application/json", "user-agent": "rippackscity.com flow-items-indexer" }, signal: AbortSignal.timeout(20_000), cache: "no-store" })
   if (!res.ok) throw new Error(`HTTP ${res.status} ${new URL(url).host}`)
@@ -375,7 +376,7 @@ export async function POST(req: NextRequest) {
 
   if (mode === "evm") {
     await writeInvocationHeartbeat({ pipeline: EVM_PIPELINE, startedAtMs: start })
-    const r = await runBallerzEvmRead(db, fetchJsonBounded, new Date().toISOString())
+    const r = await runBallerzEvmRead(db, createFlowEvmSource(postFlowEvm), fetchJsonBounded, new Date().toISOString())
     const extra = { ...r.counts, elapsed_ms: Date.now() - start }
     await logRun(EVM_PIPELINE, startedAt, {
       found: Number(r.counts.ballerz_on_evm ?? 0) + Number(r.counts.sales_found ?? 0),

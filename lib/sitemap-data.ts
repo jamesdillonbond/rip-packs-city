@@ -67,6 +67,7 @@
 // generateSitemaps (build error: 'Conflicting route and metadata'), so the
 // whole surface is hand-rolled route handlers.
 
+import { ballerzTeamHref } from '@/lib/flow-items/ballerz-traits'
 import type { MetadataRoute } from 'next'
 import { paniniSubjectIsPlayer } from '@/lib/panini/subjects'
 import { createClient } from '@supabase/supabase-js'
@@ -1311,6 +1312,17 @@ async function getBallerTemplateIds(table: 'ballerz_templates' | 'sneakerz_templ
   }
 }
 
+/** Every BALLERZ team with a minted Baller (get_ballerz_facets). A failed read throws (never a partial set). */
+async function getBallerzTeams(): Promise<string[]> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!url || !key) throw new SitemapReadIncomplete('ballerz teams: supabase env missing, so nothing could be read')
+  const { data, error } = await createClient(url, key).rpc('get_ballerz_facets')
+  const teams = (data as { teams?: Array<{ v?: unknown }> } | null)?.teams
+  if (error || !Array.isArray(teams)) throw new SitemapReadIncomplete('get_ballerz_facets failed: ' + (error?.message ?? 'no teams'))
+  return teams.map((t) => String(t.v ?? '')).filter((t) => t !== '')
+}
+
 export async function buildSitemapSegment(id: number): Promise<MetadataRoute.Sitemap> {
   const entries = await buildSitemapSegmentUncapped(id)
   if (entries.length > MAX_URLS_PER_SITEMAP) {
@@ -1341,8 +1353,12 @@ async function buildSitemapSegmentUncapped(id: number): Promise<MetadataRoute.Si
   // when RPC read it, not when the page changed. Listed only while BALLERZ is a listed collection.
   if (id === BALLERZ_SEGMENT) {
     if (!listedCollections().some((c) => c.id === 'ballerz')) return []
-    const ids = await getBallerTemplateIds()
-    return ids.map((t) => ({ url: `${BASE_URL}/ballerz/item/baller/t${t}`, changeFrequency: 'monthly' as const, priority: 0.4 }))
+    const [ids, teams] = await Promise.all([getBallerTemplateIds(), getBallerzTeams()])
+    return [
+      // 2026-12-24: a page per BALLERZ team (55), listed before its Ballerz.
+      ...teams.map((t) => ({ url: `${BASE_URL}${ballerzTeamHref(t)}`, changeFrequency: 'weekly' as const, priority: 0.5 })),
+      ...ids.map((t) => ({ url: `${BASE_URL}/ballerz/item/baller/t${t}`, changeFrequency: 'monthly' as const, priority: 0.4 })),
+    ]
   }
 
   // ── Segment 11: BALLERZ Sneakerz pages (2026-12-11) ───────────────────────

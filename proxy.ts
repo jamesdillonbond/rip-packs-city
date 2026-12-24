@@ -495,6 +495,8 @@ export const RETIRED_COLLECTION_TABS: ReadonlySet<string> = new Set([
     // `hot-floors` left 2026-10-25: sweeps over panini_sales (get_panini_hot_floors).
     "pack-sniper", "challenges",
     "play", "badges", "fast-break", "road-to-the-ring", "series", "profile",
+    // 2026-12-24: BALLERZ' own tabs (Panini's teams are /panini-blockchain/team/<slug> pages).
+    "teams", "traits",
   ].map((tab) => `panini-blockchain/${tab}`),
 ])
 
@@ -1140,6 +1142,8 @@ export function isPublicPath(pathname: string, method: string): boolean {
   if (
     (method === "GET" || method === "HEAD") &&
     (/^\/(?:mfl|ballerz)\/(?:collection|market)$/.test(pathname) ||
+      // 2026-12-24: BALLERZ stats and traits — the Teams and Traits tabs and a page per team.
+      /^\/ballerz\/(?:teams|traits|team\/[a-z0-9-]{1,60})$/.test(pathname) ||
       /^\/mfl\/item\/(?:player|club|pack)\/\d{1,15}$/.test(pathname) ||
       // 2026-12-24: a Pack TYPE's page (MFL's catalog, prices and sales; no wallet, no write).
       /^\/mfl\/item\/pack-type\/\d{1,9}$/.test(pathname) ||

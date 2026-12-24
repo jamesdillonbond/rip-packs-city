@@ -3,7 +3,10 @@ import { apiErrorResponse } from "@/lib/api-error"
 import { normalizeFlowAddress } from "@/lib/address"
 import { readHoldings } from "@/lib/flow-items/holdings"
 import { MFL_SQUAD_VALUE_SINCE, readSquadValueDays, type SquadValueDay } from "@/lib/flow-items/mfl-squad-value"
-import { combineLines, hasPlayed, readStreetballRecord, type StreetballLine } from "@/lib/flow-items/streetball"
+import { combineLines, hasPlayed, readStreetballRecord, readStreetballSummary, type StreetballLine } from "@/lib/flow-items/streetball"
+import { bestPickupSquad, DEFAULT_SALARY_CAP, squadCandidates, type Squad } from "@/lib/flow-items/streetball-squad"
+import { traitLines, traitProgress, type TraitProgress } from "@/lib/flow-items/ballerz-traits"
+import { readBallerzTraitBoard } from "@/lib/flow-items/ballerz-traits-read"
 import { clubValueFor, compValueForPlayer, positionGroup, readBallerRarity, readBallerzFacets, readClubLadder, readFreshPlayers, readMflSquadRank, readMflWalletListings, readMflWalletPulls, readPlayerComps, type ClubValue, type MflWalletListings, type MflWalletPulls, type CompValue } from "@/lib/flow-items/read"
 
 // GET /api/flow-items/holdings?collection=mfl|ballerz&wallet=0x…
@@ -125,13 +128,25 @@ export async function GET(req: NextRequest) {
   // wallet plays through it). null = the chain read failed (shown as nothing, never "0-0");
   // { played: false } = read fine, no game.
   let streetball: { played: boolean; record: Omit<StreetballLine, "player"> | null; players: string[] } | null = null
+  // 2026-12-24: the best three for a Pickup game (null = no three fit, or fewer than three were read),
+  // and which looks the wallet holds (null = the trait catalog could not be read: no checklist shown).
+  let squad: Squad | null = null
+  let traits: TraitProgress[] | null = null
   if (collection === "ballerz") {
     const templateIds = holdings.items.map((it) => it.template_id).filter((x): x is number => x !== null)
-    const [f, r, sb] = await Promise.all([
+    const [f, r, sb, summary, board] = await Promise.all([
       readBallerzFacets(),
       readBallerRarity(templateIds),
       readStreetballRecord(wallet).then((lines) => ({ ok: true as const, lines }), () => ({ ok: false as const })),
+      readStreetballSummary(),
+      readBallerzTraitBoard(),
     ])
+    const c = squadCandidates(holdings.items)
+    squad = bestPickupSquad(c.ballerz, c.sneakerz, (summary.ok ? summary.value.pickupSalaryCap : null) ?? DEFAULT_SALARY_CAP)
+    if (board.ok) {
+      const values = (t: "body" | "hair" | "accessory" | "role") => traitLines(board.value, t).map((x) => x.value)
+      traits = traitProgress(holdings.items.filter((it) => it.kind === "baller" && it.read).map((it) => it.traits), { body: values("body"), hair: values("hair"), accessory: values("accessory"), role: values("role") })
+    }
     if (f.ok) teamSizes = Object.fromEntries(f.value.teams.map((t) => [t.team, t.n]))
     if (r.ok) rarity = Object.fromEntries([...r.value].map(([k, v]) => [String(k), v]))
     if (sb.ok) {
@@ -141,7 +156,7 @@ export async function GET(req: NextRequest) {
   }
 
   return NextResponse.json(
-    { ...holdings, priced, ladder_error: ladderError, values, club_values: clubValues, club_ladder_error: clubLadderError, ...(collection === "ballerz" ? { team_sizes: teamSizes, rarity, streetball } : { squad_rank: squadRank, pulls, listed, squad_value: { days: squadDays, since: MFL_SQUAD_VALUE_SINCE } }) },
+    { ...holdings, priced, ladder_error: ladderError, values, club_values: clubValues, club_ladder_error: clubLadderError, ...(collection === "ballerz" ? { team_sizes: teamSizes, rarity, streetball, squad, traits } : { squad_rank: squadRank, pulls, listed, squad_value: { days: squadDays, since: MFL_SQUAD_VALUE_SINCE } }) },
     { headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300" } },
   )
 }

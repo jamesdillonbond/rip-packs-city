@@ -73,7 +73,8 @@ describe("BallerDetail", () => {
     expect(out).toContain("Rank 1,047 of 9,902 · top 11%")
     expect(out).toContain("No. 34")
     expect(out).toContain("242 · 2.4%")
-    expect(out).toContain('href="/ballerz/market?team=Seattle+Scream&amp;sort=overall"')
+    // 2026-12-24: a team has its own page; the catalog filter is one click further.
+    expect(out).toContain('href="/ballerz/team/seattle-scream"')
     // A teammate card, linked by template; the Baller itself is not listed as its own teammate.
     expect(out).toContain('href="/ballerz/item/baller/t2000"')
     expect(out).not.toContain('href="/ballerz/item/baller/t1741"')
@@ -313,7 +314,7 @@ describe("BallerDetail — rarity, official page, slab, Streetball (2026-12-11)"
     ],
     champs: [],
     rumble: [] as Array<Record<string, unknown>>,
-    rumbleWeek: 10, horseRecent: [], horseOpen: [], pickupWaiting: [],
+    rumbleWeek: 10, horseRecent: [], horseOpen: [], pickupWaiting: [], season: null, pickupSalaryCap: null,
   })
 
   it("states the rarity rank with its method, and links the Baller's page on ballerz.com by number", async () => {
@@ -371,7 +372,7 @@ describe("BallerzOverviewPanels — rarest and Streetball (2026-12-11)", () => {
     racks: [{ day: 20766, player: "0x2d03fb6a06690a82", ballerId: 9483, ballerNumber: 2623, points: 24 }],
     champs: [{ week: 2, player: "0x371b35bf4d4c9001", ballerId: 1283, ballerNumber: 1100, team: "Phoenix Skulls", entrants: 5 }],
     rumble: [],
-    rumbleWeek: 10, horseRecent: [], horseOpen: [], pickupWaiting: [],
+    rumbleWeek: 10, horseRecent: [], horseOpen: [], pickupWaiting: [], season: null, pickupSalaryCap: null,
   }
 
   it("lists the rarest Ballerz, and says so when that read failed", async () => {
@@ -455,7 +456,7 @@ describe("BallerDetail — Sneakerz to lace up (2026-12-11)", () => {
 // 2026-12-11: a Baller's weekly Rumble entries, with the Sneaker it laced (read from the chain).
 describe("BallerDetail — Rumble entries (2026-12-11)", () => {
   const located = { ...profile, nft: { nft_id: 8809, holder_address: "0xab08c6d1bd71756a", holder_checked_at: null, username: null, label: null } }
-  const sum = (rumble: Array<Record<string, unknown>>) => ({ ok: true, value: { readAt: "t", today: 20799, pickupGames: 0, horseChallenges: 0, shootoutRacks: 0, racks: [], champs: [], rumble, rumbleWeek: 3, horseRecent: [], horseOpen: [], pickupWaiting: [] } })
+  const sum = (rumble: Array<Record<string, unknown>>) => ({ ok: true, value: { readAt: "t", today: 20799, pickupGames: 0, horseChallenges: 0, shootoutRacks: 0, racks: [], champs: [], rumble, rumbleWeek: 3, horseRecent: [], horseOpen: [], pickupWaiting: [], season: null, pickupSalaryCap: null } })
   it("lists each week's place, power and the Sneaker it laced; no Sneaker says so", async () => {
     reads.profile.mockResolvedValue({ ok: true, value: located })
     streetball.summary.mockResolvedValue(sum([

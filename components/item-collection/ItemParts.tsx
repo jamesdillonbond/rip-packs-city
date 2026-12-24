@@ -6,7 +6,7 @@
 
 import Link from "next/link"
 import { proxyIpfsImageUrl } from "@/lib/ipfs-media"
-import { formatCurrency } from "@/lib/format"
+import { formatCount, formatCurrency } from "@/lib/format"
 import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import type { SaleView } from "@/lib/flow-items/read"
 import { FLOW_ITEM_UNITS } from "@/lib/flow-items/registry"
@@ -90,3 +90,13 @@ export function SalesTable({ rows, urlSlug, showItem = true, initial, mobileOnly
   )
 }
 
+/** Previous / next links of a paged list. */
+export function Pager({ page, hasMore, total, hrefFor, prev = "← Newer", next = "Older →" }: { page: number; hasMore: boolean; total: number | null; hrefFor: (p: number) => string; prev?: string; next?: string }) {
+  return (
+    <nav aria-label="Pages" style={{ display: "flex", gap: 12, alignItems: "center", marginTop: 12, ...muted }}>
+      {page > 1 ? <Link href={hrefFor(page - 1)}>{prev}</Link> : null}
+      <span>{`Page ${page}${total !== null ? ` · ${formatCount(total)} total` : ""}`}</span>
+      {hasMore ? <Link href={hrefFor(page + 1)}>{next}</Link> : null}
+    </nav>
+  )
+}

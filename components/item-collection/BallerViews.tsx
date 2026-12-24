@@ -32,6 +32,10 @@ import { boostLine, boostOn, rumblePower, shootoutExpected, sneakerTeamFor, with
 import { card, grid, h2, muted, SalesTable, Stat, Unavailable } from "@/components/item-collection/ItemParts"
 import { horseForBaller, horseLetters, racksForBaller, readStreetballSummary, rumbleForBaller, rumblePlaceLabel, streetballDayLabel, topRacks, type StreetballRead } from "@/lib/flow-items/streetball"
 import { readHeldSneakerz, readSneakerTemplateForNft } from "@/lib/flow-items/sneakerz-read"
+import { pickupSalary } from "@/lib/flow-items/streetball-squad"
+import { accessoriesOf, ballerzTeamHref, traitHref, traitLines } from "@/lib/flow-items/ballerz-traits"
+import { readBallerzTraitBoard, readSimilarBallerz } from "@/lib/flow-items/ballerz-traits-read"
+import { SimilarBallerz } from "@/components/item-collection/BallerzTraitViews"
 import InteractiveSlab from "@/components/InteractiveSlab"
 import { finishFromBadges } from "@/lib/slab-3d"
 
@@ -105,7 +109,7 @@ export async function BallerDetail({ templateId, nftId }: { templateId: number |
   const p = profile.value
   const b = p.baller
   const title = ballerTitle(b)
-  const [sales, mates, sameNumber, streetball] = await Promise.all([
+  const [sales, mates, sameNumber, streetball, similar, traitBoard] = await Promise.all([
     p.nft ? readSales(BALLERZ_COLLECTION_ID, { kind: "baller", nftId: p.nft.nft_id, limit: 50 }) : Promise.resolve(null),
     b.team ? readBallerz({ team: b.team, sort: "overall", limit: 7 }) : Promise.resolve(null),
     // Gaia gave some numbers to more than one Baller (sets 1 and 3 re-use main-set numbers, and
@@ -113,6 +117,9 @@ export async function BallerDetail({ templateId, nftId }: { templateId: number |
     b.baller_number != null ? readBallerz({ number: b.baller_number, limit: 12 }) : Promise.resolve(null),
     // Streetball names a Baller by NFT id, so only a located Baller can be matched (cached 30 min).
     p.nft ? readStreetballSummary() : Promise.resolve(null),
+    // 2026-12-24: look-alikes, and each accessory's own count (the profile counts the whole string).
+    readSimilarBallerz(b.template_id, 6),
+    readBallerzTraitBoard(),
   ])
   // 2026-12-11: the Sneakerz in this Baller's own Flow wallet that add most to it in Streetball
   // (Streetball fields a Baller and a Sneaker from the same collection). Not for an EVM or a
@@ -127,6 +134,9 @@ export async function BallerDetail({ templateId, nftId }: { templateId: number |
   // The daily Shootout's expected rack, barefoot (2026-12-11; the contract's shot chances).
   const xp = shootoutExpected(b)
   const power = rumblePower(b)
+  // What it costs in a 3-on-3 Pickup squad (2026-12-24; the contract's own salary tiers).
+  const salary = pickupSalary(b)
+  const cap = streetball?.ok ? streetball.value.pickupSalaryCap : null
   // A failed Streetball read shows no section (never "never played"); an empty match shows none either.
   const racks = streetball?.ok && p.nft ? racksForBaller(streetball.value, p.nft.nft_id) : []
   // Its weekly Rumble entries (2026-12-11), with the Sneaker it laced each time (linked when RPC knows its template).
@@ -147,12 +157,12 @@ export async function BallerDetail({ templateId, nftId }: { templateId: number |
   const twins = sameNumber?.ok ? sameNumber.value.rows.filter((m) => m.template_id !== b.template_id) : []
   const share = (n: number) => `${formatCount(n)} · ${((n / p.total) * 100).toFixed(n / p.total < 0.01 ? 2 : 1)}%`
   const traitRows: Array<{ label: string; value: string | null; n: number; href?: string }> = [
-    { label: "Team", value: b.team, n: p.counts.team, href: b.team ? marketHref({ team: b.team, sort: "overall" }) : undefined },
+    { label: "Team", value: b.team, n: p.counts.team, href: b.team ? ballerzTeamHref(b.team) : undefined },
     { label: "Role", value: b.role, n: p.counts.role, href: b.role ? marketHref({ role: b.role, sort: "overall" }) : undefined },
     { label: "Body", value: b.body, n: p.counts.body, href: b.body ? marketHref({ body: b.body, sort: "overall" }) : undefined },
-    { label: "Hair", value: b.hair, n: p.counts.hair },
-    { label: "Jersey", value: b.jersey, n: p.counts.jersey },
-    { label: "Accessories", value: b.accessories, n: p.counts.accessories },
+    { label: "Hair", value: b.hair, n: p.counts.hair, href: b.hair ? traitHref("hair", b.hair) : undefined },
+    { label: "Jersey", value: b.jersey, n: p.counts.jersey, href: b.jersey ? traitHref("jersey", b.jersey) : undefined },
+    ...accessoryRows(b.accessories, p.counts.accessories, traitBoard.ok ? new Map(traitLines(traitBoard.value, "accessory").map((t) => [t.value, t.n])) : null),
   ]
   const others = mates?.ok ? mates.value.rows.filter((m) => m.template_id !== b.template_id).slice(0, 6) : []
 
@@ -221,6 +231,7 @@ export async function BallerDetail({ templateId, nftId }: { templateId: number |
             {b.team ? <Stat label="On the team" value={`No. ${formatCount(p.team_rank)}`} caption={`of ${formatCount(p.counts.team)} ${b.team} Ballerz, by overall`} /> : null}
             {b.rarity_rank != null ? <Stat label="Rarity" value={`#${formatCount(b.rarity_rank)}`} caption={`${rankCaption(b.rarity_rank, p.total)} · by its traits`} /> : null}
             {xp !== null ? <Stat label="Shootout" value={`${xp.toFixed(2)} pts`} caption="Expected per rack, no Sneaker (game max 14.87)" /> : null}
+            {salary !== null ? <Stat label="Pickup salary" value={String(salary)} caption={cap !== null ? `Of a ${cap} cap for a Streetball squad of three` : "Counts against a Streetball squad's cap"} /> : null}
             {power !== null ? <Stat label="Rumble power" value={formatCount(power)} caption="Its four skills added up (240–396), before the game's roll" /> : null}
           </div>
           <p style={{ ...muted, marginTop: 12 }} data-state="not-priced">
@@ -401,6 +412,8 @@ export async function BallerDetail({ templateId, nftId }: { templateId: number |
         )}
       </section>
 
+      <SimilarBallerz similar={similar} />
+
       {b.team ? (
         <section className="rpc-card" style={card} aria-label={`More from the ${b.team}`}>
           <h2 style={h2}>{`Top ${b.team} Ballerz`}</h2>
@@ -409,13 +422,23 @@ export async function BallerDetail({ templateId, nftId }: { templateId: number |
           ) : (
             <>
               <div style={grid(150)}>{others.map((m) => <BallerCard key={m.template_id} b={m} />)}</div>
-              <p style={{ ...muted, marginTop: 8 }}><Link href={marketHref({ team: b.team, sort: "overall" })}>{`All ${formatCount(p.counts.team)} ${b.team} Ballerz →`}</Link></p>
+              <p style={{ ...muted, marginTop: 8 }}><Link href={ballerzTeamHref(b.team)}>{`${b.team}: all ${formatCount(p.counts.team)} Ballerz →`}</Link></p>
             </>
           )}
         </section>
       ) : null}
     </div>
   )
+}
+
+/**
+ * One trait row per accessory with its own count (2026-12-24). Until then the row held the whole string
+ * and counted Ballerz wearing exactly that combination. Without the counts it falls back to that row.
+ */
+export function accessoryRows(raw: string | null, exactCount: number, counts: Map<string, number> | null): Array<{ label: string; value: string | null; n: number; href?: string }> {
+  const items = accessoriesOf(raw)
+  if (items.length === 0 || counts === null || items.some((a) => !counts.has(a))) return [{ label: "Accessories", value: raw, n: exactCount, href: raw === "None" ? traitHref("accessory", "None") : undefined }]
+  return items.map((a) => ({ label: "Accessory", value: a, n: counts.get(a) as number, href: traitHref("accessory", a) }))
 }
 
 /** "Listed on OpenSea for 50,000 FLOW (about $568.93), seen 2 h ago." — an ask, worded as one. */
@@ -427,16 +450,16 @@ export function askSentence(a: BallerAsk, noun = "Baller"): string {
 }
 
 /** A team's header above its catalog page: size, ratings, and who holds the most of it among located Ballerz. */
-export function BallerzTeamHeader({ team, sneakerz }: { team: Read<BallerzTeam | null>; sneakerz?: Read<{ total: number | null }> | null }) {
+export function BallerzTeamHeader({ team, sneakerz, page = false }: { team: Read<BallerzTeam | null>; sneakerz?: Read<{ total: number | null }> | null; /** On the team's own page: the page has the name and the ratings with their ranks. */ page?: boolean }) {
   if (!team.ok) return <p style={{ ...muted, marginBottom: 12 }} data-state="read-failed">{"Couldn't load this team's summary right now; its Ballerz are listed below."}</p>
   if (team.value === null) return null
   const t = team.value
   return (
     <div style={{ marginBottom: 16 }} data-ballerz-team={t.team}>
-      <h3 style={{ ...h2, fontSize: 16, margin: "0 0 8px" }}>{t.team}</h3>
+      {!page ? <h3 style={{ ...h2, fontSize: 16, margin: "0 0 8px" }}><Link href={ballerzTeamHref(t.team)} prefetch={false}>{t.team}</Link></h3> : null}
       <div style={grid(150)}>
         <Stat label="Ballerz" value={formatCount(t.ballerz)} />
-        <Stat label="Average overall" value={fmtOverall(t.avg_overall)} caption={`Best ${fmtOverall(t.best_overall)}`} />
+        {!page ? <Stat label="Average overall" value={fmtOverall(t.avg_overall)} caption={`Best ${fmtOverall(t.best_overall)}`} /> : null}
         <Stat label="Found in wallets" value={`${formatCount(t.located)} of ${formatCount(t.ballerz)}`} caption={`${formatCount(t.holders)} ${t.holders === 1 ? "wallet" : "wallets"} RPC knows`} />
         {/* 2026-12-11: a failed or uncounted Sneakerz read shows no tile, never "0". */}
         {sneakerz?.ok && sneakerz.value.total !== null && sneakerz.value.total > 0 ? (
@@ -567,9 +590,10 @@ export function BallerzOverviewPanels({ facets, summary, board, asks, rarest, st
         <section className="rpc-card" style={card} aria-label="Teams">
           <details>
             <summary style={{ ...h2, margin: 0, cursor: "pointer" }}>{`All ${formatCount(facets.value.teams.length)} teams`}</summary>
+            <p style={{ ...muted, marginTop: 8 }}><Link href="/ballerz/teams">Teams by rating and Streetball record →</Link></p>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
               {facets.value.teams.map((t) => (
-                <Link key={t.team} href={marketHref({ team: t.team, sort: "overall" })} prefetch={false} className="rpc-chip">{`${t.team} · ${formatCount(t.n)}`}</Link>
+                <Link key={t.team} href={ballerzTeamHref(t.team)} prefetch={false} className="rpc-chip">{`${t.team} · ${formatCount(t.n)}`}</Link>
               ))}
             </div>
           </details>
@@ -592,6 +616,8 @@ function BallerzRarestPanel({ rarest }: { rarest: Read<{ rows: BallerRow[]; tota
           <p style={{ ...muted, fontSize: 12, marginTop: 8 }}>
             {"By how few Ballerz share each of its traits — team, role, body, hair, jersey and each accessory — added up. Ratings are not part of it. "}
             <Link href="/ballerz/market?sort=rarity">All Ballerz by rarity →</Link>
+            {" · "}
+            <Link href="/ballerz/traits">Every trait and how rare it is →</Link>
           </p>
         </>
       )}

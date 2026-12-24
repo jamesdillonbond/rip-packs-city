@@ -10,13 +10,10 @@ import { formatCount, formatCurrency } from "@/lib/format"
 import type { Collection } from "@/lib/collections"
 import {
   collectionIdForSlug,
-  readBallerz,
   readBallerAsks,
   readBallerzFacets,
   readBallerzHolderBoard,
   readBallerzSummary,
-  readBallerzTeam,
-  readHeldBallerTemplates,
   readCompLadder,
   readClubLadder,
   clubValueFor,
@@ -78,12 +75,12 @@ import {
   type CompRow,
   type ClubRow,
   type PackReturnRow,
-  BALLERZ_SORTS,
 } from "@/lib/flow-items/read"
 import { FLOW_ITEM_UNITS, type FlowItemKind } from "@/lib/flow-items/registry"
 import { itemHref, itemSubtitle, shortAddress, shortDatePt, timeAgo } from "@/lib/flow-items/format"
-import { card, field, grid, h2, muted, SalesTable, Stat, Unavailable } from "@/components/item-collection/ItemParts"
-import { BallerCard, BallerzOverviewPanels, BallerzTeamHeader, readBallerzOverviewExtras } from "@/components/item-collection/BallerViews"
+import { card, field, grid, h2, muted, Pager, SalesTable, Stat, Unavailable } from "@/components/item-collection/ItemParts"
+import { BallerzCatalog } from "@/components/item-collection/BallerzCatalog"
+import { BallerzOverviewPanels, readBallerzOverviewExtras } from "@/components/item-collection/BallerViews"
 import { SneakerzMarket, SneakerzOverviewPanel } from "@/components/item-collection/SneakerViews"
 import { MflSeasonStrip, mflViewFrom, mflViewHref } from "@/components/item-collection/MflNav"
 import { MflClubsSection, MflPackTypes, clubMoveText } from "@/components/item-collection/MflBrowse"
@@ -91,8 +88,7 @@ import { clubsHref, packTypeHref, readMflPackTypeForPack, readClubMove } from "@
 import { lastSeasonTurn } from "@/lib/flow-items/mfl-season"
 import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import ShowMoreItems from "@/components/ui/ShowMoreItems"
-import { readSneakerz, readSneakerzSummary } from "@/lib/flow-items/sneakerz-read"
-import { sneakerTeamFor } from "@/lib/flow-items/streetball-gear"
+import { readSneakerzSummary } from "@/lib/flow-items/sneakerz-read"
 
 /** Median sale by rating × position group — the comparable-sales ladder Players are priced from. */
 function CompLadder({ rows }: { rows: CompRow[] }) {
@@ -1063,107 +1059,7 @@ export async function ItemMarket({ collection, searchParams }: { collection: Col
   // Sneakerz (2026-12-11): the same Market tab, ?kind=sneaker.
   if (collection.id === "ballerz" && one(searchParams.kind) === "sneaker") return <SneakerzMarket searchParams={searchParams} />
 
-  if (collection.id === "ballerz") {
-    const team = one(searchParams.team)
-    const body = one(searchParams.body)
-    const role = one(searchParams.role)
-    const number = intOrNull(one(searchParams.number))
-    const sortRaw = one(searchParams.sort)
-    const sort = BALLERZ_SORTS.find((s) => s === sortRaw) ?? "number"
-    const per = 48
-    // ?wallet=0x… marks the Ballerz that wallet held at the census's last check (binder → team links carry it).
-    const walletRaw = (one(searchParams.wallet) ?? "").trim().toLowerCase()
-    const wallet = /^0x[0-9a-f]{16}$/.test(walletRaw) ? walletRaw : null
-    const [list, facets, teamHead, teamSneakerz] = await Promise.all([
-      readBallerz({ team, body, role, number, sort, limit: per, offset: (page - 1) * per }),
-      readBallerzFacets(),
-      team ? readBallerzTeam(team) : Promise.resolve(null),
-      // 2026-12-11: Sneakerz in this team's colors (a Streetball team match for its Ballerz).
-      team ? readSneakerz({ team: sneakerTeamFor(team), limit: 1 }) : Promise.resolve(null),
-    ])
-    const q = (p: Record<string, string | number | null>) => {
-      const u = new URLSearchParams()
-      const merged = { number, team, body, role, sort: sort === "number" ? null : sort, wallet, page: null, ...p }
-      for (const [k, v] of Object.entries(merged)) if (v !== null && v !== undefined && v !== "") u.set(k, String(v))
-      const s = u.toString()
-      return `/ballerz/market${s ? `?${s}` : ""}`
-    }
-    const filtered = !!(team || body || role || number !== null)
-    const held = wallet && list.ok ? await readHeldBallerTemplates(wallet, list.value.rows.map((b) => b.template_id)) : null
-    return (
-      <section className="rpc-card" style={card} aria-label="BALLERZ catalog">
-        <h2 style={h2}>BALLERZ catalog</h2>
-        <p style={{ ...muted, marginBottom: 8 }}><Link href="/ballerz/market?kind=sneaker">Sneakerz catalog →</Link></p>
-        <form method="get" action="/ballerz/market" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12, alignItems: "center" }}>
-          <label style={muted}>
-            {"Baller # "}
-            <input name="number" inputMode="numeric" pattern="[0-9]*" defaultValue={number ?? ""} placeholder="e.g. 1769" size={7} aria-label="Baller number" />
-          </label>
-          <label style={muted}>
-            {"Team "}
-            <select name="team" defaultValue={team ?? ""} aria-label="Team" style={{ maxWidth: 220 }}>
-              <option value="">All teams</option>
-              {facets.ok ? facets.value.teams.map((t) => <option key={t.team} value={t.team}>{`${t.team} (${t.n})`}</option>) : null}
-            </select>
-          </label>
-          <label style={muted}>
-            {"Body "}
-            <select name="body" defaultValue={body ?? ""} aria-label="Body">
-              <option value="">Any</option>
-              {facets.ok ? facets.value.bodies.map((t) => <option key={t.v} value={t.v}>{`${t.v} (${formatCount(t.n)})`}</option>) : null}
-            </select>
-          </label>
-          <label style={muted}>
-            {"Role "}
-            <select name="role" defaultValue={role ?? ""} aria-label="Role">
-              <option value="">Any</option>
-              {facets.ok ? facets.value.roles.map((t) => <option key={t.v} value={t.v}>{`${t.v} (${formatCount(t.n)})`}</option>) : null}
-            </select>
-          </label>
-          <label style={muted}>
-            {"Sort "}
-            <select name="sort" defaultValue={sort} aria-label="Sort">
-              <option value="number">Baller #</option>
-              <option value="overall">Overall</option>
-              <option value="rarity">Rarity</option>
-              <option value="shootout">Shootout (expected rack)</option>
-              <option value="shooting">Shooting</option>
-              <option value="playmaking">Playmaking</option>
-              <option value="defense">Defense</option>
-              <option value="dunks">Dunks</option>
-            </select>
-          </label>
-          {wallet ? <input type="hidden" name="wallet" value={wallet} /> : null}
-          <button type="submit" className="rpc-chip">Apply</button>
-          {filtered ? <Link href={wallet ? `/ballerz/market?wallet=${wallet}` : "/ballerz/market"} style={muted}>Clear</Link> : null}
-        </form>
-        {!facets.ok ? <p style={{ ...muted, marginBottom: 8 }} data-state="read-failed">{"Team, body and role filters couldn't load right now; the catalog below is complete."}</p> : null}
-        {teamHead ? <BallerzTeamHeader team={teamHead} sneakerz={teamSneakerz} /> : null}
-        {wallet && held ? (
-          held.ok ? (
-            <p style={{ ...muted, marginBottom: 12 }} data-ballerz-held-for={wallet}>
-              {`Outlined: the Ballerz on this page that `}
-              <Link href={`/ballerz/collection?wallet=${wallet}`} prefetch={false}>{shortAddress(wallet)}</Link>
-              {` held at RPC's last daily check (${formatCount(held.value.size)} of ${formatCount(list.ok ? list.value.rows.length : 0)} shown). `}
-              <Link href={q({ wallet: null })}>Stop marking</Link>
-            </p>
-          ) : (
-            <p style={{ ...muted, marginBottom: 12 }} data-state="read-failed">{"Couldn't read which of these Ballerz that wallet holds right now, so none are marked."}</p>
-          )
-        ) : null}
-        {!list.ok ? <Unavailable what="the catalog" /> : list.value.rows.length === 0 ? (
-          <p style={muted} data-state="empty">{number !== null && !team && !body && !role ? `No minted Baller has the number ${number}.` : "No Ballerz match these filters."}</p>
-        ) : (
-          <>
-            <div style={grid(150)}>
-              {list.value.rows.map((b) => <BallerCard key={b.template_id} b={b} held={held?.ok === true && held.value.has(b.template_id)} />)}
-            </div>
-            <Pager page={page} hasMore={list.value.total !== null ? page * per < list.value.total : list.value.rows.length === per} total={list.value.total} hrefFor={(p) => q({ page: p })} prev="← Previous" next="Next →" />
-          </>
-        )}
-      </section>
-    )
-  }
+  if (collection.id === "ballerz") return await BallerzCatalog({ searchParams, page })
 
   const view = mflViewFrom(searchParams)
   return view === "clubs"
@@ -1324,16 +1220,6 @@ async function MflSales({ cid, searchParams }: { cid: string; searchParams: SP }
         </>
       )}
     </section>
-  )
-}
-
-function Pager({ page, hasMore, total, hrefFor, prev = "← Newer", next = "Older →" }: { page: number; hasMore: boolean; total: number | null; hrefFor: (p: number) => string; prev?: string; next?: string }) {
-  return (
-    <nav aria-label="Pages" style={{ display: "flex", gap: 12, alignItems: "center", marginTop: 12, ...muted }}>
-      {page > 1 ? <Link href={hrefFor(page - 1)}>{prev}</Link> : null}
-      <span>{`Page ${page}${total !== null ? ` · ${formatCount(total)} total` : ""}`}</span>
-      {hasMore ? <Link href={hrefFor(page + 1)}>{next}</Link> : null}
-    </nav>
   )
 }
 

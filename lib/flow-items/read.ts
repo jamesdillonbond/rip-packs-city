@@ -687,6 +687,12 @@ export interface BallerzQuery {
   body?: string | null
   role?: string | null
   number?: number | null
+  /** 2026-12-24: the look filters, and the least a rating may be. */
+  hair?: string | null
+  /** One accessory as Gaia writes it, matched as an item ("Armband" does not match "Armband Headband"). */
+  accessory?: string | null
+  jersey?: string | null
+  min?: Partial<Record<"overall" | "shooting" | "playmaking" | "defense" | "dunks", number | null>>
   sort?: BallerzSort
   limit?: number
   offset?: number
@@ -719,6 +725,10 @@ export async function readBallerz(q: BallerzQuery = {}): Promise<Read<{ rows: Ba
     if (q.body) query = query.eq("body", q.body)
     if (q.role) query = query.eq("role", q.role)
     if (q.number != null) query = query.eq("baller_number", q.number)
+    if (q.hair) query = query.eq("hair", q.hair)
+    if (q.jersey) query = query.eq("jersey", q.jersey)
+    if (q.accessory) query = query.contains("accessory_list", [q.accessory])
+    for (const [k, v] of Object.entries(q.min ?? {})) if (v != null) query = query.gte(k, v)
     const sort = q.sort ?? "number"
     // Rarity: rank 1 = rarest, so ascending (2026-12-11). Ratings: highest first.
     query = sort === "number"
@@ -732,6 +742,19 @@ export async function readBallerz(q: BallerzQuery = {}): Promise<Read<{ rows: Ba
     const { data, error, count } = await boundedRead(query.range(offset, offset + limit - 1), "flow-items/ballerz")
     if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
     return { ok: true, value: { rows: (data as Array<Record<string, unknown>>).map(ballerRow), total: typeof count === "number" ? count : null } }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+/** Ballerz by template id (2026-12-24). An id with no minted Baller is absent; a failed read is ok:false. */
+export async function readBallerzByTemplate(templateIds: number[]): Promise<Read<Map<number, BallerRow>>> {
+  const ids = [...new Set(templateIds.filter((x) => Number.isSafeInteger(x) && x >= 0))].slice(0, 200)
+  if (ids.length === 0) return { ok: true, value: new Map() }
+  try {
+    const { data, error } = await boundedRead(db.from("ballerz_templates").select(BALLER_COLS).gt("minted", 0).in("template_id", ids), "flow-items/ballerz-by-template")
+    if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
+    return { ok: true, value: new Map((data as Array<Record<string, unknown>>).map(ballerRow).map((b) => [b.template_id, b])) }
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) }
   }

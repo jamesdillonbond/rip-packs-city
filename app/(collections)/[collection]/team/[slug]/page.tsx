@@ -14,7 +14,7 @@ import { franchiseHubPath } from "@/lib/franchise-hub"
 import { isLeague } from "@/lib/teams"
 import { sectionRow, sectionRows, sectionRowsResult, structuralSection } from "@/lib/entity-section-rpc"
 import { isExhibitionTeamSlug } from "@/lib/team-denylist"
-import { teamPageMetadata, teamJsonLd, collectionDisplayName, NOT_FOUND_METADATA } from "@/lib/seo"
+import { teamPageMetadata, teamJsonLd, collectionDisplayName, pageShareMetadata, NOT_FOUND_METADATA } from "@/lib/seo"
 import { getEntityLabels } from "@/lib/entity-labels"
 import { paniniLabelSetFor } from "@/lib/panini/label-set"
 import { Section, SectionUnavailable, StatCell, RECENT_LOW_TOTAL_LABEL, fmvTotalSub, recentLowTotalSub, fmtCount, fmtUsd } from "@/components/entity/_shared"
@@ -31,6 +31,9 @@ import { Suspense } from "react"
 import MarketCapTile from "@/components/entity/MarketCapTile"
 import TopFansSection from "@/components/entity/TopFansSection"
 import { jsonLdScript } from "@/lib/seo/json-ld-script"
+import { BallerzTeamRoute } from "@/components/item-collection/BallerzTraitViews"
+import { ballerzTeamFromSlug } from "@/lib/flow-items/ballerz-traits-read"
+import { ballerzTeamHref } from "@/lib/flow-items/ballerz-traits"
 
 // 1 h (was 10 min, 2026-12-13, ISR-write cost): 30-day activity and FMV totals.
 export const revalidate = 3600
@@ -132,9 +135,21 @@ const TOP_EDITIONS_PAGE_SIZE = 24
 
 // ── Metadata ────────────────────────────────────────────────────────────────
 
+/** A BALLERZ team (2026-12-24): item grain, named by its own catalog. A failed read stays indexable. */
+async function ballerzTeamMetadata(slug: string): Promise<Metadata> {
+  const team = await ballerzTeamFromSlug(slug)
+  if (!team.ok) return { title: "BALLERZ Team" }
+  if (team.value === null) return NOT_FOUND_METADATA
+  const title = `${team.value} — BALLERZ Team Ratings & Roster`
+  const description = `Every ${team.value} Baller: how the team rates against the other BALLERZ teams, its best and rarest Ballerz, who holds the most, and its Streetball record on Flow.`
+  const path = ballerzTeamHref(team.value)
+  return { title, description, alternates: { canonical: path }, ...pageShareMetadata({ title, description, path }) }
+}
+
 export async function generateMetadata(props: { params: Promise<{ collection: string; slug: string }> }): Promise<Metadata> {
   const { collection, slug: rawSlug } = await props.params
   const slug = decodeURIComponent(rawSlug)
+  if (collection === "ballerz") return ballerzTeamMetadata(slug)
   const coll = getCollectionByUrlSlug(collection)
   if (!coll) return NOT_FOUND_METADATA
   // Exhibition / all-star rosters are not real franchises — no hub page.
@@ -158,6 +173,8 @@ export async function generateMetadata(props: { params: Promise<{ collection: st
 export default async function TeamPage(props: { params: Promise<{ collection: string; slug: string }> }) {
   const { collection, slug: rawSlug } = await props.params
   const slug = decodeURIComponent(rawSlug)
+  // 2026-12-24: a BALLERZ team — item grain, its own page over its own catalog.
+  if (collection === "ballerz") return <BallerzTeamRoute slug={slug} />
   const coll = getCollectionByUrlSlug(collection)
   if (!coll) notFound()
   // Exhibition / all-star rosters are not real franchises — 404 the junk pages

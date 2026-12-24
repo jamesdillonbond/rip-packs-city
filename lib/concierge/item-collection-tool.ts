@@ -25,6 +25,9 @@ import type { Holdings } from "@/lib/flow-items/holdings"
 import type { FlowItemKind } from "@/lib/flow-items/registry"
 import type { SneakerProfile, SneakerRow, SneakerzQuery, SneakerzSummary } from "@/lib/flow-items/sneakerz-read"
 import { boostLine, gearBoost, shootoutExpected } from "@/lib/flow-items/streetball-gear"
+import { ballerzTeamHref, teamRanking, traitHref, traitLines, type TraitBoard, type TraitLine } from "@/lib/flow-items/ballerz-traits"
+import { textIncludes } from "@/lib/filter-match"
+import { seasonLinesForTeam, type StreetballRead } from "@/lib/flow-items/streetball"
 
 export interface ItemCollectionToolDeps {
   readItemOverview: (collectionId: string, days?: number) => Promise<Read<ItemOverview>>
@@ -66,6 +69,9 @@ export interface ItemCollectionToolDeps {
   readSneakerz?: (q: SneakerzQuery) => Promise<Read<{ rows: SneakerRow[]; total: number | null }>>
   readSneakerProfile?: (templateId: number) => Promise<Read<SneakerProfile | null>>
   readSneakerzSummary?: (limit?: number) => Promise<Read<SneakerzSummary>>
+  /** BALLERZ stats and traits, and the Streetball standings (2026-12-24). Optional like the above. */
+  readBallerzTraitBoard?: () => Promise<Read<TraitBoard>>
+  readStreetballSummary?: () => Promise<StreetballRead>
 }
 
 /** The board's own age ceiling (lib/flow-items/read.ts LISTING_BOARD_DEFAULT_MAX_AGE; pinned equal by the tool's test). */
@@ -588,6 +594,49 @@ export async function runItemCollectionTool(input: Record<string, unknown>, acti
             catalog: `${pages.market}?kind=sneaker`,
             rule: "RPC checks every Flow wallet it has seen once a day. Say 'RPC has found N of M' and 'among wallets RPC knows' — never 'all holders' without that qualifier. Sneakerz are not priced.",
           }
+    }
+    // 6 · Stats, traits and teams (2026-12-24), from the same board as the Teams and Traits tabs.
+    const traitRaw = typeof input.ballerzTrait === "string" ? input.ballerzTrait.trim() : ""
+    const teamRaw = typeof input.ballerzTeam === "string" ? input.ballerzTeam.trim() : ""
+    if ((input.ballerzTraits === true || traitRaw !== "" || teamRaw !== "") && deps.readBallerzTraitBoard) {
+      const board = await deps.readBallerzTraitBoard()
+      const failed = { status: "unavailable", message: "The read failed — say you could not read it right now; never say the trait or team does not exist." }
+      const look = (t: TraitLine) => ({ trait: t.trait, value: t.value, ballerz_with_it: t.n, share_pct: board.ok ? round2((t.n / board.value.total) * 100) : null, average_overall: t.overall, page: `${deps.siteBase}${traitHref(t.trait, t.value)}` })
+      if (input.ballerzTraits === true || traitRaw !== "") {
+        if (!board.ok) out.traits = failed
+        else {
+          const hits = traitRaw === "" ? [] : board.value.traits.filter((t) => t.trait !== "team" && t.value.toLowerCase() === traitRaw.toLowerCase())
+          const near = traitRaw === "" || hits.length > 0 ? [] : board.value.traits.filter((t) => t.trait !== "team" && textIncludes(t.value, traitRaw)).slice(0, 8)
+          out.traits = {
+            status: "ok",
+            ballerz_minted: board.value.total,
+            what_a_good_rating_is: Object.fromEntries(Object.entries(board.value.ratings).map(([k, r]) => [k, { middle: r.p50, top_10_pct: r.p90, top_1_pct: r.p99, rated_90_or_more: r.n90 }])),
+            ...(traitRaw !== "" ? { asked: hits.length > 0 ? hits.map(look) : { status: "no_exact_match", close: near.map(look) } } : {}),
+            rarest: Object.fromEntries((["body", "hair", "accessory"] as const).map((t) => [t, traitLines(board.value, t).slice(0, 5).map(look)])),
+            page: `${deps.siteBase}/ballerz/traits`,
+            rule: "Looks barely move ratings: quote average_overall as an average, never as a boost a look gives. Rarity is not a price; Ballerz are not priced.",
+          }
+        }
+      }
+      if (teamRaw !== "") {
+        if (!board.ok) out.team = failed
+        else {
+          const teams = teamRanking(board.value)
+          const sb = deps.readStreetballSummary ? await deps.readStreetballSummary() : null
+          const season = sb?.ok ? sb.value.season : null
+          const q = teamRaw.toLowerCase()
+          const line = (t: TraitLine) => ({ team: t.value, rank_by_average_overall: teams.findIndex((x) => x.value === t.value) + 1, of_teams: teams.length, ballerz: t.n, average: { overall: t.overall, shooting: t.shooting, playmaking: t.playmaking, defense: t.defense, dunks: t.dunks }, best_baller: t.bestNumber !== null ? { number: t.bestNumber, overall: t.best } : null, page: `${deps.siteBase}${ballerzTeamHref(t.value)}` })
+          const champions = season ? season.champions.map((c) => ({ season: c.season + 1, team: c.team })) : null
+          if (q === "all") out.team = { status: "ok", top_by_rating: teams.slice(0, 10).map(line), streetball_champions: champions ?? "unavailable", page: `${deps.siteBase}/ballerz/teams` }
+          else {
+            const hits = teams.filter((t) => t.value.toLowerCase() === q)
+            const found = hits.length > 0 ? hits : teams.filter((t) => textIncludes(t.value, teamRaw)).slice(0, 4)
+            out.team = found.length === 0
+              ? { status: "no_such_team", message: `No BALLERZ team matches "${teamRaw}".` }
+              : { status: "ok", teams: found.map((t) => ({ ...line(t), streetball_seasons: season ? seasonLinesForTeam(season, t.value).map((l) => ({ season: l.season + 1, wins: l.wins, losses: l.losses, points: l.points, champions: season.champions.some((c) => c.season === l.season && c.team === t.value) })) : "unavailable" })), note: "A Streetball win or loss is counted once per Baller that played, three a side." }
+          }
+        }
+      }
     }
     if (deps.readBallerzHolderBoard) {
       const hb = await deps.readBallerzHolderBoard(10)

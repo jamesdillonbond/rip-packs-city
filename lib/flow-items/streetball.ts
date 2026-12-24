@@ -64,6 +64,7 @@ access(all) fun main(holder: Address): [Line] {
 }`
 
 const SUMMARY_SCRIPT = `import Streetball from ${STREETBALL_ADDRESS}
+import StreetballSeason from ${STREETBALL_ADDRESS}
 import StreetballPickup from ${STREETBALL_ADDRESS}
 import StreetballShootout from ${STREETBALL_ADDRESS}
 import StreetballHorse from ${STREETBALL_ADDRESS}
@@ -167,6 +168,21 @@ access(all) struct OpenChallenge {
   }
 }
 
+access(all) struct TeamLine {
+  access(all) let season: UInt64
+  access(all) let team: String
+  access(all) let wins: UInt64
+  access(all) let losses: UInt64
+  access(all) let points: UInt64
+  init(season: UInt64, team: String, r: StreetballSeason.TeamRecord) {
+    self.season = season
+    self.team = team
+    self.wins = r.wins
+    self.losses = r.losses
+    self.points = r.points
+  }
+}
+
 access(all) fun main(fromDay: UInt64): {String: AnyStruct} {
   let today = Streetball.today()
   let racks: [Rack] = []
@@ -200,7 +216,24 @@ access(all) fun main(fromDay: UInt64): {String: AnyStruct} {
   if let sq = StreetballPickup.getWaiting() {
     for h in sq.hoopers { waiting.append(Gear(player: sq.player, h: h)) }
   }
+  let season = StreetballSeason.currentSeason()
+  let teams: [TeamLine] = []
+  let seasonChamps: {UInt64: String} = {}
+  var sn: UInt64 = 0
+  while sn <= season {
+    let table = StreetballSeason.getStandings(season: sn)
+    for t in table.keys { teams.append(TeamLine(season: sn, team: t, r: table[t]!)) }
+    if let c = StreetballSeason.getChampion(season: sn) { seasonChamps[sn] = c }
+    sn = sn + 1
+  }
   return {
+    "season": season,
+    "seasonStart": StreetballSeason.genesis,
+    "seasonLength": StreetballSeason.seasonLength,
+    "seasonMinGames": StreetballSeason.minGames,
+    "seasonTeams": teams,
+    "seasonChamps": seasonChamps,
+    "pickupSalaryCap": StreetballPickup.salaryCap,
     "today": today,
     "pickupGames": StreetballPickup.nextGameID - 1,
     "horseChallenges": StreetballHorse.nextChallengeID - 1,
@@ -300,6 +333,28 @@ export interface StreetballSummary {
   horseOpen: StreetballOpenChallenge[]
   /** The Pickup squad waiting on the court right now (empty: nobody is). */
   pickupWaiting: StreetballGear[]
+  /** Team standings by season (2026-12-24, StreetballSeason); null when the answer did not carry them. */
+  season: StreetballSeasonTable | null
+  /** The Pickup salary cap the contract enforces now; null when the answer did not carry it. */
+  pickupSalaryCap: number | null
+}
+
+/**
+ * One team's season: a win or a loss for every Baller of the team that played in a decided Pickup
+ * game (three Ballerz a side), and the points those Ballerz scored.
+ */
+export interface StreetballTeamLine { season: number; team: string; wins: number; losses: number; points: number }
+export interface StreetballSeasonTable {
+  /** The season being played now, 0-based as the contract counts. */
+  current: number
+  /** Unix seconds: season 0's start, and each season's length. */
+  startsAt: number
+  lengthSeconds: number
+  /** Below this many results a team ranks behind every team that has them. */
+  minGames: number
+  teams: StreetballTeamLine[]
+  /** Champions crowned on chain, by season. A finished season with none was never crowned. */
+  champions: Array<{ season: number; team: string }>
 }
 
 /** One side as a game records it (2026-12-11): the Baller and the Sneaker it laced. */
@@ -333,7 +388,41 @@ export function parseSummary(raw: unknown, readAt: string): StreetballSummary {
       expiresAt: Number.isFinite(Number(c.expires)) && Number(c.expires) > 0 ? new Date(Number(c.expires) * 1000).toISOString() : null,
     })),
     pickupWaiting: (Array.isArray(d.pickupWaiting) ? (d.pickupWaiting as Array<Record<string, unknown>>) : []).map(gearOf),
+    season: seasonOf(d),
+    pickupSalaryCap: d.pickupSalaryCap == null ? null : n(d.pickupSalaryCap),
   }
+}
+
+function seasonOf(d: Record<string, unknown>): StreetballSeasonTable | null {
+  if (d.season == null || !Array.isArray(d.seasonTeams)) return null
+  const champs = (d.seasonChamps && typeof d.seasonChamps === "object" ? d.seasonChamps : {}) as Record<string, unknown>
+  return {
+    current: n(d.season), startsAt: n(d.seasonStart), lengthSeconds: n(d.seasonLength), minGames: n(d.seasonMinGames),
+    teams: (d.seasonTeams as Array<Record<string, unknown>>).map((t) => ({ season: n(t.season), team: String(t.team), wins: n(t.wins), losses: n(t.losses), points: n(t.points) })),
+    champions: Object.entries(champs).map(([k, v]) => ({ season: Number(k), team: String(v) })).sort((a, b) => b.season - a.season),
+  }
+}
+
+/**
+ * A season's teams in the contract's own order (StreetballSeason.leader / ranksAbove): teams with the
+ * minimum results first, then win share, then wins, then points; an even tie falls back to the name.
+ */
+export function seasonStandings(s: StreetballSeasonTable, season: number): StreetballTeamLine[] {
+  const qualifies = (t: StreetballTeamLine) => t.wins + t.losses >= s.minGames
+  return s.teams.filter((t) => t.season === season).sort((a, b) =>
+    Number(qualifies(b)) - Number(qualifies(a))
+    || b.wins * (a.wins + a.losses) - a.wins * (b.wins + b.losses)
+    || b.wins - a.wins || b.points - a.points || a.team.localeCompare(b.team))
+}
+
+/** The latest season anyone has played in, or null when none has a result. */
+export function latestPlayedSeason(s: StreetballSeasonTable): number | null {
+  return s.teams.length > 0 ? Math.max(...s.teams.map((t) => t.season)) : null
+}
+
+/** One team's line in every season it played, newest first. */
+export function seasonLinesForTeam(s: StreetballSeasonTable, team: string): StreetballTeamLine[] {
+  return s.teams.filter((t) => t.team === team).sort((a, b) => b.season - a.season)
 }
 
 function gearOf(raw: unknown): StreetballGear {
@@ -365,7 +454,7 @@ async function readSummaryUncached(): Promise<StreetballSummary> {
 
 // 30 minutes: the boards move at most a few racks a day. A failed read THROWS, so unstable_cache
 // never stores it (it caches resolved values only).
-const cachedSummary = unstable_cache(readSummaryUncached, ["ballerz-streetball-summary-v3"], { revalidate: 1800, tags: ["ballerz-streetball"] })
+const cachedSummary = unstable_cache(readSummaryUncached, ["ballerz-streetball-summary-v4"], { revalidate: 1800, tags: ["ballerz-streetball"] })
 
 export type StreetballRead = { ok: true; value: StreetballSummary } | { ok: false; error: string }
 

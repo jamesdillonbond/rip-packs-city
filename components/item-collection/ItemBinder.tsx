@@ -11,6 +11,8 @@ import { useEffect, useMemo, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { formatCount, formatCurrency } from "@/lib/format"
 import { FLOW_ITEM_UNITS, type FlowItemKind } from "@/lib/flow-items/registry"
+import type { Squad } from "@/lib/flow-items/streetball-squad"
+import { traitHref, type TraitProgress } from "@/lib/flow-items/ballerz-traits"
 import { ballerHref, itemHref, itemSubtitle, mergePulledPackTypes, sneakerHref, timeAgo } from "@/lib/flow-items/format"
 import { teamMatch } from "@/lib/flow-items/streetball-gear"
 import { fetchSavedFlowWalletForItems } from "@/lib/profile/saved-wallet-for-collection"
@@ -144,6 +146,10 @@ interface Answer {
   } | null
   /** MFL: the squad estimate by day; days null = that read failed; absent on an older cached answer. */
   squad_value?: { days: SquadValueDay[] | null; since: string }
+  /** BALLERZ (2026-12-24): the wallet's best Pickup squad under the salary cap; null = no three fit. */
+  squad?: Squad | null
+  /** BALLERZ (2026-12-24): looks held and missing; null = the trait catalog could not be read. */
+  traits?: TraitProgress[] | null
   /** MFL: place by Players held among the squads RPC found; null/absent = not stated. */
   squad_rank?: { rank: number; of: number; counted_at: string } | null
   /** MFL (2026-12-11): Packs this wallet opened and Players MFL delivered to it; null = the read failed. */
@@ -186,6 +192,58 @@ function WalletForm({ collection, initial }: { collection: "mfl" | "ballerz"; in
       <input name="wallet" defaultValue={initial ?? ""} placeholder="Flow wallet address (0x…)" aria-label="Flow wallet address" spellCheck={false} autoCapitalize="none" autoCorrect="off" pattern="^(0x)?[0-9a-fA-F]{16}$" required style={{ flex: "1 1 260px", maxWidth: 420, padding: "8px 10px" }} />
       <button type="submit" className="rpc-chip">{"Look up"}</button>
     </form>
+  )
+}
+
+/** The three Ballerz to call next with in Streetball's 3-on-3 Pickup (2026-12-24, lib/flow-items/streetball-squad.ts). */
+export function PickupSquad({ squad, partial }: { squad: Squad; partial: boolean }) {
+  return (
+    <details style={{ margin: "8px 0" }} data-pickup-squad={squad.total}>
+      <summary style={{ ...muted, cursor: "pointer" }}>
+        {`Best Pickup squad: ${squad.picks.map((p) => p.baller.name).join(", ")}, using ${squad.payroll} of the ${squad.cap} salary cap.`}
+      </summary>
+      <ul style={{ ...muted, margin: "8px 0 0", paddingLeft: 18 }}>
+        {squad.picks.map((p) => (
+          <li key={p.baller.nftId}>
+            {p.baller.templateId !== null ? <Link href={ballerHref(p.baller.templateId)} prefetch={false}>{p.baller.name}</Link> : p.baller.name}
+            {` (salary ${p.salary})`}
+            {p.sneaker ? (
+              <>
+                {", laced with "}
+                {p.sneaker.templateId !== null ? <Link href={sneakerHref(p.sneaker.templateId)} prefetch={false}>{p.sneaker.name}</Link> : p.sneaker.name}
+              </>
+            ) : null}
+            {`: SHT ${p.skills.shooting} · PLY ${p.skills.playmaking} · DEF ${p.skills.defense} · DNK ${p.skills.dunks}`}
+          </li>
+        ))}
+      </ul>
+      <p style={{ ...muted, fontSize: 12, marginTop: 8 }}>
+        {`The three with the most skill points that fit under Streetball's salary cap (a game rule, not a price), then the Sneakerz here that add most to them.${squad.sameTeam ? ` All three are ${squad.sameTeam}, worth +1 to every skill.` : ""}${squad.captains > 0 ? " A Captain gives the other two +1 playmaking and +1 defense." : ""} The game rolls every possession, so more skill is an edge, not a win.${partial ? " Counts only what RPC read this time." : ""}`}
+      </p>
+    </details>
+  )
+}
+
+const LOOK_NAME: Record<TraitProgress["trait"], string> = { body: "Bodies", hair: "Hairstyles", accessory: "Accessories", role: "Roles" }
+
+/** Which looks a wallet holds and which it is missing (2026-12-24): the trait checklist. */
+export function LookChecklist({ traits, partial }: { traits: TraitProgress[]; partial: boolean }) {
+  return (
+    <details style={{ margin: "8px 0" }} data-look-checklist={traits.length}>
+      <summary style={{ ...muted, cursor: "pointer" }}>{`Looks held: ${traits.map((t) => `${LOOK_NAME[t.trait].toLowerCase()} ${t.held} of ${t.of}`).join(", ")}.`}</summary>
+      {traits.map((t) => (
+        <p key={t.trait} style={{ ...muted, margin: "8px 0 0" }} data-look={t.trait}>
+          {t.missing.length === 0 ? `${LOOK_NAME[t.trait]}: all ${t.of} held.` : (
+            <>
+              {`${LOOK_NAME[t.trait]} missing, rarest first: `}
+              {t.missing.map((v, i) => <span key={v}>{i > 0 ? ", " : ""}<Link href={traitHref(t.trait, v)} prefetch={false}>{v}</Link></span>)}
+              {"."}
+            </>
+          )}
+        </p>
+      ))}
+      {partial ? <p style={{ ...muted, fontSize: 12 }}>Counts cover only the Ballerz read this time.</p> : null}
+    </details>
   )
 }
 
@@ -407,6 +465,8 @@ export default function ItemBinder({ collection, label }: { collection: "mfl" | 
           <a href="https://ballerz.com/streetball" target="_blank" rel="noopener noreferrer">Streetball on ballerz.com</a>
         </p>
       ) : null}
+      {collection === "ballerz" && d.squad ? <PickupSquad squad={d.squad} partial={d.unread > 0 || d.capped} /> : null}
+      {collection === "ballerz" && d.traits && d.traits.length > 0 && ballerz.length > 0 ? <LookChecklist traits={d.traits} partial={d.unread > 0 || d.capped} /> : null}
       {progress.length > 0 ? (
         <details style={{ margin: "8px 0" }} data-ballerz-team-progress>
           <summary style={{ ...muted, cursor: "pointer" }}>

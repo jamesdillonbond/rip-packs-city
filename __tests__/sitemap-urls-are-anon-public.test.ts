@@ -61,6 +61,8 @@ vi.mock("@supabase/supabase-js", () => ({
       const data =
         fn === "list_indexable_player_hubs" ? [{ slug: "damian-lillard" }]
         : fn === "list_indexable_franchise_hubs" ? [{ league: "NBA", slug: "blazers" }]
+        // 2026-12-24: one BALLERZ team, so the sweep proves /ballerz/team/<slug> is anon-public.
+        : fn === "get_ballerz_facets" ? { teams: [{ v: "Team Flow (M)", n: 41 }] }
         : fn === "get_candy_property_board" ? { properties: [{ slug: "dc", collections: 3 }] }
         : []
       r.then = (resolve: any, reject: any) => Promise.resolve({ data, error: null }).then(resolve, reject)

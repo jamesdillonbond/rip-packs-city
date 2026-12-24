@@ -11,11 +11,14 @@
 // EVM in 6 wallets, 16 back on Cadence; 3 OpenSea (Seaport) sales of Ballerz, all 2026-07-25 PT,
 // 2,000–3,000 FLOW each.
 //
-// One daily read of the EVM explorer (Blockscout API on evm.flowscan.io):
-//   holders  every token of the contract with its owner and metadata. A Baller owned by anyone
-//            but the bridge's own EVM account is ON EVM and stored with that 0x…40-hex holder.
-//   sales    every transfer of a Ballerz token whose transaction was sent to Seaport. The price
-//            is the FLOW the buyer sent, converted at the FLOW/USD price of that minute.
+// One daily read of Flow's own EVM node (lib/flow-items/evm-node.ts; until 2026-12-24 the block
+// explorer's API, which has answered HTTP 403 since 12-21):
+//   holders  every token of the contract with its owner and metadata, at one block. A Baller owned by
+//            anyone but the bridge's own EVM account is ON EVM and stored with that 0x…40-hex holder.
+//   sales    every transfer of a Ballerz token since the lane's block cursor (event_cursor
+//            `ballerz-evm-logs`) whose transaction was sent to Seaport. The price is the FLOW the
+//            buyer sent, converted at the FLOW/USD price of that minute. The cursor moves only when
+//            every transfer in the range was read and every sale in it was stored.
 //
 // Honesty rules:
 //   * the token list is a CENSUS only when it is complete (rows == the contract's total supply).
@@ -27,15 +30,17 @@
 
 import { BALLERZ_COLLECTION_ID, BALLERZ_SET_IDS, SNEAKERZ_SET_ID } from "@/lib/flow-items/registry"
 import { openSeaFlowItemUrl } from "@/lib/flow-items/format"
+import type { EvmSource } from "@/lib/flow-items/evm-node"
 
 export const GAIA_EVM_CONTRACT = "0x798b0effe43a1144acf1be107f2e04bc5688fab6"
 /** The VM bridge's own EVM account: a token it owns has been bridged back to Cadence. */
 export const BRIDGE_EVM_ACCOUNT = "0x00000000000000000000000249250a5c27ecab3b"
 export const SEAPORT_NAME = "Seaport"
 export const OPENSEA_VENUE = "opensea_flow_evm"
-const EXPLORER = "https://evm.flowscan.io/api/v2"
-const MAX_PAGES = 60
-
+/** event_cursor id: the last EVM block whose transfers this lane has fully dealt with. */
+export const EVM_CURSOR_ID = "ballerz-evm-logs"
+/** At most this many blocks a run (about 27 days): a long outage catches up over several runs. */
+export const MAX_EVM_BLOCKS = 3_000_000
 
 export type FetchJson = (url: string) => Promise<unknown>
 
@@ -44,6 +49,22 @@ type Db = any
 
 /** PostgREST `like` pattern for a stored EVM holder: 0x + exactly 40 characters. */
 const EVM_HOLDER_LIKE = "0x" + "_".repeat(40)
+
+/**
+ * The NFT ids RPC holds as on Flow EVM, by kind (get_ballerz_evm_held, 2026-12-24). A plain
+ * `like` over flow_items read every row of the kind and was killed by the statement timeout on
+ * four of twelve runs; the function's own partial index holds only these rows. Throws on a failed read.
+ */
+async function readEvmHeld(db: Db): Promise<Record<"baller" | "sneaker", number[]>> {
+  const { data, error } = await db.rpc("get_ballerz_evm_held")
+  if (error || !Array.isArray(data)) throw new Error(`evm holders read: ${error?.message ?? "no data"}`)
+  const out: Record<"baller" | "sneaker", number[]> = { baller: [], sneaker: [] }
+  for (const r of data as Array<{ kind: string; nft_id: number | string }>) {
+    const id = Number(r.nft_id)
+    if ((r.kind === "baller" || r.kind === "sneaker") && Number.isSafeInteger(id)) out[r.kind].push(id)
+  }
+  return out
+}
 
 export interface EvmToken {
   nft_id: number
@@ -63,7 +84,7 @@ const hashOf = (v: unknown): string | null => {
   return typeof h === "string" ? h.toLowerCase() : null
 }
 
-/** Pure: one explorer token instance → what RPC needs of it, or null when it has no numeric id. */
+/** Pure: one token of the contract → what RPC needs of it, or null when it has no numeric id. */
 export function parseEvmToken(raw: unknown): EvmToken | null {
   const t = rec(raw)
   const id = Number(t.id)
@@ -132,30 +153,9 @@ export function matchTemplate(t: EvmToken, templates: TemplateRow[]): number | n
   return byArt.length === 1 ? byArt[0].template_id : null
 }
 
-/** Every page of an explorer list. `complete` is false when a page failed or the page cap was hit. */
-export async function readAllPages(path: string, fetchJson: FetchJson): Promise<{ items: unknown[]; complete: boolean; error: string | null }> {
-  const items: unknown[] = []
-  let next: Record<string, unknown> | null = null
-  for (let page = 0; page < MAX_PAGES; page++) {
-    const qs: string = next ? "?" + new URLSearchParams(Object.entries(next).map(([k, v]) => [k, String(v)])).toString() : ""
-    let body: Record<string, unknown>
-    try {
-      body = rec(await fetchJson(`${EXPLORER}${path}${qs}`))
-    } catch (e) {
-      return { items, complete: false, error: e instanceof Error ? e.message : String(e) }
-    }
-    if (!Array.isArray(body.items)) return { items, complete: false, error: "explorer: no items array" }
-    items.push(...body.items)
-    const np = body.next_page_params
-    if (!np || typeof np !== "object") return { items, complete: true, error: null }
-    next = np as Record<string, unknown>
-  }
-  return { items, complete: false, error: `explorer: more than ${MAX_PAGES} pages` }
-}
-
 export interface EvmTransfer { nft_id: number; tx: string; from: string | null; to: string | null; at: string | null; block: number | null }
 
-/** Pure: an explorer token transfer → its facts, or null without a token id and a transaction. */
+/** Pure: a token transfer → its facts, or null without a token id and a transaction. */
 export function parseEvmTransfer(raw: unknown): EvmTransfer | null {
   const t = rec(raw)
   const id = Number(rec(t.total).token_id)
@@ -170,7 +170,7 @@ export type SaleVerdict =
 
 /**
  * Pure: is this transaction an OpenSea purchase paid in FLOW? It must have succeeded, been sent
- * to the contract the explorer names Seaport, and carried FLOW. An accepted offer carries none
+ * to a Seaport contract, and carried FLOW. An accepted offer carries none
  * (`no_flow_sent`): its price is read from the wrapped FLOW that moved, by wflowPaid.
  */
 export function seaportSale(txRaw: unknown): SaleVerdict {
@@ -227,19 +227,15 @@ export async function flowUsdAt(iso: string, fetchJson: FetchJson): Promise<numb
 export interface EvmReport { ok: boolean; error: string | null; counts: Record<string, number | string | null> }
 
 /** One EVM read: holders, then OpenSea sales. Never throws; `ok` is derived from what landed. */
-export async function runBallerzEvmRead(db: Db, fetchJson: FetchJson, nowIso: string): Promise<EvmReport> {
+export async function runBallerzEvmRead(db: Db, source: EvmSource, fetchJson: FetchJson, nowIso: string): Promise<EvmReport> {
   const counts: Record<string, number | string | null> = {}
   const problems: string[] = []
   try {
     // ── holders ──
-    let supply: number | null = null
-    try {
-      const s = Number(rec(await fetchJson(`${EXPLORER}/tokens/${GAIA_EVM_CONTRACT}`)).total_supply)
-      supply = Number.isSafeInteger(s) ? s : null
-    } catch { supply = null }
+    const list = await source.tokens(GAIA_EVM_CONTRACT)
+    const supply = list.supply
     counts.evm_total_supply = supply
-
-    const list = await readAllPages(`/tokens/${GAIA_EVM_CONTRACT}/instances`, fetchJson)
+    counts.evm_block = list.block
     const tokens = list.items.map(parseEvmToken).filter((t): t is EvmToken => t !== null)
     counts.tokens_read = tokens.length
     const complete = list.complete && supply !== null && tokens.length === supply
@@ -305,12 +301,11 @@ export async function runBallerzEvmRead(db: Db, fetchJson: FetchJson, nowIso: st
     }
 
     // Retire an EVM holder only on a COMPLETE list that no longer shows the token on EVM.
+    const stored = complete ? await readEvmHeld(db) : null
     counts.evm_holders_retired = null
-    if (complete) {
-      const { data: stored, error } = await db.from("flow_items").select("nft_id,holder_address").eq("collection_id", BALLERZ_COLLECTION_ID).eq("kind", "baller").like("holder_address", EVM_HOLDER_LIKE)
-      if (error) throw new Error(`flow_items evm holders read: ${error.message}`)
+    if (stored) {
       const still = new Set(onEvm.map((t) => t.nft_id))
-      const gone = ((stored ?? []) as Array<Record<string, unknown>>).map((r) => Number(r.nft_id)).filter((id) => !still.has(id))
+      const gone = stored.baller.filter((id) => !still.has(id))
       let retired = 0
       if (gone.length > 0) {
         const { data, error: e2 } = await db.from("flow_items").update({ holder_address: null, holder_checked_at: nowIso, updated_at: nowIso })
@@ -370,11 +365,9 @@ export async function runBallerzEvmRead(db: Db, fetchJson: FetchJson, nowIso: st
       counts.sneaker_returned_rows_added = Array.isArray(data) ? data.length : 0
     }
     counts.sneaker_evm_holders_retired = null
-    if (complete) {
-      const { data: stored, error } = await db.from("flow_items").select("nft_id,holder_address").eq("collection_id", BALLERZ_COLLECTION_ID).eq("kind", "sneaker").like("holder_address", EVM_HOLDER_LIKE)
-      if (error) throw new Error(`flow_items sneaker evm holders read: ${error.message}`)
+    if (stored) {
       const still = new Set(sneakersOnEvm.map((t) => t.nft_id))
-      const gone = ((stored ?? []) as Array<Record<string, unknown>>).map((r) => Number(r.nft_id)).filter((id) => !still.has(id))
+      const gone = stored.sneaker.filter((id) => !still.has(id))
       let retired = 0
       if (gone.length > 0) {
         const { data, error: e2 } = await db.from("flow_items").update({ holder_address: null, holder_checked_at: nowIso, updated_at: nowIso })
@@ -388,7 +381,17 @@ export async function runBallerzEvmRead(db: Db, fetchJson: FetchJson, nowIso: st
     // ── OpenSea sales ──
     const ballerIds = new Set(ballerz.map((t) => t.nft_id))
     const sneakerIds = new Set(sneakers.map((t) => t.nft_id))
-    const tl = await readAllPages(`/tokens/${GAIA_EVM_CONTRACT}/transfers`, fetchJson)
+    // Without a complete token list this run cannot tell a Baller from a Sneaker or another Gaia set,
+    // so it reads no transfers and leaves the cursor where it is.
+    if (!complete || list.block === null) return { ok: false, error: problems.join("; "), counts }
+    const { data: cur, error: curErr } = await db.from("event_cursor").select("last_processed_block").eq("id", EVM_CURSOR_ID).maybeSingle()
+    if (curErr) throw new Error(`evm cursor read: ${curErr.message}`)
+    const last = Number(rec(cur).last_processed_block)
+    if (!Number.isSafeInteger(last) || last <= 0) throw new Error("evm cursor unreadable")
+    const target = Math.min(list.block, last + MAX_EVM_BLOCKS)
+    counts.evm_cursor_before = last
+    counts.evm_cursor_after = last
+    const tl = await source.transfers(GAIA_EVM_CONTRACT, last + 1, target)
     if (!tl.complete) problems.push(`transfer list incomplete${tl.error ? `: ${tl.error}` : ""}`)
     const transfers = tl.items.map(parseEvmTransfer).filter((t): t is EvmTransfer => t !== null)
     counts.transfers_read = transfers.length
@@ -408,7 +411,7 @@ export async function runBallerzEvmRead(db: Db, fetchJson: FetchJson, nowIso: st
     for (const [tx, ts] of candidates) {
       if (known.has(tx)) continue
       let raw: unknown
-      try { raw = await fetchJson(`${EXPLORER}/transactions/${tx}`) } catch { txUnread++; continue }
+      try { raw = await source.transaction(tx) } catch { txUnread++; continue }
       const direct = seaportSale(raw)
       if (!direct.sale && direct.reason !== "no_flow_sent") { if (direct.reason === "not_seaport") notSeaport++; else failedTx++; continue }
       if (ts.length !== 1) { multiItem++; continue }
@@ -417,7 +420,7 @@ export async function runBallerzEvmRead(db: Db, fetchJson: FetchJson, nowIso: st
       if (direct.sale) v = direct
       else {
         let moved: unknown
-        try { moved = await fetchJson(`${EXPLORER}/transactions/${tx}/token-transfers`) } catch { txUnread++; continue }
+        try { moved = await source.tokenTransfers(tx) } catch { txUnread++; continue }
         const paid = wflowPaid(moved)
         if (paid === null) { noFlow++; continue }
         v = paid
@@ -451,6 +454,14 @@ export async function runBallerzEvmRead(db: Db, fetchJson: FetchJson, nowIso: st
     counts.sales_written = salesWritten
     if (txUnread > 0) problems.push(`${txUnread} sale transaction(s) unread`)
     if (priceUnread > 0) problems.push(`${priceUnread} sale(s) without a FLOW price`)
+
+    // Move the cursor only past a range whose transfers were all read and whose sales were all priced
+    // and stored (a failed write threw above); otherwise the next run reads the same range again.
+    if (tl.complete && txUnread === 0 && priceUnread === 0 && target > last) {
+      const { data: moved, error } = await db.from("event_cursor").update({ last_processed_block: target, updated_at: nowIso }).eq("id", EVM_CURSOR_ID).select("id")
+      if (error || !Array.isArray(moved) || moved.length !== 1) problems.push(`evm cursor not advanced${error ? `: ${error.message}` : ""}`)
+      else counts.evm_cursor_after = target
+    }
 
     return { ok: problems.length === 0, error: problems.length > 0 ? problems.join("; ") : null, counts }
   } catch (e) {
@@ -550,11 +561,8 @@ export async function runBallerzOpenSeaAsks(db: Db, api: OpenSeaApi, fetchJson: 
   try {
     // Ballerz AND Sneakerz (2026-12-11) RPC holds as on EVM, each ask stored under its own kind.
     const kindOf = new Map<number, "baller" | "sneaker">()
-    for (const kind of ["baller", "sneaker"] as const) {
-      const { data: held, error } = await db.from("flow_items").select("nft_id").eq("collection_id", BALLERZ_COLLECTION_ID).eq("kind", kind).like("holder_address", EVM_HOLDER_LIKE)
-      if (error) throw new Error(`flow_items evm ${kind} holders read: ${error.message}`)
-      for (const r of (held ?? []) as Array<Record<string, unknown>>) { const n = Number(r.nft_id); if (Number.isSafeInteger(n)) kindOf.set(n, kind) }
-    }
+    const heldOnEvm = await readEvmHeld(db)
+    for (const kind of ["baller", "sneaker"] as const) for (const id of heldOnEvm[kind]) kindOf.set(id, kind)
     const onEvm = new Set(kindOf.keys())
     counts.ballerz_on_evm = [...kindOf.values()].filter((k) => k === "baller").length
     counts.sneakerz_on_evm = [...kindOf.values()].filter((k) => k === "sneaker").length

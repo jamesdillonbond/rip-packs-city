@@ -54,6 +54,9 @@ const SUPPRESSED = new Set<string>([
   // The team page's OWN canonical and structured-data URL. Both run after the
   // page has passed its exhibition 404, and neither is a link a reader follows.
   "lib/seo.ts",
+  // BALLERZ teams (2026-12-24): 55 on-chain names with their own page, never an NBA roster; the
+  // team layout answers for them BEFORE the exhibition check. (Its "All-Stars" is a real page.)
+  "lib/flow-items/ballerz-traits.ts",
 ])
 
 function walk(dir: string, out: string[] = []): string[] {

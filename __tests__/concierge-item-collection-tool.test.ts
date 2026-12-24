@@ -525,3 +525,30 @@ describe("2026-12-11 — one MFL Player's listings and one Club's owner", () => 
     expect(bad.club_owner.status).toBe("unavailable")
   })
 })
+
+// 2026-12-24: stats, traits and teams, from the same board as the Teams and Traits tabs.
+describe("get_item_collection — BALLERZ stats, traits and teams", () => {
+  const t = (trait: string, value: string, n: number, overall: number) => ({ trait, value, n, overall, shooting: overall, playmaking: overall, defense: overall, dunks: overall, best: 94, bestTemplate: 77, bestNumber: 518, captains: 0, located: n, holders: 9 })
+  const spread = { min: 60, p10: 68, p50: 80, p90: 91, p99: 98, max: 99, n90: 1261 }
+  const board = { total: 9902, ratings: { overall: spread, shooting: spread, playmaking: spread, defense: spread, dunks: spread }, traits: [t("body", "Zombie", 295, 79.7), t("body", "Bright Zombie", 53, 79.4), t("team", "Portland Bats", 222, 79.8), t("team", "Phoenix Skulls", 223, 80.3)] }
+  const season = { current: 2, startsAt: 1, lengthSeconds: 1, minGames: 10, champions: [{ season: 0, team: "Portland Bats" }], teams: [{ season: 0, team: "Portland Bats", wins: 8, losses: 4, points: 42 }] }
+  const tdeps = (over: Partial<ItemCollectionToolDeps> = {}) => deps({
+    readBallerzTraitBoard: async () => ({ ok: true, value: board as never }),
+    readStreetballSummary: async () => ({ ok: true, value: { season } as never }),
+    ...over,
+  })
+  it("a look by name: how many have it and how they rate; a near name is offered, not answered as the look", async () => {
+    const out = await runItemCollectionTool({ ballerzTrait: "zombie" }, "ballerz", tdeps())
+    expect((out.traits as { asked: unknown[] }).asked).toEqual([expect.objectContaining({ value: "Zombie", ballerz_with_it: 295, share_pct: 2.98, average_overall: 79.7 })])
+    const near = await runItemCollectionTool({ ballerzTrait: "zomb" }, "ballerz", tdeps())
+    expect((near.traits as { asked: { status: string } }).asked.status).toBe("no_exact_match")
+  })
+  it("a team: rank, best Baller and Streetball season; an unknown team is said, a failed read is not 'no such team'", async () => {
+    const out = await runItemCollectionTool({ ballerzTeam: "Portland Bats" }, "ballerz", tdeps())
+    expect((out.team as { teams: unknown[] }).teams).toEqual([expect.objectContaining({ rank_by_average_overall: 2, of_teams: 2, best_baller: { number: 518, overall: 94 }, streetball_seasons: [{ season: 1, wins: 8, losses: 4, points: 42, champions: true }] })])
+    expect((await runItemCollectionTool({ ballerzTeam: "Lakers" }, "ballerz", tdeps())).team).toMatchObject({ status: "no_such_team" })
+    expect((await runItemCollectionTool({ ballerzTeam: "Lakers" }, "ballerz", tdeps({ readBallerzTraitBoard: async () => ({ ok: false, error: "x" }) }))).team).toMatchObject({ status: "unavailable" })
+    const noChain = await runItemCollectionTool({ ballerzTeam: "Portland Bats" }, "ballerz", tdeps({ readStreetballSummary: async () => ({ ok: false, error: "x" }) }))
+    expect((noChain.team as { teams: Array<{ streetball_seasons: unknown }> }).teams[0].streetball_seasons).toBe("unavailable")
+  })
+})

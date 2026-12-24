@@ -5,10 +5,11 @@ vi.mock("@/lib/supabase", () => ({ supabaseAdmin: {} }))
 import {
   BRIDGE_EVM_ACCOUNT, GAIA_EVM_CONTRACT, OPENSEA_VENUE, flowUsdAt, ipfsTail, isBallerToken, matchTemplate,
   openSeaFlowItemUrl, parseOpenSeaListing, runBallerzOpenSeaAsks,
-  parseEvmToken, parseEvmTransfer, readAllPages, runBallerzEvmRead, seaportSale, wflowPaid, WFLOW_CONTRACT,
+  parseEvmToken, parseEvmTransfer, runBallerzEvmRead, seaportSale, wflowPaid, WFLOW_CONTRACT,
   isSneakerToken, matchSneakerTemplate,
 } from "@/lib/flow-items/evm"
 import { flowscanTxHref, isEvmAddress } from "@/lib/flow-items/format"
+import type { EvmSource } from "@/lib/flow-items/evm-node"
 
 // BALLERZ on Flow EVM (2026-12-06): Trevor asked whether RPC picks up Ballerz sales on OpenSea.
 // Shapes below are the EVM explorer's (Blockscout) as read that day.
@@ -90,18 +91,7 @@ describe("pure parsers", () => {
   })
 })
 
-describe("readAllPages / flowUsdAt", () => {
-  it("follows next_page_params to the end, and reports a failed page as incomplete with what it read", async () => {
-    const pages: Record<string, unknown> = {
-      "/x": { items: [1, 2], next_page_params: { unique_token: 5 } },
-      "/x?unique_token=5": { items: [3], next_page_params: null },
-    }
-    const ok = await readAllPages("/x", async (u) => pages[u.replace("https://evm.flowscan.io/api/v2", "")])
-    expect(ok).toEqual({ items: [1, 2, 3], complete: true, error: null })
-    const bad = await readAllPages("/x", async (u) => { if (u.includes("unique_token")) throw new Error("HTTP 502"); return pages["/x"] })
-    expect(bad).toEqual({ items: [1, 2], complete: false, error: "HTTP 502" })
-  })
-
+describe("flowUsdAt", () => {
   it("flowUsdAt returns the price, and null (never 0) when it cannot be read", async () => {
     expect(await flowUsdAt("2026-07-26T01:47:18Z", async () => ({ coins: { "coingecko:flow": { price: 0.0251 } } }))).toBe(0.0251)
     expect(await flowUsdAt("2026-07-26T01:47:18Z", async () => ({ coins: {} }))).toBeNull()
@@ -132,40 +122,53 @@ function fakeDb(answers: Record<string, { data: unknown; error: unknown }>) {
     })
     return chain
   }
-  return { db: { from }, writes }
+  // get_ballerz_evm_held (2026-12-24): what RPC holds as on Flow EVM, both kinds in one answer.
+  const rpc = async (fn: string) => answers[`rpc:${fn}`] ?? { data: [], error: null }
+  return { db: { from, rpc }, writes }
 }
+const heldRows = (kind: string, ...ids: number[]) => ids.map((nft_id) => ({ kind, nft_id, holder_address: HOLDER }))
 
 describe("runBallerzEvmRead", () => {
-  const explorer = (over: Record<string, unknown> = {}) => async (url: string): Promise<unknown> => {
-    const routes: Record<string, unknown> = {
-      [`/tokens/${GAIA_EVM_CONTRACT}`]: { total_supply: "3" },
-      [`/tokens/${GAIA_EVM_CONTRACT}/instances`]: { items: [
+  // The chain, as evm-node.ts answers it. `over` replaces one answer by name.
+  const HEAD = 89_000_000
+  const CURSOR = { "event_cursor:select": { data: { last_processed_block: 88_960_000 }, error: null }, "event_cursor:update": { data: [{ id: "ballerz-evm-logs" }], error: null } }
+  type Over = { supply?: number; tx?: unknown; moved?: unknown; price?: unknown; transfers?: Awaited<ReturnType<EvmSource["transfers"]>> }
+  const asked: Array<[number, number]> = []
+  const chain = (over: Over = {}): EvmSource => ({
+    tokens: async () => {
+      const items = [
         token(8599, HOLDER, "Baller #5344", "2", "5344.png"),
         token(443, BRIDGE_EVM_ACCOUNT, "Baller #346", "2", "346.png"),
         token(30995, HOLDER, "Sneakerz #14056", "7", "14056.gif", "Sneakerz"),
-      ], next_page_params: null },
-      [`/tokens/${GAIA_EVM_CONTRACT}/transfers`]: { items: [
+      ]
+      return { items, complete: true, error: null, supply: over.supply ?? 3, block: HEAD }
+    },
+    transfers: async (_c, from, to) => {
+      asked.push([from, to])
+      return over.transfers ?? { items: [
         transfer(443, TX, SELLER, HOLDER),
         transfer(8599, "0x" + "cd".repeat(32), "0x0000000000000000000000000000000000000000", HOLDER),
-      ], next_page_params: null },
-      [`/transactions/${TX}`]: seaportTx("2000000000000000000000"),
-      ...over,
-    }
-    if (url.startsWith("https://coins.llama.fi/")) return "price" in over ? over.price : { coins: { "coingecko:flow": { price: 0.025 } } }
-    const key = url.replace("https://evm.flowscan.io/api/v2", "")
-    if (!(key in routes) || routes[key] === undefined) throw new Error(`HTTP 404 ${key}`)
-    return routes[key]
+      ], complete: true, error: null }
+    },
+    transaction: async () => { if (over.tx instanceof Error) throw over.tx; return over.tx ?? seaportTx("2000000000000000000000") },
+    tokenTransfers: async () => over.moved ?? { items: [], next_page_params: null },
+  })
+  const price = (over: Over = {}) => async (url: string): Promise<unknown> => {
+    if (!url.startsWith("https://coins.llama.fi/")) throw new Error(`unexpected read ${url}`)
+    return over.price ?? { coins: { "coingecko:flow": { price: 0.025 } } }
   }
+  const read = (db: unknown, over: Over = {}, now = "2026-12-24T21:30:00.000Z") => runBallerzEvmRead(db, chain(over), price(over), now)
+  const cursorWrites = (w: Array<{ table: string; op: string; payload: unknown }>) => w.filter((x) => x.table === "event_cursor" && x.op === "update")
   const templates = { data: [{ template_id: 5400, set_id: 2, baller_number: 5344, image_url: "https://ipfs.filebase.io/ipfs/QmZ6dDfmAzbKq7V37DyUeB8uxbn7yHA4LtP1tyFCwMkF3x/5344.png" }, { template_id: 446, set_id: 2, baller_number: 346, image_url: null }], error: null }
 
   it("stores a Baller on EVM under its EVM holder, leaves one the bridge holds alone, and prices the OpenSea sale in dollars", async () => {
     const { db, writes } = fakeDb({
-      "ballerz_templates:select": templates,
+      "ballerz_templates:select": templates, ...CURSOR,
       "flow_items:upsert": { data: [{ nft_id: 8599 }], error: null },
-      "flow_items:select": { data: [{ nft_id: 8599, holder_address: HOLDER }], error: null },
+      "rpc:get_ballerz_evm_held": { data: heldRows("baller", 8599), error: null },
       "flow_item_sales:upsert": { data: [{ id: 1 }], error: null },
     })
-    const r = await runBallerzEvmRead(db, explorer(), "2026-12-06T21:30:00.000Z")
+    const r = await read(db)
     expect(r.error).toBeNull()
     expect(r.ok).toBe(true)
     expect(r.counts).toMatchObject({ tokens_read: 3, token_list_complete: 1, ballerz_bridged_ever: 2, ballerz_on_evm: 1, ballerz_back_on_cadence: 1, holders_written: 1, evm_holders_retired: 0, sales_found: 1, sales_written: 1 })
@@ -181,63 +184,93 @@ describe("runBallerzEvmRead", () => {
     expect(back[0]).not.toHaveProperty("holder_checked_at")
     // The bridge-in mint of 8599 is not a sale candidate, so its transaction was never read.
     expect(r.counts.ballerz_transfer_txs).toBe(1)
+    // The range starts right after the cursor and ends at the block the token list was read at.
+    expect(asked.at(-1)).toEqual([88_960_001, HEAD])
+    expect(cursorWrites(writes).map((w) => w.payload)).toEqual([expect.objectContaining({ last_processed_block: HEAD })])
+    expect(r.counts).toMatchObject({ evm_cursor_before: 88_960_000, evm_cursor_after: HEAD })
+  })
+
+  it("holds the cursor when a transfer range, a transaction or a price was not read, so the sale is found next run", async () => {
+    const answers = { "ballerz_templates:select": templates, ...CURSOR, "flow_items:upsert": { data: [{ nft_id: 8599 }], error: null } }
+    for (const over of [{ transfers: { items: [], complete: false, error: "HTTP 503" } }, { tx: new Error("HTTP 503") }, { price: { coins: {} } }] as Over[]) {
+      const { db, writes } = fakeDb(answers)
+      const r = await read(db, over)
+      expect(r.ok).toBe(false)
+      expect(cursorWrites(writes)).toEqual([])
+      expect(r.counts).toMatchObject({ evm_cursor_before: 88_960_000, evm_cursor_after: 88_960_000 })
+    }
+  })
+
+  it("an unreadable cursor, or one that did not move, fails the run", async () => {
+    const base = { "ballerz_templates:select": templates, "flow_items:upsert": { data: [{ nft_id: 8599 }], error: null }, "flow_item_sales:upsert": { data: [{ id: 1 }], error: null } }
+    expect(await read(fakeDb({ ...base, "event_cursor:select": { data: null, error: null } }).db)).toMatchObject({ ok: false, error: "evm cursor unreadable" })
+    const stuck = await read(fakeDb({ ...base, ...CURSOR, "event_cursor:update": { data: [], error: null } }).db)
+    expect(stuck).toMatchObject({ ok: false, error: "evm cursor not advanced" })
+  })
+
+  it("a failed read of what RPC holds as on EVM retires nothing and fails the run", async () => {
+    const { db, writes } = fakeDb({ "ballerz_templates:select": templates, ...CURSOR, "flow_items:upsert": { data: [{ nft_id: 8599 }], error: null }, "rpc:get_ballerz_evm_held": { data: null, error: { message: "timeout" } } })
+    expect(await read(db)).toMatchObject({ ok: false, error: "evm holders read: timeout" })
+    expect(writes.some((w) => w.op === "update")).toBe(false)
   })
 
   it("an incomplete token list retires no EVM holder and fails the run", async () => {
-    const { db, writes } = fakeDb({ "ballerz_templates:select": templates, "flow_items:upsert": { data: [{ nft_id: 8599 }], error: null }, "flow_item_sales:upsert": { data: [{ id: 1 }], error: null } })
-    const r = await runBallerzEvmRead(db, explorer({ [`/tokens/${GAIA_EVM_CONTRACT}`]: { total_supply: "225" } }), "2026-12-06T21:30:00.000Z")
+    const { db, writes } = fakeDb({ "ballerz_templates:select": templates, ...CURSOR, "flow_items:upsert": { data: [{ nft_id: 8599 }], error: null }, "flow_item_sales:upsert": { data: [{ id: 1 }], error: null } })
+    const r = await read(db, { supply: 225 })
     expect(r.ok).toBe(false)
     expect(r.error).toContain("token list incomplete (3 of 225)")
     expect(r.counts.evm_holders_retired).toBeNull()
     expect(writes.some((w) => w.op === "update")).toBe(false)
+    // It also reads no transfers: the cursor stays, so nothing in the range is skipped.
+    expect(writes.some((w) => w.table === "flow_item_sales")).toBe(false)
   })
 
   it("retires a stored EVM holder the complete list no longer shows on EVM", async () => {
     const { db, writes } = fakeDb({
-      "ballerz_templates:select": templates,
+      "ballerz_templates:select": templates, ...CURSOR,
       "flow_items:upsert": { data: [{ nft_id: 8599 }], error: null },
-      "flow_items:select": { data: [{ nft_id: 8599, holder_address: HOLDER }, { nft_id: 443, holder_address: SELLER }], error: null },
+      "rpc:get_ballerz_evm_held": { data: heldRows("baller", 8599, 443), error: null },
       "flow_items:update": { data: [{ nft_id: 443 }], error: null },
       "flow_item_sales:upsert": { data: [{ id: 1 }], error: null },
     })
-    const r = await runBallerzEvmRead(db, explorer(), "2026-12-06T21:30:00.000Z")
+    const r = await read(db)
     expect(r.counts.evm_holders_retired).toBe(1)
-    expect(writes.find((w) => w.op === "update")!.payload).toMatchObject({ holder_address: null })
+    expect(writes.find((w) => w.table === "flow_items" && w.op === "update")!.payload).toMatchObject({ holder_address: null })
   })
 
   it("a sale whose FLOW price could not be read is not stored at a guessed price, and fails the run", async () => {
-    const { db, writes } = fakeDb({ "ballerz_templates:select": templates, "flow_items:upsert": { data: [{ nft_id: 8599 }], error: null }, "flow_items:select": { data: [], error: null } })
-    const r = await runBallerzEvmRead(db, explorer({ price: { coins: {} } }), "2026-12-06T21:30:00.000Z")
+    const { db, writes } = fakeDb({ "ballerz_templates:select": templates, ...CURSOR, "flow_items:upsert": { data: [{ nft_id: 8599 }], error: null } })
+    const r = await read(db, { price: { coins: {} } })
     expect(r.ok).toBe(false)
     expect(r.counts).toMatchObject({ sales_found: 0, sale_price_unread: 1, sales_written: 0 })
     expect(writes.some((w) => w.table === "flow_item_sales")).toBe(false)
   })
 
   it("an offer accepted in wrapped FLOW is priced from what the buyer paid; an unreadable payment is counted, not stored", async () => {
-    const answers = { "ballerz_templates:select": templates, "flow_items:upsert": { data: [{ nft_id: 8599 }], error: null }, "flow_items:select": { data: [], error: null }, "flow_item_sales:upsert": { data: [{ id: 1 }], error: null } }
+    const answers = { "ballerz_templates:select": templates, ...CURSOR, "flow_items:upsert": { data: [{ nft_id: 8599 }], error: null }, "flow_item_sales:upsert": { data: [{ id: 1 }], error: null } }
     const moved = { items: [{ token: { address_hash: GAIA_EVM_CONTRACT, type: "ERC-721" }, total: { token_id: "443" }, from: { hash: SELLER }, to: { hash: HOLDER } }, { token: { address_hash: WFLOW_CONTRACT, type: "ERC-20" }, total: { value: "4000000000000000000000" }, from: { hash: HOLDER }, to: { hash: SELLER } }], next_page_params: null }
     const a = fakeDb(answers)
-    const r = await runBallerzEvmRead(a.db, explorer({ [`/transactions/${TX}`]: seaportTx("0"), [`/transactions/${TX}/token-transfers`]: moved }), "2026-12-06T21:30:00.000Z")
+    const r = await read(a.db, { tx: seaportTx("0"), moved })
     expect(r.ok).toBe(true)
     expect(r.counts).toMatchObject({ sales_found: 1, sales_from_accepted_offers: 1, sale_no_flow_sent: 0 })
     expect(a.writes.find((w) => w.table === "flow_item_sales")!.payload).toEqual([expect.objectContaining({ nft_id: 443, price_usd: 100, currency: "FLOW" })])
     const b = fakeDb(answers)
-    const r2 = await runBallerzEvmRead(b.db, explorer({ [`/transactions/${TX}`]: seaportTx("0"), [`/transactions/${TX}/token-transfers`]: { items: [moved.items[0]], next_page_params: null } }), "2026-12-06T21:30:00.000Z")
+    const r2 = await read(b.db, { tx: seaportTx("0"), moved: { items: [moved.items[0]], next_page_params: null } })
     expect(r2.counts).toMatchObject({ sales_found: 0, sale_no_flow_sent: 1 })
     expect(b.writes.some((w) => w.table === "flow_item_sales")).toBe(false)
   })
 
   it("a transfer that is not an OpenSea purchase is counted, never stored as a sale", async () => {
-    const { db, writes } = fakeDb({ "ballerz_templates:select": templates, "flow_items:upsert": { data: [{ nft_id: 8599 }], error: null }, "flow_items:select": { data: [], error: null } })
-    const r = await runBallerzEvmRead(db, explorer({ [`/transactions/${TX}`]: { to: { name: null }, status: "ok", value: "0" } }), "2026-12-06T21:30:00.000Z")
+    const { db, writes } = fakeDb({ "ballerz_templates:select": templates, ...CURSOR, "flow_items:upsert": { data: [{ nft_id: 8599 }], error: null } })
+    const r = await read(db, { tx: { to: { name: null }, status: "ok", value: "0" } })
     expect(r.ok).toBe(true)
     expect(r.counts).toMatchObject({ not_seaport: 1, sales_found: 0 })
     expect(writes.some((w) => w.table === "flow_item_sales")).toBe(false)
   })
 
   it("a failed holder write fails the run (ok is derived from what landed)", async () => {
-    const { db } = fakeDb({ "ballerz_templates:select": templates, "flow_items:upsert": { data: null, error: { message: "boom" } } })
-    const r = await runBallerzEvmRead(db, explorer(), "2026-12-06T21:30:00.000Z")
+    const { db } = fakeDb({ "ballerz_templates:select": templates, ...CURSOR, "flow_items:upsert": { data: null, error: { message: "boom" } } })
+    const r = await read(db)
     expect(r).toMatchObject({ ok: false, error: "flow_items write: boom" })
   })
 })
@@ -272,7 +305,7 @@ describe("parseOpenSeaListing", () => {
 })
 
 describe("runBallerzOpenSeaAsks", () => {
-  const held = { data: [{ nft_id: 2557 }, { nft_id: 829 }], error: null }
+  const held = { data: heldRows("baller", 2557, 829), error: null }
   const price = async () => ({ coins: { "coingecko:flow": { price: 0.0114 } } })
   const api = (pages: Array<Record<string, unknown> | Error>, over: { key?: () => Promise<string>; slug?: unknown } = {}) => {
     const calls: Array<{ url: string; key: string }> = []
@@ -293,7 +326,7 @@ describe("runBallerzOpenSeaAsks", () => {
   const book = { listings: [listing(15797, "1000"), listing(22079, "1000"), listing(16849, "1000"), listing(2557, "50000")] }
 
   it("stores the ask on a Baller held on EVM, in FLOW and dollars, and leaves other Gaia sets' listings out", async () => {
-    const { db, writes } = fakeDb({ "flow_items:select:baller": held, "flow_item_asks:upsert": { data: [{ nft_id: 2557 }], error: null }, "flow_item_asks:select:baller": { data: [{ nft_id: 2557 }], error: null } })
+    const { db, writes } = fakeDb({ "rpc:get_ballerz_evm_held": held, "flow_item_asks:upsert": { data: [{ nft_id: 2557 }], error: null }, "flow_item_asks:select:baller": { data: [{ nft_id: 2557 }], error: null } })
     const a = api([book])
     const r = await runBallerzOpenSeaAsks(db, a, price, "2026-12-06T23:40:00.000Z")
     expect(r).toMatchObject({ ok: true, error: null })
@@ -305,7 +338,7 @@ describe("runBallerzOpenSeaAsks", () => {
   })
 
   it("follows `next`, and a complete book that no longer shows a stored ask deletes it", async () => {
-    const { db, writes } = fakeDb({ "flow_items:select:baller": held, "flow_item_asks:select:baller": { data: [{ nft_id: 2557 }], error: null }, "flow_item_asks:delete": { data: [{ nft_id: 2557 }], error: null } })
+    const { db, writes } = fakeDb({ "rpc:get_ballerz_evm_held": held, "flow_item_asks:select:baller": { data: [{ nft_id: 2557 }], error: null }, "flow_item_asks:delete": { data: [{ nft_id: 2557 }], error: null } })
     const a = api([{ listings: [listing(15797, "1000")], next: "cursor1" }, { listings: [] }])
     const r = await runBallerzOpenSeaAsks(db, a, price, "2026-12-06T23:40:00.000Z")
     expect(r.ok).toBe(true)
@@ -315,7 +348,7 @@ describe("runBallerzOpenSeaAsks", () => {
   })
 
   it("an incomplete book stores what it read, deletes nothing and fails the run", async () => {
-    const { db, writes } = fakeDb({ "flow_items:select:baller": held, "flow_item_asks:upsert": { data: [{ nft_id: 2557 }], error: null }, "flow_item_asks:select:baller": { data: [{ nft_id: 2557 }, { nft_id: 829 }], error: null } })
+    const { db, writes } = fakeDb({ "rpc:get_ballerz_evm_held": held, "flow_item_asks:upsert": { data: [{ nft_id: 2557 }], error: null }, "flow_item_asks:select:baller": { data: [{ nft_id: 2557 }, { nft_id: 829 }], error: null } })
     const r = await runBallerzOpenSeaAsks(db, api([{ listings: [listing(2557, "50000")], next: "c" }, new Error("HTTP 429 /api/v2/listings")]), price, "2026-12-06T23:40:00.000Z")
     expect(r.ok).toBe(false)
     expect(r.error).toBe("OpenSea book incomplete: HTTP 429 /api/v2/listings")
@@ -324,14 +357,14 @@ describe("runBallerzOpenSeaAsks", () => {
   })
 
   it("no key, or no collection for the contract, fails the run before anything is written", async () => {
-    const a = fakeDb({ "flow_items:select:baller": held })
+    const a = fakeDb({ "rpc:get_ballerz_evm_held": held })
     expect(await runBallerzOpenSeaAsks(a.db, api([book], { key: async () => { throw new Error("HTTP 403 api.opensea.io/auth/keys") } }), price, "t")).toMatchObject({ ok: false, error: "opensea key: HTTP 403 api.opensea.io/auth/keys" })
     expect(await runBallerzOpenSeaAsks(a.db, api([book], { slug: null }), price, "t")).toMatchObject({ ok: false, error: "opensea contract: no collection slug" })
     expect(a.writes).toHaveLength(0)
   })
 
   it("an unread FLOW price stores the ask in FLOW with no dollar figure, never a guessed one", async () => {
-    const { db, writes } = fakeDb({ "flow_items:select:baller": held, "flow_item_asks:upsert": { data: [{ nft_id: 2557 }], error: null }, "flow_item_asks:select:baller": { data: [{ nft_id: 2557 }], error: null } })
+    const { db, writes } = fakeDb({ "rpc:get_ballerz_evm_held": held, "flow_item_asks:upsert": { data: [{ nft_id: 2557 }], error: null }, "flow_item_asks:select:baller": { data: [{ nft_id: 2557 }], error: null } })
     const r = await runBallerzOpenSeaAsks(db, api([book]), async () => { throw new Error("429") }, "2026-12-06T23:40:00.000Z")
     expect(r.ok).toBe(true)
     expect(r.counts).toMatchObject({ asks_without_usd: 1, flow_usd: null })
@@ -339,7 +372,7 @@ describe("runBallerzOpenSeaAsks", () => {
   })
 
   it("a failed ask write fails the run", async () => {
-    const { db } = fakeDb({ "flow_items:select:baller": held, "flow_item_asks:upsert": { data: null, error: { message: "boom" } } })
+    const { db } = fakeDb({ "rpc:get_ballerz_evm_held": held, "flow_item_asks:upsert": { data: null, error: { message: "boom" } } })
     expect(await runBallerzOpenSeaAsks(db, api([book]), price, "t")).toMatchObject({ ok: false, error: "flow_item_asks write: boom" })
   })
 })
@@ -358,25 +391,21 @@ describe("Sneakerz on Flow EVM", () => {
 
   it("stores a Sneaker on EVM under its EVM holder as kind sneaker, and names an OpenSea sale of one as a Sneaker sale", async () => {
     const SALE_TX = "0x" + "ef".repeat(32)
-    const explorer = async (url: string): Promise<unknown> => {
-      if (url.startsWith("https://coins.llama.fi/")) return { coins: { "coingecko:flow": { price: 0.5 } } }
-      const routes: Record<string, unknown> = {
-        [`/tokens/${GAIA_EVM_CONTRACT}`]: { total_supply: "2" },
-        [`/tokens/${GAIA_EVM_CONTRACT}/instances`]: { items: [token(30995, HOLDER, "Sneakerz #14056", "7", "14056.gif", "Sneakerz"), token(30996, BRIDGE_EVM_ACCOUNT, "Sneakerz #14057", "7", "14057.gif", "Sneakerz")], next_page_params: null },
-        [`/tokens/${GAIA_EVM_CONTRACT}/transfers`]: { items: [transfer(30995, SALE_TX, SELLER, HOLDER)], next_page_params: null },
-        [`/transactions/${SALE_TX}`]: seaportTx("20000000000000000000"),
-      }
-      const key = url.replace("https://evm.flowscan.io/api/v2", "")
-      if (!(key in routes)) throw new Error(`HTTP 404 ${key}`)
-      return routes[key]
+    const price = async () => ({ coins: { "coingecko:flow": { price: 0.5 } } })
+    const chain: EvmSource = {
+      tokens: async () => ({ items: [token(30995, HOLDER, "Sneakerz #14056", "7", "14056.gif", "Sneakerz"), token(30996, BRIDGE_EVM_ACCOUNT, "Sneakerz #14057", "7", "14057.gif", "Sneakerz")], complete: true, error: null, supply: 2, block: 89_000_000 }),
+      transfers: async () => ({ items: [transfer(30995, SALE_TX, SELLER, HOLDER)], complete: true, error: null }),
+      transaction: async () => seaportTx("20000000000000000000"),
+      tokenTransfers: async () => ({ items: [], next_page_params: null }),
     }
     const { db, writes } = fakeDb({
       "sneakerz_templates:select": { data: [{ template_id: 24000, sneaker_number: 14056, image_url: null }, { template_id: 24001, sneaker_number: 14057, image_url: null }], error: null },
       "flow_items:upsert": { data: [{ nft_id: 30995 }], error: null },
-      "flow_items:select": { data: [], error: null },
+      "event_cursor:select": { data: { last_processed_block: 88_960_000 }, error: null },
+      "event_cursor:update": { data: [{ id: "ballerz-evm-logs" }], error: null },
       "flow_item_sales:upsert": { data: [{ id: 1 }], error: null },
     })
-    const r = await runBallerzEvmRead(db, explorer, "2026-12-11T18:30:00.000Z")
+    const r = await runBallerzEvmRead(db, chain, price, "2026-12-11T18:30:00.000Z")
     expect(r.error).toBeNull()
     expect(r.counts).toMatchObject({ sneakerz_bridged_ever: 2, sneakerz_on_evm: 1, sneakerz_back_on_cadence: 1, sneaker_holders_written: 1, sneakerz_transfer_txs: 1, sneaker_sales_found: 1, ballerz_bridged_ever: 0 })
     const ups = writes.filter((w) => w.table === "flow_items" && w.op === "upsert").map((w) => w.payload as Array<Record<string, unknown>>)
@@ -395,8 +424,7 @@ describe("runBallerzOpenSeaAsks — Sneakerz", () => {
     const price = async () => ({ coins: { "coingecko:flow": { price: 0.01 } } })
     const api = { key: async () => "K", get: async (url: string) => url.includes("/chain/flow/contract/") ? { collection: "ballerz-3" } : { listings: [listing(15797, "1000"), listing(2557, "50000")] } }
     const { db, writes } = fakeDb({
-      "flow_items:select:baller": { data: [{ nft_id: 2557 }], error: null },
-      "flow_items:select:sneaker": { data: [{ nft_id: 15797 }], error: null },
+      "rpc:get_ballerz_evm_held": { data: [...heldRows("baller", 2557), ...heldRows("sneaker", 15797)], error: null },
       "flow_item_asks:upsert": { data: [{ nft_id: 2557 }, { nft_id: 15797 }], error: null },
     })
     const r = await runBallerzOpenSeaAsks(db, api, price, "2026-12-11T19:00:00.000Z")

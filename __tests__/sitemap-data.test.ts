@@ -87,7 +87,9 @@ vi.mock("@supabase/supabase-js", () => ({
       r.then = (resolve: any, reject: any) => {
         // 2026-11-26: get_candy_property_board answers an OBJECT ({ properties: [] } = no brand yet); a bare
         // list is a failed read by its reader's contract, so the default here is the answered-empty object.
-        const res = h.r[fn] ?? (fn === "get_candy_property_board" ? { data: { properties: [] }, error: null } : { data: [], error: null })
+        const res = h.r[fn] ?? (fn === "get_candy_property_board" ? { data: { properties: [] }, error: null }
+          // 2026-12-24: get_ballerz_facets names the BALLERZ teams (a page each, segment 9).
+          : fn === "get_ballerz_facets" ? { data: { teams: [{ v: "Portland Bats", n: 222 }, { v: "Team Flow (M)", n: 41 }] }, error: null } : { data: [], error: null })
         const out = res.error || !Array.isArray(res.data) || !r._range ? res : { data: res.data.slice(r._range[0], r._range[1] + 1), error: null }
         return Promise.resolve(out).then(resolve, reject)
       }
@@ -239,7 +241,10 @@ describe("MFL item pages (segment 10) — the bounded mfl_sitemap_items set, 202
 describe("BALLERZ Baller pages (segment 9) — one URL per minted template, 2026-12-06", () => {
   it("lists every minted template by its template URL, paged past the 1,000-row clamp", async () => {
     h.t.ballerz_templates = ok(Array.from({ length: 2500 }, (_, i) => ({ template_id: String(i + 1) })))
-    const s = await buildSitemapSegment(9)
+    const all = await buildSitemapSegment(9)
+    // 2026-12-24: the team pages come first, one per team the catalog names.
+    expect(all.slice(0, 2).map((e) => e.url)).toEqual([`${BASE}/ballerz/team/portland-bats`, `${BASE}/ballerz/team/team-flow-m`])
+    const s = all.slice(2)
     expect(s).toHaveLength(2500)
     expect(s[0].url).toBe(`${BASE}/ballerz/item/baller/t1`)
     expect(s[2499].url).toBe(`${BASE}/ballerz/item/baller/t2500`)
@@ -252,6 +257,13 @@ describe("BALLERZ Baller pages (segment 9) — one URL per minted template, 2026
   it("a failed read throws — never an empty or partial Baller list", async () => {
     h.t.ballerz_templates = err("boom")
     await expect(buildSitemapSegment(9)).rejects.toThrow(/ballerz_templates page 0 failed/)
+  })
+
+  it("a failed team read throws too — never a Baller list that quietly lost its teams (2026-12-24)", async () => {
+    h.t.ballerz_templates = ok([{ template_id: 7 }])
+    h.r.get_ballerz_facets = err("boom")
+    await expect(buildSitemapSegment(9)).rejects.toThrow(/get_ballerz_facets failed: boom/)
+    delete h.r.get_ballerz_facets
   })
 
   it("no other segment lists a Baller page", async () => {
@@ -488,12 +500,15 @@ describe("segment 0 — static + insights + overviews + series + profiles", () =
     // 130 → 131 2026-12-24: /insights/pinnacle-burns (Disney Pinnacle Burns).
     // 131 → 132 2026-12-24: /candy-mlb/browse (every Candy collection).
     // 132 → 133 2026-12-24: /insights/mfl-player-prices (MFL Player Prices).
-    expect(s).toHaveLength(133)
     expect(s.find((x) => x.url === `${BASE}/insights/mfl-player-prices`)).toBeTruthy()
     expect(s.find((x) => x.url === `${BASE}/candy-mlb/browse`)).toBeTruthy()
+    // 133 → 135 2026-12-24 (PT): /ballerz/teams and /ballerz/traits (BALLERZ stats and traits).
+    expect(s).toHaveLength(135)
     expect(s.find((x) => x.url === `${BASE}/insights/pinnacle-burns`)).toBeTruthy()
     expect(s.find((x) => x.url === `${BASE}/insights/pinnacle-set-locks`)).toBeTruthy()
     expect(s.find((x) => x.url === `${BASE}/insights/allday-big-weeks`)).toBeTruthy()
+    expect(s.find((x) => x.url === `${BASE}/ballerz/teams`)).toBeTruthy()
+    expect(s.find((x) => x.url === `${BASE}/ballerz/traits`)).toBeTruthy()
     expect(s.find((x) => x.url === `${BASE}/sealed`)).toBeTruthy()
     expect(s.find((x) => x.url === `${BASE}/insights/pack-sniper`)).toBeUndefined()
     expect(s.find((x) => x.url === `${BASE}/insights/trade-in-or-sell`)).toBeTruthy()

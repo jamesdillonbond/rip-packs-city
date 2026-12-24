@@ -96,6 +96,8 @@ import { safeApiError } from "@/lib/api-error";
 import { runMarketCapTool } from "@/lib/concierge/market-cap-tool";
 import { runItemCollectionTool, itemGrainRefusal } from "@/lib/concierge/item-collection-tool";
 import { readSneakerz, readSneakerProfile, readSneakerzSummary } from "@/lib/flow-items/sneakerz-read";
+import { readBallerzTraitBoard } from "@/lib/flow-items/ballerz-traits-read";
+import { readStreetballSummary } from "@/lib/flow-items/streetball";
 import { readItemOverview as readFlowItemOverview, readListingsStatus as readMflListingsStatus, readListingBoard as readMflListingBoard, readPlayerComps as readMflPlayerComps, readFreshPlayers as readMflFreshPlayers, compValueForPlayer as mflCompValueForPlayer, compValueFor as mflCompValueFor, positionGroup as mflPositionGroup, readClubLadder as readMflClubLadder, clubValueFor as mflClubValueFor, readBallerz as readBallerzCatalog, readBallerProfile, readBallerzHolderBoard, readMflSquadBoard, readMflSquadRank, readMflUnpulledPool, readMflRatingRisers, readMflDailyActivity, readMflPackDrops, readMflSimilarListings, readMflClubOwner } from "@/lib/flow-items/read";
 import { readHoldings as readFlowItemHoldings } from "@/lib/flow-items/holdings";
 import { BALLERZ_COLLECTION_ID, MFL_COLLECTION_ID } from "@/lib/flow-items/registry";
@@ -1080,6 +1082,9 @@ const TOOLS: Anthropic.Tool[] = [
         clubId: { type: "number", description: "MFL only, optional: one Club's id — returns who holds it and what that wallet holds." },
         ballerNumber: { type: "number", description: "BALLERZ only, optional: a Baller's number (e.g. 1769) — returns its team, ratings with ranks among all Ballerz, how many share each trait, its holder when RPC has located it, its last recorded sale and its page. A BALLERZ call also returns who holds the most Ballerz among wallets RPC knows." },
         sneakerNumber: { type: "number", description: "BALLERZ only, optional: a Sneaker's number from the Sneakerz series (e.g. 20678) — returns its rarity, design, team colorway, jump with its rank, how many Sneakerz share each trait, its holder when located, and its page. Implies sneakerz: true." },
+        ballerzTraits: { type: "boolean", description: "BALLERZ only, optional: true for stats and traits — what counts as a good rating (middle, top 10%, top 1%), and the rarest bodies, hairstyles and accessories with how many Ballerz have each and how they rate. Add ballerzTrait for one look by name." },
+        ballerzTrait: { type: "string", description: "BALLERZ only, optional: one body, hairstyle, accessory, role or kit by name (e.g. \"Zombie\", \"Gold Chain\")." },
+        ballerzTeam: { type: "string", description: "BALLERZ only, optional: a BALLERZ team by name (e.g. \"Portland Bats\") — its average ratings with ranks among all teams, its best Baller, its Streetball season record and its page. Pass \"all\" for the team ranking and season champions." },
         sneakerz: { type: "boolean", description: "BALLERZ only, optional: true for the Sneakerz census — how many RPC has found, by rarity, and the top holders among wallets RPC knows. Use for any Sneakerz question." },
       },
     },
@@ -7177,6 +7182,8 @@ async function executeToolInner(
         readSneakerz,
         readSneakerProfile,
         readSneakerzSummary,
+        readBallerzTraitBoard,
+        readStreetballSummary,
       });
       return JSON.stringify(out);
     } catch (err) {

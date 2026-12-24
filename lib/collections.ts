@@ -26,6 +26,8 @@ export type CollectionPage =
   | "browse"
   | "play"
   | "analytics"
+  | "teams"
+  | "traits"
 
 /**
  * Mirrors the Postgres `chain_type` enum in `public.collections.chain`.
@@ -572,7 +574,7 @@ export const COLLECTIONS: Collection[] = [
     accent: "#F97316",
     accentSoft: "#FB923C",
     icon: "\u{1F3C0}",
-    pages: ["overview", "market", "collection"],
+    pages: ["overview", "market", "teams", "traits", "collection"],
     grain: "item",
     published: true,
     badge: "BETA",
@@ -978,6 +980,8 @@ export const PAGE_LABELS: Record<CollectionPage, string> = {
   browse:              "Browse",
   play:                "Play",
   analytics:           "Analytics",
+  teams:               "Teams",
+  traits:              "Traits",
 }
 
 // One-line page pitches — rendered under tab hovers and in empty states.
@@ -997,4 +1001,6 @@ export const PAGE_PITCHES: Record<CollectionPage, string> = {
   "hot-floors":        "Editions whose floor is being actively swept",
   play:                "Challenges, Fast Break, and Road to the Ring",
   analytics:           "Sortable ecosystem-wide intelligence",
+  teams:               "Every team by rating, with its Streetball record",
+  traits:              "Every look and rating, and how rare each one is",
 }

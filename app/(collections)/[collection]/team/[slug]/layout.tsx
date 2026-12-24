@@ -22,6 +22,7 @@ import { getCollectionByUrlSlug } from "@/lib/collection-slug"
 import { fetchEntityDetailRaw, firstEntityRow, decodeSlugOrNull } from "@/lib/entity-detail-gate"
 import { slugifyName } from "@/lib/entity-labels"
 import { isExhibitionTeamSlug } from "@/lib/team-denylist"
+import { ballerzTeamFromSlug } from "@/lib/flow-items/ballerz-traits-read"
 
 interface LayoutProps {
   children: React.ReactNode
@@ -35,6 +36,14 @@ export default async function TeamSegmentLayout({ children, params }: LayoutProp
   // use — fail open rather than 404 on a guess.
   const slug = decodeSlugOrNull(rawSlug)
   if (slug === null) return <>{children}</>
+
+  // 2026-12-24: BALLERZ teams are item grain — no editions, so get_team_detail does not know them.
+  // Their own catalog decides which team a slug names. A failed read fails OPEN, like the gate below.
+  if (collection === "ballerz") {
+    const team = await ballerzTeamFromSlug(slug)
+    if (team.ok && team.value === null) notFound()
+    return <>{children}</>
+  }
 
   const coll = getCollectionByUrlSlug(collection)
   if (!coll) notFound()

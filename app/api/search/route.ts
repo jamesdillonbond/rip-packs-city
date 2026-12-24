@@ -49,6 +49,7 @@ import { supabaseAdmin } from "@/lib/supabase"
 import { getCollectionByUrlSlug, getCollectionByUuid } from "@/lib/collection-slug"
 import { fromDbSlug, getCollection } from "@/lib/collections"
 import { mflItemHits, wantsMflHits } from "@/lib/search/item-hits"
+import { BALLERZ_COLLECTION_ID, ballerzHits, parseBallerzQuery } from "@/lib/search/ballerz-hits"
 import { MFL_COLLECTION_ID } from "@/lib/flow-items/registry"
 import { buildSearchHref, type SearchHit } from "@/lib/search/href"
 import { mergePlayerHubHits, type SearchResultWithSlug } from "@/lib/search/player-hub-hits"
@@ -208,6 +209,9 @@ export async function GET(req: NextRequest) {
     // Item grain: no entity pages, so not in the slug map. The catalog RPC answers nothing for
     // it; MFL's rows come from lib/search/item-hits.ts below.
     collectionId = MFL_COLLECTION_ID
+  } else if (collectionParam === "ballerz") {
+    // Item grain too (2026-12-24): lib/search/ballerz-hits.ts answers for it.
+    collectionId = BALLERZ_COLLECTION_ID
   } else if (collectionParam) {
     const coll = getCollectionByUrlSlug(collectionParam)
     if (!coll) {
@@ -228,13 +232,16 @@ export async function GET(req: NextRequest) {
   // client simply omits the disclosure rather than showing a wrong number.
   // MFL Players / Clubs are item grain: not in the catalog RPC, read beside it (2026-12-06).
   const askMfl = wantsMflHits(q, collectionParam ?? null)
-  const [{ data, error }, coverage, mfl] = await Promise.all([
+  // BALLERZ by number, team or look (2026-12-24), read the same way.
+  const ballerzAsk = parseBallerzQuery(q, collectionParam ?? null)
+  const [{ data, error }, coverage, mfl, ballerz] = await Promise.all([
     boundedRead(
       supa.rpc("rpc_search_catalog", { p_q: q, p_collection_id: collectionId, p_limit: limit }),
       "api/search/rpc_search_catalog",
     ),
     fetchDescriptionCoverage(),
     askMfl ? mflItemHits(q) : Promise.resolve(null),
+    ballerzAsk ? ballerzHits(ballerzAsk) : Promise.resolve(null),
   ])
   // Scoped to MFL, the MFL read IS the answer: its failure is an outage, not "no match".
   if (collectionParam === "mfl" && mfl && !mfl.ok) {
@@ -245,6 +252,14 @@ export async function GET(req: NextRequest) {
     )
   }
   const mflHits = mfl?.ok ? mfl.value : []
+  if (collectionParam === "ballerz" && ballerz && !ballerz.ok) {
+    console.error("[api/search] ballerz", ballerz.error)
+    return NextResponse.json(
+      { error: "Search is unavailable right now.", code: "search_unavailable" },
+      { status: 503, headers: { "Retry-After": "30", "Cache-Control": "no-store" } }
+    )
+  }
+  const ballerzRows = ballerz?.ok ? ballerz.value : []
 
   if (error) {
     // 503, not a 200 with an empty `results` array. An empty array here would
@@ -265,8 +280,8 @@ export async function GET(req: NextRequest) {
   // as such in meta.fuzzy (lib/search/fuzzy-players.ts).
   let fuzzy: FuzzyMeta | null = null
   let searched: SearchHit[] = rows
-  // "Closest matches" is for a query that found NOTHING; an MFL match is something.
-  if (rows.length === 0 && mflHits.length === 0) {
+  // "Closest matches" is for a query that found NOTHING; an MFL or BALLERZ match is something.
+  if (rows.length === 0 && mflHits.length === 0 && ballerzRows.length === 0) {
     const f = await fuzzyPlayerHits<SearchHit>(supa, q, collectionId, limit)
     searched = f.rows
     fuzzy = f.fuzzy
@@ -298,7 +313,7 @@ export async function GET(req: NextRequest) {
   // 2026-11-26: a league or brand name ("dc", "nascar", "world cup") leads with its Panini / Candy page.
   // The index read is optional and memoized; a failure adds nothing (lib/search/league-hits.ts).
   const leagues = leagueHits(q, await loadLeagueIndex(supabaseAdmin), collectionParam ?? null)
-  const results = [...leagues, ...mergePlayerHubHits(mergeTeamHubHits(mapped, teamKeys)), ...mflHits]
+  const results = [...leagues, ...mergePlayerHubHits(mergeTeamHubHits(mapped, teamKeys)), ...ballerzRows, ...mflHits]
 
   return NextResponse.json(
     {
@@ -309,7 +324,7 @@ export async function GET(req: NextRequest) {
         collection: collectionParam ?? null,
         // Stated, not implied — see the honesty note at the top of this file.
         // "MFL Player or Club" is listed only when that read ran AND succeeded.
-        searches: ["league or brand", "player", "set", "team", "edition key", "play type", "moment description", ...(mfl?.ok ? ["MFL Player or Club"] : [])],
+        searches: ["league or brand", "player", "set", "team", "edition key", "play type", "moment description", ...(mfl?.ok ? ["MFL Player or Club"] : []), ...(ballerz?.ok ? ["Baller, BALLERZ team or look"] : [])],
         coverage,
         note: coverageNote(coverage),
         // Set only when the list is a "closest matches" answer to a query that
