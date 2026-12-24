@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 1:04 PM PT — ⚡ code — a way to dispute a PSA slab another collector added first; the privacy page names physical cards and wallet connections (Cowork cloud, attended: Trevor "Keep going", 11:56 AM PT)
+
+- **What:** "This is my slab" on `/cards` and `/cards/scan` (preview accounts only) when a cert is on another profile; `POST /api/physical/cert-dispute`; `/admin/cert-disputes` with its route, linked from `/admin`. `/privacy`: physical cards, PSA, and the two places a Flow wallet can be connected. That page had said there was "no wallet connection anywhere on the site" since before trades opened on 10-31.
+- **DB:** none. Requests are rows in `support_conversations` with `category = cert_dispute`.
+- **Checked:** typecheck, lint ratchet, guards, 31 new tests, production build, every page rendered, component coverage, the admin page at 320, 390 and 1200 px.
+- **Revert:** `git revert` the code commit that follows this one. Open requests stay readable in Beta Feedback.
+
 ### 2026-12-24 · 1:01 PM PT — ✨ CODE — Pinnacle packs: whole products, official odds, real opens (Trevor, 12:04 PM PT: "Yes")
 
 - Goes out in the reserved 1:00 PM PT slot. ⚠ Another session deployed at 12:49 PM PT, inside pacing rule 1's 30 minutes; kept the slot because Trevor approved this push at about this time and three more are queued behind it. Rule 5 read: 6 timeout kills since 7:46 AM PT, none since 11:06, against 9 / 2 / 2.
@@ -53,13 +60,6 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **Live (`17a0ed8`, 12:23 PM PT):** walked at 390 and 1280 px on production: "Show my players" (jamesdillonbond: 1,152 players held, 449 played in Week 15), the market-reaction tab (every row now has 5+ sales before; the "7×" is gone), the player-page link, and the Founding Collector chip ("since Dec 2021"). 0 page errors, 0 overflow. A wallet lookup takes 0.3 to 0.6 s warm; the first one after the deploy took over 12 s, and the database's slowest was 19 s, past the route's 15 s bound, so a cold first lookup can answer "unavailable, try again".
 - **DB:** `get_allday_founding_collector(text)` dropped (`20261224202348`). Revert: re-create it from `20261224163556`.
 - **Parked: Top Owners on All Day edition pages.** The monthly Dune census also returns the five biggest holders of each edition: at most 29,160 more rows, about 58 credits by the 2-per-1,000 calibration. Trevor approved it at 12:15 PM PT; `apply_migration` asked the database side for a confirmation that got no answer, and nothing was applied (read back: no column, no function, old body). Tested on a scratch Postgres and 96 test files. `docs/pending-sql/20261224-allday-edition-owners.{sql,patch}`, steps at the top of the SQL. The Dune query was NOT changed. ⚠ Needed before Mon 01-18, the next census.
-
-### 2026-12-24 · 12:32 PM PT — ⏳ CODE at 1:05 PM PT, right behind Candy and Pinnacle — a way to dispute a PSA slab another collector added first; the privacy page names physical cards and wallet connections (Cowork cloud, attended: Trevor "Keep going", 11:56 AM PT)
-
-- **What:** "This is my slab" on `/cards` and `/cards/scan` (preview accounts only) when a cert is on another profile; `POST /api/physical/cert-dispute`; `/admin/cert-disputes` with its route, linked from `/admin`. `/privacy`: physical cards, PSA, and the two places a Flow wallet can be connected. That page had said there was "no wallet connection anywhere on the site" since before trades opened on 10-31.
-- **DB:** none. Requests are rows in `support_conversations` with `category = cert_dispute`.
-- **Checked:** typecheck, lint ratchet, guards, 31 new tests, production build, every page rendered, the admin page at 320, 390 and 1200 px.
-- **Revert:** `git revert` the code commit that follows this one. Open requests stay readable in Beta Feedback.
 
 ### 2026-12-24 · 12:15 PM PT — 🗄 DB live, 🧹 CODE next — Candy: what a sealed All-Star or Postseason pack holds, own pages for two collections that shared one, and Gold pack auction results (Trevor, 11:56 AM PT: "Do it all"; **12:54 PM PT code slot reserved**, just ahead of Pinnacle's 1:00)
 - **DB, applied 12:02 PM PT (`20261224200213`):** `candy_collections.display_name` (5 set), `get_candy_pack_pull_inputs(uuid[])` (service_role only), and the name expression in `get_candy_property_page()`, `candy_wallet_collection_progress()` and the `candy_pack_sales_by_product` view. Stored bodies match the file by md5.

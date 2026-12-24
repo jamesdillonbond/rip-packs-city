@@ -34,8 +34,7 @@ which one each card is:
 Rules proposed for the slab registry (the PSA Set Registry works the same way):
 - **One profile per cert.** The first claim holds; a second claimant is told the cert is already on another profile and
   can ask for a review. No public "this person owns it" claim beyond what the label says.
-- If disputes appear, add an optional proof step: a photo of the slab next to a one-time RPC code, reviewed by an admin.
-  Not built — only if needed.
+- Disputes: a photo of the slab next to an RPC code, settled by an admin (built 12-24, last section).
 
 ## Values
 
@@ -127,3 +126,11 @@ catalogue card; profile-page display for other collectors (nothing is public yet
 - **How the signed-in pages were tested:** the built app on this machine against a scratch Postgres with the real migrations and two real sets (765 cards), behind a small stand-in for Supabase, driven in Chrome at 320, 390 and 1280 px: search, add, import a TCGplayer-shaped file, tick a checklist, log packs with one planted save failure, and all three profile choices read back signed out.
 - **Long lists:** `/cards` shows 12 raw cards before "Show all".
 - ⚠ **Per-page headers need a full page load.** The camera and the reader are allowed by `/cards/scan`'s own response headers, and an in-app link keeps the previous page's. The scanner reloads itself once to pick them up (`lib/physical/scan-document.ts`). Any later page that needs its own Permissions-Policy or CSP has the same trap.
+
+### 2026-12-24 — disputing a cert someone else added first
+
+- One PSA cert sits on one profile, and PSA's record proves the card and grade, not who holds the slab. So the first person to type a cert gets it. The refusal (409) now carries `disputable: true`, and only then do `/cards` and `/cards/scan` offer **This is my slab**.
+- `POST /api/physical/cert-dispute` stores the request in `support_conversations` (`category = cert_dispute`, `owner_key` = the account, so deleting the account erases it) and answers with a code. Asking again while it is open returns the same code. It never says whose profile the slab is on. Five new requests a day per account.
+- The collector emails one photo showing the slab and the code. **That email is the notice**; nothing pages anyone.
+- `/admin/cert-disputes`: ask the holder for the same photo (the draft gives 7 days and does not say who asked), then **Move** or **Leave it**. Move changes the row only if it is still with the holder shown on screen (otherwise 409), so a stale page cannot move the wrong one. If the slab moved but the request did not close, the page says both.
+- No migration. The site sends no email; both drafts open in the admin's own mail app.
