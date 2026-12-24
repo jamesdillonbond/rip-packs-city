@@ -37,7 +37,7 @@
 | Edition: listings / % listed | ✓ | ✓ | ✓ | ✓ | ✓ Aptos (12-06) | ✓ | ✓ |
 | Edition: offers | ✓ | ✓ | — none exist upstream (10-26) | — none exist upstream (07-28) | — | ✓ | ✓ |
 | Edition: Top Owners | ✓ | ✓ top 5 from the monthly census (built 12-24, first rows 01-18) | ✓ (≥ 95 % attributable pins) | ✗ not built | ✓ exact, Aptos (12-24) | ✓ counts only | ✓ exact (census) |
-| Edition: found in packs | ✓ | ✓ | ✓ | ◐ | — | ✓ by product | — pack contents unknown |
+| Edition: found in packs | ✓ | ✓ | ✓ | ◐ | — | ✓ by product | ✓ odds on 2026 Base, All-Star Game, Postseason, Award Winners (12-24); older packs' contents are unpublished |
 | Edition: special serials | ✓ | ✓ | ✓ serial premium | ◐ | ✓ owners from the Aptos census (12-24) | ✓ | ✓ |
 | Edition: parallel printings ladder (row added 11-23; n/r = not re-read) | ✓ | ✓ (12-11, Other Versions of This Play, with the premium over the widest version) | — render grain | n/r | n/r | ✓ (11-23, product + player + card number + family) | ✓ (10-26) |
 | Edition: "Featured in Insights" chips (row added 11-23) | ✓ | ✓ (10-26) | ✓ (11-23) | ✗ no chip branch in the edition page | n/r | ✓ (11-23: deals, sealed, floor move, bid vs floor) | ✓ (10-26) |
@@ -56,6 +56,7 @@
 | Portfolio value by day | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | "Close to completing" sets | ✓ | ✓ | ✓ | ◐ | ◐ | ✓ | ✓ |
 | Trophy cases / pins | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ MLB only (11-09) |
+| Sealed packs held (row added 12-24; n/r = not re-read) | ✓ | ✓ | n/r | n/r | — no packs | ◐ count only | ✓ every product, with asks (12-24) |
 | Trade room (`/trades`) | ✓ | ✓ | ✗ not tradeable here | ✓ | ✓ | — no wallet concept | — Solana |
 | Trade-in finder | ✓ | — Top Shot product | — | — | — | — | — |
 | Concierge: FMV, deals, wallet, sets, packs | ✓ | ✓ | ✓ | ✓ | ✓ incl. the fight card (12-11), recent Aptos sales and top owners (12-24) | ✓ | ✓ |
@@ -72,7 +73,7 @@ Top Shot has every board. Legs elsewhere: **All Day** — deals, top sales, trop
 | NBA Top Shot | 14,840 | 14,840 | 46.1 % | 19,864 | 415 |
 | NFL All Day | 6,190 | 6,190 | 28.7 % | 3,987 | 325 |
 | Panini | 42,898 | 42,898 | 44.7 % | own table | by username |
-| Candy | 22,768 | 190 | 0.5 % | 0 (frozen since 10-12) | 14,092 |
+| Candy (re-read 12-24) | 22,012 | 3,316 | 4.9 % of priced | 118 | not re-read |
 | UFC Strike | 617 | 617 | 0.0 % | 0 (closed 05-13) | 152 |
 | LaLiga Golazos | 575 | 575 | 0.2 % | 0 | 155 |
 | Disney Pinnacle | own catalog | own catalog | own gate | own table (268 / 24 h on the Sentinel) | 191 |
