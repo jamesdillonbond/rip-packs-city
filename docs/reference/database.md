@@ -3683,3 +3683,15 @@ A string label like `'sales_2026_trigger'` matches the first query and is not a 
 
 - ⚠ **Both stages must read the same side of the time bound.** A fixture needs one key with rows on both sides and one key with rows on the new side only, or a flipped comparison in either stage passes every test by falling through (section 5e of the pin).
 - ⚠ **A paged caller would see a tie at a page edge resolve differently when two lanes serve two pages.** No lane has a tiebreak and no caller pages this function today; a caller that starts paging it needs `(sold_at, id)` ordering in every lane first.
+
+## 2026-12-23 — a SMALL-INDEX FIRST PASS for a top-N: gate the fallback through its LIMIT, never a WHERE, and measure BOTH paths (Claude Code cloud, measured on prod)
+
+`get_top_sales` sorted every sale of a period to keep the dearest ten (Top Shot, 30 days: 116,503 heap rows). A partial index already held the rows that usually win (`idx_sales_YYYY_top_sales_board`: sales of $100 and up, by `sold_at`). The shape that is EXACT, not approximate: read the subset first; if it holds at least `p_limit` rows, its top `p_limit` are the answer, since every row outside it is below the subset's floor; otherwise run the original read. Three busy calls went from 105,179 pages and 7.8 s to 8,308 and 41 ms.
+
+- ⛔ **Do not switch the fallback off with `WHERE NOT (SELECT filled)`.** In a SQL function (generic plan) that constant filter sits above the fallback's join and changed its plan: a hash of every edition instead of ten primary-key lookups. LaLiga, 30 days: 119 pages → 10,266. Live for five minutes on 12-23. **Use `LIMIT CASE WHEN (SELECT filled) THEN 0 ELSE p_limit END`**: a Limit of 0 returns before asking its input for a row (the plan shows the whole subtree "never executed") and the fallback keeps its own plan.
+- ⚠ **A function with two paths has two costs. Measure a subject that takes each path before the apply.** Only the fill path was measured; the SQL test passed both versions, because a correctness test cannot see cost.
+- ⚠ **The fallback still pays the first pass** (about 330 pages from memory here). State that cost; it is the price of the exactness.
+- ⚠ **The equivalence run is itself a heavy read**: it executes the ORIGINAL function for every collection and period. The 90-day run timed out at 58 s, and two page reads elsewhere hit their bound in the same minute as the first run. One period per call, and count it as the session's one heavy read.
+- A `NULL` limit needs no special case in the `LIMIT CASE` form: an unknown `filled` falls to `ELSE p_limit`, and `LIMIT NULL` is no limit.
+
+Record: ledger 2026-12-23 10:36 PM PT; migrations `20261224063045` and `20261224063600`; `supabase/tests/get_top_sales.sql`.
