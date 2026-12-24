@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 1:01 PM PT — ✨ CODE — Pinnacle packs: whole products, official odds, real opens (Trevor, 12:04 PM PT: "Yes")
+
+- Goes out in the reserved 1:00 PM PT slot. ⚠ Another session deployed at 12:49 PM PT, inside pacing rule 1's 30 minutes; kept the slot because Trevor approved this push at about this time and three more are queued behind it. Rule 5 read: 6 timeout kills since 7:46 AM PT, none since 11:06, against 9 / 2 / 2.
+- **What:** Pack Reality's section and API field for calendars, Collector Packs and Boxes; `compute-pinnacle-pack-ev` v4 (published odds, opens counted from the chain; deployed after this lands); burned-copies chip on pin pages; the concierge states the cheapest set-lock route over every set. The parked patch and its README are removed.
+- **Checks:** tsc clean, 643 test files / 7,845 tests, ci:guards 0.
+- **Revert:** `git revert` the code commit, push, then dispatch `edge-fn-deploy.yml` for the function again.
+
 ### 2026-12-24 · 12:48 PM PT — 🗄️ DB + 🧹 CODE (scripts) — new UFC Strike editions on Aptos add themselves (Cowork cloud; Trevor 12:16 PM PT: "Yes do it all")
 
 - **`20261224202202`, applied 12:22 PM PT:** `add_ufc_aptos_edition` (service role only) turns the issuer's token metadata into an edition, its fighter, set, series row and crosswalk row, and re-queues sales the feed skipped before it was mapped. Called by `scripts/ufc-aptos-supply.mjs` for any issuer collection the crosswalk does not hold. Until now that was typed by hand.
