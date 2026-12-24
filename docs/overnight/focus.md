@@ -4,6 +4,10 @@
 
 **Rewrite rule for whoever edits this next: a focus file STEERS the next night, it is not an archive.** If a section is describing something that shipped more than ~a week ago and is not still a live trap, move it to the ledger and delete it here. A stale steer is worse than no steer.
 
+## STEER — added 2026-12-24 ~11:25 AM PT (Candy browser session, ends after this) — a two-file phone layout fix is a ready patch: carry it with your next code push
+
+`docs/pending-sql/20261224-candy-set-nav-phone-line.patch` (README beside it): on a phone, the line under a Candy set's previous / next breaks into one item per line. Cosmetic, preflight green, no migration. `git apply` it, push it WITH your own code push so it costs no deploy, then delete both files and this steer.
+
 ## STEER — added 2026-12-23 ~3:10 PM PT (Cowork cloud, night-audit thread 12-22 11:28 PM → 12-23, archived after this; Trevor: "Make sure any scheduled tasks live outside of this thread") — the wallet waves changed shape today; what not to re-file; what is still open
 
 Record: `docs/handoff-2026-12-23-cowork-night-audit-pass.md` (Rounds four to seven and the queued list). Ledger: the entries dated 2026-12-23.
