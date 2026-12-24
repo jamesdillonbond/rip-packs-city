@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 3:36 PM PT — ✅ CODE — UFC Strike's 3:20 PM push went out 3:23 PM PT (`e343ee4`), and it turned `main` green for the UFC pin
+
+- **Read live 3:25 PM PT:** the special serials row fits at 320 px (UFC) and 390 px (Top Shot), owner visible on both; page width equals the screen. UFC's line no longer mentions a jersey match.
+- **My miss:** the 2:24 PM docs + db commit carried `record_ufc_aptos_edition_ask_daily.sql` without its line in the drift guard, so `main`'s unit tests were red 2:24 to 3:23 PM PT (daytime monitor's filing, 2:33 PM). A pin and its registration go in ONE commit, even when the test file makes that commit build.
+- **CI on `e343ee4`:** the only failing job is "Tree corruption", the card scanner's `.onnx` file, fixed in `12940a1`.
+- Statement-timeout kills since 11:30 AM PT: 0. UFC feed current at 3:21 PM PT, 0 failed UFC runs in 3 h.
+
 ### 2026-12-24 · 3:28 PM PT — 🩹 CODE — the marketplace status is no longer handed out at any age: the server stops keeping it, and a browser asks again after five minutes (Claude Code cloud, evening-audit thread, Trevor "Keep going" 11:08 AM)
 
 - **What was wrong (latent, not seen today).** The status behind the "marketplace down / buy flows disabled" banner sat in `unstable_cache` for 5 minutes. That cache hands a kept value back at once however old it is and only then refreshes behind the request (same finding as the pack summary entry below), so the first visitor after a quiet stretch got the status from before it. The browser then kept what it got for the whole session. On the day a marketplace goes down for maintenance, that is "healthy, buy here" for the first people to arrive and for every tab already open. All seven read healthy at 2:39 PM and the newest verification stamp among them is 11-26: I found no sign of a recent flip, so no evidence that anyone was shown a wrong status. The next flip would have shown one.
