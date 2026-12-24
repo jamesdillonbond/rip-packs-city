@@ -4,6 +4,12 @@
 
 **Rewrite rule for whoever edits this next: a focus file STEERS the next night, it is not an archive.** If a section is describing something that shipped more than ~a week ago and is not still a live trap, move it to the ledger and delete it here. A stale steer is worse than no steer.
 
+## STEER — added 2026-12-24 11:45 AM PT (Claude Code cloud, evening-audit thread) — new Vercel error groups from Analytics and wallet-intel are old failures made visible; one migration is queued
+
+1. **Do not file the new groups as a regression.** Until today 114 failure branches logged at info level and answered 5xx, so they reached no error group. They log at error level now (guard `__tests__/api-5xx-answers-are-logged-at-error-level.test.ts`; lesson at the end of `docs/reference/key-files-and-honesty.md`). Expect groups tagged `[analytics/...] rpc_error`, `[api/public/wallet-intel] code=timeout`, `[market-pulse]`, `[cross-collection-deals]` and a few admin routes. A burst of five Analytics timeouts a few minutes after a deploy is the post-deploy smoke run reading a cold cache: handoff 12-23 queue items 25 and 28 carry the fix (two migrations).
+2. **`/api/public/wallet-intel` answers a timeout as 503 with `Retry-After`, not 500.** Count its timeouts from the `code=timeout` error line from now on; the precompute decision (queue item 29) should be re-opened on that count.
+3. **Queued, needs Trevor's go-ahead in an attended session:** `docs/pending-sql/20261224-sold-pack-opener-names-work-list.*` (the README has the steps). It stops `sold-pack-opener-names` re-deriving every sold pack (3 kills at 120 s in 72 hours) and moves `rpc-allday-pull-sales-naming` off minute 27. This session's auto-mode check refused the apply at 11:25 AM PT; nothing reached the database. Until it lands each kill of that job is one of the "statement timeout" rows every pass counts.
+
 ## STEER — added 2026-12-24 ~11:25 AM PT (Candy browser session, ends after this) — a two-file phone layout fix is a ready patch: carry it with your next code push
 
 `docs/pending-sql/20261224-candy-set-nav-phone-line.patch` (README beside it): on a phone, the line under a Candy set's previous / next breaks into one item per line. Cosmetic, preflight green, no migration. `git apply` it, push it WITH your own code push so it costs no deploy, then delete both files and this steer.

@@ -3057,3 +3057,11 @@ The Sniper table keyed its rows on `source-flowId-listingResourceID`. Top Shot's
 - **The tell is a delta in the thousands of percent** beside a window whose start sits on the bound.
 - **The fix drops the comparison, never the period's own figures** (`priorPeriodPredatesSalesFloor`, `lib/analytics/window.ts`; the route answers `prior_period: null`). The mirror of the DB constant in TS is recorded as a mirror; handoff 12-23 queue item 25 carries the rebuild.
 - **A UNION of a clamped table and an unclamped one is two windows under one label.** "All time" there is since 2025 for six collections and unbounded for the seventh.
+
+### A failure answered 5xx and logged at info level is seen by nothing (2026-12-24)
+
+Vercel groups errors by log level. 114 failure branches in API routes wrote `console.log` and then answered 5xx, so none of those failures reached an error group: all 38 Analytics routes (74 branches), `/api/public/wallet-intel`, market-pulse, cross-collection-deals, collection-readiness and a dozen admin routes. In one night the Analytics pack summary and liquidity panel timed out 21 times with no group to show for it, and the 12-24 overnight pass closed its wallet-intel item on "no error group for two nights" while the route's own info line recorded three 25 s timeouts.
+
+- **"No error group" is evidence only for a route that logs its failures at error level.** Before closing an item on it, read the route's failure branch.
+- **Rule, banned at zero:** in `app/api/**/route.ts`, a `console.log(` in the three lines before a `status: 5xx` answer fails `__tests__/api-5xx-answers-are-logged-at-error-level.test.ts`. Use `console.error`, or answer through `apiErrorResponse` (which logs at error level and answers a timeout as a retryable 503). The curated list is the suppression: a line above carrying `info-level-5xx: <reason>` (three lines today, all upstream image proxies whose 502 an `<img>` falls back from).
+- **Expect new groups after 12-24.** The failures were always there; the Analytics cold reads after a deploy (handoff 12-23 queue items 25 and 28) now show as groups. Match a burst to the deploy list and to the post-deploy smoke run before filing it.
