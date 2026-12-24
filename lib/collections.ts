@@ -23,6 +23,7 @@ export type CollectionPage =
   | "challenges"
   | "hot-floors"
   | "market"
+  | "browse"
   | "play"
   | "analytics"
 
@@ -522,7 +523,10 @@ export const COLLECTIONS: Collection[] = [
     // same evening the pack floor was found to be a July listing whose token had
     // sold (retired by migration 20260926020528); the tab leads with the floor
     // over asks CONFIRMED in the last 12 h and lists unconfirmed ones last.
-    pages: ["overview", "market", "collection", "packs", "sets", "analytics"],
+    // 2026-12-24 — BROWSE added (Trevor: "a smooth UI for navigating all of the Candy collections"): the catalogue
+    // browser, /candy-mlb/browse. Candy is ~390 collections across nine brands; every other collection is one brand
+    // whose sets already have series pages, so the page is Candy-only until another catalogue needs it.
+    pages: ["overview", "browse", "market", "collection", "packs", "sets", "analytics"],
     teamPages: true,
     published: true,
     supabaseCollectionId: "209ade70-32c5-4470-bc7c-4793d660f713",
@@ -971,6 +975,7 @@ export const PAGE_LABELS: Record<CollectionPage, string> = {
   challenges:          "Challenges",
   "hot-floors":        "Hot Floors",
   market:              "Market",
+  browse:              "Browse",
   play:                "Play",
   analytics:           "Analytics",
 }
@@ -980,6 +985,7 @@ export const PAGE_PITCHES: Record<CollectionPage, string> = {
   overview:            "Ecosystem snapshot, news, pipeline health",
   collection:          "Your binder — FMV, badges, acquisition history",
   market:              "Sort and filter every indexed listing across the collection",
+  browse:              "Every collection the publisher has released, with covers, asks and sales",
   packs:               "Pack EV calculator — find drops where EV > retail",
   "pack-sniper":       "Sealed packs listed below their expected pull value",
   "fast-break":        "Build the optimal Fast Break lineup from your wallet",

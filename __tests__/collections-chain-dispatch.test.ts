@@ -98,7 +98,9 @@ describe("dbChain registry invariant", () => {
     // ⭐ `packs` joined 2026-09-25, also an ARM: /api/candy-pack-market reads
     // Candy's native pack plane (the Flow board reads pack_distributions, where
     // Candy has zero rows). Pinned below.
-    solana: ["overview", "market", "collection", "packs", "sets", "analytics"],
+    // ⭐ `browse` joined 2026-12-24 — Candy's own page, not a shared one: its read is
+    // get_candy_collection_index and any other collection 404s there. Pinned below.
+    solana: ["overview", "browse", "market", "collection", "packs", "sets", "analytics"],
     ethereum: ["overview"],
     // ⭐ 2026-09-25 — Panini (dbChain null: no chain identity, no wallets)
     // published with `overview` (chain-agnostic) and `market`, whose ARM is
@@ -158,6 +160,17 @@ describe("dbChain registry invariant", () => {
     expect(route).toContain("CANDY_COLLECTION_ID_FOR_DISPATCH")
     expect(route).toContain("209ade70-32c5-4470-bc7c-4793d660f713")
   })
+  it("⚠ the Solana `browse` permission is backed by a Candy read, and the page 404s without the switch", () => {
+    const read = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8")
+    expect(read("lib/candy/collection-index.ts")).toContain("get_candy_collection_index")
+    const page = read("app/(collections)/[collection]/browse/page.tsx")
+    expect(page).toContain("fetchCandyCollectionIndex")
+    const layout = read("app/(collections)/[collection]/browse/layout.tsx")
+    expect(layout).toContain('if (!collectionHasPage(id, "browse")) notFound()')
+    // No Flow collection may switch it on: the page has one read, and it is Candy's.
+    expect(COLLECTIONS.filter((c) => c.pages.includes("browse")).map((c) => c.id)).toEqual(["candy-mlb"])
+  })
+
   // ⚠ THE BACKING HALF FOR `sets`. The Set Tracker client dispatches per
   // collection; without a Candy arm it falls through to /api/sets-db, which
   // lowercases the wallet (a base58 key then matches nothing → "0 of 100").

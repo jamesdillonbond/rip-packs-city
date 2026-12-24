@@ -120,6 +120,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
       { label: "Teams", href: "/teams", hint: "Franchise hubs across every collection" },
       // 2026-11-26: the coverage map — one tile per league / brand, listing every collection that has it.
       { label: "Leagues and brands", href: "/leagues", hint: "Everything RPC covers, and where it lives" },
+      { label: "Candy collections", href: "/candy-mlb/browse", hint: "MLB ICONs, DC comics and every other Candy set" },
       { label: "My teams", href: "/my-teams", auth: true },
       { label: "Blazers Legends: 3J challenge", href: "/trophy-challenges/blazers-legends-3j" },
       { label: "Special-serial owners", href: "/special-serial-owners", auth: true },

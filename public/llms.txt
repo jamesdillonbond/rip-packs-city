@@ -105,6 +105,7 @@ Every collection has a public overview; the feature tabs listed are the public o
 - /ufc/overview, /ufc/sets
 
 ### Candy MLB ICONs (Solana — chain two)
+- /candy-mlb/browse — Every Candy collection (MLB ICONs and Gems, DC comics by issue, NASCAR, WWE, Netflix, Getty Images) with cover art, cards in circulation, lowest ask and 90-day sales. Filters live in the address: ?brand=dc&line=Comics&q=batman&sort=cheap.
 - /candy-mlb/overview, plus /insights/candy-mlb above. Solana addresses are base58 and case-sensitive.
 
 ### Panini Blockchain

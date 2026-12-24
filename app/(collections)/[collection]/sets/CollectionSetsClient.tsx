@@ -184,7 +184,7 @@ function makeColors(accent: string) {
 
 // ── Component ────────────────────────────────────────────────────────────────
 
-export default function CollectionSetsClient({ collection }: { collection: string }) {
+export default function CollectionSetsClient({ collection, browseSlot = null }: { collection: string; /** Shown under the no-wallet message (Candy: the way into its catalogue, 2026-12-24). */ browseSlot?: React.ReactNode }) {
   const collectionSlug = collection;
   const collectionObj = getCollection(collectionSlug);
   const accent = collectionObj?.accent ?? "var(--rpc-red)";
@@ -400,7 +400,7 @@ export default function CollectionSetsClient({ collection }: { collection: strin
               owning a "SET TRACKER" h1 at line ~359. sr-only so the centered empty state
               is visually unchanged. */}
           <h1 className="sr-only">Set Tracker</h1>
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", minHeight: "50vh", gap: 16 }}>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", minHeight: browseSlot ? "24vh" : "50vh", gap: 16 }}>
             <div style={{ fontFamily: displayFont, fontWeight: 800, fontSize: 20, color: colors.text, textTransform: "uppercase", letterSpacing: "0.04em" }}>
               NO WALLET LOADED
             </div>
@@ -416,6 +416,7 @@ export default function CollectionSetsClient({ collection }: { collection: strin
               GO TO BINDER →
             </Link>
           </div>
+          {browseSlot}
         </div>
       </div>
     );

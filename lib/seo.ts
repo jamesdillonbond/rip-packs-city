@@ -353,6 +353,11 @@ const PAGE_META: Record<string, PageMeta> = {
     description:
       'Game tools for {label}: Set & Crafting Challenges ranked by net EV, Fast Break lineup optimization, and Road to the Ring ROI tracking on Flow blockchain.',
   },
+  browse: {
+    title: 'Every {label} Collection — Browse by League, Brand & Season',
+    description:
+      'Every {label} collection in one place, with cover art, cards in circulation, lowest ask and 90-day sales. Search by name, or filter by league, brand, line and season.',
+  },
 }
 
 // Per-collection overrides keyed by `${page}:${collectionId}`.
@@ -379,6 +384,12 @@ export const PUBLIC_TAB_PAGES: string[] = Object.keys(PAGE_META)
 const PINNACLE_ID = 'disney-pinnacle'
 const PANINI_ID = 'panini-blockchain'
 const PAGE_META_OVERRIDES: Record<string, PageMeta> = {
+  // 2026-12-24: the catalogue browser. Names what is in it — the DC comics are a third of Candy's trade.
+  'browse:candy-mlb': {
+    title: 'Every Candy Collection — MLB ICONs, DC Comics, NASCAR & More',
+    description:
+      "Browse every Candy Digital collection on Solana: MLB ICONs and Gems, DC comics by issue, NASCAR, WWE, Netflix and Getty Images. Cover art, cards in circulation, lowest ask and 90-day sales.",
+  },
   // 2026-11-28: MFL + BALLERZ are ITEM grain — no editions, FMV, asks or moments, so the
   // generic tab templates ("Edition-level market intelligence… FMV, ask/offer depth") were false.
   'overview:mfl': {
@@ -593,6 +604,11 @@ const CLOSED_MARKET_PAGE_META: Record<string, PageMeta> = {
     title: 'Portfolio Analytics — {label} Wallet Breakdown at Closing Values',
     description:
       'Deep-dive wallet analytics for {label}: acquisition origin, tier and series breakdown, liquid vs locked value, and portfolio clarity — all valued at the last prices before the {venue} market closed on {closedOn}.',
+  },
+  browse: {
+    title: 'Every {label} Collection — Browse the Closed Catalogue',
+    description:
+      'Every {label} collection in one place, with cover art and cards in circulation. The {venue} market closed on {closedOn}, so prices are the last observed before trading stopped.',
   },
   market: {
     title: 'Market Intelligence — {label} Edition Lookup & Closing Leaderboards',

@@ -138,4 +138,15 @@ describe("MomentHeroMedia", () => {
     const { container } = render(<MomentHeroMedia imageCandidates={[TS]} videoUrl="https://ipfs.example/clip.mp4" alt="hero" />)
     expect(container.querySelector("video")!.getAttribute("poster")).toBe(TS)
   })
+
+  // 2026-12-24: the 2026 MLB Postseason ICONs clips answer 404 on arweave.net and 200 on Candy's own gateway.
+  it("a clip arweave.net does not hold is retried once on Candy's gateway, then the still stands in", () => {
+    const tx = "N5d_lIZkrRSKSLrBPPXmnmLy_WcMsgW_lfo_CaI8z7c"
+    const { container } = render(<MomentHeroMedia imageCandidates={[TS]} videoUrl={`https://arweave.net/${tx}`} alt="hero" />)
+    fireEvent.error(container.querySelector("video")!)
+    expect(container.querySelector("video")!.getAttribute("src")).toBe(`https://candy.permaweb.services/${tx}`)
+    fireEvent.error(container.querySelector("video")!)
+    expect(container.querySelector("video")).toBeNull()
+    expect(container.querySelector("img")!.getAttribute("src")).toBe(TS)
+  })
 })

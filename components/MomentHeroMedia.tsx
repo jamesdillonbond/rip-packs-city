@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { heroSrcSet } from "@/lib/hero-srcset";
+import { arweaveFallbackUrl } from "@/lib/ipfs-media";
 import { usePrefersReducedMotion } from "@/lib/a11y/prefers-reduced-motion";
 
 // MomentHeroMedia — resilient hero media for the /moment/[id] page.
@@ -41,6 +42,9 @@ export default function MomentHeroMedia({
   const candidates = imageCandidates.filter(Boolean);
   const [imgIdx, setImgIdx] = useState(0);
   const [videoFailed, setVideoFailed] = useState(false);
+  // 2026-12-24: Candy's newest clips answer only on its own gateway; one retry there before the still stands in.
+  const [videoRetry, setVideoRetry] = useState<string | null>(null);
+  const clip = videoRetry ?? videoUrl;
 
   const currentImg = imgIdx < candidates.length ? candidates[imgIdx] : null;
   // With a srcset the browser picks the file, so a poster naming currentImg (the
@@ -112,7 +116,7 @@ export default function MomentHeroMedia({
       ) : null}
       {showVideo ? (
         <video
-          src={videoUrl!}
+          src={clip!}
           poster={poster}
           // preload="none" (2026-07-27): this was the ONLY autoplaying <video>
           // in the app without it — every sibling clip surface (TrophySlab,
@@ -130,7 +134,11 @@ export default function MomentHeroMedia({
           loop
           muted
           playsInline
-          onError={() => setVideoFailed(true)}
+          onError={() => {
+            const next = videoRetry ? null : arweaveFallbackUrl(videoUrl);
+            if (next) setVideoRetry(next);
+            else setVideoFailed(true);
+          }}
           style={{
             position: "absolute",
             inset: 0,

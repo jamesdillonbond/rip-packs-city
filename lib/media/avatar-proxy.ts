@@ -158,6 +158,7 @@ export const CSP_ALLOWED_IMAGE_HOSTS: readonly string[] = [
   "cdn.nba.com",
   "cdn.wnba.com",
   "arweave.net",
+  "candy.permaweb.services", // 2026-12-24: Candy's December sets are served here and 404 on arweave.net
   // 2026-09-27: Panini card/pack art (lib/panini/assets.ts), same commit as the CSP entry.
   "assets.paniniamerica.net",
   // 2026-11-29: BALLERZ (Gaia) art (lib/flow-items/media.ts), same commit as the CSP entry.
@@ -194,6 +195,7 @@ export const CSP_ALLOWED_IMAGE_HOSTS: readonly string[] = [
 export const CSP_ALLOWED_IMAGE_HOST_SUFFIXES: readonly string[] = [
   ".supabase.co",
   ".arweave.net",
+  ".candy.permaweb.services",
 ]
 
 /**

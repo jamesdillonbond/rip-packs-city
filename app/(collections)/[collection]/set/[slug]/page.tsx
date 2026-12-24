@@ -33,6 +33,7 @@ import PaniniSetSalesBody from "@/components/entity/PaniniSetSales"
 import PaniniSetCompletionSection from "@/components/panini/PaniniSetCompletion"
 import type { PaniniSetCompletion } from "@/lib/insights/panini-set-completers"
 import { readPaniniSetCompletion } from "@/lib/insights/panini-set-completion-server"
+import CandyCollectionNav, { CandyMoreInLine } from "@/components/candy/CandyCollectionNav"
 import CandySetCompletionSection from "@/components/candy/CandySetCompletion"
 import type { CandySetCompletion } from "@/lib/candy/set-completers"
 import { readCandySetCompletion } from "@/lib/candy/set-completion-server"
@@ -322,6 +323,12 @@ export default async function SetPage(props: { params: Promise<{ collection: str
           { name: titleName },
         ]}
       />
+      {/* 2026-12-24: move between Candy collections without going back — previous / next, issues, seasons. */}
+      {isCandy && (
+        <Suspense fallback={null}>
+          <CandyCollectionNav collection={collection} slug={slug} setName={detail.set_name} />
+        </Suspense>
+      )}
       {/* ── Hero ─────────────────────────────────────────────────────────── */}
       <section className="rpc-card" style={{ padding: 18, display: "flex", gap: 18, alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap" }}>
         <div style={{ minWidth: 0, flex: "1 1 auto" }}>
@@ -530,6 +537,11 @@ export default async function SetPage(props: { params: Promise<{ collection: str
           <SectionUnavailable noun="the editions in this set" />
         )}
       </Section>
+      {isCandy && (
+        <Suspense fallback={null}>
+          <CandyMoreInLine collection={collection} slug={slug} />
+        </Suspense>
+      )}
     </div>
   )
 }

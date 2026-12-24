@@ -14,6 +14,7 @@ import { CollectionMarketCapTile } from "@/components/entity/MarketCapTile";
 import { getCollectionByUrlSlug } from "@/lib/collection-slug";
 import { readCollectionStatsForPage } from "@/lib/collection-stats/read";
 import PaniniPropertyGrid from "@/components/collection/PaniniPropertyGrid";
+import CandyBrowseStrip from "@/components/candy/CandyBrowseStrip";
 import CandyPropertyGrid from "@/components/collection/CandyPropertyGrid";
 import { getCollection } from "@/lib/collections";
 import { ItemOverview } from "@/components/item-collection/ItemViews";
@@ -32,9 +33,17 @@ export default async function OverviewPage({
   // a slot, so a slow read never holds the overview. An unknown slug gets no tile.
   const dbSlug = getCollectionByUrlSlug(collection)?.dbSlug ?? null;
   const marketCapSlot = dbSlug ? (
-    <Suspense fallback={null}>
-      <CollectionMarketCapTile collectionDbSlug={dbSlug} />
-    </Suspense>
+    <>
+      {/* 2026-12-24: the way into Candy's ~390 collections, above everything else on its overview. */}
+      {collection === "candy-mlb" ? (
+        <Suspense fallback={null}>
+          <CandyBrowseStrip collection={collection} />
+        </Suspense>
+      ) : null}
+      <Suspense fallback={null}>
+        <CollectionMarketCapTile collectionDbSlug={dbSlug} />
+      </Suspense>
+    </>
   ) : null;
   // Review E2 (2026-10-13): the KPI band's first paint comes from the server —
   // the same read the client's live refresh makes (lib/collection-stats/read.ts)

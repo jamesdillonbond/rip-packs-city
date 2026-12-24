@@ -16,6 +16,9 @@ import { jsonLdScript } from "@/lib/seo/json-ld-script"
 import { fetchPaniniPropertyGroups, fetchPaniniPropertyPage } from "@/lib/panini/properties"
 import PaniniPropertyBody, { PaniniPropertyUnavailable } from "@/components/entity/PaniniPropertyBody"
 import { fetchCandyPropertyPage } from "@/lib/candy/properties"
+import CandyCollectionBrowser from "@/components/candy/CandyCollectionBrowser"
+import CandyCollectionDirectory from "@/components/candy/CandyCollectionDirectory"
+import { fetchCandyCollectionIndex } from "@/lib/candy/collection-index"
 import CandyPropertyBody, { CandyPropertyUnavailable } from "@/components/entity/CandyPropertyBody"
 
 export const revalidate = 1800
@@ -50,7 +53,7 @@ async function candyMetadata(collection: string, slug: string): Promise<Metadata
 }
 
 async function CandyPage({ collection, slug }: { collection: string; slug: string }) {
-  const res = await fetchCandyPropertyPage(slug)
+  const [res, index] = await Promise.all([fetchCandyPropertyPage(slug), fetchCandyCollectionIndex()])
   if (!res.ok) return <CandyPropertyUnavailable collection={collection} />
   if (!res.page) notFound()
   const jsonLd = collectionEntityJsonLd({
@@ -60,10 +63,19 @@ async function CandyPage({ collection, slug }: { collection: string; slug: strin
     eds: res.page.top_editions.map((e) => ({ route_slug: e.external_id, player_name: e.player_name ?? e.name, thumbnail_url: null })),
     crumbName: res.page.name,
   })
+  // 2026-12-24: the brand's collections as the browser (covers, search, lines). A failed index read, or a brand it
+  // does not hold, keeps the plain table the page always had.
+  const items = index.ok ? index.index.items.filter((i) => i.brand === slug) : []
+  const browser = index.ok && items.length > 0 ? (
+    <>
+      <CandyCollectionBrowser collection={collection} brands={index.index.brands} items={items} fixedBrand={slug} />
+      {items.length > 24 ? <CandyCollectionDirectory collection={collection} brands={index.index.brands} items={items} /> : null}
+    </>
+  ) : null
   return (
     <div style={shell}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(jsonLd) }} />
-      <CandyPropertyBody collection={collection} collectionLabel={collectionDisplayName(collection)} page={res.page} />
+      <CandyPropertyBody collection={collection} collectionLabel={collectionDisplayName(collection)} page={res.page} browser={browser} />
     </div>
   )
 }

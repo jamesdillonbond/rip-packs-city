@@ -1,0 +1,46 @@
+name: Arweave thumb mirror
+
+# Fills the Supabase Storage mirror (bucket `arweave-thumbs`) that /api/public/arweave-thumb reads BEFORE any Arweave
+# gateway: every Candy collection's cover, then cards with a live ask or a sale in 90 days. Without it the first reader
+# of a set waits 2-5 s an image after every deploy. Full story: scripts/arweave-thumb-mirror.mjs.
+#
+# Daily, after Candy's collection discovery (1:12 AM PT) and census have catalogued a new set.
+
+on:
+  schedule:
+    - cron: '23 13 * * *'
+  workflow_dispatch:
+    inputs:
+      covers_only:
+        description: 'Only the collection covers'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  mirror:
+    name: Mirror resized Candy art
+    runs-on: ubuntu-latest
+    # The script stops starting new images at 150 min so it always prints its summary first.
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Mirror
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          COVERS_ONLY: ${{ inputs.covers_only }}
+        run: |
+          if [ "${COVERS_ONLY:-}" = "true" ]; then
+            node scripts/arweave-thumb-mirror.mjs --covers-only
+          else
+            node scripts/arweave-thumb-mirror.mjs
+          fi

@@ -7,7 +7,7 @@
 // circulation per the chain; sales are those ON RECORD. No FMV tier.
 
 import Link from "next/link"
-import type { CSSProperties } from "react"
+import type { CSSProperties, ReactNode } from "react"
 import { Section, StatCell, fmtUsd, fmtCount, relTime } from "@/components/entity/_shared"
 import Breadcrumbs from "@/components/entity/Breadcrumbs"
 import { scrollRegion } from "@/lib/a11y/scroll-region"
@@ -62,10 +62,13 @@ export default function CandyPropertyBody({
   collection,
   collectionLabel,
   page: p,
+  browser = null,
 }: {
   collection: string
   collectionLabel: string
   page: CandyPropertyPage
+  /** The collection browser scoped to this brand (2026-12-24); null when its read failed — the plain table then stands in. */
+  browser?: ReactNode
 }) {
   const unpriced = p.editions - p.priced_editions
   const seasons = candySeasonSpan(p)
@@ -122,6 +125,9 @@ export default function CandyPropertyBody({
         <div className="rpc-mono" style={{ marginTop: 8, fontSize: 11, color: "var(--rpc-text-muted)" }}>Newest sale on record: {relTime(p.newest_sale_at)}.</div>
       ) : null}
 
+      {browser ? (
+        <Section title="Collections" collapse={false}>{browser}</Section>
+      ) : (
       <Section title="Collections">
         <div className="rpc-mono" style={sub}>
           Every {p.name} collection Candy has published.{grouped ? " Grouped by line; busiest line first." : ""}
@@ -156,6 +162,7 @@ export default function CandyPropertyBody({
           </div>
         ))}
       </Section>
+      )}
 
       {p.top_subjects.length > 0 && (
         <Section title={`Top ${subjects}`}>
@@ -250,6 +257,7 @@ export default function CandyPropertyBody({
 
       <Section title="More">
         <div className="rpc-mono" style={{ display: "flex", flexWrap: "wrap", gap: 16, fontSize: 12 }}>
+          <Link prefetch={false} href={`/${collection}/browse`} style={{ color: "var(--rpc-text-primary)" }}>Every Candy collection →</Link>
           <Link href={`/${collection}/market`} style={{ color: "var(--rpc-text-primary)" }}>Candy market →</Link>
           <Link href={`/${collection}/packs`} style={{ color: "var(--rpc-text-primary)" }}>Packs →</Link>
           {p.team_league ? (

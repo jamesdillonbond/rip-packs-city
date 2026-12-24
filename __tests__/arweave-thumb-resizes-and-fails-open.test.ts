@@ -42,6 +42,20 @@ const { GET } = await import("@/app/api/public/arweave-thumb/[id]/route")
 const call = (id: string, qs = "") =>
   GET(new NextRequest(`https://www.rippackscity.com/api/public/arweave-thumb/${id}${qs}`), { params: Promise.resolve({ id }) })
 
+// 2026-12-24: the route reads its Supabase mirror first and writes back after a resize (arweave-thumb-mirror.test.ts
+// owns that half). Here the mirror always misses and every card is one we list, so these cases still exercise the
+// gateway half they were written for: `gateway` is what an Arweave host answers.
+function gateway(answer: () => Response | Promise<Response>) {
+  fetchMock.mockImplementation(async (u: unknown) => {
+    const url = String(u)
+    if (url.includes("/storage/v1/object/public/")) return new Response(null, { status: 400 })
+    if (url.includes("/rest/v1/editions")) return new Response("[]", { status: 200 })
+    if (url.includes("/storage/v1/")) return new Response("{}", { status: 200 })
+    return answer()
+  })
+}
+const gatewayCalls = () => fetchMock.mock.calls.map(([u]) => String(u)).filter((u) => /arweave\.net|permaweb/.test(u) && !u.includes("/rest/"))
+
 const bigPng = () =>
   sharp({ create: { width: 1600, height: 2000, channels: 4, background: { r: 200, g: 30, b: 40, alpha: 1 } } }).png().toBuffer()
 
@@ -50,19 +64,20 @@ describe("GET /api/public/arweave-thumb/[id]", () => {
 
   it("resizes to a WebP no wider than w, with an immutable cache, fetched from arweave.net only", async () => {
     const png = await bigPng()
-    fetchMock.mockResolvedValue(new Response(new Uint8Array(png), { status: 200, headers: { "content-type": "image/png" } }))
+    gateway(() => new Response(new Uint8Array(png), { status: 200, headers: { "content-type": "image/png" } }))
     const res = await call(TX, "?w=320")
     expect(res.status).toBe(200)
     expect(res.headers.get("content-type")).toBe("image/webp")
     expect(res.headers.get("cache-control")).toContain("immutable")
-    expect(String(fetchMock.mock.calls[0][0])).toBe(ART)
+    expect(gatewayCalls()).toEqual([ART])
     const meta = await sharp(Buffer.from(await res.arrayBuffer())).metadata()
     expect(meta.width).toBe(320)
     expect(meta.format).toBe("webp")
   })
 
   it("f=png returns a PNG (the OG card's format)", async () => {
-    fetchMock.mockResolvedValue(new Response(new Uint8Array(await bigPng()), { status: 200, headers: { "content-type": "image/png" } }))
+    const png = await bigPng()
+    gateway(() => new Response(new Uint8Array(png), { status: 200, headers: { "content-type": "image/png" } }))
     const res = await call(TX, "?w=640&f=png")
     expect(res.headers.get("content-type")).toBe("image/png")
     expect((await sharp(Buffer.from(await res.arrayBuffer())).metadata()).format).toBe("png")
@@ -82,15 +97,15 @@ describe("GET /api/public/arweave-thumb/[id]", () => {
       expect(res.headers.get("location")).toBe(ART)
       expect(res.headers.get("cache-control")).toBe("no-store")
     }
-    fetchMock.mockResolvedValue(new Response("x", { status: 503 }))
+    gateway(() => new Response("x", { status: 503 }))
     expectOriginal(await call(TX, "?w=320"))
-    fetchMock.mockResolvedValue(new Response("<html>", { status: 200, headers: { "content-type": "text/html" } }))
+    gateway(() => new Response("<html>", { status: 200, headers: { "content-type": "text/html" } }))
     expectOriginal(await call(TX, "?w=320"))
     let threw = 0
     vi.stubGlobal("fetch", async () => { threw++; throw new Error("timeout") })
     try {
       expectOriginal(await call(TX, "?w=320"))
-      expect(threw).toBe(1)
+      expect(threw).toBe(3) // the mirror, then both gateways
     } finally {
       vi.stubGlobal("fetch", fetchMock)
     }

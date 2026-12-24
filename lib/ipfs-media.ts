@@ -55,6 +55,18 @@ export function ipfsThumbMirrorKey(cid: string, width: IpfsThumbWidth): string {
   return `${cid}/${width}.webp`
 }
 
+// The same mirror for Candy's Arweave art (2026-12-24, migration 20261224155254): `<tx id>/<width>.webp`, written by
+// /api/public/arweave-thumb and scripts/arweave-thumb-mirror.mjs (which spells these itself; the test pins them).
+export const ARWEAVE_THUMB_MIRROR_BUCKET = "arweave-thumbs"
+export function arweaveThumbMirrorKey(id: string, width: IpfsThumbWidth): string {
+  return `${id}/${width}.webp`
+}
+/**
+ * Where an Arweave transaction is read, in order. arweave.net alone is not enough: the 2026 MLB Postseason ICONs art
+ * answers 404 there and 200 on Candy's own gateway (3 of 3 cards, 12-24). Fixed hosts — nothing caller-supplied.
+ */
+export const ARWEAVE_GATEWAYS = ["https://arweave.net/", "https://candy.permaweb.services/"] as const
+
 /** The smallest allowed thumb width that covers `px` device pixels (the largest, if none does). */
 export function thumbWidthFor(px: number): IpfsThumbWidth {
   for (const w of IPFS_THUMB_WIDTHS) if (w >= px) return w;
@@ -86,6 +98,12 @@ export function proxyIpfsImageUrl(
 
 /** A bare `https://arweave.net/<43-char tx id>` url (Candy MLB's card art); captures the id. */
 export const ARWEAVE_TX_RE = /^https:\/\/arweave\.net\/([A-Za-z0-9_-]{43})$/;
+
+/** The same bare Arweave transaction on Candy's own gateway, for a clip arweave.net does not hold; null for any other url. */
+export function arweaveFallbackUrl(url: string | null | undefined): string | null {
+  const m = url?.match(ARWEAVE_TX_RE);
+  return m ? `${ARWEAVE_GATEWAYS[1]}${m[1]}` : null;
+}
 
 // Absolute-URL variant for contexts that require a fully-qualified URL rather
 // than a same-origin path — notably JSON-LD structured data and OG/meta image

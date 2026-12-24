@@ -16,7 +16,7 @@
 // own level and are a different surface, so they fall out by construction.
 
 import { describe, it, expect } from "vitest"
-import { readdirSync, existsSync } from "node:fs"
+import { readdirSync, existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { getCollection } from "@/lib/collections"
 
@@ -46,6 +46,11 @@ describe("Panini's missing tabs are retired in proxy.ts", () => {
     // 2026-10-25: /product (the products index) is Panini's own surface, switched on by the registry's
     // `productPages` — not a Flow tab it lacks. Any collection without the switch 404s there (the page checks it).
     if (panini!.productPages) shipped.add("product")
+    // 2026-12-24: /browse is Candy's own surface. Its layout answers 404 for any collection without the switch, so no
+    // Flow surface can render under Panini's URL; the layout's gate is what makes the exclusion true.
+    const browseLayout = readFileSync("app/(collections)/[collection]/browse/layout.tsx", "utf8")
+    expect(browseLayout).toContain('if (!collectionHasPage(id, "browse")) notFound()')
+    shipped.add("browse")
     const missing = tabRouteDirs().filter((t) => !shipped.has(t))
     // Non-vacuous: Panini lacks several Flow-only tabs today (badges, play, …).
     expect(missing.length).toBeGreaterThan(0)

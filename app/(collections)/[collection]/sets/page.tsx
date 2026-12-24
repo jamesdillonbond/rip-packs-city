@@ -7,7 +7,9 @@
 // prop and the client is renderable by a test without a router.
 
 import CollectionSetsClient from "./CollectionSetsClient";
+import { Suspense } from "react";
 import Link from "next/link";
+import CandyBrowseStrip from "@/components/candy/CandyBrowseStrip";
 import PaniniSetProgress from "@/components/collection/PaniniSetProgress";
 
 export default async function SetsPage({
@@ -21,6 +23,19 @@ export default async function SetsPage({
   // `editions` set membership, neither of which Panini has (2026-09-27).
   // 2026-10-25: below the tracker, the product pages (one per Panini product — the series-page counterpart).
   if (collection === "panini-blockchain") return <><PaniniSetProgress /><PaniniProductsLink collection={collection} /></>;
+  // 2026-12-24: with no wallet the Candy tab was a dead end; the catalogue stands there instead.
+  if (collection === "candy-mlb") {
+    return (
+      <CollectionSetsClient
+        collection={collection}
+        browseSlot={
+          <Suspense fallback={null}>
+            <CandyBrowseStrip collection={collection} />
+          </Suspense>
+        }
+      />
+    );
+  }
   return <CollectionSetsClient collection={collection} />;
 }
 

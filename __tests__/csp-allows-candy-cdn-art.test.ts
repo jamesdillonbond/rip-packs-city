@@ -17,6 +17,17 @@ describe("CSP img-src carries Candy's own CDN", () => {
     expect(pageImgSrc!.split(/\s+/)).toContain("https://assets.candy.io")
   })
 
+  // 2026-12-24: the 2026 MLB Postseason ICONs art and clips answer 404 on arweave.net and 200 on Candy's own gateway,
+  // which redirects each file to its own subdomain, so the wildcard is needed. Images and clips only.
+  it("names Candy's Arweave gateway for images and clips, and for nothing that can run code or call out", () => {
+    const pageMediaSrc = directives("media-src").find((d) => d.includes("assets.nbatopshot.com"))
+    for (const d of [pageImgSrc, pageMediaSrc]) {
+      expect(d!.split(/\s+/)).toContain("https://candy.permaweb.services")
+      expect(d!.split(/\s+/)).toContain("https://*.candy.permaweb.services")
+    }
+    for (const name of ["connect-src", "script-src", "frame-src"]) for (const d of directives(name)) expect(d).not.toContain("permaweb")
+  })
+
   it("adds the exact host only — no wildcard over candy.io, and nothing beyond images", () => {
     expect(pageImgSrc).not.toMatch(/\*\.candy\.io/)
     for (const name of ["media-src", "connect-src", "script-src", "frame-src"]) {

@@ -214,6 +214,7 @@ const RATE_LIMITED_COLLECTION_PAGES = new Set([
   "moment",
   "product",
   "property",
+  "browse",
 ])
 
 export function isRateLimitedPageRoute(pathname: string): boolean {
@@ -1236,7 +1237,10 @@ export function isPublicPath(pathname: string, method: string): boolean {
 
   if (
     (method === "GET" || method === "HEAD") &&
+    // 2026-12-24 — BROWSE joins: a cached, read-only catalogue of public collections; its one client fetch is
+    // /api/candy-collections-progress, already anon-public. No session.
     (pathname === "/candy-mlb/market" ||
+      pathname === "/candy-mlb/browse" ||
       pathname === "/candy-mlb/collection" ||
       pathname === "/candy-mlb/sets" ||
       pathname === "/candy-mlb/packs" ||
@@ -1563,8 +1567,10 @@ function applySecurityHeaders(response: NextResponse, pathname?: string) {
       "default-src 'self'",
       scriptSrc,
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-      "img-src 'self' data: blob: https://assets.nbatopshot.com https://asset-preview.nbatopshot.com https://assets.nflallday.com https://asset-preview.nflallday.com https://media.nflallday.com https://assets.laligagolazos.com https://asset-preview.laligagolazos.com https://assets.disneypinnacle.com https://asset-preview.disneypinnacle.com https://asset-preview.ufcstrike.com https://ipfs.dapperlabs.com https://gateway.pinata.cloud https://ipfs.io https://ipfs.filebase.io https://storage.googleapis.com https://cdn.nba.com https://cdn.wnba.com https://*.supabase.co https://arweave.net https://*.arweave.net https://assets.paniniamerica.net https://d13e14gtps4iwl.cloudfront.net https://assets.candy.io https://tcgplayer-cdn.tcgplayer.com" + (wallet ? ` ${WALLETCONNECT_IMAGES} ${FLOW_WALLET_IMAGES}` : ""),
-      "media-src 'self' data: blob: https://assets.nbatopshot.com https://asset-preview.nbatopshot.com https://assets.nflallday.com https://asset-preview.nflallday.com https://media.nflallday.com https://assets.laligagolazos.com https://asset-preview.laligagolazos.com https://assets.disneypinnacle.com https://asset-preview.disneypinnacle.com https://asset-preview.ufcstrike.com https://ipfs.dapperlabs.com https://gateway.pinata.cloud https://ipfs.io https://ipfs.filebase.io https://storage.googleapis.com https://arweave.net https://*.arweave.net https://assets.paniniamerica.net",
+      // img-src and media-src gained candy.permaweb.services 2026-12-24: the 2026 MLB Postseason ICONs art and clips
+      // answer 404 on arweave.net and 200 on Candy's own gateway, which 302s to a per-transaction subdomain of it.
+      "img-src 'self' data: blob: https://assets.nbatopshot.com https://asset-preview.nbatopshot.com https://assets.nflallday.com https://asset-preview.nflallday.com https://media.nflallday.com https://assets.laligagolazos.com https://asset-preview.laligagolazos.com https://assets.disneypinnacle.com https://asset-preview.disneypinnacle.com https://asset-preview.ufcstrike.com https://ipfs.dapperlabs.com https://gateway.pinata.cloud https://ipfs.io https://ipfs.filebase.io https://storage.googleapis.com https://cdn.nba.com https://cdn.wnba.com https://*.supabase.co https://arweave.net https://*.arweave.net https://candy.permaweb.services https://*.candy.permaweb.services https://assets.paniniamerica.net https://d13e14gtps4iwl.cloudfront.net https://assets.candy.io https://tcgplayer-cdn.tcgplayer.com" + (wallet ? ` ${WALLETCONNECT_IMAGES} ${FLOW_WALLET_IMAGES}` : ""),
+      "media-src 'self' data: blob: https://assets.nbatopshot.com https://asset-preview.nbatopshot.com https://assets.nflallday.com https://asset-preview.nflallday.com https://media.nflallday.com https://assets.laligagolazos.com https://asset-preview.laligagolazos.com https://assets.disneypinnacle.com https://asset-preview.disneypinnacle.com https://asset-preview.ufcstrike.com https://ipfs.dapperlabs.com https://gateway.pinata.cloud https://ipfs.io https://ipfs.filebase.io https://storage.googleapis.com https://arweave.net https://*.arweave.net https://candy.permaweb.services https://*.candy.permaweb.services https://assets.paniniamerica.net",
       "font-src 'self' https://fonts.gstatic.com",
       "connect-src 'self' https://*.supabase.co https://public-api.nbatopshot.com https://public-api.nflallday.com https://public-api.laligagolazos.com https://api2.flowty.io https://rest-mainnet.onflow.org https://access-mainnet.onflow.org wss://*.supabase.co" +
         (wallet ? ` ${WALLET_DISCOVERY_HOST} ${WALLETCONNECT_CONNECT} ${FLOW_TX_STATUS_STREAM} ${FLOW_WALLET_API}` : ""),
