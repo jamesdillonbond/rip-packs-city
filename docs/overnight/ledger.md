@@ -264,7 +264,7 @@ claude.ai cloud chat (Trevor, 7:47 AM PT: "continuing to build out features, roa
 - **Repaired:** `ballerz-evm-read`, red since 12-21 (evm.flowscan.io answers 403) and on 12-13, 12-14, 12-15 and 12-19 (statement timeout). It reads Flow's own EVM node now. Checked against the last good explorer read (12-20): the same 225 tokens, 17 Ballerz and 135 Sneakerz on EVM, and no transfer since, so no sale was missed.
 - **Not brought in:** ballerz.com's 15 sim ratings, positions and boosts. They are computed off chain and nothing exists to validate them against; they need the BALLERZ team's agreement.
 - **Checked:** `npm run preflight` green end to end on the merged tree; new pages with live data at 320, 390 and 1200 px.
-- **Code NOT pushed: ready, waiting for Trevor's go; no slot reserved.** Its 11:50, 12:30 and 1:36 slots passed because other sessions deployed inside each 30-minute wait. Patch and steps: `docs/pending-sql/20261224-ballerz-stats-and-traits.*`. Statement-timeout kills held it before that: 6 since 7:47 AM PT, none after 11:06. Preflight green end to end at 12:47 PM.
+- **Code pushed ~1:48 PM PT on Trevor's go (1:43 PM: "Yes do it all")**, with pacing rule 1's 30-minute wait set aside by him. Its 11:50, 12:30 and 1:36 slots had passed behind other sessions' deploys. Preflight green end to end at 12:47 PM; tsc, CI guards and the affected tests again on the tree that shipped.
 - **Revert:** `git revert` the commit "Ballerz: stats and traits, team pages, search"; the DROP statements are in the migration's header.
 
 ### 2026-12-24 · 10:26 AM PT — 🗄 DB — Candy league and brand pages count cards, not sealed packs; the browser's first live read (one phone layout fix handed off as a patch; the 11:17 AM slot is released)
