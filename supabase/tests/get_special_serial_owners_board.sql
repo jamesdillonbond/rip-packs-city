@@ -6,10 +6,7 @@
 -- (1..200) + non-negative offset, and arg trimming/casing.
 --
 -- The function DDL below is a VERBATIM copy of the committed migration
--- (supabase/migrations/20260801230900_audit_20260801_snapshot_get_special_serial_owners_board.sql);
--- __tests__/db-invariants-drift-guard.test.ts fails CI if this copy drifts, and the
--- md5 of pg_get_functiondef was confirmed byte-identical to LIVE prod on 2026-08-01
--- (db9d79ce89d53eaa6e30e788849162d1).
+-- named in the drift-guard registration; __tests__/db-invariants-drift-guard.test.ts fails CI if this copy drifts.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
 
@@ -17,6 +14,33 @@ BEGIN;
 
 CREATE TABLE topshot_special_serial_owners_mv (edition_id uuid, edition_key text, player_name text, set_name text, tier text, series smallint, team_name text, circulation_count integer, serial integer, tag text, holder_address text, nft_id text, holder_seen_at timestamptz, edition_fmv numeric);
 CREATE TABLE allday_special_serial_owners_mv (LIKE topshot_special_serial_owners_mv);
+
+-- UFC Strike (2026-12-24): the view over the Aptos census; copied from the same migration.
+CREATE TABLE editions (id uuid, external_id text, player_name text, set_name text, tier text, series smallint, circulation_count int);
+CREATE TABLE ufc_aptos_collections (aptos_collection_id text, edition_id uuid);
+CREATE TABLE ufc_aptos_census (token_data_id text, aptos_collection_id text, owner_address text, serial_number int, last_tx_at timestamptz);
+CREATE TABLE ufc_aptos_listings (listing_address text, token_data_id text, seller text);
+CREATE TABLE edition_fmv_current (edition_id uuid, fmv_usd numeric);
+CREATE VIEW public.ufc_special_serial_owners WITH (security_invoker = on) AS
+  SELECT e.id AS edition_id, e.external_id AS edition_key, e.player_name, e.set_name, e.tier, e.series, NULL::text AS team_name,
+         e.circulation_count, s.serial, s.tag, h.holder_address, NULL::text AS nft_id, h.moved_at AS holder_seen_at, f.fmv_usd AS edition_fmv
+    FROM public.ufc_aptos_collections k
+    JOIN public.editions e ON e.id = k.edition_id
+    CROSS JOIN LATERAL (
+      SELECT 1 AS serial, '#1'::text AS tag
+      UNION ALL
+      SELECT e.circulation_count, 'perfect' WHERE e.circulation_count > 1) s
+    CROSS JOIN LATERAL (
+      SELECT coalesce((SELECT '0x' || lpad(substr(l.seller, 3), 64, '0') FROM public.ufc_aptos_listings l
+                        WHERE l.token_data_id = c.token_data_id AND l.listing_address = c.owner_address
+                          AND l.seller LIKE '0x%' LIMIT 1), c.owner_address) AS holder_address,
+             c.last_tx_at AS moved_at
+        FROM public.ufc_aptos_census c
+       WHERE c.aptos_collection_id = k.aptos_collection_id AND c.serial_number = s.serial
+       LIMIT 1) h
+    LEFT JOIN public.edition_fmv_current f ON f.edition_id = e.id
+   WHERE h.holder_address NOT IN ('0x8a94446716e60160571b930bd1097b31c7788decbe4d375802bebfc79d928e7f',
+                                  '0x80f686c7bba12a0fce839ff160cb69774715497288996b861528727ccd256cdb');
 
 -- >>> BEGIN verbatim get_special_serial_owners_board (keep byte-identical to the migration) >>>
 CREATE OR REPLACE FUNCTION public.get_special_serial_owners_board(p_tag text DEFAULT NULL::text, p_tier text DEFAULT NULL::text, p_player text DEFAULT NULL::text, p_holder text DEFAULT NULL::text, p_sort text DEFAULT 'fmv'::text, p_limit integer DEFAULT 100, p_offset integer DEFAULT 0, p_collection text DEFAULT 'nba-top-shot'::text)
@@ -35,7 +59,9 @@ AS $function$
       LEAST(GREATEST(COALESCE(p_limit, 100), 1), 200) AS f_limit,
       GREATEST(COALESCE(p_offset, 0), 0)             AS f_offset,
       CASE WHEN lower(btrim(p_collection)) IN ('nfl-all-day','nfl_all_day','allday')
-           THEN 'allday' ELSE 'topshot' END          AS f_coll
+           THEN 'allday'
+           WHEN lower(btrim(p_collection)) IN ('ufc','ufc_strike') THEN 'ufc'
+           ELSE 'topshot' END                        AS f_coll
   ),
   src AS (
     SELECT * FROM public.topshot_special_serial_owners_mv
@@ -43,6 +69,12 @@ AS $function$
     UNION ALL
     SELECT * FROM public.allday_special_serial_owners_mv
       WHERE (SELECT f_coll FROM args) = 'allday'
+    UNION ALL
+    -- UFC Strike: read live from the Aptos census, where every #1 and last mint that migrated has a known holder
+    SELECT u.edition_id, u.edition_key, u.player_name, u.set_name, u.tier, u.series, u.team_name, u.circulation_count,
+           u.serial, u.tag, u.holder_address, u.nft_id, u.holder_seen_at, u.edition_fmv
+      FROM public.ufc_special_serial_owners u
+      WHERE (SELECT f_coll FROM args) = 'ufc'
   )
   SELECT
     o.edition_id,
@@ -112,6 +144,20 @@ SELECT _assert_eq((SELECT player_name FROM get_special_serial_owners_board(p_lim
 
 -- 9) LIMIT clamp: p_limit=0 is clamped up to 1 (GREATEST(0,1)); p_limit=-5 too.
 SELECT _assert_eq((SELECT count(*)::text FROM get_special_serial_owners_board(p_limit => 0)), '1', 'limit 0 clamps up to 1');
+
+-- 10) UFC Strike: #1 and last mint from the census, a listed one its seller's, UFC's own wallet out, no other collection mixed in.
+INSERT INTO editions VALUES ('00000000-0000-0000-0000-0000000f0b01','U1','Conor McGregor','KO','CHAMPION',1,50), ('00000000-0000-0000-0000-0000000f0b02','U2','Erin Blanchfield','SUB','COMMON',2,3000);
+INSERT INTO ufc_aptos_collections VALUES ('0xc1','00000000-0000-0000-0000-0000000f0b01'), ('0xc2','00000000-0000-0000-0000-0000000f0b02');
+INSERT INTO ufc_aptos_census VALUES ('t1','0xc1','0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',1,now()-interval '3 day'), ('t2','0xc1','0x1111111111111111111111111111111111111111111111111111111111111111',50,now()), ('t3','0xc1','0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',7,now()),
+  ('t4','0xc2','0x8a94446716e60160571b930bd1097b31c7788decbe4d375802bebfc79d928e7f',1,now());
+INSERT INTO ufc_aptos_listings VALUES ('0x1111111111111111111111111111111111111111111111111111111111111111','t2','0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
+INSERT INTO edition_fmv_current VALUES ('00000000-0000-0000-0000-0000000f0b01', 900);
+SELECT _assert_eq((SELECT string_agg(player_name || ':' || serial || ':' || tag || ':' || left(holder_address, 4) || ':' || edition_fmv, ' ')
+                     FROM get_special_serial_owners_board(p_collection => 'ufc')),
+  'Conor McGregor:1:#1:0xaa:900 Conor McGregor:50:perfect:0xbb:900', 'ufc: census holders, seller for a listed one, UFC out');
+SELECT _assert_eq((SELECT serial::text FROM get_special_serial_owners_board(p_collection => 'ufc', p_sort => 'recent') LIMIT 1), '50', 'ufc: recent = last moved');
+SELECT _assert_eq((SELECT count(*)::text FROM get_special_serial_owners_board(p_collection => 'ufc', p_holder => '0xBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB')), '1', 'ufc: holder filter');
+SELECT _assert_eq((SELECT count(*)::text FROM get_special_serial_owners_board()), '3', 'the default is still Top Shot only');
 
 SELECT '✓ get_special_serial_owners_board invariants pass' AS result;
 ROLLBACK;

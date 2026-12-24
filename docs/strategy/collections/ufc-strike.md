@@ -32,6 +32,7 @@
 9. ✅ **Special serials name their owner** (12-24, `get_edition_special_serials`). The wallet cache knew 2 of 1,250; the census places 424 of the #1s and 425 of the last mints.
 10. ✅ **Sorting an Aptos binder works** (12-24). FMV, Serial, Acquired and Paid did nothing to Aptos rows, and on an Aptos-only binder the click answered with a Top Shot username error.
 11. ✅ **Concierge: `get_ufc_aptos_market`** (12-24): what sold or was listed lately, and who holds the most of an edition.
+12. ✅ **UFC Strike on the Special Serial Owners board** (12-24, `ufc_special_serial_owners`, sign-in only): 834 #1s and last mints with 258 holders. No jersey tag. The concierge's `get_special_serial_owners` answers UFC too; it refused before.
 
 ## 2026-12-11 — Fight Card on the overview, fight-day results, the migration woke up (Cowork cloud)
 
