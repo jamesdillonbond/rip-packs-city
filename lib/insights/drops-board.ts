@@ -239,6 +239,8 @@ export function dropStatusLine(d: PackCalendarDrop): string {
   // kind "capsule" once the page says so.
   if (d.status === "upcoming" && d.kind === "rsvp" && d.collection === "disney_pinnacle") return `Opens ${whenPT(d.start_time)}`
   if (d.status === "upcoming") return `${d.kind === "rsvp" ? `${word} open` : "Drops"} ${whenPT(d.start_time)}`
+  // Pinnacle's pack book ends a draw at its leftover sale's close, so an unconfirmed close is not stated.
+  if (d.kind === "rsvp" && d.close_unconfirmed) return "Draw open now · see Disney Pinnacle for the close"
   if (d.kind === "rsvp" && d.end_time) return `${word} close ${whenPT(d.end_time)}`
   const base = d.end_time ? `On sale until ${whenPT(d.end_time)}` : "On sale now"
   return d.low_stock ? `${base} · almost sold out` : base

@@ -102,6 +102,7 @@ function statusLine(x) {
   // An upcoming Pinnacle "RSVP" may be a draw or a capsule sale: "Opens" (drops-board.ts dropStatusLine).
   if (x.status === "upcoming" && x.kind === "rsvp" && x.collection === "disney_pinnacle") return `Opens ${whenPT(x.start_time)}`
   if (x.status === "upcoming") return `${x.kind === "rsvp" ? `${word} open` : "Drops"} ${whenPT(x.start_time)}`
+  if (x.kind === "rsvp" && x.close_unconfirmed) return "Draw open now"
   if (x.kind === "rsvp" && x.end_time) return `${word} close ${whenPT(x.end_time)}`
   const base = x.end_time ? `On sale until ${whenPT(x.end_time)}` : "On sale now"
   return x.low_stock ? `${base} · almost sold out` : base

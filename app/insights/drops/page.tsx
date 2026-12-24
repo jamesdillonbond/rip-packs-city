@@ -98,6 +98,8 @@ function DropCard({ d }: { d: DropsBoardItem }) {
         </div>
       ) : null}
       {desc ? <p className="dr-desc">{desc}</p> : null}
+      {/* What the official rules add: who can request, and when leftovers go on sale. */}
+      {d.collection === "disney_pinnacle" && d.kind === "rsvp" && d.status !== "ended" && d.detail ? <p className="dr-desc">{d.detail}</p> : null}
       {d.container && (d.container.rip_ev != null || d.container.sealed_value != null) ? (
         <dl className="dr-ev">
           {d.container.rip_ev != null ? (
@@ -154,6 +156,14 @@ function DropCard({ d }: { d: DropsBoardItem }) {
         {body}
         <span className="dr-cta">View on Panini →</span>
       </a>
+    )
+  }
+  if (!d.page_live && d.set_href) {
+    return (
+      <Link href={d.set_href} className="dr-card is-link" style={style}>
+        {body}
+        <span className="dr-cta">Capsule odds &amp; value →</span>
+      </Link>
     )
   }
   return d.page_live ? (

@@ -16,6 +16,8 @@
 import { textIncludes } from "@/lib/filter-match"
 import type { DropStatus, PackCalendarDrop } from "@/lib/insights/pack-calendar"
 
+const DAY_MS = 86_400_000
+
 export interface ManualDrop {
   id: string
   collection: PackCalendarDrop["collection"]
@@ -200,7 +202,36 @@ export const DROP_CORRECTIONS: DropCorrection[] = [
     source: "disneypinnacle.com/releases/bba1002e-142a-4aab-91ce-48368591dd31",
     verified_at: "2026-11-15",
   },
+  // ── Holiday 2026 (disneypinnacle.com/blog/disney-pinnacle-holiday-2026-official-rules, read 2026-12-24) ──
+  // Three drops, each with three timed draws. The pack book ends every one at the LEFTOVER sale's close (1/4, and
+  // 1/9 for The Muppets) and opens The Muppets on 12/29, so the calendar told collectors the draws closed 1/4.
+  // Requests for all nine close Tue 12/29 9 AM PT; The Muppets' opened Thu 12/24 9 AM PT, the other two Wed 12/23 noon.
+  ...holiday2026Draws(),
 ]
+
+/** The nine Holiday 2026 timed draws and the one Daily Chance Pack window the pack book has wrong. */
+function holiday2026Draws(): DropCorrection[] {
+  const source = "disneypinnacle.com/blog/disney-pinnacle-holiday-2026-official-rules"
+  const verified_at = "2026-12-24"
+  const end_time = "2026-12-29T17:00:00Z"
+  const leftover = "Anything left after the draw goes on sale Tue 12/29 9:15 AM PT, until Mon 1/4 9 AM PT"
+  const le = `Until Sat 12/26 9 AM PT, requests need Early Access from a locked qualifying set; after that they are open to everyone. ${leftover}.`
+  const locked = (what: string) => `Requests need a ${what} entry from a locked qualifying set. ${leftover}, to collectors with that entry.`
+  const drops: { le: string; pack: string; box: string; start_time: string }[] = [
+    { le: "9068", pack: "9082", box: "9074", start_time: "2026-12-23T20:00:00Z" }, // Disney Princess
+    { le: "9064", pack: "9084", box: "9076", start_time: "2026-12-23T20:00:00Z" }, // Pixar
+    { le: "9088", pack: "9089", box: "9087", start_time: "2026-12-24T17:00:00Z" }, // The Muppets
+  ]
+  return [
+    ...drops.flatMap(({ le: leId, pack, box, start_time }) => [
+      { dist_id: leId, kind: "rsvp" as const, start_time, end_time, detail: le, source, verified_at },
+      { dist_id: pack, kind: "rsvp" as const, start_time, end_time, detail: locked("Collector Pack"), source, verified_at },
+      { dist_id: box, kind: "rsvp" as const, start_time, end_time, detail: locked("Collector Box"), source, verified_at },
+    ]),
+    // The Muppets Daily Chance Pack: the book says 1/3 → 1/9; the rules say 12/29 9 AM → 1/4 9 AM PT.
+    { dist_id: "9091", start_time: "2026-12-29T17:00:00Z", end_time: "2027-01-04T17:00:00Z", source, verified_at },
+  ]
+}
 
 // ── Corrections read from Disney Pinnacle's own release book (2026-12-06) ───────────────────────────
 // `pinnacle_releases` holds what disneypinnacle.com/releases publishes for every release (the
@@ -260,6 +291,74 @@ export function releaseBookCorrections(rows: ReleaseBookRow[]): DropCorrection[]
   return out
 }
 
+/** What `pinnacle_releases` says about stock, beside get_pinnacle_release_book's rows. */
+export interface ReleaseStockRow {
+  release_id: string
+  is_purchasable: boolean | null
+  max_total: number | string | null
+  total_purchase_count: number | string | null
+}
+
+/**
+ * Releases on sale that NO feed carries, from the release book (2026-12-24). The calendar only ever CORRECTED rows
+ * the pack book or the Open Edition mint lane had, so a sale neither sees was missing: the three $5 Holiday 2026
+ * capsules (a new edition type, "Limited Release", whose render ids start LRV, not OE) and every Pin-Mas advent
+ * calendar (in the pack book with no price, a 12/8 start and a 2027 close). Added only when the book states a price
+ * and a window, the release is open now or opens within 7 days, and it is not sold out. A capsule release is a
+ * "capsule"; anything else is a "sale", and only while the book says it is purchasable — never a dist the pack book
+ * marks as a draw (`drawDistIds`), whose window in this book is the waiting room's.
+ */
+export function releaseBookDrops(
+  rows: ReleaseBookRow[],
+  stock: ReleaseStockRow[],
+  drops: PackCalendarDrop[],
+  now: Date,
+  drawDistIds: ReadonlySet<string> = new Set(),
+): PackCalendarDrop[] {
+  const t = now.getTime()
+  const norm = (x: string) => x.replace(/\s*\([^)]*\)\s*$/, "").trim().toLowerCase()
+  const mine = drops.filter((d) => d.collection === "disney_pinnacle")
+  const haveIds = new Set(mine.map((d) => d.dist_id))
+  const haveTitles = new Set(mine.map((d) => norm(d.title)))
+  const byId = new Map(stock.map((s) => [s.release_id, s]))
+  const out: PackCalendarDrop[] = []
+  for (const r of rows) {
+    const title = (r.title ?? "").trim()
+    const price = r.price_usd != null ? Number(r.price_usd) : NaN
+    const start = r.purchase_start ? Date.parse(r.purchase_start) : NaN
+    const end = r.purchase_end ? Date.parse(r.purchase_end) : NaN
+    if (!title || !(price > 0) || !Number.isFinite(start) || !Number.isFinite(end) || end <= t || start > t + 7 * DAY_MS) continue
+    const pools = (r.dist_ids ?? []).filter((k) => typeof k === "string" && k.trim().length > 0)
+    const key = pools[0] ?? r.set_key
+    if (!key || haveIds.has(key) || pools.some((p) => haveIds.has(p) || drawDistIds.has(p)) || haveTitles.has(norm(title))) continue
+    const s = byId.get(r.release_id)
+    const cap = s?.max_total != null ? Number(s.max_total) : NaN
+    const sold = s?.total_purchase_count != null ? Number(s.total_purchase_count) : NaN
+    if (Number.isFinite(cap) && cap > 0 && Number.isFinite(sold) && sold >= cap) continue
+    const pins = Number(r.capsule_pins ?? 0)
+    const capsule = pins > 0
+    if (!capsule && s?.is_purchasable !== true) continue
+    haveIds.add(key)
+    haveTitles.add(norm(title))
+    out.push({
+      collection: "disney_pinnacle",
+      dist_id: key,
+      title,
+      tier: null,
+      pack_type: null,
+      kind: capsule ? "capsule" : "sale",
+      slots: null,
+      retail_usd: price,
+      start_time: new Date(start).toISOString(),
+      end_time: new Date(end).toISOString(),
+      status: start > t ? "upcoming" : "open",
+      detail_href: pools[0] ? `/disney-pinnacle/pack/dist/${pools[0]}` : "/disney-pinnacle/sets",
+      ...(capsule ? { detail: `$${price.toFixed(2)} mystery capsule · 1 of ${pins} pins` } : {}),
+    })
+  }
+  return out
+}
+
 /** Applies DROP_CORRECTIONS in place (matched by dist_id within the collection's feed). */
 export function applyDropCorrections(drops: PackCalendarDrop[], now: Date, corrections: DropCorrection[] = DROP_CORRECTIONS): void {
   const t = now.getTime()
@@ -270,15 +369,17 @@ export function applyDropCorrections(drops: PackCalendarDrop[], now: Date, corre
     if (c.kind) d.kind = c.kind
     if (c.detail) d.detail = c.detail
     if (c.start_time) d.start_time = new Date(c.start_time).toISOString()
-    if (c.end_time) d.end_time = new Date(c.end_time).toISOString()
+    if (c.end_time) {
+      d.end_time = new Date(c.end_time).toISOString()
+      delete d.close_unconfirmed
+    }
+    if (c.kind && c.kind !== "rsvp") delete d.close_unconfirmed
     if (c.retail_usd != null && d.retail_usd == null) d.retail_usd = c.retail_usd
     const start = Date.parse(d.start_time)
     const end = d.end_time ? Date.parse(d.end_time) : NaN
     d.status = start > t ? "upcoming" : Number.isFinite(end) && end <= t ? "ended" : "open"
   }
 }
-
-const DAY_MS = 86_400_000
 
 /** The manual entries that belong on this week's calendar: open, upcoming within 7 days, or closed in the last 7. */
 export function buildManualDrops(now: Date, entries: ManualDrop[] = MANUAL_DROPS, feed: PackCalendarDrop[] = []): PackCalendarDrop[] {

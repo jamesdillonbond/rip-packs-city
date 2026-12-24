@@ -40,8 +40,9 @@
 //
 // UFC STRIKE: market closed; not read. Say so; never imply it had no drops.
 
+import { slugifyName } from "@/lib/entity-labels"
 import { COLLECTION_UUID_BY_SLUG } from "@/lib/collections"
-import { applyDropCorrections, buildManualDrops, DROP_CORRECTIONS, MANUAL_DROPS, releaseBookCorrections, type DropCorrection, type ManualDrop, type ReleaseBookRow } from "@/lib/insights/manual-drops"
+import { applyDropCorrections, buildManualDrops, DROP_CORRECTIONS, MANUAL_DROPS, releaseBookCorrections, releaseBookDrops, type DropCorrection, type ManualDrop, type ReleaseBookRow, type ReleaseStockRow } from "@/lib/insights/manual-drops"
 
 export type PackCalendarProduct = "nba" | "nfl" | "laliga" | "disney"
 
@@ -85,6 +86,14 @@ export interface PackCalendarDrop {
   sport?: string | null
   /** Panini only: fewer than LOW_STOCK_SHARE of the pack's supply is left (store counts). */
   low_stock?: boolean
+  /**
+   * Pinnacle draws only (2026-12-24): `end_time` is the pack book's, which is the leftover sale's close, not the
+   * draw's (Friends-Giving Vol.2 11-13 vs 11-20; Holiday 2026 12-29 vs 1-4). Copy must not say when requests close.
+   * Cleared by a DROP_CORRECTIONS entry read from the official page.
+   */
+  close_unconfirmed?: boolean
+  /** Pinnacle capsule sales: the set's own RPC page, which carries the capsule's odds and value. */
+  set_href?: string
   /** Hand-entered drops only: what you give for a pack ("trade in $10 of Luka Moments per pack"). */
   detail?: string
   /**
@@ -214,6 +223,7 @@ export function buildPackCalendar(
       status,
       detail_href: `/${URL_SLUG[r.product]}/pack/dist/${r.dist_id}`,
       image_url: r.image_url && /^https:\/\//.test(r.image_url) ? r.image_url : null,
+      ...(r.product === "disney" && (r.dist_type ?? "").toUpperCase() === "RSVP" ? { close_unconfirmed: true } : {}),
     })
   }
   return out.sort((a, b) => a.start_time.localeCompare(b.start_time) || a.dist_id.localeCompare(b.dist_id))
@@ -705,6 +715,10 @@ export async function attachPinnacleArt(sb: any, drops: PackCalendarDrop[]): Pro
       const { art, setPins } = pinArtForTitle(d.title, rows)
       if (art.length) d.pin_art = art
       if (setPins != null && rows.length < 500) d.set_pins = setPins
+      if (d.kind === "capsule") {
+        const setName = rows.find((r) => (r.set_name ?? "").trim().toLowerCase().endsWith(`• ${base.toLowerCase()}`))?.set_name?.trim()
+        if (setName) d.set_href = `/disney-pinnacle/set/${encodeURIComponent(slugifyName(setName))}`
+      }
     } catch (e) {
       console.warn(`[pack-calendar] pinnacle_catalog art(${d.dist_id}): ${e instanceof Error ? e.message : String(e)}`)
     }
@@ -732,15 +746,27 @@ async function markDeliveredDraws(sb: any, drops: PackCalendarDrop[]): Promise<v
 export async function readReleaseBookCorrections(
   sb: any, // eslint-disable-line @typescript-eslint/no-explicit-any
   now: Date,
-): Promise<DropCorrection[]> {
+): Promise<{ corrections: DropCorrection[]; rows: ReleaseBookRow[]; stock: ReleaseStockRow[] }> {
   try {
     const since = new Date(now.getTime() - 60 * DAY_MS).toISOString()
     const { data, error } = await sb.rpc("get_pinnacle_release_book", { p_since: since })
     if (error) throw new Error(error.message)
-    return releaseBookCorrections(((data ?? []) as ReleaseBookRow[]))
+    const rows = (data ?? []) as ReleaseBookRow[]
+    const corrections = releaseBookCorrections(rows)
+    // Stock decides only which UNLISTED releases are added (releaseBookDrops). Unread → none are added.
+    const { data: st, error: stErr } = await sb
+      .from("pinnacle_releases")
+      .select("release_id, is_purchasable, max_total, total_purchase_count")
+      .gte("purchase_end", now.toISOString())
+      .limit(500)
+    if (stErr) {
+      console.warn(`[pack-calendar] pinnacle_releases stock unread, no release added from the book: ${stErr.message}`)
+      return { corrections, rows: [], stock: [] }
+    }
+    return { corrections, rows, stock: (st ?? []) as ReleaseStockRow[] }
   } catch (e) {
     console.warn(`[pack-calendar] release book unread, no capsule corrections from it: ${e instanceof Error ? e.message : String(e)}`)
-    return []
+    return { corrections: [], rows: [], stock: [] }
   }
 }
 
@@ -830,7 +856,10 @@ export async function fetchPackCalendar(
   // Official-page corrections first, so a capsule sale is never "delivered" as a draw. Hand entries
   // win (first match); the release book fills in every capsule sale nobody has typed up yet.
   const book = await readReleaseBookCorrections(sb, now)
-  applyDropCorrections(drops, now, [...corrections, ...book])
+  applyDropCorrections(drops, now, [...corrections, ...book.corrections])
+  // Releases on sale that no feed carries (a new edition type's capsules, the Pin-Mas calendars).
+  const drawDists = new Set(rows.filter((r) => r.product === "disney" && (r.dist_type ?? "").toUpperCase() === "RSVP").map((r) => r.dist_id))
+  drops.push(...releaseBookDrops(book.rows, book.stock, drops, now, drawDists))
   dropOpenEditionsSoldAsCapsules(drops)
   await markDeliveredDraws(sb, drops)
   await attachPinnacleMinted(sb, drops)
