@@ -12,10 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
-### 2026-12-24 · 12:18 PM PT — ⏳ PATCH READY — Panini Market takes 8 to 11 s on a cold server; the fix rides with the next code push
+### 2026-12-24 · 12:18 PM PT — ⚡ CODE — Panini Market took 8 to 11 s on a cold server: it read a card list it never used
 - **Live check of the 12:00 PM Panini push:** 8 pages at 390 and 1280 px: all 200, 0 sideways scroll, 0 broken images, 0 page errors; search → product → Cards for sale → Back → Packs → NFL each landed on the right list. `/api/panini-catalogue` 200 with 77 products.
 - **Found by that check, older than it:** a cold instance of `/api/market` for Panini reads `editions` 60 pages deep (76,436 rows, capped at 60,000) before answering, and uses none of it: board rows carry their key (0 of 59,117 without) and 0 Panini editions have a badge. Browser trace: 8.6 s cold, 1.2 s warm; one product took 11.4 s by curl.
-- **Fix, tested, not pushed (pacing rule 1):** `git am docs/pending-sql/20261224-panini-market-cold-start.patch` (route + one test; 387 Market tests pass; planted defect fails the new test). **Carry it with your next code push, then delete the patch.** **Verify:** a Panini Market load right after that deploy answers in about 2 s or less.
+- **Fix, pushed on Trevor's go (12:15 PM PT), which waived the pacing gap:** Panini skips the lookup (route + one test; 387 Market tests pass; planted defect fails the new test). **Verify:** a Panini Market load right after the deploy answers in about 2 s or less.
 - **Revert:** `git revert` the commit "Panini Market opens fast on a cold server: skip a card list it never used".
 
 ### 2026-12-24 · 12:05 PM PT — ⏳ DOCS — Pinnacle pack code: Trevor said yes, 1:00 PM PT slot reserved (behind Ballerz at 12:30)
