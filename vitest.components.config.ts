@@ -62,6 +62,8 @@ export default defineConfig({
         // Added 2026-12-06 with its first component (UfcAptosSupplyBoards, the UFC overview's supply lists),
         // which ships with __tests__/component-UfcAptosSupplyBoards.test.tsx.
         "components/ufc/**/*.tsx",
+        // Added 2026-12-24 with its first component: components/allday/WeekTopLinesStrip.
+        "components/allday/**/*.tsx",
         // Added 2026-12-12 with its first component: `components/challenges/LiveChallengeBanner`
         // (__tests__/component-LiveChallengeBanner.test.tsx).
         "components/challenges/**/*.tsx",

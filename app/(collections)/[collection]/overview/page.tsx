@@ -15,6 +15,7 @@ import { getCollectionByUrlSlug } from "@/lib/collection-slug";
 import { readCollectionStatsForPage } from "@/lib/collection-stats/read";
 import PaniniPropertyGrid from "@/components/collection/PaniniPropertyGrid";
 import CandyBrowseStrip from "@/components/candy/CandyBrowseStrip";
+import WeekTopLinesStrip from "@/components/allday/WeekTopLinesStrip";
 import CandyPropertyGrid from "@/components/collection/CandyPropertyGrid";
 import { getCollection } from "@/lib/collections";
 import { ItemOverview } from "@/components/item-collection/ItemViews";
@@ -43,6 +44,12 @@ export default async function OverviewPage({
       <Suspense fallback={null}>
         <CollectionMarketCapTile collectionDbSlug={dbSlug} />
       </Suspense>
+      {/* 2026-12-24: with no new Moments since May, the football is what changes each week on this collection. */}
+      {collection === "nfl-all-day" ? (
+        <Suspense fallback={null}>
+          <WeekTopLinesStrip />
+        </Suspense>
+      ) : null}
     </>
   ) : null;
   // Review E2 (2026-10-13): the KPI band's first paint comes from the server —

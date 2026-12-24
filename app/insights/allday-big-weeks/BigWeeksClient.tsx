@@ -401,6 +401,8 @@ function RosterLine({
   retry: (wallet: string) => void
 }) {
   const p: CSSProperties = { fontSize: 12, color: "var(--rpc-text-secondary)", margin: "0 0 10px", lineHeight: 1.6 }
+  if (state.kind === "loading")
+    return <p data-testid="roster-line" role="status" style={p}>Reading the wallet. The first look at a big one can take up to 25 seconds.</p>
   if (state.kind === "error")
     return <p data-testid="roster-line" style={p}>Couldn&apos;t read that wallet just now &mdash; this says nothing about what it holds. Try again in a minute.</p>
   if (state.kind === "not_found")

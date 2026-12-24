@@ -19,6 +19,7 @@ import UfcAptosSupplyBoards from "@/components/ufc/UfcAptosSupplyBoards"
 import UfcFightCardPanel from "@/components/ufc/UfcFightCard"
 import UfcAptosActivityPanel from "@/components/ufc/UfcAptosActivity"
 import { pctOffForAsk } from "@/lib/market-format"
+import { ALLDAY_ISSUANCE_ENDED_LABEL } from "@/lib/allday-final-supply"
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -122,10 +123,10 @@ const COLLECTION_ABOUT: Record<string, AboutBlock[]> = {
     },
     {
       title: "The All Day Ecosystem",
-      body: "All Day has minted millions of moments since launch, with packs dropping alongside the NFL season. Pack EV is a core tool here — we break down expected value against drop price so you can decide when to rip and when to pass. Set completion matters, and RPC tracks your progress across every tier.",
+      body: `The catalogue is complete: Dapper stopped issuing NFL All Day Moments on ${ALLDAY_ISSUANCE_ENDED_LABEL}, and collectors still trade them every day. Sealed packs can still be bought and opened, so Pack EV weighs a pack's price against what its pulls are worth. Set completion matters, and RPC tracks your progress across every tier.`,
     },
     {
-      title: "Intelligence for Every Drop",
+      title: "Priced From Real Sales",
       body: "FMV on All Day is built from real sales; an edition with no recent sale is priced from its lowest live ask and marked as such. The sniper scans live All Day listings for moments listed below FMV.",
     },
   ],

@@ -7,3 +7,8 @@
 export function bigWeeksHref(gameDate: string, player: string): string {
   return `/insights/allday-big-weeks?week=${encodeURIComponent(gameDate)}&player=${encodeURIComponent(player)}`
 }
+
+/** The board's latest week, filtered to one team ("KC"). */
+export function bigWeeksTeamHref(abbreviation: string): string {
+  return `/insights/allday-big-weeks?player=${encodeURIComponent(abbreviation)}`
+}

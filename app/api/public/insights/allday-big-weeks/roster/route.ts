@@ -26,8 +26,9 @@ import { resolveTopShotUsernameCacheAware, type ResolveOutcome } from "@/lib/cha
 import { readCollectionScanState } from "@/lib/insights/squeeze-check"
 import { parseWeekRoster } from "@/lib/insights/nfl-weeks-board"
 
-// A 60,000-Moment wallet read cold took 13 s (12-24); most answer in well under one.
-export const maxDuration = 30
+// A 60,000-Moment wallet read cold took 13 s and the slowest first read 19 s (12-24); most answer in well under one. The
+// limit holds the username lookup (8 s) and the roster read (25 s) together.
+export const maxDuration = 45
 
 const USERNAME = /^@?[A-Za-z0-9_.-]{2,40}$/
 const LABEL = "insights/allday-big-weeks/roster"
@@ -75,7 +76,7 @@ export async function GET(req: NextRequest) {
     if (!wallet) return boardUnavailable(new Error("resolver returned a non-Flow address"), `${LABEL} username`)
   }
 
-  const { data, error } = await boundedRead(supabase.rpc("get_allday_wallet_nfl_roster", { p_wallet: wallet }), LABEL, 15000)
+  const { data, error } = await boundedRead(supabase.rpc("get_allday_wallet_nfl_roster", { p_wallet: wallet }), LABEL, 25000)
   if (error) return boardUnavailable(error, LABEL)
   const roster = parseWeekRoster(data)
   if (!roster) return boardUnavailable(new Error("roster answered in an unknown shape"), LABEL)

@@ -258,11 +258,15 @@ export function sortWeek(rows: WeekRow[], sort: WeekSort): WeekRow[] {
   })
 }
 
-/** The search box: a player's name (either spelling, accent-blind) or an exact team abbreviation ("KC"). */
+/**
+ * The search box: a player's name (either spelling, accent-blind) or an exact team abbreviation ("KC"). The box scores
+ * spell Washington WSH; the rest of RPC and most people write WAS, so both find it.
+ */
 export function matchesWeekQuery(r: Pick<WeekRow, "player_name" | "allday_name" | "team_abbr">, q: string): boolean {
   const t = q.trim()
   if (!t) return true
-  if (r.team_abbr && t.length <= 3 && r.team_abbr.toLowerCase() === t.toLowerCase()) return true
+  const abbr = t.toLowerCase() === "was" ? "wsh" : t.toLowerCase()
+  if (r.team_abbr && t.length <= 3 && r.team_abbr.toLowerCase() === abbr) return true
   return textIncludes(r.player_name, t) || textIncludes(r.allday_name ?? "", t)
 }
 
@@ -290,6 +294,7 @@ type Res = PromiseLike<{ data: Array<Record<string, unknown>> | null; error: { m
 type WeekQuery = {
   select: (cols: string) => WeekQuery
   eq: (col: string, value: string) => WeekQuery
+  gt: (col: string, value: number) => WeekQuery
   order: (col: string, opts: { ascending: boolean; nullsFirst?: boolean }) => WeekQuery
   limit: (n: number) => Res
   range: (from: number, to: number) => Res
@@ -360,6 +365,41 @@ export async function fetchBigWeeks(
   const n = await fetchWeek(db, week)
   if (!n.data) return { data: null, error: n.error }
   return { data: { week, weeks: d.data, rows: n.data, notHeld: false }, error: null }
+}
+
+/** How long after its last game a week is still "the last game week" on the overview (the Super Bowl bye is two weeks). */
+export const TOP_LINES_MAX_AGE_DAYS = 16
+
+export type WeekTopLines = { week: WeekDate; offense: WeekRow[]; defense: WeekRow[] }
+
+/**
+ * The best lines of the latest game week among players who HAVE All Day Moments, for the overview strip. data null with no
+ * error = there is no recent week (the offseason, or no week held), so the strip shows nothing; a failed read is an error.
+ */
+export async function fetchWeekTopLines(
+  db: WeekBoardClient,
+  now: number = Date.now(),
+  n = 3,
+): Promise<{ data: WeekTopLines | null; error: { message?: string } | null }> {
+  const d = await fetchWeekDates(db)
+  if (!d.data) return { data: null, error: d.error }
+  const week = d.data[0] ?? null
+  if (!week || now - utc(week.last_game ?? week.week_start) > TOP_LINES_MAX_AGE_DAYS * DAY) return { data: null, error: null }
+  const base = () => db.from("v_insights_allday_nfl_weeks").select(COLS).eq("week_start", week.week_start).gt("editions", 0)
+  const [off, def] = await Promise.all([
+    base().order("fp_half_ppr", { ascending: false, nullsFirst: false }).order("espn_id", { ascending: true }).limit(n),
+    base()
+      .order("def_big_plays", { ascending: false, nullsFirst: false })
+      .order("tackles", { ascending: false, nullsFirst: false })
+      .order("espn_id", { ascending: true })
+      .limit(n),
+  ])
+  if (off.error || !off.data) return { data: null, error: off.error ?? { message: "no data" } }
+  if (def.error || !def.data) return { data: null, error: def.error ?? { message: "no data" } }
+  const rows = (x: Array<Record<string, unknown>>) => x.map(normalizeWeekRow).filter((r): r is WeekRow => r !== null)
+  const offense = rows(off.data).filter((r) => (r.fp_half_ppr ?? 0) > 0)
+  const defense = rows(def.data).filter((r) => r.def_big_plays > 0)
+  return { data: offense.length + defense.length > 0 ? { week, offense, defense } : null, error: null }
 }
 
 /** The player's All Day page, by the name All Day uses; null when he has no Moment (no page to link). */

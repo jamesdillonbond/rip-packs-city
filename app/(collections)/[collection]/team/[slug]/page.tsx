@@ -31,6 +31,7 @@ import { Suspense } from "react"
 import MarketCapTile from "@/components/entity/MarketCapTile"
 import TopFansSection from "@/components/entity/TopFansSection"
 import { jsonLdScript } from "@/lib/seo/json-ld-script"
+import { bigWeeksTeamHref } from "@/lib/allday/big-weeks-href"
 import { BallerzTeamRoute } from "@/components/item-collection/BallerzTraitViews"
 import { ballerzTeamFromSlug } from "@/lib/flow-items/ballerz-traits-read"
 import { ballerzTeamHref } from "@/lib/flow-items/ballerz-traits"
@@ -311,6 +312,19 @@ export default async function TeamPage(props: { params: Promise<{ collection: st
             style={{ fontSize: 12, color: "var(--rpc-red-text)", letterSpacing: "0.04em", textDecoration: "none" }}
           >
             {detail.team_name} across every collection →
+          </Link>
+        </div>
+      )}
+      {/* 2026-12-24: the team's players on the last game week's board. Teams with no abbreviation get no link. */}
+      {collection === "nfl-all-day" && detail.abbreviation && !isExhibitionTeamSlug(slug) && (
+        <div style={{ marginTop: 6 }}>
+          <Link
+            href={bigWeeksTeamHref(detail.abbreviation)}
+            prefetch={false}
+            className="rpc-mono"
+            style={{ fontSize: 12, color: "var(--rpc-red-text)", letterSpacing: "0.04em", textDecoration: "none" }}
+          >
+            {detail.team_name} players in the last game week →
           </Link>
         </div>
       )}
