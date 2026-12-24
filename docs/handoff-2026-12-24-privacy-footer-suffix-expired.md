@@ -1,5 +1,7 @@
 # Handoff — the footer still says "PRIVACY (UPDATED NOV 20)" four days past its drop date
 
+> **SHIPPED 2026-12-24 by the surface-QA session itself (Trevor: "Fix it yourself").** See the ledger entry "Footer privacy link drops the Nov 20 flag". The rest of this doc is kept as the record.
+
 Written by the weekly surface QA (Cowork scheduled task, cloud), 2026-12-24 ~10:00 AM PT. HEAD when written: `60d8879`.
 
 ## Context

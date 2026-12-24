@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 11:09 AM PT — 🧹 CODE — Footer privacy link drops the Nov 20 flag; its 30-day window ended 12-20 (surface-QA session, attended: Trevor "Fix it yourself"; pushed inside the pacing window on his "Push now")
+
+- **What:** `components/SiteFooter.tsx` link text `PRIVACY (UPDATED NOV 20)` → `PRIVACY`; the comment records the 2026-11-20 → 2026-12-20 flag window. `__tests__/privacy-discloses-email-open-tracking.test.ts`: the footer case is re-pinned (plain `PRIVACY`, and the dated suffix must not come back); the three `/privacy` disclosure pins are unchanged, because the open-tracking pixel is still on.
+- **Proof:** the file's 4 tests pass; a planted defect (suffix restored) fails the re-pinned case; `npm run preflight` exit 0 (tsc, 6 CI guards, lint ratchet, related tests, 274 tree-walking guards, component coverage gate).
+- **Pacing:** other sessions deployed at 10:20, 10:40 and 10:57 AM PT; Trevor chose "Push now" over waiting for a 30-minute gap.
+- **Handoff closed:** `docs/handoff-2026-12-24-privacy-footer-suffix-expired.md` (marked shipped).
+- **Revert:** find the commit by message "Footer privacy link drops the Nov 20 flag; its window ended 12-20" and `git revert` it.
+
 ### 2026-12-24 · 10:55 AM PT — ✨ CODE + 🗄️ DB — Top Shot challenges open into the Moments they ask for, with a wallet check; finished trade-in auctions show what winning took
 
 Trevor's go for both halves ("Do it all", 10:21 AM PT). Database applied 10:24–10:25 AM PT; code is the commit after this one. Revert: the code commit; for the database, re-apply the bodies named in each migration's REVERT line (the four columns are additive).
