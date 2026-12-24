@@ -151,6 +151,8 @@ catalogue card; profile-page display for other collectors (nothing is public yet
 - Quote the fresh-card row (86 %). The misses are mostly 200 px thumbnails and stock images with a banner across the number, which a real card is not; a real phone in a real hand is still untested.
 - Of the 107 the camera read right, the catalogue listed the right card for 105, 101 of them in the first four, and usually it was the only one. The two absent are stamped or prize-pack copies filed under another set.
 - 0.5 to 2.7 s a card on a 2-core machine. All six sample photos read right through the real page in Chrome and in WebKit, plus one live camera read; nothing but the card line was sent.
+- **Slab labels:** 30 of 30 cert numbers read, by camera and by photo, on drawn PSA-style labels treated the same way. Real labels have more on them.
+- **After the push:** the live site's own `/ocr/` files, under the live headers, read three of three cards in Chrome and in WebKit. They total 5.3 MB compressed.
 
 **How it works.** `lib/physical/text-reader.ts` (browser) finds the lines, reads each one, and returns the text; `text-lines.ts` holds the arithmetic; `card-scan.ts` turns text into a card. Models and licence: `assets/ocr/README.md`. Only the card line is shown and sent (`cardLine`), not the rules text around it. The photo path reads the lower half, then the whole picture if that held no card number. The camera path maps the drawn guide to the frame: the preview crops the frame, and the old code read a strip lower than the box.
 

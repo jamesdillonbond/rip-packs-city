@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 3:00 PM PT — ⏳ CODE — the file-corruption guard learns `.onnx`; goes right behind the 3:20 PM PT push, no slot of its own (Cowork cloud, attended)
+
+- `Tree corruption` went red on `main` with the 2:47 PM entry's push: the scanner's two models are binary and the guard's list of binary types did not name them. One word in `scripts/check-tree-corruption.mjs`; 12,018 files clean. Nothing on the site changes.
+- **Revert:** `git revert` the commit.
+
 ### 2026-12-24 · 2:47 PM PT — ⚡ code — the card scanner reads cards: new on-device reader, its files get the policy they need, TCGplayer's credit line (Cowork cloud, attended: Trevor "Keep going", 1:25 PM PT)
 
 - **What:** `/ocr/*` gets its own CSP so the reader's worker can start; it never had on the live site, in Chrome or Safari. tesseract.js replaced by two small PP-OCRv3 models (`assets/ocr/`, Apache-2.0) on `onnxruntime-web`; the card-line parser learned the formats real cards print; the camera reads what is under the drawn guide. TCGplayer's prescribed credit on every page that shows its prices.
