@@ -37,10 +37,11 @@
 //    wallet", to the same /share/<wallet> page the home-page wallet box opens.
 //    The address is passed through untouched (Solana keys are case-sensitive).
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useNarrowViewport } from "@/lib/hooks/use-narrow-viewport";
 import { searchKindLabel } from "@/lib/search/href";
+import { SEARCH_PANEL_GUTTER_PX, SEARCH_PANEL_MAX_WIDTH_PX, SEARCH_PANEL_MIN_WIDTH_PX, searchPanelRightShift } from "@/lib/search/panel-offset";
 import { proxyIpfsImageUrl } from "@/lib/ipfs-media";
 import { isSupportedAddress } from "@/lib/address";
 
@@ -77,6 +78,9 @@ export default function GlobalSearch() {
   const [status, setStatus] = useState<Status>("idle");
   const [active, setActive] = useState(0);
   const boxRef = useRef<HTMLDivElement | null>(null);
+  // How far the result panel slides right of the box so it stays on screen (0 on a
+  // desktop header). Measured when the panel opens and on resize: see panel-offset.ts.
+  const [panelShift, setPanelShift] = useState(0);
   const seqRef = useRef(0);
 
   const trimmed = q.trim();
@@ -112,6 +116,19 @@ export default function GlobalSearch() {
     }, DEBOUNCE_MS);
     return () => clearTimeout(t);
   }, [trimmed]);
+
+  const measurePanel = useCallback(() => {
+    const el = boxRef.current;
+    if (!el) return;
+    setPanelShift(searchPanelRightShift(el.getBoundingClientRect().right, document.documentElement.clientWidth));
+  }, []);
+
+  // A rotated phone or a resized window moves the box under an open panel.
+  useEffect(() => {
+    if (!open) return;
+    window.addEventListener("resize", measurePanel);
+    return () => window.removeEventListener("resize", measurePanel);
+  }, [open, measurePanel]);
 
   // Close on outside click.
   useEffect(() => {
@@ -263,8 +280,8 @@ export default function GlobalSearch() {
         aria-controls="rpc-gs-listbox"
         aria-activedescendant={showPanel && active >= 0 && active < shown.length ? `rpc-gs-opt-${active}` : undefined}
         className="rpc-gs-input"
-        onChange={(e) => { setQ(e.target.value); setOpen(true); }}
-        onFocus={() => setOpen(true)}
+        onChange={(e) => { measurePanel(); setQ(e.target.value); setOpen(true); }}
+        onFocus={() => { measurePanel(); setOpen(true); }}
         onKeyDown={onKeyDown}
         style={{
           width: "100%",
@@ -281,16 +298,20 @@ export default function GlobalSearch() {
       />
       {(showPanel || tooShort) && (
         <div
+          data-testid="rpc-gs-panel"
           style={{
             position: "absolute",
             top: 38,
             // Right-anchored, not left+right: the input shrinks in a crowded
             // header (flex 0 1 320px), and a left-anchored panel with a 320px
             // minimum would then extend past the right edge of the viewport.
+            // 2026-12-24: on a phone the box ends mid-screen, so a right-anchored
+            // panel started off the LEFT edge and the results could not be read.
+            // panelShift slides it back so its widest size starts one gutter in.
             left: "auto",
-            right: 0,
-            minWidth: 320,
-            maxWidth: "min(420px, calc(100vw - 32px))",
+            right: panelShift ? -panelShift : 0,
+            minWidth: `min(${SEARCH_PANEL_MIN_WIDTH_PX}px, calc(100vw - ${2 * SEARCH_PANEL_GUTTER_PX}px))`,
+            maxWidth: `min(${SEARCH_PANEL_MAX_WIDTH_PX}px, calc(100vw - ${2 * SEARCH_PANEL_GUTTER_PX}px))`,
             background: "var(--rpc-header-bg)",
             border: "1px solid var(--rpc-border)",
             borderRadius: 8,

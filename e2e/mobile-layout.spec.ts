@@ -496,6 +496,57 @@ async function measureOverflow(page: import("playwright/test").Page, vw: number)
   }, vw)
 }
 
+// 2026-12-24: the header search's result panel is anchored to the right edge of the
+// search box, and on a phone that edge is mid-screen, so the panel began 110 to 140px
+// off the LEFT of the screen and no result could be read. The overflow checks above
+// cannot see it: content that leaves by the left edge adds no scroll width. Fixed in
+// lib/search/panel-offset.ts. The one-character hint uses the same panel and needs no
+// search answer, so this check does not depend on the search API being up.
+for (const vp of [PHONE, NARROW]) {
+  test.describe(`header search results at ${vp.width}px`, () => {
+    test.use({ viewport: vp, isMobile: true, hasTouch: true })
+
+    // Two headers: the home page's, and a collection page's, where the box is narrower
+    // and ends further left (208px of 390), which is where the panel left the screen
+    // furthest. Measured on production before the fix: the result list began at -143px
+    // on a collection page at 390; the hint began at -33px (market, 390), -91px
+    // (market, 320) and -36px (home, 320). Home at 390 fitted.
+    for (const path of ["/", "/nba-top-shot/market"]) {
+    test(`${path}: the result panel sits inside the screen at ${vp.width}px`, async ({ page }) => {
+      await page.goto(path, { waitUntil: "domcontentloaded" })
+      const input = page.locator('input[aria-label="Search the catalog"]:visible').first()
+      await expect(input).toBeVisible({ timeout: 20000 })
+      const measure = () =>
+        page.evaluate(() => {
+          const inp = [...document.querySelectorAll('input[aria-label="Search the catalog"]')].find(
+            (el) => (el as HTMLElement).offsetParent !== null,
+          )
+          const panel = inp?.nextElementSibling as HTMLElement | null
+          if (!panel) return null
+          const r = panel.getBoundingClientRect()
+          return { left: Math.round(r.left), right: Math.round(r.right), vw: document.documentElement.clientWidth }
+        })
+
+      await input.fill("l")
+      await expect(page.getByText("Type one more character to search.")).toBeVisible({ timeout: 10000 })
+      const hint = await measure()
+      expect(hint, "the one-character hint panel was not found next to the search box").not.toBeNull()
+      expect(hint!.left, `hint panel starts at ${hint!.left}px on a ${hint!.vw}px screen`).toBeGreaterThanOrEqual(0)
+      expect(hint!.right, `hint panel ends at ${hint!.right}px on a ${hint!.vw}px screen`).toBeLessThanOrEqual(hint!.vw)
+
+      // With a real query the panel holds results, "no matches" or "unavailable":
+      // whichever it is, it must be on screen.
+      await input.fill("lebron")
+      await page.waitForTimeout(4000)
+      const results = await measure()
+      expect(results, "the result panel was not found next to the search box").not.toBeNull()
+      expect(results!.left, `result panel starts at ${results!.left}px on a ${results!.vw}px screen`).toBeGreaterThanOrEqual(0)
+      expect(results!.right, `result panel ends at ${results!.right}px on a ${results!.vw}px screen`).toBeLessThanOrEqual(results!.vw)
+    })
+    }
+  })
+}
+
 for (const vp of [PHONE, NARROW]) {
   test.describe(`pack chase surfaces at ${vp.width}px`, () => {
     test.use({ viewport: vp, isMobile: true, hasTouch: true })

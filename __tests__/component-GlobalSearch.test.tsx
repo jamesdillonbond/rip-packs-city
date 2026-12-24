@@ -238,6 +238,61 @@ describe("GlobalSearch", () => {
 // 2026-12-15 deep audit F-1: a wallet pasted into the header box dead-ended at
 // "No matches for 0x…" — the catalog holds no wallet rows. A supported address
 // must offer the wallet page first, never conclude there is nothing.
+describe("GlobalSearch — the result panel stays on a phone's screen (2026-12-24)", () => {
+  // jsdom has no layout, so the box's position and the screen width are supplied; the
+  // real-browser check is e2e/mobile-layout.spec.ts ("header search results").
+  function withLayout(boxRight: number, viewportWidth: number) {
+    const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+      x: 0, y: 0, top: 0, left: boxRight - 143, right: boxRight, bottom: 32, width: 143, height: 32, toJSON: () => ({}),
+    } as DOMRect)
+    const width = vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(viewportWidth)
+    return () => { rect.mockRestore(); width.mockRestore() }
+  }
+
+  it("slides the panel right when the search box ends mid-screen, for results and for the one-character hint", async () => {
+    const restore = withLayout(208, 390)
+    try {
+      response = { ok: true, body: { results: [hit()], meta: {} } }
+      const { getByLabelText, getByTestId, findByText } = render(<GlobalSearch />)
+      const input = getByLabelText("Search the catalog")
+      type(input, "d")
+      expect(getByTestId("rpc-gs-panel").style.right).toBe("-166px")
+      type(input, "dame")
+      await findByText("Damian Lillard")
+      expect(getByTestId("rpc-gs-panel").style.right).toBe("-166px")
+      expect(getByTestId("rpc-gs-panel").style.left).toBe("auto")
+    } finally {
+      restore()
+    }
+  })
+
+  it("leaves the panel where it was on a desktop header (no-change control)", async () => {
+    const restore = withLayout(900, 1280)
+    try {
+      const { getByLabelText, getByTestId } = render(<GlobalSearch />)
+      type(getByLabelText("Search the catalog"), "d")
+      expect(getByTestId("rpc-gs-panel").style.right).toBe("0px")
+    } finally {
+      restore()
+    }
+  })
+
+  it("re-measures when the window is resized under an open panel", async () => {
+    let restore = withLayout(900, 1280)
+    try {
+      const { getByLabelText, getByTestId } = render(<GlobalSearch />)
+      type(getByLabelText("Search the catalog"), "d")
+      expect(getByTestId("rpc-gs-panel").style.right).toBe("0px")
+      restore()
+      restore = withLayout(208, 390)
+      fireEvent(window, new Event("resize"))
+      await waitFor(() => expect(getByTestId("rpc-gs-panel").style.right).toBe("-166px"))
+    } finally {
+      restore()
+    }
+  })
+})
+
 describe("GlobalSearch — a pasted wallet", () => {
   it("offers 'Look up this wallet' to /share/<wallet> instead of 'No matches'", async () => {
     const { container, findByText, queryByText } = render(<GlobalSearch />)
