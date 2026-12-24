@@ -12,6 +12,19 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 1:04 PM PT — ⚡ CODE — the Analytics pack summary reads every collection once and keeps it ten minutes, instead of one full walk per collection (Claude Code cloud, evening-audit thread, Trevor "Keep going" 11:08 AM)
+
+- **Why.** `analytics_packs_summary(p_collections)` walks every pack in every collection and filters at the end, so one collection costs what all of them do: 80,743 buffers for `{topshot}` against 85,993 for NULL (read 11:52 AM). The Analytics tab asks per collection; after a deploy each of those was a cold walk (6.6 s, 13 timeouts in 5.5 hours on 12-24, and one more on my own probe at 12:09 PM today).
+- **What.** `lib/analytics/packs-summary.ts`: the route asks for all collections, keeps the answer 600 s (`unstable_cache`), and picks the requested keys out of it. Requests arriving together on one instance share one read.
+- **Same answer, proven on production 11:50 AM:** for every key in the all-collections answer the single-collection call equalled the picked entry; a two-key call equalled the two picked entries; `ufc` and `nba_top_shot` gave `{}` both ways.
+- **Kept honest:** a failed read throws and is never kept; `minutes_since_refresh` is derived from each collection's `last_refresh` when the answer is served; a kept answer older than 60 minutes is answered as an error. 11 tests, each rule proven with a planted defect (7 of 7 fail).
+- **Not changed:** the database function, the response shape, the CDN header. The liquidity panel is not covered: its function filters before it probes, so an all-collections read there costs the sum.
+- **Expect:** `[analytics/packs/summary] shared read ok` once per ten minutes in the route log instead of one read per collection; fewer `packs_summary_failed` after a deploy. Whether the kept answer survives a deploy is not known and gets read after the next one.
+- **Checks:** preflight exit 0 (12:35 PM, two upstream pushes back; the route tests, the type check and the lint ratchet were run again on the merged tree before the push).
+- **Pacing:** this thread's last code push was 12:02 PM. Pushed right behind three other sessions' code pushes (12:59, 1:01 and 1:02 PM) so the builds share one cold cache. Statement-timeout kills since 5:13 PM PT 12-23: 9, none after 11:06 AM; the same clock window on the three nights before read 11, 16 and 2.
+- **Revert:** find the commit by message "Analytics pack summary: one shared read for every collection" and `git revert` it. No database change.
+- **Also in the docs commit, nothing applied:** the Top Shot rip-pricing job measured (29,526 rips fetched to return 114, 27,555 blocks, 14.5 s a statement); one partial index queued with its steps in `docs/pending-sql/20261224-pack-rips-ts-unpriced-index.README.md` (handoff 12-23 queue item 32).
+
 ### 2026-12-24 · 1:04 PM PT — ⚡ code — a way to dispute a PSA slab another collector added first; the privacy page names physical cards and wallet connections (Cowork cloud, attended: Trevor "Keep going", 11:56 AM PT)
 
 - **What:** "This is my slab" on `/cards` and `/cards/scan` (preview accounts only) when a cert is on another profile; `POST /api/physical/cert-dispute`; `/admin/cert-disputes` with its route, linked from `/admin`. `/privacy`: physical cards, PSA, and the two places a Flow wallet can be connected. That page had said there was "no wallet connection anywhere on the site" since before trades opened on 10-31.
