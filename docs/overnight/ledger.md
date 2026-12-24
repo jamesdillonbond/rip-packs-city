@@ -71,6 +71,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **Daily Player read:** `lib/flow-items/mfl-catalog.ts` takes the seventh read longest ago (median read time of 15 sampled Players a slice) instead of the UTC day's. Checked against production 12:20 PM PT: it picks slice 2, the one 12-19 missed, so 12-25 5:23 AM PT catches it up. If the read times cannot be read it falls back to the calendar and the run fails saying so.
 - **Copy:** "Squad value by day" says a new rating can take up to a week to count.
 - **Live 1:11 PM PT (`05e3984`), rendered:** board at 390 dark and 1280 light, MFL overview, Players and Binder at 390: 200, no sideways scroll, no page errors; JSON answers with every part read, share card 200, sitemap lists it. The first run of the new Player read is 12-25, 5:23 AM PT; a check is scheduled for 6:10 AM PT.
+- **CI on `05e3984`:** one component shard failed on an unhandled "window is not defined" from the new board's own test file (all 3,412 tests passed); the re-run was green. The test now unmounts after each case; pushed 1:28 PM PT behind All Day's 1:26 push. Test only.
 - **Revert:** `git revert` the commit "MFL Player Prices board; the daily Player read catches up a missed day". No DB half.
 
 ### 2026-12-24 · 12:40 PM PT — ⏳ CODE next — Top Shot "Coming up": the auctions Top Shot has announced (Trevor, 12:26 PM PT: "Yes"; **1:35 PM PT code slot reserved**, behind the 12:54, 1:00 and 1:05 ones, ahead of the 1:45)
