@@ -293,6 +293,53 @@ describe("GlobalSearch — the result panel stays on a phone's screen (2026-12-2
   })
 })
 
+describe("GlobalSearch — the header settles under an open panel (2026-12-24)", () => {
+  // On a collection page a header button mounts about 0.7s after first paint and the
+  // search box shrinks from 223px to 145px (its right edge moves 287 → 209). No window
+  // resize fires; the box's own size change is the only signal.
+  it("re-measures when the search box itself is resized, and stops watching when the panel closes", async () => {
+    const observed: Element[] = []
+    let fire: (() => void) | null = null
+    let disconnected = 0
+    class FakeResizeObserver {
+      constructor(cb: () => void) { fire = cb }
+      observe(el: Element) { observed.push(el) }
+      unobserve() {}
+      disconnect() { disconnected++ }
+    }
+    vi.stubGlobal("ResizeObserver", FakeResizeObserver)
+    const layout = (boxRight: number, viewportWidth: number) => {
+      const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+        x: 0, y: 0, top: 0, left: boxRight - 143, right: boxRight, bottom: 32, width: 143, height: 32, toJSON: () => ({}),
+      } as DOMRect)
+      const width = vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(viewportWidth)
+      return () => { rect.mockRestore(); width.mockRestore() }
+    }
+    let restore = layout(287, 390)
+    try {
+      const { getByLabelText, getByTestId, queryByTestId } = render(<GlobalSearch />)
+      const input = getByLabelText("Search the catalog")
+      type(input, "d")
+      expect(getByTestId("rpc-gs-panel").style.right).toBe("-87px")
+      expect(observed.length).toBe(1)
+      expect(observed[0].contains(input)).toBe(true)
+
+      // The header settles: the box now ends at 209px. Nothing else changes.
+      restore()
+      restore = layout(209, 390)
+      expect(fire).not.toBeNull()
+      fire!()
+      await waitFor(() => expect(getByTestId("rpc-gs-panel").style.right).toBe("-165px"))
+
+      fireEvent.keyDown(input, { key: "Escape" })
+      await waitFor(() => expect(queryByTestId("rpc-gs-panel")).toBeNull())
+      expect(disconnected).toBeGreaterThanOrEqual(1)
+    } finally {
+      restore()
+    }
+  })
+})
+
 describe("GlobalSearch — a pasted wallet", () => {
   it("offers 'Look up this wallet' to /share/<wallet> instead of 'No matches'", async () => {
     const { container, findByText, queryByText } = render(<GlobalSearch />)

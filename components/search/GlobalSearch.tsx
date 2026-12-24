@@ -123,11 +123,22 @@ export default function GlobalSearch() {
     setPanelShift(searchPanelRightShift(el.getBoundingClientRect().right, document.documentElement.clientWidth));
   }, []);
 
-  // A rotated phone or a resized window moves the box under an open panel.
+  // The box can move under an open panel: a rotated phone, a resized window, and
+  // (measured 2026-12-24 on a collection page at 390px) a header button that mounts
+  // late and squeezes the box 78px narrower in the first second after load. A panel
+  // opened in that second kept the earlier slide and sat 24 to 57px off the left
+  // until the next keystroke. The box is the flex item that absorbs the squeeze, so
+  // watching its size sees the header settle.
   useEffect(() => {
     if (!open) return;
     window.addEventListener("resize", measurePanel);
-    return () => window.removeEventListener("resize", measurePanel);
+    const el = boxRef.current;
+    const observer = el && typeof ResizeObserver !== "undefined" ? new ResizeObserver(measurePanel) : null;
+    if (observer && el) observer.observe(el);
+    return () => {
+      window.removeEventListener("resize", measurePanel);
+      observer?.disconnect();
+    };
   }, [open, measurePanel]);
 
   // Close on outside click.

@@ -527,21 +527,33 @@ for (const vp of [PHONE, NARROW]) {
           return { left: Math.round(r.left), right: Math.round(r.right), vw: document.documentElement.clientWidth }
         })
 
-      await input.fill("l")
-      await expect(page.getByText("Type one more character to search.")).toBeVisible({ timeout: 10000 })
-      const hint = await measure()
-      expect(hint, "the one-character hint panel was not found next to the search box").not.toBeNull()
-      expect(hint!.left, `hint panel starts at ${hint!.left}px on a ${hint!.vw}px screen`).toBeGreaterThanOrEqual(0)
-      expect(hint!.right, `hint panel ends at ${hint!.right}px on a ${hint!.vw}px screen`).toBeLessThanOrEqual(hint!.vw)
+      // A keystroke typed before the page hydrates is lost (the first "l" opened
+      // nothing for over 2s on a cold home page), so type until the hint answers.
+      const hintText = page.getByText("Type one more character to search.")
+      await expect(async () => {
+        await input.fill("")
+        await input.fill("l")
+        await expect(hintText).toBeVisible({ timeout: 1500 })
+      }).toPass({ timeout: 30000 })
+
+      // The header can still be settling when the panel opens: on a collection page a
+      // late button moves the box 78px in the first second. The panel follows it, so
+      // the property is where the panel ENDS UP, polled, not one instant's reading. A
+      // panel that stays off screen (the defect) never satisfies the poll.
+      const leftEdge = async () => (await measure())?.left ?? -9999
+      const roomOnRight = async () => {
+        const m = await measure()
+        return m ? m.vw - m.right : -9999
+      }
+      await expect.poll(leftEdge, { timeout: 10000, message: "the one-character hint panel starts off the left of the screen" }).toBeGreaterThanOrEqual(0)
+      await expect.poll(roomOnRight, { timeout: 10000, message: "the one-character hint panel ends off the right of the screen" }).toBeGreaterThanOrEqual(0)
 
       // With a real query the panel holds results, "no matches" or "unavailable":
       // whichever it is, it must be on screen.
       await input.fill("lebron")
-      await page.waitForTimeout(4000)
-      const results = await measure()
-      expect(results, "the result panel was not found next to the search box").not.toBeNull()
-      expect(results!.left, `result panel starts at ${results!.left}px on a ${results!.vw}px screen`).toBeGreaterThanOrEqual(0)
-      expect(results!.right, `result panel ends at ${results!.right}px on a ${results!.vw}px screen`).toBeLessThanOrEqual(results!.vw)
+      await page.waitForTimeout(1500)
+      await expect.poll(leftEdge, { timeout: 15000, message: "the result panel starts off the left of the screen" }).toBeGreaterThanOrEqual(0)
+      await expect.poll(roomOnRight, { timeout: 15000, message: "the result panel ends off the right of the screen" }).toBeGreaterThanOrEqual(0)
     })
     }
   })
