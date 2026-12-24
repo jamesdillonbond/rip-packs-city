@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { createFlowEvmSource, decodeAbiString, LOG_RANGE, parseDataUri, type RpcPost } from "@/lib/flow-items/evm-node"
+import { createFlowEvmPost, createFlowEvmSource, decodeAbiString, decodeAggregate3, encodeAggregate3, LOG_RANGE, MULTICALL3, parseDataUri, type RpcPost } from "@/lib/flow-items/evm-node"
 
 // Flow EVM read from the chain's own node (2026-12-24), after the explorer's API began answering 403.
 const C = "0x798b0effe43a1144acf1be107f2e04bc5688fab6"
@@ -14,6 +14,22 @@ const abi = (s: string) => {
   return "0x" + (32).toString(16).padStart(64, "0") + b.length.toString(16).padStart(64, "0") + b.toString("hex").padEnd(Math.ceil(b.length / 32) * 64, "0")
 }
 const meta = (name: string) => `data:application/json;utf8,${JSON.stringify({ name, image: "ipfs://Q/1.png", attributes: [{ trait_type: "setID", value: "2" }] })}`
+
+/** Multicall3 itself, written apart from the module: reads aggregate3 calldata, answers in its return layout. */
+const w = (n: number) => n.toString(16).padStart(64, "0")
+const multicall = (data: string, answer: (to: string, inner: string) => string): string => {
+  const h = data.slice(10)
+  const at = (byte: number) => parseInt(h.slice(byte * 2, byte * 2 + 64), 16)
+  const n = at(32)
+  const rows = Array.from({ length: n }, (_, i) => {
+    const t = 64 + at(64 + i * 32)
+    const b = t + at(t + 64)
+    const r = answer("0x" + h.slice(t * 2 + 24, t * 2 + 64), "0x" + h.slice((b + 32) * 2, (b + 32 + at(b)) * 2)).slice(2)
+    return w(1) + w(64) + w(r.length / 2) + r.padEnd(Math.ceil(r.length / 64) * 64, "0")
+  })
+  let off = n * 32
+  return "0x" + w(32) + w(n) + rows.map((r) => { const o = w(off); off += r.length / 2; return o }).join("") + rows.join("")
+}
 
 type Handler = (method: string, params: unknown[]) => unknown
 const node = (h: Handler, log: Array<{ method: string; params: unknown[] }> = []): RpcPost => async (batch) =>
@@ -42,7 +58,8 @@ describe("tokens", () => {
   const ids = [23259, 443]
   const answer: Handler = (method, params) => {
     if (method === "eth_blockNumber") return "0x55479e3"
-    const data = (params[0] as { data: string }).data
+    const { to, data } = params[0] as { to: string; data: string }
+    if (to === MULTICALL3) return multicall(data, (t, inner) => { expect(t).toBe(C); return answer("eth_call", [{ to: C, data: inner }]) as string })
     if (data === "0x18160ddd") return num(2)
     const arg = parseInt(data.slice(10), 16)
     if (data.startsWith("0x4f6ccce7")) return num(ids[arg])
@@ -58,17 +75,49 @@ describe("tokens", () => {
       expect.objectContaining({ id: "443", owner: { hash: HOLDER }, metadata: expect.objectContaining({ name: "Baller #346" }) }),
     ])
     const calls = log.filter((c) => c.method === "eth_call")
-    expect(calls).toHaveLength(7)
+    // Supply, then one Multicall3 call each for ids, owners and metadata: never one request per token.
+    expect(calls).toHaveLength(4)
     expect(new Set(calls.map((c) => c.params[1]))).toEqual(new Set(["0x55479e3"]))
   })
   it("one failed call makes the whole list incomplete, never a shorter list", async () => {
-    const r = await createFlowEvmSource(node((m, p) => (m === "eth_call" && (p[0] as { data: string }).data.startsWith("0x6352211e") ? new Error("header not found") : answer(m, p)))).tokens(C)
+    const r = await createFlowEvmSource(node((m, p) => (m === "eth_call" && (p[0] as { data: string }).data.includes("6352211e") ? new Error("header not found") : answer(m, p)))).tokens(C)
     expect(r).toMatchObject({ items: [], complete: false })
     expect(r.error).toContain("header not found")
   })
   it("a node that is down is reported, with no supply claimed", async () => {
     const r = await createFlowEvmSource(async () => { throw new Error("HTTP 503 mainnet.evm.nodes.onflow.org") }).tokens(C)
     expect(r).toEqual({ items: [], complete: false, error: "HTTP 503 mainnet.evm.nodes.onflow.org", supply: null, block: null })
+  })
+})
+
+describe("Multicall3", () => {
+  const ok = multicall(encodeAggregate3(C, ["0x4f6ccce7" + w(1), "0x18160ddd"]), (_t, inner) => (inner === "0x18160ddd" ? num(9) : abi("x".repeat(40))))
+  it("asks for each read in order and gives back each answer whole", () => {
+    expect(decodeAggregate3(ok, 2)).toEqual([abi("x".repeat(40)), num(9)])
+  })
+  it("refuses a short, failed or cut-off answer", () => {
+    expect(() => decodeAggregate3(ok, 3)).toThrow("2 answers to 3 reads")
+    expect(() => decodeAggregate3(ok.slice(0, -64), 2)).toThrow("truncated")
+    expect(() => decodeAggregate3("0x" + w(32) + w(1) + w(32) + w(0) + w(64) + w(0), 1)).toThrow("a read failed")
+    expect(() => decodeAggregate3("0x", 1)).toThrow("truncated")
+  })
+})
+
+describe("the transport", () => {
+  const run = async (statuses: number[]) => {
+    const waits: number[] = []
+    let i = 0
+    const post = createFlowEvmPost((async () => { const status = statuses[Math.min(i++, statuses.length - 1)]; return { ok: status === 200, status, json: async () => ["ok"] } }) as unknown as typeof fetch, async (ms) => { waits.push(ms) })
+    return { out: await post([]).catch((e: Error) => e.message), waits, sent: () => i }
+  }
+  it("waits and asks again when the node says slow down, then gives up with its status", async () => {
+    expect(await run([429, 503, 200])).toMatchObject({ out: ["ok"], waits: [2000, 5000] })
+    const r = await run([429])
+    expect(r.out).toBe("HTTP 429 mainnet.evm.nodes.onflow.org")
+    expect(r.sent()).toBe(5)
+  })
+  it("does not retry a refusal that waiting cannot fix", async () => {
+    expect(await run([403])).toMatchObject({ out: "HTTP 403 mainnet.evm.nodes.onflow.org", waits: [] })
   })
 })
 

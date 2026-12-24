@@ -24,7 +24,16 @@ export async function generateMetadata(props: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }): Promise<Metadata> {
   const { collection } = await props.params;
-  if (getCollection(collection)?.id !== "mfl") return {};
+  const registry = getCollection(collection);
+  if (registry?.id === "ballerz" && (await props.searchParams).kind === "versus") {
+    // One address for every pair: 9,902 Ballerz make 49 million of them.
+    return {
+      title: "Compare Two Ballerz — Ratings, Looks & Streetball Odds",
+      description: "Put two Ballerz side by side: ratings, rarity, looks, Pickup salary, and who wins at H-O-R-S-E and Rumble by the Streetball contracts' own rules.",
+      alternates: { canonical: "/ballerz/market?kind=versus" },
+    };
+  }
+  if (registry?.id !== "mfl") return {};
   const view = mflViewFrom(await props.searchParams);
   if (view === "players") return {};
   const m = MFL_VIEW_META[view];

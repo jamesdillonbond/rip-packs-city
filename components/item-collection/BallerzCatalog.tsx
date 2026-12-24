@@ -58,7 +58,7 @@ export async function BallerzCatalog({ searchParams, page }: { searchParams: SP;
   return (
     <section className="rpc-card" style={card} aria-label="BALLERZ catalog">
       <h2 style={h2}>BALLERZ catalog</h2>
-      <p style={{ ...muted, marginBottom: 8 }}><Link href="/ballerz/market?kind=sneaker">Sneakerz catalog →</Link>{" · "}<Link href="/ballerz/traits">Every trait and how rare it is →</Link></p>
+      <p style={{ ...muted, marginBottom: 8 }}><Link href="/ballerz/market?kind=sneaker">Sneakerz catalog →</Link>{" · "}<Link href="/ballerz/traits">Every trait and how rare it is →</Link>{" · "}<Link href="/ballerz/market?kind=versus">Compare two Ballerz →</Link></p>
       <form method="get" action="/ballerz/market" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12, alignItems: "center" }}>
         <label style={muted}>
           {"Baller # "}

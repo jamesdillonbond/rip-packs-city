@@ -36,6 +36,7 @@ import { pickupSalary } from "@/lib/flow-items/streetball-squad"
 import { accessoriesOf, ballerzTeamHref, traitHref, traitLines } from "@/lib/flow-items/ballerz-traits"
 import { readBallerzTraitBoard, readSimilarBallerz } from "@/lib/flow-items/ballerz-traits-read"
 import { SimilarBallerz } from "@/components/item-collection/BallerzTraitViews"
+import { CompareWith } from "@/components/item-collection/BallerzVersus"
 import InteractiveSlab from "@/components/InteractiveSlab"
 import { finishFromBadges } from "@/lib/slab-3d"
 
@@ -256,6 +257,7 @@ export async function BallerDetail({ templateId, nftId }: { templateId: number |
           <Stat label="Dunks" value={String(b.dunks ?? "—")} caption={rankCaption(p.ranks.dunks, p.total)} />
         </div>
         <p style={{ ...muted, fontSize: 12, marginTop: 8 }}>{`Ratings are part of the Baller, set when it was minted. Overall is their average. Ranks are among all ${formatCount(p.total)} minted Ballerz; Ballerz with the same rating share a rank.`}</p>
+        <CompareWith templateId={b.template_id} />
       </section>
 
       <section className="rpc-card" style={card} aria-label="Traits">

@@ -6,7 +6,8 @@
 //
 //   tokens     the Gaia ERC-721 is enumerable: totalSupply → tokenByIndex → ownerOf + tokenURI
 //              (metadata is stored on chain), all pinned to ONE block, so the list is a census of
-//              that block. 225 tokens = 676 calls in 14 batches.
+//              that block. The reads go through Multicall3, so 225 tokens = about 10 requests:
+//              asked one by one (676 calls) the node answers Vercel with HTTP 429.
 //   transfers  eth_getLogs over a block range; the node allows 10,000 blocks per call (about
 //              108,000 blocks a day, so 11 calls). The caller keeps a cursor.
 //   one sale   the transaction (what was sent, to whom) and its receipt (what moved).
@@ -18,7 +19,11 @@ export const FLOW_EVM_NODE = "https://mainnet.evm.nodes.onflow.org"
 const TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
 /** The node refuses a wider eth_getLogs range. */
 export const LOG_RANGE = 10_000
-const BATCH = 50
+const BATCH = 10
+/** Multicall3's canonical address, deployed on Flow EVM: one eth_call answers many reads. */
+export const MULTICALL3 = "0xca11bde05977b3631167028862be2a173976ca11"
+/** Reads per Multicall3 call: metadata is about 1 KB a token. */
+const MULTI = 100
 /** Seaport 1.6 and 1.5: the contracts an OpenSea purchase on Flow EVM is sent to. */
 export const SEAPORT_CONTRACTS: ReadonlySet<string> = new Set([
   "0x0000000000000068f116a894984e2db1123eb395",
@@ -52,6 +57,38 @@ export function decodeAbiString(data: string): string {
   const body = h.slice(off + 64, off + 64 + len)
   if (body.length !== len) throw new Error("abi string: truncated")
   return Buffer.from(body, "hex").toString("utf8")
+}
+
+/** Calldata of Multicall3.aggregate3 over one target; a failed read fails the whole call (allowFailure false). */
+export function encodeAggregate3(target: string, datas: string[]): string {
+  const tuples = datas.map((d) => {
+    const h = d.slice(2)
+    return target.slice(2).toLowerCase().padStart(64, "0") + word(0) + word(0x60) + word(h.length / 2) + h.padEnd(Math.ceil(h.length / 64) * 64, "0")
+  })
+  let at = datas.length * 32
+  const offsets = tuples.map((t) => { const o = word(at); at += t.length / 2; return o })
+  return "0x82ad56cb" + word(32) + word(datas.length) + offsets.join("") + tuples.join("")
+}
+
+/** The return data of each read in an aggregate3 answer, in order. Throws unless all `n` are there and succeeded. */
+export function decodeAggregate3(data: unknown, n: number): string[] {
+  const h = typeof data === "string" && data.startsWith("0x") ? data.slice(2) : ""
+  const num = (byte: number) => {
+    const w = h.slice(byte * 2, byte * 2 + 64)
+    if (w.length !== 64) throw new Error("multicall: truncated")
+    return Number(BigInt("0x" + w))
+  }
+  const list = num(0)
+  if (num(list) !== n) throw new Error(`multicall: ${num(list)} answers to ${n} reads`)
+  return Array.from({ length: n }, (_, i) => {
+    const t = list + 32 + num(list + 32 + i * 32)
+    if (num(t) !== 1) throw new Error("multicall: a read failed")
+    const b = t + num(t + 32)
+    const len = num(b)
+    const body = h.slice((b + 32) * 2, (b + 32 + len) * 2)
+    if (body.length !== len * 2) throw new Error("multicall: truncated")
+    return "0x" + body
+  })
 }
 
 /** The JSON metadata in a `data:application/json;utf8,…` (or base64) token URI; null when it is not inline JSON. */
@@ -103,9 +140,18 @@ export function createFlowEvmSource(post: RpcPost): EvmSource {
         const call = (data: string): RpcCall => ({ method: "eth_call", params: [{ to: contract, data }, at] })
         const [s] = await run([call("0x18160ddd")])
         supply = Number(BigInt(String(s)))
-        const ids = (await run(Array.from({ length: supply }, (_, i) => call("0x4f6ccce7" + word(i))))).map((r) => Number(BigInt(String(r))))
-        const owners = await run(ids.map((id) => call("0x6352211e" + word(id))))
-        const uris = await run(ids.map((id) => call("0xc87b56dd" + word(id))))
+        const many = async (datas: string[]): Promise<string[]> => {
+          const out: string[] = []
+          for (let i = 0; i < datas.length; i += MULTI) {
+            const part = datas.slice(i, i + MULTI)
+            const [r] = await run([{ method: "eth_call", params: [{ to: MULTICALL3, data: encodeAggregate3(contract, part) }, at] }])
+            out.push(...decodeAggregate3(r, part.length))
+          }
+          return out
+        }
+        const ids = (await many(Array.from({ length: supply }, (_, i) => "0x4f6ccce7" + word(i)))).map((r) => Number(BigInt(r)))
+        const owners = await many(ids.map((id) => "0x6352211e" + word(id)))
+        const uris = await many(ids.map((id) => "0xc87b56dd" + word(id)))
         const items = ids.map((id, i) => ({ id: String(id), owner: { hash: addr(owners[i]) }, metadata: parseDataUri(decodeAbiString(String(uris[i]))) ?? {} }))
         return { items, complete: true, error: null, supply, block }
       } catch (e) {
@@ -166,12 +212,21 @@ export function createFlowEvmSource(post: RpcPost): EvmSource {
   }
 }
 
-/** The production transport: one bounded POST per batch. */
-export const postFlowEvm: RpcPost = async (batch) => {
-  const res = await fetch(FLOW_EVM_NODE, {
-    method: "POST", headers: { "content-type": "application/json", "user-agent": "rippackscity.com flow-items-indexer" },
-    body: JSON.stringify(batch), signal: AbortSignal.timeout(20_000), cache: "no-store",
-  })
-  if (!res.ok) throw new Error(`HTTP ${res.status} ${new URL(FLOW_EVM_NODE).host}`)
-  return res.json()
+/** Waits before each retry of a request the node refused for its rate or could not serve just then. */
+const RETRY_MS = [2_000, 5_000, 10_000, 20_000]
+
+/** The production transport: one bounded POST per batch, retried on 429 and 5xx; any other answer throws at once. */
+export function createFlowEvmPost(fetchFn: typeof fetch = fetch, sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms))): RpcPost {
+  return async (batch) => {
+    for (let attempt = 0; ; attempt++) {
+      const res = await fetchFn(FLOW_EVM_NODE, {
+        method: "POST", headers: { "content-type": "application/json", "user-agent": "rippackscity.com flow-items-indexer" },
+        body: JSON.stringify(batch), signal: AbortSignal.timeout(20_000), cache: "no-store",
+      })
+      if (res.ok) return res.json()
+      if ((res.status !== 429 && res.status < 500) || attempt >= RETRY_MS.length) throw new Error(`HTTP ${res.status} ${new URL(FLOW_EVM_NODE).host}`)
+      await sleep(RETRY_MS[attempt])
+    }
+  }
 }
+export const postFlowEvm: RpcPost = createFlowEvmPost()
