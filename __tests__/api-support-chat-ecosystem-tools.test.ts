@@ -561,7 +561,8 @@ describe("concierge — get_trade_in (2026-10-31)", () => {
   it("mode auction board relays meta.open_auctions and each row's official value; a failed open read stays null, never an empty list", async () => {
     stubFetch([jsonRoute("/api/public/insights/trade-in-auctions", { rows: [{ player_name: "Jayson Tatum", bid_value: 500, official_value: 700, official_auction: "Trade in: Earn a Tatum Moment" }], meta: { estimate: true, open_auctions: [{ title: "Trade in: Earn a Tatum Moment", closes_at: "2026-12-21T20:00:00Z", eligible_editions: 99, values_read_at: "2026-12-18T10:56:00Z" }] } })])
     const r: Result = await drive("get_trade_in", { mode: "auction", player: "tatum", limit: 5 })
-    expect(r.meta.open_auctions).toEqual([{ title: "Trade in: Earn a Tatum Moment", closes_at: "2026-12-21T20:00:00Z", eligible_editions: 99, values_read_at: "2026-12-18T10:56:00Z" }])
+    // 2026-12-24: the close is relayed as Pacific text, never the UTC stamp the model read out as the wrong day.
+    expect(r.meta.open_auctions).toEqual([{ title: "Trade in: Earn a Tatum Moment", closes_pt: "Mon, Dec 21, 12:00 PM PT", eligible_editions: 99, values_read_at: "2026-12-18T10:56:00Z" }])
     expect(r.rows[0]).toMatchObject({ bid_value: 500, official_value: 700, official_auction: "Trade in: Earn a Tatum Moment" })
     stubFetch([jsonRoute("/api/public/insights/trade-in-auctions", { rows: [], meta: { open_auctions: null } })])
     const failed: Result = await drive("get_trade_in", { mode: "auction", player: "tatum", limit: 5 })
@@ -574,7 +575,7 @@ describe("concierge — get_trade_in (2026-10-31)", () => {
     const r: Result = await drive("get_trade_in", { mode: "auction", wallet: "0xBD94CADE097E50AC", limit: 1 })
     expect(r).toMatchObject({ status: "ok", total_bid_value_estimate: 345.5 })
     expect(r.open_auctions.status).toBe("ok")
-    expect(r.open_auctions.auctions[0]).toMatchObject({ title: "Trade in: Earn a Tatum Moment", closes_at: "2026-12-21T20:00:00Z", eligible_moments: 4, eligible_editions: 2, total_official_value: 1934.5 })
+    expect(r.open_auctions.auctions[0]).toMatchObject({ title: "Trade in: Earn a Tatum Moment", closes_pt: "Mon, Dec 21, 12:00 PM PT", eligible_moments: 4, eligible_editions: 2, total_official_value: 1934.5 })
     expect(r.open_auctions.auctions[0].top).toHaveLength(1)
     expect(String(r.open_auctions.note)).toMatch(/Top Shot's OWN/)
 

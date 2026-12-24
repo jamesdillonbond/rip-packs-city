@@ -5,6 +5,8 @@ import ChallengesBoard from "@/components/challenges/ChallengesBoard"
 import type { ChallengeRow } from "@/lib/challenges/board"
 
 vi.mock("@/lib/telemetry/track", () => ({ track: vi.fn() }))
+const own = vi.hoisted(() => ({ wallet: null as string | null }))
+vi.mock("@/lib/hooks/useOwnFlowWallet", () => ({ useOwnFlowWallet: () => ({ wallet: own.wallet, loading: false }) }))
 
 const row = (over: Partial<ChallengeRow> = {}): ChallengeRow => ({
   challengeId: "c1", slug: "tsq-1", name: "Complete Mojo", challengeType: "set_locking", endsAt: "2099-01-05T04:00:00Z",
@@ -17,6 +19,7 @@ const fetchMock = vi.fn()
 
 beforeEach(() => {
   fetchMock.mockReset()
+  own.wallet = null
   vi.stubGlobal("fetch", fetchMock)
 })
 afterEach(() => {
@@ -50,6 +53,23 @@ describe("ChallengesBoard", () => {
     expect(fetchMock.mock.calls[0][0]).toBe("/api/topshot/challenges?wallet=somebody")
     expect(screen.getByText("$610.00")).toBeTruthy()
     expect(screen.getByText("4 of 10")).toBeTruthy()
+  })
+
+  it("a signed-in reader's own wallet is checked on arrival, once, and called theirs; signed out asks nothing", async () => {
+    render(<ChallengesBoard challenges={[row()]} />)
+    expect(fetchMock).not.toHaveBeenCalled()
+    cleanup()
+    own.wallet = "0xbd94cade097e50ac"
+    fetchMock.mockReturnValue(json({ walletIndexed: true, challenges: [row({ ownedCount: 4, momentsHeld: 4, missingCount: 6, costToComplete: 610 })] }))
+    const { rerender } = render(<ChallengesBoard challenges={[row()]} />)
+    await screen.findByText(/Showing what your wallet still needs/)
+    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(["/api/topshot/challenges?wallet=0xbd94cade097e50ac"])
+    // another wallet replaces it, and the own one does not come back
+    check("somebody")
+    await screen.findByText(/Showing what somebody still needs/)
+    own.wallet = "0x0000000000000001"
+    rerender(<ChallengesBoard challenges={[row()]} />)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
   it("a failed check says nothing about the wallet and leaves the cards as they were", async () => {

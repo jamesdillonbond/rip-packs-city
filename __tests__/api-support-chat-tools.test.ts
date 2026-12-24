@@ -397,6 +397,9 @@ describe("concierge tools — data reads", () => {
       net_ev_usd: 18,
       worth_it: true,
     })
+    // 2026-12-24: the raw UTC stamp (2026-07-20T00:00Z) was read out as July 20; it ends July 19, 5 PM PT.
+    expect((r.challenges as Array<Record<string, unknown>>)[0].ends_pt).toBe("Sun, Jul 19, 5:00 PM PT")
+    expect(JSON.stringify(r)).not.toContain("2026-07-20T")
 
     A.createCalls.length = 0
     // The CURRENT-feed arm (see concierge-challenges-empty-is-not-a-market-claim for stale / unknown).

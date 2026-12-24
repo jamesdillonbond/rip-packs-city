@@ -19,7 +19,7 @@ import { PRINTING_PREMIUM_WINDOW_DAYS } from "@/lib/candy/printing-premiums";
 import { brandedOpsHtml } from "@/lib/ops-alert";
 import { closestSeries, parseTeamSeriesChecklists } from "@/lib/entity/team-series-checklists";
 import { fetchChallengeFeed } from "@/lib/challenges/hub-fetchers";
-import { ladderLines, rewardNow, withKnownCostOnly } from "@/lib/challenges/board";
+import { fmtEndsPt, ladderLines, rewardNow, withKnownCostOnly } from "@/lib/challenges/board";
 import { fetchAuctionResults, nameKey, overAskSummary } from "@/lib/insights/trade-in-auction-results";
 import { priceRuleNotes } from "@/lib/fmv-basis";
 import { capKind, capSaleSentence, pickCapSale, type CapSale } from "@/lib/concierge/cap-sale";
@@ -1966,6 +1966,17 @@ function annotateEmptyTopSales(raw: string, coll: string, pulseRaw: string, wind
 }
 
 /**
+ * Auction closing times as Pacific text ("Wed, Dec 30, 12:00 PM PT") in place of the raw UTC stamp, which the model
+ * reads out as the UTC day: an 8 PM PT close became the next day (seen 2026-12-24 on a challenge).
+ */
+function closesInPt(json: string): string {
+  return json.replace(/"(official_)?closes_at":"([^"]+)"/g, (whole, official: string | undefined, iso: string) => {
+    const pt = fmtEndsPt(iso);
+    return pt ? `"${official ?? ""}closes_pt":${JSON.stringify(pt)}` : whole;
+  });
+}
+
+/**
  * The trade-in route's `open_auctions` block, for the concierge. Three states, never two: the read failed or came
  * back in another shape → `unavailable`; read ok and nothing open → an empty `auctions`; otherwise, per auction,
  * the wallet's eligible Moments and their total at Top Shot's own values (`values_read_at: null` = Top Shot's
@@ -1981,7 +1992,7 @@ function openAuctionsForConcierge(raw: unknown, limit: number): Record<string, u
     note: "official = Top Shot's OWN bid values for an auction open now (not RPC's estimate). Eligibility is by edition. " + TRADE_IN_MOMENT_RULE + " An auction with values_read_at null has not been read yet: do not say 'none eligible' for it.",
     auctions: (o.auctions as Array<Record<string, unknown>>).map((a) => ({
       title: a?.title ?? null,
-      closes_at: a?.closes_at ?? null,
+      closes_pt: typeof a?.closes_at === "string" ? fmtEndsPt(a.closes_at) : null,
       values_read_at: a?.values_read_at ?? null,
       eligible_moments: a?.values_read_at == null ? null : (a?.eligible_moments ?? null),
       eligible_editions: a?.values_read_at == null ? null : (a?.eligible_editions ?? null),
@@ -5471,7 +5482,8 @@ async function executeToolInner(
             ? { reward_for_finishing_now: r?.label ?? null, reward_ladder: ladderLines(c.rewardTiers).map((l) => l.text) }
             : { top_reward: r?.label ?? null };
         })(),
-        ends_at: c.endsAt, completion_pct: c.completionPct, missing_steps: c.missingCount, required_steps: c.totalRequired,
+        // Pacific time, ready to quote: from the raw UTC stamp it told a collector Clamps ends Jan 5 (it is Jan 4, 8 PM PT).
+        ends_pt: fmtEndsPt(c.endsAt ?? null), completion_pct: c.completionPct, missing_steps: c.missingCount, required_steps: c.totalRequired,
         listed_steps: c.totalSlots ?? null, moments_required: c.momentsRequired ?? null, moments_held: wallet ? c.momentsHeld ?? null : null,
         cost_to_complete_usd: c.costToComplete, reward_value_usd: c.rewardValue, net_ev_usd: c.netEv, worth_it: c.worthIt,
         // 0 is what the feed sends before anyone claims, not a count of finishers
@@ -6151,7 +6163,7 @@ async function executeToolInner(
       if (league === "nba" || league === "wnba") qs.set("league", league);
       const set = String(toolInput.set ?? "").trim().slice(0, 60);
       if (set) qs.set("set", set);
-      return fetchPublicInsight(base, `/api/public/insights/trade-in-auctions?${qs.toString()}`, limit);
+      return closesInPt(await fetchPublicInsight(base, `/api/public/insights/trade-in-auctions?${qs.toString()}`, limit));
     }
     if (!walletIn) {
       const player = String(toolInput.player ?? "").trim().slice(0, 60);

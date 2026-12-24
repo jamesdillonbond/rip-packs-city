@@ -62,10 +62,13 @@ export type Row = {
   fmv_usd: number | null
   confidence: string | null
   fmv_computed_at: string | null
+  /** The one copy's last sale (1-of-1s only). null = none on file, which is not "never sold". */
+  last_sale_usd?: number | null
+  last_sale_at?: string | null
 }
 
 type ApiResponse = {
-  meta: { fetched_at: string; total_rows: number; elapsed_ms: number }
+  meta: { fetched_at: string; total_rows: number; elapsed_ms: number; last_sales_ok?: boolean }
   rows: Row[]
 }
 
@@ -106,6 +109,18 @@ function fmtUsd(n: number | null): string {
   if (v >= 1000) return `$${(v / 1000).toFixed(v >= 10000 ? 0 : 1)}k`
   if (v >= 100) return `$${v.toFixed(0)}`
   return `$${v.toFixed(2)}`
+}
+
+/** A real sale, so to the dollar ($1,600), not the board's rounded $1.6k. */
+function fmtSale(n: number): string {
+  return n >= 100 ? `$${Math.round(n).toLocaleString("en-US")}` : `$${n.toFixed(2)}`
+}
+
+/** "Feb 2026", in Pacific time like every date on the site. */
+function fmtSaleMonth(iso: string): string | null {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return null
+  return d.toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "America/Los_Angeles" })
 }
 
 function fmtInt(n: number | null): string {
@@ -170,6 +185,7 @@ function TrophyTile({ r, hero = false }: { r: Row; hero?: boolean }) {
   // A closed market's value is the last one observed before it closed (UFC
   // Strike), so it reads as historical, never as a live quote.
   const closed = isMarketClosed(collectionSlug(r.collection))
+  const soldIn = r.last_sale_usd != null && r.last_sale_at ? fmtSaleMonth(r.last_sale_at) : null
 
   return (
     <Link href={href} className={`rpc-tr-tile ${hero ? "rpc-tr-tile-hero" : ""}`}>
@@ -197,6 +213,11 @@ function TrophyTile({ r, hero = false }: { r: Row; hero?: boolean }) {
       <div className="rpc-tr-body">
         <div className="rpc-tr-name">{title}</div>
         {r.set_name ? <div className="rpc-tr-set">{r.set_name}</div> : null}
+        {soldIn ? (
+          <div className="rpc-tr-sold">
+            Last sold {fmtSale(Number(r.last_sale_usd))} · {soldIn}
+          </div>
+        ) : null}
         <div className="rpc-tr-stats">
           <span className="rpc-tr-circ">{r.is_one_of_one ? "1 minted" : isContradictedOne(r) ? "count unconfirmed" : `${fmtInt(r.circulation_count)} minted`}</span>
           <span className="rpc-tr-fmv-wrap">
@@ -224,13 +245,17 @@ type Props = {
   initialFetchedAt: string | null
   /** Non-null only when the server-side default fetch FAILED (not when it was empty). */
   initialDegraded?: DegradedSummary | null
+  /** false = the board loaded but its last-sale read did not. */
+  initialLastSalesOk?: boolean
 }
 
 export default function TrophiesBoardClient({
   initialRows,
   initialFetchedAt,
   initialDegraded = null,
+  initialLastSalesOk = true,
 }: Props) {
+  const [lastSalesOk, setLastSalesOk] = useState(initialLastSalesOk)
   const [rows, setRows] = useState<Row[]>(initialRows)
   // Held in state, not read straight from the prop, so a successful filter/sort
   // refetch CLEARS it — the rows on screen are then complete.
@@ -294,6 +319,7 @@ export default function TrophiesBoardClient({
         const j = (await r.json()) as ApiResponse
         setRows(j.rows ?? [])
         setFetchedAt(j.meta?.fetched_at ?? null)
+        setLastSalesOk(j.meta?.last_sales_ok !== false)
         setDegraded(null)
       } catch (e: unknown) {
         if ((e as { name?: string })?.name === "AbortError") return
@@ -358,6 +384,12 @@ export default function TrophiesBoardClient({
           </span>
           <span className="rpc-tr-meta-sep">·</span>
           <span className="rpc-tr-meta">No signup</span>
+          {!lastSalesOk ? (
+            <>
+              <span className="rpc-tr-meta-sep">·</span>
+              <span className="rpc-tr-meta">Last sales couldn&apos;t load</span>
+            </>
+          ) : null}
         </div>
       </section>
 
@@ -495,7 +527,8 @@ export default function TrophiesBoardClient({
             Most trophies have <em>never traded</em>, so the value shown is
             often a standing ask or a last-known sale rather than a live quote.
             An unpriced trophy isn&apos;t worthless; it&apos;s a grail nobody has
-            put a number on yet. FMV from the RPC model.
+            put a number on yet. FMV from the RPC model. &ldquo;Last sold&rdquo; is
+            the latest sale we have on file for a 1-of-1&apos;s only copy.
           </p>
         </div>
 
@@ -751,6 +784,13 @@ const CSS = `
   text-transform: uppercase;
   color: var(--rpc-text-muted);
   white-space: nowrap;
+}
+.rpc-tr-sold {
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  color: var(--rpc-text-muted);
 }
 .rpc-tr-fmv-wrap { display: inline-flex; align-items: baseline; gap: 6px; }
 .rpc-tr-fmv {

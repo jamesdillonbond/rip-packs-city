@@ -31,7 +31,8 @@
 //     rows: [{ edition_id, external_id, collection, collection_id, name,
 //              player_name, set_name, team_name, tier, series,
 //              circulation_count, thumbnail_url, video_url, is_one_of_one,
-//              is_ultimate, fmv_usd, confidence, fmv_computed_at }, ...]
+//              is_ultimate, fmv_usd, confidence, fmv_computed_at,
+//              last_sale_usd, last_sale_at  (1-of-1s only; null = none on file, not "never sold") }, ...]
 //   }
 //
 // CACHE: 1-hour s-maxage. FMV recomputes on its own cron and trophies move
@@ -42,6 +43,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin as supabase } from "@/lib/supabase";
 import { boardUnavailable } from "@/lib/insights/board-error";
 import { fetchTrophiesBoard, TROPHY_COLLECTIONS } from "@/lib/insights/trophies-board";
+import { withLastSales } from "@/lib/insights/trophy-last-sales";
 import { PINNACLE_TROPHY_COLLECTION } from "@/lib/insights/trophy-collections";
 
 import { boardRowMeta } from "@/lib/insights/board-meta"
@@ -96,6 +98,7 @@ export async function GET(req: NextRequest) {
   if (error) {
     return boardUnavailable(error, "insights/trophies");
   }
+  const sales = await withLastSales((data ?? []) as Record<string, unknown>[], supabase);
 
   const elapsedMs = Date.now() - startedAt;
   console.log(
@@ -114,12 +117,15 @@ export async function GET(req: NextRequest) {
           : "v_insights_trophies",
       ...boardRowMeta(data?.length ?? 0, limit),
       elapsed_ms: elapsedMs,
+      // false = the last-sale read failed, so every last_sale_* below is unknown rather than "no sale".
+      last_sales_ok: sales.ok,
       filters: { collection, type, sort, limit },
     },
-    rows: data ?? [],
+    rows: sales.rows,
   });
 
   // 1-hour edge cache. FMV recomputes on its own cron; trophies move slowly.
-  res.headers.set("Cache-Control", "public, s-maxage=3600, stale-while-revalidate=300");
+  // A failed last-sale read is kept for a minute, not the hour.
+  res.headers.set("Cache-Control", sales.ok ? "public, s-maxage=3600, stale-while-revalidate=300" : "public, s-maxage=60");
   return res;
 }

@@ -19,6 +19,7 @@
 // Metadata + JSON-LD live in layout.tsx (server-rendered).
 
 import { fetchTrophiesBoard } from "@/lib/insights/trophies-board"
+import { withLastSales } from "@/lib/insights/trophy-last-sales"
 import { boardStatus, summarizeDegraded } from "@/lib/insights/board-status"
 import { withBoardBudget } from "@/lib/insights/board-page-fetch"
 import TrophiesBoardClient, { type Row } from "./TrophiesBoardClient"
@@ -51,6 +52,8 @@ async function fetchInitialRows(): Promise<{ rows: Row[]; ok: boolean }> {
 
 export default async function TrophiesPage() {
   const { rows, ok } = await fetchInitialRows()
+  // Its own read and time budget: a slow sales read leaves the last-sale lines off, never the board.
+  const sales = await withLastSales(rows)
   // ⚠ `initialFetchedAt` is NULL, not the render clock, when the read FAILED.
   // "Updated <now>" is a claim about the DATA's freshness built from OUR clock: on
   // a failed read it told the reader our numbers were current at the same moment
@@ -60,9 +63,10 @@ export default async function TrophiesPage() {
   // honest error branch is not an honest page.
   return (
     <TrophiesBoardClient
-      initialRows={rows}
+      initialRows={sales.rows}
       initialDegraded={summarizeDegraded([boardStatus("Trophy Room", ok)])}
       initialFetchedAt={ok ? new Date().toISOString() : null}
+      initialLastSalesOk={sales.ok}
     />
   )
 }

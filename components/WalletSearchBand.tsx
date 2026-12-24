@@ -77,6 +77,7 @@ const SUPPRESSED = new Set([
   "/insights/account-value", // AccountValueSearch is the page's whole point
   "/insights/tc-report", // the report itself, driven by ?wallet=
   "/insights/squeeze-check", // wallet-scoped tool with its own input
+  "/nba-top-shot/challenges", // has its own box, answered on the page; this one navigated away from it (2026-12-24)
 ])
 
 // `compact` is the phone-width placeholder (2026-12-06). Measured at 390 px the

@@ -243,6 +243,7 @@ describe("WalletSearchBand", () => {
     "/insights/account-value",
     "/insights/tc-report",
     "/insights/squeeze-check",
+    "/nba-top-shot/challenges",
   ])("suppresses itself on %s, which already is the wallet tool", (p) => {
     mockPath = p
     const { container } = render(<WalletSearchBand scope="insights" />)

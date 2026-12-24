@@ -169,3 +169,25 @@ describe("TrophiesBoardClient — league / brand pills", () => {
     expect(calls.some((u) => u.includes("property="))).toBe(false)
   })
 })
+
+// 2026-12-24: a 1-of-1's value is often an asking price; what its only copy last sold for sits beside it.
+describe("TrophiesBoardClient — last sale of a 1-of-1", () => {
+  const sold = { ...ufcRow, edition_id: "s1", collection: "nba_top_shot", fmv_usd: 9000, last_sale_usd: 1600, last_sale_at: "2026-02-21T09:21:52Z" } as Row
+  it("prints the price and the month, and prints nothing (never a claim) when no sale is on file", () => {
+    const { container } = render(
+      <TrophiesBoardClient initialRows={[sold, { ...sold, edition_id: "s2", last_sale_usd: null, last_sale_at: null }]} initialFetchedAt="2026-12-24T00:00:00Z" />,
+    )
+    const lines = Array.from(container.querySelectorAll(".rpc-tr-grid .rpc-tr-sold")).map((n) => n.textContent)
+    expect(lines).toEqual(["Last sold $1,600 · Feb 2026"])
+    expect(container.textContent).not.toContain("Last sales couldn't load")
+  })
+  it("dates a sale in Pacific time", () => {
+    const { container } = render(<TrophiesBoardClient initialRows={[{ ...sold, last_sale_at: "2026-03-01T05:00:00Z" }]} initialFetchedAt="2026-12-24T00:00:00Z" />)
+    expect(container.querySelector(".rpc-tr-grid .rpc-tr-sold")?.textContent).toContain("Feb 2026")
+  })
+  it("says so when the last-sale read failed, and the board stays", () => {
+    const { container } = render(<TrophiesBoardClient initialRows={[{ ...sold, last_sale_usd: null, last_sale_at: null }]} initialFetchedAt="2026-12-24T00:00:00Z" initialLastSalesOk={false} />)
+    expect(container.textContent).toContain("Last sales couldn't load")
+    expect(container.querySelectorAll(".rpc-tr-grid .rpc-tr-tile")).toHaveLength(1)
+  })
+})

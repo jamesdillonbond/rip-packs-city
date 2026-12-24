@@ -5,16 +5,18 @@
 // The live Top Shot challenges as cards (2026-12-24). Before this the page was a table that said "Search a wallet on
 // any challenge" with nothing to search, and the list of Moments a challenge needs existed only as an API.
 //
-//  · one wallet box for every challenge: a Top Shot username or a 0x address → what that wallet still needs, and its cost
+//  · one wallet box for every challenge: a Top Shot username or a 0x address → what that wallet still needs, and its cost.
+//    A signed-in reader's own wallet is checked on arrival; the box still takes any other.
 //  · each card opens into the Moments it asks for, cheapest eligible one first, each linked to its edition page
 //
 // The server renders the cards (names, rewards, costs are in the HTML); the wallet arm and the lists load on demand.
 // A failed read says it failed and claims nothing about the wallet or the challenge.
 
 import Link from "next/link"
-import { useRef, useState, type CSSProperties, type FormEvent } from "react"
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react"
 import HideAfter from "@/components/ui/HideAfter"
 import { fetchJson } from "@/lib/analytics/fetch-json"
+import { useOwnFlowWallet } from "@/lib/hooks/useOwnFlowWallet"
 import { track } from "@/lib/telemetry/track"
 import {
   PLAN_SLOTS_SHOWN,
@@ -49,7 +51,7 @@ type WalletState =
   | { kind: "idle" }
   | { kind: "loading" }
   | { kind: "problem"; text: string }
-  | { kind: "ok"; asked: string; indexed: boolean | null; rows: Map<string, ChallengeRow> }
+  | { kind: "ok"; asked: string; own: boolean; indexed: boolean | null; rows: Map<string, ChallengeRow> }
 
 type PlanState = { kind: "loading" } | { kind: "failed" } | { kind: "ok"; plan: ChallengePlan }
 
@@ -222,17 +224,15 @@ export default function ChallengesBoard({ challenges }: { challenges: ChallengeR
   const [wallet, setWallet] = useState<WalletState>({ kind: "idle" })
   const seq = useRef(0)
 
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    const asked = input.trim()
+  const check = (asked: string, own: boolean) => {
     const mine = ++seq.current
     if (!asked) {
       setWallet({ kind: "idle" })
       return
     }
     setWallet({ kind: "loading" })
-    track("challenge-wallet-check", { by: /^0x/i.test(asked) ? "address" : "username" })
-    const failed: WalletState = { kind: "problem", text: "Couldn't check that wallet just now. This says nothing about what it holds." }
+    track("challenge-wallet-check", { by: own ? "signed-in" : /^0x/i.test(asked) ? "address" : "username" })
+    const failed: WalletState = { kind: "problem", text: `Couldn't check ${own ? "your" : "that"} wallet just now. This says nothing about what it holds.` }
     fetch(`/api/topshot/challenges?wallet=${encodeURIComponent(asked)}`)
       .then(async (r): Promise<WalletState> => {
         if (r.status === 400) return { kind: "problem", text: "That isn't a Top Shot username or a 0x wallet address." }
@@ -245,6 +245,7 @@ export default function ChallengesBoard({ challenges }: { challenges: ChallengeR
         return {
           kind: "ok",
           asked,
+          own,
           indexed: typeof body!.walletIndexed === "boolean" ? body!.walletIndexed : null,
           rows: new Map((body!.challenges as ChallengeRow[]).map((c) => [c.challengeId, withKnownCostOnly(c)])),
         }
@@ -254,6 +255,20 @@ export default function ChallengesBoard({ challenges }: { challenges: ChallengeR
         if (seq.current === mine) setWallet(s)
       })
   }
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    check(input.trim(), false)
+  }
+
+  // Once, and only while the reader has not asked about a wallet themselves.
+  const { wallet: ownWallet } = useOwnFlowWallet()
+  useEffect(() => {
+    if (!ownWallet) return
+    const t = setTimeout(() => {
+      if (seq.current === 0) check(ownWallet, true)
+    }, 0)
+    return () => clearTimeout(t)
+  }, [ownWallet])
 
   const ok = wallet.kind === "ok" ? wallet : null
   const holdsNothing = ok != null && ok.indexed === null && [...ok.rows.values()].every((c) => (c.ownedCount ?? 0) === 0)
@@ -276,12 +291,12 @@ export default function ChallengesBoard({ challenges }: { challenges: ChallengeR
         {wallet.kind === "problem" ? <p style={{ ...small, marginBottom: 10 }}>{wallet.text}</p> : null}
         {ok?.indexed === false || holdsNothing ? (
           <p style={{ ...small, marginBottom: 10 }}>
-            RPC has no Top Shot Moments on file that count here for {ok!.asked}. If that wallet has never been read, open it on
+            RPC has no Top Shot Moments on file that count here for {ok!.own ? "your wallet" : ok!.asked}. If that wallet has never been read, open it on
             the <Link href="/nba-top-shot/collection" style={{ color: "var(--rpc-text-primary)" }}>Collection tab</Link> first,
             then check again.
           </p>
         ) : ok ? (
-          <p style={{ ...small, marginBottom: 10 }}>Showing what {ok.asked} still needs, from the Moments RPC has on file for it.</p>
+          <p style={{ ...small, marginBottom: 10 }}>Showing what {ok.own ? "your wallet" : ok.asked} still needs, from the Moments RPC has on file for it.</p>
         ) : null}
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 340px), 1fr))", gap: 14, alignItems: "start" }}>

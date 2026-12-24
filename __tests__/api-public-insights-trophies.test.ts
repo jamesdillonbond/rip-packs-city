@@ -12,6 +12,8 @@ vi.mock("@/lib/supabase", () => {
     select: () => b,
     eq: () => b,
     in: () => b,
+    gte: () => b,
+    gt: () => b,
     not: () => b,
     or: () => b,
     order: () => b,
@@ -60,6 +62,25 @@ describe("GET /api/public/insights/trophies", () => {
     expect(body.meta.source).toBe("v_insights_trophies")
     expect(body.meta.total_rows).toBe(1)
     expect(body.rows).toHaveLength(1)
+  })
+
+  // 2026-12-24: the last sale is a second read. This mock answers it with the board's own rows, which carry no sale.
+  it("carries the last sale of a 1-of-1, and says so when that read fails without failing the board", async () => {
+    state.data = [{ edition_id: "e1", collection: "nba_top_shot", is_one_of_one: true, fmv_usd: 9000, price_usd: 1600, sold_at: "2026-02-21T09:21:52Z" }]
+    const res = await GET(req(`${BASE}?collection=nba_top_shot`))
+    const body = await res.json()
+    expect(body.meta.last_sales_ok).toBe(true)
+    expect(body.rows[0]).toMatchObject({ last_sale_usd: 1600, last_sale_at: "2026-02-21T09:21:52Z" })
+    expect(res.headers.get("Cache-Control")).toContain("s-maxage=3600")
+    // 1,000 rows = a full page, so the sales read is incomplete; the board itself is fine.
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    state.data = Array.from({ length: 1000 }, () => state.data[0])
+    const partial = await GET(req(`${BASE}?collection=nba_top_shot&limit=500`))
+    const pb = await partial.json()
+    expect(partial.status).toBe(200)
+    expect(pb.meta.last_sales_ok).toBe(false)
+    expect(pb.rows[0].last_sale_usd).toBeNull()
+    expect(partial.headers.get("Cache-Control")).toBe("public, s-maxage=60")
   })
 
   it("meta.source names the table each collection is read from, not always the view", async () => {

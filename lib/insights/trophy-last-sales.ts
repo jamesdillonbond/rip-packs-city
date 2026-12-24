@@ -1,0 +1,105 @@
+// lib/insights/trophy-last-sales.ts
+//
+// The last sale of each 1-of-1 on the Trophy Room board. A 1-of-1's value is often an asking price; what the one copy
+// actually sold for, and when, sits beside it (2026-12-24: LaMelo Ball Holo Icon read $9.0k; it last sold for $1,600
+// in February).
+//
+// Only 1-of-1s: a sale of an edition with one copy is a sale of THAT copy, so no serial or printing question arises.
+//
+// ABSENCE IS NOT A CLAIM. A row with no sale here gets NULLs and the tile prints nothing; it never says "never sold".
+// `ok:false` = the read failed or came back incomplete, and then NO row carries a sale.
+//
+// NOT HERE, ON PURPOSE: "still in a pack". Measured 2026-12-24 for Top Shot's 603 1-of-1s: 34 sit with Top Shot's own
+// accounts in topshot_ownership, but every one of those rows dates from July and 13 of the 34 are on file in a wallet
+// since; and 63 that a collector holds still carry a weight above 0 in a pack's pool. Neither source can say it.
+
+import { supabaseAdmin } from "@/lib/supabase"
+
+/** Collections whose sales reach `sales_market`; Panini, Candy and Pinnacle keep theirs elsewhere or have none here. */
+const SALE_COLLECTIONS: ReadonlySet<string> = new Set(["nba_top_shot", "nfl_all_day", "laliga_golazos", "ufc_strike"])
+
+/** `sales` is partitioned by year. The earliest 1-of-1 sale on file is 2023-01-20, so older partitions are not read. */
+const SINCE = "2023-01-01T00:00:00Z"
+const CHUNK = 100
+/** PostgREST returns at most this many rows; a full page may be missing an edition's newest sale. */
+const PAGE = 1000
+export const LAST_SALES_BUDGET_MS = 5000
+
+type BoardRow = Record<string, unknown>
+export type WithLastSale<T> = T & { last_sale_usd: number | null; last_sale_at: string | null }
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Db = any
+
+async function readSales(db: Db, ids: string[]): Promise<Map<string, { usd: number; at: string }> | null> {
+  const chunks: string[][] = []
+  for (let i = 0; i < ids.length; i += CHUNK) chunks.push(ids.slice(i, i + CHUNK))
+  const answers = await Promise.all(
+    chunks.map((c) =>
+      db
+        .from("sales_market")
+        .select("edition_id, price_usd, sold_at")
+        .in("edition_id", c)
+        .gte("sold_at", SINCE)
+        .gt("price_usd", 0)
+        .order("sold_at", { ascending: false })
+        .order("id", { ascending: false })
+        .limit(PAGE),
+    ),
+  )
+  const last = new Map<string, { usd: number; at: string }>()
+  for (const { data, error } of answers) {
+    if (error || !Array.isArray(data) || data.length >= PAGE) {
+      console.error("[insights/trophies] last sales", error?.message ?? `incomplete read (${data?.length ?? "no"} rows)`)
+      return null
+    }
+    for (const s of data as Array<{ edition_id: string; price_usd: number | string; sold_at: string }>) {
+      // Newest first, so the first sale seen for an edition is its last.
+      if (!last.has(s.edition_id)) last.set(s.edition_id, { usd: Number(s.price_usd), at: s.sold_at })
+    }
+  }
+  return last
+}
+
+/** Adds last_sale_usd / last_sale_at to every row. Never throws and never fails the board; it has its own time budget, so
+ *  call it AFTER the board read, not inside the board's. */
+export async function withLastSales<T extends BoardRow>(
+  rows: T[],
+  db: Db = supabaseAdmin,
+  budgetMs: number = LAST_SALES_BUDGET_MS,
+): Promise<{ rows: WithLastSale<T>[]; ok: boolean }> {
+  const ids = [
+    ...new Set(
+      rows
+        .filter((r) => r.is_one_of_one === true && SALE_COLLECTIONS.has(String(r.collection)) && typeof r.edition_id === "string")
+        .map((r) => r.edition_id as string),
+    ),
+  ]
+  const blank = () => rows.map((r) => ({ ...r, last_sale_usd: null, last_sale_at: null }))
+  if (ids.length === 0) return { rows: blank(), ok: true }
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    const last = await Promise.race([
+      readSales(db, ids),
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => {
+          console.error(`[insights/trophies] last sales over ${budgetMs} ms`)
+          resolve(null)
+        }, budgetMs)
+      }),
+    ])
+    if (!last) return { rows: blank(), ok: false }
+    return {
+      rows: rows.map((r) => {
+        const s = last.get(String(r.edition_id))
+        return { ...r, last_sale_usd: s?.usd ?? null, last_sale_at: s?.at ?? null }
+      }),
+      ok: true,
+    }
+  } catch (e) {
+    console.error("[insights/trophies] last sales", e instanceof Error ? e.message : e)
+    return { rows: blank(), ok: false }
+  } finally {
+    clearTimeout(timer)
+  }
+}
