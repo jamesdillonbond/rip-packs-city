@@ -12,6 +12,9 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 8:46 AM PT — 🧹 code — X draft: Panini buyer kdmaiden tagged as @khyattdesai (Trevor confirmed, scheduled X draft session)
+- `X_HANDLES` in `scripts/social/x-draft.mjs` gains `kdmaiden: "khyattdesai"`; `docs/social/x-calendar.md` lists it under the confirmed handles. Text only — the image keeps the marketplace username. Revert: delete the line in both files.
+
 ### 2026-12-24 · 8:20 AM PT — 🚨 CODE — /insights/drops told collectors the Pinnacle Holiday 2026 draws close Mon 1/4; the official rules close them Tue 12/29 9 AM PT. Seven sales on no feed are now listed
 
 Found while researching Pinnacle's native updates (Trevor, 7:46 AM PT: build out Pinnacle features, roadmap, research, parity). The pack book (Atlas) ends a Pinnacle draw at the LEFTOVER sale's close, so the six open Princess / Pixar rows read "Draw requests close Mon 1/4 9 AM PT", and The Muppets' three read "Opens Tue 9 AM PT" though requests open Thu 12/24 9 AM PT. A collector trusting the page would have missed all nine draws. The daily X draft and its image read the same feed.
