@@ -3695,3 +3695,13 @@ A string label like `'sales_2026_trigger'` matches the first query and is not a 
 - A `NULL` limit needs no special case in the `LIMIT CASE` form: an unknown `filled` falls to `ELSE p_limit`, and `LIMIT NULL` is no limit.
 
 Record: ledger 2026-12-23 10:36 PM PT; migrations `20261224063045` and `20261224063600`; `supabase/tests/get_top_sales.sql`.
+
+## 2026-12-23 — "newest first until the page fills" over a filter no index carries: the EMPTY answer is the dearest one (`get_set_activity`)
+
+- ⛔ **`WHERE collection = X AND edition = ANY(big array) ORDER BY sold_at DESC LIMIT W` is costed as "walk the collection newest-first and stop at W matches".** When the set has few sales, or none, it never stops: Palm Garden Inklings (1,029 editions, 0 sales in the year) visited all 20,319 of Candy's year rows in the table, 12,960 pages, to return `[]`. The four widest Candy sets logged 48 timeouts in 7 days. **Measure the case with NOTHING to find before believing a paged read is cheap**: the full page is its best case.
+- ⭐ **Keys first, behind `OFFSET 0`.** Step K selects only `(edition_id, sold_at)` for the set's year inside a subquery ending in `OFFSET 0`, with the `ORDER BY … LIMIT` outside it. The fence makes the planner cost "this set's keys" (an index-only scan: about 310 pages, 0 heap fetches) and not the newest-first walk. Step R reads whole rows for the editions those keys name, at or above the oldest key. One snapshot, so R holds every row K saw.
+- ⚠ **Check, don't trust:** if R comes back shorter than K, run the original read. Keep that net even when the proof says it cannot fire; it is one comparison.
+- ⚠ **What did NOT move.** The function's first pass (the collection's newest 5,000 rows, about 3,800 pages) and planning (about 4,850 pages for an `= ANY` over a thousand uuids across year partitions) are untouched, so the whole call went 26,476 → 14,265 pages and not to 310. Quote the whole call, not the step.
+- ⚠ **A tie on a page edge is not a difference.** The read has no unique last key, so two same-instant sales can swap across a page boundary between any two calls, before or after a change. Compare sale TIMES for equality and row sets for the whole year, and count ties separately (45 comparisons: 45 the same times, 44 the same rows).
+
+Record: ledger 2026-12-23 11:31 PM PT; migration `20261224073133`; `supabase/tests/get_set_activity.sql`.

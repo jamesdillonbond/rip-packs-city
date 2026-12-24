@@ -6,7 +6,7 @@
 ## Where it stands
 **A reserved placeholder slot with nothing behind it: no data, no lanes and no product.** It is the 8th entry in [lib/collections.ts](../../../lib/collections.ts):
 - `id: "rwa"`, label "RWA Vaulted", `chain: "rwa"`, `dbChain: null`, partner "Courtyard / Beezie"
-- `pages: overview, collection, sniper, vault`, `published: false`
+- `pages: overview, collection`, `published: false` (it listed `sniper` and `vault` until 2026-12-23; see Open issues)
 - pitch: "Reserved for real-world-asset vaulted card coverage."
 
 What renders today:
@@ -18,7 +18,7 @@ Live reads, ~6:00 PM PT 10-17:
 - No `collections` row for RWA (7 rows exist).
 - No `rwa` / `courtyard` tables, and no pg_cron job or `pipeline_runs` lane.
 - The one related row, `evm_nft_contracts` id 1 `beezie_collectibles` (Base, chain 8453), is `is_active=false`.
-- **There is no `vault` route** under `app/(collections)/[collection]/`, so that registry tab points at nothing.
+- **There is no `vault` route** under `app/(collections)/[collection]/`. The registry no longer lists one (12-23).
 
 ## Shipped recently (since mid-September)
 Nothing for RWA. The only change that touched it: on 10-10 the collection ticker stopped falling back to Top Shot's copy for a collection with no list of its own. The code comment names `rwa` ([components/collection-chrome.tsx](../../../components/collection-chrome.tsx)). The `PopularOnCollection` test also uses `rwa` as its "outside the facade" control.
@@ -28,7 +28,7 @@ Nothing for RWA. The only change that touched it: on 10-10 the collection ticker
   - Beezie is **retired** ([chain-strategy.md](../../reference/chain-strategy.md), Flow EVM section). Its Base plane holds no active contract.
   - No Courtyard ingest exists, and no doc evaluates one.
   - The fields render only on the Coming Soon shell and the banner, so the blast radius is small. They are still claims.
-- **`"vault"` and `"sniper"` sit in `pages` with no backing.** `vault` has no route. A sniper is a deal-finder on a venue we do not index.
+- ✅ **Closed 2026-12-23: `"vault"` and `"sniper"` sat in `pages` with no backing.** `vault` had no route; a sniper is a deal-finder on a venue we do not index. The entry now lists `overview` and `collection` only, the dead `vault` page value and its three labels are gone, and `__tests__/collection-registry-pages-have-routes.test.ts` fails on any registry tab with no page file.
 - **`chain: "rwa"` is a registry-only chain value.** It has no `chain_type` enum member and no [lib/address.ts](../../../lib/address.ts) arm. Any code that dispatches on `chain` needs a defined answer for it. `dbChain: null` is the established "not established" value.
 
 ## Next — prioritized

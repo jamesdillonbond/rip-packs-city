@@ -101,7 +101,7 @@ Boards read precomputed MVs or cached reads. Their honesty layer is `boardUnavai
 
 **Next**
 3. **10-28 Search Console re-read** (checklist in the SEO doc §"2026-10-14 pass"). Gate for any further sitemap pruning: "Crawled – not indexed" and "Duplicate" counts.
-4. **11-11 rookie class rebuild**, then repoint `/insights/rookies` and `/insights/rookie-board`. Do not seed from the draft or the four partners.
+4. ✅ **Shipped early 2026-10-22** (the record is in `collections/nba-top-shot.md`, Next item 1; this line still read as open until 12-23): `/insights/rookies` and `/insights/rookie-board` carry a 2025 / 2026 class tab, and the 2026 class is Series 9 Rookie Debut membership, so it fills as the set mints. ↳ Read 11:43 PM PT 12-23: 49 rookies in `topshot_2026_rookie_index`, 294 editions on the board's 2026 tab (591 on 2025). **Still open:** Set Completers is 2025-only on purpose until Rookie Debut 2026 has its full set. — (original item) **11-11 rookie class rebuild**, then repoint `/insights/rookies` and `/insights/rookie-board`. Do not seed from the draft or the four partners.
 5. **A "cost to climb into the top N" Yearbook board**, only after Trevor supplies the official scoring.
 
 **Later**
