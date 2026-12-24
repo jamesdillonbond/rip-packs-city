@@ -90,12 +90,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **Terms:** candy.io section 11 (effective 2026-11-30) bars bots, scripts and scraping without written permission, so the Gold Series auction list stays hand-kept; no lane was built.
 - **Revert:** code, find the commit by message "Candy: sealed packs of every product" and `git revert` it first; then the DB lines in the migration header.
 
-### 2026-12-24 · 2:00 PM PT — ⏳ CODE next, right behind the 2:45 PM PT push — trophy cases take MFL Players and Clubs (Claude cloud, attended: Trevor "Keep going", 1:43 PM PT)
+### 2026-12-24 · 2:00 PM PT — ✨ CODE, live 2:50 PM PT (`2a002d9`, pushed 2:46 behind Pinnacle 2:44) — trophy cases take MFL Players and Clubs (Claude cloud, attended: Trevor "Keep going", 1:43 PM PT)
 
 - **What:** an MFL chip in the trophy picker (Clubs by division, then Players by rating, read live from the collector's saved Flow wallets); a pin is checked on chain and stores only what the chain says; the slab shows "79 OVR" or "DIV 8", the whole card, and links to the item's own page; share cards and the PDF draw it. Challenge cases refuse MFL. Packs are not pinnable.
 - **No DB change.** `trophy_moments.moment_id` holds `player:<id>` / `club:<id>` (the two id ranges overlap), `tier` the rating or division. No MFL tier word is shown: MFL publishes no rating-to-tier table RPC could check.
 - **Daily:** the `mfl-club-catalog` run (5:47 AM PT) re-reads every pinned MFL item from the contract and rewrites the rows that changed (`trophies_pinned` / `trophies_updated` / `trophies_missing` in `extra`; its failure fails the run).
 - **Read back before the push:** the pool, pin check and refresh ran against the live chain on Trevor's public wallet (110 items in 3.6 s cold, a pin check 75 ms, a Player held elsewhere refused); slabs and picker rendered at 390 and 1280 px.
+- **After the deploy:** `mfl-clubs` run by hand, ok, 0 pinned (nobody has one yet), 38.8 s; profile, trophy case and share card answer 200. ⚠ Not checked live: a signed-in pin, because it would change a real collector's case. First real pin: check the slab and `trophies_pinned` the next morning.
 - **Revert:** `git revert` the commit "Trophy cases take MFL Players and Clubs". Pins made before a revert would link to `/moment/player:<id>`: also `DELETE FROM trophy_moments WHERE collection_id = '46701f87-dc58-4edd-b38a-7b44d7acf6d4'`.
 
 ### 2026-12-24 · 1:47 PM PT — ⏳ DOCS — evening audit: one code push is ready and takes no slot of its own; it goes right behind the next reserved code push, UFC Strike's at 2:15 PM (Claude Code cloud, evening-audit thread)
