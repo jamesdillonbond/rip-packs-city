@@ -3621,3 +3621,42 @@ On scratch PG 16, `pg_sleep(2)` then `pg_sleep(3)`, each in its own `BEGIN … E
 - **The fix that measured: one index probe per key.** `unnest(keys) CROSS JOIN LATERAL (SELECT … WHERE key = k ORDER BY other_col DESC LIMIT n)`, then the outer `ORDER BY … LIMIT n`, in a SQL function called by `.rpc()`: 1,402 blocks for the same player, and the same 10 rows (set-diffed inside one statement, 0 differences). It needs an index that leads with the key and carries the order column (`idx_panini_sales_edition_sold_cover`). `panini_recent_sales_for_editions` / `panini_top_sales_for_editions`, migration `20261224022550`.
 - **PostgREST cannot express the per-key form**, so a `.in(<keys>).order(<other col>).limit(N)` chain on a large table is where to look. A scan on 12-23 found 22 such chains; the ones on large tables already read 25 keys at a time or are keyed on the wallet first. Reading keys in small chunks is the cheaper fix when every row is wanted; the function is the fix when only the top N across all keys is.
 - **A cap in code is a claim about the data.** The same file capped a player at 300 editions under a comment saying the largest had 33. The largest has 322, so 22 editions were left out with nothing saying so.
+
+## Year rollover: what names a year's partition goes quiet on January 1 (found 2026-12-23)
+
+`sales`, `fmv_snapshots` and `price_snapshots` are RANGE-partitioned by year in UTC, so the new year's partition takes every new row from **Dec 31, 4:00 PM PT**. Eight days before the 2027 rollover a census found five kinds of thing tied to the 2026 partitions by name. None of them fails loudly at the boundary; each one goes quiet, which is why nothing was tracking it.
+
+| Kind | What was found on 12-23 | What it would have done |
+|---|---|---|
+| Standalone indexes | 7 indexes created on a 2026 partition during the year (`CREATE INDEX … ON sales_2026`), all scanned daily, with no 2027 twin | Every reader falls back to a wider index or a scan as the new partition fills; building them later needs `CONCURRENTLY` on a hot table |
+| Triggers on a partition | `trg_topshot_insider_marketplace_buyback` on `sales_2026` only | The capture stops on the first 2027 sale |
+| reloptions | autovacuum scale factors set per partition | The new partition runs on defaults |
+| pg_cron commands | `VACUUM (ANALYZE) public.sales_2026` (job 383) | The hot partition is no longer the one vacuumed |
+| Function and view bodies | 14 functions and 1 materialized view reading `sales_2026` / `fmv_snapshots_2026`, one inserting into `price_snapshots_2026` | Zeros and "nothing missing" with every run green |
+
+⛔ **A partition's name in code is a date bug with a fuse.** It is usually put there for cost (planning against the parent reads a few thousand catalog buffers more, and a per-row probe with no time bound visits every partition). The cost reason holds only when the query has no time bound. With a rolling bound (`sold_at > now() - interval '7 days'`) the planner removes the other partitions when the query starts ("Subplans Removed" in the plan) and the parent costs the same: measured 12-23, 8,674 execution buffers both ways for Top Shot's 7-day read, and the newest-row legs came to 14 buffers. So: **name the parent and keep a time bound; where there is no bound, add one or read a current-state table.**
+
+⚠ **An unbounded read moved to the parent returns MORE rows** (2020 to 2025 as well), so an "ever sold" check needs its old lower bound kept explicit.
+
+⚠ **`INSERT INTO <partition>` reads as safe and is not:** `populate_price_snapshots_hourly` read `sales_2026` and wrote `price_snapshots_2026`. After the boundary the read finds nothing, so the insert never reaches the partition bound that would have raised. The run reports ok and nothing missing.
+
+**The census, for next December (or a nightly check).** Run it before the new partition takes rows; fix while it is empty, when an index build is instant and every "is it the same" proof is trivial because the new partition contributes no rows:
+
+```sql
+-- functions and views naming a year partition in CODE (line comments stripped)
+select 'function' kind, p.proname from pg_proc p
+ where p.pronamespace = 'public'::regnamespace and p.prokind in ('f','p')
+   and regexp_replace(p.prosrc, '--[^\n]*', '', 'g') ~ '(sales|fmv_snapshots|price_snapshots)_20[0-9][0-9]'
+union all
+select 'view', c.relname from pg_class c
+ where c.relnamespace = 'public'::regnamespace and c.relkind in ('v','m')
+   and pg_get_viewdef(c.oid) ~ '(sales|fmv_snapshots|price_snapshots)_20[0-9][0-9]';
+-- indexes on this year's partition with no twin on next year's (compare definitions after ' USING ')
+-- triggers: pg_trigger where tgrelid is a partition and not tgisinternal and tgparentid = 0
+-- reloptions: pg_class.reloptions of each pair
+-- cron: cron.job where command ~ '_20[0-9][0-9]'  (never print the command column whole: it can hold keys)
+```
+
+A string label like `'sales_2026_trigger'` matches the first query and is not a defect; read the hit before acting. Fixed 12-23: the indexes, trigger, reloptions and vacuum job (migration `20261224033256`), and four functions (`20261224035138`). The list of what was left is in `docs/handoff-2026-12-23-evening-full-audit.md`.
+
+⭐ **Changing a few lines of a 16,000-character function without retyping it:** `pg_get_functiondef` → `replace()` of the exact fragments → `EXECUTE`, inside the migration, refusing unless `md5(prosrc)` is the body you read before and the body you tested after, and unless volatility, SECURITY DEFINER, settings, owner and grants are unchanged. A wrong character in a fragment rolls the whole migration back with nothing changed (rehearsed on a local Postgres with two planted mistakes). The committed migration file then carries the literal `CREATE OR REPLACE` text, built locally from the same fragments, and says in its header how it was applied.
