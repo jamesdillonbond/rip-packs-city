@@ -1,0 +1,849 @@
+diff --git a/supabase/tests/expire_ended_challenges.sql b/supabase/tests/expire_ended_challenges.sql
+index aab63339f..61b9f808f 100644
+--- a/supabase/tests/expire_ended_challenges.sql
++++ b/supabase/tests/expire_ended_challenges.sql
+@@ -30,7 +30,7 @@ BEGIN
+   UPDATE public.challenges
+      SET status = 'ended'          -- updated_at is owned by the challenges_touch_updated_at trigger
+    WHERE collection_id = p_collection_id
+-     AND status = 'active'
++     AND status IN ('active', 'upcoming')  -- 2026-12-24: a quest first read as upcoming never left it
+      AND ends_at IS NOT NULL
+      AND ends_at < now();
+   GET DIAGNOSTICS v_n = ROW_COUNT;
+@@ -62,6 +62,14 @@ SELECT _assert_eq((SELECT status FROM challenges WHERE id = 3), 'active', 'NULL
+ SELECT _assert_eq((SELECT status FROM challenges WHERE id = 4), 'ended', 'already-ended stays ended');
+ SELECT _assert_eq((SELECT status FROM challenges WHERE id = 5), 'active', 'other collection is untouched');
+ 
++-- 2026-12-24: an 'upcoming' quest whose window has closed ends too; one still ahead stays upcoming.
++INSERT INTO challenges (collection_id, status, ends_at) VALUES
++  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'upcoming', now() - interval '40 days'),
++  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'upcoming', now() + interval '2 days');
++SELECT _assert_eq((SELECT expire_ended_challenges('95f28a17-224a-4025-96ad-adf8a4c63bfd')::text), '1', 'the closed upcoming quest is expired');
++SELECT _assert_eq((SELECT status FROM challenges WHERE id = 6), 'ended', 'closed upcoming → ended');
++SELECT _assert_eq((SELECT status FROM challenges WHERE id = 7), 'upcoming', 'future upcoming stays upcoming');
++
+ -- Idempotent: a second call for the same collection expires nothing more.
+ SELECT _assert_eq(
+   (SELECT expire_ended_challenges('95f28a17-224a-4025-96ad-adf8a4c63bfd')::text),
+diff --git a/supabase/tests/get_active_challenges.sql b/supabase/tests/get_active_challenges.sql
+index c9b5a5695..5071917a7 100644
+--- a/supabase/tests/get_active_challenges.sql
++++ b/supabase/tests/get_active_challenges.sql
+@@ -18,10 +18,10 @@
+ 
+ BEGIN;
+ 
+-CREATE TABLE challenges (id uuid, collection_id uuid, status text, ends_at timestamptz, slug text, name text, challenge_type text, image_url text, set_name text, reward_kind text, reward_label text, total_reward_allocation int, completed_count int, cached_entry_floor numeric, cached_reward_value numeric, source text);
++CREATE TABLE challenges (id uuid, collection_id uuid, status text, ends_at timestamptz, slug text, name text, challenge_type text, image_url text, set_name text, reward_kind text, reward_label text, total_reward_allocation int, completed_count int, cached_entry_floor numeric, cached_reward_value numeric, source text, reward_tiers jsonb, slots_needed int);
+ CREATE TABLE badge_editions (external_id text, collection_id uuid, low_ask numeric);
+ CREATE TABLE challenge_slot_editions (challenge_id uuid, slot_order int, external_id text);
+-CREATE TABLE challenge_slots (challenge_id uuid, slot_order int);
++CREATE TABLE challenge_slots (challenge_id uuid, slot_order int, target_count int, distinct_editions boolean);
+ CREATE TABLE mv_topshot_set_play_catalog (external_id text, fmv_usd numeric);
+ CREATE TABLE wallet_moments_cache (edition_key text, collection_id uuid, wallet_address text);
+ 
+@@ -38,47 +38,85 @@ floor AS (
+   SELECT be.external_id, MIN(NULLIF(be.low_ask,0)) AS low_ask
+   FROM public.badge_editions be WHERE be.collection_id = p_collection_id GROUP BY be.external_id
+ ),
+-slot AS (
+-  SELECT cse.challenge_id, cse.slot_order,
+-         MIN(COALESCE(fl.low_ask, mv.fmv_usd)) AS slot_cost,
+-         bool_or(p_wallet IS NOT NULL AND o.edition_key IS NOT NULL) AS owned
++slots AS (
++  -- 2026-12-24: a slot can ask for several Moments ("lock 5"); it was priced and filled as one.
++  SELECT cs.challenge_id, cs.slot_order, GREATEST(COALESCE(cs.target_count, 1), 1) AS target,
++         COALESCE(cs.distinct_editions, false) AS distinct_editions
++  FROM public.challenge_slots cs WHERE cs.challenge_id IN (SELECT id FROM ch)
++),
++held AS (
++  SELECT o.edition_key, count(*) AS n FROM public.wallet_moments_cache o
++  WHERE p_wallet IS NOT NULL AND o.collection_id = p_collection_id AND o.wallet_address IN (p_wallet, lower(p_wallet))
++  GROUP BY o.edition_key
++),
++elig AS (
++  SELECT cse.challenge_id, cse.slot_order, COALESCE(fl.low_ask, mv.fmv_usd) AS cost, COALESCE(h.n, 0) AS held_n,
++         row_number() OVER (PARTITION BY cse.challenge_id, cse.slot_order, (h.n IS NULL)
++                            ORDER BY COALESCE(fl.low_ask, mv.fmv_usd) ASC NULLS LAST, cse.external_id) AS rn
+   FROM public.challenge_slot_editions cse
+   JOIN ch ON ch.id = cse.challenge_id
+   LEFT JOIN floor fl ON fl.external_id = cse.external_id
+   LEFT JOIN public.mv_topshot_set_play_catalog mv ON mv.external_id = cse.external_id
+-  LEFT JOIN public.wallet_moments_cache o
+-    ON o.edition_key = cse.external_id AND o.collection_id = p_collection_id
+-   AND p_wallet IS NOT NULL AND o.wallet_address IN (p_wallet, lower(p_wallet))
+-  GROUP BY cse.challenge_id, cse.slot_order
++  LEFT JOIN held h ON h.edition_key = cse.external_id
++),
++have AS (
++  SELECT s.challenge_id, s.slot_order, s.target, count(e.rn) AS eligible,
++         LEAST(s.target, COALESCE(CASE WHEN s.distinct_editions THEN count(*) FILTER (WHERE e.held_n > 0) ELSE sum(e.held_n) END, 0)) AS have_n
++  FROM slots s LEFT JOIN elig e ON e.challenge_id = s.challenge_id AND e.slot_order = s.slot_order
++  GROUP BY s.challenge_id, s.slot_order, s.target, s.distinct_editions
++),
++slot AS (
++  -- cost of what the slot still needs: its cheapest editions not held, one Moment of each. Fewer priced editions
++  -- than Moments needed = unknown, never a partial sum.
++  SELECT hv.challenge_id, hv.slot_order, hv.target, hv.have_n, hv.eligible, (hv.have_n >= hv.target) AS owned,
++         CASE WHEN count(e.cost) >= hv.target - hv.have_n THEN SUM(e.cost) END AS slot_cost
++  FROM have hv LEFT JOIN elig e ON e.challenge_id = hv.challenge_id AND e.slot_order = hv.slot_order
++       AND e.held_n = 0 AND e.rn <= hv.target - hv.have_n
++  GROUP BY hv.challenge_id, hv.slot_order, hv.target, hv.have_n, hv.eligible
++),
++ranked AS (
++  SELECT s.*, row_number() OVER (PARTITION BY s.challenge_id, s.owned ORDER BY s.slot_cost ASC NULLS LAST, s.slot_order) AS srn,
++         count(*) FILTER (WHERE s.owned) OVER (PARTITION BY s.challenge_id) AS n_owned
++  FROM slot s
+ ),
+ totals AS (
+-  SELECT cs.challenge_id, count(*) AS total_slots FROM public.challenge_slots cs
+-  WHERE cs.challenge_id IN (SELECT id FROM ch) GROUP BY cs.challenge_id
++  -- slots_needed: some quests list one step per set and ask for any one of them.
++  SELECT s.challenge_id, count(*) AS total_slots, LEAST(COALESCE(MAX(c.slots_needed), count(*)), count(*)) AS need_slots,
++         SUM(s.target) AS moments_required, SUM(s.have_n) AS moments_held
++  FROM slot s JOIN ch c ON c.id = s.challenge_id GROUP BY s.challenge_id
+ ),
+ agg AS (
+-  SELECT s.challenge_id,
+-    count(*) AS resolved_slots,
+-    count(*) FILTER (WHERE s.owned) AS filled_slots,
+-    -- 2026-10-27: a needed slot with no price drops out of SUM, so it is counted, and any such slot (or an
+-    -- unresolved slot) makes the cost unknown rather than a partial sum presented as the whole.
+-    count(*) FILTER (WHERE NOT s.owned AND s.slot_cost IS NULL) AS unpriced_slots,
+-    SUM(s.slot_cost) FILTER (WHERE NOT s.owned)::numeric(12,2) AS cost_to_complete
+-  FROM slot s GROUP BY s.challenge_id
++  SELECT r.challenge_id,
++    count(*) FILTER (WHERE r.eligible > 0) AS resolved_slots,
++    LEAST(count(*) FILTER (WHERE r.owned), MAX(t.need_slots)) AS filled_slots,
++    -- 2026-10-27: a needed slot with no price (or an unresolved slot) makes the cost unknown rather than a partial
++    -- sum presented as the whole.
++    CASE WHEN count(*) FILTER (WHERE NOT r.owned AND r.slot_cost IS NOT NULL)
++              >= GREATEST(MAX(t.need_slots) - count(*) FILTER (WHERE r.owned), 0)
++         THEN COALESCE(SUM(r.slot_cost) FILTER (WHERE NOT r.owned
++                AND r.srn <= t.need_slots - r.n_owned), 0)::numeric(12,2) END AS cost_to_complete
++  FROM ranked r JOIN totals t ON t.challenge_id = r.challenge_id GROUP BY r.challenge_id
+ )
+ SELECT jsonb_build_object(
+-  'wallet', p_wallet, 'generatedAt', now(), 'activeCount', (SELECT COUNT(*) FROM ch),
++  'wallet', p_wallet,
++  -- false = RPC has no Moments on file for this wallet, which says nothing about what it holds
++  'walletIndexed', CASE WHEN p_wallet IS NULL THEN NULL ELSE EXISTS (SELECT 1 FROM held) END,
++  'generatedAt', now(), 'activeCount', (SELECT COUNT(*) FROM ch),
+   'challenges', COALESCE((
+     SELECT jsonb_agg(jsonb_build_object(
+       'challengeId', c.id, 'slug', c.slug, 'name', c.name, 'challengeType', c.challenge_type,
+       'status', c.status, 'endsAt', c.ends_at, 'imageUrl', c.image_url, 'setName', c.set_name,
+       'rewardKind', c.reward_kind, 'rewardLabel', c.reward_label,
++      'rewardTiers', c.reward_tiers,
+       'totalRewardAllocation', c.total_reward_allocation, 'completedCount', c.completed_count,
+       'packsPerUser', CASE WHEN c.source = 'atlas_quest' THEN 1 ELSE ROUND(c.total_reward_allocation::numeric / NULLIF(c.completed_count, 0), 2) END,
+-      'totalRequired', COALESCE(t.total_slots, 0),
++      'totalRequired', COALESCE(t.need_slots, 0), 'totalSlots', COALESCE(t.total_slots, 0),
++      'momentsRequired', CASE WHEN t.need_slots = t.total_slots THEN t.moments_required END,
++      'momentsHeld', CASE WHEN t.need_slots = t.total_slots THEN t.moments_held END,
+       'ownedCount', COALESCE(a.filled_slots, 0),
+-      'missingCount', COALESCE(t.total_slots,0) - COALESCE(a.filled_slots,0),
++      'missingCount', COALESCE(t.need_slots,0) - COALESCE(a.filled_slots,0),
+       'unresolvedSlots', COALESCE(t.total_slots,0) - COALESCE(a.resolved_slots,0),
+-      'completionPct', ROUND(100.0 * COALESCE(a.filled_slots,0)::numeric / NULLIF(t.total_slots,0), 1),
++      'completionPct', ROUND(100.0 * COALESCE(a.filled_slots,0)::numeric / NULLIF(t.need_slots,0), 1),
+       'costToComplete', a.cost_to_complete, 'entryFloor', c.cached_entry_floor,
+       'rewardValue', c.cached_reward_value,
+       'netEv', CASE WHEN c.cached_reward_value IS NULL OR a.cost_to_complete IS NULL THEN NULL
+@@ -87,9 +125,7 @@ SELECT jsonb_build_object(
+                       ELSE (c.cached_reward_value * CASE WHEN c.source = 'atlas_quest' THEN 1 ELSE GREATEST(COALESCE(c.total_reward_allocation::numeric / NULLIF(c.completed_count,0), 1), 1) END - a.cost_to_complete) > 0 END)
+       ORDER BY (c.cached_reward_value * CASE WHEN c.source = 'atlas_quest' THEN 1 ELSE GREATEST(COALESCE(c.total_reward_allocation::numeric / NULLIF(c.completed_count,0), 1), 1) END - a.cost_to_complete) DESC NULLS LAST, c.ends_at ASC NULLS LAST)
+     FROM ch c LEFT JOIN totals t ON t.challenge_id = c.id
+-      LEFT JOIN LATERAL (SELECT a0.challenge_id, a0.resolved_slots, a0.filled_slots,
+-                                CASE WHEN COALESCE(t.total_slots,0) - a0.resolved_slots > 0 OR a0.unpriced_slots > 0 THEN NULL ELSE a0.cost_to_complete END AS cost_to_complete
+-                           FROM agg a0 WHERE a0.challenge_id = c.id) a ON true), '[]'::jsonb)
++      LEFT JOIN agg a ON a.challenge_id = c.id), '[]'::jsonb)
+ )
+ $function$;
+ -- <<< END verbatim get_active_challenges <<<
+@@ -189,5 +225,44 @@ SELECT _assert_eq((get_active_challenges(NULL,'00000000-0000-0000-0000-0000000ff
+ SELECT _assert_eq((get_active_challenges(NULL,'00000000-0000-0000-0000-0000000ffff0')->'challenges'->0->>'costToComplete'), NULL, 'partial: cost unknown, never the resolved slot alone');
+ SELECT _assert_eq((get_active_challenges(NULL,'00000000-0000-0000-0000-0000000ffff0')->'challenges'->0->>'worthIt'), NULL, 'partial: no WORTH IT verdict');
+ 
++
++-- ── A STEP CAN ASK FOR SEVERAL MOMENTS, AND SOME QUESTS ASK FOR ANY ONE STEP (2026-12-24) ──
++-- D1: "lock 3" over m1 $1, m2 $2, m3 $4, m4 $8. W1 holds one m1. W2 holds three copies of m1.
++-- D2: the same step, distinct editions required. D3: two steps, any one needed: step 1 = lock 3 (as D1), step 2 = m4.
++INSERT INTO challenges (id, collection_id, status, ends_at, slug, name, challenge_type, source, slots_needed, reward_tiers, reward_label) VALUES
++  ('00000000-0000-0000-0000-0000000d0001','00000000-0000-0000-0000-00000000aaaa', 'active', now()+interval '1 day','d1','D1','set_locking','atlas_quest',NULL,'[{"label":"Omega /1","cap":1,"claimed":1},{"label":"Standard","cap":null,"claimed":null}]','Standard'),
++  ('00000000-0000-0000-0000-0000000d0002','00000000-0000-0000-0000-00000000aaaa', 'active', now()+interval '2 days','d2','D2','set_locking','atlas_quest',NULL,NULL,NULL),
++  ('00000000-0000-0000-0000-0000000d0003','00000000-0000-0000-0000-00000000aaaa', 'active', now()+interval '3 days','d3','D3','set_locking','atlas_quest',1,NULL,NULL);
++INSERT INTO challenge_slots (challenge_id, slot_order, target_count, distinct_editions) VALUES
++  ('00000000-0000-0000-0000-0000000d0001',1,3,false),('00000000-0000-0000-0000-0000000d0002',1,3,true),
++  ('00000000-0000-0000-0000-0000000d0003',1,3,false),('00000000-0000-0000-0000-0000000d0003',2,NULL,NULL);
++INSERT INTO badge_editions (external_id, collection_id, low_ask) VALUES
++  ('m1','00000000-0000-0000-0000-00000000aaaa',1),('m2','00000000-0000-0000-0000-00000000aaaa',2),
++  ('m3','00000000-0000-0000-0000-00000000aaaa',4),('m4','00000000-0000-0000-0000-00000000aaaa',8);
++INSERT INTO challenge_slot_editions (challenge_id, slot_order, external_id)
++  SELECT c::uuid, 1, m FROM (VALUES ('00000000-0000-0000-0000-0000000d0001'),('00000000-0000-0000-0000-0000000d0002'),('00000000-0000-0000-0000-0000000d0003')) x(c), (VALUES ('m1'),('m2'),('m3'),('m4')) y(m);
++INSERT INTO challenge_slot_editions (challenge_id, slot_order, external_id) VALUES ('00000000-0000-0000-0000-0000000d0003',2,'m4');
++
++INSERT INTO wallet_moments_cache (edition_key, collection_id, wallet_address) VALUES
++  ('m1','00000000-0000-0000-0000-00000000aaaa','0xw1'),
++  ('m1','00000000-0000-0000-0000-00000000aaaa','0xw2'),('m1','00000000-0000-0000-0000-00000000aaaa','0xw2'),('m1','00000000-0000-0000-0000-00000000aaaa','0xw2');
++CREATE FUNCTION pg_temp.ch(w text, s text) RETURNS jsonb LANGUAGE sql AS $f$
++  SELECT x FROM jsonb_array_elements(get_active_challenges(w,'00000000-0000-0000-0000-00000000aaaa')->'challenges') x WHERE x->>'slug' = s $f$;
++SELECT _assert((pg_temp.ch(NULL,'d1')->>'costToComplete')::numeric = 7, 'lock 3: the three cheapest editions 1+2+4, not one Moment at 1');
++SELECT _assert((pg_temp.ch('0xw1','d1')->>'costToComplete')::numeric = 6, 'holding one of three: the next two cheapest not held (2+4)');
++SELECT _assert_eq(pg_temp.ch('0xw1','d1')->>'ownedCount', '0', 'one Moment of three does NOT finish the step');
++SELECT _assert_eq(pg_temp.ch('0xw1','d1')->>'momentsHeld', '1', 'and the progress is 1 of 3 Moments');
++SELECT _assert_eq(pg_temp.ch('0xw1','d1')->>'momentsRequired', '3', '3 Moments required');
++SELECT _assert_eq(pg_temp.ch('0xw2','d1')->>'ownedCount', '1', 'three copies finish a step that does not ask for different ones');
++SELECT _assert((pg_temp.ch('0xw2','d1')->>'costToComplete')::numeric = 0, 'a finished challenge costs 0 more, not unknown');
++SELECT _assert_eq(pg_temp.ch('0xw2','d2')->>'momentsHeld', '1', 'distinct editions required: three copies of one count once');
++SELECT _assert((pg_temp.ch(NULL,'d3')->>'costToComplete')::numeric = 7, 'any one of two steps: the cheaper step (7), not 7 + 8');
++SELECT _assert_eq(pg_temp.ch(NULL,'d3')->>'totalRequired', '1', 'one step required');
++SELECT _assert_eq(pg_temp.ch(NULL,'d3')->>'totalSlots', '2', 'of two listed');
++SELECT _assert_eq(pg_temp.ch(NULL,'d1')->'rewardTiers'->0->>'claimed', '1', 'the reward ladder reaches the reader');
++SELECT _assert_eq(get_active_challenges('0xnobody','00000000-0000-0000-0000-00000000aaaa')->>'walletIndexed', 'false', 'a wallet RPC never read is not "holds none"');
++SELECT _assert_eq(get_active_challenges('0xw1','00000000-0000-0000-0000-00000000aaaa')->>'walletIndexed', 'true', 'control: an indexed wallet');
++SELECT _assert_eq(get_active_challenges(NULL,'00000000-0000-0000-0000-00000000aaaa')->>'walletIndexed', NULL, 'no wallet asked');
++
+ SELECT '✓ get_active_challenges invariants pass' AS result;
+ ROLLBACK;
+diff --git a/supabase/tests/get_challenge_plan.sql b/supabase/tests/get_challenge_plan.sql
+index a86de0dcb..277a76148 100644
+--- a/supabase/tests/get_challenge_plan.sql
++++ b/supabase/tests/get_challenge_plan.sql
+@@ -20,13 +20,13 @@
+ 
+ BEGIN;
+ 
+-CREATE TABLE challenges (id uuid, collection_id uuid, ends_at timestamptz, slug text, name text, challenge_type text, description text, status text, starts_at timestamptz, set_name text, total_reward_allocation int, completed_count int, reward_kind text, reward_label text, image_url text, cached_reward_value numeric, source text);
++CREATE TABLE challenges (id uuid, collection_id uuid, ends_at timestamptz, slug text, name text, challenge_type text, description text, status text, starts_at timestamptz, set_name text, total_reward_allocation int, completed_count int, reward_kind text, reward_label text, image_url text, cached_reward_value numeric, source text, reward_tiers jsonb, slots_needed int);
+ CREATE TABLE badge_editions (external_id text, collection_id uuid, low_ask numeric, lock_rate_pct numeric, burn_rate_pct numeric);
+-CREATE TABLE wallet_moments_cache (wallet_address text, collection_id uuid, edition_key text);
++CREATE TABLE wallet_moments_cache (wallet_address text, collection_id uuid, edition_key text, is_locked boolean);
+ CREATE TABLE challenge_slot_editions (challenge_id uuid, slot_order int, external_id text);
+-CREATE TABLE editions (external_id text, collection_id uuid, player_name text, tier text, thumbnail_url text);
++CREATE TABLE editions (external_id text, collection_id uuid, player_name text, tier text, thumbnail_url text, set_name text, subedition_name text);
+ CREATE TABLE mv_topshot_set_play_catalog (external_id text, fmv_usd numeric);
+-CREATE TABLE challenge_slots (challenge_id uuid, slot_order int, label text, play_category text, help_text text);
++CREATE TABLE challenge_slots (challenge_id uuid, slot_order int, label text, play_category text, help_text text, target_count int, distinct_editions boolean);
+ 
+ -- >>> BEGIN verbatim get_challenge_plan (keep byte-identical to the migration) >>>
+ CREATE OR REPLACE FUNCTION public.get_challenge_plan(p_wallet text, p_challenge_id uuid)
+@@ -45,14 +45,18 @@ floor AS (
+   GROUP BY be.external_id
+ ),
+ owned AS (
+-  SELECT DISTINCT wmc.edition_key FROM public.wallet_moments_cache wmc
++  SELECT wmc.edition_key, count(*) AS n, count(*) FILTER (WHERE wmc.is_locked) AS n_locked FROM public.wallet_moments_cache wmc
+   WHERE wmc.wallet_address IN (p_wallet, lower(p_wallet)) AND wmc.collection_id = (SELECT collection_id FROM ch)
++  GROUP BY wmc.edition_key
+ ),
+ elig AS (
+-  SELECT cse.slot_order, cse.external_id, e.player_name, e.tier::text AS tier, e.thumbnail_url,
++  SELECT cse.slot_order, cse.external_id, e.player_name, e.set_name, COALESCE(e.subedition_name, 'Standard') AS printing,
++         e.tier::text AS tier, e.thumbnail_url,
+          mv.fmv_usd, fl.low_ask, fl.lock_rate_pct, fl.burn_rate_pct,
+          COALESCE(fl.low_ask, mv.fmv_usd) AS cost,
+-         (o.edition_key IS NOT NULL) AS owned
++         (o.edition_key IS NOT NULL) AS owned, COALESCE(o.n, 0) AS held_n, COALESCE(o.n_locked, 0) AS locked_n,
++         row_number() OVER (PARTITION BY cse.slot_order, (o.edition_key IS NULL)
++                            ORDER BY COALESCE(fl.low_ask, mv.fmv_usd) ASC NULLS LAST, cse.external_id) AS rn
+   FROM public.challenge_slot_editions cse
+   LEFT JOIN public.editions e ON e.external_id = cse.external_id AND e.collection_id = (SELECT collection_id FROM ch)
+   LEFT JOIN public.mv_topshot_set_play_catalog mv ON mv.external_id = cse.external_id
+@@ -60,56 +64,88 @@ elig AS (
+   LEFT JOIN owned o ON o.edition_key = cse.external_id
+   WHERE cse.challenge_id = p_challenge_id
+ ),
+-sm AS (SELECT slot_order, label, play_category, help_text FROM public.challenge_slots WHERE challenge_id = p_challenge_id),
+-slot_state AS (
+-  SELECT sm.slot_order, sm.label, sm.play_category, sm.help_text,
+-         COALESCE(bool_or(el.owned), false) AS filled,
+-         count(el.external_id) AS eligible_count,
+-         MIN(el.cost) FILTER (WHERE NOT el.owned) AS cheapest_unowned_cost
++sm AS (
++  -- 2026-12-24: a slot can ask for several Moments ("lock 5"); it was priced and filled as one.
++  SELECT slot_order, label, play_category, help_text, GREATEST(COALESCE(target_count, 1), 1) AS target,
++         COALESCE(distinct_editions, false) AS distinct_editions
++  FROM public.challenge_slots WHERE challenge_id = p_challenge_id
++),
++have AS (
++  SELECT sm.slot_order, sm.label, sm.play_category, sm.help_text, sm.target, count(el.external_id) AS eligible_count,
++         LEAST(sm.target, COALESCE(CASE WHEN sm.distinct_editions THEN count(*) FILTER (WHERE el.held_n > 0) ELSE sum(el.held_n) END, 0)) AS have_n,
++         LEAST(sm.target, COALESCE(CASE WHEN sm.distinct_editions THEN count(*) FILTER (WHERE el.locked_n > 0) ELSE sum(el.locked_n) END, 0)) AS locked_n
+   FROM sm LEFT JOIN elig el ON el.slot_order = sm.slot_order
+-  GROUP BY sm.slot_order, sm.label, sm.play_category, sm.help_text
++  GROUP BY sm.slot_order, sm.label, sm.play_category, sm.help_text, sm.target, sm.distinct_editions
++),
++slot_state AS (
++  -- cost of what the slot still needs: its cheapest editions not held, one Moment of each. Fewer priced editions
++  -- than Moments needed = unknown, never a partial sum.
++  SELECT hv.*, (hv.have_n >= hv.target) AS filled,
++         CASE WHEN count(el.cost) >= hv.target - hv.have_n THEN SUM(el.cost) END AS slot_cost
++  FROM have hv LEFT JOIN elig el ON el.slot_order = hv.slot_order AND NOT el.owned AND el.rn <= hv.target - hv.have_n
++  GROUP BY hv.slot_order, hv.label, hv.play_category, hv.help_text, hv.target, hv.eligible_count, hv.have_n, hv.locked_n
++),
++ranked AS (
++  SELECT ss.*, row_number() OVER (PARTITION BY ss.filled ORDER BY ss.slot_cost ASC NULLS LAST, ss.slot_order) AS srn,
++         count(*) FILTER (WHERE ss.filled) OVER () AS n_filled
++  FROM slot_state ss
++),
++need AS (
++  -- slots_needed: some quests list one step per set and ask for any one of them.
++  SELECT LEAST(COALESCE((SELECT slots_needed FROM ch), count(*)), count(*)) AS n FROM slot_state
+ ),
+ pick AS (
+-  SELECT DISTINCT ON (el.slot_order) el.slot_order, el.external_id, el.player_name, el.tier,
++  SELECT DISTINCT ON (el.slot_order) el.slot_order, el.external_id, el.player_name, el.set_name, el.printing, el.tier,
+          el.thumbnail_url, el.fmv_usd, el.low_ask, el.lock_rate_pct, el.burn_rate_pct
+   FROM elig el
+   ORDER BY el.slot_order, el.cost ASC NULLS LAST, el.external_id
+ ),
+ agg AS (
+   SELECT
+-    count(*) AS total_slots,
+-    count(*) FILTER (WHERE filled) AS filled_slots,
+-    count(*) FILTER (WHERE eligible_count = 0) AS unresolved_slots,
++    count(*) AS total_slots, MAX(need.n) AS need_slots,
++    LEAST(count(*) FILTER (WHERE r.filled), MAX(need.n)) AS filled_slots,
++    count(*) FILTER (WHERE r.eligible_count = 0) AS unresolved_slots,
++    SUM(r.target) AS moments_required, SUM(r.have_n) AS moments_held, SUM(r.locked_n) AS moments_locked,
+     -- 2026-10-27: an unresolved slot, or a needed slot with no price, makes the cost UNKNOWN (NULL) — never a
+     -- partial sum that netEv / worthIt then read as the whole cost ("WORTH IT" on a cost missing slots).
+-    CASE WHEN count(*) FILTER (WHERE eligible_count = 0) > 0
+-              OR count(*) FILTER (WHERE NOT filled AND eligible_count > 0 AND cheapest_unowned_cost IS NULL) > 0
+-         THEN NULL
+-         ELSE SUM(cheapest_unowned_cost) FILTER (WHERE NOT filled)::numeric(12,2) END AS cost_to_complete
+-  FROM slot_state
++    CASE WHEN count(*) FILTER (WHERE NOT r.filled AND r.slot_cost IS NOT NULL)
++              >= GREATEST(MAX(need.n) - count(*) FILTER (WHERE r.filled), 0)
++         THEN COALESCE(SUM(r.slot_cost) FILTER (WHERE NOT r.filled AND r.srn <= need.n - r.n_filled), 0)::numeric(12,2) END AS cost_to_complete
++  FROM ranked r CROSS JOIN need
+ )
+ SELECT jsonb_build_object(
+   'challengeId', ch.id, 'slug', ch.slug, 'name', ch.name, 'challengeType', ch.challenge_type,
+   'description', ch.description, 'status', ch.status, 'startsAt', ch.starts_at, 'endsAt', ch.ends_at,
+   'setName', ch.set_name, 'totalRewardAllocation', ch.total_reward_allocation, 'completedCount', ch.completed_count,
+   'rewardKind', ch.reward_kind, 'rewardLabel', ch.reward_label, 'imageUrl', ch.image_url,
++  'rewardTiers', ch.reward_tiers,
+   'wallet', p_wallet,
+-  'totalRequired', a.total_slots, 'ownedCount', a.filled_slots,
+-  'missingCount', a.total_slots - a.filled_slots, 'unresolvedSlots', a.unresolved_slots,
+-  'completionPct', ROUND(100.0 * a.filled_slots::numeric / NULLIF(a.total_slots, 0), 1),
++  -- false = RPC has no Moments on file for this wallet, which says nothing about what it holds
++  'walletIndexed', CASE WHEN COALESCE(p_wallet, '') = '' THEN NULL ELSE EXISTS (SELECT 1 FROM owned) END,
++  'totalRequired', a.need_slots, 'totalSlots', a.total_slots, 'ownedCount', a.filled_slots,
++  'momentsRequired', CASE WHEN a.need_slots = a.total_slots THEN a.moments_required END,
++  'momentsHeld', CASE WHEN a.need_slots = a.total_slots THEN a.moments_held END,
++  'momentsLocked', CASE WHEN a.need_slots = a.total_slots THEN a.moments_locked END,
++  'missingCount', a.need_slots - a.filled_slots, 'unresolvedSlots', a.unresolved_slots,
++  'completionPct', ROUND(100.0 * a.filled_slots::numeric / NULLIF(a.need_slots, 0), 1),
+   'costToComplete', a.cost_to_complete, 'rewardValue', ch.cached_reward_value,
+   'netEv', CASE WHEN ch.cached_reward_value IS NULL OR a.cost_to_complete IS NULL THEN NULL ELSE ROUND(ch.cached_reward_value * CASE WHEN ch.source = 'atlas_quest' THEN 1 ELSE GREATEST(COALESCE(ch.total_reward_allocation::numeric / NULLIF(ch.completed_count,0), 1), 1) END - a.cost_to_complete, 2) END,
+   'worthIt', CASE WHEN ch.cached_reward_value IS NULL OR a.cost_to_complete IS NULL THEN NULL ELSE (ch.cached_reward_value * CASE WHEN ch.source = 'atlas_quest' THEN 1 ELSE GREATEST(COALESCE(ch.total_reward_allocation::numeric / NULLIF(ch.completed_count,0), 1), 1) END - a.cost_to_complete) > 0 END,
+   'slots', COALESCE((
+     SELECT jsonb_agg(jsonb_build_object(
+       'slotOrder', ss.slot_order, 'label', ss.label, 'playCategory', ss.play_category, 'helpText', ss.help_text,
++      'targetCount', ss.target, 'haveCount', ss.have_n, 'lockedCount', ss.locked_n, 'slotCost', CASE WHEN NOT ss.filled THEN ss.slot_cost END,
+       'filled', ss.filled, 'eligibleCount', ss.eligible_count,
++      -- the cheapest editions that cover what is still needed (at most 12 listed; slotCost covers all of them)
++      'picks', COALESCE((SELECT jsonb_agg(jsonb_build_object('externalId', x.external_id, 'playerName', x.player_name,
++                 'setName', x.set_name, 'printing', x.printing, 'tier', x.tier, 'lowAsk', x.low_ask, 'fmvUsd', x.fmv_usd) ORDER BY x.rn)
++               FROM elig x WHERE x.slot_order = ss.slot_order AND NOT x.owned AND x.rn <= LEAST(ss.target - ss.have_n, 12)), '[]'::jsonb),
+       'pick', CASE WHEN p.external_id IS NULL THEN NULL ELSE jsonb_build_object(
+-        'externalId', p.external_id, 'playerName', p.player_name, 'tier', p.tier,
++        'externalId', p.external_id, 'playerName', p.player_name, 'setName', p.set_name, 'printing', p.printing, 'tier', p.tier,
+         'thumbnailUrl', p.thumbnail_url, 'fmvUsd', p.fmv_usd, 'lowAsk', p.low_ask,
+         'lockRatePct', p.lock_rate_pct, 'burnRatePct', p.burn_rate_pct,
+         'editionUrl', '/nba-top-shot/edition/' || p.external_id) END)
+-      ORDER BY ss.filled ASC, ss.cheapest_unowned_cost ASC NULLS LAST, ss.slot_order)
++      ORDER BY ss.filled ASC, ss.slot_cost ASC NULLS LAST, ss.slot_order)
+     FROM slot_state ss LEFT JOIN pick p ON p.slot_order = ss.slot_order), '[]'::jsonb)
+ )
+ FROM ch CROSS JOIN agg a;
+@@ -198,5 +234,41 @@ INSERT INTO badge_editions (external_id, collection_id, low_ask, lock_rate_pct,
+ SELECT _assert((get_challenge_plan(NULL,'00000000-0000-0000-0000-0000000c0009')->>'netEv')::numeric = -342.43, 'atlas_quest: netEv = one pack 129.00 - cost 471.43, not 129 x 340/85');
+ SELECT _assert_eq((get_challenge_plan(NULL,'00000000-0000-0000-0000-0000000c0009')->>'worthIt'), 'false', 'atlas_quest: worthIt false');
+ 
++
++-- ── A STEP CAN ASK FOR SEVERAL MOMENTS, AND SOME QUESTS ASK FOR ANY ONE STEP (2026-12-24) ──
++-- D1: "lock 3" over m1 $1, m2 $2, m3 $4, m4 $8. W1 holds one m1. W2 holds three copies of m1.
++-- D2: the same step, distinct editions required. D3: two steps, any one needed: step 1 = lock 3 (as D1), step 2 = m4.
++INSERT INTO challenges (id, collection_id,  ends_at, slug, name, challenge_type, source, slots_needed, reward_tiers, reward_label) VALUES
++  ('00000000-0000-0000-0000-0000000d0001','00000000-0000-0000-0000-00000000aaaa',  now()+interval '1 day','d1','D1','set_locking','atlas_quest',NULL,'[{"label":"Omega /1","cap":1,"claimed":1},{"label":"Standard","cap":null,"claimed":null}]','Standard'),
++  ('00000000-0000-0000-0000-0000000d0002','00000000-0000-0000-0000-00000000aaaa',  now()+interval '2 days','d2','D2','set_locking','atlas_quest',NULL,NULL,NULL),
++  ('00000000-0000-0000-0000-0000000d0003','00000000-0000-0000-0000-00000000aaaa',  now()+interval '3 days','d3','D3','set_locking','atlas_quest',1,NULL,NULL);
++INSERT INTO challenge_slots (challenge_id, slot_order, target_count, distinct_editions) VALUES
++  ('00000000-0000-0000-0000-0000000d0001',1,3,false),('00000000-0000-0000-0000-0000000d0002',1,3,true),
++  ('00000000-0000-0000-0000-0000000d0003',1,3,false),('00000000-0000-0000-0000-0000000d0003',2,NULL,NULL);
++INSERT INTO badge_editions (external_id, collection_id, low_ask) VALUES
++  ('m1','00000000-0000-0000-0000-00000000aaaa',1),('m2','00000000-0000-0000-0000-00000000aaaa',2),
++  ('m3','00000000-0000-0000-0000-00000000aaaa',4),('m4','00000000-0000-0000-0000-00000000aaaa',8);
++INSERT INTO challenge_slot_editions (challenge_id, slot_order, external_id)
++  SELECT c::uuid, 1, m FROM (VALUES ('00000000-0000-0000-0000-0000000d0001'),('00000000-0000-0000-0000-0000000d0002'),('00000000-0000-0000-0000-0000000d0003')) x(c), (VALUES ('m1'),('m2'),('m3'),('m4')) y(m);
++INSERT INTO challenge_slot_editions (challenge_id, slot_order, external_id) VALUES ('00000000-0000-0000-0000-0000000d0003',2,'m4');
++
++INSERT INTO wallet_moments_cache (edition_key, collection_id, wallet_address, is_locked) VALUES
++  ('m1','00000000-0000-0000-0000-00000000aaaa','0xw1',true),
++  ('m1','00000000-0000-0000-0000-00000000aaaa','0xw2',false),('m1','00000000-0000-0000-0000-00000000aaaa','0xw2',true),('m1','00000000-0000-0000-0000-00000000aaaa','0xw2',NULL);
++CREATE FUNCTION pg_temp.pl(w text, n int) RETURNS jsonb LANGUAGE sql AS $f$ SELECT get_challenge_plan(w, ('00000000-0000-0000-0000-0000000d000' || n)::uuid) $f$;
++SELECT _assert((pg_temp.pl('',1)->>'costToComplete')::numeric = 7, 'plan, lock 3: 1+2+4');
++SELECT _assert_eq((pg_temp.pl('',1)->'slots'->0->'picks')::text::jsonb->2->>'externalId', 'm3', 'three picks, cheapest first');
++SELECT _assert_eq(jsonb_array_length(pg_temp.pl('',1)->'slots'->0->'picks')::text, '3', 'exactly the Moments still needed');
++SELECT _assert((pg_temp.pl('0xw1',1)->>'costToComplete')::numeric = 6, 'holding one: 2+4');
++SELECT _assert_eq(pg_temp.pl('0xw1',1)->'slots'->0->>'filled', 'false', 'one of three does not finish the step');
++SELECT _assert_eq(pg_temp.pl('0xw1',1)->'slots'->0->>'haveCount', '1', 'has 1');
++SELECT _assert_eq(pg_temp.pl('0xw1',1)->'slots'->0->'picks'->0->>'externalId', 'm2', 'picks skip what is held');
++SELECT _assert_eq(pg_temp.pl('0xw2',1)->>'momentsLocked', '1', 'locked copies are counted apart from held ones (NULL lock = not known locked)');
++SELECT _assert((pg_temp.pl('0xw2',1)->>'costToComplete')::numeric = 0, 'finished: 0 more');
++SELECT _assert_eq(pg_temp.pl('0xw2',2)->'slots'->0->>'haveCount', '1', 'distinct editions: copies count once');
++SELECT _assert((pg_temp.pl('',3)->>'costToComplete')::numeric = 7, 'any one step: the cheaper one');
++SELECT _assert_eq(pg_temp.pl('0xnobody',1)->>'walletIndexed', 'false', 'never-read wallet is flagged');
++SELECT _assert_eq(pg_temp.pl('',1)->>'walletIndexed', NULL, 'no wallet asked');
++
+ SELECT '✓ get_challenge_plan invariants pass' AS result;
+ ROLLBACK;
+diff --git a/supabase/tests/ingest_topshot_challenges_atlas_collect.sql b/supabase/tests/ingest_topshot_challenges_atlas_collect.sql
+new file mode 100644
+index 000000000..f4241d224
+--- /dev/null
++++ b/supabase/tests/ingest_topshot_challenges_atlas_collect.sql
+@@ -0,0 +1,345 @@
++-- DB invariant: public.ingest_topshot_challenges_atlas_collect() — reads Atlas QuestService/GetQuestStatus into
++-- challenges + challenge_slots + challenge_slot_editions. Pinned 2026-12-24 because three things it dropped were
++-- shown to collectors as facts: a race reward someone had already won ("Omega /1"), "0 completed" beside 138
++-- finishers, and a five-Moment step priced as one. Payload shapes below are the live ones read 2026-12-24, trimmed.
++--
++-- The function DDL is a VERBATIM copy of the committed migration; __tests__/db-invariants-drift-guard.test.ts fails CI
++-- if it drifts. Runs inside a rolled-back transaction so it leaves no residue.
++
++BEGIN;
++
++CREATE SCHEMA IF NOT EXISTS net;
++CREATE TABLE net._http_response (id bigint, status_code int, content text, error_msg text, timed_out boolean);
++CREATE TABLE topshot_challenge_ingest_requests (request_id bigint, requested_at timestamptz DEFAULT now(), collected_at timestamptz);
++CREATE TABLE challenges (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), collection_id uuid, slug text, name text, challenge_type text, description text, reward_kind text, reward_pack_dist_id text, reward_label text, starts_at timestamptz, ends_at timestamptz, total_reward_allocation int, completed_count int, status text, source text, external_id text, image_url text, set_name text, metadata jsonb, reward_tiers jsonb, slots_needed int, UNIQUE (collection_id, slug));
++CREATE TABLE challenge_slots (challenge_id uuid, slot_order int, label text, set_external_id text, series text, help_text text, target_count int, distinct_editions boolean, PRIMARY KEY (challenge_id, slot_order));
++CREATE TABLE challenge_slot_editions (challenge_id uuid, slot_order int, external_id text, PRIMARY KEY (challenge_id, slot_order, external_id));
++CREATE TABLE editions (external_id text, collection_id uuid, set_name text, series int, player_name text);
++CREATE TABLE topshot_atlas_edition_map (atlas_edition_id text, external_id text);
++CREATE TABLE _runs (pipeline text, ok boolean, extra jsonb);
++CREATE FUNCTION public._norm_player(t text) RETURNS text LANGUAGE sql AS $f$ SELECT lower(t) $f$;
++CREATE FUNCTION public.log_pipeline_run(p text, o boolean, e jsonb) RETURNS void LANGUAGE sql AS $f$ INSERT INTO _runs VALUES (p, o, e) $f$;
++CREATE FUNCTION public.refresh_challenge_costs(uuid) RETURNS int LANGUAGE sql AS $f$ SELECT 0 $f$;
++CREATE FUNCTION public.expire_ended_challenges(uuid) RETURNS int LANGUAGE sql AS $f$ SELECT 0 $f$;
++
++-- >>> BEGIN verbatim ingest_topshot_challenges_atlas_collect (keep byte-identical to the migration) >>>
++CREATE OR REPLACE FUNCTION public.ingest_topshot_challenges_atlas_collect()
++RETURNS jsonb
++LANGUAGE plpgsql
++SECURITY DEFINER
++SET search_path TO 'public', 'pg_temp'
++AS $function$
++#variable_conflict use_column
++DECLARE
++  c_coll  constant uuid := '95f28a17-224a-4025-96ad-adf8a4c63bfd';
++  v_req   record;
++  v_resp  record;
++  v_body  jsonb;
++  q       jsonb;
++  v_id    uuid;
++  v_new   boolean;
++  v_sid   text;
++  v_status text;
++  v_reward jsonb;
++  v_tiers  jsonb;
++  v_need   int;
++  v_multi_reward int := 0;
++  v_quests int := 0; v_upserted int := 0; v_inserted int := 0; v_skipped int := 0;
++  v_slots int := 0; v_slot_eds int := 0; v_unresolved int := 0; v_unmapped int := 0;
++  v_multi int := 0; v_kept_old int := 0; v_n int;
++  v_extra jsonb;
++  v_slot_js jsonb; v_ed_js jsonb;
++  v_retired int := 0;
++BEGIN
++  SELECT * INTO v_req FROM public.topshot_challenge_ingest_requests
++   WHERE collected_at IS NULL ORDER BY requested_at DESC LIMIT 1;
++  IF NOT FOUND THEN
++    PERFORM public.log_pipeline_run('ingest-topshot-challenges', false,
++      jsonb_build_object('source','atlas_quest','error','no pending request — begin did not run'));
++    RETURN jsonb_build_object('ok', false, 'error', 'no pending request');
++  END IF;
++
++  SELECT status_code, content, error_msg, timed_out INTO v_resp
++    FROM net._http_response WHERE id = v_req.request_id;
++  IF NOT FOUND THEN
++    IF v_req.requested_at > now() - interval '10 minutes' THEN
++      RETURN jsonb_build_object('ok', null, 'pending', v_req.request_id);   -- not answered yet; next tick
++    END IF;
++    UPDATE public.topshot_challenge_ingest_requests SET collected_at = now() WHERE request_id = v_req.request_id;
++    PERFORM public.log_pipeline_run('ingest-topshot-challenges', false,
++      jsonb_build_object('source','atlas_quest','error','no response after 10 min','request_id',v_req.request_id));
++    RETURN jsonb_build_object('ok', false, 'error', 'no response');
++  END IF;
++
++  UPDATE public.topshot_challenge_ingest_requests SET collected_at = now() WHERE request_id = v_req.request_id;
++  -- older never-collected requests are superseded by this one
++  UPDATE public.topshot_challenge_ingest_requests SET collected_at = now()
++   WHERE collected_at IS NULL AND requested_at < v_req.requested_at;
++
++  IF v_resp.status_code IS DISTINCT FROM 200 THEN
++    PERFORM public.log_pipeline_run('ingest-topshot-challenges', false, jsonb_build_object(
++      'source','atlas_quest','request_id',v_req.request_id,
++      'error', format('HTTP %s %s', coalesce(v_resp.status_code::text,'null'),
++                      left(coalesce(v_resp.error_msg, v_resp.content, ''), 200))));
++    RETURN jsonb_build_object('ok', false, 'status', v_resp.status_code);
++  END IF;
++
++  BEGIN
++    v_body := v_resp.content::jsonb;
++    IF jsonb_typeof(v_body->'quests') IS DISTINCT FROM 'array' THEN
++      RAISE EXCEPTION 'payload has no quests array (keys: %)', (SELECT string_agg(k, ',') FROM jsonb_object_keys(v_body) k);
++    END IF;
++
++    FOR q IN SELECT x FROM jsonb_array_elements(v_body->'quests') x LOOP
++      v_quests := v_quests + 1;
++      IF coalesce(q->>'questId','') = '' OR coalesce(q->>'questName','') = ''
++         OR NOT EXISTS (SELECT 1 FROM jsonb_array_elements(q->'actions') a WHERE a->>'actionType' = 'lock_nft') THEN
++        v_skipped := v_skipped + 1;   -- not a lock-to-complete challenge; this tracker cannot price it
++        CONTINUE;
++      END IF;
++
++      -- 2026-12-24: a race challenge nests its rewards (rewards[0] -> fallbackReward -> ...), each with a cap and a
++      -- count already claimed. Reading rewards[0] alone advertised "Omega /1" after someone had won it. The ladder
++      -- is kept whole, and the reward shown is the first step not yet used up: what finishing NOW earns.
++      WITH RECURSIVE t(lvl, r) AS (
++        SELECT 1, q->'rewards'->0 WHERE jsonb_typeof(q->'rewards'->0) = 'object'
++        UNION ALL
++        SELECT t.lvl + 1, t.r->'fallbackReward' FROM t
++         WHERE t.lvl < 12 AND jsonb_typeof(t.r->'fallbackReward') = 'object')
++      SELECT jsonb_agg(jsonb_build_object(
++               'label', nullif(t.r->>'description', ''),
++               'cap', CASE WHEN t.r->>'maxCompletions' ~ '^[0-9]+$' AND (t.r->>'maxCompletions')::int > 0 THEN (t.r->>'maxCompletions')::int END,
++               'claimed', CASE WHEN t.r->>'completionsCount' ~ '^[0-9]+$' THEN (t.r->>'completionsCount')::int END) ORDER BY t.lvl),
++             (array_agg(t.r ORDER BY t.lvl) FILTER (
++               WHERE CASE WHEN t.r->>'maxCompletions' ~ '^[0-9]+$' AND (t.r->>'maxCompletions')::int > 0
++                           AND t.r->>'completionsCount' ~ '^[0-9]+$'
++                          THEN (t.r->>'completionsCount')::int < (t.r->>'maxCompletions')::int ELSE true END))[1]
++        INTO v_tiers, v_reward FROM t;
++      IF jsonb_array_length(coalesce(q->'rewards', '[]'::jsonb)) > 1 THEN v_multi_reward := v_multi_reward + 1; END IF;
++      -- How many of the listed steps have to be finished. Top Shot's own count when it is lower than the list;
++      -- else 1 for "lock a complete <X> set from any season", which lists one step per set and asks for one of them.
++      SELECT count(*) INTO v_n FROM jsonb_array_elements(q->'actions') a WHERE a->>'actionType' = 'lock_nft';
++      v_need := CASE
++        WHEN q->>'totalActions' ~ '^[0-9]+$' AND (q->>'totalActions')::int BETWEEN 1 AND v_n - 1 THEN (q->>'totalActions')::int
++        WHEN v_n > 1 AND q->>'description' ~* '^lock (a|any) complete .*set from any season'
++             AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(q->'actions') a
++                              WHERE a->>'actionType' = 'lock_nft' AND coalesce(nullif(a->>'targetCount','')::int, 1) <= 1) THEN 1 END;
++      v_status := CASE
++        WHEN (q->>'expiresAt') IS NOT NULL AND (q->>'expiresAt')::timestamptz < now() THEN 'ended'
++        WHEN coalesce(nullif(q->>'startsAt',''), nullif(q->'questEvent'->>'startTime',''))::timestamptz > now() THEN 'upcoming'
++        ELSE 'active' END;
++
++      -- the set: metadata.set_id, else the editions carrying the link's set name in the link's series
++      v_sid := nullif(q->'metadata'->>'set_id', '');
++      IF v_sid IS NULL THEN
++        SELECT split_part(e.external_id, ':', 1) INTO v_sid
++          FROM jsonb_array_elements(q->'actions') a
++          JOIN public.editions e
++            ON e.collection_id = c_coll
++           AND lower(e.set_name) = lower(replace(replace(replace(substring(a->>'link' from 'sets=([^&]+)'), '+', ' '), '%26', '&'), '%27', ''''))
++           AND e.series::text = coalesce(substring(a->>'link' from 'series=([0-9]+)'), e.series::text)
++         GROUP BY 1 ORDER BY count(*) DESC LIMIT 1;
++      END IF;
++
++      SELECT NOT EXISTS (SELECT 1 FROM public.challenges c WHERE c.collection_id = c_coll AND c.slug = 'tsq-' || (q->>'questId'))
++        INTO v_new;
++
++      INSERT INTO public.challenges AS c (
++        collection_id, slug, name, challenge_type, description, reward_kind, reward_pack_dist_id,
++        reward_label, starts_at, ends_at, total_reward_allocation, completed_count, status, source,
++        external_id, image_url, set_name, metadata, reward_tiers, slots_needed)
++      VALUES (
++        c_coll, 'tsq-' || (q->>'questId'), q->>'questName', 'set_locking', nullif(q->>'description',''),
++        CASE WHEN v_reward->>'rewardType' = 'pack' THEN 'pack' WHEN v_tiers IS NULL THEN NULL ELSE 'other' END,
++        CASE WHEN v_reward->>'rewardType' = 'pack' THEN nullif(v_reward->>'rewardItemId','') END,
++        CASE WHEN v_tiers IS NOT NULL AND v_reward IS NULL THEN 'Every reward claimed' ELSE nullif(v_reward->>'description','') END,
++        coalesce(nullif(q->>'startsAt',''), nullif(q->'questEvent'->>'startTime',''))::timestamptz, (q->>'expiresAt')::timestamptz,
++        nullif(q->>'maxCompletions','')::int,
++        greatest(nullif(q->>'totalCompletions','')::int, nullif(q->>'finishersCount','')::int),
++        v_status, 'atlas_quest', q->>'questId', nullif(q->'metadata'->>'image_url',''),
++        (SELECT e.set_name FROM public.editions e WHERE e.collection_id = c_coll
++            AND split_part(e.external_id, ':', 1) = v_sid LIMIT 1),
++        jsonb_build_object('atlas_quest_event_id', q->>'questEventId', 'cadence', q->>'cadence',
++                           'quest_type', q->>'questType', 'tags', q->'tags', 'set_id', v_sid,
++                           'max_completions_per_user', q->>'maxCompletionsPerUser',
++                           'ingested_from', 'atlas.v1.QuestService/GetQuestStatus'),
++        v_tiers, v_need)
++      ON CONFLICT (collection_id, slug) DO UPDATE SET
++        name = EXCLUDED.name,
++        description = coalesce(EXCLUDED.description, c.description),
++        reward_kind = coalesce(EXCLUDED.reward_kind, c.reward_kind),
++        reward_pack_dist_id = coalesce(EXCLUDED.reward_pack_dist_id, c.reward_pack_dist_id),
++        reward_label = coalesce(EXCLUDED.reward_label, c.reward_label),
++        starts_at = EXCLUDED.starts_at,
++        ends_at = EXCLUDED.ends_at,
++        total_reward_allocation = EXCLUDED.total_reward_allocation,
++        completed_count = EXCLUDED.completed_count,
++        status = EXCLUDED.status,
++        source = 'atlas_quest',
++        external_id = EXCLUDED.external_id,
++        image_url = coalesce(EXCLUDED.image_url, c.image_url),
++        set_name = coalesce(EXCLUDED.set_name, c.set_name),
++        reward_tiers = EXCLUDED.reward_tiers,
++        slots_needed = EXCLUDED.slots_needed,
++        metadata = coalesce(c.metadata, '{}'::jsonb) || EXCLUDED.metadata
++      RETURNING c.id INTO v_id;
++      v_upserted := v_upserted + 1;
++      IF v_new THEN v_inserted := v_inserted + 1; END IF;
++
++      -- resolve this quest's slots in full before writing anything (no half-read is written)
++      SELECT coalesce(jsonb_agg(jsonb_build_object(
++               'slot_order', x.ord::int,
++               'label', regexp_replace(x.act->>'actionName', '^Lock ', ''),
++               'target', nullif(x.act->>'targetCount','')::int,
++               'distinct', coalesce(x.act->>'requireDistinctEditions', '') = 'true',
++               'atlas_ids', substring(x.act->>'link' from 'editions=([0-9,]+)'))), '[]'::jsonb)
++        INTO v_slot_js
++        FROM jsonb_array_elements(q->'actions') WITH ORDINALITY x(act, ord)
++       WHERE x.act->>'actionType' = 'lock_nft';
++
++      WITH s AS (SELECT * FROM jsonb_to_recordset(v_slot_js) AS t(slot_order int, label text, target int, atlas_ids text)),
++      ed AS (
++        SELECT s.slot_order, m.external_id
++          FROM s CROSS JOIN LATERAL unnest(string_to_array(s.atlas_ids, ',')) aid
++          JOIN public.topshot_atlas_edition_map m ON m.atlas_edition_id = aid
++         WHERE s.atlas_ids IS NOT NULL
++        UNION
++        SELECT s.slot_order, e.external_id
++          FROM s JOIN public.editions e
++            ON e.collection_id = c_coll
++           AND split_part(e.external_id, ':', 1) = v_sid
++           AND public._norm_player(e.player_name) = public._norm_player(s.label)
++         WHERE s.atlas_ids IS NULL AND v_sid IS NOT NULL)
++      SELECT coalesce(jsonb_agg(jsonb_build_object('slot_order', slot_order, 'external_id', external_id)), '[]'::jsonb)
++        INTO v_ed_js FROM ed;
++
++      SELECT count(*) INTO v_n
++        FROM jsonb_to_recordset(v_slot_js) AS s(slot_order int, atlas_ids text)
++       CROSS JOIN LATERAL unnest(string_to_array(s.atlas_ids, ',')) aid
++       WHERE s.atlas_ids IS NOT NULL
++         AND NOT EXISTS (SELECT 1 FROM public.topshot_atlas_edition_map m WHERE m.atlas_edition_id = aid);
++      v_unmapped := v_unmapped + v_n;
++      v_multi := v_multi + (SELECT count(*) FROM jsonb_to_recordset(v_slot_js) AS s(target int) WHERE coalesce(s.target, 1) > 1);
++      v_unresolved := v_unresolved + (
++        SELECT count(*) FROM jsonb_to_recordset(v_slot_js) AS s(slot_order int)
++         WHERE NOT EXISTS (SELECT 1 FROM jsonb_to_recordset(v_ed_js) AS d(slot_order int) WHERE d.slot_order = s.slot_order));
++
++      IF jsonb_array_length(v_ed_js) = 0
++         AND EXISTS (SELECT 1 FROM public.challenge_slot_editions WHERE challenge_id = v_id) THEN
++        v_kept_old := v_kept_old + 1;   -- resolved to nothing this run: keep the last good slot list
++        CONTINUE;
++      END IF;
++
++      INSERT INTO public.challenge_slots AS cs (challenge_id, slot_order, label, set_external_id, series, help_text, target_count, distinct_editions)
++      SELECT v_id, s.slot_order, s.label, v_sid, NULL,
++             CASE WHEN coalesce(s.target, 1) > 1 THEN format('lock %s', s.target) END,
++             greatest(coalesce(s.target, 1), 1), coalesce(s."distinct", false)
++        FROM jsonb_to_recordset(v_slot_js) AS s(slot_order int, label text, target int, "distinct" boolean)
++      ON CONFLICT (challenge_id, slot_order) DO UPDATE SET
++        label = EXCLUDED.label, set_external_id = EXCLUDED.set_external_id, help_text = EXCLUDED.help_text,
++        target_count = EXCLUDED.target_count, distinct_editions = EXCLUDED.distinct_editions;
++      GET DIAGNOSTICS v_n = ROW_COUNT; v_slots := v_slots + v_n;
++
++      INSERT INTO public.challenge_slot_editions (challenge_id, slot_order, external_id)
++      SELECT v_id, d.slot_order, d.external_id
++        FROM jsonb_to_recordset(v_ed_js) AS d(slot_order int, external_id text)
++      ON CONFLICT DO NOTHING;
++      GET DIAGNOSTICS v_n = ROW_COUNT; v_slot_eds := v_slot_eds + v_n;
++
++      -- only now retire what this run did not write — and only inside a slot that resolved to at least
++      -- one edition THIS run (a slot that resolved to nothing keeps its last good list, the per-slot form
++      -- of the kept_previous_slot_list rule above; it is still counted in unresolved_slots)
++      DELETE FROM public.challenge_slot_editions cse
++       WHERE cse.challenge_id = v_id
++         AND EXISTS (SELECT 1 FROM jsonb_to_recordset(v_ed_js) AS r(slot_order int) WHERE r.slot_order = cse.slot_order)
++         AND NOT EXISTS (SELECT 1 FROM jsonb_to_recordset(v_ed_js) AS d(slot_order int, external_id text)
++                          WHERE d.slot_order = cse.slot_order AND d.external_id = cse.external_id);
++      GET DIAGNOSTICS v_n = ROW_COUNT; v_retired := v_retired + v_n;
++      DELETE FROM public.challenge_slots cs
++       WHERE cs.challenge_id = v_id
++         AND NOT EXISTS (SELECT 1 FROM jsonb_to_recordset(v_slot_js) AS s(slot_order int) WHERE s.slot_order = cs.slot_order);
++      GET DIAGNOSTICS v_n = ROW_COUNT; v_retired := v_retired + v_n;
++    END LOOP;
++
++    IF v_inserted > 0 OR v_slot_eds > 0 OR v_retired > 0 THEN   -- a retired edition can move a slot's cheapest pick
++      PERFORM public.refresh_challenge_costs(c_coll);
++    END IF;
++    PERFORM public.expire_ended_challenges(c_coll);
++
++    v_extra := jsonb_build_object(
++      'source', 'atlas_quest', 'request_id', v_req.request_id,
++      'fetched', v_quests, 'upserted', v_upserted, 'skipped', v_skipped,
++      'challenges_inserted', v_inserted, 'slots_written', v_slots, 'slot_editions_inserted', v_slot_eds,
++      'unresolved_slots', v_unresolved, 'unmapped_atlas_edition_refs', v_unmapped,
++      'multi_target_slots', v_multi, 'multi_reward_quests', v_multi_reward, 'kept_previous_slot_list', v_kept_old,
++      'stale_rows_retired', v_retired,
++      'costs_refreshed', (v_inserted > 0 OR v_slot_eds > 0 OR v_retired > 0));
++    PERFORM public.log_pipeline_run('ingest-topshot-challenges', true, v_extra);
++    RETURN v_extra || jsonb_build_object('ok', true);
++  EXCEPTION WHEN query_canceled OR OTHERS THEN
++    PERFORM public.log_pipeline_run('ingest-topshot-challenges', false, jsonb_build_object(
++      'source','atlas_quest','request_id',v_req.request_id,'error', left(SQLERRM, 300), 'sqlstate', SQLSTATE));
++    RETURN jsonb_build_object('ok', false, 'error', SQLERRM);
++  END;
++END
++$function$;
++-- <<< END verbatim ingest_topshot_challenges_atlas_collect <<<
++
++INSERT INTO topshot_atlas_edition_map VALUES ('1','a'),('2','b'),('3','c');
++CREATE FUNCTION pg_temp.act(n text, t int, ids text, d boolean DEFAULT false) RETURNS jsonb LANGUAGE sql AS $f$
++  SELECT jsonb_build_object('actionName', n, 'actionType', 'lock_nft', 'targetCount', t::text, 'requireDistinctEditions', d,
++                            'link', '/search?editions=' || ids || '&sort=price') $f$;
++CREATE FUNCTION pg_temp.feed(rid bigint, quests jsonb) RETURNS jsonb LANGUAGE plpgsql AS $f$
++BEGIN
++  INSERT INTO net._http_response VALUES (rid, 200, jsonb_build_object('quests', quests)::text, NULL, false);
++  INSERT INTO topshot_challenge_ingest_requests (request_id) VALUES (rid);
++  RETURN ingest_topshot_challenges_atlas_collect();
++END $f$;
++CREATE FUNCTION pg_temp.race(c1 int, c2 int, fin int) RETURNS jsonb LANGUAGE sql AS $f$
++  SELECT jsonb_build_object('questId','mojo','questName','Complete Mojo','description','Lock one of each Mojo Moment.',
++    'startsAt',NULL,'expiresAt',(now()+interval '5 days'),'totalActions','2','totalCompletions','0','finishersCount',fin::text,
++    'questEvent', jsonb_build_object('startTime', now()-interval '1 day'),
++    'rewards', jsonb_build_array(jsonb_build_object('rewardType','none','description','Omega /1','maxCompletions','1','completionsCount',c1::text,
++      'fallbackReward', jsonb_build_object('rewardType','none','description','Galactic /5','maxCompletions','2','completionsCount',c2::text,
++        'fallbackReward', jsonb_build_object('rewardType','none','description','Standard or a remaining Galactic')))),
++    'actions', jsonb_build_array(pg_temp.act('Ausar Thompson',1,'1'), pg_temp.act('Cade Cunningham',1,'2'))) $f$;
++
++-- 1. nobody has finished: the first step is what a finisher gets
++SELECT _assert_eq(pg_temp.feed(1, jsonb_build_array(pg_temp.race(0,0,0)))->>'ok', 'true', 'ingest ok');
++SELECT _assert_eq((SELECT reward_label FROM challenges WHERE slug='tsq-mojo'), 'Omega /1', 'unclaimed: the first reward');
++-- 2. one finished: the Omega is gone
++SELECT pg_temp.feed(2, jsonb_build_array(pg_temp.race(1,0,1)));
++SELECT _assert_eq((SELECT reward_label FROM challenges WHERE slug='tsq-mojo'), 'Galactic /5', 'the Omega is claimed: the next reward');
++-- 3. three finished (the live state 12-24): only the last step is left
++SELECT pg_temp.feed(3, jsonb_build_array(pg_temp.race(1,2,3)));
++SELECT _assert_eq((SELECT reward_label FROM challenges WHERE slug='tsq-mojo'), 'Standard or a remaining Galactic', 'never a reward someone already won');
++SELECT _assert_eq((SELECT completed_count::text FROM challenges WHERE slug='tsq-mojo'), '3', 'finishersCount is the number done (totalCompletions stays 0)');
++SELECT _assert_eq((SELECT jsonb_array_length(reward_tiers)::text FROM challenges WHERE slug='tsq-mojo'), '3', 'the whole ladder is kept');
++SELECT _assert_eq((SELECT reward_tiers->1->>'cap' FROM challenges WHERE slug='tsq-mojo'), '2', 'with each cap');
++SELECT _assert_eq((SELECT reward_tiers->2->>'cap' FROM challenges WHERE slug='tsq-mojo'), NULL, 'and no cap where there is none');
++SELECT _assert_eq((SELECT slots_needed::text FROM challenges WHERE slug='tsq-mojo'), NULL, 'every step needed');
++SELECT _assert_eq((SELECT status FROM challenges WHERE slug='tsq-mojo'), 'active', 'its event has started');
++SELECT _assert_eq((SELECT (starts_at IS NOT NULL)::text FROM challenges WHERE slug='tsq-mojo'), 'true', 'the start time comes from the event when the quest has none');
++
++-- 4. a single capped reward used up; a five-Moment step; an any-one-set quest; a quest whose event is still ahead
++SELECT pg_temp.feed(4, jsonb_build_array(
++  jsonb_build_object('questId','five','questName','Starting Five: Clamps','description','Lock 5 Clamps Moments from any season to earn it.','expiresAt',now()+interval '1 day',
++    'rewards', jsonb_build_array(jsonb_build_object('rewardType','pack','rewardItemId','77','description','Pack','maxCompletions','10','completionsCount','10')),
++    'totalActions','1','actions', jsonb_build_array(pg_temp.act('5 Clamps Moments',5,'1,2,3',true))),
++  jsonb_build_object('questId','any','questName','Origins Set Holder','description','Lock a complete Origins set from any season to earn priority access.','expiresAt',now()+interval '1 day',
++    'rewards','[]'::jsonb,'totalActions','2','actions', jsonb_build_array(pg_temp.act('Origins (Series 2025-26)',30,'1,2'), pg_temp.act('Origins (Series 2026-27)',30,'3'))),
++  jsonb_build_object('questId','some','questName','Two of three','description','x','expiresAt',now()+interval '1 day',
++    'questEvent', jsonb_build_object('startTime', now()+interval '3 hours'),
++    'totalActions','2','actions', jsonb_build_array(pg_temp.act('A',1,'1'), pg_temp.act('B',1,'2'), pg_temp.act('C',1,'3')))));
++SELECT _assert_eq((SELECT target_count::text FROM challenge_slots s JOIN challenges c ON c.id=s.challenge_id WHERE c.slug='tsq-five'), '5', 'the step asks for five');
++SELECT _assert_eq((SELECT distinct_editions::text FROM challenge_slots s JOIN challenges c ON c.id=s.challenge_id WHERE c.slug='tsq-five'), 'true', 'different ones');
++SELECT _assert_eq((SELECT slots_needed::text FROM challenges WHERE slug='tsq-five'), NULL, 'one step, all needed (its text also says "any season")');
++SELECT _assert_eq((SELECT reward_label FROM challenges WHERE slug='tsq-five'), 'Every reward claimed', 'a used-up reward is not offered');
++SELECT _assert_eq((SELECT reward_kind FROM challenges WHERE slug='tsq-five'), 'other', 'nor valued as a pack');
++SELECT _assert_eq((SELECT slots_needed::text FROM challenges WHERE slug='tsq-any'), '1', 'any one complete set finishes it');
++SELECT _assert_eq((SELECT slots_needed::text FROM challenges WHERE slug='tsq-some'), '2', 'Top Shot''s own count when it is lower than the list');
++SELECT _assert_eq((SELECT status FROM challenges WHERE slug='tsq-some'), 'upcoming', 'an event still ahead is upcoming');
++SELECT _assert_eq((SELECT count(*)::text FROM _runs WHERE ok), '4', 'four ok runs logged');
++
++SELECT '✓ ingest_topshot_challenges_atlas_collect invariants pass' AS result;
++ROLLBACK;
+diff --git a/supabase/tests/refresh_challenge_costs.sql b/supabase/tests/refresh_challenge_costs.sql
+index 0972fe441..cbc89963d 100644
+--- a/supabase/tests/refresh_challenge_costs.sql
++++ b/supabase/tests/refresh_challenge_costs.sql
+@@ -26,7 +26,8 @@
+ 
+ BEGIN;
+ 
+-CREATE TABLE challenges (id uuid, collection_id uuid, reward_kind text, reward_pack_dist_id text, reward_moment_external_id text, cached_cost_to_complete numeric, cached_entry_floor numeric, cost_refreshed_at timestamptz, cached_reward_value numeric);
++CREATE TABLE challenges (id uuid, collection_id uuid, reward_kind text, reward_pack_dist_id text, reward_moment_external_id text, cached_cost_to_complete numeric, cached_entry_floor numeric, cost_refreshed_at timestamptz, cached_reward_value numeric, slots_needed int);
++CREATE TABLE challenge_slots (challenge_id uuid, slot_order int, target_count int);
+ CREATE TABLE badge_editions (external_id text, collection_id uuid, low_ask numeric);
+ CREATE TABLE challenge_slot_editions (challenge_id uuid, slot_order int, external_id text);
+ CREATE TABLE mv_topshot_set_play_catalog (external_id text, fmv_usd numeric);
+@@ -50,19 +51,35 @@ BEGIN
+     FROM public.badge_editions be WHERE be.collection_id = p_collection_id
+     GROUP BY be.external_id
+   ),
+-  slot_cost AS (
+-    SELECT cse.challenge_id, cse.slot_order,
+-           MIN(COALESCE(fl.low_ask, mv.fmv_usd)) AS cost
++  elig AS (
++    SELECT cse.challenge_id, cse.slot_order, COALESCE(fl.low_ask, mv.fmv_usd) AS cost,
++           row_number() OVER (PARTITION BY cse.challenge_id, cse.slot_order
++                              ORDER BY COALESCE(fl.low_ask, mv.fmv_usd) ASC NULLS LAST, cse.external_id) AS rn
+     FROM public.challenge_slot_editions cse
+     LEFT JOIN floor fl ON fl.external_id = cse.external_id
+     LEFT JOIN public.mv_topshot_set_play_catalog mv ON mv.external_id = cse.external_id
+-    GROUP BY cse.challenge_id, cse.slot_order
++  ),
++  slot_cost AS (
++    -- 2026-12-24: a slot asking for N Moments costs its N cheapest editions, not one (NULL when fewer are priced)
++    SELECT cs.challenge_id, cs.slot_order, MIN(e.cost) AS entry,
++           CASE WHEN count(e.cost) >= GREATEST(COALESCE(cs.target_count, 1), 1) THEN SUM(e.cost) END AS cost
++    FROM public.challenge_slots cs
++    LEFT JOIN elig e ON e.challenge_id = cs.challenge_id AND e.slot_order = cs.slot_order
++         AND e.rn <= GREATEST(COALESCE(cs.target_count, 1), 1)
++    GROUP BY cs.challenge_id, cs.slot_order, cs.target_count
++  ),
++  ranked AS (
++    SELECT sc.*, count(*) OVER (PARTITION BY sc.challenge_id) AS n_slots,
++           row_number() OVER (PARTITION BY sc.challenge_id ORDER BY sc.cost ASC NULLS LAST, sc.slot_order) AS srn
++    FROM slot_cost sc
+   ),
+   costs AS (
+-    SELECT sc.challenge_id,
+-           SUM(sc.cost)::numeric(12,2) AS cost,
+-           MIN(sc.cost)::numeric(12,2) AS entry_floor
+-    FROM slot_cost sc GROUP BY sc.challenge_id
++    -- the cheapest slots the challenge asks for; unknown (NULL) when too few of them have a price
++    SELECT k.challenge_id, MIN(k.entry)::numeric(12,2) AS entry_floor,
++           CASE WHEN count(k.cost) >= LEAST(COALESCE(MAX(ch.slots_needed), MAX(k.n_slots)), MAX(k.n_slots))
++                THEN SUM(k.cost) FILTER (WHERE k.srn <= LEAST(COALESCE(ch.slots_needed, k.n_slots), k.n_slots))::numeric(12,2) END AS cost
++    FROM ranked k JOIN public.challenges ch ON ch.id = k.challenge_id
++    GROUP BY k.challenge_id
+   )
+   UPDATE public.challenges c SET
+     cached_cost_to_complete = costs.cost, cached_entry_floor = costs.entry_floor, cost_refreshed_at = now()
+@@ -124,6 +141,7 @@ INSERT INTO challenges (id, collection_id, reward_kind, reward_pack_dist_id, rew
+   ('00000000-0000-0000-0000-0000000c0004','00000000-0000-0000-0000-00000000cccc','pack',  'd4', NULL);
+ INSERT INTO badge_editions (external_id, collection_id, low_ask) VALUES ('ekA','00000000-0000-0000-0000-00000000cccc',30),('ekB','00000000-0000-0000-0000-00000000cccc',40);
+ INSERT INTO challenge_slot_editions (challenge_id, slot_order, external_id) VALUES ('00000000-0000-0000-0000-0000000c0001',1,'ekA'),('00000000-0000-0000-0000-0000000c0001',2,'ekB');
++INSERT INTO challenge_slots (challenge_id, slot_order) VALUES ('00000000-0000-0000-0000-0000000c0001',1),('00000000-0000-0000-0000-0000000c0001',2);
+ INSERT INTO mv_topshot_set_play_catalog (external_id, fmv_usd) VALUES ('ekM',88);
+ -- TWO rows for d1 on purpose. The 2026-09-02 hoist reads this view through
+ -- `SELECT DISTINCT ON (dist_id) ... ORDER BY dist_id, snapshotted_at DESC`, so a
+@@ -162,5 +180,26 @@ SELECT _assert((SELECT cached_reward_value FROM challenges WHERE id='00000000-00
+ SELECT _assert_eq((SELECT (cached_reward_value IS NULL)::text FROM challenges WHERE id='00000000-0000-0000-0000-0000000c0003'), 'true', 'CH3 non-pack/non-moment reward = NULL');
+ SELECT _assert((SELECT cached_reward_value FROM challenges WHERE id='00000000-0000-0000-0000-0000000c0004') = 200, 'CH4 reward = collector-resale median fallback (median of 100/200/300; the four shop rows at 9 are excluded)');
+ 
++
++-- ── A STEP CAN ASK FOR SEVERAL MOMENTS (2026-12-24) ── "lock 5 Clamps Moments" was cached at one Moment's price ($0.74).
++INSERT INTO challenges (id, collection_id, slots_needed) VALUES
++  ('00000000-0000-0000-0000-0000000d0001','00000000-0000-0000-0000-00000000aaaa', NULL),
++  ('00000000-0000-0000-0000-0000000d0002','00000000-0000-0000-0000-00000000aaaa', NULL),
++  ('00000000-0000-0000-0000-0000000d0003','00000000-0000-0000-0000-00000000aaaa', 1);
++INSERT INTO badge_editions (external_id, collection_id, low_ask) VALUES
++  ('m1','00000000-0000-0000-0000-00000000aaaa',1),('m2','00000000-0000-0000-0000-00000000aaaa',2),
++  ('m3','00000000-0000-0000-0000-00000000aaaa',4),('m4','00000000-0000-0000-0000-00000000aaaa',NULL);
++INSERT INTO challenge_slots (challenge_id, slot_order, target_count) VALUES
++  ('00000000-0000-0000-0000-0000000d0001',1,2),('00000000-0000-0000-0000-0000000d0002',1,4),
++  ('00000000-0000-0000-0000-0000000d0003',1,2),('00000000-0000-0000-0000-0000000d0003',2,1);
++INSERT INTO challenge_slot_editions (challenge_id, slot_order, external_id)
++  SELECT c::uuid, 1, m FROM (VALUES ('00000000-0000-0000-0000-0000000d0001'),('00000000-0000-0000-0000-0000000d0002'),('00000000-0000-0000-0000-0000000d0003')) x(c), (VALUES ('m1'),('m2'),('m3'),('m4')) y(m);
++INSERT INTO challenge_slot_editions (challenge_id, slot_order, external_id) VALUES ('00000000-0000-0000-0000-0000000d0003',2,'m3');
++SELECT refresh_challenge_costs('00000000-0000-0000-0000-00000000aaaa'::uuid);
++SELECT _assert((SELECT cached_cost_to_complete FROM challenges WHERE id='00000000-0000-0000-0000-0000000d0001') = 3, 'lock 2: the two cheapest editions (1+2), not one');
++SELECT _assert((SELECT cached_entry_floor FROM challenges WHERE id='00000000-0000-0000-0000-0000000d0001') = 1, 'entry floor stays the single cheapest Moment');
++SELECT _assert((SELECT cached_cost_to_complete FROM challenges WHERE id='00000000-0000-0000-0000-0000000d0002') IS NULL, 'lock 4 with three priced editions: unknown, never the partial 7');
++SELECT _assert((SELECT cached_cost_to_complete FROM challenges WHERE id='00000000-0000-0000-0000-0000000d0003') = 3, 'any one of two steps: the cheaper step (3), not 3 + 4');
++
+ SELECT '✓ refresh_challenge_costs invariants pass' AS result;
+ ROLLBACK;
