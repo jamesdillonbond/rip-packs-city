@@ -6,7 +6,7 @@ your cards to claim them into your profile' type of approach."
 ## What is built (all OFF unless `PHYSICAL_SCAN=1`)
 
 - **`/cards/scan`** (signed-in only): the camera or "use a photo" reads the identity line printed on the card with
-  on-device OCR (tesseract.js, self-hosted under `/ocr/`, ~7 MB once per phone). **The photo never leaves the phone**; only
+  on-device OCR (PP-OCRv3 since 12-24, self-hosted under `/ocr/`, ~7 MB once per phone; last section). **The photo never leaves the phone**; only
   the recognised text is sent. A typed line works too. Matches show as pictures to tap, with TCGplayer market price.
   "Add to my profile" is visibly disabled until decision 1 below.
 - **Games:** Pokémon (EN), One Piece, Lorcana, Riftbound. Every one prints a set code + number the scan can match
@@ -134,3 +134,24 @@ catalogue card; profile-page display for other collectors (nothing is public yet
 - The collector emails one photo showing the slab and the code. **That email is the notice**; nothing pages anyone.
 - `/admin/cert-disputes`: ask the holder for the same photo (the draft gives 7 days and does not say who asked), then **Move** or **Leave it**. Move changes the row only if it is still with the holder shown on screen (otherwise 409), so a stale page cannot move the wrong one. If the slab moved but the request did not close, the page says both.
 - No migration. The site sends no email; both drafts open in the admin's own mail app.
+
+### 2026-12-24 — the scanner reads cards now (it never had)
+
+**What was wrong.** On the live site no card was ever read from the camera or a photo. The reader runs in a worker, a worker obeys the policy on its own script, and `/ocr/*` carried the site-wide `script-src` without `'wasm-unsafe-eval'`. Chrome and Safari's engine both refused to compile it and the page waited for good. The 11:33 AM fix opened the camera and was recorded as fixing the photo reader too; that part was wrong. Reproduced with the live files and the live headers. Now `/ocr/<file>` has its own small policy (`CARD_READER_CSP`, `proxy.ts`), pinned by `__tests__/physical-scan-document.test.ts`.
+
+**And it would not have read much.** Measured with a stand-in for the ten-card test: random catalogue images put on a table, tilted, blurred, lit unevenly, a third with glare, then read by the real code in Chrome.
+
+| Reader | Camera | Photo |
+|---|---|---|
+| tesseract.js, as shipped 12-22, engine allowed to start | 33 of 94 | 26 of 94 |
+| PP-OCRv3 with the new parser, same cards (tuned on these) | 85 of 94 | 85 of 94 |
+| the same, 118 fresh cards, before any tuning on them | **101 of 118** | **103 of 118** |
+| after teaching the parser what those misses showed | 107 of 118 | 107 of 118 |
+
+- Quote the fresh-card row (86 %). The misses are mostly 200 px thumbnails and stock images with a banner across the number, which a real card is not; a real phone in a real hand is still untested.
+- Of the 107 the camera read right, the catalogue listed the right card for 105, 101 of them in the first four, and usually it was the only one. The two absent are stamped or prize-pack copies filed under another set.
+- 0.5 to 2.7 s a card on a 2-core machine. All six sample photos read right through the real page in Chrome and in WebKit, plus one live camera read; nothing but the card line was sent.
+
+**How it works.** `lib/physical/text-reader.ts` (browser) finds the lines, reads each one, and returns the text; `text-lines.ts` holds the arithmetic; `card-scan.ts` turns text into a card. Models and licence: `assets/ocr/README.md`. Only the card line is shown and sent (`cardLine`), not the rules text around it. The photo path reads the lower half, then the whole picture if that held no card number. The camera path maps the drawn guide to the frame: the preview crops the frame, and the old code read a strip lower than the box.
+
+**Prices are credited in TCGplayer's words** (`lib/physical/price-credit.ts`) on every page that shows one, and a price beside one card links to it on `/cards` and in the scanner. Not linked yet: the set checklist and the public profile section, whose database readers do not return the address.

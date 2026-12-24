@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 2:47 PM PT — ⚡ code — the card scanner reads cards: new on-device reader, its files get the policy they need, TCGplayer's credit line (Cowork cloud, attended: Trevor "Keep going", 1:25 PM PT)
+
+- **What:** `/ocr/*` gets its own CSP so the reader's worker can start; it never had on the live site, in Chrome or Safari. tesseract.js replaced by two small PP-OCRv3 models (`assets/ocr/`, Apache-2.0) on `onnxruntime-web`; the card-line parser learned the formats real cards print; the camera reads what is under the drawn guide. TCGplayer's prescribed credit on every page that shows its prices.
+- **Checked:** 101 of 118 fresh simulated phone photos read right, against 33 of 94 for the old reader when allowed to start; the real page in Chrome and WebKit with the real headers.
+- **DB:** none. **Dependencies:** `tesseract.js` and `@tesseract.js-data/eng` out, `onnxruntime-web` 1.22.0 in.
+- **Revert:** `git revert` the code commit that follows; the scanner goes back to not reading.
+
 ### 2026-12-24 · 2:44 PM PT — ✨ CODE — Pinnacle: what happened to the $1 pins, the one-of-ones nobody has pulled, and what a Collector Box holds (Trevor, 1:25 PM PT: "Keep going")
 
 - Goes out in the reserved 2:45 PM PT slot; four more pushes are queued right behind it to share one cache reset. Rule 5 read 2:33 PM PT: 6 timeout kills since 7:46 AM against 9 / 2 / 8.
@@ -73,13 +80,6 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **Pushed on Trevor's go (1:43 PM PT: "Yes do it all").** No database change.
 - **Read live 2:28 PM PT:** `ballerz-evm-read` ok from Vercel in 5.9 s, 225 tokens, 17 Ballerz and 135 Sneakerz on EVM, 0 transfers, cursor at block 89,452,214: its first good run since 12-20. The head-to-head page renders two real Ballerz. Vercel shows this commit's own build as cancelled: the next push superseded it and carries it.
 - **Revert:** `git revert` the commit "Ballerz: head to head, and a Flow EVM read the node accepts".
-
-### 2026-12-24 · 2:24 PM PT — ⏳ CODE at 2:50 PM PT, right behind the 2:45 slot — the card scanner reads cards: new on-device reader, its files get the policy they need, TCGplayer's credit line (Cowork cloud, attended: Trevor "Keep going", 1:25 PM PT)
-
-- **What:** `/ocr/*` gets its own CSP so the reader's worker can start; it never had on the live site, in Chrome or Safari. tesseract.js replaced by two small PP-OCRv3 models (`assets/ocr/`, Apache-2.0) on `onnxruntime-web`; the card-line parser learned the formats real cards print; the camera reads what is under the drawn guide. TCGplayer's prescribed credit on every page that shows its prices.
-- **Checked:** 101 of 118 fresh simulated phone photos read right, against 33 of 94 for the old reader when allowed to start; the real page in Chrome and WebKit with the real headers.
-- **DB:** none. **Dependencies:** `tesseract.js` and `@tesseract.js-data/eng` out, `onnxruntime-web` 1.22.0 in.
-- **Revert:** `git revert` the code commit that follows; the scanner goes back to not reading.
 
 ### 2026-12-24 · 2:15 PM PT — 🗄 DB live, ⏳ CODE next — Candy: sealed packs of every product, by wallet, and the odds of pulling a card on its own page (Cowork cloud, attended: Trevor "Keep going", 1:55 PM PT; **goes out right behind the 2:45 PM PT push**)
 
