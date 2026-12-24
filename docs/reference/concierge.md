@@ -304,3 +304,7 @@ Anthropic released Sonnet 5.6 (same token price). The route was checked against 
   - **Slow answers were our tools, not the model:** 5.6 calls `check_wallet` on "How is my total portfolio FMV calculated?" (5.5 answers from the prompt): 22 s cold, 6 s, then < 1 s. `get_trade_in` timed out twice at 8 s for one 5.6 medium answer. That portfolio question is the commonest one from real readers.
   - Better on 5.6: it leads with the answer and gives that wallet's real total by collection.
   - **To try again:** first add a prompt rule to check the live ask before repeating one from page context, and speed up a cold `check_wallet`; then replay 5.6 `low`. Recipe: Vercel Preview has `CONCIERGE_MODEL` (now 5.5) and `NEXT_PUBLIC_SITE_URL` (without it the tools call the login-protected preview host). Deploy with `create_deployment`, `gitSource.ref` = a commit SHA, no target (a `main` ref is read as production).
+
+## `get_challenges` answers for Panini too (2026-12-24)
+
+On a Panini page, or with `collectionId: "panini-blockchain"`, the tool reads `get_panini_challenges` through `lib/concierge/panini-challenges.ts`, the page's own read and sums. A typed name is a PANINI username; a `0x` address on a Panini page still asks about Top Shot. Four answers are kept apart: read failed, never read yet, old list (`active_count: null`), none running. It gives no reward value and never calls a challenge worth it: RPC has no price for the reward cards.
