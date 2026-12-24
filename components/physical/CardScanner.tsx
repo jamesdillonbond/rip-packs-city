@@ -16,6 +16,7 @@ import Link from "next/link"
 import { parseCardText, SCAN_GAMES, type ScanGame } from "@/lib/physical/card-scan"
 import { certCandidates } from "@/lib/physical/psa"
 import { cardDay } from "@/lib/physical/profile-section"
+import { reloadIfAnotherPagesHeaders } from "@/lib/physical/scan-document"
 
 type Card = {
   single_id: string
@@ -233,6 +234,11 @@ export default function CardScanner() {
     } catch {
       setSlab({ state: "error", message: "Couldn't add that slab — check your connection and try again." })
     }
+  }, [])
+
+  // Arrived by an in-app link: the camera is still under the previous page's rules until a full load.
+  useEffect(() => {
+    reloadIfAnotherPagesHeaders()
   }, [])
 
   const startCamera = useCallback(async () => {
