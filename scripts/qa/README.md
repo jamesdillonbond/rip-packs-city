@@ -428,3 +428,11 @@ blind the census: `scripts/lib/insights-degraded.mjs`, `__tests__/qa-insights-de
 ## What the sweep cannot see (2026-12-06)
 
 The overflow check compares the DOCUMENT's scroll width with the viewport. Content clipped inside an `overflow:hidden` parent never widens the document, so it passes: the header's CREATE FREE ACCOUNT pill ran to x=343 on a 320 px viewport on every page (read "CREATE FREE ACCOU") through two clean 320 px sweeps. To check a clipped region, measure the element itself — `getBoundingClientRect().right <= innerWidth` — after the client has settled (the pill renders after the auth check; a probe that waited only on page content saw no pill at all).
+
+## Clicking through a control: two waits that lie (2026-12-24)
+
+Both were hit on the same night's click-through and both read as "the control is broken" or "the control works" when neither had been measured.
+
+- **`page.waitForLoadState('networkidle')` after a click returns at once.** The state was reached when the page first loaded and Playwright does not re-arm it, so the read that follows sees the page from before the click's requests answered. On `/analytics/sales` this read as "the WINDOW menu changes its label and nothing else". Wait for the response, or poll the DOM for the change.
+- **Clicking N options a second apart starts N reads at once.** Seven WINDOW options clicked 1.5 s apart put five 30-second reads on the database together, and all five timed out. That is a load test nobody asked for, and its failures say nothing about one visitor choosing one option. Wait for each answer before the next click.
+- **A script that finds a control by its text must match what the DOM holds**, not what CSS shows: "WINDOW" on screen is `Window` in the markup under `text-transform`.

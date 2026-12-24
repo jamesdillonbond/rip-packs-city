@@ -3048,3 +3048,12 @@ The Sniper table keyed its rows on `source-flowId-listingResourceID`. Top Shot's
 - **A test for it needs the head of the list to change key.** While every position keeps its key React patches rows in place and a shared key is harmless; the first draft of the re-order test passed against the defect. The live shape is a moment row first in one answer and a floor row first in the next.
 - **A "sold" claim needs an id too.** Every floor row shared the id "", so when the floor rows left an answer the page would have named the first of them SOLD.
 
+
+### ⚠ A read with a FLOOR makes every comparison reaching behind it a comparison against nothing (2026-12-24, `/analytics/sales`)
+
+`analytics_sales_summary` clamps every read of `sales` to Jan 1 2025 so a wide window does not walk six years of partitions, and it builds the comparison period itself (the equal-length window before the start). With WINDOW = 2025 the earlier period was 2024: the floor emptied it of five collections, left Pinnacle's ~1.9k sales (a table the floor does not touch), and the page published "+129,999.7 % sale count". Nothing failed and `deltaPct` had a real, positive baseline.
+
+- **It is the 12-06 cap rule with the bound on TIME.** When a read becomes bounded, list every place that compares across the bound: a delta chip, a "vs last period" line, a year option in a menu, an "All time" label.
+- **The tell is a delta in the thousands of percent** beside a window whose start sits on the bound.
+- **The fix drops the comparison, never the period's own figures** (`priorPeriodPredatesSalesFloor`, `lib/analytics/window.ts`; the route answers `prior_period: null`). The mirror of the DB constant in TS is recorded as a mirror; handoff 12-23 queue item 25 carries the rebuild.
+- **A UNION of a clamped table and an unclamped one is two windows under one label.** "All time" there is since 2025 for six collections and unbounded for the seventh.
