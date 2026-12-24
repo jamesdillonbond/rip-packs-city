@@ -12,7 +12,7 @@ import fs from "node:fs";
 import { execFileSync } from "node:child_process";
 
 const ALL = process.argv.includes("--all");
-const BINARY = /\.(ico|png|jpe?g|gif|webp|woff2?|ttf|otf|eot|zip|skill|pdf|mp4|webm|mov|wasm|gz|bin)$/i;
+const BINARY = /\.(ico|png|jpe?g|gif|webp|woff2?|ttf|otf|eot|zip|skill|pdf|mp4|webm|mov|wasm|gz|bin|onnx)$/i;
 
 function git(args, encoding) {
   try {

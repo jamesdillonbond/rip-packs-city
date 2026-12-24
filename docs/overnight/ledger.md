@@ -19,7 +19,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **CI on `c10da68`:** red on two things that are not this change, both already being fixed by their owners: the unregistered UFC pin and the `.onnx` files in the corruption guard.
 - **Revert of the follow-up:** `git revert` "Concierge: a Candy wallet's sealed packs". Everything else: the 2:15 PM entry below.
 
-### 2026-12-24 · 3:00 PM PT — ⏳ CODE — the file-corruption guard learns `.onnx`; goes right behind the 3:20 PM PT push, no slot of its own (Cowork cloud, attended)
+### 2026-12-24 · 3:00 PM PT — 🩹 code — the file-corruption guard learns `.onnx`; out 3:24 PM PT behind the Candy push, no slot of its own (Cowork cloud, attended)
 
 - `Tree corruption` went red on `main` with the 2:47 PM entry's push: the scanner's two models are binary and the guard's list of binary types did not name them. One word in `scripts/check-tree-corruption.mjs`; 12,018 files clean. Nothing on the site changes.
 - **Revert:** `git revert` the commit.
