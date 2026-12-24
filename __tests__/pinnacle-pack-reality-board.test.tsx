@@ -11,7 +11,7 @@ vi.mock("@/lib/supabase", () => {
   return { supabaseAdmin: admin, supabase: admin }
 })
 
-import { shapePinnacleReality, valueToPriceRatio, num } from "@/lib/insights/pinnacle-pack-reality-board"
+import { bundleRatio, shapePinnacleReality, valueToPriceRatio, num } from "@/lib/insights/pinnacle-pack-reality-board"
 import { GET } from "@/app/api/public/insights/pinnacle-pack-reality/route"
 import Page from "@/app/insights/pinnacle-pack-reality/page"
 
@@ -79,5 +79,55 @@ describe("page", () => {
     rpcResult = { data: null, error: { message: "down" } }
     const html = renderToStaticMarkup(await Page())
     expect(html).not.toContain("No drop has")
+  })
+})
+
+// 2026-12-24: products that hold sealed packs (Pin-Mas calendars, Collector Packs, Collector Boxes).
+const partial = {
+  bundle_key: "pinmas-reserve", bundle_name: "Pin-Mas Pinnacle Reserve", price_usd: 300, source_url: "u", parts: 12, parts_valued: 11,
+  value_counted: 509.21, value_counted_ex_best: 433.48, best_pack_today: 2705.4,
+  detail: [
+    { part: "Door 1", qty: 1, opened: 37, valued: 36, usable: true, avg_value_today: 29.89 },
+    { part: "Door 2", qty: 1, opened: 30, valued: 9, usable: false, avg_value_today: 12.5 },
+    { part: "Finale door", qty: 1, opened: 0, valued: 0, usable: false, avg_value_today: null },
+  ],
+}
+const whole = {
+  bundle_key: "c", bundle_name: "Pixar Gingerbread Vol.1 Collector Pack", price_usd: 20, source_url: "u", parts: 2, parts_valued: 2,
+  value_counted: 25, value_counted_ex_best: 24.9, best_pack_today: 60,
+  detail: [
+    { part: "Chance Pack", qty: 3, opened: 100, valued: 100, usable: true, avg_value_today: 5 },
+    { part: "Topper Pack", qty: 1, opened: 50, valued: 50, usable: true, avg_value_today: 10 },
+  ],
+}
+
+describe("bundles", () => {
+  const withBundles = (bundles: unknown) => ({ data: { since: "2026-09-01", min_opens: 25, drops: [drop], bundles }, error: null })
+  it("a part-counted bundle has no ratio: part of the value over the whole price would mislead", () => {
+    const [a, b] = shapePinnacleReality(withBundles([partial, whole]).data).bundles
+    expect(bundleRatio(a)).toBeNull()
+    expect(bundleRatio(b)).toBe(1.25)
+    expect(shapePinnacleReality({ since: "x", min_opens: 25, drops: [] }).bundles).toEqual([]) // an older body
+  })
+  it("the page says how much is counted, and what one big pack adds", async () => {
+    rpcResult = withBundles([partial, whole])
+    const text = renderToStaticMarkup(await Page()).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")
+    expect(text).toContain("$509 so far")
+    expect(text).toContain("11 of 12 doors counted; the rest will add to this.")
+    expect(text).toContain("$433 without the single best pack ($2,705)")
+    expect(text).toContain("only 9 valued")
+    expect(text).toContain("none opened yet")
+    expect(text).toContain("$25.00 average value today")
+    expect(text).toContain("1.25× the price")
+    expect(text).toContain("3 × Chance Pack")
+    expect(text).not.toContain("$24.90 without") // a 0.4 % difference is not worth a line
+  })
+  it("no bundles, no section", async () => {
+    rpcResult = withBundles([])
+    expect(renderToStaticMarkup(await Page())).not.toContain("pinnacle-bundles")
+  })
+  it("the API carries them", async () => {
+    rpcResult = withBundles([partial])
+    expect((await (await GET()).json()).bundles[0]).toMatchObject({ bundle_key: "pinmas-reserve", parts_valued: 11 })
   })
 })

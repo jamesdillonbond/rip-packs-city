@@ -588,6 +588,7 @@ export default async function PinnacleMomentPage({
       <Suspense fallback={null}>
         <PinInsightChips
           renderId={ed.render_id}
+          editionId={ed.edition_id != null ? String(ed.edition_id) : null}
           totalMinted={ed.total_minted != null ? Number(ed.total_minted) : null}
           scarcityPct={scarcity_pct}
           listed={listings ? listings.total : null}
@@ -1043,16 +1044,19 @@ async function PinCapsuleOdds({ setName, renderId }: { setName: string; renderId
  */
 async function PinInsightChips(props: {
   renderId: string
+  editionId: string | null
   totalMinted: number | null
   scarcityPct: number | null
   listed: number | null
   packPulls: { dist_id: string; title: string | null; first_opened_at: string | null }[] | null
 }) {
-  const facts = await readPinChipFacts(props.renderId, props.totalMinted).catch(() => null)
+  const facts = await readPinChipFacts(props.renderId, props.totalMinted, undefined, props.editionId).catch(() => null)
   const chips = pinInsightChips({
     scarcityPct: props.scarcityPct,
     listed: props.listed,
     collectorHeld: facts?.collectorHeld ?? null,
+    burned: facts?.burned ?? null,
+    totalMinted: props.totalMinted,
     sweepers: facts?.sweepers ?? null,
     specialSerial: facts?.specialSerial ?? null,
     packPulls: props.packPulls,

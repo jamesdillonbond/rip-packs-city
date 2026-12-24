@@ -1,6 +1,6 @@
 // lib/pinnacle/pin-insight-reads.ts
 //
-// The three extra reads the pin page's insight chips need (lib/pinnacle/pin-insight-chips.ts), each bounded and
+// The four extra reads the pin page's insight chips need (lib/pinnacle/pin-insight-chips.ts), each bounded and
 // each failing to NULL (no chip), never to a value. Streamed behind Suspense so they never slow the page.
 
 import { supabaseAdmin } from "@/lib/supabase"
@@ -14,13 +14,14 @@ function num(v: unknown): number | null {
 
 export interface PinChipReads {
   collectorHeld: number | null
+  burned: number | null
   sweepers: number | null
   specialSerial: { serial: number; perfect: boolean; priceUsd: number } | null
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export async function readPinChipFacts(renderId: string, totalMinted: number | null, db: any = supabaseAdmin): Promise<PinChipReads> {
-  const [cap, hot, serial] = await Promise.all([
+export async function readPinChipFacts(renderId: string, totalMinted: number | null, db: any = supabaseAdmin, editionId: string | null = null): Promise<PinChipReads> {
+  const [cap, hot, serial, burns] = await Promise.all([
     boundedRead(
       db.from("market_cap_current").select("collector_held")
         .eq("collection_slug", "disney_pinnacle").eq("grain", "edition").eq("match_key", renderId).limit(1),
@@ -39,6 +40,14 @@ export async function readPinChipFacts(renderId: string, totalMinted: number | n
       "pinnacle-pin-chips/special-serial",
       3_000,
     ).catch(() => ({ data: null, error: { message: "failed" } })),
+    // Keyed on the chain's edition id, unique per pin. No id = not asked, which is no chip, never "0 burned".
+    editionId
+      ? boundedRead(
+          db.from("pinnacle_burn_events").select("nft_id", { count: "exact", head: true }).eq("edition_id", editionId),
+          "pinnacle-pin-chips/burns",
+          3_000,
+        ).catch(() => ({ count: null, error: { message: "failed" } }))
+      : Promise.resolve({ count: null, error: null }),
   ])
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -53,6 +62,8 @@ export async function readPinChipFacts(renderId: string, totalMinted: number | n
 
   return {
     collectorHeld: num(capRow?.collector_held),
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    burned: burns.error ? null : num((burns as any).count),
     sweepers: hotRow ? num(hotRow.sweep_buyers) : null,
     specialSerial: sn != null && price != null && price > 0 ? { serial: sn, perfect: sn !== 1, priceUsd: price } : null,
   }

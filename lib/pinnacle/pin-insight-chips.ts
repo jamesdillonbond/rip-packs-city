@@ -8,6 +8,7 @@
 //                    → squeeze board
 //   · hot floors   — swept (one collector, 3+ copies, no gap > 60 min) in the last 7 days → hot floors
 //   · serial       — a #1 or perfect serial of this pin has sold → serial premiums board
+//   · burned       — ≥ 25 copies, or ≥ 5 % of the mint, destroyed on chain since 12-10 (2026-12-24) → burns board
 //   · pack reality — pulled from a drop opened since Sept 2026 (the board's window) → pack reality board
 // A read that failed or was not supplied (null) earns no chip — a chip is a claim, never a guess.
 
@@ -24,7 +25,7 @@ export function isPackRealityDrop(distId: string, title: string | null): boolean
 }
 
 export interface PinChip {
-  key: "scarcity" | "squeeze" | "hot" | "serial" | "pack"
+  key: "scarcity" | "squeeze" | "burned" | "hot" | "serial" | "pack"
   href: string
   label: string
 }
@@ -35,6 +36,9 @@ export interface PinChipInput {
   listed: number | null
   /** Collector-held copies (market_cap_current); null = unknown. */
   collectorHeld: number | null
+  /** Copies destroyed on chain since 2026-12-10 (pinnacle_burn_events); null = the read failed. */
+  burned: number | null
+  totalMinted: number | null
   /** Distinct sweepers in the last 7 days; null = read failed or not swept. */
   sweepers: number | null
   /** The latest #1 / perfect-serial sale of this pin; null = none or read failed. */
@@ -46,6 +50,9 @@ export interface PinChipInput {
 /** Pack Reality's window start — get_pinnacle_pack_reality's default p_since (2026-09-01 PT). */
 export const PACK_REALITY_SINCE_MS = Date.parse("2026-09-01T07:00:00Z")
 export const SQUEEZE_MIN_HELD = 25
+/** A burn is worth a chip at this many copies, or this share of the mint with at least 2 copies gone. */
+export const BURN_MIN_COPIES = 25
+export const BURN_MIN_PCT = 5
 export const SQUEEZE_MAX_PCT = 2
 
 function usd(n: number): string {
@@ -68,6 +75,13 @@ export function pinInsightChips(i: PinChipInput): PinChip[] {
           ? `None of ${i.collectorHeld.toLocaleString("en-US")} collector-held copies listed →`
           : `Only ${i.listed} of ${i.collectorHeld.toLocaleString("en-US")} collector-held copies listed →`,
       })
+    }
+  }
+  if (i.burned != null && i.burned > 0) {
+    const pct = i.totalMinted != null && i.totalMinted > 0 ? (100 * i.burned) / i.totalMinted : null
+    if (i.burned >= BURN_MIN_COPIES || (i.burned >= 2 && pct != null && pct >= BURN_MIN_PCT)) {
+      const share = pct != null && pct >= 1 && pct <= 100 ? `, ${Math.round(pct)}% of the mint` : ""
+      out.push({ key: "burned", href: "/insights/pinnacle-burns", label: `${i.burned.toLocaleString("en-US")} copies burned since Dec 10${share} →` })
     }
   }
   if (i.sweepers != null && i.sweepers > 0) {

@@ -31,6 +31,8 @@ export async function GET() {
       drops: payload.drops.length,
     },
     rows: payload.drops,
+    // Products that hold sealed packs (calendars, Collector Packs, Collector Boxes), valued part by part.
+    bundles: payload.bundles,
   })
   res.headers.set("Cache-Control", "public, s-maxage=1800, stale-while-revalidate=300")
   return res

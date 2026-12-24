@@ -28,10 +28,67 @@ export interface PinnacleDropReality {
   pct_today_at_or_above_price: number | null
 }
 
+/** One sealed pack inside a bundle (2026-12-24). `usable` false = too few of its packs are valued to use the average. */
+export interface PinnacleBundlePart {
+  part: string
+  qty: number
+  opened: number
+  valued: number
+  usable: boolean
+  avg_value_today: number | null
+}
+
+/** A product that holds sealed packs, not pins: a Pin-Mas calendar, a Collector Pack, a Collector Box. */
+export interface PinnacleBundle {
+  bundle_key: string
+  bundle_name: string
+  price_usd: number | null
+  source_url: string
+  parts: number
+  parts_valued: number
+  /** Sum of qty x average over the parts that can be valued: the WHOLE bundle only when parts_valued = parts. */
+  value_counted: number | null
+  /** The same with the bundle's single most valuable opened pack left out. */
+  value_counted_ex_best: number | null
+  best_pack_today: number | null
+  detail: PinnacleBundlePart[]
+}
+
 export interface PinnacleRealityPayload {
   since: string
   min_opens: number
   drops: PinnacleDropReality[]
+  bundles: PinnacleBundle[]
+}
+
+/** Shape the function's `bundles`; a body from before 2026-12-24 (an old snapshot) has none. */
+export function shapeBundles(raw: unknown): PinnacleBundle[] {
+  if (!Array.isArray(raw)) return []
+  return (raw as Record<string, unknown>[]).map((b) => ({
+    bundle_key: String(b.bundle_key ?? ""),
+    bundle_name: String(b.bundle_name ?? ""),
+    price_usd: num(b.price_usd),
+    source_url: String(b.source_url ?? ""),
+    parts: Number(b.parts ?? 0),
+    parts_valued: Number(b.parts_valued ?? 0),
+    value_counted: num(b.value_counted),
+    value_counted_ex_best: num(b.value_counted_ex_best),
+    best_pack_today: num(b.best_pack_today),
+    detail: (Array.isArray(b.detail) ? (b.detail as Record<string, unknown>[]) : []).map((d) => ({
+      part: String(d.part ?? ""),
+      qty: Number(d.qty ?? 1),
+      opened: Number(d.opened ?? 0),
+      valued: Number(d.valued ?? 0),
+      usable: d.usable === true,
+      avg_value_today: num(d.avg_value_today),
+    })),
+  }))
+}
+
+/** Average value over price, only when every part is counted: part of a bundle over its whole price would mislead. */
+export function bundleRatio(b: Pick<PinnacleBundle, "parts" | "parts_valued" | "value_counted" | "price_usd">): number | null {
+  if (b.parts < 1 || b.parts_valued < b.parts) return null
+  return valueToPriceRatio({ avg_value_today: b.value_counted, price_usd: b.price_usd })
 }
 
 export const num = (v: unknown): number | null =>
@@ -60,6 +117,7 @@ export function shapePinnacleReality(raw: unknown): PinnacleRealityPayload {
       best_pull_today: num(d.best_pull_today),
       pct_today_at_or_above_price: num(d.pct_today_at_or_above_price),
     })),
+    bundles: shapeBundles(r.bundles),
   }
 }
 

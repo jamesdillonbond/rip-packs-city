@@ -18,7 +18,7 @@ import Link from "next/link"
 import DegradedDataNotice from "@/components/insights/DegradedDataNotice"
 import { boardStatus, summarizeDegraded } from "@/lib/insights/board-status"
 import { readBoardOrLive } from "@/lib/insights/board-cache"
-import { valueToPriceRatio, type PinnacleDropReality } from "@/lib/insights/pinnacle-pack-reality-board"
+import { bundleRatio, valueToPriceRatio, type PinnacleBundle, type PinnacleDropReality } from "@/lib/insights/pinnacle-pack-reality-board"
 import { fetchPinnaclePackRealityDefault } from "@/lib/insights/pinnacle-pack-reality-default"
 import { usdSignFirst } from "@/lib/usd-format"
 import { FreshnessStamp } from "@/components/insights/FreshnessStamp"
@@ -48,6 +48,7 @@ function fmtDay(iso: string): string {
 }
 
 const cell: React.CSSProperties = { padding: "8px 10px", textAlign: "right", whiteSpace: "nowrap" }
+const h2: React.CSSProperties = { margin: "0 0 6px", fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 18, textTransform: "uppercase", color: "var(--rpc-text-primary)" }
 const head: React.CSSProperties = { ...cell, fontWeight: 600, color: "var(--rpc-text-muted)" }
 
 export default async function PinnaclePackRealityPage() {
@@ -61,6 +62,7 @@ export default async function PinnaclePackRealityPage() {
   const read = Array.isArray(payload.drops) ? (payload.drops as PinnacleDropReality[]) : null
   const ok = read !== null
   const drops = read ?? []
+  const bundles = ok && Array.isArray(payload.bundles) ? (payload.bundles as PinnacleBundle[]) : []
   const min_opens = typeof payload.min_opens === "number" ? payload.min_opens : 25
   // When the DROPS were read (a snapshot keeps its own stamp), never the render clock: the ladder's stale leg
   // can serve a snapshot of any age with no notice, so this is how a reader tells an old board from a live one.
@@ -93,6 +95,55 @@ export default async function PinnaclePackRealityPage() {
         <p style={{ fontFamily: "var(--font-mono)", fontSize: 13, color: "var(--rpc-text-secondary)" }}>
           No drop has {min_opens}+ observed opens since September yet.
         </p>
+      ) : null}
+
+      {bundles.length > 0 ? (
+        <section data-testid="pinnacle-bundles" style={{ background: "var(--rpc-surface)", border: "1px solid var(--rpc-border-subtle)", borderRadius: 8, padding: 12, fontFamily: "var(--font-mono)", fontSize: 12 }}>
+          <h2 style={h2}>Calendars, Collector Packs and Boxes</h2>
+          <p style={{ margin: "0 0 10px", color: "var(--rpc-text-secondary)", lineHeight: 1.55 }}>
+            These hold sealed packs, not pins. Its value adds up what each pack inside is worth on average at today&rsquo;s FMV.
+          </p>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 290px), 1fr))", gap: 12 }}>
+            {bundles.map((b) => {
+              const whole = b.parts_valued >= b.parts
+              const ratio = bundleRatio(b)
+              const dropped = b.value_counted != null && b.value_counted_ex_best != null && b.value_counted - b.value_counted_ex_best >= Math.max(1, b.value_counted * 0.05)
+              return (
+                <article key={b.bundle_key} style={{ border: "1px solid var(--rpc-border-subtle)", borderRadius: 8, padding: 12, display: "flex", flexDirection: "column", gap: 6 }}>
+                  <h3 style={{ margin: 0, fontSize: 13, fontWeight: 700, color: "var(--rpc-text-primary)" }}>{b.bundle_name}</h3>
+                  <div style={{ color: "var(--rpc-text-secondary)" }}>Price {fmtUsd(b.price_usd)}</div>
+                  <div style={{ fontSize: 20, fontWeight: 700, color: "var(--rpc-text-primary)" }}>
+                    {b.value_counted == null ? "Not enough opened yet" : fmtUsd(b.value_counted)}
+                    {b.value_counted != null ? <span style={{ fontSize: 11, fontWeight: 400, color: "var(--rpc-text-muted)" }}> {whole ? "average value today" : "so far"}</span> : null}
+                  </div>
+                  <div style={{ color: "var(--rpc-text-secondary)", lineHeight: 1.5 }}>
+                    {whole
+                      ? ratio != null ? `${ratio.toFixed(2)}× the price` : null
+                      : `${b.parts_valued} of ${b.parts} ${b.detail.some((d) => /door/i.test(d.part)) ? "doors" : "kinds of pack"} counted; the rest will add to this.`}
+                  </div>
+                  {dropped ? (
+                    <div style={{ color: "var(--rpc-text-secondary)", lineHeight: 1.5 }}>
+                      {fmtUsd(b.value_counted_ex_best)} without the single best pack ({fmtUsd(b.best_pack_today)})
+                    </div>
+                  ) : null}
+                  <details>
+                    <summary style={{ cursor: "pointer", color: "var(--rpc-text-secondary)" }}>What&rsquo;s inside</summary>
+                    <ul style={{ listStyle: "none", margin: "6px 0 0", padding: 0, lineHeight: 1.7, color: "var(--rpc-text-secondary)" }}>
+                      {b.detail.map((d) => (
+                        <li key={d.part} style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
+                          <span>{d.qty > 1 ? `${d.qty} × ` : ""}{d.part}</span>
+                          <span style={{ whiteSpace: "nowrap" }}>
+                            {d.usable ? `${fmtUsd(d.avg_value_today)} avg` : d.opened === 0 ? "none opened yet" : `only ${d.valued} valued`}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                </article>
+              )
+            })}
+          </div>
+        </section>
       ) : null}
 
       {drops.length > 0 ? (
@@ -159,7 +210,9 @@ export default async function PinnaclePackRealityPage() {
           blank, not zero. <strong>Today</strong> = the sum of each pulled pin&rsquo;s current FMV; a pack with any
           unpriced pin is left out — the number in brackets is how many packs a figure covers when it is not all of them.
           A &ldquo;Standard&rdquo; pack that Disney Pinnacle splits into several pools is one row, because a buyer
-          can&rsquo;t pick a pool. Drops need {min_opens}+ opens. Excluded: Disney&rsquo;s internal test distributions,
+          can&rsquo;t pick a pool. Drops need {min_opens}+ opens. A calendar, Collector Pack or Collector Box is the sum of
+          its sealed packs&rsquo; averages; a pack inside it counts once 20 of its kind are valued, or nearly all of a kind
+          with fewer than that. A Stocking Stuffer includes the free bonus one. Excluded: Disney&rsquo;s internal test distributions,
           and the Walt Disney Mugs capsule&rsquo;s LE-pin pool (its other capsules minted mugs outside any pack open, so
           the pool alone would overstate the capsule). Prices are retail as listed by Disney Pinnacle.
         </p>

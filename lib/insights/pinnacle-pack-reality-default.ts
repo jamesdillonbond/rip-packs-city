@@ -15,7 +15,7 @@
 // never an empty board — so the page can tell "no drop qualifies yet" from "we could not read".
 
 import { supabaseAdmin } from "@/lib/supabase"
-import { fetchPinnacleReality, type PinnacleDropReality } from "@/lib/insights/pinnacle-pack-reality-board"
+import { fetchPinnacleReality, type PinnacleBundle, type PinnacleDropReality } from "@/lib/insights/pinnacle-pack-reality-board"
 import type { BoardLiveResult } from "@/lib/insights/board-cache"
 
 export type PinnaclePackRealityBoardPayload = {
@@ -23,6 +23,8 @@ export type PinnaclePackRealityBoardPayload = {
   min_opens: number
   /** null = the read FAILED (never an empty board). */
   drops: PinnacleDropReality[] | null
+  /** Calendars, Collector Packs and Boxes (2026-12-24); absent on an older snapshot. */
+  bundles?: PinnacleBundle[]
   /** When we asked; null unless the read returned. */
   fetchedAt: string | null
 }
@@ -33,7 +35,7 @@ export async function fetchPinnaclePackRealityDefault(): Promise<BoardLiveResult
   try {
     const r = await fetchPinnacleReality(supabaseAdmin)
     return {
-      payload: { since: r.since, min_opens: r.min_opens, drops: r.drops, fetchedAt: askedAt },
+      payload: { since: r.since, min_opens: r.min_opens, drops: r.drops, bundles: r.bundles, fetchedAt: askedAt },
       ok: true,
       rowCount: r.drops.length,
     }

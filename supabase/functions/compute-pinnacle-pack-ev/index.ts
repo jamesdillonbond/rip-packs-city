@@ -1,4 +1,11 @@
-// compute-pinnacle-pack-ev v3 — supply-weighted (total_minted) per-render EV, read from Dapper Atlas.
+// compute-pinnacle-pack-ev v4 — supply-weighted (total_minted) per-render EV, read from Dapper Atlas.
+//
+// v4 (2026-12-24 PT) — two facts, both rules in ../_shared/pinnacle-pack-facts.ts:
+//   · a pack with odds the issuer published (pinnacle_pack_official_odds) is weighted by them, not by mint counts; if
+//     its pool and its odds do not match, it gets no EV row (counted), never a mint-weighted one.
+//   · a recent pack's opened count is the opens RPC read from the chain (v_pinnacle_pack_lifecycle). Atlas reports
+//     0 available both for a sold-out pack and for one whose sale has not started, which read as "100 % depleted".
+//     A calendar / Collector Pack / Box (pinnacle_pack_bundles, role container) states no counts at all.
 //
 // v3 (2026-11-18 PT) — STUDIO → ATLAS. The Studio Platform GraphQL this read
 // (searchDistributions, byProductID "Pinnacle") has answered HTTP 530 since 11-17
@@ -66,6 +73,7 @@
 import { createClient } from "@supabase/supabase-js"
 import { checkCronGate, cronGateResponse } from "../_shared/cron-gate.ts"
 import { computeDepletionPct, weightedMeanEv } from "../_shared/pack-ev-supply-weighted.ts"
+import { type OddsRow, officialOddsWeights, pinnaclePackCounts } from "../_shared/pinnacle-pack-facts.ts"
 import { dedupeByConflictKey } from "../_shared/upsert-dedupe.ts"
 import {
   type AtlasDist,
@@ -91,7 +99,7 @@ const INGEST_SECRET_TOKEN = Deno.env.get("INGEST_SECRET_TOKEN") ?? ""
 
 const PINNACLE_COLLECTION_ID = "7dd9dd11-e8b6-45c4-ac99-71331f959714"
 const ATLAS_PRODUCT = "disney" as const
-const FUNCTION_VERSION = 3
+const FUNCTION_VERSION = 4
 const EDITION_ID_CHUNK = 500
 
 const supabase = createClient(
@@ -193,13 +201,15 @@ async function runBackgroundWork(startedAtIso: string, started: number) {
     const allEditionIds = new Set<string>()
     for (const n of nodes) for (const eid of n.editionIds ?? []) allEditionIds.add(String(eid))
 
-    const renderByEditionId = new Map<string, { total_minted: number | null; fmv_usd: number | null }>()
+    const renderByEditionId = new Map<string, {
+      total_minted: number | null; fmv_usd: number | null; edition_type: string | null; variant: string | null
+    }>()
     const editionIdList = Array.from(allEditionIds)
     for (let i = 0; i < editionIdList.length; i += EDITION_ID_CHUNK) {
       const chunk = editionIdList.slice(i, i + EDITION_ID_CHUNK)
       const { data: rows, error } = await supabase
         .from("pinnacle_catalog")
-        .select("edition_id, total_minted, fmv_usd")
+        .select("edition_id, total_minted, fmv_usd, edition_type, variant")
         .in("edition_id", chunk)
       if (error) throw new Error(`pinnacle_catalog chunk: ${error.message}`)
       // deno-lint-ignore no-explicit-any
@@ -207,15 +217,40 @@ async function runBackgroundWork(startedAtIso: string, started: number) {
         renderByEditionId.set(String(r.edition_id), {
           total_minted: r.total_minted == null ? null : Number(r.total_minted),
           fmv_usd: r.fmv_usd == null ? null : Number(r.fmv_usd),
+          edition_type: r.edition_type ?? null,
+          variant: r.variant ?? null,
         })
       }
     }
+
+    // === Phase 1b: published odds, opens seen, and which distributions only hold other packs. A failed read fails the
+    // run: without them a pack would be stated the old, wrong way.
+    const [oddsRes, opensRes, bundleRes] = await Promise.all([
+      supabase.from("pinnacle_pack_official_odds").select("dist_id, edition_type, variant, packs").limit(1000),
+      supabase.from("v_pinnacle_pack_lifecycle").select("dist_id, packs_opened").limit(1000),
+      supabase.from("pinnacle_pack_bundles").select("dist_id").eq("role", "container").limit(1000),
+    ])
+    for (const [name, r] of [["official odds", oddsRes], ["pack opens", opensRes], ["bundles", bundleRes]] as const) {
+      if (r.error) throw new Error(`${name}: ${r.error.message}`)
+      if ((r.data ?? []).length >= 1000) throw new Error(`${name}: reached the 1,000-row clamp`)
+    }
+    const oddsByDist = new Map<string, OddsRow[]>()
+    // deno-lint-ignore no-explicit-any
+    for (const r of (oddsRes.data ?? []) as any[]) {
+      const id = String(r.dist_id)
+      oddsByDist.set(id, [...(oddsByDist.get(id) ?? []), { edition_type: r.edition_type, variant: r.variant, packs: Number(r.packs) }])
+    }
+    // deno-lint-ignore no-explicit-any
+    const opensByDist = new Map(((opensRes.data ?? []) as any[]).map((r) => [String(r.dist_id), Number(r.packs_opened)]))
+    // deno-lint-ignore no-explicit-any
+    const containers = new Set(((bundleRes.data ?? []) as any[]).map((r) => String(r.dist_id)))
 
     // === Phase 2: per-dist inline weighted EV + pack_distributions upsert ===
     const counters = {
       nodes_processed: 0, nodes_no_editions: 0, nodes_no_fmv_coverage: 0,
       ev_rows_built: 0, dist_rows_built: 0, single_edition_packs: 0,
       nodes_pool_read_failed: poolReadErrors.length, nodes_price_or_slots_unknown: 0, nodes_supply_unknown: 0,
+      nodes_official_odds: 0, nodes_official_odds_mismatch: 0,
       malformed_distributions: walk.malformed,
     }
     const evRows: Array<Record<string, unknown>> = []
@@ -232,19 +267,24 @@ async function runBackgroundWork(startedAtIso: string, started: number) {
       const supply = supplyOf(node)
       const supplyRead = supply.read
       if (!supplyRead) counters.nodes_supply_unknown++
-      const available = supply.read ? supply.available : null
+      const counts = supply.read
+        ? pinnaclePackCounts({
+          distId, total: supply.total, available: supply.available,
+          observedOpens: opensByDist.get(distId) ?? 0, isContainer: containers.has(distId),
+        })
+        : null
+      const statesCounts = counts != null && counts.minted > 0
+      const unopened = statesCounts ? counts.minted - counts.opened : null
       // Unknown price / slot count: no EV row (below). Not $0 / 1 slot.
       const slots = node.numberOfPackSlots != null ? Math.max(1, node.numberOfPackSlots) : null
       const packPrice = node.price
-      const depletionPct = supply.read ? computeDepletionPct(supply.total, supply.available) : null
+      const depletionPct = statesCounts ? computeDepletionPct(counts.minted, counts.minted - counts.opened) : null
 
       // pack_distributions row (drives pack_table_rows / the packs page).
       // total_sealed + depletion_pct are GENERATED from total_opened, so we can't
-      // write them. We have no Pinnacle pack-open ingest, so approximate
-      // total_opened with packs-consumed = totalSupply - availableSupply (packs
-      // no longer on primary sale). That makes the generated total_sealed resolve
-      // to availableSupply and depletion_pct to the sold fraction — the metric the
-      // UI wants — instead of a false 0% for sold-out packs.
+      // write them. total_opened: the opens read from the chain for a recent pack;
+      // totalSupply - availableSupply (no longer on primary sale) for an old one;
+      // 0 / 0 for a product that only holds other packs (pinnaclePackCounts, v4).
       // Unknown supply: the row carries NO total_minted/total_opened (a new row gets
       // the column defaults, 0/0 — a generated 0 % that pack_table_rows reads as
       // absent; an existing row keeps its last read counts, now ageless).
@@ -253,8 +293,8 @@ async function runBackgroundWork(startedAtIso: string, started: number) {
         dist_id: distId,
         title: node.title,
         nft_type: "Pinnacle",
-        ...(supply.read
-          ? { total_minted: supply.total, total_opened: Math.max(supply.total - supply.available, 0) }
+        ...(counts != null
+          ? { total_minted: counts.minted, total_opened: counts.opened }
           : {}),
         metadata: {
           retail_price_usd: packPrice,
@@ -266,7 +306,7 @@ async function runBackgroundWork(startedAtIso: string, started: number) {
           edition_ids: node.editionIds.map(Number),
           // Stamped only when Atlas returned both counts. Without them the
           // depletion figure is not a read, so it gets no age.
-          ...(supplyRead
+          ...(statesCounts
             ? { supply_as_of: supplyReadAt }
             : {}),
         },
@@ -288,8 +328,15 @@ async function runBackgroundWork(startedAtIso: string, started: number) {
       const foundRenders = editionIds
         .map((ext) => renderByEditionId.get(ext))
         .filter((r): r is NonNullable<typeof r> => r != null)
+      // Published odds win over mint counts. A pool that is missing a pin or does not match them publishes no EV.
+      const odds = oddsByDist.get(distId)
+      const weights = odds
+        ? (foundRenders.length === editionIds.length ? officialOddsWeights(foundRenders, odds) : null)
+        : foundRenders.map((r) => r.total_minted)
+      if (odds) counters.nodes_official_odds++
+      if (weights == null) { counters.nodes_official_odds_mismatch++; continue }
       const ev = weightedMeanEv(
-        foundRenders.map((r) => ({ circ: r.total_minted, fmv: r.fmv_usd })),
+        foundRenders.map((r, i) => ({ circ: weights[i], fmv: r.fmv_usd })),
         slots,
         packPrice,
       )
@@ -311,7 +358,7 @@ async function runBackgroundWork(startedAtIso: string, started: number) {
         value_ratio: ev.valueRatio,
         fmv_coverage_pct: Math.min(ev.fmvCoveragePct, 32767),
         edition_count: Math.min(ev.editionCount, 32767),
-        total_unopened: available,
+        total_unopened: unopened,
         depletion_pct: depletionPct,
       })
       counters.ev_rows_built++
@@ -376,7 +423,7 @@ async function runBackgroundWork(startedAtIso: string, started: number) {
       rowsFound: walk.dists.length,
       rowsWritten: evWritten,
       rowsSkipped: counters.nodes_no_editions + counters.nodes_no_fmv_coverage +
-        counters.nodes_pool_read_failed + counters.nodes_price_or_slots_unknown,
+        counters.nodes_pool_read_failed + counters.nodes_price_or_slots_unknown + counters.nodes_official_odds_mismatch,
       // ok = every listed distribution was read and written. A pool that could not
       // be read (its HTTP status is in the error) or a malformed Atlas row fails it.
       ok: poolReadErrors.length === 0 && walk.malformed === 0,
