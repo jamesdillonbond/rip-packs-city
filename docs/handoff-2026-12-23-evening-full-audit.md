@@ -32,9 +32,10 @@ The carried queue lives in `docs/handoff-2026-12-23-overnight-pass.md`; this fil
 | New guard: a new migration's function or view body may not name a year's partition | `__tests__/migration-function-bodies-name-no-year-partition.test.ts` | delete the file |
 | Pinnacle Market says "PINS", not "EDITIONS" (Candy already said "LISTINGS"); the dead filter label ("VARIANT —", Candy's "TIER —") is hidden where there is nothing to filter by | `[collection]/market/MarketClient.tsx` | `git revert` the 8 PM code commit |
 | Search: one typed character now says "Type one more character to search." (the panel stayed closed, which read as broken) | `components/search/GlobalSearch.tsx` | same commit |
+| The footer's copyright year is read from the clock, in Pacific time (it was the literal "2026" on every page) | `components/SiteFooter.tsx`, its test | `git revert` the 9 PM code commit |
 | `CLAUDE.md` Vercel line (approved 12-23 11:29 AM PT, item 13 of the Cowork handoff) | `CLAUDE.md` | `git revert` `f9e18f773` |
 
-Ledger: seven entries dated 2026-12-23 from this pass (5:41 PM, 6:14 PM, 7:16 PM, 7:33 PM, 7:51 PM, the 8 PM code push and 8:31 PM). Checks before each code push: `npm run preflight` exit 0 on the final tree (`tsc`, lint ratchet, related tests, 271 tree-walking guards, the component coverage gate, migration parse). Planted defects were red for each new test.
+Ledger: eight entries dated 2026-12-23 from this pass (5:41 PM, 6:14 PM, 7:16 PM, 7:33 PM, 7:51 PM, the 8 PM code push, 8:31 PM and the footer entry just before 9 PM). Checks before each code push: `npm run preflight` exit 0 on the final tree (`tsc`, lint ratchet, related tests, 271 tree-walking guards, the component coverage gate, migration parse). Planted defects were red for each new test.
 
 ## Verified after the 6:14 PM PT push (`7d864fc6f`)
 
@@ -69,6 +70,7 @@ Deployment `dpl_FCUQAnv311dGwkZ2HcwQaw1gwk4D` went READY at 8:17 PM PT and took 
 - `/nba-top-shot/market`: unchanged, "Tier" filter present, "50 OF 500+ EDITIONS".
 - Search on the home page: one typed character shows "Type one more character to search." and sends 0 search requests; the second character replaces the hint with results and sends 1.
 - The 8:12 PM hourly price-history run, the first on the new function body: recorded in "Year rollover" below.
+- CI on `5695d0a6c`: 27 checks passed, 3 skipped, 0 failed.
 
 ## Health (5:20 → 6:56 PM PT 12-23)
 
@@ -127,7 +129,19 @@ Found and left, each queued below with its reason: items 5 to 14.
 | Failed requests | 1: `/api/public/pinnacle-image/GEN-20CG-ALIN-S0` answered 404 on the Xenomorph character page. It is a one-of-one Genesis pin; the catalogue row exists and the upstream has no image for it |
 | Tap targets under 44 px | common on every page (filter chips at 27 to 32 px tall, text links). Not new and not changed tonight |
 
-Still for Cowork (item 2 below): the same pass signed in, and the tabs this sample did not open.
+**Second phone-width sample, 8:48 to 8:50 PM PT** (same instrument, 30 more signed-out pages: about, privacy, terms, leagues, teams, blog, the Market and Sniper hubs, early access, ten more insights boards, and ten signed-in-only addresses to see what a visitor gets).
+
+| Measured | Result |
+|---|---|
+| Page wider than the screen | 0 of 30 |
+| Error copy, "undefined", "unknown", a stuck "scanning" state | 0 |
+| Broken images (our own) | 0 |
+| Signed-in-only addresses (`/dashboard`, `/alerts`, `/my-teams`, `/trades`, `/rewards`, `/cards`, `/special-serial-owners`) | each shows the sign-in page with its heading, no blank page |
+| `/pricing` | lands on the home page, as decided |
+| Console errors | on 3 boards, every one of them the sandbox refusing a league image host; none from the site |
+| Load time | not measured: the instrument waits a fixed 8 s on each page (20 s on `/market` and `/sniper`) before it reads the layout |
+
+Still for Cowork (item 2 below): the same pass signed in, and the tabs these two samples did not open.
 
 ## Tools
 
@@ -223,6 +237,10 @@ Applied the same way as part 2 (an edit that refuses unless each live body is th
 
 **One thing to watch at the boundary.** `fmv_snapshots_2027` and `sales_2027` are empty and have never been analyzed. With no statistics the planner can pick the wrong index for a per-edition lookup in the new partition (seen in a plan tonight: the newest-first index with a filter on the edition, instead of the edition index). Autoanalyze fires after about 50 rows, which is minutes on Dec 31, so the exposure is short. The Dec 31 check below looks at it and runs `ANALYZE` if needed.
 
+**Also tied to 2026, fixed in the 9 PM push:** the footer on every page said "© 2026" as a literal. It now reads the year from the clock in Pacific time (`footerCopyrightYear()` in `components/SiteFooter.tsx`; a test fails on a literal year).
+
+**The other two partitioned tables cannot fail at the boundary** (read 8:46 PM): `marketplace_offers` has monthly partitions through December 2026 plus a DEFAULT partition, and has never held a row; `evm_nft_transfers` has monthly partitions through August 2026 plus a DEFAULT partition that takes everything else. Neither needs a 2027 partition for inserts to keep working.
+
 **Also tied to 2026, no action needed:** the trigger function's label `'sales_2026_trigger'` is a string and nothing reads it; `scripts/flow-backfill.ts` reads `sales_2026` (a manual script); `lib/analytics/window.ts` has a fixed `y2026` window ending 2027-01-01 (a named year, correct as it is; there is no `y2027` yet). No function has a 2027-01-01 or 2026-12-31 upper bound in its code.
 
 `sales_2028` and its siblings will need the same partition work in a year (indexes, the trigger, autovacuum settings, a vacuum job): the census query and the checklist are in `docs/reference/database.md` under "Year rollover".
@@ -247,7 +265,7 @@ Applied the same way as part 2 (an edit that refuses unless each live body is th
 10. **[P3, Claude Code, 0 nights] `/trades` signed out, the home wallet lookup, Candy team thumbnails.** The sign-in form now says what Trades is (shipped tonight). Still open: the home page lookup took about 80 s for an empty wallet, and Candy team thumbnails stayed pending for 22 s.
 11. **[P3, Trevor, 0 nights] Copy calls:** "Buy ↗" on outbound listing links (it leaves the site; RPC sells nothing); the home page says "7 collections" while the footer also links MFL and Ballerz.
 12. **[P3, Claude Code, 0 nights] SEO residue:** Panini and Candy pages declare sports-shaped JSON-LD subjects for non-sport cards; long titles and descriptions on some entity pages; Product JSON-LD puts the modelled FMV in `Offer.price` with `InStock`; 70 thin profile pages are indexable; two sitemap reads use `.limit(1000)` with no check that they were not clamped.
-13. **[P3, Claude Code, 0 nights] Database-side twin of the new migration guard:** a `check_member_write_surface()` that reads the catalog, so a grant made outside a migration file is seen too. `check_anon_write_surface()` still allowlists `email_subscribers`, now inert.
+13. **[P3, Claude Code, 0 nights] Database-side twin of the new migration guard:** a `check_member_write_surface()` that reads the catalog, so a grant made outside a migration file is seen too. `check_anon_write_surface()` still allowlists `email_subscribers`, now inert. One example for its first run (read 8:48 PM): `wallet_links` lets a signed-in member insert and update their own rows, including `verified_at`. The table has 0 rows and nothing reads it (no code, function, view or policy names it), so nothing trusts that stamp today; drop the member write policies or the table before any feature does.
 14. **[P3, Claude Code, 0 nights] Edition page ask and the Sniper disagreed once** on one edition during the sweep; not reproduced.
 
 Backlog read from the roadmaps and known-issues, cloud-shippable when someone picks them up (none started tonight): All Day M2 re-cost; #264; #189; the Top Shot LOW residual test; the Candy STALE multiplier re-test; All Day `edition_offers` bids going stale; `topshot-pack-supply-atlas` failing 26 % of runs; pg_net DNS failures at about 1.4 %; the Pinnacle `render_id` backlog (1,910 and draining by itself); 29 Top Shot identities with no key.

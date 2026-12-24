@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-23 · 8:51 PM PT — 🩹 Footer — the copyright year is read from the clock (it was the literal 2026 on every page)
+
+**Claude Code cloud (evening full-audit pass). One code commit, pushed with the 8:31 PM entry's migration file, pins and guard at the 9 PM push slot.** Found while looking for anything else tied to the calendar year: `components/SiteFooter.tsx` printed "© 2026" as a literal, so every page would have been a year stale from January 1. It now calls `footerCopyrightYear()`, which reads the year in Pacific time (7 PM PT on Dec 31 is still 2026; midnight PT is 2027). The home page hydrates the footer in the browser, so the span carries `suppressHydrationWarning` for a page cached just before midnight.
+
+**Checked:** `__tests__/component-SiteFooter.test.tsx` gains two tests (the year follows the clock and rolls over at midnight Pacific; the strip renders the current year and the source carries no literal year). Planted defect: with the literal put back, the second test fails. A search of non-comment code for a bare 2026 found product names, rookie-class names and dated copy, and no other calendar-year literal that goes stale.
+
+**Revert:** `git revert` the code commit (message "Footer copyright year is read from the clock").
+
 ### 2026-12-23 · 8:31 PM PT — 🗄 DB — seven more functions read the parent table, not the 2026 partition (wallet totals + six admin analytics reads); a guard for new code
 
 **What:** migration `20261224043143_audit_20261223_seven_more_functions_read_the_parent_table_not_the_2026_partition` (applied 8:31 PM PT). `holdings_summary`, `analytics_fmv_pipeline_health`, `analytics_fmv_tier_pulse`, `analytics_fmv_top_movers`, `analytics_sets_detail`, `analytics_sets_directory` and `analytics_sets_series_overview` named `fmv_snapshots_2026` in their code. From Dec 31, 4:00 PM PT new snapshots land in `fmv_snapshots_2027`, so wallet totals would have been priced from each edition's last 2026 snapshot for good, and the admin FMV and set dashboards would have emptied within a day or two, with nothing failing. Each now reads the parent `fmv_snapshots`. The six analytics reads already had a rolling time bound. `holdings_summary`'s per-edition lookup has no age limit on purpose and keeps that meaning; it gained `computed_at >= '2026-01-01'` and `computed_at <= now()`, which exclude 0 rows (counted) and let the planner skip partitions that cannot hold one.
