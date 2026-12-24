@@ -39,9 +39,19 @@ Ledger: three entries dated 2026-12-23 from this pass (5:41 PM, 6:14 PM, 7:16 PM
 - After the two revokes: `anon` and `authenticated` hold no INSERT / UPDATE / DELETE on the five tables (`has_table_privilege`), `check_secdef_anon_execute_violations()` is empty, and the server routes that write them use the service role (read in code, one by one).
 - **Not verified from here, needs a signed-in browser (Cowork item B7):** profile edit, pinning a trophy, verifying a wallet and subscribing, done as a real member after the revokes; the tour replay link and the welcome-step click, signed in.
 
-## Verified after the second push
+## Verified after the 7:14 PM PT push (`69f1bb656`)
 
-Written into this section once the deploy for the second push is READY and its pages have been read.
+Deploy READY at 7:16 PM PT. Each page below was opened in a real browser at about 7:18 PM, one at a time.
+
+- `/panini-blockchain/player/damian-lillard`: "Most recent" lists sales (Operation Detonation Silver #23/25 $1.00 on Dec 21, then four more) and "Top sales" is filled. "Couldn't load these sales" is gone. Before the push this page failed on every fresh load.
+- `/login?intent=signup`: tab title "Create your free account | Rip Packs City", matching the heading; one `<main>`.
+- `/login?next=/trades`: the form carries "Trades. Sign in to Rip Packs City to trade Moments collector to collector. Both wallets sign one transaction, so every Moment moves or nothing does. No custody, no fee."
+- `/insights/squeeze`: 200 rows and the line "These four figures cover the 200 rows shown, the top of the board by your sort."
+- `/nba-top-shot/sets`: "Binder tab first" and "GO TO BINDER"; the old wording is gone.
+- `/insights/market-cap`: one `<main>`.
+- `/disney-pinnacle/character/xenomorph` (from the first push): its structured data no longer names a `SportsTeam`.
+- The ledger header says 7:16 PM; the push itself landed at 7:14 PM, 59 minutes after the previous deploy.
+- **A pacing slip, stated plainly:** the two `EXPLAIN ANALYZE` reads behind queue item 3 ran at about 7:22 PM, six minutes after this deploy went live, inside the ten-minute rule. The sandbox's clock was read instead of the database's. They took 3.1 s and 1.8 s; statement-timeout kills stayed at 0.
 
 ## Health (5:20 → 6:56 PM PT 12-23)
 
@@ -54,6 +64,7 @@ Written into this section once the deploy for the second push is READY and its p
 | `check_when_others_timeout_blind()` | 0 |
 | Supabase advisors | 0 ERROR |
 | Vercel runtime errors, last 90 min at 6:25 PM | 2, both known shapes: a `collection-snapshot` read timeout and `get_set_activity` timing out on one Pinnacle set page |
+| Vercel runtime errors, 24 hours at 7:21 PM | 42 groups, none above 8 occurrences, all bounded-read or statement timeouts already on record. 13 of them last fired between 12:00 and 12:50 PM PT, the midday slowdown traced and fixed at 2:46 PM. One `/api/fmv-recalc` run hit the 300 s function limit at 12:28 PM in that window |
 | client-error beacon | 0 in the last 90 min |
 | database size | 75,623 MB |
 | Pinnacle held pins with no `render_id` | 1,910 (was 13,405; draining) |
@@ -68,7 +79,19 @@ Seeded-wallet waves, early read: the 4:45 PM primary wave carried 17 + 21 + 21 +
 
 A signed-out desktop sweep of the live site ran from 5:20 PM. It covered the home page, search, each collection's tabs, the insights boards, Panini and Candy entity pages, sign-in, and the owner rules (no paid tier, no FMV confidence label, no cart or gifting: all clean). **It did not finish:** from about 5:25 PM the site's Vercel Security Checkpoint answered the sandbox with 403 off and on, so the 390 px phone pass, the 404 checks, a Candy wallet lookup and several tabs were not done. Images cannot be judged from the sandbox. Those are Cowork items below.
 
-Onboarding, from 30 days of events: 14 people were shown the welcome tour, 8 left on the first step, 6 finished. Until tonight the event could not say how a person left. It can now, so the next read of this number can separate Skip from an accidental click.
+Onboarding, the last 30 days of sign-ups with internal accounts left out (read 7:20 PM PT):
+
+| step | people |
+|---|---|
+| signed up | 20 (3 in the last 7 days) |
+| welcome email sent | 20 of 20, no send errors |
+| added a wallet or username | 14 |
+| shown the welcome tour | 13 of the 14 who signed up since it first ran on Dec 6 |
+| left the tour on its first step / finished it | 8 / 6 |
+| seen again more than a day after signing up | 10 |
+| seen in the last 7 days | 7 |
+
+Until tonight the tour's end event could not say how a person left. It can now, so the next read can separate Skip from an accidental click on the dimmed page. The mailers behind onboarding are healthy: `day1-onboarding` 3 of 3 runs ok in 72 hours, `weekly-digest` ok on 12-21 (67 sent), alert dispatch and send ok on every run.
 
 Found by the sweep and fixed tonight (second push): the Panini player page's "Most recent" sales, the remembered mistyped wallet on Binder, the Squeeze tiles, "100% off" on a priced listing, the search empty state's database slugs, the sign-up tab title, the Sets and four other "Collection tab" strings, two plurals, the ungrouped pack count, Pack Reality's two counts, two missing page landmarks, one unlabelled input, and the sign-in form saying nothing about the tool behind it.
 
@@ -110,14 +133,51 @@ Could not be read from this session: Vercel firewall and its vulnerability list 
 9. **Validate the 11 claude.ai dashboard artifacts** (#114, B8).
 10. **Tonight's scheduled Smoke run (about 4:11 AM PT) is the first to require the live concierge levels.** If it is red with "did NOT run", the bearer the job sends was refused by the route: revert `7d864fc6f`'s smoke change, or dispatch the job once by hand to confirm.
 
+## ⏰ Year rollover: Thu Dec 31, 4:00 PM PT (found 7:26 PM, half fixed 7:32 PM)
+
+`sales`, `fmv_snapshots` and `price_snapshots` are partitioned by year in UTC. From 2027-01-01 00:00 UTC every new row lands in the `_2027` partition. Nothing in the docs, inbox or ledger tracked what that breaks. A census of the database and the repo on 12-23 found five kinds of thing tied to 2026 by name.
+
+**Fixed tonight (migration `20261224033256`, ledger 7:33 PM PT), all on partitions holding 0 rows:**
+
+| Gap | Was | Now |
+|---|---|---|
+| Indexes | 7 indexes scanned today existed on the 2026 partitions only (4 sales, 3 fmv_snapshots) | Built on the 2027 partitions with the same definitions. `sales_2027` 31 indexes, `fmv_snapshots_2027` 10, none invalid |
+| Trigger | `trg_topshot_insider_marketplace_buyback` on `sales_2026` only | Same trigger on `sales_2027` |
+| Autovacuum | Scale factors set on the 2026 partitions only | Same values on the 2027 partitions |
+| Scheduled vacuum | Job 383 vacuums `public.sales_2026` twice a day | Job 1071 `maint-vacuum-sales-2027-partition` does the same for 2027 (runs as postgres, not cron_heavy: a migration cannot create a job for another role) |
+
+`price_snapshots_2027` already matched its 2026 twin (4 indexes each, no triggers).
+
+**NOT fixed: 14 functions and one materialized view name a 2026 partition in their code.** Each was read from the live body with comments stripped. "Calls" is `pg_stat_statements` by function name; 0 can mean the function is only called from inside another function.
+
+| Object | Names | Reached from | What happens from Dec 31, 4:00 PM PT |
+|---|---|---|---|
+| `populate_price_snapshots_hourly` | `sales_2026`, and `INSERT INTO price_snapshots_2026` | `run_price_snapshots_hourly_job`, `/api/cron/price-snapshots` (919 calls) | The insert targets the 2026 partition directly, so a 2027 bucket violates its bound and the hourly run errors. Price history stops |
+| `get_platform_stats` | `sales_2026` (three reads, 24 h windows) | `/api/platform-stats` | 24-hour volume and sales fall to 0 within a day: a zero nothing measured |
+| `get_collection_stats` | `sales_2026` (7-day volume, recent sales) | `/api/collection-stats`, `lib/collection-stats/read.ts` (47,076 calls) | 7-day volume decays to 0 over the first week |
+| `holdings_summary` | `fmv_snapshots_2026` (per-edition lateral) | `refresh_seeded_wallet_stats`, `build_weekly_digest_for_subscriber`, five repo files; pinned in `supabase/tests` | Wallet totals and the weekly digest keep pricing from the last 2026 snapshot |
+| `analytics_pipeline_health` | `sales_2026`, `fmv_snapshots_2026` (24 h windows) | `/api/smoke-test`, `/api/analytics/health`, `analytics_smoke_run` (7,147 calls) | Reports no recent sale and no recent FMV: the smoke test goes red on a healthy platform |
+| `analytics_fmv_pipeline_health`, `analytics_fmv_tier_pulse` (pinned), `analytics_fmv_top_movers` | `fmv_snapshots_2026` (24 h to N-day windows) | `/api/analytics/fmv/*`, `analytics_smoke_run` | Admin FMV dashboards empty out |
+| `analytics_sets_detail`, `analytics_sets_directory`, `analytics_sets_series_overview` | `fmv_snapshots_2026` (24 h window) | `/api/analytics/sets/*` (11,662 / 125 / 8 calls) | Set analytics lose their FMV column |
+| `auto_approve_eligible` | `sales_2026` (has this wallet ever bought or sold) | `/api/early-access/submit` | A wallet whose only trades are in 2027 is not auto-approved |
+| `discover_and_seed_active_wallets` | `sales_2026` | no caller found in the repo, pg_cron or another function | Probably dead; confirm before touching |
+| `get_edition_page_data` | `fmv_snapshots_2026`, `sales_2026` (no time bound) | no caller found | Probably dead; confirm before touching |
+| `mv_topshot_first_mint_trophies` | `sales_2026` (two reads) | `refresh_topshot_first_mint_trophies`, view `topshot_first_mint_trophies` | New first mints sold in 2027 never appear |
+
+**Fix shape.** Read the parent table instead of the partition, and keep the same rows today: a read that already has a rolling window (`sold_at >= now() - interval '24 hours'`) only needs the name changed, because the planner removes the partitions outside the window at run time; a read with no time bound (`get_edition_page_data`, `auto_approve_eligible`) needs `>= '2026-01-01'` added, or it starts returning 2020 to 2025 rows it never returned before. `populate_price_snapshots_hourly` must insert into `price_snapshots`, not a partition. ⚠ The partition names were mostly put there for cost: planning against the parent read 4,868 to 5,608 catalog buffers in tonight's two `EXPLAIN`s, and a per-row lateral against the parent probes every partition (`docs/reference/database.md`, the 08-14 note on empty partitions). So measure each one in buffers before and after; do not ship it as a text replace. Two are pinned (`holdings_summary`, `analytics_fmv_tier_pulse`) and need their `supabase/tests` file re-pinned with the literal DDL.
+
+**Also tied to 2026, no action needed:** the trigger function's label `'sales_2026_trigger'` is a string and nothing reads it; `scripts/flow-backfill.ts` reads `sales_2026` (a manual script); `lib/analytics/window.ts` has a fixed `y2026` window ending 2027-01-01 (a named year, correct as it is; there is no `y2027` yet). No function has a 2027-01-01 or 2026-12-31 upper bound in its code.
+
+**No guard exists for this class.** `sales_2028` will need the same in a year. A catalog check that lists every function or view naming a `_20NN` partition would give the nightly pass an instrument.
+
 ## Queued for Trevor / Claude Code
 
 1. **[P2, Trevor, 0 nights] Read the account-table revokes** (first row of "What shipped") and run Cowork item 1. They are the one change tonight that touches sign-in-adjacent tables. Everything measurable from here says members are unaffected.
 2. **[P2, Claude Code, 0 nights] Other shared-secret routes.** The two cost-basis routes compare their secret with `!==`; `/api/ufc-wallet-scan` POST and `/api/allday-pack-ev` POST are reachable by any signed-in account; six edge functions run without a secret check if their secret is unset (`topshot-stub-resolver`, `ufc-stub-thumbnail-resolver`, `special-serial-delta`, `special-serial-sweep`, `backfill-topshot-subeditions`, `seed-allday-pack-distributions`) and about eleven accept the key in the query string. None is exploitable today that this pass could show; each is an auth surface, so it is queued, not shipped unattended.
-3. **[P2, Claude Code, 0 nights] Top Shot Analytics cold load.** Signed out and cold, `/api/market-analytics?…period=30d&detail=full&comparison=true` answered 500 after about 30 s and `/api/analytics/packs/summary?collections=topshot` 500; warm, both are fine. Analytics route logic is on the night pass's off-limits list.
+3. **[P2, Claude Code, 0 nights] The Analytics tab fails when the database is busy: about five requests a day.** In the 23 hours to 7:23 PM PT, five `/api/market-analytics` requests logged a 30 s statement timeout (8:44, 10:07 and 10:37 PM on 12-22; 5:19 and 7:19 PM on 12-23, the last three minutes after a deploy). They are logged at info level, so they are in no error group. A timeout on the first read answers 500 "Query failed"; a timeout on a later one leaves that panel empty. **Cause, measured 7:22 PM for Top Shot 30 days:** one page load runs ten functions and every one scans the same 116,503 raw `sales` rows. The cheapest (`get_daily_marketplace_volume`, index-only on `idx_sales_2026_summary_cover`) touched 12,397 blocks in 1.8 s with 2,962 read from disk; `get_top_sales` touched 75,003 in 3.1 s, because it fetches every row from the heap to sort 25. Storage here reads at roughly 0.5 to 1.4 ms a block, so a cold or contended load runs past 30 s. **Fix, not started:** an edition-by-day rollup with closed days stored and today read live, the shape that has worked five times here (`docs/reference/database.md`), behind the same ten functions, each proven equal over every collection and period before it replaces the raw read. A cheap first step: `get_top_sales` can read `idx_sales_2026_top_sales_board` (608 kB, sales of $100 and up) whenever that subset fills the limit, falling back to today's query when it does not. Left for an attended session because a wrong rollup changes published numbers without failing anything.
 4. **[P3, Claude Code, 0 nights] Pinnacle Market has no variant filter** (the control reads "VARIANT —") and says "EDITIONS" where the unit is pins.
 5. **[P3, Claude Code, 0 nights] Candy Market shows "TIER —"** (no Candy entry in the tier registry; needs the API's tier filter and a measured vocabulary) and one row per listing with no serial.
-6. **[P3, Claude Code, 0 nights] Search:** "LeBron" is crowded by Panini combination cards ahead of his own page, and a one-character query shows nothing at all.
+6. **[P3, Claude Code, 0 nights] Search ranking for a star's name.** "LeBron" returns his Panini page and his Top Shot page first, which is right, then eight Panini combination cards ("LeBron James | Luka Doncic", one to four editions each) ahead of Team LeBron and The Anthology set. The order comes from `rpc_search_catalog`'s score; a fix belongs there (rank a multi-name label below single subjects unless the query names more than one).
 7. **[P3, Claude Code, 0 nights] A wallet that holds nothing may never leave "not scanned yet" on Sets.** Binder reads the chain live and shows zeros; Sets asks whether RPC ever walked the wallet (a cache row or a `wmc_clean_walks` record) and answers "This wallet hasn't been scanned yet. Open it on the Binder tab to start a scan". The Binder search route does not write that record (its writers are the backfill, `cache-refresh` and the Candy refresh), so for an empty wallet the advice may lead nowhere. Not confirmed end to end: whether a Binder search queues the backfill that would write it was not traced. Wallet ingest is off-limits to an unattended pass.
 8. **[P3, Claude Code, 0 nights] `/trades` signed out, the home wallet lookup, Candy team thumbnails.** The sign-in form now says what Trades is (shipped tonight). Still open: the home page lookup took about 80 s for an empty wallet, and Candy team thumbnails stayed pending for 22 s.
 9. **[P3, Trevor, 0 nights] Copy calls:** "Buy ↗" on outbound listing links (it leaves the site; RPC sells nothing); the home page says "7 collections" while the footer also links MFL and Ballerz.
