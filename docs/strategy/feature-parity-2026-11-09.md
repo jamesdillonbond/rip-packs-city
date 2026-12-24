@@ -6,6 +6,7 @@
 
 **Legend.** ✓ live · ◐ partial (see note) · ✗ gap we could close · — not applicable (the collection has no such thing upstream, or Trevor decided against it; the note says which).
 
+> **2026-12-24:** Candy gained a collection browser (`/candy-mlb/browse`), previous / next and issue / season hops on set pages, and mirrored card art. It is the counterpart of the series pages and of Panini's `/product` index.
 > **2026-12-11 evening:** Panini also gained New Collectors (`/insights/panini-new-collectors`, the Top Shot New Collectors twin, by month), a per-username "one card away" card on the Sets tab, Set Completion on product pages and a Newest products card on the product index.
 > **2026-12-24:** UFC column re-read (six cells; it was still written as a closed archive). Gaps left: Top Owners, price alerts, Hot Floors ([ufc-strike.md](collections/ufc-strike.md)).
 >
@@ -22,7 +23,7 @@
 | Pack Sniper | ✓ | ✓ | — packs are not resold (0 listed, 10-26) | ✗ no priced pack rows (0 of 32, 10-17) | — | — 0 of 351 listed packs clear their floor (10-25) | — |
 | Hot Floors | ✓ | ✓ | ✓ | ✗ | — | ✓ | — trading again, but 3 sweep sessions in 30 d (re-read 11-23) |
 | Play · Challenges | ✓ | — no All Day quests on Atlas (10-28) | — | — | — | — | — |
-| Product index (series counterpart) | series pages | series pages | series pages | series pages | series pages | ✓ `/product` | — |
+| Product index (series counterpart) | series pages | series pages | series pages | series pages | series pages | ✓ `/product` | ✓ `/browse` (12-24) |
 | Team pages (`teamPages`) | ✓ | ✓ | — characters | ✓ | — | ◐ via franchise hubs | ✓ |
 
 ## 2. Entity pages

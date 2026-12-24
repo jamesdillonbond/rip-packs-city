@@ -1,7 +1,36 @@
 # Candy MLB — collection roadmap (refreshed 2026-10-17, PT)
 > Dated snapshot; every number is a dated sample — re-derive before quoting. Canonical plan: [roadmap-2026-10-17.md](../roadmap-2026-10-17.md). Defects: [known-issues.md](../../reference/known-issues.md) (item text wins over this file).
 
-## ⭐ 2026-12-11 — the December ICON buyback, Candy's news, and what to build next (read first)
+## ⭐ 2026-12-24 — browsing all of Candy's collections, the Postseason set, and what is next (read first)
+
+Trevor, 12-24 7:44 AM PT: keep building Candy (features, roadmap, research, parity) and work on "a smooth UI for navigating all of the Candy collections". Cowork cloud. Every number is a dated sample.
+
+**What a collector met before today (read on the live site, 390 px).** No page listed Candy's collections. The DC page was an alphabetical table of 281 names with no art and no price; a set page had no way to the next set; the Sets tab without a wallet was a dead end; the new Postseason set showed a blank tile for every card.
+
+**Shipped**
+- **`/candy-mlb/browse` — every collection, with covers** (new Browse tab, second in the strip). 389 collections across nine brands. Search, league / brand, line, season, sort (most traded, newest, lowest ask, most cards, A to Z), For sale now, and Yours when the device or account has a Candy wallet. A comic's issues fold into one tile that opens in place: DC's 276 collections read as 173 tiles. The address keeps the view; Back lands on the tile that was opened. A closed A-to-Z list under the tiles links every collection.
+- **Set pages** gained previous / next inside the line (or the comic's own issues), issue hops (#1 … #12) or season hops (2021 … 2026 All-Star ICONs), the set's live asks in Market, and a rail of other collections in the line.
+- **League / brand pages** (`/candy-mlb/property/<brand>`) use the same browser in place of the name table; the table stands in if the read fails. **Overview** opens with new and most traded covers. **Sets** without a wallet shows the same strip.
+- **Data:** `get_candy_collection_index()` (migration `20261224155052`; 62.8k buffers, about 1.2 s cold), one 30-minute shared cache (`lib/candy/collection-index.ts`); all grouping is in `lib/candy/collection-browse.ts` and is read out of the collection names, so a new comic issue or a new year joins its group with no edit.
+- **Art is kept.** `/api/public/arweave-thumb` reads a Supabase mirror first (bucket `arweave-thumbs`, migration `20261224155254`, the UFC `ipfs-thumbs` shape) and writes back what it resizes, only for a card we list. Before: every deploy emptied the CDN and each cover took 1.8-5.1 s (15 of 15 `MISS`). `scripts/arweave-thumb-mirror.mjs` (daily 5:23 AM PT) fills covers, then cards listed or sold in 90 days.
+- **Second Arweave gateway.** The Postseason art and clips answer 404 on arweave.net and 200 on `candy.permaweb.services` (3 of 3). The image route, the hero clip and the CSP now know both. The brand lane asked only arweave.net documents and had never asked for the two new sets; fixed in the same migration.
+- **"Not on sale yet"** on a set whose every card is still in Candy's own wallets, from the census, so it comes down by itself at the first sale. Two sets today. The Postseason page also carries Candy's published pack facts with their source (`lib/candy/upcoming-drops.ts`).
+- **Cards, not tokens:** the browser counts cards from the census. The chain's collection size includes sealed packs (2026 Base Series 27,876 = 25,375 cards + 2,501 packs). ⚠ The brand pages' own "Cards" headline still uses the chain size.
+
+**Research since 12-12**
+- **2026 MLB Postseason ICONs:** 30 players, 10,208 ICONs, 1,005 packs at $20 for 10 cards. The blog post of 12-18 first said Tuesday 12-22 (Candy's blog index still does); edited 12-22, it now says "in the new year" with no date. On chain since 12-23/24: 11,063 tokens = 10,058 cards + 1,005 packs, plus 150 inserts in "2026 MLB Award Winners". Odds: Epic 1 in 1.7 packs, insert 1 in 6.7, Legendary 1 in 126. Full-set quest: all 30 players with at most 15 Core. Source: https://blog.candy.io/october-lives-on-introducing-2026-mlb-postseason-icons/
+- **Comic Mystery Boxes:** two drops at $10 a box (500 on 12-10; Box No. 2, 250 boxes, Tuesday 12-22 at 1 PM PT). They re-circulate minted comics; no new DC product, consistent with the ended licence.
+- **Market, 30 days to 12-24 8:15 AM PT:** 1,468 sales / $24,821. **DC now leads by dollars** ($12,596 on 487 sales) over MLB ($12,119 on 973). Last 7 days: 120 sales / $5,091 / 111 editions (12-13: 273 / $4,706), so fewer and larger.
+
+**Next — in order**
+1. **Postseason drop day (Candy: "in the new year").** Trigger: `collector_held > 0` on `c:2026-mlb-postseason-icons`. Then (a) a **pack EV model**: Candy published the slots and odds, which is what the 12-06 "no pull-value model" ruling was waiting for; it needs card prices, so it starts after the first week of sales; (b) check the listing lanes picked up the Magic Eden symbol (null until the first ask); (c) the completer board fills itself at 3:23 AM PT.
+2. **Brand page card counts** from the census instead of the chain size (above). One line in two functions.
+3. **Two collections are named differently on chain than on their cards** ("2024 MLB Team Ball" / "2024 MLB Team Balls"; "Base Series - Collection Quests" / "2026 MLB Base Series Collection Quest Rewards"). The browser shows the chain name. Return `set_name` from the index the next time it changes.
+4. **Two brands share a set page** where two collections share a name ("2023 Tickets": MLB and NASCAR; "2022 ICON Chasers": MLB and Sweet Futures). The page mixes both, so previous / next stays off there. Fix: a brand suffix on the slug.
+5. **Hot Floors, January re-read:** 13 sweep sessions by 9 buyers in 30 days, unchanged from 12-06 (13 by 8). Still too thin for a board.
+6. **Gold Series auction results:** still only two unconfirmed figures (12-19 read). Needs candy.io through Trevor's Chrome.
+
+## ⭐ 2026-12-11 — the December ICON buyback, Candy's news, and what to build next
 
 Trevor, 12-11 4:17 PM PT: keep pushing the Candy roadmap — features specific to Candy and ones other collections have — and research the collection's recent news. Cowork cloud. Every number is a dated sample.
 
