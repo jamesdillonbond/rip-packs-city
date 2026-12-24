@@ -3137,6 +3137,8 @@ async function executeToolInner(
       const { data: snap, error: snapErr } = await (supabase as any).rpc("get_wallet_collection_snapshot", {
         p_wallet: walletKey,
       });
+      // 2026-12-24: a Solana wallet's sealed Candy packs. They are not cards, so no total above or below holds them.
+      const sealedCandy = isSolana && !snapErr ? await readCandySealedPacksForConcierge(supabase, walletKey) : null;
       if (!snapErr && snap && Number(snap.totalMoments ?? 0) > 0) {
         const perCollection = Array.isArray(snap.perCollection) ? snap.perCollection : [];
         let collectionDetail: any = null;
@@ -3204,6 +3206,7 @@ async function executeToolInner(
             ? { ...snap.rarest, fmv: Number(snap.rarest.fmv) > 0 ? Number(snap.rarest.fmv) : null }
             : null,
           badge_count: snap.badgeCount ?? null,
+          ...(sealedCandy ? { sealed_packs: sealedCandy } : {}),
           ...(collectionDetail ? { collection_detail: collectionDetail } : {}),
           ...(standingBestOfferTotalUsd != null ? { standing_best_offer_total_usd: standingBestOfferTotalUsd } : {}),
           note: "Totals cover the FULL wallet across all indexed collections (rolling refresh). Cite these numbers; never present a page count as the portfolio. standing_best_offer_total_usd (when present) is what the wallet would receive by accepting the single highest live on-chain offer on each held moment — a marketplace bid signal, NOT FMV.",
@@ -3220,7 +3223,9 @@ async function executeToolInner(
           status: "not_indexed",
           wallet: inputAddr,
           chain: "solana",
-          message: "RPC has no indexed Candy MLB holdings for this Solana wallet. That can mean it is empty OR that RPC has not indexed it yet — say that, do not claim it holds nothing.",
+          // A wallet can hold sealed packs and no card.
+          ...(sealedCandy ? { sealed_packs: sealedCandy } : {}),
+          message: "RPC has no indexed Candy cards for this Solana wallet (sealed_packs, when present, is read separately). That can mean it is empty OR that RPC has not indexed it yet — say that, do not claim it holds nothing.",
           collection_url: `/candy-mlb/collection?wallet=${encodeURIComponent(inputAddr)}`,
         });
       }

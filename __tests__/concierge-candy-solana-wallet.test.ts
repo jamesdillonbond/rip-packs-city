@@ -108,6 +108,23 @@ describe("check_wallet — a Candy MLB (Solana) wallet", () => {
     fetchSpy.mockRestore()
   })
 
+  // 2026-12-24: asked "any sealed packs?" live, the answer was "no sealed-pack line, so I can't tell" for a wallet holding 239.
+  it("carries the wallet's sealed packs, with or without a card, and a failed pack read is said", async () => {
+    const packs = { data: { packs: 3, products: [{ name: "Batman (2025-) #1", packs: 3, listed: 1 }] }, error: null }
+    for (const [snap, status] of [[SNAP, "ok"], [{ totalMoments: 0 }, "not_indexed"]] as const) {
+      const inst = makeInstrumentedSupabaseFixture({ "rpc:get_wallet_collection_snapshot": { data: snap, error: null }, "rpc:get_candy_wallet_sealed_packs": packs })
+      A.sb = inst.fixture
+      script("check_wallet", { walletAddress: SOL, collectionId: "candy-mlb" })
+      await POST(post("candy-mlb"))
+      expect(inst.rpcCalls.find((c) => c.name === "get_candy_wallet_sealed_packs")?.args).toEqual({ p_wallet: SOL })
+      expect(toolResult()).toMatchObject({ status, sealed_packs: { status: "ok", packs: 3, products: [{ pack: "Batman (2025-) #1", held: 3, listed_for_sale: 1 }] } })
+    }
+    A.sb = makeInstrumentedSupabaseFixture({ "rpc:get_wallet_collection_snapshot": { data: SNAP, error: null }, "rpc:get_candy_wallet_sealed_packs": { data: null, error: { message: "x" } } }).fixture
+    script("check_wallet", { walletAddress: SOL, collectionId: "candy-mlb" })
+    await POST(post("candy-mlb"))
+    expect(toolResult().sealed_packs.message).toContain("never say this wallet has no sealed packs")
+  })
+
   it("a FAILED snapshot read is an error, never 'empty'", async () => {
     A.sb = makeInstrumentedSupabaseFixture({ "rpc:get_wallet_collection_snapshot": { data: null, error: { message: "timeout" } } }).fixture
     script("check_wallet", { walletAddress: SOL, collectionId: "candy-mlb" })
@@ -123,6 +140,7 @@ describe("check_wallet — a Candy MLB (Solana) wallet", () => {
     script("check_wallet", { walletAddress: "0xbd94cade097e50ac" })
     await POST(post("nba-top-shot"))
     expect(inst.rpcCalls.find((c) => c.name === "get_wallet_collection_snapshot")?.args).toEqual({ p_wallet: "0xbd94cade097e50ac" })
+    expect(inst.rpcCalls.some((c) => c.name === "get_candy_wallet_sealed_packs")).toBe(false)
   })
 })
 
