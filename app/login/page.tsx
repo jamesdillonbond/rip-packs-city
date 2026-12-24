@@ -29,7 +29,8 @@ export async function generateMetadata(props: {
 }): Promise<Metadata> {
   const sp = await props.searchParams
   const raw = sp.next ?? sp.redirect
-  return loginMetadata(Array.isArray(raw) ? raw[0] : raw)
+  const intent = Array.isArray(sp.intent) ? sp.intent[0] : sp.intent
+  return loginMetadata(Array.isArray(raw) ? raw[0] : raw, intent)
 }
 
 export default function LoginPage() {

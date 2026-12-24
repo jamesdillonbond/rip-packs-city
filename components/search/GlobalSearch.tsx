@@ -229,7 +229,7 @@ export default function GlobalSearch() {
                   {" · "}
                   {h.collectionName}
                   {h.sublabel ? " · " + h.sublabel : ""}
-                  {h.kind !== "edition" && h.editionCount ? " · " + h.editionCount + " editions" : ""}
+                  {h.kind !== "edition" && h.editionCount ? " · " + h.editionCount + (h.editionCount === 1 ? " edition" : " editions") : ""}
                 </span>
               </span>
             </button>

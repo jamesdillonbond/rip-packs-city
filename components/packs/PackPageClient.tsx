@@ -500,7 +500,7 @@ export default function PackPageClient({ collection, tiers, title, accent = 'var
                 current Dapper Studio low ask, not the cron snapshot. */}
             {liveOverlayHits > 0 && (
               <span style={{ marginLeft: 8, color: accentText('#10B981'), fontFamily: 'var(--font-mono)', letterSpacing: '0.1em', fontSize: 10 }}>
-                · {liveOverlayHits} LIVE
+                · {liveOverlayHits.toLocaleString("en-US")} LIVE
               </span>
             )}
           </div>

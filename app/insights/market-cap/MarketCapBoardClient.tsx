@@ -220,7 +220,7 @@ export default function MarketCapBoardClient({
   const unknownCount = collectionRows.length - known.length
 
   return (
-    <div style={{ maxWidth: 1100, margin: "0 auto", padding: "24px 16px 60px" }}>
+    <main style={{ maxWidth: 1100, margin: "0 auto", padding: "24px 16px 60px" }}>
       <div className="rpc-mono" style={{ fontSize: 11, letterSpacing: "0.22em", color: "var(--rpc-red-text)", textTransform: "uppercase" }}>
         Rip Packs City · Insights
       </div>
@@ -310,6 +310,6 @@ export default function MarketCapBoardClient({
             mcap_high_conf_usd field stays in the payload (internal / API). */}
         {METHOD_NOTE}
       </p>
-    </div>
+    </main>
   )
 }

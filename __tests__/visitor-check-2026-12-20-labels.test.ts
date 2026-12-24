@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { wholePctOff, fmtDiscount } from "@/lib/market-format"
+import { wholePctOff, fmtDiscount, pctOffForAsk, storedPctOffForAsk } from "@/lib/market-format"
 import { scarcityVsVariant } from "@/lib/pinnacle/catalog-format"
 
 // 2026-12-20 visitor check of the public pages.
@@ -43,5 +43,30 @@ describe("the signed-out header fits a phone", () => {
     const cta = fs.readFileSync("components/auth/AccountCta.tsx", "utf8")
     expect(header).toMatch(/@media \(max-width: 640px\) \{\s*\.rpc-gsh-row \{ gap: 8px !important; padding: 0 12px !important; \}/)
     expect(cta).toContain("@media (max-width: 480px){ .rpc-account-cta-signin{ display:none; } }")
+  })
+})
+
+// 2026-12-23: Panini's deal views round the discount in SQL, so a $1 ask on a $280 FMV
+// arrived as 100 and three surfaces printed "100% under FMV" on a listing with a price.
+describe("a listing with a price is never shown as 100% off", () => {
+  it("an already-rounded 100 with a positive ask reads 99", () => {
+    expect(pctOffForAsk(100, 1)).toBe(99)
+    expect(pctOffForAsk(99.6, 1)).toBe(99)
+    expect(storedPctOffForAsk(100, 1)).toBe(99)
+    expect(storedPctOffForAsk(99.6, 0.5)).toBe(99)
+  })
+
+  it("anything under that is untouched, and the stored form keeps its decimals", () => {
+    expect(pctOffForAsk(42.4, 3)).toBe(42)
+    expect(pctOffForAsk(98.6, 3)).toBe(99)
+    expect(storedPctOffForAsk(12.5, 3)).toBe(12.5)
+    expect(storedPctOffForAsk(99.4, 3)).toBe(99.4)
+  })
+
+  it("no ask, or a zero ask, changes nothing: the cap is a claim about a PRICED listing", () => {
+    for (const ask of [null, undefined, 0]) {
+      expect(pctOffForAsk(100, ask)).toBe(100)
+      expect(storedPctOffForAsk(100, ask)).toBe(100)
+    }
   })
 })

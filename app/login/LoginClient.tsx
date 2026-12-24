@@ -24,6 +24,7 @@ import { navigateAfterSignIn } from "@/lib/auth/navigate-after-sign-in"
 import { fetchJson } from "@/lib/analytics/fetch-json"
 import { publishedChainsText, publishedCollections } from "@/lib/collections"
 import { track } from "@/lib/telemetry/track"
+import { gatedDestinationCard } from "@/lib/login-destinations"
 
 /**
  * The challenge slug a login return path carries, or null: `?challenge=<slug>` (the board's own ENTER buttons)
@@ -98,6 +99,11 @@ export default function LoginClient() {
   // headed "Sign in to your account" with no word of the Challenge, and left without asking for a code. When
   // `next` carries a live Challenge, the page now says that is where this email step leads.
   const challengeSlug = challengeFromNext(redirect)
+  // 2026-12-23: pressing "Trades" (or Alerts, My Teams) signed out lands here, and the form said
+  // nothing about what the visitor was signing in to. For those exact destinations it now carries
+  // one line from a fixed map. Only when the link NAMED a destination: a bare /login defaults to
+  // the dashboard and says nothing extra.
+  const destination = params.get("next") ?? params.get("redirect") ? gatedDestinationCard(redirect) : null
   const [challenge, setChallenge] = useState<LoginChallenge | null>(null)
   useEffect(() => {
     if (!challengeSlug) return
@@ -220,7 +226,7 @@ export default function LoginClient() {
   }
 
   return (
-    <div style={{
+    <main style={{
       minHeight: "100vh",
       background: "var(--rpc-black)",
       color: "var(--rpc-text-primary)",
@@ -287,6 +293,14 @@ export default function LoginClient() {
                 <div style={{ color: "var(--rpc-text-secondary)", marginTop: 4 }}>
                   Free, and it&apos;s the same email step whether you&apos;re new here or already have an account.
                 </div>
+              </div>
+            )}
+            {!challenge && destination && (
+              <div data-testid="login-destination-context" style={{
+                fontFamily: "var(--font-mono)", fontSize: 11, lineHeight: 1.55, textAlign: "center",
+                color: "var(--rpc-text-primary)", marginBottom: 12,
+              }}>
+                <strong>{destination.title}.</strong> {destination.description}
               </div>
             )}
             <ol aria-label="How it works" style={{
@@ -655,6 +669,6 @@ export default function LoginClient() {
         {/* 2026-09-24: read from the registry — the typed list had dropped Candy MLB. */}
         {"⚡ " + publishedCollections().map((c) => c.label.toUpperCase()).join(" · ")}
       </div>
-    </div>
+    </main>
   )
 }

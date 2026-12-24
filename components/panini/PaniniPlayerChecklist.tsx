@@ -262,7 +262,7 @@ function ChecklistHeader({ data, subjectName, productUnit = null }: { data: Pani
     return (
       <div style={muted}>
         {fmtCount(data.total)} {unit}. RPC hasn&apos;t seen a Panini card under <b>{data.username}</b> yet — check the spelling, or{" "}
-        <Link href={`/panini-blockchain/collection?username=${encodeURIComponent(data.username)}`} rel="nofollow">open it in the Collection tab</Link>.
+        <Link href={`/panini-blockchain/collection?username=${encodeURIComponent(data.username)}`} rel="nofollow">open it in the Binder tab</Link>.
       </div>
     )
   }

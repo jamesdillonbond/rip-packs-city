@@ -135,3 +135,24 @@ describe("login metadata: a trade room invite says what it is", () => {
     expect(page).not.toMatch(/export const metadata/)
   })
 })
+
+// 2026-12-23: /login?intent=signup heads the page "Create your free account" under a tab
+// that read "Sign in". The tab now says what the heading says; nothing else changes.
+describe("loginMetadata — the sign-up form's tab title", () => {
+  it("intent=signup titles the tab for the form it shows, still noindex", () => {
+    const m = loginMetadata(undefined, "signup")
+    expect(m.title).toBe("Create your free account")
+    expect(m.robots).toEqual({ index: false, follow: true })
+  })
+
+  it("any other intent, or none, is the sign-in form", () => {
+    for (const intent of [undefined, null, "", "signin", "SIGNUP", "signup "]) {
+      expect(loginMetadata(undefined, intent).title).toBe("Sign in")
+    }
+  })
+
+  it("a trade invite keeps its own title whatever the intent", () => {
+    expect(loginMetadata("/trades/aaaaaaaaaa", "signup").title).toBe("You're invited to a trade")
+  })
+})
+

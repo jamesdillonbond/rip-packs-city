@@ -405,7 +405,7 @@ export default function CollectionSetsClient({ collection }: { collection: strin
               NO WALLET LOADED
             </div>
             <div style={{ fontFamily: monoFont, fontSize: 13, color: colors.muted, textAlign: "center", maxWidth: 400, lineHeight: 1.6 }}>
-              Search a wallet on the Collection tab first
+              Search a wallet on the Binder tab first
             </div>
             <Link
               href={`/${collectionSlug}/collection`}
@@ -413,7 +413,7 @@ export default function CollectionSetsClient({ collection }: { collection: strin
               onMouseEnter={(e) => (e.currentTarget.style.background = `${accent}14`)}
               onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
             >
-              GO TO COLLECTION →
+              GO TO BINDER →
             </Link>
           </div>
         </div>

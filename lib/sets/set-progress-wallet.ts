@@ -20,7 +20,7 @@ export type SetProgressWallet = { ok: true; wallet: string } | { ok: false; resp
 
 export const WALLET_NOT_FOUND_COPY = "We couldn't find a Flow wallet for that username. Try the 0x address."
 export const WALLET_NOT_INDEXED_COPY =
-  "This wallet hasn't been scanned yet. Open it on the Collection tab to start a scan, then come back."
+  "This wallet hasn't been scanned yet. Open it on the Binder tab to start a scan, then come back."
 
 /**
  * An address (0x-prefixed or not, any case) → its canonical 0x form; anything

@@ -28,6 +28,24 @@ export function wholePctOff(d: number): number {
   return d < 100 && r >= 100 ? 99 : r
 }
 
+/**
+ * The same, for a discount that arrives ALREADY ROUNDED (2026-12-23). Panini's deal views round
+ * in SQL, so a $1 ask on a $280 FMV arrives as 100 and `wholePctOff(100)` has nothing left to
+ * tell it from a real 100: three surfaces printed "100% under FMV" on a listing that costs a
+ * dollar. A listing with a price above zero is never a full 100 % off, so with a positive ask
+ * the figure is shown as at most 99. No ask, or a zero ask, changes nothing.
+ */
+export function pctOffForAsk(d: number, ask: number | null | undefined): number {
+  const r = wholePctOff(d)
+  return r >= 100 && typeof ask === "number" && ask > 0 ? 99 : r
+}
+
+/** `pctOffForAsk` for a column that prints the figure AS STORED (Panini's "12.5%"): the value
+ *  is returned untouched unless it would read as 100 on a listing with a price, then 99. */
+export function storedPctOffForAsk(d: number, ask: number | null | undefined): number {
+  return Math.round(d) >= 100 && typeof ask === "number" && ask > 0 ? 99 : d
+}
+
 export function fmtDiscount(d: number | null): { text: string; color: string } {
   if (d == null) return { text: "—", color: "var(--rpc-text-muted)" }
   // Band on the ROUNDED value: 0.3 used to render "-0%" and -0.3 a red "+0%".

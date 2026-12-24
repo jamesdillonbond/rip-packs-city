@@ -97,7 +97,7 @@ const FAQS: Faq[] = [
     q: "How do I see my collection?",
     a: (
       <>
-        Without an account, open any collection&apos;s <strong>Collection</strong> tab (for example{" "}
+        Without an account, open any collection&apos;s <strong>Binder</strong> tab (for example{" "}
         <Link href="/nba-top-shot/collection" style={LINK}>NBA Top Shot</Link>) and paste your wallet address or username.
         To save it, <Link href="/login" style={LINK}>sign in</Link> and add it on your{" "}
         <Link href="/dashboard" style={LINK}>dashboard</Link>: a Dapper / Top Shot username or Flow address for the Flow

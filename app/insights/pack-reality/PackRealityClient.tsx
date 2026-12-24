@@ -401,7 +401,9 @@ export default function PackRealityClient({
           const total = distTotal ?? data?.stats?.priced_rips ?? null
           return total != null ? (
             <p className="rpc-mono" style={{ fontSize: 11, color: "var(--rpc-text-muted)", margin: "-8px 0 12px" }}>
-              Share of the {fmtInt(total)} priced rips.
+              Share of the {fmtInt(total)} priced rips{distTotal != null && data?.stats?.priced_rips != null && distTotal !== data.stats.priced_rips
+                ? " in this chart. It is counted a few minutes apart from the total above, so the two figures can differ slightly."
+                : "."}
             </p>
           ) : null
         })()}

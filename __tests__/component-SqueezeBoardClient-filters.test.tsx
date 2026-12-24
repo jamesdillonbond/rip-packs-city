@@ -515,3 +515,25 @@ describe("SqueezeBoardClient — the rewards earn only fires for a signed-in vie
     expect(body).toContain("view_squeeze")
   })
 })
+
+// 2026-12-23: the summary tiles are computed from the rows in hand and a read stops at
+// 200. The default view (200 one-of-one parallels) read "EDITIONS 200 · MEDIAN SQUEEZE
+// 100%" beside a hub card counting thousands. A full page now says what the tiles cover.
+describe("SqueezeBoardClient — a full page says its tiles describe the rows shown", () => {
+  const scope = (c: HTMLElement) => c.querySelector('[data-kpi-scope="rows-shown"]')
+
+  it("200 rows (a full page): the caption is rendered under the tiles", () => {
+    const full = Array.from({ length: 200 }, (_, i) => ({ ...rows[0], edition_key: `k:${i}`, player_name: `Player ${i}` }))
+    const { container } = render(<SqueezeBoardClient initialRows={full} initialFetchedAt={FETCHED} />)
+    expect(scope(container)?.textContent).toMatch(/cover the 200 rows shown/)
+    expect(scope(container)?.textContent).toMatch(/More editions match than fit on this page/)
+  })
+
+  it("fewer rows than a full page: no caption, the tiles ARE the whole answer", () => {
+    const { container } = render(<SqueezeBoardClient initialRows={rows} initialFetchedAt={FETCHED} />)
+    expect(scope(container)).toBeNull()
+    const partial = Array.from({ length: 199 }, (_, i) => ({ ...rows[0], edition_key: `k:${i}` }))
+    const second = render(<SqueezeBoardClient initialRows={partial} initialFetchedAt={FETCHED} />)
+    expect(scope(second.container)).toBeNull()
+  })
+})

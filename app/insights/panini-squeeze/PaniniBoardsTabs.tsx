@@ -25,6 +25,7 @@ import { scrollRegion } from "@/lib/a11y/scroll-region"
 import { onTablistKeyDown } from "@/lib/a11y/tablist-keys"
 import { slugifyPlayerName } from "@/lib/entity-labels";
 import { paniniSportLabel } from "@/lib/panini/sport-label";
+import { storedPctOffForAsk } from "@/lib/market-format";
 
 type Num = number | null;
 
@@ -424,7 +425,7 @@ export default function PaniniBoardsTabs({
                   <td style={td}>{serial(r.serial_number, r.mint_cap)}</td>
                   <td style={td}>{usd(r.ask_usd)}</td>
                   <td style={td}>{usd(r.fmv_usd)}</td>
-                  <td style={td}>{r.discount_pct === null ? "—" : `${r.discount_pct}%`}</td>
+                  <td style={td}>{r.discount_pct === null ? "—" : `${storedPctOffForAsk(Number(r.discount_pct), r.ask_usd == null ? null : Number(r.ask_usd))}%`}</td>
                   <td style={td}>
                     {r.deal_basis === "fmv_and_recent_sales"
                       ? `median ${usd(r.recent_sales_median_usd)} (${int(r.recent_sales_n)})`

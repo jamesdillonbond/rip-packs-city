@@ -638,3 +638,32 @@ describe("LoginClient — Challenge-aware heading", () => {
     expect(fetchMock.mock.calls.some((c) => String(c[0]).includes("trophy-challenges/live"))).toBe(false)
   })
 })
+
+// 2026-12-23: a signed-out visitor who pressed "Trades" landed on "Sign in to your account"
+// with no word of what they were signing in to.
+describe("LoginClient — a gated tool's sign-in says what it opens", () => {
+  it("next=/trades: one line from the fixed map, naming the tool", () => {
+    renderAt("next=/trades")
+    const ctx = screen.getByTestId("login-destination-context").textContent ?? ""
+    expect(ctx).toMatch(/^Trades\./)
+    expect(ctx).toMatch(/Both wallets sign one transaction/)
+  })
+
+  it("a bare /login, and a destination that is not one of the tools, say nothing extra", () => {
+    renderAt("")
+    expect(screen.queryByTestId("login-destination-context")).toBeNull()
+    cleanup()
+    renderAt("next=/nba-top-shot/collection")
+    expect(screen.queryByTestId("login-destination-context")).toBeNull()
+  })
+
+  it("the line is never built from the query string: a path that only LOOKS like a tool gets nothing", () => {
+    for (const next of ["/trades/<b>free packs</b>", "//evil.example/trades", "/alerts/../x", "/TRADES"]) {
+      renderAt("next=" + encodeURIComponent(next))
+      expect(screen.queryByTestId("login-destination-context")).toBeNull()
+      expect(document.body.textContent ?? "").not.toMatch(/free packs|evil\.example/)
+      cleanup()
+    }
+  })
+})
+

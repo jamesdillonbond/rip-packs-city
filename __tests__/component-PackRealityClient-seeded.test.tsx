@@ -106,6 +106,15 @@ describe("PackRealityClient — unpriced rips are not $0 pulls", () => {
     const text = container.textContent ?? ""
     expect(text).toMatch(/Share of the 56,200 priced rips/)
     expect(text).not.toMatch(/Share of the 56,242/)
+    // 2026-12-23: and it says WHY the two figures differ, or a reader finds 42 rips "missing".
+    expect(text).toMatch(/Share of the 56,200 priced rips in this chart\. It is counted a few minutes apart from the total above/)
+  })
+  it("when the two counts agree the caption carries no note about a difference", () => {
+    vi.stubGlobal("fetch", neverResolvingFetch())
+    const { container } = render(<PackRealityClient initialData={live as never} />)
+    const text = container.textContent ?? ""
+    expect(text).toMatch(/Share of the 56,200 priced rips\./)
+    expect(text).not.toMatch(/counted a few minutes apart/)
   })
   // 2026-10-25: "$0" (exactly zero) beside "$0–$10" (from $0.01) read as overlapping ranges.
   it("the zero bucket and the first band do not read as overlapping ranges", () => {

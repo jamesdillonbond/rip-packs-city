@@ -355,7 +355,7 @@ function ChecklistHeader({ data }: { data: PinnacleChecklistData }) {
     return (
       <div style={muted}>
         {fmtCount(data.total)} pins. RPC hasn&apos;t indexed this wallet&apos;s Disney Pinnacle pins yet —{" "}
-        <Link href={`/disney-pinnacle/collection?wallet=${encodeURIComponent(data.wallet)}`} rel="nofollow">open it in the Collection tab</Link>{" "}
+        <Link href={`/disney-pinnacle/collection?wallet=${encodeURIComponent(data.wallet)}`} rel="nofollow">open it in the Binder tab</Link>{" "}
         to load it, then come back.
       </div>
     )

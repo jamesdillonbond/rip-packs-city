@@ -457,7 +457,7 @@ export default function CandyPackMarket() {
                 }.`}
           </Note>
         ) : (
-          <Note>Load a Solana wallet on the Collection tab to see your sealed packs here.</Note>
+          <Note>Load a Solana wallet on the Binder tab to see your sealed packs here.</Note>
         )}
       </Section>
     </div>

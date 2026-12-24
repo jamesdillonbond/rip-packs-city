@@ -28,6 +28,7 @@ import type { DegradedSummary } from "@/lib/insights/board-status"
 import { paniniEditionUrl } from "@/lib/panini/edition-url"
 import { trackOutboundClick } from "@/lib/track-click"
 import { textIncludes } from "@/lib/filter-match"
+import { storedPctOffForAsk } from "@/lib/market-format"
 import { PANINI_FMV_SOURCE_NOTE } from "@/lib/panini/fmv-source-note"
 import ShowMoreRows from "@/components/ui/ShowMoreRows"
 
@@ -289,7 +290,7 @@ export default function PaniniSniper({ data, degraded }: { data: PaniniSniperDat
                         </td>
                         <td style={td}>{usd(r.ask_usd)}</td>
                         <td style={td}>{usd(r.fmv_usd)}</td>
-                        <td style={td}>{r.discount_pct === null ? "—" : `${r.discount_pct}%`}</td>
+                        <td style={td}>{r.discount_pct === null ? "—" : `${storedPctOffForAsk(Number(r.discount_pct), r.ask_usd == null ? null : Number(r.ask_usd))}%`}</td>
                         <td style={td}>{usd(r.est_profit_usd)}</td>
                         <td style={td}>
                           {r.deal_basis === BACKED ? `median ${usd(r.recent_sales_median_usd)} (${int(r.recent_sales_n)})` : "none in 30 days"}

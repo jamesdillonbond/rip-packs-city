@@ -25,9 +25,15 @@ import { paniniSubjectIsPlayer } from "@/lib/panini/subjects"
 import { fetchPaniniPlayerSales } from "@/lib/panini/player-sales"
 
 type Res = { data: unknown; error: unknown }
-function fakeDb(byTable: Record<string, Res | Res[]>) {
+function fakeDb(byTable: Record<string, Res | Res[]>, rpcCalls: { fn: string; args: unknown }[] = []) {
   const calls: Record<string, number> = {}
   return {
+    // Keyed by FUNCTION name, so a test can fail one list and not the other.
+    rpc(fn: string, args: unknown) {
+      rpcCalls.push({ fn, args })
+      const res = byTable[fn]
+      return Promise.resolve((Array.isArray(res) ? res[0] : res) ?? { data: [], error: null })
+    },
     from(table: string) {
       const i = (calls[table] = (calls[table] ?? 0) + 1) - 1
       const entry = byTable[table]
@@ -115,18 +121,39 @@ describe("fetchPaniniEditionSales — history + measured coverage", () => {
 
 describe("fetchPaniniPlayerSales — a player's sales across editions", () => {
   it("maps top + recent sales to their edition's parallel, and counts fully-covered editions", async () => {
+    const rpcCalls: { fn: string; args: unknown }[] = []
     const db = fakeDb({
       editions: { data: [{ external_id: "e1", set_name: "Base Prizms Gold" }, { external_id: "e2", set_name: "Base" }], error: null },
-      panini_sales: [
-        { data: [{ sku: "e1__1_10", edition_external_id: "e1", sold_at: "2026-09-20T00:00:00Z", amount_usd: 900 }], error: null },
-        { data: [{ sku: "e2__7_99", edition_external_id: "e2", sold_at: "2026-09-28T00:00:00Z", amount_usd: "12" }], error: null },
-      ],
+      panini_top_sales_for_editions: { data: [{ sku: "e1__1_10", edition_external_id: "e1", sold_at: "2026-09-20T00:00:00Z", amount_usd: 900 }], error: null },
+      panini_recent_sales_for_editions: { data: [{ sku: "e2__7_99", edition_external_id: "e2", sold_at: "2026-09-28T00:00:00Z", amount_usd: "12" }], error: null },
       panini_sales_reads: { data: null, error: null, count: 1 } as never,
-    })
+    }, rpcCalls)
     const out = await fetchPaniniPlayerSales("p1", db)
+    // 2026-12-23: each list is read per edition key through its own function, with EVERY key
+    // of the player. The `.in(keys).order().limit()` read it replaces walked the whole sales
+    // table for a player with many editions and "Most recent" failed on every load.
+    expect(rpcCalls).toEqual([
+      { fn: "panini_top_sales_for_editions", args: { p_edition_keys: ["e1", "e2"], p_limit: 10 } },
+      { fn: "panini_recent_sales_for_editions", args: { p_edition_keys: ["e1", "e2"], p_limit: 10 } },
+    ])
     expect(out.top).toEqual([{ editionKey: "e1", setName: "Base Prizms Gold", serial: 1, mintCap: 10, amountUsd: 900, soldAt: "2026-09-20T00:00:00Z" }])
     expect(out.recent?.[0]).toMatchObject({ editionKey: "e2", amountUsd: 12, serial: 7 })
     expect(out).toMatchObject({ editions: 2, editionsRead: 1 })
+  })
+  it("the coverage count is read in slices of 100 keys and summed; one failed slice makes it unknown", async () => {
+    const eds = Array.from({ length: 250 }, (_, i) => ({ external_id: `e${String(i).padStart(3, "0")}`, set_name: null }))
+    const ok = await fetchPaniniPlayerSales("p1", fakeDb({
+      editions: { data: eds, error: null },
+      panini_sales_reads: [{ data: null, error: null, count: 90 }, { data: null, error: null, count: 80 }, { data: null, error: null, count: 7 }] as never,
+    }))
+    expect(ok).toMatchObject({ editions: 250, editionsRead: 177 })
+    const partial = await fetchPaniniPlayerSales("p1", fakeDb({
+      editions: { data: eds, error: null },
+      panini_sales_reads: [{ data: null, error: null, count: 90 }, { data: null, error: { message: "boom" } }, { data: null, error: null, count: 7 }] as never,
+    }))
+    // Not 97: a partial sum would publish a count that is short as if it were the count.
+    expect(partial.editionsRead).toBeNull()
+    expect(partial.editions).toBe(250)
   })
   it("a failed editions read fails everything to null — never 'no sales'", async () => {
     const out = await fetchPaniniPlayerSales("p1", fakeDb({ editions: { data: null, error: { message: "x" } } }))
@@ -135,7 +162,8 @@ describe("fetchPaniniPlayerSales — a player's sales across editions", () => {
   it("a failed sales read is null for that list only", async () => {
     const db = fakeDb({
       editions: { data: [{ external_id: "e1", set_name: null }], error: null },
-      panini_sales: [{ data: null, error: { message: "boom" } }, { data: [], error: null }],
+      panini_top_sales_for_editions: { data: null, error: { message: "boom" } },
+      panini_recent_sales_for_editions: { data: [], error: null },
       panini_sales_reads: { data: null, error: { message: "boom" } },
     })
     const out = await fetchPaniniPlayerSales("p1", db)

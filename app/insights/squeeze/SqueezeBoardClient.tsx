@@ -37,6 +37,11 @@ import { onTablistKeyDown } from "@/lib/a11y/tablist-keys"
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://www.rippackscity.com"
 
+// The most rows one read returns (the server seed and every refetch ask for this many).
+// A full page means the board has more than is shown, and the summary tiles describe
+// the rows shown — the page says so (data-kpi-scope).
+const ROW_CAP = 200
+
 export type Row = {
   edition_id: string
   external_id: string | null
@@ -297,7 +302,7 @@ export default function SqueezeBoardClient({
       setError(null)
       try {
         const params = new URLSearchParams()
-        params.set("limit", "200")
+        params.set("limit", String(ROW_CAP))
         params.set("sort", sort)
         if (collection !== "nba-top-shot") params.set("collection", collection)
         // Default min_squeeze = 50 (the "squeeze board" framing). When the
@@ -780,6 +785,17 @@ export default function SqueezeBoardClient({
           <div className="rpc-sq-kpi-value">{loading || pending ? "—" : fmtInt(kpis.totalLocked)}</div>
         </div>
       </section>
+
+      {/* 2026-12-23: the four tiles above are computed from the rows in hand, and
+          the fetch stops at ROW_CAP. At the default view that is 200 one-of-one
+          parallels, so the strip read "EDITIONS 200 · MEDIAN SQUEEZE 100%" beside a
+          hub card counting thousands of editions. When the page is full, say that
+          the tiles describe the rows shown. */}
+      {!loading && !pending && kpis.count != null && shownRows.length >= ROW_CAP ? (
+        <p className="rpc-mono" data-kpi-scope="rows-shown" style={{ fontSize: 11, color: "var(--rpc-text-muted)", margin: "-4px 0 12px" }}>
+          These four figures cover the {fmtInt(ROW_CAP)} rows shown, the top of the board by your sort. More editions match than fit on this page; narrow the filters to see the rest.
+        </p>
+      ) : null}
 
       {/* ── Table ─────────────────────────────────────────────────────── */}
       <section className="rpc-sq-table-wrap" aria-label="Squeeze board">

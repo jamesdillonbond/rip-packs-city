@@ -559,6 +559,46 @@ describe("CollectionTabClient — search entry", () => {
     })
   })
 
+  // 2026-12-23: the typed value was written to `rpc_last_wallet` BEFORE the search ran, so
+  // a typo was remembered and the next visit to the bare Binder URL replayed it and opened
+  // on "We couldn't find that wallet" before the reader typed anything.
+  describe("this device's last search is remembered only once it loaded", () => {
+    const withStore = () => {
+      const store: Record<string, string> = {}
+      Object.defineProperty(window, "localStorage", {
+        configurable: true,
+        value: {
+          getItem: (k: string) => store[k] ?? null,
+          setItem: (k: string, v: string) => { store[k] = v },
+          removeItem: (k: string) => { delete store[k] }, clear: () => {},
+        },
+      })
+      return store
+    }
+
+    it("a typed search that FAILS is not remembered", async () => {
+      const store = withStore()
+      momentsResponse = () => json(404, { error: "We couldn't find that wallet or username. Check the spelling and try again." })
+      render(<CollectionTabClient />)
+      const box = await screen.findByPlaceholderText(/Top Shot username or wallet address/)
+      fireEvent.change(box, { target: { value: "0xZZZZ-not-a-wallet" } })
+      fireEvent.keyDown(box, { key: "Enter" })
+      await waitFor(() => expect(fetchMock.mock.calls.map((c) => String(c[0])).some((u) => u.startsWith("/api/collection-moments"))).toBe(true))
+      await waitFor(() => expect(track.mock.calls.some((c) => c[0] === "search-result" || c[0] === "search-executed")).toBe(true))
+      await new Promise((r) => setTimeout(r, 40))
+      expect(store.rpc_last_wallet).toBeUndefined()
+    })
+
+    it("a typed search that LOADS is remembered, as typed", async () => {
+      const store = withStore()
+      render(<CollectionTabClient />)
+      const box = await screen.findByPlaceholderText(/Top Shot username or wallet address/)
+      fireEvent.change(box, { target: { value: "0xmine" } })
+      fireEvent.keyDown(box, { key: "Enter" })
+      await waitFor(() => expect(store.rpc_last_wallet).toBe("0xmine"))
+    })
+  })
+
   it("records the search and classifies address vs username", async () => {
     render(<CollectionTabClient />)
     const box = await screen.findByPlaceholderText(/Top Shot username or wallet address/)

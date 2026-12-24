@@ -50,7 +50,7 @@ export function CandyPropertyGridView({ collection, properties, unplaced = 0 }: 
                         {fmtCount(p.collections)} {p.collections === 1 ? "collection" : "collections"} · {fmtCount(p.cards)} cards
                         <br />
                         {p.sales_90d > 0
-                          ? `${fmtCount(p.sales_90d)} sales in 90 days${p.sales_90d_volume_usd ? ` · ${fmtUsd(p.sales_90d_volume_usd)}` : ""}`
+                          ? `${fmtCount(p.sales_90d)} ${p.sales_90d === 1 ? "sale" : "sales"} in 90 days${p.sales_90d_volume_usd ? ` · ${fmtUsd(p.sales_90d_volume_usd)}` : ""}`
                           : "no sale on record in 90 days"}
                       </div>
                     </Link>

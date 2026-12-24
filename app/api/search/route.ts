@@ -47,6 +47,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
 import { getCollectionByUrlSlug, getCollectionByUuid } from "@/lib/collection-slug"
+import { fromDbSlug, getCollection } from "@/lib/collections"
 import { mflItemHits, wantsMflHits } from "@/lib/search/item-hits"
 import { MFL_COLLECTION_ID } from "@/lib/flow-items/registry"
 import { buildSearchHref, type SearchHit } from "@/lib/search/href"
@@ -103,9 +104,15 @@ function coverageNote(coverage: CoverageRow[] | null): string {
   if (withProse.length === 0) {
     return base + " No moment descriptions are loaded yet, so narrative queries return nothing."
   }
-  const parts = withProse.map(
-    (c) => `${c.collection_slug} ${c.pct ?? "?"}% (${c.with_description}/${c.searchable_editions})`
-  )
+  // 2026-12-23: the collection's NAME and grouped numbers. This note is the search
+  // box's empty state, read by a person; it printed the database slug and a bare
+  // ratio ("nba_top_shot 99.6% (15633/15691)"). An unknown slug still shows as itself.
+  const parts = withProse.map((c) => {
+    const urlSlug = fromDbSlug(String(c.collection_slug))
+    const name = (urlSlug ? getCollection(urlSlug)?.label : null) ?? String(c.collection_slug)
+    const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v).toLocaleString("en-US") : String(v))
+    return `${name} ${c.pct ?? "?"}% (${n(c.with_description)} of ${n(c.searchable_editions)})`
+  })
   return (
     base +
     ` Descriptions cover only part of the catalog — ${parts.join(", ")} — so a narrative query` +

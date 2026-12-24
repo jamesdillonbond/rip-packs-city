@@ -266,9 +266,12 @@ describe("GET /api/search", () => {
     }
     const j = await (await GET(req("?q=game%20winner"))).json()
     expect(j.meta.searches).toContain("moment description")
-    expect(j.meta.note).toMatch(/nba_top_shot 44\.6% \(5885\/13197\)/)
+    // The collection's name and grouped numbers — this note is the search box's
+    // empty state (2026-12-23: it printed "nba_top_shot 44.6% (5885/13197)").
+    expect(j.meta.note).toMatch(/NBA Top Shot 44\.6% \(5,885 of 13,197\)/)
+    expect(j.meta.note).not.toMatch(/nba_top_shot/)
     // A collection with zero prose must not be advertised as covered.
-    expect(j.meta.note).not.toMatch(/nfl_all_day/)
+    expect(j.meta.note).not.toMatch(/nfl_all_day|NFL All Day/)
     expect(j.meta.note).toMatch(/may mean we have no description/i)
   })
 

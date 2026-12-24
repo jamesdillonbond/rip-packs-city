@@ -906,6 +906,13 @@ function WalletMomentsBody() {
   const runSearch = useCallback(async function(query: string, trigger: "typed" | "url" | "saved" | "device" = "typed") {
     if (!query.trim()) return
     let trimmed = query.trim()
+    // What the reader typed (a username, an SNS name or an address), kept as typed: it is
+    // what this device replays on the next visit, and only a search that LOADED is kept.
+    const typedRaw = trimmed
+    const rememberTyped = function() {
+      if (trigger !== "typed") return
+      try { localStorage.setItem("rpc_last_wallet", typedRaw) } catch {}
+    }
     // ── Solana: an SNS name (alice.sns / alice.sol) resolves to its wallet ──
     // (2026-09-25). There is no Candy username to type — Candy publishes no
     // profiles — and RPC's own usernames deliberately never expose addresses,
@@ -980,6 +987,7 @@ function WalletMomentsBody() {
     // (/api/ufc/aptos-holdings?aptos=) by the effect below and fills the one table and the value tile.
     if (isUfcAptosBinder(collectionSlug) && isAptosAccountAddress(trimmed)) {
       track("search-result", { collection: collectionSlug, ok: true, total: 0, ms: 0 })
+      rememberTyped()
       setWalletSummaryLoading(false)
       setHasSearched(true)
       setLoading(false)
@@ -1066,6 +1074,7 @@ function WalletMomentsBody() {
       // 2026-11-16: search-executed said a search RAN, never whether it loaded — an empty
       // wallet and a failed read were invisible. `total` is the server's count (0 = loaded, empty).
       track("search-result", { collection: collectionSlug, ok: true, total: totalCount, ms: Math.round(performance.now() - searchStarted) })
+      rememberTyped()
 
       // UFC background enrichment is still running — re-fetch in 30s to pick up newly enriched moments.
       if (ufcEnrichPending) {
@@ -1441,9 +1450,11 @@ function WalletMomentsBody() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view.playerFilter, view.seriesFilter, view.rarityFilter, hasSearched, activeWallet, loading])
 
+  // 2026-12-23: this used to write `rpc_last_wallet` here, BEFORE the search ran. A typo
+  // ("0xZZZZ-not-a-wallet") was remembered, and the next visit to the bare Binder URL
+  // replayed it and opened on "We couldn't find that wallet" before the reader typed
+  // anything. runSearch now remembers a typed search only once it has loaded.
   async function handleSearch() {
-    const raw = input.trim()
-    if (raw) { try { localStorage.setItem("rpc_last_wallet", raw) } catch {} }
     await runSearch(input)
   }
 

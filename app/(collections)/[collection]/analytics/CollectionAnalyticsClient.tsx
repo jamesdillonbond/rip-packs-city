@@ -1753,6 +1753,7 @@ function AnalyticsInner() {
                 value={playerQuery}
                 onChange={(e) => setPlayerQuery(e.target.value)}
                 placeholder={`Search by ${labels.player.toLowerCase()} name...`}
+                aria-label={`Search by ${labels.player.toLowerCase()} name`}
                 className="mb-3 w-full rounded-lg border border-[color:var(--rpc-border)] bg-[var(--rpc-black)] px-4 py-2 text-[color:var(--rpc-text-primary)] placeholder:text-[color:var(--rpc-text-muted)] focus:border-[color:var(--rpc-border-hover)] focus:outline-none"
                 style={{ fontFamily: "var(--font-mono)" }}
               />

@@ -27,6 +27,7 @@ import { accentText } from "@/lib/accent-text"
 import PlayerResolvedNote from "@/components/filters/PlayerResolvedNote"
 import { onTablistKeyDown } from "@/lib/a11y/tablist-keys"
 import { fetchJson } from "@/lib/analytics/fetch-json"
+import { pctOffForAsk } from "@/lib/market-format"
 import { SCOPE_SOURCES, toScopeIndex, type PaniniScopeOption } from "@/lib/panini/scope"
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://www.rippackscity.com"
@@ -697,7 +698,7 @@ export default function DealsBoardClient({
                         2026-10-18: a confidence signal, so thin-data rows render
                         plain like every other row. */}
                     <td className="rpc-dl-td-num rpc-dl-td-emph">
-                      {fmtPct(r.discount_pct)}
+                      {r.discount_pct == null ? "—" : `${pctOffForAsk(Number(r.discount_pct), r.low_ask == null ? null : Number(r.low_ask))}%`}
                       <span className="rpc-dl-discount-usd">−{fmtUsd(r.discount_usd)}</span>
                     </td>
                     {/* Fee-net math. Every other price on this board is GROSS;

@@ -481,7 +481,7 @@ describe("CollectionSetsClient — no wallet", () => {
     vi.stubGlobal("fetch", f)
     const Mod = (await import("@/app/(collections)/[collection]/sets/CollectionSetsClient")).default
     render(<Mod collection="nba-top-shot" />)
-    await waitFor(() => expect(document.body.textContent).toMatch(/Search a wallet on the Collection tab first/))
+    await waitFor(() => expect(document.body.textContent).toMatch(/Search a wallet on the Binder tab first/))
     // ⚠ And it must NOT have asked the API for a tracker it has no wallet for.
     expect(f).not.toHaveBeenCalled()
     vi.doUnmock("@/lib/owner-key")

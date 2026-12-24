@@ -8,6 +8,17 @@
 //     player's editions have their sales fully on record (panini_sales_reads), so the page can
 //     say how complete the lists are.
 //   · Each read fails on its own to null — a failed read is never "no sales".
+//
+// ── 2026-12-23: THE TWO LISTS ARE READ PER EDITION, THROUGH A FUNCTION ──────────
+// They were one PostgREST query each: `panini_sales WHERE edition_external_id IN (<every
+// key>) ORDER BY sold_at DESC LIMIT 10`. With the keys as literals the planner walks
+// idx_panini_sales_sold backwards over the whole table, filtering as it goes — 32,732
+// buffers and 18.7 s for a player with 175 editions — and the read deadline ended it, so
+// "Most recent" said "Couldn't load these sales" on every load of that page (304 players
+// have more than 40 editions). `panini_recent_sales_for_editions` / `panini_top_sales_for_editions`
+// (migration 20261224022550) probe the covering index once per key: 1,402 buffers, same rows.
+// ⛔ Do not move these back to a `.in(keys).order().limit()` read: a LIMIT bounds the
+// output, not the cost.
 
 import { supabaseAdmin } from "@/lib/supabase"
 import { apiReadTimeoutMs } from "@/lib/api/bounded-read"
@@ -15,9 +26,19 @@ import { withQueryDeadline } from "@/lib/analytics/rpc-with-retry"
 import { serialOfSku } from "@/lib/panini/edition-market"
 
 const PANINI_COLLECTION_ID = "d1a0a7f5-609a-49f4-a1a7-4eaac55b020b"
-/** Editions per player read for the sales lists. The largest Panini player has 33 (Cristiano Ronaldo, measured 2026-09-28). */
-const MAX_EDITIONS = 300
+/** Editions per player read for the sales lists. The largest Panini player has 322 (measured
+ *  2026-12-23; it was 33 on 2026-09-28, before the NBA products were bridged, and the cap of 300
+ *  that stood until then silently dropped that player's last 22). 1,000 is PostgREST's own ceiling. */
+const MAX_EDITIONS = 1000
 const LIST = 10
+/** Edition keys per coverage-count request (the keys travel in the URL). */
+const READS_SLICE = 100
+
+function keySlices(keys: string[], size: number): string[][] {
+  const out: string[][] = []
+  for (let i = 0; i < keys.length; i += size) out.push(keys.slice(i, i + size))
+  return out
+}
 
 export interface PaniniPlayerSale {
   editionKey: string
@@ -69,26 +90,36 @@ export async function fetchPaniniPlayerSales(
   const keys = [...setByKey.keys()]
   if (keys.length === 0) return { top: [], recent: [], editions: 0, editionsRead: 0 }
 
-  const read = (order: "amount_usd" | "sold_at") =>
+  const read = (fn: "panini_top_sales_for_editions" | "panini_recent_sales_for_editions") =>
     withQueryDeadline<Rows>(
-      db.from("panini_sales").select("sku,edition_external_id,sold_at,amount_usd")
-        .in("edition_external_id", keys)
-        .order(order, { ascending: false })
-        .order("sku", { ascending: true })
-        .limit(LIST),
-      `player/panini-sales-${order}`,
+      db.rpc(fn, { p_edition_keys: keys, p_limit: LIST }),
+      `player/${fn}`,
       apiReadTimeoutMs(),
     ).catch((e: unknown) => ({ data: null, error: e }))
   const [topRes, recentRes, readsRes] = await Promise.all([
-    read("amount_usd"),
-    read("sold_at"),
-    withQueryDeadline<Rows>(
-      db.from("panini_sales_reads").select("edition_external_id", { count: "exact", head: true })
-        .in("edition_external_id", keys)
-        .not("complete_since", "is", null),
-      "player/panini-sales-reads",
-      apiReadTimeoutMs(),
-    ).catch((e: unknown) => ({ data: null, error: e, count: null })),
+    read("panini_top_sales_for_editions"),
+    read("panini_recent_sales_for_editions"),
+    // The coverage count still names its keys in the URL, so it goes in slices: 322 keys is
+    // ~11 KB of query string in one request. Any slice failing makes the whole count unknown.
+    Promise.all(
+      keySlices(keys, READS_SLICE).map((slice) =>
+        withQueryDeadline<Rows>(
+          db.from("panini_sales_reads").select("edition_external_id", { count: "exact", head: true })
+            .in("edition_external_id", slice)
+            .not("complete_since", "is", null),
+          "player/panini-sales-reads",
+          apiReadTimeoutMs(),
+        ).catch((e: unknown) => ({ data: null, error: e, count: null })),
+      ),
+    ).then((parts) => {
+      let total = 0
+      for (const part of parts) {
+        const c = (part as { count?: unknown }).count
+        if (part.error || typeof c !== "number") return { error: part.error ?? new Error("no count"), count: null }
+        total += c
+      }
+      return { error: null, count: total }
+    }),
   ])
   const map = (res: { data: unknown; error: unknown }): PaniniPlayerSale[] | null => {
     if (res.error) return null
