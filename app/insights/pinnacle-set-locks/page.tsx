@@ -45,7 +45,7 @@ export default async function PinnacleSetLocksPage() {
         <h2 style={{ margin: "0 0 6px", fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 18, textTransform: "uppercase", color: "var(--rpc-text-primary)" }}>
           Before you lock
         </h2>
-        <ul style={{ ...mono, margin: 0, paddingLeft: 18 }}>
+        <ul style={{ ...mono, margin: 0, paddingLeft: 18, listStyle: "disc", display: "grid", gap: 6 }}>
           <li>A locked pin stays locked for one year. You can&rsquo;t sell, list, trade or unlock it, even if the draw gives you nothing.</li>
           <li>A lock earns a draw entry, not a pack. You also have to submit a request in the Disney Pinnacle app before requests close, and you pay for any pack you&rsquo;re given.</li>
           <li>The set must be complete in one finish. Sets that mix finishes don&rsquo;t count, and neither do pins you locked before the event opened.</li>

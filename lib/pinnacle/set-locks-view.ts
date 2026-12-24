@@ -71,7 +71,7 @@ const backgroundOnly = (key: string, set: string, designs: number): QualifyingSe
   ["Standard", "Silver Sparkle", "Golden", "Digital Display"].map((variant) => ({ key, set, variant, designs, earns: ["background"] }))
 
 const holidayRewards = (le: string): LockEvent["rewards"] => ({
-  early_access: `An entry in the Early Access stage of the ${le} Limited Edition Pack draw ($50 a pack)`,
+  early_access: `An entry in the Early Access stage of the ${le.replace(/^The /, "")} Limited Edition Pack draw ($50 a pack)`,
   collector_pack: "The right to request Collector Packs ($20 each) in their draw",
   collector_box: "The right to request a Collector Box ($500) in its draw",
   background: "The set's pinbook background",

@@ -90,6 +90,10 @@ describe("/insights/pinnacle-burns", () => {
     ok({ ...RAW, burned: 0, rows: [], days: [], finishes: [] })
     render(await PinnacleBurnsPage())
     expect(screen.getByText("No burned pin has been read yet.")).toBeTruthy()
+    cleanup()
+    ok({ ...BEHIND, burned: 0, last_burn_at: null, rows: [], days: [], finishes: [] })
+    render(await PinnacleBurnsPage())
+    expect(screen.getByText(/^Still reading the chain/)).toBeTruthy()
   })
 })
 

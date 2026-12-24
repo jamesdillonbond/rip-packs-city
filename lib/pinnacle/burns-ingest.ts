@@ -17,8 +17,9 @@ export const BURN_EVENT = "A.edf9df96c92f4595.Pinnacle.NFT.ResourceDestroyed"
 const WITHDRAW_EVENT = "A.edf9df96c92f4595.Pinnacle.Withdraw"
 const CHUNK = 250 // the access node's own maximum per event read
 const CONCURRENCY = 12
-/** Per tick. Steady state is ~1,200 blocks; this is the catch-up rate (400 chunks ≈ 10 s, measured 12-24). */
-export const BURN_BLOCKS_PER_TICK = 100_000
+/** Per tick. Steady state is ~1,200 blocks; this is the catch-up rate. The first live tick read 100,000 in 10.3 s, so
+ *  this is ~50 s; budgetMs (150 s) stops a slow tick between windows, and the route's own limit is 300 s. */
+export const BURN_BLOCKS_PER_TICK = 500_000
 /** Blocks per write, so one catch-up tick is several small transactions. */
 const WINDOW = 25_000
 

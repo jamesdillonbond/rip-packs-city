@@ -129,7 +129,7 @@ export default async function PinnacleBurnsPage() {
           </section>
         </>
       ) : res.ok ? (
-        <p style={mono}>No burned pin has been read yet.</p>
+        <p style={mono}>{d.caught_up ? "No burned pin has been read yet." : "Still reading the chain. The first counts will be here within the hour."}</p>
       ) : null}
 
       <footer style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: "var(--rpc-text-muted)", lineHeight: 1.7 }}>
