@@ -33,6 +33,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **False copy fixed:** the All Day overview's About panel said packs were "dropping alongside the NFL season" and headed a paragraph "Intelligence for Every Drop". Issuance ended May 13, 2026.
 - **Wallet lookup:** the first read of a wallet after a quiet spell is 1,400 index pages from disk (4.2 s for 3,823 Moments; the slowest seen was 19 s against a 15 s bound). The bound is 25 s, the route's limit 45 s, and the page says a first look can take up to 25 seconds.
 - **Checks:** tsc, ci:guards, lint ratchet, component coverage and 63 related tests pass. Three pin tests that were red while another session's code push was pending are green on the merged tree.
+- **Read live 2:35 PM PT** at 390 and 1280 px: strip shown, 0 overflow, 0 page errors, the Chiefs and Commanders links open their teams. It printed "1 passes defended"; follow-up commit "All Day lines: 1 pass defended".
 - **Revert:** `git revert` "All Day overview: last game week's top lines". No DB change.
 
 ### 2026-12-24 · 2:24 PM PT — 🩹 CODE — the Analytics pack summary no longer answers an error after a quiet hour (my own 1:04 PM flaw, fixed before it bit), and the liquidity panel keeps its answer the same way (Claude Code cloud, evening-audit thread, Trevor "Keep going" 11:08 AM)
