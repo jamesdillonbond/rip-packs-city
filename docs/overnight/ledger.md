@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 1:11 PM PT — 🗄 DB live — the Pinnacle pack pages now use the published odds too (`20261224211128`)
+
+- **Found by the live check after the 1:02 PM push.** `compute-pinnacle-pack-ev` v4 ran clean (1:03 PM PT, 221 packs, 3 on official odds, 0 mismatches; 9065 and 9071 read 0 opened), but the pack page still said $10.01: it reads `v_pinnacle_pack_ev_corrected`, which weighted by mint count.
+- **Fix:** the same odds rule in that view. All 129 rows compared before applying: 125 identical; 9065 $10.01 to $7.65, 9071 $7.33 to $6.01, 9080 $7.33 to $6.08, 9085 $10.01 to $7.76. New test `supabase/tests/pinnacle_pack_ev_corrected.sql`.
+- **Corrections.** The parked README expected 9 packs on official odds; it is 3, because the Chance and Topper Packs have no price or pin list at the source yet. And Candy deployed at 1:01 PM PT, one minute before my push, which the entry below does not say.
+- **Revert:** remove the pack's rows from `pinnacle_pack_official_odds`; a pool without odds rows gets the old value exactly.
+
 ### 2026-12-24 · 1:04 PM PT — ⚡ CODE — the Analytics pack summary reads every collection once and keeps it ten minutes, instead of one full walk per collection (Claude Code cloud, evening-audit thread, Trevor "Keep going" 11:08 AM)
 
 - **Why.** `analytics_packs_summary(p_collections)` walks every pack in every collection and filters at the end, so one collection costs what all of them do: 80,743 buffers for `{topshot}` against 85,993 for NULL (read 11:52 AM). The Analytics tab asks per collection; after a deploy each of those was a cold walk (6.6 s, 13 timeouts in 5.5 hours on 12-24, and one more on my own probe at 12:09 PM today).
