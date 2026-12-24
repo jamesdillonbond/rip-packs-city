@@ -1,3 +1,5 @@
+import { mflViewHref } from "@/components/item-collection/MflNav"
+import { packTypeHref } from "@/lib/flow-items/mfl-browse"
 import { vi, describe, it, expect, beforeEach, afterEach } from "vitest"
 import { listedCollections } from "@/lib/collections"
 import { SitemapReadIncomplete, assertUsableTiebreak } from "@/lib/sitemap-data"
@@ -199,12 +201,25 @@ describe("MFL item pages (segment 10) — the bounded mfl_sitemap_items set, 202
       { kind: "player", nft_id: "abc", last_sale_at: null },
     ])
     const s = await buildSitemapSegment(10)
-    expect(s).toHaveLength(1501)
-    expect(s[0]).toMatchObject({ url: `${BASE}/mfl/item/player/1000`, lastModified: new Date("2026-12-05T10:00:00Z") })
+    expect(s).toHaveLength(1504) // + the Clubs, Packs and Sales sections
+    expect(s.find((e) => e.url === `${BASE}/mfl/item/player/1000`)).toMatchObject({ lastModified: new Date("2026-12-05T10:00:00Z") })
     const club = s.find((e) => e.url === `${BASE}/mfl/item/club/460`)!
     expect(club.lastModified).toBeUndefined()
     // A Pack or a malformed id is never a URL.
     expect(s.some((e) => e.url.includes("/item/pack/") || e.url.includes("abc"))).toBe(false)
+  })
+
+  it("lists the Market's Clubs, Packs and Sales sections and every Pack type's page, at their canonical addresses", async () => {
+    h.t.mfl_sitemap_items = ok([])
+    h.t.mfl_pack_type_stats = ok([{ id: "51" }, { id: 68 }, { id: "x" }])
+    expect((await buildSitemapSegment(10)).map((e) => e.url)).toEqual([
+      ...["clubs", "packs", "sales"].map((v) => `${BASE}${mflViewHref(v as "clubs")}`), `${BASE}${packTypeHref(51)}`, `${BASE}${packTypeHref(68)}`,
+    ])
+    h.t.mfl_pack_type_stats = err("boom")
+    await expect(buildSitemapSegment(10)).rejects.toThrow(/mfl_pack_type_stats failed/)
+    h.t.mfl_pack_type_stats = ok(Array.from({ length: 1000 }, (_, i) => ({ id: i + 1 })))
+    await expect(buildSitemapSegment(10)).rejects.toThrow(/filled a page/)
+    h.t.mfl_pack_type_stats = ok([])
   })
 
   it("a failed read throws — never an empty or partial MFL list", async () => {

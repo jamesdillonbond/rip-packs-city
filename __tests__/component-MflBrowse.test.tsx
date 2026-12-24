@@ -6,13 +6,13 @@ import type { ReactElement } from "react"
 // states no number; what MFL's contract states (chances) is attributed to it; an old release's address
 // shows the same type under one canonical address.
 
-const r = vi.hoisted(() => ({ clubs: vi.fn(), clubSales: vi.fn(), types: vi.fn(), sales: vi.fn(), ladder: vi.fn(), drops: vi.fn(), resale: vi.fn(), returns: vi.fn(), pulls: vi.fn(), published: true }))
+const r = vi.hoisted(() => ({ clubs: vi.fn(), clubSales: vi.fn(), types: vi.fn(), sales: vi.fn(), ladder: vi.fn(), drops: vi.fn(), resale: vi.fn(), returns: vi.fn(), pulls: vi.fn(), moves: vi.fn(), published: true }))
 vi.mock("@/lib/supabase", () => ({ supabaseAdmin: {} }))
 const loc = vi.hoisted(() => ({ path: "/", q: "" }))
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NOT_FOUND") }, usePathname: () => loc.path, useRouter: () => ({}), useSearchParams: () => new URLSearchParams(loc.q) }))
 vi.mock("@/lib/flow-items/mfl-browse", async (orig) => ({
   ...(await orig<typeof import("@/lib/flow-items/mfl-browse")>()),
-  readMflClubs: () => r.clubs(), readLastClubSales: (...a: unknown[]) => r.clubSales(...a), readMflPackTypes: () => r.types(), readRecentPackSales: () => r.sales(), readPackTypePulls: (...a: unknown[]) => r.pulls(...a),
+  readMflClubs: () => r.clubs(), readLastClubSales: (...a: unknown[]) => r.clubSales(...a), readMflPackTypes: () => r.types(), readRecentPackSales: () => r.sales(), readPackTypePulls: (...a: unknown[]) => r.pulls(...a), readDivisionMoves: () => r.moves(),
 }))
 vi.mock("@/lib/flow-items/read", async (orig) => ({
   ...(await orig<typeof import("@/lib/flow-items/read")>()),
@@ -20,7 +20,7 @@ vi.mock("@/lib/flow-items/read", async (orig) => ({
   get PACK_RETURNS_PUBLISHED() { return r.published },
 }))
 
-import { MflClubsSection, MflPackTypeDetail, MflPackTypes, contentsLabel, packTypeMarket, tierLabel } from "@/components/item-collection/MflBrowse"
+import { MflClubsSection, MflPackTypeDetail, MflPackTypes, clubMoveText, contentsLabel, packTypeMarket, tierLabel } from "@/components/item-collection/MflBrowse"
 import { MflSeasonStrip, mflViewFrom, mflViewHref } from "@/components/item-collection/MflNav"
 import MflNavBar, { MflNavRow } from "@/components/item-collection/MflNavBar"
 import { packTypesFrom } from "@/lib/flow-items/mfl-browse"
@@ -41,6 +41,7 @@ const bad = { ok: false as const, error: "timeout" }
 beforeEach(() => {
   r.published = true
   r.pulls.mockReset().mockResolvedValue(ok(PULLS))
+  r.moves.mockReset().mockResolvedValue(ok({ promoted: 0, relegated: 0, rows: [] }))
   r.clubs.mockReset().mockResolvedValue(ok([
     { id: 7, name: "Meta Mercenaries", imageUrl: "https://d13e14gtps4iwl.cloudfront.net/u/clubs/7/logo.webp", division: 1, country: "SAUDI_ARABIA", city: "Riyadh", founded: true },
     { id: 8, name: "Tartan Turgutlu", imageUrl: null, division: 10, country: "TURKEY", city: null, founded: true },
@@ -82,6 +83,19 @@ describe("Clubs section", () => {
     expect(out).toContain("division=10&amp;country=TURKEY&amp;sort=name".replace("division=10&amp;", "q=ar&amp;division=10&amp;"))
     expect(await clubs({ country: "<script>", sort: "zzz", division: "x" })).toContain("Meta Mercenaries")
     expect(await clubs({ q: "nobody" })).toContain('data-state="empty"')
+  })
+  it("promoted and relegated: shown when RPC saw moves, absent when it saw none, and a failed read says so", async () => {
+    expect(await clubs()).not.toContain('id="moves"')
+    const m = { oldReadAt: "2026-11-29T20:00:00Z", seenAt: "2026-12-24T18:57:00Z" }
+    r.moves.mockResolvedValue(ok({ promoted: 6, relegated: 1300, rows: [{ ...m, id: 7, name: "Meta Mercenaries", from: 2, to: 1 }, { ...m, id: 8, name: "Tartan Turgutlu", from: 9, to: 10 }] }))
+    const out = await clubs()
+    expect(out).toContain("6 promoted and 1,300 relegated, seen in the last 45 days among the Clubs RPC had read before and after the move.")
+    expect(out).toContain("Up: Div 2 → 1"); expect(out).toContain("Down: Div 9 → 10")
+    expect(out).toContain("The 2 in the highest divisions are listed.")
+    r.moves.mockResolvedValue(bad)
+    expect(await clubs()).toContain("Couldn&#x27;t load promotions and relegations")
+    expect(clubMoveText({ ...m, from: 9, to: 8 })).toBe("Promoted from Division 9 to Division 8 between Nov 29, 2026 and Dec 24, 2026.")
+    expect(clubMoveText({ from: 8, to: 9, oldReadAt: null, seenAt: m.seenAt })).toBe("Relegated from Division 8 to Division 9 by Dec 24, 2026.")
   })
   it("licences nobody has founded are counted apart, never listed as Clubs", async () => {
     r.clubs.mockResolvedValue(ok([{ id: 7, name: "Meta Mercenaries", imageUrl: null, division: 1, country: null, city: null, founded: true }, { id: 1, name: "Club License #1", imageUrl: null, division: 10, country: null, city: null, founded: false }]))

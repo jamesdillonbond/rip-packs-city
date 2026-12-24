@@ -17,6 +17,8 @@ import { fetchSavedFlowWalletForItems } from "@/lib/profile/saved-wallet-for-col
 import type { MflWalletListings, MflWalletPulls } from "@/lib/flow-items/read"
 import ShowMoreItems from "@/components/ui/ShowMoreItems"
 import { field } from "@/components/item-collection/ItemParts"
+import SquadValueHistory from "@/components/item-collection/SquadValueHistory"
+import type { SquadValueDay } from "@/lib/flow-items/mfl-squad-value"
 
 interface Held {
   kind: FlowItemKind
@@ -140,6 +142,8 @@ interface Answer {
     } | null
     players: string[]
   } | null
+  /** MFL: the squad estimate by day; days null = that read failed; absent on an older cached answer. */
+  squad_value?: { days: SquadValueDay[] | null; since: string }
   /** MFL: place by Players held among the squads RPC found; null/absent = not stated. */
   squad_rank?: { rank: number; of: number; counted_at: string } | null
   /** MFL (2026-12-11): Packs this wallet opened and Players MFL delivered to it; null = the read failed. */
@@ -385,6 +389,7 @@ export default function ItemBinder({ collection, label }: { collection: "mfl" | 
           {"Ballerz are not priced: there are too few recent sales to price one fairly."}
         </p>
       )}
+      {collection === "mfl" && d.squad_value && ((d.counts.player ?? 0) > 0 || (d.squad_value.days?.length ?? 0) > 0) ? <SquadValueHistory days={d.squad_value.days} since={d.squad_value.since} /> : null}
       {matches.length > 0 ? (
         <p style={muted} data-team-matches={matches.length}>
           {`Team matches: ${matches.length === 1 ? "1 team" : `${formatCount(matches.length)} teams`} where this wallet holds both a Baller and a Sneaker in that team's colors (${matches.slice(0, 4).join(", ")}${matches.length > 4 ? ", …" : ""}). In Streetball a matching Sneaker lifts the Baller wearing it.`}

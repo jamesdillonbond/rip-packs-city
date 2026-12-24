@@ -12,8 +12,8 @@ import ShowMoreItems from "@/components/ui/ShowMoreItems"
 import { card, field, grid, h2, muted, SalesTable, Stat, Unavailable } from "@/components/item-collection/ItemParts"
 import { itemHref, shortDatePt, timeAgo } from "@/lib/flow-items/format"
 import {
-  browseClubs, cleanClubCountry, clubsHref, packTypeHref, packTypeOf, readLastClubSales, readMflClubs, readMflPackTypes, readPackTypePulls, readRecentPackSales,
-  CLUB_SORTS, type MflClub, type MflPackType, type PackSlot, type PackTypePulls,
+  browseClubs, cleanClubCountry, clubsHref, packTypeHref, packTypeOf, readDivisionMoves, readLastClubSales, readMflClubs, readMflPackTypes, readPackTypePulls, readRecentPackSales,
+  CLUB_SORTS, MOVES_DAYS, type ClubMove, type DivisionMoves, type MflClub, type MflPackType, type PackSlot, type PackTypePulls,
 } from "@/lib/flow-items/mfl-browse"
 import {
   readClubLadder, readMflPackDrops, readPackResale, readPackReturns,
@@ -59,7 +59,7 @@ export async function MflClubsSection({ searchParams, ladderPanel }: { searchPar
   const country = /^[A-Z_]{2,40}$/.test(one(searchParams.country) ?? "") ? one(searchParams.country) : null
   const sort = CLUB_SORTS.find((s) => s === one(searchParams.sort)) ?? "division"
   const page = Math.max(1, intOrNull(one(searchParams.page)) ?? 1)
-  const [clubs, ladder] = await Promise.all([readMflClubs(), readClubLadder(30)])
+  const [clubs, ladder, moves] = await Promise.all([readMflClubs(), readClubLadder(30), readDivisionMoves()])
   const b = clubs.ok ? browseClubs(clubs.value, { q, division, country, sort, page }) : null
   const sales = b ? await readLastClubSales(b.rows.map((c) => c.id)) : null
   const href = (p: Partial<Record<"q" | "division" | "country" | "sort" | "page", string | number | null>>) =>
@@ -119,6 +119,7 @@ export async function MflClubsSection({ searchParams, ladderPanel }: { searchPar
           </>
         )}
       </section>
+      <DivisionMovesPanel moves={moves} />
       <section className="rpc-card" style={card} aria-label="Club prices by division" id="club-prices">
         <h2 style={h2}>Club prices by division</h2>
         <p style={{ ...muted, marginBottom: 12 }}>{`Club sales over the last 30 days by division at the time of sale; sales under $1 (transfers) are left out. A typical price is shown only for a division with at least ${CLUB_TYPICAL_MIN_SALES} sales — below that a single price is too often wrong, so only the middle half is shown.`}</p>
@@ -126,6 +127,38 @@ export async function MflClubsSection({ searchParams, ladderPanel }: { searchPar
         <p style={{ ...muted, marginTop: 8 }}><Link href="/mfl/market?view=sales&kind=club">Every Club sale →</Link></p>
       </section>
     </>
+  )
+}
+
+/** "Promoted from Division 9 to Division 8 between Nov 28, 2026 and Dec 24, 2026." */
+export function clubMoveText(m: ClubMove): string {
+  const when = m.oldReadAt ? `between ${shortDatePt(m.oldReadAt)} and ${shortDatePt(m.seenAt)}` : `by ${shortDatePt(m.seenAt)}`
+  return `${m.to < m.from ? "Promoted" : "Relegated"} from Division ${m.from} to Division ${m.to} ${when}.`
+}
+
+/** Promotions and relegations. Absent when RPC has seen none lately: MFL moves Clubs at a season turn. */
+export function DivisionMovesPanel({ moves }: { moves: Read<DivisionMoves> }) {
+  if (moves.ok && moves.value.promoted + moves.value.relegated === 0) return null
+  return (
+    <section className="rpc-card" style={card} aria-label="Promoted and relegated" id="moves">
+      <h2 style={h2}>Promoted and relegated</h2>
+      {!moves.ok ? <Unavailable what="promotions and relegations" /> : (
+        <>
+          <p style={{ ...muted, marginBottom: 8 }}>{`${formatCount(moves.value.promoted)} promoted and ${formatCount(moves.value.relegated)} relegated, seen in the last ${MOVES_DAYS} days among the Clubs RPC had read before and after the move.`}</p>
+          <ShowMoreItems as="ul" style={{ listStyle: "none", margin: 0, padding: 0 }} initial={8} noun="Clubs">
+            {moves.value.rows.map((r) => (
+              <li key={r.id} style={{ borderTop: "1px solid var(--rpc-border)" }}>
+                <Link href={itemHref("mfl", "club", r.id)} prefetch={false} style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", minHeight: 44, padding: "6px 0", color: "inherit", textDecoration: "none" }}>
+                  <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{r.name}</span>
+                  <span style={{ ...muted, whiteSpace: "nowrap" }}>{`${r.to < r.from ? "Up" : "Down"}: Div ${r.from} → ${r.to}`}</span>
+                </Link>
+              </li>
+            ))}
+          </ShowMoreItems>
+          {moves.value.promoted + moves.value.relegated > moves.value.rows.length ? <p style={{ ...muted, fontSize: 12, marginTop: 8 }}>{`The ${formatCount(moves.value.rows.length)} in the highest divisions are listed.`}</p> : null}
+        </>
+      )}
+    </section>
   )
 }
 

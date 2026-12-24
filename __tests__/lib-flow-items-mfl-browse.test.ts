@@ -6,6 +6,11 @@ type Res = { data?: unknown; error?: { message: string } | null; count?: number 
 const state = vi.hoisted(() => ({ answer: null as null | ((table: string, calls: Array<[string, unknown[]]>) => Res), log: [] as Array<{ table: string; calls: Array<[string, unknown[]]> }> }))
 vi.mock("@/lib/supabase", () => ({
   supabaseAdmin: {
+    rpc(fn: string, args: unknown) {
+      const calls: Array<[string, unknown[]]> = [["rpc", [fn, args]]]
+      state.log.push({ table: fn, calls })
+      return Promise.resolve(state.answer ? state.answer(fn, calls) : {})
+    },
     from(table: string) {
       const calls: Array<[string, unknown[]]> = []
       state.log.push({ table, calls })
@@ -19,7 +24,7 @@ vi.mock("@/lib/supabase", () => ({
 vi.mock("@/lib/api/bounded-read", () => ({ boundedRead: (q: PromiseLike<unknown>) => q }))
 
 import {
-  __resetMflBrowseCaches, browseClubs, clubsHref, countryLabel, packTypeOf, packTypesFrom, readPackTypePulls, showableArt, parseSlots, readLastClubSales, readMflClubs, readMflPackTypeForPack, readMflPackTypes, readRecentPackSales,
+  __resetMflBrowseCaches, browseClubs, clubsHref, countryLabel, packTypeOf, packTypesFrom, readClubMove, readDivisionMoves, readPackTypePulls, showableArt, parseSlots, readLastClubSales, readMflClubs, readMflPackTypeForPack, readMflPackTypes, readRecentPackSales,
   CLUBS_PER_PAGE, MFL_BROWSE_TTL_MS, type MflClub,
 } from "@/lib/flow-items/mfl-browse"
 
@@ -236,5 +241,26 @@ describe("readPackTypePulls", () => {
     expect(await readPackTypePulls(51)).toEqual({ ok: false, error: "timeout" })
     state.answer = () => ({ data: { ...stat, ratings: null }, error: null })
     expect((await readPackTypePulls(51)).ok).toBe(false)
+  })
+})
+
+describe("promotions and relegations", () => {
+  const mv = { club_id: "7", name: "Zeta", old_division: 9, new_division: 8, old_read_at: "2026-11-29T05:00:00Z", seen_at: "2026-12-24T18:57:00Z" }
+  it("reads the window's counts and Clubs; a row with no move or no name is not invented", async () => {
+    state.answer = () => ({ data: { promoted: 6, relegated: 13, rows: [mv, { ...mv, club_id: 8, name: null, old_division: 3, new_division: 4 }, { ...mv, new_division: 9 }] }, error: null })
+    const r = await readDivisionMoves()
+    expect(r).toEqual({ ok: true, value: { promoted: 6, relegated: 13, rows: [
+      { id: 7, name: "Zeta", from: 9, to: 8, oldReadAt: "2026-11-29T05:00:00Z", seenAt: "2026-12-24T18:57:00Z" },
+      { id: 8, name: "Club #8", from: 3, to: 4, oldReadAt: "2026-11-29T05:00:00Z", seenAt: "2026-12-24T18:57:00Z" },
+    ] } })
+    for (const a of [{ data: null, error: { message: "x" } }, { data: { rows: [] }, error: null }, { data: null, error: null }]) { state.answer = () => a; expect((await readDivisionMoves()).ok).toBe(false) }
+  })
+  it("one Club: its latest move, none seen, or a failed read", async () => {
+    state.answer = () => ({ data: [mv], error: null })
+    expect(await readClubMove(7)).toMatchObject({ ok: true, value: { from: 9, to: 8 } })
+    state.answer = () => ({ data: [], error: null })
+    expect(await readClubMove(7)).toEqual({ ok: true, value: null })
+    state.answer = () => ({ data: null, error: { message: "timeout" } })
+    expect(await readClubMove(7)).toEqual({ ok: false, error: "timeout" })
   })
 })

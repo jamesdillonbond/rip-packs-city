@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { apiErrorResponse } from "@/lib/api-error"
 import { normalizeFlowAddress } from "@/lib/address"
 import { readHoldings } from "@/lib/flow-items/holdings"
+import { MFL_SQUAD_VALUE_SINCE, readSquadValueDays, type SquadValueDay } from "@/lib/flow-items/mfl-squad-value"
 import { combineLines, hasPlayed, readStreetballRecord, type StreetballLine } from "@/lib/flow-items/streetball"
 import { clubValueFor, compValueForPlayer, positionGroup, readBallerRarity, readBallerzFacets, readClubLadder, readFreshPlayers, readMflSquadRank, readMflWalletListings, readMflWalletPulls, readPlayerComps, type ClubValue, type MflWalletListings, type MflWalletPulls, type CompValue } from "@/lib/flow-items/read"
 
@@ -96,12 +97,15 @@ export async function GET(req: NextRequest) {
 
   // Packs this wallet opened (2026-12-11): null = the read failed (the binder says so, never "opened 0").
   let pulls: MflWalletPulls | null = null
+  // The squad estimate by day (2026-12-24): null = the read failed; [] = none recorded for this wallet.
+  let squadDays: SquadValueDay[] | null = null
   // Players this wallet has listed (2026-12-11), from the latest listings census: three states,
   // so a failed or stale read never renders as "nothing listed".
   let listed: ({ state: "ok" } & MflWalletListings) | { state: "stale" } | { state: "unavailable" } | undefined
   if (collection === "mfl" && req.nextUrl.searchParams.get("summary") !== "1") {
-    const [wp, wl] = await Promise.all([readMflWalletPulls(wallet, 90), readMflWalletListings(wallet)])
+    const [wp, wl, sv] = await Promise.all([readMflWalletPulls(wallet, 90), readMflWalletListings(wallet), readSquadValueDays(wallet)])
     if (wp.ok) pulls = wp.value
+    if (sv.ok) squadDays = sv.value
     listed = !wl.ok ? { state: "unavailable" } : wl.value === null ? { state: "stale" } : { state: "ok", ...wl.value }
   }
 
@@ -137,7 +141,7 @@ export async function GET(req: NextRequest) {
   }
 
   return NextResponse.json(
-    { ...holdings, priced, ladder_error: ladderError, values, club_values: clubValues, club_ladder_error: clubLadderError, ...(collection === "ballerz" ? { team_sizes: teamSizes, rarity, streetball } : { squad_rank: squadRank, pulls, listed }) },
+    { ...holdings, priced, ladder_error: ladderError, values, club_values: clubValues, club_ladder_error: clubLadderError, ...(collection === "ballerz" ? { team_sizes: teamSizes, rarity, streetball } : { squad_rank: squadRank, pulls, listed, squad_value: { days: squadDays, since: MFL_SQUAD_VALUE_SINCE } }) },
     { headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300" } },
   )
 }

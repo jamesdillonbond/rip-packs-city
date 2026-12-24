@@ -21,6 +21,7 @@
 
 import { MFL_ADDRESS, MFL_COLLECTION_ID, intTrait } from "@/lib/flow-items/registry"
 import type { CensusChain, CensusReport } from "@/lib/flow-items/census"
+import { recordSquadValues } from "@/lib/flow-items/mfl-squad-value"
 
 export const MFL_CLUB_BATCH = 500
 /** Where Club ids have been seen, and how far past the last known one each walk looks. */
@@ -116,7 +117,7 @@ async function readHeldClubIds(db: Db): Promise<number[]> {
   throw new Error("held Clubs read: page limit reached")
 }
 
-/** One full Club walk, then the Pack type numbers. Never throws: a failure is reported in `error` with `ok: false`. */
+/** One full Club walk, then the Pack type numbers and each squad's value for the day. Never throws: a failure is reported in `error` with `ok: false`. */
 export async function runMflClubWalk(db: Db, chain: Pick<CensusChain, "runScript">, nowIso: string, concurrency = 4): Promise<CensusReport> {
   const counts: Record<string, number | string | null> = {}
   const problems: string[] = []
@@ -190,6 +191,15 @@ export async function runMflClubWalk(db: Db, chain: Pick<CensusChain, "runScript
   } catch (e) {
     counts.pack_types_error = e instanceof Error ? e.message : String(e)
     problems.push(`Pack type refresh failed (${counts.pack_types_error})`)
+  }
+
+  // Each squad's value for the day (mfl_squad_value_daily), after the morning's census and Player catalog. Same rule.
+  try {
+    const v = await recordSquadValues(db, nowIso)
+    Object.assign(counts, { squad_value_day: v.day, squads_valued: v.squads, squad_players: v.players, squad_players_priced: v.priced })
+  } catch (e) {
+    counts.squad_values_error = e instanceof Error ? e.message : String(e)
+    problems.push(`squad values not recorded (${counts.squad_values_error})`)
   }
   return { ok: problems.length === 0, error: problems.length ? problems.join("; ") : null, counts }
 }

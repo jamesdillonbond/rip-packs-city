@@ -132,6 +132,22 @@ describe("ItemBinder", () => {
     expect(document.body.textContent).not.toMatch(/squad #/)
   })
 
+  it("squad value by day: shown for a squad, a failed read says so, and an answer without it shows nothing", async () => {
+    SEARCH = new URLSearchParams({ wallet: W })
+    mockFetch(200, answer({ squad_value: { days: [{ day: "2026-12-24", value_usd: 512.4, players: 2, priced: 1 }], since: "2026-12-24" } }))
+    const a = render(<ItemBinder collection="mfl" label="MFL" />)
+    await waitFor(() => expect(screen.getByText("$512.40")).toBeTruthy())
+    a.unmount()
+    mockFetch(200, answer({ squad_value: { days: null, since: "2026-12-24" } }))
+    const b = render(<ItemBinder collection="mfl" label="MFL" />)
+    await waitFor(() => expect(screen.getByText(/Couldn't load this squad's value history/)).toBeTruthy())
+    b.unmount()
+    mockFetch(200, answer({}))
+    render(<ItemBinder collection="mfl" label="MFL" />)
+    await waitFor(() => expect(screen.getByText("Satoshi Miyoshi")).toBeTruthy())
+    expect(document.querySelector("[data-squad-value]")).toBeNull()
+  })
+
   it("an unavailable comps read is not a $0 total", async () => {
     SEARCH = new URLSearchParams({ wallet: W })
     mockFetch(200, answer({ priced: null, ladder_error: "comparable sales unavailable", values: {} }))

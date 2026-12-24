@@ -1258,6 +1258,22 @@ async function getMflSitemapItems(): Promise<Array<{ kind: 'player' | 'club'; id
 }
 
 /**
+ * MFL Pack types with a page (/mfl/item/pack-type/<id>, 2026-12-24): mfl_pack_type_stats holds one row per type
+ * under the id its page is canonical at, minted types only, MFL's test templates left out. ~70 rows; a full page
+ * means the list was cut, and throws (R47).
+ */
+async function getMflPackTypeIds(): Promise<number[]> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!url || !key) throw new SitemapReadIncomplete('mfl pack types: supabase env missing, so nothing could be read')
+  const { data, error } = await createClient(url, key).from('mfl_pack_type_stats').select('id').order('id', { ascending: true }).range(0, 999)
+  if (error) throw new SitemapReadIncomplete('mfl_pack_type_stats failed, so the Pack types are unknown: ' + error.message)
+  const rows = (data ?? []) as Array<{ id: number | string }>
+  if (rows.length >= 1000) throw new SitemapReadIncomplete('mfl_pack_type_stats filled a page, so there are probably more')
+  return rows.map((r) => Number(r.id)).filter((n) => Number.isInteger(n) && n > 0)
+}
+
+/**
  * Minted BALLERZ templates. A Baller's page is keyed by its Gaia template, and a template that was
  * never minted (122 of set 2) has no page — it renders noindex — so only `minted >= 1` is listed.
  * Paged past the 1,000-row clamp on the unique key; a failed page throws (R47: never a partial set).
@@ -1371,13 +1387,19 @@ async function buildSitemapSegmentUncapped(id: number): Promise<MetadataRoute.Si
   // lastModified = the item's latest qualifying sale: its sales history is what changed.
   if (id === MFL_SEGMENT) {
     if (!listedCollections().some((c) => c.id === 'mfl')) return []
-    const items = await getMflSitemapItems()
-    return items.map((it) => ({
-      url: `${BASE_URL}/mfl/item/${it.kind}/${it.id}`,
-      ...(it.ts ? { lastModified: it.ts } : {}),
-      changeFrequency: 'weekly' as const,
-      priority: it.kind === 'club' ? 0.4 : 0.5,
-    }))
+    const [items, packTypes] = await Promise.all([getMflSitemapItems(), getMflPackTypeIds()])
+    return [
+      // The Market's Clubs, Packs and Sales sections: each has its own title and canonical address (Players is
+      // /mfl/market itself, listed with the other tabs).
+      ...(['clubs', 'packs', 'sales'] as const).map((v) => ({ url: `${BASE_URL}/mfl/market?view=${v}`, changeFrequency: 'daily' as const, priority: 0.6 })),
+      ...packTypes.map((id) => ({ url: `${BASE_URL}/mfl/item/pack-type/${id}`, changeFrequency: 'weekly' as const, priority: 0.5 })),
+      ...items.map((it) => ({
+        url: `${BASE_URL}/mfl/item/${it.kind}/${it.id}`,
+        ...(it.ts ? { lastModified: it.ts } : {}),
+        changeFrequency: 'weekly' as const,
+        priority: it.kind === 'club' ? 0.4 : 0.5,
+      })),
+    ]
   }
 
   // ── Segments 5-8: Panini edition pages, one uuid-range quarter each ───────

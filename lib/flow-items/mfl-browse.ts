@@ -425,6 +425,52 @@ async function loadRecentPackSales(): Promise<Read<PackTypeSale[]>> {
 const packSalesCache = cached(loadRecentPackSales)
 export const readRecentPackSales = (now?: () => number) => packSalesCache.get(now)
 
+// ── Promotions and relegations ──────────────────────────────────────────────────────────────
+
+/** A Club found in another division than at its last read: it moved between `oldReadAt` and `seenAt`. Division 1 is the top. */
+export interface ClubMove { from: number; to: number; oldReadAt: string | null; seenAt: string }
+export interface DivisionMoves { promoted: number; relegated: number; rows: Array<ClubMove & { id: number; name: string }> }
+
+const toMove = (r: Record<string, unknown>): ClubMove | null => {
+  const [from, to] = [Number(r.old_division), Number(r.new_division)]
+  if (!Number.isInteger(from) || !Number.isInteger(to) || from === to || typeof r.seen_at !== "string") return null
+  return { from, to, oldReadAt: typeof r.old_read_at === "string" ? r.old_read_at : null, seenAt: r.seen_at }
+}
+
+export const MOVES_DAYS = 45
+
+/** Every Club RPC saw change division in the last MOVES_DAYS (get_mfl_division_moves), top divisions first. */
+export async function readDivisionMoves(limit = 60): Promise<Read<DivisionMoves>> {
+  try {
+    const { data, error } = await boundedRead(db.rpc("get_mfl_division_moves", { p_days: MOVES_DAYS, p_limit: limit }), "flow-items/mfl-division-moves")
+    const d = (data ?? null) as Record<string, unknown> | null
+    if (error || !d || !Array.isArray(d.rows) || !Number.isInteger(Number(d.promoted)) || !Number.isInteger(Number(d.relegated))) return fail(error?.message ?? "division moves: unexpected shape")
+    const rows: DivisionMoves["rows"] = []
+    for (const r of d.rows as Array<Record<string, unknown>>) {
+      const m = toMove(r)
+      const id = Number(r.club_id)
+      if (m && Number.isSafeInteger(id)) rows.push({ ...m, id, name: typeof r.name === "string" && r.name ? r.name : `Club #${id}` })
+    }
+    return { ok: true, value: { promoted: Number(d.promoted), relegated: Number(d.relegated), rows } }
+  } catch (e) {
+    return fail(e)
+  }
+}
+
+/** One Club's latest move, or null when RPC has seen none (which is not "it never moved"). */
+export async function readClubMove(clubId: number): Promise<Read<ClubMove | null>> {
+  try {
+    const { data, error } = await boundedRead(
+      db.from("mfl_club_division_changes").select("old_division,new_division,old_read_at,seen_at").eq("club_id", clubId).order("seen_at", { ascending: false }).limit(1),
+      "flow-items/mfl-club-move",
+    )
+    if (error || !Array.isArray(data)) return fail(error?.message ?? "no data")
+    return { ok: true, value: data.length ? toMove(data[0] as Record<string, unknown>) : null }
+  } catch (e) {
+    return fail(e)
+  }
+}
+
 // ── What a Pack type pulled ─────────────────────────────────────────────────────────────────
 
 export interface PackTypePulls {

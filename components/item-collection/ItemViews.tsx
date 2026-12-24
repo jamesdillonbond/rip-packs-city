@@ -86,8 +86,8 @@ import { card, field, grid, h2, muted, SalesTable, Stat, Unavailable } from "@/c
 import { BallerCard, BallerzOverviewPanels, BallerzTeamHeader, readBallerzOverviewExtras } from "@/components/item-collection/BallerViews"
 import { SneakerzMarket, SneakerzOverviewPanel } from "@/components/item-collection/SneakerViews"
 import { MflSeasonStrip, mflViewFrom, mflViewHref } from "@/components/item-collection/MflNav"
-import { MflClubsSection, MflPackTypes } from "@/components/item-collection/MflBrowse"
-import { clubsHref, packTypeHref, readMflPackTypeForPack } from "@/lib/flow-items/mfl-browse"
+import { MflClubsSection, MflPackTypes, clubMoveText } from "@/components/item-collection/MflBrowse"
+import { clubsHref, packTypeHref, readMflPackTypeForPack, readClubMove } from "@/lib/flow-items/mfl-browse"
 import { lastSeasonTurn } from "@/lib/flow-items/mfl-season"
 import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import ShowMoreItems from "@/components/ui/ShowMoreItems"
@@ -1338,7 +1338,7 @@ function Pager({ page, hasMore, total, hrefFor, prev = "← Newer", next = "Olde
 export async function ItemDetail({ collection, kind, nftId }: { collection: Collection; kind: FlowItemKind; nftId: number }) {
   const cid = collectionIdForSlug(collection.id)
   if (!cid) return null
-  const [item, sales, ladder, clubLadder, opening, freshRead, ageRead, holderRead, changeRead, similarRead, ownerRead, packTypeRead] = await Promise.all([
+  const [item, sales, ladder, clubLadder, opening, freshRead, ageRead, holderRead, changeRead, similarRead, ownerRead, packTypeRead, clubMoveRead] = await Promise.all([
     readItem(cid, kind, nftId),
     readSales(cid, { kind, nftId, limit: 50 }),
     kind === "player" ? readPlayerComps(30) : Promise.resolve(null),
@@ -1351,6 +1351,7 @@ export async function ItemDetail({ collection, kind, nftId }: { collection: Coll
     kind === "player" && collection.id === "mfl" ? readMflSimilarListings(nftId, 8) : Promise.resolve(null),
     kind === "club" && collection.id === "mfl" ? readMflClubOwner(nftId) : Promise.resolve(null),
     kind === "pack" && collection.id === "mfl" ? readMflPackTypeForPack(nftId) : Promise.resolve(null),
+    kind === "club" && collection.id === "mfl" ? readClubMove(nftId) : Promise.resolve(null),
   ])
   // A bounded rating change only (old value read within 10 days of the change). Failed or none: no line.
   const change = changeRead?.ok ? changeRead.value : null
@@ -1418,6 +1419,7 @@ export async function ItemDetail({ collection, kind, nftId }: { collection: Coll
           {!item.ok ? <Unavailable what="this item" /> : null}
           {item.ok && !it && !opened ? <p style={muted}>{kind === "player" ? "RPC has not read this Player from the chain yet." : "RPC has not read this item's details yet; it appears here once it trades."}</p> : null}
           {opened ? <p style={muted} data-state="opened">{`${opened.template_name ? `This ${opened.template_name}` : "This Pack"} was opened ${timeAgo(opened.opened_at)} (${shortDatePt(opened.opened_at)}) and no longer exists on chain.`}</p> : null}
+          {clubMoveRead?.ok && clubMoveRead.value ? <p style={muted} data-fact="division-move">{clubMoveText(clubMoveRead.value)}</p> : null}
           {isMfl && kind === "club" && it?.division != null ? <p style={muted}><Link href={clubsHref({ division: it.division })}>{`More Division ${it.division} Clubs`}</Link></p> : null}
           {isMfl && kind === "player" && it?.overall != null ? <p style={muted}><Link href={`/mfl/market?cmin=${it.overall}&cmax=${it.overall}${it.positions?.[0] ? `&cpos=${encodeURIComponent(it.positions[0])}` : ""}#catalog`}>{`Other ${it.positions?.[0] ? `${it.positions[0]} ` : ""}Players rated ${it.overall}`}</Link></p> : null}
           {kind === "player" ? (

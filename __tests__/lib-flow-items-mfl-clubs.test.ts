@@ -1,4 +1,6 @@
-import { describe, it, expect } from "vitest"
+import { beforeEach, describe, it, expect, vi } from "vitest"
+const squad = vi.fn()
+vi.mock("@/lib/flow-items/mfl-squad-value", () => ({ recordSquadValues: (...a: unknown[]) => squad(...a) }))
 import { MFL_CLUB_BATCH, MFL_CLUB_DATA_SCRIPT, MFL_CLUB_LOOKAHEAD, clubIdsToAsk, clubRow, runMflClubWalk } from "@/lib/flow-items/mfl-clubs"
 
 // 2026-12-24: every MFL Club read from the contract with no holder. Pinned: the walk asks for every id RPC knows
@@ -6,6 +8,7 @@ import { MFL_CLUB_BATCH, MFL_CLUB_DATA_SCRIPT, MFL_CLUB_LOOKAHEAD, clubIdsToAsk,
 // contract counts and the walk did not find is reported; the Pack type refresh has its own failure flag.
 
 const NOW = "2026-12-24T18:00:00Z"
+beforeEach(() => { squad.mockReset().mockResolvedValue({ squads: 4414, players: 313_426, priced: 250_000, day: "2026-12-24" }) })
 const club = (o: Record<string, unknown> = {}) => ({ name: "Meta Mercenaries", image: "https://h/u/clubs/7/logo.webp", traits: { city: "Munich", country: "GERMANY", division: "1" }, ...o })
 
 function fakeDb(opts: { known?: number[]; held?: number[][]; failKnown?: boolean; failWrite?: boolean; shortWrite?: boolean; stats?: "fail" | 0 } = {}) {
@@ -103,6 +106,16 @@ describe("runMflClubWalk", () => {
       expect(r.counts.pack_types_error).toBeTruthy()
     }
     expect((await runMflClubWalk(fakeDb({ failKnown: true }), chainOf([7]), NOW)).counts.pack_types).toBe(70)
+  })
+  it("squad values are recorded after the walk, and a failure there fails the run on its own flag", async () => {
+    const good = await runMflClubWalk(fakeDb(), chainOf([7]), NOW)
+    expect(good.counts).toMatchObject({ squad_value_day: "2026-12-24", squads_valued: 4414, squad_players_priced: 250_000 })
+    squad.mockRejectedValue(new Error("comparable sales: timeout"))
+    const r = await runMflClubWalk(fakeDb(), chainOf([7]), NOW)
+    expect(r.ok).toBe(false)
+    expect(r.error).toBe("squad values not recorded (comparable sales: timeout)")
+    expect(r.counts).toMatchObject({ rows_written: 1, pack_types: 70, squad_values_error: "comparable sales: timeout" })
+    expect(r.counts.squads_valued).toBeUndefined()
   })
   it("pages a known list longer than one page", async () => {
     const known = Array.from({ length: 2300 }, (_, i) => i + 1)

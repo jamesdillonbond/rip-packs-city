@@ -1,0 +1,80 @@
+// lib/flow-items/mfl-squad-value.ts
+//
+// An MFL squad's estimated value, once a day (2026-12-24): the twin of the other collections' portfolio value by
+// day. The estimate is the Binder's own (compValueForPlayer's `mean_usd`, summed). To keep ONE model, the daily
+// job prices every rating / position / fresh-pull / age combination with that function and hands SQL a price list;
+// mfl_squad_values_apply only looks prices up and adds.
+//
+// Honesty rules: no day is written from an incomplete price list (a failed or missing ladder would show up as a
+// squad losing value overnight); a squad with no priced Player is stored as 0 of N priced, and readers say so
+// rather than "$0"; nothing exists before the first day recorded.
+
+import { supabaseAdmin } from "@/lib/supabase"
+import { boundedRead } from "@/lib/api/bounded-read"
+import { compValueForPlayer, readPlayerComps, type PlayerComps, type Read } from "@/lib/flow-items/read"
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Db = any
+
+/** The first Pacific day recorded. */
+export const MFL_SQUAD_VALUE_SINCE = "2026-12-24"
+
+const GROUPS = ["GK", "DEF", "MID", "FWD", null] as const
+/** One age inside each age-at-mint band (public.mfl_age_at_mint_band); 0 = age not known. */
+const AGE_IN_BAND: ReadonlyArray<[number, number | null]> = [[0, null], [1, 18], [2, 21], [3, 24], [4, 27], [5, 30]]
+
+/** Pure: the Binder's price for every kind of Player, keyed as mfl_squad_values_apply expects: rating|group or -|n or age band. */
+export function squadPriceList(comps: PlayerComps): Record<string, number> {
+  const out: Record<string, number> = {}
+  const ratings = new Set([...comps.all, ...comps.fresh, ...comps.nonFresh, ...(comps.freshByAge ?? [])].map((r) => r.overall))
+  for (const overall of ratings) {
+    for (const g of GROUPS) {
+      const held = compValueForPlayer(comps, overall, g, false)
+      if (held) out[`${overall}|${g ?? "-"}|n`] = held.mean_usd
+      for (const [band, age] of AGE_IN_BAND) {
+        const fresh = compValueForPlayer(comps, overall, g, true, age)
+        if (fresh) out[`${overall}|${g ?? "-"}|${band}`] = fresh.mean_usd
+      }
+    }
+  }
+  return out
+}
+
+/** The Pacific calendar day of a moment, YYYY-MM-DD. */
+export const pacificDay = (iso: string): string => new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" })
+
+export interface SquadValueRun { squads: number; players: number; priced: number; day: string }
+
+/** Records today's value for every squad. Throws on anything short of a complete price list and a written day. */
+export async function recordSquadValues(db: Db, nowIso: string): Promise<SquadValueRun> {
+  const comps = await readPlayerComps(30)
+  if (!comps.ok) throw new Error(`comparable sales: ${comps.error}`)
+  // Without the age ladder fresh pulls fall back to other comparables: fine for one page, a false jump in a daily series.
+  if (!comps.value.freshByAge?.length) throw new Error("comparable sales by age were not read")
+  const prices = squadPriceList(comps.value)
+  if (Object.keys(prices).length === 0) throw new Error("no comparable price")
+  const day = pacificDay(nowIso)
+  const { data, error } = await db.rpc("mfl_squad_values_apply", { p_prices: prices, p_day: day, p_now: nowIso })
+  if (error) throw new Error(error.message)
+  const d = (data ?? {}) as Record<string, unknown>
+  const [squads, players, priced] = [Number(d.squads), Number(d.players), Number(d.priced)]
+  if (!Number.isInteger(squads) || squads <= 0 || !Number.isInteger(priced) || priced <= 0) throw new Error(`wrote ${String(d.squads)} squads, ${String(d.priced)} priced Players`)
+  return { squads, players, priced, day }
+}
+
+export interface SquadValueDay { day: string; value_usd: number; players: number; priced: number }
+
+/** A wallet's recorded days, newest first. ok + [] = none recorded yet. */
+export async function readSquadValueDays(address: string, limit = 90): Promise<Read<SquadValueDay[]>> {
+  try {
+    const { data, error } = await boundedRead(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (supabaseAdmin as any).from("mfl_squad_value_daily").select("day,value_usd,players,priced").eq("address", address).order("day", { ascending: false }).limit(limit),
+      "flow-items/mfl-squad-value",
+    )
+    if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
+    return { ok: true, value: (data as Array<Record<string, unknown>>).map((r) => ({ day: String(r.day), value_usd: Number(r.value_usd), players: Number(r.players), priced: Number(r.priced) })) }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) }
+  }
+}

@@ -50,7 +50,7 @@ vi.mock("@/lib/flow-items/streetball", async (orig) => {
   return { ...actual, readStreetballSummary: (...a: unknown[]) => streetball.summary(...a) }
 })
 // 2026-12-24: the Clubs / Pack type readers have their own suite (component-MflBrowse).
-const browse = vi.hoisted(() => ({ types: vi.fn(), packType: vi.fn(), clubs: vi.fn(), clubSales: vi.fn() }))
+const browse = vi.hoisted(() => ({ types: vi.fn(), packType: vi.fn(), clubs: vi.fn(), clubSales: vi.fn(), move: vi.fn() }))
 vi.mock("@/lib/flow-items/mfl-browse", async (orig) => {
   const actual = await orig<typeof import("@/lib/flow-items/mfl-browse")>()
   return {
@@ -59,6 +59,7 @@ vi.mock("@/lib/flow-items/mfl-browse", async (orig) => {
     readMflPackTypeForPack: (...a: unknown[]) => browse.packType(...a),
     readMflClubs: (...a: unknown[]) => browse.clubs(...a),
     readLastClubSales: (...a: unknown[]) => browse.clubSales(...a),
+    readClubMove: (...a: unknown[]) => browse.move(...a),
   }
 })
 vi.mock("@/lib/flow-items/read", async (orig) => {
@@ -378,7 +379,10 @@ describe("ItemMarket / ItemDetail — populated paths", () => {
     reads.item.mockResolvedValue({ ok: true, value: clubItem })
     reads.sales.mockResolvedValue({ ok: true, value: { rows: [], total: 0 } })
     reads.clubs.mockResolvedValue({ ok: true, value: [{ division: 9, sales: 56, median_usd: 35, p25_usd: 35, p75_usd: 37, mean_usd: 37.2, last_sale_at: "2026-11-28" }] })
+    browse.move.mockResolvedValueOnce({ ok: true, value: { from: 10, to: 9, oldReadAt: "2026-11-29T20:00:00Z", seenAt: "2026-12-24T18:57:00Z" } })
     const typical = await html(ItemDetail({ collection: mfl, kind: "club", nftId: 3108 }))
+    expect(typical).toContain("Promoted from Division 10 to Division 9 between Nov 29, 2026 and Dec 24, 2026.")
+    browse.move.mockResolvedValue({ ok: true, value: null })
     expect(typical).toContain("Division 9 Clubs typically sell for")
     expect(typical).toContain("$35.00")
     expect(typical).toContain("Median of 56")

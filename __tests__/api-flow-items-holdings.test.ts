@@ -19,6 +19,8 @@ const readStreetballRecord = vi.fn()
 let freshRows: unknown[] = []
 let freshByAge: unknown[] = []
 
+const readSquadValueDays = vi.fn(async (..._a: unknown[]): Promise<unknown> => ({ ok: true, value: [] }))
+vi.mock("@/lib/flow-items/mfl-squad-value", () => ({ MFL_SQUAD_VALUE_SINCE: "2026-12-24", readSquadValueDays: (...a: unknown[]) => readSquadValueDays(...a) }))
 vi.mock("@/lib/flow-items/holdings", () => ({ readHoldings: (...a: unknown[]) => readHoldings(...a) }))
 vi.mock("@/lib/flow-items/read", async (orig) => {
   const actual = await orig<typeof import("@/lib/flow-items/read")>()
@@ -137,6 +139,19 @@ describe("GET /api/flow-items/holdings", () => {
     readHoldings.mockResolvedValue({ ...h, counts: { club: 1 }, items: [] })
     expect((await get()).squad_rank).toBeNull()
     expect(readMflSquadRank).not.toHaveBeenCalled()
+  })
+
+  it("squad value by day: the recorded days, or null when that read failed, never an empty history", async () => {
+    readHoldings.mockResolvedValue({ wallet: W, counts: { player: 1 }, capped: false, unread: 0, items: [player("1", 81, ["CB"])] })
+    readCompLadder.mockResolvedValue({ ok: true, value: [] })
+    const get = async (q = "") => (await GET(makeReq({ url: `${url}?collection=mfl&wallet=${W}${q}`, method: "GET" }))).json()
+    const days = [{ day: "2026-12-24", value_usd: 5, players: 1, priced: 1 }]
+    readSquadValueDays.mockResolvedValueOnce({ ok: true, value: days })
+    expect((await get()).squad_value).toEqual({ days, since: "2026-12-24" })
+    expect(readSquadValueDays).toHaveBeenLastCalledWith(W)
+    readSquadValueDays.mockResolvedValueOnce({ ok: false, error: "timeout" })
+    expect((await get()).squad_value).toEqual({ days: null, since: "2026-12-24" })
+    expect((await get("&summary=1")).squad_value).toBeUndefined()
   })
 
   it("a FRESH pull is priced from fresh-pull comparables (they sell 2–4× other Players, 11-29); a failed freshness read prices nothing, never as an old Player", async () => {
