@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 11:11 AM PT — ⏸ HELD for Trevor — physical cards: public profile section (off by default) and logging packs you opened (Cowork cloud, attended)
+
+Built and tested, nothing applied or live. The session's permission check refused the migration, which only adds two empty tables and three service_role functions. Migration, patch, order and checks: `docs/pending-sql/20261224-physical-profile-and-openings.*`. Preview accounts only once it ships. Testing it also proved the morning's scanner, import and checklist pages signed in, on a local copy of the site with two real sets. **Revert:** nothing to revert; delete the three files to drop it.
+
 ### 2026-12-24 · 11:09 AM PT — 🧹 CODE — Footer privacy link drops the Nov 20 flag; its 30-day window ended 12-20 (surface-QA session, attended: Trevor "Fix it yourself"; pushed inside the pacing window on his "Push now")
 
 - **What:** `components/SiteFooter.tsx` link text `PRIVACY (UPDATED NOV 20)` → `PRIVACY`; the comment records the 2026-11-20 → 2026-12-20 flag window. `__tests__/privacy-discloses-email-open-tracking.test.ts`: the footer case is re-pinned (plain `PRIVACY`, and the dated suffix must not come back); the three `/privacy` disclosure pins are unchanged, because the open-tracking pixel is still on.
