@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 1:28 AM PT — 🧹 CODE — placeholder pages stop promising tools that are not coming; two backfill routes compare their secret in constant time
+
+- **What:** (1) `app/(collections)/[collection]/packs/layout.tsx`, `fast-break/page.tsx`, `road-to-the-ring/page.tsx`: the shell a collection without the tool shows said "Pack tools coming soon for UFC Strike … either doesn't sell packs today or the pipeline isn't seeded yet" and "coming soon for other collections". UFC's roadmap rules packs out (no Aptos pack market) and the other two are Top Shot games. Each now says the tool is not part of that collection and promises nothing; the packs shell carries the page's `h1` and only points at the Sniper tab where the collection has one. Found by the 12:51 AM desktop sweep. Guard: `__tests__/collection-shells-promise-nothing.test.ts` walks the shared collection pages (planted defect: fails naming the file). (2) `app/api/cost-basis-backfill/route.ts`, `app/api/cost-basis-gql-backfill/route.ts`: `auth !== "Bearer " + token` became `bearerMatches(auth, "INGEST_SECRET_TOKEN")` (constant time; both already failed closed with the secret unset). `__tests__/bearer-secret-fails-closed-ratchet.test.ts` now also bans a hand-rolled `Bearer` string compare anywhere under `app/`, at zero.
+- **Not in this push, HELD:** the Sentinel's missed-slot check (`check_pgcron_missed_slots`). `apply_migration` asked for the operator's confirmation at 1:06 AM PT and got no answer; read 1:11 AM, nothing landed. Migration, SQL test and the arm patch are in `docs/pending-sql/20261224-check-pgcron-missed-slots.*` with the steps at the top of the `.sql` file.
+- **Checked:** full `npm run preflight` green on this tree before the push; desktop sweep of 106 pages at 12:51 AM (0 wider than the screen, 0 error copy).
+- **Revert:** `git revert` the commit whose message begins "Placeholder pages say what is true" (no database half).
+
 ### 2026-12-24 · 1:04 AM PT — 📝 DOCS — nightly pass: GREEN, 0 shipped
 
 - **Read:** security `[]` x4, stalled `[]`, trust breaches `[]`, WHEN-OTHERS blind 0, client errors 0, statement-timeout rows 14 (13 the day before). Prod `a95101f` READY. All Day published FMV ratio 0.867 (naive 0.833), on watch. wmc prune not reached 277.

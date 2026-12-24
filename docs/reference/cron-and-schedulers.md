@@ -3449,3 +3449,14 @@ cron-job.org disables the entry.
 - ⚠ **A manual re-run does not clear it.** `cron.job_run_details` records only what pg_cron dispatched. The warning stands until the next scheduled run succeeds; say that in the detail, or the next reader re-runs the job again.
 - ⭐ **Sized over 30 days (read 12-24 12:31 AM PT):** 86 once-a-day jobs, 2,236 job-days. Days with NO run row: 0. Days where the day's only run failed: 7, across six jobs, none named by any arm at the time. The missed slot is the real failure mode; the silent skip was not observed.
 - ⛔ **A gap-based "this job is late" check false-alarms on an hour-restricted schedule.** Tested the same night: of 367 jobs, the only one later than 1.25 times its usual gap was scheduled `0,1,21,22,23` hours only. A lateness check has to read the cron expression, not the history of gaps.
+
+### A missed-slot check: what a replay names, and how to read the run log (2026-12-24)
+
+Built for the Sentinel on 12-24 (`check_pgcron_missed_slots`; held at apply that night, files in `docs/pending-sql/20261224-check-pgcron-missed-slots.*`). Three things the build measured:
+
+- **A replay of TODAY's schedules against history names every job that was created or re-scheduled inside the window.** The first replay over 30 days named 9 "missed" slots. Eight were jobs whose first run came days after the slot (they did not exist yet, or ran on another schedule then); the ninth was a job created that evening whose first slot had not arrived. No real missed slot in 30 days. A check built on `cron.job` alone cannot tell "missed" from "not yet watching", because `cron.job` has no created-at and no schedule history. Keep a per-job "watching since" and restart it when the schedule text changes.
+- **`cron.job_run_details` has one index, the primary key on `runid`, and its rows are not in time order on disk** (1,197,381 rows, 47,433 pages, correlation 0.14 on 12-24). A week of it by `start_time` reads the table; a week by `runid` range still read 36,205 pages for 610 wanted rows. An hourly check that re-reads its window costs seconds cold. Keep a cursor (`last_runid`) and read forward from it, about 1,760 new rows an hour; re-read a small overlap so a run that was still in flight is seen finished; re-seed and say so when the gap since the last read is too long or the log restarted.
+- **Scope to jobs that fire at most twice on a day they fire** (121 of 397 active). A job that runs every few minutes is already covered by its pipeline's silence arm, and its "latest due slot" is always minutes old.
+
+pg_cron's day rule is Vixie's: when both day-of-month and day-of-week are restricted, either matches; 7 is Sunday; the schedule is read in `cron.timezone` (GMT here). One schedule in the estate is not five fields (`20 seconds`); a reader must report what it cannot parse by name and keep going.
+
