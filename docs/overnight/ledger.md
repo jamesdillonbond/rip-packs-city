@@ -12,6 +12,16 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 8:20 AM PT — 🚨 CODE — /insights/drops told collectors the Pinnacle Holiday 2026 draws close Mon 1/4; the official rules close them Tue 12/29 9 AM PT. Seven sales on no feed are now listed
+
+Found while researching Pinnacle's native updates (Trevor, 7:46 AM PT: build out Pinnacle features, roadmap, research, parity). The pack book (Atlas) ends a Pinnacle draw at the LEFTOVER sale's close, so the six open Princess / Pixar rows read "Draw requests close Mon 1/4 9 AM PT", and The Muppets' three read "Opens Tue 9 AM PT" though requests open Thu 12/24 9 AM PT. A collector trusting the page would have missed all nine draws. The daily X draft and its image read the same feed.
+
+- **Corrections:** nine draws + The Muppets' Daily Chance Pack, from disneypinnacle.com/blog/disney-pinnacle-holiday-2026-official-rules (read 12-24). The card now also says who can request and when leftovers sell.
+- **The class, not the instance:** a Pinnacle draw row carries `close_unconfirmed` until a correction read from the official page gives its close; until then no surface (page, OG card, X draft, X image) states one.
+- **Missing sales:** the calendar only corrected rows a feed already had. The three $5 Holiday capsules are a NEW edition type, "Limited Release" (render ids `LRV…`; the mint reader matches `OE%`), and the Pin-Mas calendars are in the pack book with no price and a 2027 close. `releaseBookDrops()` adds a release that is on sale per `pinnacle_releases`, priced, dated, not sold out and on no feed. Capsule cards link their set page (odds and value).
+- **Tests:** `__tests__/pinnacle-holiday-2026-drops.test.ts` (10). `tsc` 0; lint ratchet, related tests and 274 tree-walking guard files green before the push.
+- **Revert:** find the commit by message "Pinnacle draws state their own close" and `git revert` it. No DB change.
+
 ### 2026-12-24 · 8:20 AM PT — ⚡ code + 🗄 DB — NFL All Day Big Weeks, `/insights/allday-big-weeks` (Cowork cloud, attended: Trevor "continuing to build out features, roadmaps, research, and feature parity for NFL All Day")
 
 - **What:** the NFL twin of Top Shot's Big Nights. One game week (Tuesday–Monday): every player's box-score line beside his All Day market — Moments, cheapest live ask, Moment sales in the 7 days before kickoff vs the 48 hours after. Tabs for offense (half-PPR), defense (sacks + interceptions + defensive TDs), market reaction and cheapest Moment; player / team search; a line stating the whole week's market so one player's multiple has a comparison. JSON twin, concierge board `allday_big_weeks`, hub card, nav, sitemap (128 → 129), llms.txt, smoke, overview news.
