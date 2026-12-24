@@ -135,6 +135,14 @@ export const INSIGHTS_BOARDS: readonly InsightsBoard[] = [
     publicApi: true,
   },
   {
+    slug: "allday-big-weeks",
+    kind: "dataset",
+    name: "Big Weeks on NFL All Day",
+    description:
+      "Every NFL player's box-score line from a game week beside his NFL All Day market: how many Moments he has, his cheapest live listing, and his Moment sales in the 7 days before kickoff and the 48 hours after.",
+    publicApi: true,
+  },
+  {
     slug: "autographs",
     kind: "dataset",
     name: "Autographed Moments",

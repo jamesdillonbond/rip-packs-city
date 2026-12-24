@@ -1,0 +1,120 @@
+// @vitest-environment jsdom
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest"
+import { render, cleanup, screen, fireEvent, waitFor } from "@testing-library/react"
+
+// /insights/allday-big-weeks (2026-12-24). The server week renders first; sorting and search run on it; a week chip
+// refetches. Honesty: no Moment says "No NFL All Day Moment" (never 0 sales); no ask is "—" (never $0); a zero baseline is
+// "new demand"; an open window says "so far"; a failed refetch clears the board and says so; a not-held week says so.
+
+import BigWeeksClient from "@/app/insights/allday-big-weeks/BigWeeksClient"
+import { normalizeWeekRow, type WeekDate, type WeekRow } from "@/lib/insights/nfl-weeks-board"
+
+const row = (o: Record<string, unknown> = {}): WeekRow =>
+  normalizeWeekRow({
+    week_start: "2026-12-15", espn_id: "e1", player_name: "Josh Allen", allday_name: "Josh Allen", position: "QB", team_abbr: "BUF", opp_abbr: "CHI", is_home: false,
+    pass_yds: 290, pass_td: 3, fp_half_ppr: 30.5, def_big_plays: 0, editions: 39, listed_editions: 30, floor_ask: 0.4, floor_external_id: "77",
+    sales_before_7d: 14, sales_after_48h: 6, after_complete: true, ...o,
+  }) as WeekRow
+const weeks: WeekDate[] = Array.from({ length: 10 }, (_, i) => {
+  const t = Date.UTC(2026, 11, 15) - i * 7 * 86_400_000
+  const d = (n: number) => new Date(t + n * 86_400_000).toISOString().slice(0, 10)
+  return { week_start: d(0), season: 2026, season_type: 2, first_game: d(2), last_game: d(6), players: 1000, games: 16, after_complete: true }
+})
+const rows = [
+  row(),
+  row({ espn_id: "e2", player_name: "Fernando Mendoza", allday_name: null, position: "QB", team_abbr: "LV", opp_abbr: "DEN", pass_yds: 301, pass_td: 2, fp_half_ppr: 27.96, editions: 0, floor_ask: null }),
+  row({ espn_id: "e3", player_name: "Maxx Crosby", allday_name: "Maxx Crosby", position: "DE", team_abbr: "LV", opp_abbr: "DEN", pass_yds: null, pass_td: null, fp_half_ppr: 0, sacks: 2, tackles: 5, def_big_plays: 2, floor_ask: null, floor_external_id: null, sales_before_7d: 0, sales_after_48h: 3, after_complete: false }),
+]
+
+type Answer = { status: number; body: unknown }
+let answers: Record<string, Answer>
+let urls: string[]
+beforeEach(() => {
+  answers = {}
+  urls = []
+  window.history.replaceState(null, "", "/insights/allday-big-weeks")
+  globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input)
+    urls.push(url)
+    const a = answers[url]
+    if (!a) throw new Error(`unexpected fetch ${url}`)
+    return { ok: a.status < 300, status: a.status, json: async () => a.body } as Response
+  }) as typeof fetch
+})
+afterEach(cleanup)
+const API = "/api/public/insights/allday-big-weeks"
+const mount = (o: Partial<Parameters<typeof BigWeeksClient>[0]> = {}) =>
+  render(<BigWeeksClient initialWeek="2026-12-15" initialWeeks={weeks} initialRows={rows} initialFetchedAt="2026-12-24T16:00:00Z" {...o} />)
+
+describe("BigWeeksClient", () => {
+  it("offense: lines, links, the no-Moment player; a defender with no offensive points is not listed", () => {
+    mount()
+    expect(screen.getByText("Josh Allen").closest("a")?.getAttribute("href")).toBe("/nfl-all-day/player/josh-allen")
+    expect(screen.getByText("$0.40").closest("a")?.getAttribute("href")).toBe("/nfl-all-day/edition/77")
+    expect(screen.getByText("290 pass yds, 3 TD")).toBeTruthy()
+    expect(screen.getByText("QB · BUF @ CHI")).toBeTruthy()
+    expect(screen.getByText("1.5×", { selector: "td" })).toBeTruthy()
+    expect(screen.getByText("No NFL All Day Moment")).toBeTruthy()
+    expect(screen.getByText("Fernando Mendoza").closest("a")).toBeNull()
+    expect(screen.queryByText("Maxx Crosby")).toBeNull()
+    expect(screen.getByText(/^Week 15/)).toBeTruthy()
+    expect(screen.queryByText("$0.00")).toBeNull()
+  })
+  it("defense and reaction tabs rank the loaded week without a fetch; no ask is a dash; new demand; so far", () => {
+    mount()
+    fireEvent.click(screen.getByRole("tab", { name: "Best defense" }))
+    const body = screen.getAllByRole("row").slice(1)
+    expect(body).toHaveLength(1)
+    expect(body[0].textContent).toContain("2 sacks · 5 tackles")
+    expect(body[0].textContent).toContain("—")
+    expect(body[0].textContent).toContain("so far")
+    expect(body[0].textContent).toContain("new demand")
+    fireEvent.click(screen.getByRole("tab", { name: "Market reaction" }))
+    expect(screen.queryByText("Fernando Mendoza")).toBeNull()
+    expect(urls).toEqual([])
+  })
+  it("states the whole week's market beside the players, and that the window is open", () => {
+    mount()
+    const t = screen.getByTestId("week-market").textContent ?? ""
+    expect(t).toContain("9 Moments sold")
+    expect(t).toContain("so far")
+    expect(t).toContain("2.3×")
+  })
+  it("search finds a player off the current ranking, and a team", () => {
+    mount()
+    fireEvent.change(screen.getByLabelText("Find a player or team"), { target: { value: "crosby" } })
+    expect(screen.getByText("Maxx Crosby")).toBeTruthy()
+    fireEvent.change(screen.getByLabelText("Find a player or team"), { target: { value: "LV" } })
+    expect(screen.getAllByRole("row")).toHaveLength(3)
+    fireEvent.change(screen.getByLabelText("Find a player or team"), { target: { value: "zzz" } })
+    expect(screen.getByText(/No player or team matching/)).toBeTruthy()
+  })
+  it("a week chip refetches; a failure clears the board, offers a retry, and the retry loads it", async () => {
+    const url = `${API}?week=2026-12-08&limit=1500`
+    answers[url] = { status: 503, body: { error: "x" } }
+    mount()
+    fireEvent.click(screen.getByText(/^Week 14/))
+    await waitFor(() => expect(screen.getByText(/Couldn.t load this week/)).toBeTruthy())
+    expect(screen.queryByText("Josh Allen")).toBeNull()
+    expect(screen.queryByText(/No players to rank/)).toBeNull()
+    answers[url] = { status: 200, body: { meta: { fetched_at: "2026-12-24T16:05:00Z", not_held: false }, rows: [row({ player_name: "Bijan Robinson", allday_name: "Bijan Robinson" })] } }
+    fireEvent.click(screen.getByText("Try again"))
+    await waitFor(() => expect(screen.getByText("Bijan Robinson")).toBeTruthy())
+  })
+  it("older weeks are in a picker; ?week= loads that week and a not-held one says so", async () => {
+    answers[`${API}?week=2026-08-20&limit=1500`] = { status: 200, body: { meta: { not_held: true }, rows: [] } }
+    window.history.replaceState(null, "", "/insights/allday-big-weeks?week=2026-08-20&sort=defense")
+    mount()
+    expect((screen.getByLabelText("Earlier weeks") as HTMLSelectElement).options).toHaveLength(3)
+    await waitFor(() => expect(screen.getByText("RPC holds no box scores for that week.")).toBeTruthy())
+    expect(screen.getByRole("tab", { name: "Best defense" }).getAttribute("aria-selected")).toBe("true")
+  })
+  it("a failed server read is a banner and no clock; an empty table says no week is held", () => {
+    mount({ initialWeek: null, initialWeeks: [], initialRows: [], initialFailed: true, initialFetchedAt: null })
+    expect(screen.getByText(/Couldn.t load this week/)).toBeTruthy()
+    expect(screen.getByText(/the read did not complete/)).toBeTruthy()
+    cleanup()
+    mount({ initialWeek: null, initialWeeks: [], initialRows: [] })
+    expect(screen.getByText("No game week with box scores is held yet.")).toBeTruthy()
+  })
+})

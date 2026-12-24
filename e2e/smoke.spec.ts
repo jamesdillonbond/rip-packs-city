@@ -91,6 +91,7 @@ const PAGES: PageCheck[] = [
   { path: "/insights/allday-market", name: "insights · all day market index" },
   { path: "/insights/allday-serial-premiums", name: "insights · all day serial premiums" },
   { path: "/insights/allday-version-premiums", name: "insights · all day version premiums" },
+  { path: "/insights/allday-big-weeks", name: "insights · all day big weeks" },
   { path: "/insights/cross-collection", name: "insights · cross collection" },
   { path: "/insights/first-mint", name: "insights · first mint" },
   { path: "/insights/market-pulse", name: "insights · market pulse" },

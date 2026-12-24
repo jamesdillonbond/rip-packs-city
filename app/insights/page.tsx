@@ -436,6 +436,15 @@ const CARDS: Card[] = [
     available: true,
   },
   {
+    slug: "/insights/allday-big-weeks",
+    eyebrow: "Live",
+    title: "Big Weeks (NFL All Day)",
+    blurb:
+      "Who went off in the NFL this week, what their NFL All Day Moments cost now, and whether collectors noticed — every player's box-score line beside his cheapest Moment and his Moment sales before and after kickoff.",
+    cta: "Open big weeks",
+    available: true,
+  },
+  {
     slug: "/insights/autographs",
     eyebrow: "Live",
     title: "Autographed Moments",
