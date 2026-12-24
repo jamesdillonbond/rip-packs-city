@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs"
+import { readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, it } from "vitest"
 import { parse } from "yaml"
@@ -49,6 +49,18 @@ describe("built-render-smoke URL derivation", () => {
     const out = expandRoutes(["/api/x", "/_not-found", "/about", "/thing/[neverSeenBefore]"], ["a"])
     expect(out.map((t: { path: string }) => t.path)).toEqual(["/about", "/thing/ci-render-probe"])
     expect(out.find((t: { pattern: string }) => t.pattern === "/thing/[neverSeenBefore]")?.unresolved).toBe(true)
+  })
+
+  // 2026-12-24: /cards/set/[groupId] shipped with no placeholder. The smoke exits before rendering ANY page on that, and
+  // it runs only on CI after a five-minute build, so `main` was red on three commits. This says it before the push.
+  it("every page route under app/ has a deliberate placeholder for each of its params", () => {
+    const routes = (readdirSync(path.join(ROOT, "app"), { recursive: true }) as string[])
+      .map((f) => f.split(path.sep).join("/"))
+      .filter((f) => /(^|\/)page\.(tsx|ts|jsx|js)$/.test(f))
+      .map((f) => "/" + f.split("/").slice(0, -1).filter((seg) => !/^\(.*\)$/.test(seg)).join("/"))
+    expect(routes.filter((r) => r.includes("[")).length, "the walk found too few param routes").toBeGreaterThan(20)
+    const missing = expandRoutes(routes, ["a"]).filter((t: { unresolved: boolean }) => t.unresolved)
+    expect(missing.map((t: { pattern: string }) => t.pattern), "add these to PATTERN_PARAM_VALUES").toEqual([])
   })
 
   it("KNOWN_5XX holds only the deliberate failed-read throw, each entry with a reason", () => {

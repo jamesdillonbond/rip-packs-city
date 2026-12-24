@@ -143,6 +143,9 @@ const PATTERN_PARAM_VALUES = {
   // 2026-12-21 (sealed set pages): isSealedSetId() is 1-9 digits > 0, so a numeric TCGCSV group id reaches the
   // launch-status + set reads, which fail here; the page must answer < 500 (degraded or 404), never crash.
   "/sealed/set/[groupId]": { groupId: "1" },
+  // 2026-12-24 (set checklists, PHYSICAL_SCAN preview): signed out this answers with the login page, signed in as a
+  // member outside the preview it 404s; either way < 500.
+  "/cards/set/[groupId]": { groupId: "1" },
 }
 
 /** Collection ids from the registry itself — never a hand-kept list (a list
