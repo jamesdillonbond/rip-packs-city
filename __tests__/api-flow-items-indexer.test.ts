@@ -41,7 +41,9 @@ vi.mock("@/lib/flow-items/openings", () => ({
   writeOpenings: (...a: unknown[]) => openWrite(...a),
 }))
 vi.mock("@/lib/flow-items/catalog", () => ({ readPackTemplates: async () => [], readBallerzTemplates: async () => [] }))
-vi.mock("@/lib/flow-items/chain", () => ({ getSealedHeight: async () => 100 }))
+vi.mock("@/lib/flow-items/chain", () => ({ getSealedHeight: async () => 100, runScript: async () => ({}) }))
+const clubWalk = vi.fn()
+vi.mock("@/lib/flow-items/mfl-clubs", () => ({ runMflClubWalk: (...a: unknown[]) => clubWalk(...a) }))
 
 const url = "https://t/api/flow-items-indexer"
 const TOKEN = "flow-items-token"
@@ -62,6 +64,15 @@ describe("POST /api/flow-items-indexer", () => {
     write.mockReset().mockResolvedValue({ written: 1, itemsWritten: 0 })
   openScan.mockReset().mockResolvedValue(okOpenings)
   openWrite.mockReset().mockResolvedValue({ opens: 0, deliveries: 0, items: 0 })
+  })
+
+  it("mode=mfl-clubs logs what landed under its own pipeline, and a failed walk is a 500, never a 200", async () => {
+    clubWalk.mockResolvedValueOnce({ ok: true, error: null, counts: { rows_offered: 11537, rows_written: 11537, division_changes: 4 } })
+    expect((await POST(makeReq({ url: `${url}?mode=mfl-clubs`, auth: `Bearer ${TOKEN}` }))).status).toBe(200)
+    expect(logged.at(-1)).toMatchObject({ p_pipeline: "mfl-club-catalog", p_rows_found: 11537, p_rows_written: 11537, p_ok: true })
+    clubWalk.mockResolvedValueOnce({ ok: false, error: "1 batch(es) failed (flow 429)", counts: { rows_offered: 500, rows_written: 0 } })
+    expect((await POST(makeReq({ url: `${url}?mode=mfl-clubs`, auth: `Bearer ${TOKEN}` }))).status).toBe(500)
+    expect(logged.at(-1)).toMatchObject({ p_ok: false, p_rows_written: 0, p_error: "1 batch(es) failed (flow 429)" })
   })
 
   it("401s without the bearer token", async () => {

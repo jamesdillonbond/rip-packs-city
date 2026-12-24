@@ -7,7 +7,8 @@
 // counts). The wallet list is the BALLERZ census's (public.flow_wallet_candidates).
 //
 // One row per wallet: counts, plus the wallet's Player ids (getIDs(), public) so "who holds this
-// Player" is answerable (mfl_wallet_holdings.player_ids, GIN). Clubs and Packs stay counts.
+// Player" is answerable (mfl_wallet_holdings.player_ids, GIN), and since 2026-12-24 its Club ids (club_ids), so a
+// Club that never traded has an owner. Packs stay a count.
 // ⚠ A census of the wallets RPC knows, not of the chain — every reader says "found".
 //
 // Honesty rules, the BALLERZ census's:
@@ -27,18 +28,18 @@ access(all) fun main(addrs: [Address]): {Address: [[UInt64]]} {
   for a in addrs {
     let acct = getAccount(a)
     var ids: [UInt64] = []
-    var c = 0
+    var clubs: [UInt64] = []
     var k = 0
     if let col = acct.capabilities.borrow<&MFLPlayer.Collection>(MFLPlayer.CollectionPublicPath) { ids = col.getIDs() }
-    if let col = acct.capabilities.borrow<&MFLClub.Collection>(MFLClub.CollectionPublicPath) { c = col.getLength() }
+    if let col = acct.capabilities.borrow<&MFLClub.Collection>(MFLClub.CollectionPublicPath) { clubs = col.getIDs() }
     if let col = acct.capabilities.borrow<&MFLPack.Collection>(MFLPack.CollectionPublicPath) { k = col.getLength() }
-    if ids.length + c + k > 0 { out[a] = [[UInt64(c), UInt64(k)], ids] }
+    if ids.length + clubs.length + k > 0 { out[a] = [[UInt64(k)], ids, clubs] }
   }
   return out
 }`
 
 /** `playerIds` is every MFLPlayer id in the wallet, sorted (getIDs(), public — measured 12-06: the distributor's 91k ids in ~2 s). */
-export interface MflCounts { players: number; clubs: number; packs: number; playerIds: number[] }
+export interface MflCounts { players: number; clubs: number; packs: number; playerIds: number[]; clubIds: number[] }
 
 export interface MflScan {
   /** wallet → what it holds now (only wallets holding at least one MFL item). */
@@ -50,17 +51,17 @@ export interface MflScan {
 }
 
 /**
- * Pure: one script answer `[[clubs, packs], playerIds]` → counts + sorted ids, or null when the
+ * Pure: one script answer `[[packs], playerIds, clubIds]` → counts + sorted ids, or null when the
  * shape is wrong or any value is not a non-negative whole number. (The ids are returned as their
  * own array: appending them to a counts row copies the list and the distributor's 91k ids then
  * exceed the script's computation limit — measured 12-06.)
  */
 export function parseCounts(v: unknown): MflCounts | null {
-  if (!Array.isArray(v) || v.length !== 2 || !Array.isArray(v[0]) || !Array.isArray(v[1]) || v[0].length !== 2) return null
-  const ck = (v[0] as unknown[]).map((x) => Number(x))
-  const ids = (v[1] as unknown[]).map((x) => (x === null || x === "" ? NaN : Number(x)))
-  if ([...ck, ...ids].some((x) => !Number.isSafeInteger(x) || x < 0)) return null
-  return { players: ids.length, clubs: ck[0], packs: ck[1], playerIds: ids.sort((a, b) => a - b) }
+  if (!Array.isArray(v) || v.length !== 3 || !v.every(Array.isArray) || (v[0] as unknown[]).length !== 1) return null
+  const [k, ids, clubIds] = (v as unknown[][]).map((l) => l.map((x) => (x === null || x === "" ? NaN : Number(x))))
+  if ([...k, ...ids, ...clubIds].some((x) => !Number.isSafeInteger(x) || x < 0)) return null
+  const asc = (l: number[]) => l.sort((a, b) => a - b)
+  return { players: ids.length, clubs: clubIds.length, packs: k[0], playerIds: asc(ids), clubIds: asc(clubIds) }
 }
 
 async function pool<T>(jobs: T[], concurrency: number, fn: (job: T) => Promise<void>) {
@@ -115,7 +116,7 @@ export async function scanMflHoldings(addresses: string[], chain: Pick<CensusCha
   return out
 }
 
-export interface HoldingRow { address: string; players: number; clubs: number; packs: number; player_ids: number[]; checked_at: string }
+export interface HoldingRow { address: string; players: number; clubs: number; packs: number; player_ids: number[]; club_ids: number[]; checked_at: string }
 
 /**
  * Pure: the rows this run may write. A wallet holding now → its counts. A wallet that held at
@@ -123,10 +124,10 @@ export interface HoldingRow { address: string; players: number; clubs: number; p
  */
 export function holdingRows(scan: MflScan, knownHolders: string[], nowIso: string): HoldingRow[] {
   const rows: HoldingRow[] = []
-  for (const [address, c] of scan.holdings) rows.push({ address, players: c.players, clubs: c.clubs, packs: c.packs, player_ids: c.playerIds, checked_at: nowIso })
+  for (const [address, c] of scan.holdings) rows.push({ address, players: c.players, clubs: c.clubs, packs: c.packs, player_ids: c.playerIds, club_ids: c.clubIds, checked_at: nowIso })
   for (const address of knownHolders) {
     if (scan.holdings.has(address) || !scan.scanned.has(address)) continue
-    rows.push({ address, players: 0, clubs: 0, packs: 0, player_ids: [], checked_at: nowIso })
+    rows.push({ address, players: 0, clubs: 0, packs: 0, player_ids: [], club_ids: [], checked_at: nowIso })
   }
   return rows
 }
@@ -200,7 +201,7 @@ export async function runMflSquadCensus(db: Db, chain: Pick<CensusChain, "runScr
     // 500 wallets or ~25k ids (the distributor's 91k ids travel alone).
     let written = 0
     for (const chunk of writeChunks(rows)) {
-      const { data, error } = await db.rpc("mfl_wallet_holdings_apply", { p_rows: chunk.map((r) => ({ address: r.address, players: r.players, clubs: r.clubs, packs: r.packs, player_ids: r.player_ids })), p_checked_at: nowIso })
+      const { data, error } = await db.rpc("mfl_wallet_holdings_apply", { p_rows: chunk.map((r) => ({ address: r.address, players: r.players, clubs: r.clubs, packs: r.packs, player_ids: r.player_ids, club_ids: r.club_ids })), p_checked_at: nowIso })
       if (error) throw new Error(`mfl_wallet_holdings write: ${error.message}`)
       written += Number.isInteger(Number(data)) ? Number(data) : 0
     }

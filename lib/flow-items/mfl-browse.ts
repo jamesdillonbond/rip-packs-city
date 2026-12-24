@@ -425,6 +425,50 @@ async function loadRecentPackSales(): Promise<Read<PackTypeSale[]>> {
 const packSalesCache = cached(loadRecentPackSales)
 export const readRecentPackSales = (now?: () => number) => packSalesCache.get(now)
 
+// ── What a Pack type pulled ─────────────────────────────────────────────────────────────────
+
+export interface PackTypePulls {
+  /** Openings of this type in the last 90 days, and by how many collectors. */
+  opened: number
+  openers: number
+  /** Players from openings RPC could match to their delivery, with a rating read. */
+  rated: number
+  /** Rating group (its lowest rating; 0 = under 55) → Players, highest group first. */
+  bands: Array<{ from: number; players: number }>
+  best: Array<{ id: number; name: string | null; overall: number; positions: string[]; deliveredAt: string | null }>
+  computedAt: string
+}
+
+/** What came out of one Pack type's openings (mfl_pack_type_stats, rebuilt daily). ok + null = not computed for this type yet. */
+export async function readPackTypePulls(id: number): Promise<Read<PackTypePulls | null>> {
+  try {
+    const { data, error } = await boundedRead(
+      db.from("mfl_pack_type_stats").select("opened_90d,openers_90d,pulled_rated_90d,ratings,best,computed_at").eq("id", id).maybeSingle(),
+      "flow-items/mfl-pack-pulls",
+    )
+    if (error) return fail(error.message ?? "read failed")
+    if (!data) return { ok: true, value: null }
+    const d = data as Record<string, unknown>
+    if (!Array.isArray(d.ratings) || !Array.isArray(d.best) || typeof d.computed_at !== "string") return fail("pack pulls: unexpected shape")
+    return {
+      ok: true,
+      value: {
+        opened: Number(d.opened_90d),
+        openers: Number(d.openers_90d),
+        rated: Number(d.pulled_rated_90d),
+        bands: (d.ratings as Array<Record<string, unknown>>).map((b) => ({ from: Number(b.band), players: Number(b.players) })).sort((a, b) => b.from - a.from),
+        best: (d.best as Array<Record<string, unknown>>).map((b) => ({
+          id: Number(b.nft_id), name: typeof b.name === "string" && b.name ? b.name : null, overall: Number(b.overall),
+          positions: Array.isArray(b.positions) ? (b.positions as string[]) : [], deliveredAt: typeof b.delivered_at === "string" ? b.delivered_at : null,
+        })),
+        computedAt: d.computed_at,
+      },
+    }
+  } catch (e) {
+    return fail(e)
+  }
+}
+
 /** Tests only: forget every cached list. */
 export function __resetMflBrowseCaches(): void {
   clubCache.reset()

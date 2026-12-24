@@ -223,6 +223,10 @@
       "schedule": "23 13 * * *"
     },
     {
+      "path": "/api/flow-items-indexer?mode=mfl-clubs",
+      "schedule": "47 13 * * *"
+    },
+    {
       "path": "/api/flow-items-indexer?mode=evm",
       "schedule": "37 11 * * *"
     },

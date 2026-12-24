@@ -10,6 +10,7 @@ import { fetchEventRange, readFromHolders, runScript } from "@/lib/flow-items/ch
 import { applyGaiaDeposits, runBallerzCensus, scanGaiaDeposits } from "@/lib/flow-items/census"
 import { runMflSquadCensus } from "@/lib/flow-items/mfl-census"
 import { runMflCatalogWalk } from "@/lib/flow-items/mfl-catalog"
+import { runMflClubWalk } from "@/lib/flow-items/mfl-clubs"
 import { OPENSEA_ASKS_PIPELINE, runBallerzEvmRead, runBallerzOpenSeaAsks, type OpenSeaApi } from "@/lib/flow-items/evm"
 
 // ── Item-grain Flow sales indexer: MFL (players, clubs, packs) + BALLERZ ──────────
@@ -41,6 +42,9 @@ const CENSUS_PIPELINE = "ballerz-holder-census"
 // (lib/flow-items/mfl-census.ts). Daily from vercel.json, 50 minutes after the BALLERZ census.
 const MFL_CENSUS_PIPELINE = "mfl-squad-census"
 const MFL_CATALOG_PIPELINE = "mfl-player-catalog"
+// 2026-12-24: ?mode=mfl-clubs: every MFL Club read from the contract, then what each Pack type pulled
+// (lib/flow-items/mfl-clubs.ts). Daily from vercel.json, after the Player catalog.
+const MFL_CLUBS_PIPELINE = "mfl-club-catalog"
 // 2026-12-06: ?mode=evm — BALLERZ bridged to Flow EVM: their holders and OpenSea (Seaport) sales,
 // read from the EVM explorer (lib/flow-items/evm.ts). Daily from vercel.json, after the census.
 const EVM_PIPELINE = "ballerz-evm-read"
@@ -426,6 +430,21 @@ export async function POST(req: NextRequest) {
     const r = await runMflCatalogWalk(db, { runScript }, { from: fromRaw === null ? null : Number(fromRaw), to: toRaw === null ? null : Number(toRaw) }, new Date().toISOString())
     const extra = { ...r.counts, elapsed_ms: Date.now() - start }
     await logRun(MFL_CATALOG_PIPELINE, startedAt, {
+      found: Number(r.counts.rows_offered ?? 0),
+      written: Number(r.counts.rows_written ?? 0),
+      skipped: 0,
+      ok: r.ok,
+      error: r.error,
+      extra,
+    })
+    return NextResponse.json({ ok: r.ok, error: r.error, ...extra }, { status: r.ok ? 200 : 500 })
+  }
+
+  if (mode === "mfl-clubs") {
+    await writeInvocationHeartbeat({ pipeline: MFL_CLUBS_PIPELINE, startedAtMs: start })
+    const r = await runMflClubWalk(db, { runScript }, new Date().toISOString())
+    const extra = { ...r.counts, elapsed_ms: Date.now() - start }
+    await logRun(MFL_CLUBS_PIPELINE, startedAt, {
       found: Number(r.counts.rows_offered ?? 0),
       written: Number(r.counts.rows_written ?? 0),
       skipped: 0,

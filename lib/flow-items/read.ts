@@ -566,6 +566,8 @@ export async function searchItems(collectionId: string, q: string, limit = 30): 
         .eq("collection_id", collectionId)
         .in("kind", ["player", "club"])
         .ilike("name", `%${clean}%`)
+        // a licence nobody has founded is not a Club to find (2,618 of them, all named alike)
+        .not("name", "like", "Club License #%")
         .order("overall", { ascending: false, nullsFirst: false })
         .order("nft_id", { ascending: true })
         .limit(Math.min(Math.max(limit, 1), 60)),

@@ -10,7 +10,7 @@ const state = vi.hoisted(() => ({ queue: [] as Array<Result | Error>, calls: [] 
 
 function builder() {
   const b: Record<string, unknown> = {}
-  for (const m of ["from", "select", "eq", "gt", "gte", "lte", "in", "ilike", "order", "range", "limit", "maybeSingle"]) {
+  for (const m of ["from", "select", "eq", "gt", "gte", "lte", "in", "ilike", "not", "order", "range", "limit", "maybeSingle"]) {
     b[m] = (...args: unknown[]) => {
       state.calls.push([m, args])
       return b
@@ -539,6 +539,7 @@ describe("2026-12-06 — transfers, pack type names, search, recent pulls", () =
     const r = await searchItems(MFL_COLLECTION_ID, "hoff", 500)
     expect(r).toEqual({ ok: true, value: [{ kind: "player", nft_id: 9, name: "Philipp Hoffmann", image_url: null, overall: 83, positions: ["ST"], division: null }] })
     expect(called("ilike")[0]).toEqual(["name", "%hoff%"])
+    expect(called("not")[0]).toEqual(["name", "like", "Club License #%"]) // 2,618 unfounded licences are not Clubs to find
     expect(called("in")[0]).toEqual(["kind", ["player", "club"]])
     expect(called("limit")[0]).toEqual([60])
     state.queue.push({ data: null, error: { message: "boom" } })

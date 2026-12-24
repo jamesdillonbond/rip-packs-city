@@ -6,13 +6,13 @@ import type { ReactElement } from "react"
 // states no number; what MFL's contract states (chances) is attributed to it; an old release's address
 // shows the same type under one canonical address.
 
-const r = vi.hoisted(() => ({ clubs: vi.fn(), clubSales: vi.fn(), types: vi.fn(), sales: vi.fn(), ladder: vi.fn(), drops: vi.fn(), resale: vi.fn(), returns: vi.fn(), published: true }))
+const r = vi.hoisted(() => ({ clubs: vi.fn(), clubSales: vi.fn(), types: vi.fn(), sales: vi.fn(), ladder: vi.fn(), drops: vi.fn(), resale: vi.fn(), returns: vi.fn(), pulls: vi.fn(), published: true }))
 vi.mock("@/lib/supabase", () => ({ supabaseAdmin: {} }))
 const loc = vi.hoisted(() => ({ path: "/", q: "" }))
 vi.mock("next/navigation", () => ({ notFound: () => { throw new Error("NOT_FOUND") }, usePathname: () => loc.path, useRouter: () => ({}), useSearchParams: () => new URLSearchParams(loc.q) }))
 vi.mock("@/lib/flow-items/mfl-browse", async (orig) => ({
   ...(await orig<typeof import("@/lib/flow-items/mfl-browse")>()),
-  readMflClubs: () => r.clubs(), readLastClubSales: (...a: unknown[]) => r.clubSales(...a), readMflPackTypes: () => r.types(), readRecentPackSales: () => r.sales(),
+  readMflClubs: () => r.clubs(), readLastClubSales: (...a: unknown[]) => r.clubSales(...a), readMflPackTypes: () => r.types(), readRecentPackSales: () => r.sales(), readPackTypePulls: (...a: unknown[]) => r.pulls(...a),
 }))
 vi.mock("@/lib/flow-items/read", async (orig) => ({
   ...(await orig<typeof import("@/lib/flow-items/read")>()),
@@ -34,11 +34,13 @@ const T = (id: number, o: Record<string, unknown> = {}) => ({ id, name: "Standar
 const TYPES = packTypesFrom([T(51), T(99, { current_supply: 50 }), T(68, { name: "Club Pack", type: "BASE", slots: [{ type: "CLUB", count: "1", chances: { CLUB_DIV_10: "100" } }] }), T(83, { name: "NC26 - 1 Share", type: "SHARES", slots: [], is_openable: false }), T(30, { name: "Legendary Player", type: "LEGENDARY" })])
 const drop = (o: Record<string, unknown> = {}) => ({ templateId: 99, name: "Standard Pack", packType: "STANDARD", sold: 211, usd: 1, medianUsd: 49.99, buyers: 3, opened: 200, firstSoldAt: now, lastSoldAt: now, ...o })
 const ret = (o: Record<string, unknown> = {}) => ({ template_id: 51, template_name: "Standard Pack", players_per_pack: 3, openings: 213, attributed: 211, valued: 211, median_usd: 27.41, p25_usd: 18, p75_usd: 44, mean_usd: 30, pack_price_usd: 49.99, computed_at: now, stale: false, ...o })
+const PULLS = { opened: 213, openers: 40, rated: 633, bands: [{ from: 85, players: 1 }, { from: 65, players: 32 }, { from: 0, players: 600 }], best: [{ id: 5, name: "Enzo Guignard", overall: 85, positions: ["CB"], deliveredAt: now }], computedAt: now }
 const ok = <X,>(value: X) => ({ ok: true as const, value })
 const bad = { ok: false as const, error: "timeout" }
 
 beforeEach(() => {
   r.published = true
+  r.pulls.mockReset().mockResolvedValue(ok(PULLS))
   r.clubs.mockReset().mockResolvedValue(ok([
     { id: 7, name: "Meta Mercenaries", imageUrl: "https://d13e14gtps4iwl.cloudfront.net/u/clubs/7/logo.webp", division: 1, country: "SAUDI_ARABIA", city: "Riyadh", founded: true },
     { id: 8, name: "Tartan Turgutlu", imageUrl: null, division: 10, country: "TURKEY", city: null, founded: true },
@@ -61,7 +63,8 @@ describe("Clubs section", () => {
     expect(out).toContain("Sold $1,200.00")
     expect(out).toContain("No sale on record")
     expect(out).toContain('aria-label="Division 10, 1 Clubs"')
-    expect(out).toContain("2 founded Clubs RPC has read")
+    expect(out).toContain("2 founded Clubs RPC has read from MFL&#x27;s contract.")
+    expect(out).not.toContain("licence")
     expect(out).toContain("ladder 2")
   })
   it("a division shows what its Clubs sell for, by the 20-sale rule; under 3 sales it gives no price", async () => {
@@ -79,6 +82,12 @@ describe("Clubs section", () => {
     expect(out).toContain("division=10&amp;country=TURKEY&amp;sort=name".replace("division=10&amp;", "q=ar&amp;division=10&amp;"))
     expect(await clubs({ country: "<script>", sort: "zzz", division: "x" })).toContain("Meta Mercenaries")
     expect(await clubs({ q: "nobody" })).toContain('data-state="empty"')
+  })
+  it("licences nobody has founded are counted apart, never listed as Clubs", async () => {
+    r.clubs.mockResolvedValue(ok([{ id: 7, name: "Meta Mercenaries", imageUrl: null, division: 1, country: null, city: null, founded: true }, { id: 1, name: "Club License #1", imageUrl: null, division: 10, country: null, city: null, founded: false }]))
+    const out = await clubs()
+    expect(out).toContain("1 founded Clubs RPC has read from MFL&#x27;s contract. 1 more is a licence nobody has founded a Club on yet.")
+    expect(out).not.toContain("Club License #1")
   })
   it("failed reads: no list is not an empty league; unread sales are not 'no sale on record'", async () => {
     r.clubSales.mockResolvedValue(bad)
@@ -133,6 +142,30 @@ describe("Pack types", () => {
 
 describe("a Pack type's page", () => {
   const page = (id: number) => html(MflPackTypeDetail({ id }))
+  it("what came out: ratings with their share, best pulls linked, and it says they are past openings", async () => {
+    const out = await page(99)
+    expect(r.pulls).toHaveBeenCalledWith(51) // the type's own id, whichever release was opened
+    expect(out).toContain("213 opened in the last 90 days by 40 collectors. Ratings of the 633 Players RPC matched to an opening:")
+    expect(out).toContain("85 and up"); expect(out).toContain("65–74"); expect(out).toContain("Under 55")
+    expect(out).toContain("32 · 5.1%"); expect(out).toContain("1 · 0.16%")
+    expect(out).toContain('href="/mfl/item/player/5"'); expect(out).toContain("Enzo Guignard")
+    expect(out).toContain("Past openings, not a forecast")
+  })
+  it("what came out: a failed read, a type not counted yet and a type nobody opened are three answers; under 50 Players gives no share", async () => {
+    r.pulls.mockResolvedValue(bad)
+    expect(await page(51)).toContain("Couldn&#x27;t load what came out of this Pack type")
+    r.pulls.mockResolvedValue(ok(null))
+    expect(await page(51)).toContain("has not counted this Pack type&#x27;s openings yet")
+    r.pulls.mockResolvedValue(ok({ ...PULLS, opened: 0, openers: 0, rated: 0, bands: [], best: [] }))
+    expect(await page(51)).toContain("None opened in the last 90 days.")
+    r.pulls.mockResolvedValue(ok({ ...PULLS, rated: 49, bands: [{ from: 55, players: 49 }], openers: 1 }))
+    const few = await page(51)
+    expect(few).toContain("by 1 collector.")
+    expect(few.slice(few.indexOf('id="pulls"'), few.indexOf('id="sales"'))).not.toContain("%<")
+  })
+  it("a Club Pack and a Pack that is not opened have no Player pulls section", async () => {
+    for (const id of [68, 83]) expect(await page(id)).not.toContain('id="pulls"')
+  })
   it("price, resale, return, contents with MFL's own chances, and only this type's sales; an old release's id opens the same page", async () => {
     for (const id of [51, 99]) {
       const out = await page(id)

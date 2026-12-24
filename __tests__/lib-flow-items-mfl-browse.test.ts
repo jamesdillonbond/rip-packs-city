@@ -19,7 +19,7 @@ vi.mock("@/lib/supabase", () => ({
 vi.mock("@/lib/api/bounded-read", () => ({ boundedRead: (q: PromiseLike<unknown>) => q }))
 
 import {
-  __resetMflBrowseCaches, browseClubs, clubsHref, countryLabel, packTypeOf, packTypesFrom, showableArt, parseSlots, readLastClubSales, readMflClubs, readMflPackTypeForPack, readMflPackTypes, readRecentPackSales,
+  __resetMflBrowseCaches, browseClubs, clubsHref, countryLabel, packTypeOf, packTypesFrom, readPackTypePulls, showableArt, parseSlots, readLastClubSales, readMflClubs, readMflPackTypeForPack, readMflPackTypes, readRecentPackSales,
   CLUBS_PER_PAGE, MFL_BROWSE_TTL_MS, type MflClub,
 } from "@/lib/flow-items/mfl-browse"
 
@@ -219,5 +219,22 @@ describe("showableArt", () => {
     // an older release's good art is used when the newest one's cannot be shown
     const [t] = packTypesFrom([tpl(1), tpl(2, { image_url: "https://d3li26z37l6xaz.cloudfront.net/x.png" })])
     expect(t.imageUrl).toBe("https://d13e14gtps4iwl.cloudfront.net/packs/1.png")
+  })
+})
+
+describe("readPackTypePulls", () => {
+  const stat = { opened_90d: 3, openers_90d: 2, pulled_rated_90d: 9, ratings: [{ band: 0, players: 7 }, { band: 85, players: 2 }], best: [{ nft_id: "5", name: "", overall: 85, positions: null, delivered_at: null }], computed_at: "2026-12-24T18:30:00Z" }
+  it("best group first; a gap stays a gap", async () => {
+    state.answer = () => ({ data: stat, error: null })
+    expect(await readPackTypePulls(51)).toEqual({ ok: true, value: { opened: 3, openers: 2, rated: 9, bands: [{ from: 85, players: 2 }, { from: 0, players: 7 }], best: [{ id: 5, name: null, overall: 85, positions: [], deliveredAt: null }], computedAt: "2026-12-24T18:30:00Z" } })
+    expect(state.log[0].calls).toContainEqual(["eq", ["id", 51]])
+  })
+  it("no row is 'not counted yet'; an error or an odd shape is a failed read", async () => {
+    state.answer = () => ({ data: null, error: null })
+    expect(await readPackTypePulls(51)).toEqual({ ok: true, value: null })
+    state.answer = () => ({ data: null, error: { message: "timeout" } })
+    expect(await readPackTypePulls(51)).toEqual({ ok: false, error: "timeout" })
+    state.answer = () => ({ data: { ...stat, ratings: null }, error: null })
+    expect((await readPackTypePulls(51)).ok).toBe(false)
   })
 })

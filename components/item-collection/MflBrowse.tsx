@@ -12,8 +12,8 @@ import ShowMoreItems from "@/components/ui/ShowMoreItems"
 import { card, field, grid, h2, muted, SalesTable, Stat, Unavailable } from "@/components/item-collection/ItemParts"
 import { itemHref, shortDatePt, timeAgo } from "@/lib/flow-items/format"
 import {
-  browseClubs, cleanClubCountry, clubsHref, packTypeHref, packTypeOf, readLastClubSales, readMflClubs, readMflPackTypes, readRecentPackSales,
-  CLUB_SORTS, type MflClub, type MflPackType, type PackSlot,
+  browseClubs, cleanClubCountry, clubsHref, packTypeHref, packTypeOf, readLastClubSales, readMflClubs, readMflPackTypes, readPackTypePulls, readRecentPackSales,
+  CLUB_SORTS, type MflClub, type MflPackType, type PackSlot, type PackTypePulls,
 } from "@/lib/flow-items/mfl-browse"
 import {
   readClubLadder, readMflPackDrops, readPackResale, readPackReturns,
@@ -115,7 +115,7 @@ export async function MflClubsSection({ searchParams, ladderPanel }: { searchPar
               </>
             )}
             {sales && !sales.ok ? <p style={{ ...muted, fontSize: 12, marginTop: 8 }} data-state="read-failed">{"Couldn't read these Clubs' last sales right now, so none are shown."}</p> : null}
-            <p style={{ ...muted, fontSize: 12, marginTop: 8 }}>{`${formatCount(b.founded)} founded Clubs RPC has read from the chain. MFL has more; a Club RPC has not read is not listed here.`}</p>
+            <p style={{ ...muted, fontSize: 12, marginTop: 8 }}>{`${formatCount(b.founded)} founded Clubs RPC has read from MFL's contract.${clubs.value.length > b.founded ? ` ${formatCount(clubs.value.length - b.founded)} more ${clubs.value.length - b.founded === 1 ? "is a licence" : "are licences"} nobody has founded a Club on yet.` : ""}`}</p>
           </>
         )}
       </section>
@@ -249,6 +249,56 @@ export async function MflPackTypes() {
 const rarityName = (r: string) => r.replace(/^CLUB_DIV_(\d+)$/i, "Division $1 Club").replace(/^[a-z]/, (c) => c.toUpperCase())
 const pct = (n: number) => `${n >= 1 || n === 0 ? Number(n.toFixed(1)) : Number(n.toFixed(2))}%`
 
+/** Pulls shown as shares only from this many Players: below it one lucky Pack moves a group by a point or more. */
+export const PULL_SHARE_MIN = 50
+
+export const bandLabel = (from: number): string => (from >= 85 ? "85 and up" : from === 0 ? "Under 55" : `${from}–${from + 9}`)
+
+/** What came out of this type's openings: the ratings, and the best Players. */
+export function PackPulls({ pulls }: { pulls: Read<PackTypePulls | null> }) {
+  const p = pulls.ok ? pulls.value : null
+  const top = p ? Math.max(...p.bands.map((b) => b.players), 1) : 1
+  return (
+    <section className="rpc-card" style={card} aria-label="What came out" id="pulls">
+      <h2 style={h2}>What came out</h2>
+      {!pulls.ok ? <Unavailable what="what came out of this Pack type" /> : !p || p.opened === 0 ? (
+        <p style={muted} data-state="empty">{p ? "None opened in the last 90 days." : "RPC has not counted this Pack type's openings yet."}</p>
+      ) : (
+        <>
+          <p style={{ ...muted, marginBottom: 12 }}>{`${formatCount(p.opened)} opened in the last 90 days by ${formatCount(p.openers)} ${p.openers === 1 ? "collector" : "collectors"}.${p.rated > 0 ? ` Ratings of the ${formatCount(p.rated)} Players RPC matched to an opening:` : ""}`}</p>
+          {p.bands.length > 0 ? (
+            <ul style={{ listStyle: "none", margin: "0 0 16px", padding: 0, display: "grid", gap: 8 }}>
+              {p.bands.map((b) => (
+                <li key={b.from} style={{ display: "grid", gridTemplateColumns: "84px minmax(0, 1fr) 96px", gap: 8, alignItems: "center" }}>
+                  <span style={{ fontWeight: 600 }}>{bandLabel(b.from)}</span>
+                  <span aria-hidden="true" style={{ height: 8, borderRadius: 4, background: "var(--rpc-surface-hover)" }}><span style={{ display: "block", height: 8, borderRadius: 4, minWidth: 2, width: `${(100 * b.players) / top}%`, background: "var(--rpc-text-secondary)" }} /></span>
+                  <span style={{ ...muted, textAlign: "right" }}>{p.rated >= PULL_SHARE_MIN ? `${formatCount(b.players)} · ${pct((100 * b.players) / p.rated)}` : formatCount(b.players)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {p.best.length > 0 ? (
+            <>
+              <h3 style={{ ...h2, fontSize: 15, margin: "0 0 4px" }}>Best pulls</h3>
+              <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+                {p.best.map((b) => (
+                  <li key={b.id} style={{ borderTop: "1px solid var(--rpc-border)" }}>
+                    <Link href={itemHref("mfl", "player", b.id)} prefetch={false} style={{ display: "flex", gap: 12, alignItems: "center", minHeight: 44, padding: "6px 0", color: "inherit", textDecoration: "none" }}>
+                      <b style={{ fontFamily: "var(--font-display)", fontSize: 18, width: 28 }}>{b.overall}</b>
+                      <span style={{ flex: 1, minWidth: 0 }}>{b.name ?? `Player #${b.id}`}<span style={{ ...muted, display: "block", fontSize: 12 }}>{[b.positions.join("/"), b.deliveredAt ? timeAgo(b.deliveredAt) : null].filter(Boolean).join(" · ")}</span></span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+          <p style={{ ...muted, fontSize: 12, marginTop: 8 }}>{`Past openings, not a forecast. Ratings are as RPC last read them. Counted ${timeAgo(p.computedAt)}.`}</p>
+        </>
+      )}
+    </section>
+  )
+}
+
 /** A Pack type's page. `id` may be any release's template id; the page is the same and its canonical address is the first. */
 export async function MflPackTypeDetail({ id }: { id: number }) {
   const [types, drops, resale, returns, sales] = await Promise.all([readMflPackTypes(), readMflPackDrops(30), readPackResale(30), publishedReturns(), readRecentPackSales()])
@@ -256,6 +306,7 @@ export async function MflPackTypeDetail({ id }: { id: number }) {
   const t = packTypeOf(types.value, id)
   if (!t) notFound()
   const m = packTypeMarket(t, drops, resale, returns)
+  const pulls = await readPackTypePulls(t.id)
   const contents = contentsLabel(t.slots)
   const club = t.slots.length > 0 && t.slots.every((s) => slotNoun(s) === "Club")
   const mine: SaleView[] = sales.ok
@@ -306,6 +357,7 @@ export async function MflPackTypeDetail({ id }: { id: number }) {
           <p style={{ ...muted, fontSize: 12, marginTop: 8 }}>{"MFL's own chances, read from its pack contract. The chances are by rarity; MFL's contract does not say which ratings each rarity covers."}</p>
         </section>
       ) : null}
+      {club || !t.openable ? null : <PackPulls pulls={pulls} />}
       <section className="rpc-card" style={card} aria-label="Latest sales" id="sales">
         <h2 style={h2}>Latest sales</h2>
         {!sales.ok ? <Unavailable what="this Pack type's sales" /> : mine.length === 0 ? (
