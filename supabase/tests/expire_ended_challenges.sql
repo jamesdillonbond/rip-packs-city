@@ -30,7 +30,7 @@ BEGIN
   UPDATE public.challenges
      SET status = 'ended'          -- updated_at is owned by the challenges_touch_updated_at trigger
    WHERE collection_id = p_collection_id
-     AND status = 'active'
+     AND status IN ('active', 'upcoming')  -- 2026-12-24: a quest first read as upcoming never left it
      AND ends_at IS NOT NULL
      AND ends_at < now();
   GET DIAGNOSTICS v_n = ROW_COUNT;
@@ -61,6 +61,14 @@ SELECT _assert_eq((SELECT status FROM challenges WHERE id = 2), 'active', 'futur
 SELECT _assert_eq((SELECT status FROM challenges WHERE id = 3), 'active', 'NULL ends_at stays active (partial-fetch safety)');
 SELECT _assert_eq((SELECT status FROM challenges WHERE id = 4), 'ended', 'already-ended stays ended');
 SELECT _assert_eq((SELECT status FROM challenges WHERE id = 5), 'active', 'other collection is untouched');
+
+-- 2026-12-24: an 'upcoming' quest whose window has closed ends too; one still ahead stays upcoming.
+INSERT INTO challenges (collection_id, status, ends_at) VALUES
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'upcoming', now() - interval '40 days'),
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'upcoming', now() + interval '2 days');
+SELECT _assert_eq((SELECT expire_ended_challenges('95f28a17-224a-4025-96ad-adf8a4c63bfd')::text), '1', 'the closed upcoming quest is expired');
+SELECT _assert_eq((SELECT status FROM challenges WHERE id = 6), 'ended', 'closed upcoming → ended');
+SELECT _assert_eq((SELECT status FROM challenges WHERE id = 7), 'upcoming', 'future upcoming stays upcoming');
 
 -- Idempotent: a second call for the same collection expires nothing more.
 SELECT _assert_eq(

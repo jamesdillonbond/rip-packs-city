@@ -26,7 +26,8 @@
 
 BEGIN;
 
-CREATE TABLE challenges (id uuid, collection_id uuid, reward_kind text, reward_pack_dist_id text, reward_moment_external_id text, cached_cost_to_complete numeric, cached_entry_floor numeric, cost_refreshed_at timestamptz, cached_reward_value numeric);
+CREATE TABLE challenges (id uuid, collection_id uuid, reward_kind text, reward_pack_dist_id text, reward_moment_external_id text, cached_cost_to_complete numeric, cached_entry_floor numeric, cost_refreshed_at timestamptz, cached_reward_value numeric, slots_needed int);
+CREATE TABLE challenge_slots (challenge_id uuid, slot_order int, target_count int);
 CREATE TABLE badge_editions (external_id text, collection_id uuid, low_ask numeric);
 CREATE TABLE challenge_slot_editions (challenge_id uuid, slot_order int, external_id text);
 CREATE TABLE mv_topshot_set_play_catalog (external_id text, fmv_usd numeric);
@@ -50,19 +51,35 @@ BEGIN
     FROM public.badge_editions be WHERE be.collection_id = p_collection_id
     GROUP BY be.external_id
   ),
-  slot_cost AS (
-    SELECT cse.challenge_id, cse.slot_order,
-           MIN(COALESCE(fl.low_ask, mv.fmv_usd)) AS cost
+  elig AS (
+    SELECT cse.challenge_id, cse.slot_order, COALESCE(fl.low_ask, mv.fmv_usd) AS cost,
+           row_number() OVER (PARTITION BY cse.challenge_id, cse.slot_order
+                              ORDER BY COALESCE(fl.low_ask, mv.fmv_usd) ASC NULLS LAST, cse.external_id) AS rn
     FROM public.challenge_slot_editions cse
     LEFT JOIN floor fl ON fl.external_id = cse.external_id
     LEFT JOIN public.mv_topshot_set_play_catalog mv ON mv.external_id = cse.external_id
-    GROUP BY cse.challenge_id, cse.slot_order
+  ),
+  slot_cost AS (
+    -- 2026-12-24: a slot asking for N Moments costs its N cheapest editions, not one (NULL when fewer are priced)
+    SELECT cs.challenge_id, cs.slot_order, MIN(e.cost) AS entry,
+           CASE WHEN count(e.cost) >= GREATEST(COALESCE(cs.target_count, 1), 1) THEN SUM(e.cost) END AS cost
+    FROM public.challenge_slots cs
+    LEFT JOIN elig e ON e.challenge_id = cs.challenge_id AND e.slot_order = cs.slot_order
+         AND e.rn <= GREATEST(COALESCE(cs.target_count, 1), 1)
+    GROUP BY cs.challenge_id, cs.slot_order, cs.target_count
+  ),
+  ranked AS (
+    SELECT sc.*, count(*) OVER (PARTITION BY sc.challenge_id) AS n_slots,
+           row_number() OVER (PARTITION BY sc.challenge_id ORDER BY sc.cost ASC NULLS LAST, sc.slot_order) AS srn
+    FROM slot_cost sc
   ),
   costs AS (
-    SELECT sc.challenge_id,
-           SUM(sc.cost)::numeric(12,2) AS cost,
-           MIN(sc.cost)::numeric(12,2) AS entry_floor
-    FROM slot_cost sc GROUP BY sc.challenge_id
+    -- the cheapest slots the challenge asks for; unknown (NULL) when too few of them have a price
+    SELECT k.challenge_id, MIN(k.entry)::numeric(12,2) AS entry_floor,
+           CASE WHEN count(k.cost) >= LEAST(COALESCE(MAX(ch.slots_needed), MAX(k.n_slots)), MAX(k.n_slots))
+                THEN SUM(k.cost) FILTER (WHERE k.srn <= LEAST(COALESCE(ch.slots_needed, k.n_slots), k.n_slots))::numeric(12,2) END AS cost
+    FROM ranked k JOIN public.challenges ch ON ch.id = k.challenge_id
+    GROUP BY k.challenge_id
   )
   UPDATE public.challenges c SET
     cached_cost_to_complete = costs.cost, cached_entry_floor = costs.entry_floor, cost_refreshed_at = now()
@@ -124,6 +141,7 @@ INSERT INTO challenges (id, collection_id, reward_kind, reward_pack_dist_id, rew
   ('00000000-0000-0000-0000-0000000c0004','00000000-0000-0000-0000-00000000cccc','pack',  'd4', NULL);
 INSERT INTO badge_editions (external_id, collection_id, low_ask) VALUES ('ekA','00000000-0000-0000-0000-00000000cccc',30),('ekB','00000000-0000-0000-0000-00000000cccc',40);
 INSERT INTO challenge_slot_editions (challenge_id, slot_order, external_id) VALUES ('00000000-0000-0000-0000-0000000c0001',1,'ekA'),('00000000-0000-0000-0000-0000000c0001',2,'ekB');
+INSERT INTO challenge_slots (challenge_id, slot_order) VALUES ('00000000-0000-0000-0000-0000000c0001',1),('00000000-0000-0000-0000-0000000c0001',2);
 INSERT INTO mv_topshot_set_play_catalog (external_id, fmv_usd) VALUES ('ekM',88);
 -- TWO rows for d1 on purpose. The 2026-09-02 hoist reads this view through
 -- `SELECT DISTINCT ON (dist_id) ... ORDER BY dist_id, snapshotted_at DESC`, so a
@@ -161,6 +179,27 @@ SELECT _assert((SELECT cached_reward_value FROM challenges WHERE id='00000000-00
 SELECT _assert((SELECT cached_reward_value FROM challenges WHERE id='00000000-0000-0000-0000-0000000c0002') = 88, 'CH2 reward = moment catalog fmv');
 SELECT _assert_eq((SELECT (cached_reward_value IS NULL)::text FROM challenges WHERE id='00000000-0000-0000-0000-0000000c0003'), 'true', 'CH3 non-pack/non-moment reward = NULL');
 SELECT _assert((SELECT cached_reward_value FROM challenges WHERE id='00000000-0000-0000-0000-0000000c0004') = 200, 'CH4 reward = collector-resale median fallback (median of 100/200/300; the four shop rows at 9 are excluded)');
+
+
+-- ── A STEP CAN ASK FOR SEVERAL MOMENTS (2026-12-24) ── "lock 5 Clamps Moments" was cached at one Moment's price ($0.74).
+INSERT INTO challenges (id, collection_id, slots_needed) VALUES
+  ('00000000-0000-0000-0000-0000000d0001','00000000-0000-0000-0000-00000000aaaa', NULL),
+  ('00000000-0000-0000-0000-0000000d0002','00000000-0000-0000-0000-00000000aaaa', NULL),
+  ('00000000-0000-0000-0000-0000000d0003','00000000-0000-0000-0000-00000000aaaa', 1);
+INSERT INTO badge_editions (external_id, collection_id, low_ask) VALUES
+  ('m1','00000000-0000-0000-0000-00000000aaaa',1),('m2','00000000-0000-0000-0000-00000000aaaa',2),
+  ('m3','00000000-0000-0000-0000-00000000aaaa',4),('m4','00000000-0000-0000-0000-00000000aaaa',NULL);
+INSERT INTO challenge_slots (challenge_id, slot_order, target_count) VALUES
+  ('00000000-0000-0000-0000-0000000d0001',1,2),('00000000-0000-0000-0000-0000000d0002',1,4),
+  ('00000000-0000-0000-0000-0000000d0003',1,2),('00000000-0000-0000-0000-0000000d0003',2,1);
+INSERT INTO challenge_slot_editions (challenge_id, slot_order, external_id)
+  SELECT c::uuid, 1, m FROM (VALUES ('00000000-0000-0000-0000-0000000d0001'),('00000000-0000-0000-0000-0000000d0002'),('00000000-0000-0000-0000-0000000d0003')) x(c), (VALUES ('m1'),('m2'),('m3'),('m4')) y(m);
+INSERT INTO challenge_slot_editions (challenge_id, slot_order, external_id) VALUES ('00000000-0000-0000-0000-0000000d0003',2,'m3');
+SELECT refresh_challenge_costs('00000000-0000-0000-0000-00000000aaaa'::uuid);
+SELECT _assert((SELECT cached_cost_to_complete FROM challenges WHERE id='00000000-0000-0000-0000-0000000d0001') = 3, 'lock 2: the two cheapest editions (1+2), not one');
+SELECT _assert((SELECT cached_entry_floor FROM challenges WHERE id='00000000-0000-0000-0000-0000000d0001') = 1, 'entry floor stays the single cheapest Moment');
+SELECT _assert((SELECT cached_cost_to_complete FROM challenges WHERE id='00000000-0000-0000-0000-0000000d0002') IS NULL, 'lock 4 with three priced editions: unknown, never the partial 7');
+SELECT _assert((SELECT cached_cost_to_complete FROM challenges WHERE id='00000000-0000-0000-0000-0000000d0003') = 3, 'any one of two steps: the cheaper step (3), not 3 + 4');
 
 SELECT '✓ refresh_challenge_costs invariants pass' AS result;
 ROLLBACK;

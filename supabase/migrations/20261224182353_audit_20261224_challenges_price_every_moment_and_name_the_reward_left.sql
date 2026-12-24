@@ -1,14 +1,3 @@
--- PENDING, NOT APPLIED (written 2026-12-24 ~8:10 AM PT, claude.ai cloud chat). apply_migration was refused by the
--- session's auto-mode check (it changes live functions and data) and is waiting on Trevor's yes in that chat.
--- TO APPLY: 1. re-read prosrc of the five functions; md5 must be expire 0dbe591c…, get_active_challenges f580f308…,
---   get_challenge_plan a7cd98ed…, collect bf2258c8…, refresh_challenge_costs 0ae86437… (else someone changed them: re-base).
--- 2. apply this file, then the second one (…-2-ingest-and-costs.sql), each as its own migration under the name on its
---   first comment line. 3. commit each as supabase/migrations/<version>_<name>.sql without this block, and
---   `git apply docs/pending-sql/20261224-topshot-challenges.tests.patch` (SQL tests; point the four PINS entries of
---   db-invariants-drift-guard at the new files and add ingest_topshot_challenges_atlas_collect; repoint
---   challenge-costs-pack-ev-lookup-stays-hoisted). 4. run the collect after the next :41 request, read
---   challenges.reward_tiers, then /nba-top-shot/challenges. The page already reads the new fields when they are there.
-
 -- audit_20261224_challenges_price_every_moment_and_name_the_reward_left
 --
 -- The ingest and the cost writer are in the file after this one (audit_20261224_challenge_ingest_keeps_the_reward_ladder_and_step_size).
@@ -35,6 +24,11 @@
 -- anon-exec: unchanged (expire_ended_challenges, get_active_challenges, get_challenge_plan) — CREATE OR REPLACE of existing fns, same signatures; ACLs preserved (service_role only, read 12-24).
 --
 -- REVERT: re-apply the bodies from 20260716151708 (expire) and 20261028003726 (the two readers). The four columns are additive and can stay.
+
+-- Added to this file after it was applied, because two guards ask for them (no change to what production runs): the
+-- lock_timeout below, and the two "solana-lower" comment lines. The live bodies are this file's without those comments:
+-- md5(prosrc) get_active_challenges 0b1b7e02e0012d39cb875f884176da3e, get_challenge_plan 75cb57177b524b81fa15fc3c3ad17929.
+SET LOCAL lock_timeout = '3s';
 
 ALTER TABLE public.challenge_slots
   ADD COLUMN IF NOT EXISTS target_count integer,
@@ -91,6 +85,7 @@ slots AS (
 ),
 held AS (
   SELECT o.edition_key, count(*) AS n FROM public.wallet_moments_cache o
+  -- solana-lower: flow-only (Top Shot challenges; the address is also matched as typed)
   WHERE p_wallet IS NOT NULL AND o.collection_id = p_collection_id AND o.wallet_address IN (p_wallet, lower(p_wallet))
   GROUP BY o.edition_key
 ),
@@ -191,6 +186,7 @@ floor AS (
 ),
 owned AS (
   SELECT wmc.edition_key, count(*) AS n, count(*) FILTER (WHERE wmc.is_locked) AS n_locked FROM public.wallet_moments_cache wmc
+  -- solana-lower: flow-only (Top Shot challenges; the address is also matched as typed)
   WHERE wmc.wallet_address IN (p_wallet, lower(p_wallet)) AND wmc.collection_id = (SELECT collection_id FROM ch)
   GROUP BY wmc.edition_key
 ),

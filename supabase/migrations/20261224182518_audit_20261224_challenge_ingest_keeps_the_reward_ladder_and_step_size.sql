@@ -1,5 +1,3 @@
--- PENDING, NOT APPLIED: second of two. Steps are at the top of 20261224-topshot-challenges-1-readers.sql.
-
 -- audit_20261224_challenge_ingest_keeps_the_reward_ladder_and_step_size
 --
 -- Second half of audit_20261224_challenges_price_every_moment_and_name_the_reward_left (reasons and measurements there):
