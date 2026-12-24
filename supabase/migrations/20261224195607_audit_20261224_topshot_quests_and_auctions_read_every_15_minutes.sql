@@ -1,7 +1,3 @@
--- PENDING, NOT APPLIED (written 2026-12-24 ~11:06 AM PT, claude.ai cloud chat). apply_migration was refused by the
--- session's auto-mode check and is waiting on Trevor's yes. Best applied before 12-25 9:00 AM PT.
--- TO APPLY: as one migration under the name on the next comment line, then commit it to supabase/migrations without this block.
-
 -- audit_20261224_topshot_quests_and_auctions_read_every_15_minutes
 --
 -- Schedules only; no function changes.

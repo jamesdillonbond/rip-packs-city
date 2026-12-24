@@ -12,16 +12,16 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
-### 2026-12-24 · 11:45 AM PT — ✨ CODE waiting for a push — Trophy Room shows what a 1-of-1 last sold for; challenges start from your own wallet; the concierge gives closing times in Pacific time
+### 2026-12-24 · 11:58 AM PT — ✨ CODE + 🗄️ DB (schedules) — Trophy Room shows what a 1-of-1 last sold for; challenges start from your own wallet; the concierge gives closing times in Pacific time
 
 claude.ai cloud chat (Trevor, 11:05 AM PT: "Keep going"). Follows the 10:55 AM entry.
-- **Not live.** Held at 11:36 AM PT by pacing rules 1 and 5: 6 statement-timeout kills in 4 h against 0 on each of the three days before (rip pricing, wallet FMV refresh, sold-pack searches; none from this work), and Panini 11:48 and All Day 11:59 ahead of it. The code is `docs/pending-sql/20261224-topshot-one-of-one-last-sale.code.patch` (`git apply`); it goes out on Trevor's word in its thread or with any session's next code push (delete the patch file then). No slot reserved.
+- **Pushed on Trevor's go at 11:55 AM PT ("Yes do it all"), ahead of the queued sessions and despite the kill count** (6 statement-timeout kills in 4 h against 0 on each of the three days before, none from this work).
 - **`/insights/trophies`:** a 1-of-1's tile carries "Last sold $1,600 · Feb 2026" when a sale is on file (`lib/insights/trophy-last-sales.ts`; 200 of Top Shot's 603, 15 of All Day's 443). The value there is often an ask: LaMelo Ball Holo Icon reads $9.0k and last sold for $1,600. No sale on file prints nothing, never "never sold"; a failed read says so and leaves the board up. Own 5 s budget outside the board's.
 - **"Still in a pack" was measured and NOT built.** 34 Top Shot 1-of-1s sit with Top Shot's accounts in `topshot_ownership`, every row from July, and 13 of the 34 are on file in a wallet since; 63 held by collectors still carry a weight above 0 in a pack pool. Do not re-try without a source that dates the pull.
 - **`/nba-top-shot/challenges`:** a signed-in reader's own wallet is checked on arrival; signed out, the general wallet box above the page's own box is gone (it navigated away).
 - **Concierge:** asked live, it said Clamps ends January 5; it ends January 4, 8 PM PT (it read the UTC stamp aloud). Challenge and auction closing times now reach it as Pacific text.
-- **Waiting on Trevor:** quests and auctions read every 15 minutes instead of hourly (`docs/pending-sql/20261224-topshot-quests-and-auctions-every-15-minutes.sql`); `apply_migration` was refused by the session's auto-mode check. Worth having before 12-25 9 AM PT.
-- **Revert:** the code commit.
+- **Quests and trade-in auctions are read every 15 minutes instead of hourly** (`20261224195607`; jobs 771 `5,20,35,50`, 772 `8,23,38,53`, 1040 `11,26,41,56`), applied 11:56 AM PT. On 12-25: quests visible by 9:08 AM PT (was 9:44), auctions by 9:26 (was 10:56), all seven valued by about 10:26 (was about 2:56 PM).
+- **Revert:** the code commit; for the schedules, the REVERT line of the migration.
 
 ### 2026-12-24 · 11:32 AM PT — 🩹 code — the card scanner's camera and photo reader work from the button, not only from the address bar (Cowork cloud, attended)
 
