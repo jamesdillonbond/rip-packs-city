@@ -677,8 +677,8 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
   const turnP = isMfl ? readMflLastAgeTurn() : null
   const [overview, recent, top, ladder, pulls, squads, risers] = await Promise.all([
     readItemOverview(cid, 30),
-    readSales(cid, { limit: 15 }),
-    readSales(cid, { sort: "price", days: 30, limit: 10 }),
+    readSales(cid, { limit: 15, count: false }),
+    readSales(cid, { sort: "price", days: 30, limit: 10, count: false }),
     isMfl ? readCompLadder(30) : Promise.resolve(null),
     isMfl ? readRecentPulls(PULLS_DAYS, 12) : Promise.resolve(null),
     isMfl ? readMflSquadBoard(25) : Promise.resolve(null),

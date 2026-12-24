@@ -153,6 +153,13 @@ describe("readSales", () => {
     expect(called("order")[0]).toEqual(["sold_at", { ascending: false }])
   })
 
+  it("asks for the total unless told not to (counting walks every sale)", async () => {
+    state.queue.push({ data: [], error: null, count: 9 }); await readSales(MFL_COLLECTION_ID)
+    state.queue.push({ data: [], error: null }); const r = await readSales(MFL_COLLECTION_ID, { count: false })
+    expect(called("select").filter((a) => String(a[0]).includes("price_usd")).map((a) => a[1])).toEqual([{ count: "exact" }, undefined])
+    expect(r).toEqual({ ok: true, value: { rows: [], total: null } })
+  })
+
   it("a failed sales read is ok:false", async () => {
     state.queue.push({ data: null, error: { message: "boom" } })
     expect(await readSales(MFL_COLLECTION_ID)).toEqual({ ok: false, error: "boom" })

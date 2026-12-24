@@ -25,9 +25,19 @@ import {
 
 const club = (id: number, o: Partial<MflClub> = {}): MflClub => ({ id, name: `Club ${id}`, imageUrl: "https://h/u/clubs/1/logo.webp", division: 10, country: "ITALY", city: "Verona", founded: true, ...o })
 const row = (id: number, o: Record<string, unknown> = {}) => ({ nft_id: String(id), name: `Club ${id}`, image_url: `https://h/u/clubs/${id}/logo.webp`, division: 9, country: "ITALY", city: "Verona", ...o })
+// The shared cache: off by default (as outside a Next request, where it throws), or passing through / holding a copy.
+const store = vi.hoisted(() => ({ mode: "off" as "off" | "on" | "held", held: null as unknown }))
+vi.mock("next/cache", () => ({
+  unstable_cache: (fn: () => Promise<unknown>) => async () => {
+    if (store.mode === "off") throw new Error("Invariant: incrementalCache missing in unstable_cache")
+    if (store.mode === "held") return store.held
+    store.held = JSON.parse(JSON.stringify(await fn()))
+    return store.held
+  },
+}))
 const rangeOf = (calls: Array<[string, unknown[]]>) => calls.find(([m]) => m === "range")![1] as [number, number]
 
-beforeEach(() => { __resetMflBrowseCaches(); state.log = []; state.answer = null })
+beforeEach(() => { __resetMflBrowseCaches(); store.mode = "off"; store.held = null; state.log = []; state.answer = null })
 
 describe("readMflClubs", () => {
   const league = (n: number) => Array.from({ length: n }, (_, i) => row(i + 1))
@@ -58,6 +68,36 @@ describe("readMflClubs", () => {
     expect(state.log.length).toBe(n)
     await readMflClubs(() => MFL_BROWSE_TTL_MS + 2)
     expect(state.log.length).toBe(n + 1)
+  })
+  it("one failed try is tried again; two are a failed read, with the cache on or off", async () => {
+    for (const mode of ["off", "on"] as const) {
+      __resetMflBrowseCaches(); store.mode = mode
+      let n = 0
+      state.answer = () => (++n === 1 ? { data: null, error: { message: "read exceeded 8000ms" } } : { data: league(3), error: null, count: 3 })
+      expect((await readMflClubs()).ok).toBe(true)
+      __resetMflBrowseCaches(); state.log = []
+      state.answer = () => ({ data: null, error: { message: "down" } })
+      expect(await readMflClubs()).toEqual({ ok: false, error: "down" })
+      expect(state.log).toHaveLength(2)
+    }
+  })
+  it("the shared copy comes back exactly as it was read, and answers with the database down", async () => {
+    state.answer = () => ({ data: [row(1, { image_url: "https://h/clubs/1/licenses/foundation.png" }), row(2, { division: null, country: "", city: null }), row(3, { image_url: "https://d13e14gtps4iwl.cloudfront.net/u/clubs/3/logo.webp" }), row(4, { image_url: null })], error: null, count: 4 })
+    const direct = await readMflClubs()
+    __resetMflBrowseCaches(); store.mode = "on"
+    expect(await readMflClubs()).toEqual(direct)
+    __resetMflBrowseCaches(); store.mode = "held"; state.log = []
+    state.answer = () => ({ data: null, error: { message: "down" } })
+    expect(await readMflClubs()).toEqual(direct)
+    expect(state.log).toHaveLength(0)
+  })
+  it("every Club MFL has fits in one cache entry (Next refuses 2 MB)", async () => {
+    const all = Array.from({ length: 11537 }, (_, i) => row(i + 1, { name: "A Club With A Rather Long Name", image_url: `https://d13e14gtps4iwl.cloudfront.net/u/clubs/${i + 1}/logo.webp?v=0123456789abcdef`, city: "Santa Cruz de la Sierra", country: "REPUBLIC_OF_IRELAND" }))
+    state.answer = (_t, calls) => { const [a, b] = rangeOf(calls); return { data: all.slice(a, b + 1), error: null, count: a === 0 ? all.length : null } }
+    store.mode = "on"
+    expect((await readMflClubs()).ok).toBe(true)
+    expect(JSON.stringify(JSON.stringify(store.held)).length) // Next stores the text of the text
+      .toBeLessThan(2_000_000)
   })
   it("a licence nobody founded is marked, and an unnamed Club is not given a name", async () => {
     state.answer = () => ({ data: [row(1, { image_url: "https://h/clubs/1/licenses/foundation.png" }), row(2, { name: null, division: null, country: "", city: null })], error: null, count: 2 })

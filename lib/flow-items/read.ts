@@ -450,13 +450,15 @@ export interface SalesQuery {
   days?: number
   limit?: number
   offset?: number
+  /** false = skip the total. The Overview shows no total, and counting walks all 175,006 MFL sales (2026-12-24). */
+  count?: boolean
 }
 
 export async function readSales(collectionId: string, q: SalesQuery = {}): Promise<Read<{ rows: SaleView[]; total: number | null }>> {
   try {
     let query = db
       .from("flow_item_sales")
-      .select("kind,nft_id,price_usd,venue,is_primary,sold_at,overall_at_sale,positions_at_sale,division_at_sale,buyer_address,seller_address,transaction_hash", { count: "exact" })
+      .select("kind,nft_id,price_usd,venue,is_primary,sold_at,overall_at_sale,positions_at_sale,division_at_sale,buyer_address,seller_address,transaction_hash", q.count === false ? undefined : { count: "exact" })
       .eq("collection_id", collectionId)
     if (q.kind) query = query.eq("kind", q.kind)
     if (q.nftId != null) query = query.eq("nft_id", q.nftId)

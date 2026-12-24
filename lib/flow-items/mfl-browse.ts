@@ -7,6 +7,7 @@
 // Every read is one of three states, as in read.ts: ok:false (it failed), ok + empty, ok + rows. The Club
 // list is paged; a page that fails fails the whole read, so a partial list can never pass for the full one.
 
+import { unstable_cache } from "next/cache"
 import { cspAllowsStoredHost } from "@/lib/media/stored-host-census"
 import { supabaseAdmin } from "@/lib/supabase"
 import { boundedRead } from "@/lib/api/bounded-read"
@@ -123,7 +124,44 @@ async function loadClubs(): Promise<Read<MflClub[]>> {
   }
 }
 
-const clubCache = cached(loadClubs)
+// The list is one row per Club, ~3,500 of them scattered over the table, so the first read after a quiet spell
+// fetches them from disk and can pass the 8 s bound: on 2026-12-24 the first live visit to the Clubs page said it
+// could not load. So one good list is shared by every server instance: past ten minutes a visitor still gets it at
+// once while a new one is read behind them, and a refresh that fails leaves it in place. A failure is never
+// stored (it throws). Rows are kept as tuples, without the art host's name: Next refuses an entry over 2 MB, and MFL has
+// 11,537 Clubs.
+const ART_HOST = "https://d13e14gtps4iwl.cloudfront.net/"
+type ClubRow = [number, string, string | null, number | null, string | null, string | null, 0 | 1]
+class ClubsReadError extends Error {}
+
+/** Two tries: a read cut off at the bound has already pulled most of its rows into memory for the second. */
+async function loadClubsTwice(): Promise<Read<MflClub[]>> {
+  const first = await loadClubs()
+  return first.ok ? first : loadClubs()
+}
+
+const sharedClubs = unstable_cache(
+  async (): Promise<ClubRow[]> => {
+    const r = await loadClubsTwice()
+    if (!r.ok) throw new ClubsReadError(r.error)
+    return r.value.map((c) => [c.id, c.name, c.imageUrl?.startsWith(ART_HOST) ? `~${c.imageUrl.slice(ART_HOST.length)}` : c.imageUrl, c.division, c.country, c.city, c.founded ? 1 : 0])
+  },
+  ["mfl-clubs-v1"],
+  { revalidate: MFL_BROWSE_TTL_MS / 1000, tags: ["mfl-clubs"] },
+)
+
+async function loadSharedClubs(): Promise<Read<MflClub[]>> {
+  try {
+    const rows = await sharedClubs()
+    return { ok: true, value: rows.map(([id, name, image, division, country, city, founded]) => ({ id, name, imageUrl: image?.startsWith("~") ? ART_HOST + image.slice(1) : image, division, country, city, founded: founded === 1 })) }
+  } catch (e) {
+    if (e instanceof ClubsReadError) return fail(e)
+    // The cache itself is unavailable (no Next request scope, store down): that is not a failed read.
+    return loadClubsTwice()
+  }
+}
+
+const clubCache = cached(loadSharedClubs)
 export const readMflClubs = (now?: () => number) => clubCache.get(now)
 
 export const CLUB_SORTS = ["division", "name"] as const
