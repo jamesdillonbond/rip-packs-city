@@ -77,6 +77,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
     items: [
       { label: "Pack EV", href: "/{collection}/packs", page: "packs", hint: "Expected value per pack, by drop" },
       { label: "Drops this week", href: "/insights/drops", hint: "Every pack drop open now or starting this week" },
+      { label: "Pinnacle set locks", href: "/insights/pinnacle-set-locks", hint: "Which sets earn a draw entry, and what they cost" },
       { label: "Pack drops", href: "/insights/pack-drops" },
       { label: "Pulls", href: "/insights/pulls", hint: "The week's best rips, ranked against every rip of the pack" },
       { label: "Pack reality", href: "/insights/pack-reality" },

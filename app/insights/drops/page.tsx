@@ -204,6 +204,11 @@ export default async function DropsPage() {
             </>
           ) : null}
         </p>
+        {live.some((d) => d.collection === "disney_pinnacle" && d.kind === "rsvp" && /locked qualifying set/.test(d.detail ?? "")) ? (
+          <p className="dr-sub">
+            Some Disney Pinnacle draws need a locked set. <Link href="/insights/pinnacle-set-locks">See which sets qualify and what they cost →</Link>
+          </p>
+        ) : null}
         {data && data.ev_read_ok === false ? <p className="dr-unread">Some pack figures (values, supply or resale) were not loaded this time; the drops are complete.</p> : null}
         {unread.length ? <p className="dr-unread">Not read this time (their drops may be missing): {unread.join(", ")}.</p> : null}
       </header>

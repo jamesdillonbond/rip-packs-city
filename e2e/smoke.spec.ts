@@ -121,6 +121,7 @@ const PAGES: PageCheck[] = [
   { path: "/insights/pinnacle-market", name: "insights · pinnacle market index" },
   { path: "/insights/pinnacle-serial-premiums", name: "insights · pinnacle serial premiums" },
   { path: "/insights/pinnacle-squeeze", name: "insights · pinnacle squeeze" },
+  { path: "/insights/pinnacle-set-locks", name: "insights · pinnacle set locks", expectText: /Before you lock/i },
   { path: "/insights/candy-serial-premiums", name: "insights · candy serial premiums" },
   { path: "/insights/candy-squeeze", name: "insights · candy squeeze" },
   { path: "/insights/candy-set-completers", name: "insights · candy set completers" },

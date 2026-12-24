@@ -71,7 +71,7 @@ const WALLET_EVENT = "rpc-checklist-wallet"
 // The pasted wallet lives in localStorage (shared with the team / player checklists). Read through
 // useSyncExternalStore: the server snapshot is null, so SSR and first client render agree (no #418),
 // and no setState runs inside an effect.
-function subscribeWallet(cb: () => void): () => void {
+export function subscribeWallet(cb: () => void): () => void {
   window.addEventListener("storage", cb)
   window.addEventListener(WALLET_EVENT, cb)
   return () => {
@@ -79,7 +79,7 @@ function subscribeWallet(cb: () => void): () => void {
     window.removeEventListener(WALLET_EVENT, cb)
   }
 }
-function readSavedWallet(): string | null {
+export function readSavedWallet(): string | null {
   try {
     const p = parseChecklistWallet(window.localStorage.getItem(FLOW_LS_KEY), "flow")
     return p.ok ? p.wallet : null
@@ -87,7 +87,7 @@ function readSavedWallet(): string | null {
     return null
   }
 }
-function writeSavedWallet(v: string | null): void {
+export function writeSavedWallet(v: string | null): void {
   try {
     if (v) window.localStorage.setItem(FLOW_LS_KEY, v)
     else window.localStorage.removeItem(FLOW_LS_KEY)

@@ -16,6 +16,7 @@ import { fetchEntityDetailRaw } from "@/lib/entity-detail-gate"
 import { sectionRows, sectionRowsResult, structuralSection } from "@/lib/entity-section-rpc"
 import { setPageMetadata, collectionEntityJsonLd, collectionDisplayName, entityUrl, NOT_FOUND_METADATA } from "@/lib/seo"
 import PinnacleCapsulePanel from "@/components/pinnacle/PinnacleCapsulePanel"
+import PinnacleSetLockNotice from "@/components/pinnacle/PinnacleSetLockNotice"
 import PinnacleCharacterChecklist from "@/components/pinnacle/PinnacleCharacterChecklist"
 import { fetchPinnacleCapsuleEv, type PinnacleCapsuleRelease } from "@/lib/pinnacle/capsule-ev"
 import { Section, SectionUnavailable, StatCell, RECENT_LOW_TOTAL_LABEL, fmvTotalSub, recentLowTotalSub, fmtCount, fmtUsd, relTime } from "@/components/entity/_shared"
@@ -429,6 +430,10 @@ export default async function SetPage(props: { params: Promise<{ collection: str
           <PinnacleCapsuleSection setName={detail.set_name} />
         </Suspense>
       )}
+
+      {/* ── Set lock (Disney Pinnacle, 2026-12-24): this set qualifies for an open or announced lock event. From the
+          registry only (lib/pinnacle/set-locks-view.ts), so there is no read to fail. */}
+      {isPinnacleUrlSlug(collection) && detail.set_name && <PinnacleSetLockNotice setName={detail.set_name} now={new Date().getTime()} />}
 
       {/* ── Set checklist, by finish (Disney Pinnacle, 2026-12-06) ──────────
           Disney Pinnacle rewards holding every design of a set in ONE finish (Gingerbread Vol.1: all 15

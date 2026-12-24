@@ -247,6 +247,15 @@ const CARDS: Card[] = [
     available: true,
   },
   {
+    slug: "/insights/pinnacle-set-locks",
+    eyebrow: "Live",
+    title: "Disney Pinnacle Set Locks",
+    blurb:
+      "Which sets can you lock right now, what does each lock earn, and what does the set cost at live listings? Check your wallet against all of them.",
+    cta: "Open set locks",
+    available: true,
+  },
+  {
     slug: "/insights/pinnacle-squeeze",
     eyebrow: "Live",
     title: "Disney Pinnacle Squeeze Board",

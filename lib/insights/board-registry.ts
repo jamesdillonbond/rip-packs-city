@@ -394,6 +394,14 @@ export const INSIGHTS_BOARDS: readonly InsightsBoard[] = [
     publicApi: true,
   },
   {
+    slug: "pinnacle-set-locks",
+    kind: "dataset",
+    name: "Disney Pinnacle Set Locks",
+    description:
+      "Every Disney Pinnacle set that can be locked for a current event, what each lock earns under the official rules, and what one of every design costs at the lowest live listings.",
+    publicApi: true,
+  },
+  {
     slug: "pinnacle-squeeze",
     kind: "dataset",
     name: "Disney Pinnacle Squeeze Board",
