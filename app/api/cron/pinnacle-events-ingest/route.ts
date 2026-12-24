@@ -9,6 +9,9 @@
 // Bearer auth: INGEST_SECRET_TOKEN.
 // Schedule (manual, cron-job.org): */15 minutes.
 //
+// 2026-12-24: the same tick also reads pins BURNED on chain (lib/pinnacle/burns-ingest.ts), as its own pipeline
+// ("pinnacle-burns") in its own after(), with its own cursor: neither read can fail or delay the other's log row.
+//
 // First-run init: anchors cursor at the current sealed tip with NO
 // backscan, matching app/api/allday-listings-indexer/route.ts's first-run
 // behavior. Historical fill is a separate workstream (the worker
@@ -19,6 +22,7 @@ import { NextRequest, NextResponse, after } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
 import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat"
 import { bearerMatches } from "@/lib/auth/bearer-secret"
+import { runPinnacleBurnsTick } from "@/lib/pinnacle/burns-ingest"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 300
@@ -325,6 +329,8 @@ export async function POST(req: NextRequest) {
       }
     }
   })
+
+  after(() => runPinnacleBurnsTick(supabaseAdmin, getLatestSealedHeight))
 
   return NextResponse.json({ ok: true, message: "ingest queued", started_at: startedAtIso })
 }

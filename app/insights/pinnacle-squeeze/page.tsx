@@ -1,8 +1,8 @@
 // app/insights/pinnacle-squeeze/page.tsx
 //
 // PUBLIC INSIGHTS — Disney Pinnacle Listed-Share Squeeze (2026-11-23; the Pinnacle leg of /insights/squeeze and
-// /insights/allday-squeeze). Pinnacle has no lock or burn mechanic, so its supply squeeze is how few of a pin's
-// collector-held copies are listed for sale, from the last COMPLETE listings sweep (a census, not a window).
+// /insights/allday-squeeze). Whose pins are locked is not public on Pinnacle, and burns have their own board
+// (/insights/pinnacle-burns), so the supply squeeze here is how few of a pin's collector-held copies are listed for sale, from the last COMPLETE listings sweep (a census, not a window).
 //
 // Server-rendered; the read is lib/insights/pinnacle-boards.ts. A failed read renders the degraded notice, never an
 // empty board; the sweep's own time is shown so "0 listed" is dated. No FMV confidence.

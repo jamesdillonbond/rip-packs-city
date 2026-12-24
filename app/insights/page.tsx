@@ -256,6 +256,15 @@ const CARDS: Card[] = [
     available: true,
   },
   {
+    slug: "/insights/pinnacle-burns",
+    eyebrow: "Live",
+    title: "Disney Pinnacle Burns",
+    blurb:
+      "How many pins have been destroyed for good, day by day, and which ones. See what share of each mint is gone.",
+    cta: "Open burns",
+    available: true,
+  },
+  {
     slug: "/insights/pinnacle-squeeze",
     eyebrow: "Live",
     title: "Disney Pinnacle Squeeze Board",

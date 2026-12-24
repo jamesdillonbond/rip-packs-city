@@ -347,6 +347,7 @@ Pack rows link `/<collection>/pack/dist/<id>` (never the simulator, which dead-e
 - **Surfaces.** Set page "Mystery Capsule" section (`components/pinnacle/PinnacleCapsulePanel.tsx`), pin page "Mystery capsule odds", concierge `get_insight_board` board `pinnacle_capsules`.
 - ⚠ `totalPurchaseCount` equals capsules sold for an open-edition capsule (Gingerbread 19,169 vs 19,173 pins minted to buyers) but is **not** the opens count for a Limited Edition draw (Friends-Giving Vol.2: 371 purchases, 520 opens) — do not publish it as sell-through for a draw without working out what it counts.
 - Not yet read from the book (candidates): price / window for the drops calendar (still `DROP_CORRECTIONS` by hand), a capsule "reality" board (pins minted to buyers × FMV ÷ capsules sold), sell-through over time from `pinnacle_release_purchase_counts`.
+- ⚠ **A timed draw's end in the release book is the LEFTOVER sale's end, not the draw's (2026-12-24).** The Holiday 2026 draws stop taking requests Tue 12-29 9 AM PT; the book and the feed say 1-4 (leftovers). `DROP_CORRECTIONS` (lib/insights/manual-drops.ts) carries each draw's own close from the official rules, and `releaseBookDrops()` adds sales no pack feed carries (capsules, Pin-Mas). Read the rules page for every new event; never trust the book's window for a draw.
 
 ### Rebuilding a past night's sealed packs (2026-11-22, PT)
 

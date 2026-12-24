@@ -539,8 +539,9 @@ export default function MarketIndexClient({ initialRows, initialFetchedAt, loadE
               <p>
                 Built from <strong>real secondary-market sales only</strong> (price &gt; $0), rolled up daily and priced
                 per pin. Disney Pinnacle has no rarity tier, so its <strong>edition type</strong> is the tier: Limited
-                (Limited and Limited Event editions) and Open (Open, Open Event and Starter editions). We never
-                zero-fill a day with no sales. <strong>Legendary is not shown:</strong>{" "}
+                (Limited and Limited Event editions) and Open (Open, Open Event and Starter editions). Limited Release
+                pins, new with Holiday 2026, count as Limited in the two capped finishes (Radiant Glass, Holographic
+                Titanium) and Open in the rest. We never zero-fill a day with no sales. <strong>Legendary is not shown:</strong>{" "}
                 {loadError
                   ? "its 1-of-1 to 25-copy grails trade too rarely for an index."
                   : <>it traded {fmtInt(tierSales(rows, "LEGENDARY"))} {tierSales(rows, "LEGENDARY") === 1 ? "time" : "times"} in this window, mostly different 1-of-1 to 25-copy pins, so a day&apos;s median would be which grail sold, not a price level.</>}

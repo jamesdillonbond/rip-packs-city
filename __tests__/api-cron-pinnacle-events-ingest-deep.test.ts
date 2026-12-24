@@ -28,6 +28,8 @@ const state = vi.hoisted(() => ({
   sb: null as unknown,
 }))
 
+// 2026-12-24: the same route also starts the burns tick (its own pipeline; __tests__/pinnacle-burns-ingest.test.ts).
+vi.mock("@/lib/pinnacle/burns-ingest", () => ({ runPinnacleBurnsTick: async () => {} }))
 vi.mock("next/server", async (importOriginal) => {
   const actual = await importOriginal<typeof import("next/server")>()
   return { ...actual, after: (cb: () => unknown) => void state.afterCbs.push(cb) }

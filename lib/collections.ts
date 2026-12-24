@@ -227,6 +227,7 @@ export const COLLECTIONS: Collection[] = [
     // 2026-10-26: dated RPC changes, each in the ledger (the 09-29 rule above stands — no coverage
     // stats dressed as news). Keep them true, not promotional.
     news: [
+      { title: "Collectors are burning pins: here's how many", date: "2026-12-24", summary: "Pins have been destroyed by the thousand since the week Disney Pinnacle announced The Forge. A new board reads every burn from the blockchain: how many a day, which finishes and pins, and what share of each mint is gone.", url: "/insights/pinnacle-burns" },
       { title: "Which sets can you lock, and what do they cost?", date: "2026-12-24", summary: "Pinnacle's Holiday 2026 draws need a complete set locked for a year, by Tue Dec 29, 9 AM PT. A new board lists every set that qualifies, what each lock earns, and what the set costs at today's lowest listings. Add your wallet to see which ones you already hold.", url: "/insights/pinnacle-set-locks" },
       { title: "Mystery capsule odds and what a capsule is worth", date: "2026-12-06", summary: "Set pages for capsule releases now show Disney Pinnacle's own odds for each finish, what the average capsule is worth at today's prices, and what one of every design costs at live listings. Pin pages show each pin's chance per capsule.", url: "/disney-pinnacle/set/walt-disney-animation-studios-winnie-the-pooh-gingerbread-vol-1" },
       { title: "Three new Pinnacle boards: index, serial premiums, squeeze", date: "2026-11-23", summary: "The RPC Index now tracks Disney Pinnacle by edition type; a serial board shows what #1 and perfect serials really sell for; and a squeeze board ranks pins by how few collectors are listing them.", url: "/insights/pinnacle-market" },
@@ -687,6 +688,10 @@ export function requirePublishedCollection(id: string): Collection {
 // Collections that show NO lock UI. Disney Pinnacle has no collector-facing
 // locking (Trevor, 2026-09-27), so every lock figure, column, filter and caption
 // is HIDDEN for it — not "—", which says "unknown" when there is nothing to know.
+//
+// 2026-12-24: collectors now DO lock sets in the Disney Pinnacle app (draw entries), but whose pins are locked is held
+// by the issuer, not on chain and not in any public read, so a wallet's locked split still cannot be shown. The issuer's
+// locked count per pin (atlas_edition_supply.locked) feeds /insights/pinnacle-set-locks only.
 //
 // ⚠ THE DATA IS NOT WRONG — DO NOT "FIX" THE LOCK LANE. `is_locked = true` on
 // ~375 Pinnacle rows (09-27) is the contract's own `Pinnacle.NFT.isLocked()`:

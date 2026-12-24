@@ -141,8 +141,7 @@ export default function PinnacleScarcityBoardClient({
         <div className="rpc-ps-eyebrow">RPC Insights · Public</div>
         <h1 className="rpc-ps-h1">Pinnacle Scarcity Board</h1>
         <p className="rpc-ps-lede">
-          Disney Pinnacle has no lock, and this board does not rank by burned
-          supply. Its scarcity comes from <strong>low mint counts</strong>{" "}
+          This board does not count locked or burned pins. Its scarcity comes from <strong>low mint counts</strong>{" "}
           within a variant family, <strong>chaser status</strong>, and
           premium variants. This board ranks editions by how far below their
           variant family&apos;s average mint they sit.

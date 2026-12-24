@@ -402,6 +402,14 @@ export const INSIGHTS_BOARDS: readonly InsightsBoard[] = [
     publicApi: true,
   },
   {
+    slug: "pinnacle-burns",
+    kind: "dataset",
+    name: "Disney Pinnacle Burns",
+    description:
+      "Disney Pinnacle pins destroyed on the Flow blockchain since December 10, 2026: per day, per finish and per pin, with the share of each pin's mint that is gone.",
+    publicApi: true,
+  },
+  {
     slug: "pinnacle-squeeze",
     kind: "dataset",
     name: "Disney Pinnacle Squeeze Board",

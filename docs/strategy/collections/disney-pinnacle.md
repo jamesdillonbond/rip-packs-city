@@ -1,7 +1,35 @@
-# Disney Pinnacle — collection roadmap (refreshed 2026-10-17, PT; parity matrix 2026-10-26)
+# Disney Pinnacle — collection roadmap (refreshed 2026-12-24, PT; parity matrix 2026-10-26, rows added since)
 > Dated snapshot; every number is a dated sample — re-derive before quoting. Canonical plan: [roadmap-2026-10-17.md](../roadmap-2026-10-17.md). Defects: [known-issues.md](../../reference/known-issues.md) (item text wins over this file).
 
-## ⭐ 2026-12-06 — full audit and QA pass (read first)
+## ⭐ 2026-12-24 — native-update research and feature pass (read first)
+
+Trevor, 12-24: "continuing to build out features, roadmaps, research, and feature parity for Pinnacle … Look at recent native updates and features we should build for." Dated samples, 12-24 7:50–9:30 AM PT.
+
+**What Disney Pinnacle launched (its own news and rules pages, read 12-24).**
+
+| Native update | Dates (PT) | What RPC does with it |
+|---|---|---|
+| **Holiday 2026** (Princess, Pixar, Muppets): $5 capsules with a new edition type, **Limited Release**; draws for a $50 LE Pack, $20 Collector Pack, $500 Collector Box; entries earned by locking a complete set in one finish for a year | locks close Tue 12-29 9 AM; leftovers to 1-4 9 AM | `/insights/pinnacle-set-locks`; drops calendar corrected; Limited Release sales tiered in the RPC Index |
+| **The Forge**: recast pins for Prisms, redeem Prisms for offers; Starter, Legendary, Genesis and locked pins cannot be recast | announced 12-18, "opens next week, early access first" | `/insights/pinnacle-burns`. The offers and Prism values are not public: see Next |
+| **Pin-Mas Advent Calendars** ($10 / $50 / $300) | sales to 1-1 9 AM | on the drops calendar |
+| **Daily Trivia**: 14 runs in a monthly window earns a pin | since 12-23 | nothing yet (see Next) |
+| Winnie the Pooh Gingerbread Vol.1 background: lock 15 designs in one finish | to 1-5 9 AM | a row on the set-locks board |
+
+**Measured.**
+- **Burns are real and large.** Pins are destroyed through a burner: `Pinnacle.Withdraw` + `Pinnacle.NFT.ResourceDestroyed` in one transaction. `OpenEditionNFTBurned` never fires. 27,770 pins since 12-10 (46 that day, then from 12-17 on), 1,467 editions, about 7,700 in the last 24 h by 111 wallets. The chain does not say why.
+- **Locks are the issuer's record, not the chain's.** The generic NFTLocker has never held a Pinnacle pin (All Day as positive control). Whose pins are locked is not readable; how many copies of a pin are locked is (`atlas_edition_supply.locked`: 6,925 pins, 461 editions).
+- **Unnamed sales.** 741 sales since 12-10 had no `render_id`, mostly $1 pins bought and burned before the holder walk could name them. The burn event carries the edition, so the burns lane names them (fill-only).
+
+**Shipped 12-24.** Draw closes and off-feed sales on `/insights/drops`; `/insights/pinnacle-set-locks`; lane `pinnacle-burns` + `/insights/pinnacle-burns`; Limited Release in `pinnacle_market_index_daily`; concierge boards `pinnacle_set_locks` and `pinnacle_burns`.
+
+**Next, in order.**
+1. **The Forge's offers, once it opens.** What a pin is worth in Prisms against its lowest ask is the "Trade In or Sell?" question Top Shot already has a tool for. *Gate:* Disney Pinnacle publishing Prism values. *Falsifier:* values shown only inside a signed-in app; then no tool, only the burn board.
+2. **Did the holiday packs pay?** LE Packs, Collector Packs, Boxes and Chance Packs open from 12-29. Pack Reality picks up a drop when its opens are priced. *Check 12-30:* each of the nine draws has a row or a stated reason.
+3. **Locked supply on the pin page and the squeeze board.** The issuer's per-pin locked count is a true number and changes how many copies can be listed. It is a lock figure, so it needs Trevor's word against the 09-27 "no lock UI" decision (below).
+4. **Name a still-held unnamed pin from the buyer's wallet.** Proven on three pins; worth a lane only if the unnamed count stays above ~100 after the burns lane catches up.
+5. **Trivia pin.** Watch the monthly pin's floor once the first window pays out (14 runs); a board only if it trades.
+
+## 2026-12-06 — full audit and QA pass
 
 Trevor, 12-06: "Do a full audit and QA on everything related to Pinnacle. Work our roadmap, features around Pinnacle, and look for new features we should bring over from other collections we support along with new ideas that make sense for what's going on. Look for pipeline improvements. Fix anything you encounter." Dated samples, 12-06 ~9:50–11:30 AM PT. Ledger entries 12-06 10:10 AM and 10:43 AM PT; session entry in `docs/sessions/2026-12.md`.
 
@@ -69,6 +97,8 @@ Read from the registry (`lib/collections.ts`), the shared `[collection]` routes,
 | Pin page: insight chips | ✓ | ✓ (11-23, pass 4) | "Featured in Insights": scarcity · listed squeeze · bulk buying · #1/perfect sale · pack reality, each only when true and read (`lib/pinnacle/pin-insight-chips.ts`). Pack pages also show the drop's Pack Reality row |
 | Set page: mystery-capsule odds and value | — (Top Shot publishes pack odds per pack page) | ✓ (12-06) | `get_pinnacle_capsule_ev` over the issuer's release book; per finish chance, average capsule, cost of one of every design; no value for a release with a packed pool |
 | Pin page: chance per capsule | — | ✓ (12-06) | the issuer's own odds; only for a pin a capsule release sells |
+| Insights: supply burned (Top Shot / All Day squeeze) | ✓ | ✓ (12-24) | `/insights/pinnacle-burns` over `get_pinnacle_burn_board`; burns only, since locks are not attributable |
+| Insights: lock-event helper | ✗ | ✓ (12-24) | `/insights/pinnacle-set-locks`; add the next event to `LOCK_EVENTS` (`lib/pinnacle/set-locks-view.ts`) from its official rules |
 | Concierge: capsule odds | — | ✓ (12-06) | `get_insight_board` board `pinnacle_capsules`; never estimates odds for a pin outside a capsule release |
 | Top Sales board | ✓ | ✓ (new) | `v_pinnacle_top_sales` merged server-side; was an accepted filter that always read 0 rows |
 | Concierge: top sales | ✓ | ✓ (new) | via the board |
@@ -139,7 +169,7 @@ Read from the registry (`lib/collections.ts`), the shared `[collection]` routes,
 - Pinnacle's HIGH/MED share is its own leg and basis. It is never averaged with, or summed into, the other collections (`lib/fmv-accuracy/fetchers.ts`; /legal/fmv-methodology says so publicly).
 - Render FMV = the recency-weighted median (#155). Young-render caps (10-09). Serial premium = #1 and perfect only (Trevor 09-27).
 - Pack EV is per drop, not per sub-pool (#157).
-- `is_locked` is contract maturity: keep the data, no lock UI (`COLLECTIONS_WITHOUT_LOCKING`).
+- `is_locked` is contract maturity: keep the data, no lock UI (`COLLECTIONS_WITHOUT_LOCKING`). 12-24: collectors now lock sets in the app; the rule stands because whose pins are locked is not public.
 - A character page keys on the `characters` trait, never `character_name`. Franchise slugs drop ™.
 - Writers obey the grain too: names come from the catalog by render_id (#151).
 - Do **not** add a zero-yield suppression for the pack-open lanes. The 09-12 metadata-backfill failure was exactly "ok while writing nothing" (10-17 overnight).

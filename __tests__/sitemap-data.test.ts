@@ -470,7 +470,9 @@ describe("segment 0 — static + insights + overviews + series + profiles", () =
     // 127 → 128 2026-12-21 ~10 AM PT: /sealed launched (Trevor's OK; games past the verified-MSRP bar only).
     // 128 → 129 2026-12-24: /insights/allday-big-weeks (NFL All Day Big Weeks).
     // 129 → 130 2026-12-24: /insights/pinnacle-set-locks (Disney Pinnacle Set Locks).
-    expect(s).toHaveLength(130)
+    // 130 → 131 2026-12-24: /insights/pinnacle-burns (Disney Pinnacle Burns).
+    expect(s).toHaveLength(131)
+    expect(s.find((x) => x.url === `${BASE}/insights/pinnacle-burns`)).toBeTruthy()
     expect(s.find((x) => x.url === `${BASE}/insights/pinnacle-set-locks`)).toBeTruthy()
     expect(s.find((x) => x.url === `${BASE}/insights/allday-big-weeks`)).toBeTruthy()
     expect(s.find((x) => x.url === `${BASE}/sealed`)).toBeTruthy()
