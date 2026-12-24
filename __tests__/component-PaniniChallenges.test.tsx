@@ -1,0 +1,75 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
+import { render, cleanup, fireEvent, screen, waitFor } from "@testing-library/react"
+
+/** The Panini Challenges page. Held: four different states are never collapsed into "none"; a failed username check
+ *  says the costs are full costs; the steps of one series sit together. */
+
+vi.mock("next/link", () => ({ default: ({ children, href }: { children?: React.ReactNode; href?: string }) => <a href={href}>{children}</a> }))
+import type React from "react"
+import PaniniChallenges, { groupSteps } from "@/components/panini/PaniniChallenges"
+import type { PaniniChallenge, PaniniChallengesRead } from "@/lib/panini/challenges"
+
+const card = (id: string, ask: number | null, owned: number | null = null) => ({ external_id: id, player_name: `Player ${id}`, set_name: "S", parallel: "Silver", mint_cap: 25, thumbnail_url: null, product_name: "X", fmv_usd: 9, low_ask_usd: ask, owned })
+const ch = (id: number, title: string, step: number | null, cards: PaniniChallenge["cards"], required = cards.length): PaniniChallenge => ({ id, title, step, steps: step ? 2 : null, cards_required: required, ends_at: "2026-12-28T15:00:00Z", cards })
+const read = (over: Partial<PaniniChallengesRead> = {}): PaniniChallengesRead => ({
+  read_at: "2026-12-25T02:10:00Z", username: null, source: null, username_seen: null,
+  challenges: [
+    ch(2, "2026 Panini NFT Prizm WNBA - Rainbow - Red Power - Jaquez", 2, [card("a", 30), card("b", null)]),
+    ch(1, "2026 Panini NFT Prizm WNBA - Rainbow - Lime Green - Jaquez", 1, [card("a", 30)]),
+    ch(3, "2026 Panini NFT Mangaverse Football - Colorize - Sehorn", null, [], 4),
+  ], ...over,
+})
+let answer: () => Response
+beforeEach(() => { vi.stubGlobal("fetch", vi.fn(async () => answer())) })
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.localStorage.clear() })
+const show = (initial: PaniniChallengesRead | null, stale = false) => render(<PaniniChallenges collection="panini-blockchain" initial={initial} stale={stale} />)
+
+describe("Panini Challenges", () => {
+  it("prices what is on sale, counts what is not, and shows no cost for an unread card list", () => {
+    show(read())
+    expect(screen.getByTestId("panini-challenge-2").textContent).toContain("$30.00")
+    expect(screen.getByTestId("panini-challenge-2").textContent).toContain("1 not for sale right now")
+    const unread = screen.getByTestId("panini-challenge-3").textContent!
+    expect(unread).toContain("no cost to show")
+    expect(unread).not.toContain("$")
+    // Steps of one series share a card, in order.
+    expect(groupSteps(read().challenges).map((g) => g.map((c) => c.id))).toEqual([[1, 2], [3]])
+    expect(document.body.textContent).toContain("7:00 AM PT")
+  })
+  it("failed, never read, old and none are four different messages", () => {
+    show(null)
+    expect(document.body.textContent).toMatch(/Couldn.t load/)
+    cleanup()
+    show(read({ read_at: null, challenges: [] }))
+    expect(screen.getByTestId("panini-challenges-unread")).toBeTruthy()
+    expect(screen.queryByTestId("panini-challenges-none")).toBeNull()
+    cleanup()
+    show(read({ challenges: [] }), true)
+    expect(screen.getByTestId("panini-challenges-stale").textContent).toContain("may be missing")
+    expect(screen.queryByTestId("panini-challenges-none")).toBeNull()
+    cleanup()
+    show(read({ challenges: [] }))
+    expect(screen.getByTestId("panini-challenges-none")).toBeTruthy()
+  })
+  it("a username shows what is still needed; a failed check says these are full costs and can be retried", async () => {
+    answer = () => new Response("{}", { status: 503, headers: { "content-type": "application/json" } })
+    show(read())
+    fireEvent.change(screen.getByLabelText(/what you still need/), { target: { value: "Bob" } })
+    fireEvent.click(screen.getByRole("button", { name: "Check" }))
+    await waitFor(() => expect(screen.getByTestId("panini-challenges-status").textContent).toContain("full costs"))
+    expect(document.body.textContent).not.toMatch(/You have \d/)
+    answer = () => new Response(JSON.stringify(read({ username: "bob", source: "seen", username_seen: true, challenges: [ch(2, "2026 Panini NFT Prizm WNBA - Rainbow - Red Power - Jaquez", 2, [card("a", 30, 1), card("b", 4, 0)])] })), { status: 200, headers: { "content-type": "application/json" } })
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }))
+    await waitFor(() => expect(screen.getByTestId("panini-challenge-2").textContent).toContain("You have 1 of 2. $4.00 for the 1 on sale."))
+    expect(screen.getByTestId("panini-challenges-status").textContent).toContain("may hold more")
+    expect(document.body.textContent).toContain("You have it")
+  })
+  it("a malformed username is refused without a read", () => {
+    show(read())
+    fireEvent.change(screen.getByLabelText(/what you still need/), { target: { value: "a b;" } })
+    fireEvent.click(screen.getByRole("button", { name: "Check" }))
+    expect(screen.getByRole("alert").textContent).toContain("doesn't look like")
+    expect(fetch).not.toHaveBeenCalled()
+  })
+})

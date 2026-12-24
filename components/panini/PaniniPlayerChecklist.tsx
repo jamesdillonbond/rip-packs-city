@@ -16,11 +16,12 @@
 //    headline; an ask on a card RPC hasn't priced is shown separately; unpriced cards are counted, never $0.
 // No FMV confidence anywhere (internal only, 10-18). Brand tokens only.
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react"
+import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import MomentMedia from "@/components/MomentMedia"
 import { EM_DASH, fmtCount, fmtUsd } from "@/components/entity/_shared"
-import { PANINI_USERNAME_STORAGE_KEY, normalizePaniniUsernameClient as normalizePaniniUsername } from "@/lib/panini/username-storage"
+import { savePaniniUsername, useSavedPaniniUsername } from "@/components/panini/saved-username"
+import { normalizePaniniUsernameClient as normalizePaniniUsername } from "@/lib/panini/username-storage"
 import { PANINI_FMV_SOURCE_NOTE } from "@/lib/panini/fmv-source-note"
 import {
   fetchPaniniChecklist,
@@ -32,38 +33,12 @@ import {
   type PaniniChecklistSubject,
 } from "@/lib/panini/player-checklist"
 
-const USERNAME_EVENT = "rpc-panini-username"
 /**
  * Tiles rendered before "Show all". 24, not Pinnacle's 120 (2026-11-23 mobile read): at 390 px the tiles sit two to a
  * row, so 120 made a ~37,000 px panel on Lillard's page and pushed Editions, Bio and Recent Games a long scroll
  * down; a franchise hub panel holds up to 737 cards. "Missing only" and "Show all" reach the rest.
  */
 export const PANINI_CHECKLIST_PAGE = 24
-
-// Read through useSyncExternalStore: the server snapshot is null, so SSR and the first client render agree (no
-// #418), and no setState runs inside an effect.
-function subscribeUsername(cb: () => void): () => void {
-  window.addEventListener("storage", cb)
-  window.addEventListener(USERNAME_EVENT, cb)
-  return () => {
-    window.removeEventListener("storage", cb)
-    window.removeEventListener(USERNAME_EVENT, cb)
-  }
-}
-function readSavedUsername(): string | null {
-  try {
-    return normalizePaniniUsername(window.localStorage.getItem(PANINI_USERNAME_STORAGE_KEY) ?? "")
-  } catch {
-    return null
-  }
-}
-function writeSavedUsername(v: string | null): void {
-  try {
-    if (v) window.localStorage.setItem(PANINI_USERNAME_STORAGE_KEY, v)
-    else window.localStorage.removeItem(PANINI_USERNAME_STORAGE_KEY)
-  } catch { /* localStorage unavailable */ }
-  window.dispatchEvent(new Event(USERNAME_EVENT))
-}
 
 function ptDateTime(iso: string | null): string {
   if (!iso) return EM_DASH
@@ -103,7 +78,7 @@ export default function PaniniPlayerChecklist({ slug, player, franchise, product
   )
   const subjectKey = pSlug ? `r:${pSlug}` : fLeague && fTeam ? `f:${fLeague}:${fTeam}` : `p:${slug ?? ""}`
   const unitMany = pSlug ? (product?.subjects?.trim() || "Players").toLowerCase() : "cards"
-  const username = useSyncExternalStore(subscribeUsername, readSavedUsername, () => null)
+  const username = useSavedPaniniUsername()
   const [draft, setDraft] = useState("")
   const [inputError, setInputError] = useState<string | null>(null)
   const [missingOnly, setMissingOnly] = useState(false)
@@ -127,12 +102,12 @@ export default function PaniniPlayerChecklist({ slug, player, franchise, product
       return
     }
     setInputError(null)
-    writeSavedUsername(u)
+    savePaniniUsername(u)
   }
   const onClear = () => {
     setDraft("")
     setMissingOnly(false)
-    writeSavedUsername(null)
+    savePaniniUsername(null)
   }
 
   const data = state.kind === "ok" ? state.data : null

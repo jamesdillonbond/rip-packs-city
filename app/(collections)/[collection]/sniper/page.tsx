@@ -68,6 +68,9 @@ export default async function SniperPage(props: { params: Promise<{ collection: 
         <Link href={`/${collection}/hot-floors`} className="rpc-mono" data-testid="panini-hot-floors-link" style={{ display: "inline-block", marginTop: 16, fontSize: 11, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--rpc-red-text)", textDecoration: "none" }}>
           Hot Floors — editions being swept →
         </Link>
+        <Link href={`/${collection}/challenges`} className="rpc-mono" data-testid="panini-challenges-link" style={{ display: "block", marginTop: 12, fontSize: 11, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--rpc-red-text)", textDecoration: "none" }}>
+          Challenges — what finishing each one costs →
+        </Link>
       </>
     )
   }

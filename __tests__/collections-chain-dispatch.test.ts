@@ -115,7 +115,8 @@ describe("dbChain registry invariant", () => {
     // server-seeded into PaniniSniper. Pinned below.
     // ⭐ `analytics` joined 2026-09-28 — an ARM over panini_sales. Pinned below.
     // ⭐ `hot-floors` joined 2026-10-25 — an ARM: get_panini_hot_floors over panini_sales. Pinned below.
-    "": ["overview", "market", "packs", "sets", "collection", "sniper", "analytics", "hot-floors"],
+    // ⭐ `challenges` joined 2026-12-24 — an ARM: get_panini_challenges, never Top Shot's board. Pinned below.
+    "": ["overview", "market", "packs", "sets", "collection", "sniper", "analytics", "hot-floors", "challenges"],
   }
 
   it("every published NON-Flow collection exposes only pages that have a dispatch for its chain", () => {
@@ -242,6 +243,17 @@ describe("dbChain registry invariant", () => {
     expect(page).toContain("fetchPaniniHotFloors()")
     expect(page).toContain("<PaniniHotFloors")
     expect(read("lib/hot-floors/panini.ts")).toContain('db.rpc("get_panini_hot_floors"')
+  })
+
+  it("⚠ Panini's `challenges` permission is backed by a Panini arm that returns before the Top Shot board", () => {
+    const read = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8")
+    const page = read("app/(collections)/[collection]/challenges/page.tsx")
+    const arm = page.indexOf('collectionId === "panini-blockchain"')
+    expect(arm).toBeGreaterThan(-1)
+    expect(arm).toBeLessThan(page.indexOf('collectionId !== "nba-top-shot"'))
+    expect(arm).toBeLessThan(page.indexOf("<ChallengesBoard"))
+    expect(page.slice(arm)).toMatch(/fetchPaniniChallenges\(\)[\s\S]{0,80}return <PaniniChallenges/)
+    expect(read("lib/panini/challenges-read.ts")).toContain('"get_panini_challenges"')
   })
 
   it("⚠ Panini's `sniper` permission is backed by a Panini arm over the deal snapshot", () => {

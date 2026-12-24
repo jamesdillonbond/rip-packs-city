@@ -47,6 +47,7 @@ import { editionUpsertBatches } from "@/lib/chains/panini/edition-upsert-batches
 import { parseProductNameObservations, decideProductNames } from "@/lib/chains/panini/product-names";
 import { bearerMatches } from "@/lib/auth/bearer-secret";
 import { normalizePaniniPackDrops } from "@/lib/panini/pack-drops";
+import { parseChallengePayload } from "@/lib/panini/challenges";
 import { selectHotPskus, PANINI_HOT_SOLD_DAYS } from "@/lib/chains/panini/hot-walk";
 
 export const dynamic = "force-dynamic";
@@ -351,6 +352,34 @@ async function upsertPackDrops(payload: unknown, nowIso: string): Promise<{ offe
   return { offered: rows.length, written: error ? 0 : (data?.length ?? 0), error: error ? error.message : null };
 }
 
+// CHALLENGES (2026-12-24, migration 20261224202243): Panini's live collecting challenges (scripts/panini-challenges.mjs
+// → lib/panini/challenges.ts). The card list is replaced only when this read returned it whole: cards first written,
+// then the ones no longer asked for removed, then cards_read_at stamped, so a half-finished write is never "read".
+async function upsertChallenges(payload: unknown, nowIso: string): Promise<{ offered: number; written: number; cards: number; rejected: number; without_cards: number; error: string | null }> {
+  const { rows, rejected } = parseChallengePayload(payload);
+  const out = { offered: rows.length, written: 0, cards: 0, rejected, without_cards: rows.filter((r) => !r.cards).length, error: null as string | null };
+  if (!rows.length) return out;
+  const db = supabaseAdmin as any;
+  const head = await db.from("panini_challenges")
+    .upsert(rows.map(({ cards: _cards, ...r }) => ({ ...r, last_seen_at: nowIso })), { onConflict: "challenge_id" })
+    .select("challenge_id");
+  if (head.error) return { ...out, error: head.error.message };
+  out.written = head.data?.length ?? 0;
+  for (const r of rows) {
+    if (!r.cards) continue;
+    const put = await db.from("panini_challenge_cards")
+      .upsert(r.cards.map((psku, i) => ({ challenge_id: r.challenge_id, psku, position: i + 1 })), { onConflict: "challenge_id,psku" })
+      .select("psku");
+    if (put.error) return { ...out, error: `cards ${r.challenge_id}: ${put.error.message}` };
+    out.cards += put.data?.length ?? 0;
+    const drop = await db.from("panini_challenge_cards").delete().eq("challenge_id", r.challenge_id).not("psku", "in", `(${r.cards.join(",")})`);
+    if (drop.error) return { ...out, error: `old cards ${r.challenge_id}: ${drop.error.message}` };
+    const stamp = await db.from("panini_challenges").update({ cards_read_at: nowIso }).eq("challenge_id", r.challenge_id);
+    if (stamp.error) return { ...out, error: `stamp ${r.challenge_id}: ${stamp.error.message}` };
+  }
+  return out;
+}
+
 async function logRun(startedAtIso: string, found: number, written: number, ok: boolean, error: string | null, extra: any, pipeline: string = PIPELINE) {
   try {
     await (supabaseAdmin as any).rpc("log_pipeline_run", {
@@ -419,6 +448,16 @@ export async function POST(req: NextRequest) {
     await logRun(startedAtIso, pd.offered, pd.written, pd.error === null && pd.written === pd.offered, pd.error,
       { pack_drops: { offered: pd.offered, written: pd.written, store: Array.isArray(packDropsBody.store) ? packDropsBody.store.length : 0, timeline: Array.isArray(packDropsBody.timeline) ? packDropsBody.timeline.length : 0 } }, PIPELINE_ENUM);
   }
+  const challengesBody = body.challenges && typeof body.challenges === "object" && !Array.isArray(body.challenges) ? body.challenges : null;
+  if (challengesBody) {
+    const cr = await upsertChallenges(challengesBody, startedAtIso);
+    const listed = Number(challengesBody.listed) || 0;
+    // A walk that opened the list and read nothing is a failed read, not "Panini runs no challenges".
+    const walkError = typeof challengesBody.error === "string" ? challengesBody.error.slice(0, 200) : listed > 0 && cr.offered === 0 ? "listed but none read" : null;
+    const error = cr.error ?? walkError;
+    await logRun(startedAtIso, cr.offered, cr.written, error === null && cr.written === cr.offered, error,
+      { challenges: { listed, offered: cr.offered, written: cr.written, cards: cr.cards, rejected: cr.rejected, without_cards: cr.without_cards, unread: Number(challengesBody.unread) || 0, complete: challengesBody.complete === true } }, PIPELINE_ENUM);
+  }
   const nameObs = parseProductNameObservations(body.product_names);
   if (nameObs.length) {
     const { named, ambiguous } = decideProductNames(nameObs);
@@ -427,7 +466,7 @@ export async function POST(req: NextRequest) {
       { product_names: { offered: nameObs.length, decided: named.length, ambiguous: ambiguous.length, named: res.written, not_updated: res.notUpdated } }, PIPELINE_ENUM);
   }
   if (!found) {
-    if (enumStats || stall || nameObs.length || products.length || packPages.length || packDropsBody) return NextResponse.json({ accepted: true, logged: "discovery" }, { status: 202 });
+    if (enumStats || stall || nameObs.length || products.length || packPages.length || packDropsBody || challengesBody) return NextResponse.json({ accepted: true, logged: "discovery" }, { status: 202 });
     await logRun(startedAtIso, 0, 0, true, null, { skip: "empty" });
     return NextResponse.json({ accepted: false, skipped: "empty" }, { status: 202 });
   }

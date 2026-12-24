@@ -493,7 +493,8 @@ export const RETIRED_COLLECTION_TABS: ReadonlySet<string> = new Set([
     // `sniper` left 2026-09-28: the hourly panini-boards deal snapshot.
     // `analytics` left 2026-09-28: sales analytics over panini_sales.
     // `hot-floors` left 2026-10-25: sweeps over panini_sales (get_panini_hot_floors).
-    "pack-sniper", "challenges",
+    // `challenges` left 2026-12-24: Panini's own challenges (get_panini_challenges).
+    "pack-sniper",
     "play", "badges", "fast-break", "road-to-the-ring", "series", "profile",
     // 2026-12-24: BALLERZ' own tabs (Panini's teams are /panini-blockchain/team/<slug> pages).
     "teams", "traits",
@@ -1234,6 +1235,9 @@ export function isPublicPath(pathname: string, method: string): boolean {
       pathname === "/panini-blockchain/collection" ||
       pathname === "/panini-blockchain/sniper" ||
       pathname === "/panini-blockchain/analytics" ||
+      // 2026-12-24 — CHALLENGES joins: its one client fetch is /api/panini-challenges, a GET-only service-role read
+      // of Panini's public challenges, asks and holder names. The username is typed by the reader; no session.
+      pathname === "/panini-blockchain/challenges" ||
       pathname === "/panini-blockchain/hot-floors")
   ) {
     return true
@@ -1352,6 +1356,8 @@ export function isPublicPath(pathname: string, method: string): boolean {
     // 2026-12-24: every league / brand and product for the browse sheet on each Panini page (catalogue data
     // only: panini_product_rollup + get_panini_property_board). GET-only, no session.
     "/api/panini-catalogue",
+    // 2026-12-24: Panini's Challenges page backend — same commit as the page. GET-only, no session.
+    "/api/panini-challenges",
     // 2026-11-26: the same index for Candy's tabs (catalogue data only: get_candy_property_board).
     "/api/candy-properties",
     // 2026-11-26: a Panini username's / Solana wallet's cards by league or brand — the same public holdings

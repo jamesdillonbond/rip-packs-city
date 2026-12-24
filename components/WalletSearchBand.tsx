@@ -248,6 +248,8 @@ export default function WalletSearchBand({
     // next step because this guard returned null for them.
     if (c && c.chain === "panini") {
       if (pathname === `/${collectionId}/collection`) return null // the tool itself
+      // 2026-12-24: Challenges asks for the same username in its own box; two on one screen read as two tools.
+      if (pathname === `/${collectionId}/challenges`) return null
       return <PaniniUsernameBand collectionId={collectionId} />
     }
     if (c && c.dbChain !== "flow") return null

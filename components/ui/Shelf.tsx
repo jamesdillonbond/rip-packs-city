@@ -5,7 +5,7 @@
 // One horizontal row of tiles (2026-12-24): swipe on a phone, arrow buttons or the keyboard on a desktop. Every
 // tile stays in the DOM, so every link is in the served HTML. The scroller is a named, focusable region
 // (lib/a11y/scroll-region.ts, label from the caller, so the class is its own rather than .rpc-scroll-x, whose
-// guard wants a literal; __tests__/component-Shelf.test.tsx holds the same property here). The arrow buttons appear only when the row is wider than its box, and each is disabled at
+// guard wants a literal; __tests__/component-PaniniProductGallery.test.tsx holds the same property here). The arrow buttons appear only when the row is wider than its box, and each is disabled at
 // its end. The row scrolls itself only, never the page.
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"

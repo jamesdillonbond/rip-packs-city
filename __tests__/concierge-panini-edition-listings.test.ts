@@ -197,7 +197,6 @@ describe("Top Shot wallet tools on a Panini page never look a Panini username up
   it.each([
     ["check_wallet_squeeze", { walletAddress: "joe" }],
     ["get_collector_report", { walletAddress: "joe" }],
-    ["get_challenges", { walletAddress: "joe" }],
     ["get_collection_snapshot", { walletAddress: "joe" }],
   ])("%s refuses a Panini username and never resolves it as Top Shot", async (tool, input) => {
     const inst = makeInstrumentedSupabaseFixture({})
@@ -209,6 +208,44 @@ describe("Top Shot wallet tools on a Panini page never look a Panini username up
     expect(r.status).toBe("unsupported_collection")
     expect(String(r.message)).toMatch(/not a Top Shot account/)
     expect(inst.rpcCalls.some((c) => c.name === "resolve_topshot_username")).toBe(false)
+  })
+})
+
+/** 2026-12-24 — INVERTED: get_challenges refused here because "Panini has none". It runs its own. */
+describe("get_challenges on a Panini page answers from Panini's own challenges", () => {
+  const card = (id: string, ask: number | null, owned: number | null) => ({ external_id: id, player_name: "Gabriela Jaquez", set_name: "Base", parallel: "Red", mint_cap: 9, thumbnail_url: null, product_name: "X", fmv_usd: 5, low_ask_usd: ask, owned })
+  const read = (over: Record<string, unknown> = {}) => ({
+    read_at: new Date().toISOString(), username: "joe", source: "seen", username_seen: true,
+    challenges: [
+      { id: 1, title: "2026 Panini NFT Prizm WNBA - Rainbow - Lime Green - Gabriela Jaquez", step: 1, steps: 4, cards_required: 3, ends_at: "2099-01-01T15:00:00Z", reward_media_url: null, cards: [card("a", 7.5, 1), card("b", 4, 0), card("c", null, 0)] },
+      { id: 2, title: "2026 Panini NFT Short - Colorize - Sehorn", step: null, steps: null, cards_required: 4, ends_at: "2099-01-01T15:00:00Z", reward_media_url: null, cards: [] },
+    ], ...over,
+  })
+  const ask = async (input: Record<string, unknown>, answer: { data: unknown; error: unknown }) => {
+    const inst = makeInstrumentedSupabaseFixture({ "rpc:get_panini_challenges": answer as never })
+    A.sb = inst.fixture
+    A.state.script = [{ tools: [{ name: "get_challenges", input }] }, { text: "done" }]
+    A.state.cursor = 0
+    await POST(post())
+    return { r: toolResult(), rpcs: inst.rpcCalls.map((c) => c.name) }
+  }
+  it("a username gets what is still needed, never a Top Shot lookup or a Top Shot challenge", async () => {
+    const { r, rpcs } = await ask({ walletAddress: "joe" }, { data: read(), error: null })
+    expect(r).toMatchObject({ status: "ok", collection: "panini-blockchain", active_count: 2 })
+    expect(r.challenges[0]).toMatchObject({ cards_held: 1, cards_still_needed: 2, cost_of_needed_cards_on_sale_usd: 4, needed_cards_not_for_sale: 1, complete: false })
+    expect(r.challenges[1]).toHaveProperty("cost_unknown")
+    expect(r.challenges[1]).not.toHaveProperty("cost_of_needed_cards_on_sale_usd")
+    expect(r.username_note).toContain("may hold more")
+    expect(rpcs).not.toContain("resolve_topshot_username")
+    expect(rpcs).not.toContain("get_active_challenges")
+  })
+  it("a failed read, a list never read and an old empty list never say there are none", async () => {
+    expect((await ask({}, { data: null, error: { message: "boom" } })).r.status).toBe("error")
+    expect((await ask({}, { data: read({ read_at: null, challenges: [] }), error: null })).r.status).toBe("not_read_yet")
+    const old = (await ask({}, { data: read({ read_at: "2026-01-01T00:00:00Z", challenges: [] }), error: null })).r
+    expect(old.active_count).toBeNull()
+    expect(old.note).toContain("old")
+    expect(old.note).not.toContain("no challenge running")
   })
 })
 

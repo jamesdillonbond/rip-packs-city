@@ -62,7 +62,8 @@ export interface PaniniCardTileData {
   low_ask_usd: number | null
 }
 
-export function PaniniCardTile({ collection, card: e }: { collection: string; card: PaniniCardTileData }) {
+/** `flag` replaces the FMV line ("You have it" on a challenge). */
+export function PaniniCardTile({ collection, card: e, flag }: { collection: string; card: PaniniCardTileData; flag?: string | null }) {
   return (
     <ArtTile
       href={`/${collection}/edition/${encodeURIComponent(e.external_id)}`}
@@ -70,7 +71,7 @@ export function PaniniCardTile({ collection, card: e }: { collection: string; ca
       eyebrow={[e.parallel, e.mint_cap ? `/${e.mint_cap}` : null].filter(Boolean).join(" ") || null}
       title={e.player_name ?? e.external_id}
     >
-      FMV {fmtUsd(e.fmv_usd)}
+      {flag ? <b style={{ color: "var(--rpc-text-primary)" }}>{flag}</b> : <>FMV {fmtUsd(e.fmv_usd)}</>}
       <br />
       {e.low_ask_usd != null ? `Ask ${fmtUsd(e.low_ask_usd)}` : "not listed"}
     </ArtTile>

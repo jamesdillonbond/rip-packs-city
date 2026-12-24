@@ -11,6 +11,9 @@ import { getCollection } from "@/lib/collections"
 import { fetchActiveChallenges, fetchChallengeFeed } from "@/lib/challenges/hub-fetchers"
 import { accentText } from "@/lib/accent-text"
 import ChallengesBoard from "@/components/challenges/ChallengesBoard"
+import PaniniChallenges from "@/components/panini/PaniniChallenges"
+import { challengesAreStale } from "@/lib/panini/challenges"
+import { fetchPaniniChallenges } from "@/lib/panini/challenges-read"
 
 export const revalidate = 300
 
@@ -19,6 +22,12 @@ export default async function ChallengesPage(props: { params: Promise<{ collecti
   const { collection: collectionId } = await props.params
   const collection = getCollection(collectionId)
   const accent = collection?.accent ?? "var(--rpc-red)"
+
+  // Panini (2026-12-24): its own challenges, read by the residential runner (get_panini_challenges).
+  if (collectionId === "panini-blockchain") {
+    const read = await fetchPaniniChallenges()
+    return <PaniniChallenges collection={collectionId} initial={read} stale={!!read && read.read_at !== null && challengesAreStale(read.read_at, new Date().getTime())} />
+  }
 
   if (collectionId !== "nba-top-shot") {
     return (

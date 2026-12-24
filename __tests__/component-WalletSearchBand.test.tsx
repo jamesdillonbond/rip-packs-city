@@ -154,6 +154,14 @@ describe("WalletSearchBand", () => {
     expect(input.getAttribute("placeholder")).toBe("Panini username")
   })
 
+  it("stays out of the way where the Panini page has its own username box", () => {
+    for (const path of ["/panini-blockchain/challenges", "/panini-blockchain/collection"]) {
+      mockPath = path
+      const { container } = render(<WalletSearchBand scope="collection" collectionId="panini-blockchain" />)
+      expect(container.querySelector("[data-rpc-panini-band]"), path).toBeNull()
+    }
+  })
+
   it("routes a Panini username to the PUBLIC Panini collection tab and logs the lookup", () => {
     mockPath = "/panini-blockchain/edition/packcard-2420_538246_12857312_29"
     const { container } = render(<WalletSearchBand scope="collection" collectionId="panini-blockchain" />)

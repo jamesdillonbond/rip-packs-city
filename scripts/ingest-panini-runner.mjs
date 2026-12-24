@@ -58,6 +58,7 @@ import readline from "node:readline";
 // browser (this file calls main() at import). See panini-enum-progress.mjs for the full why.
 import { enumProgress, stepStability, enumStopReason } from "./panini-enum-progress.mjs";
 import { tagSaleRecords } from "./panini-sales-list.mjs";
+import { collectChallenges } from "./panini-challenges.mjs";
 import { saleListOf } from "./panini-sales-list.mjs";
 import { buildWalkOrder } from "./panini-walk-order.mjs";
 import { selectPackPages } from "./panini-pack-pages.mjs";
@@ -169,7 +170,7 @@ async function post(payload) {
   // of the grid this walk actually enumerated, and that number previously existed nowhere except
   // a console line nobody reads and a size-capped local JSONL that rotates. A walk that enumerates
   // far less than usual is otherwise indistinguishable from a walk that ran normally.
-  if (!n && !payload.enum && !payload.stall && !payload.pack_drops) return;
+  if (!n && !payload.enum && !payload.stall && !payload.pack_drops && !payload.challenges) return;
   // ALWAYS append the batch to a local backup first — a captured walk is never lost to a bad token;
   // scripts/panini-replay.mjs can POST the file once auth is fixed (no re-walk).
   appendBackup(JSON.stringify(payload) + "\n");
@@ -1130,6 +1131,16 @@ async function main() {
   }
   console.log(`[panini-runner] pack drops: store=${storeDrops.store.length} timeline=${storeDrops.timeline.length}`);
   if (storeDrops.store.length || storeDrops.timeline.length) await post({ pack_drops: storeDrops });
+
+  // --- 1c. CHALLENGES --- (2026-12-24) the live collecting challenges and the cards each requires. Full runs only
+  //     (three a day; challenges last days). About 4 min for 19; bounded at 8. PANINI_CHALLENGES=0 turns it off.
+  if (RUN_MODE === "full" && !HOT && !FOCUS && process.env.PANINI_CHALLENGES !== "0") {
+    await ensurePage("challenges");
+    const t0 = Date.now();
+    const got = await collectChallenges(page, { base: BASE, wait, mark: (s) => watchdog.mark("challenges", s) }).catch((e) => ({ listed: 0, rows: [], unread: 0, complete: false, error: String(e?.message ?? e).slice(0, 200) }));
+    console.log(`[panini-runner] challenges: listed=${got.listed} read=${got.rows.length} unread=${got.unread} complete=${got.complete} in ${Math.round((Date.now() - t0) / 1000)}s${got.error ? ` error=${got.error}` : ""}`);
+    await post({ challenges: got });
+  }
 
   // --- 2. PACKS --- (post IMMEDIATELY after this walk so pack data lands even if the long
   //     per-card walk below stalls; 2.5s wait gives getPackMarketStats time to fire on load)

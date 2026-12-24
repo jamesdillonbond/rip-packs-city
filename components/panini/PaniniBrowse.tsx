@@ -207,6 +207,9 @@ function BrowseSheet({ collection, catalogue, failed, league, product, onClose }
               <Link prefetch={false} href={`/${collection}/product`} onClick={onClose} className="rpc-pill" data-testid="panini-browse-all" style={{ alignSelf: "flex-start" }}>
                 All {catalogue.products.length} products with card art →
               </Link>
+              <Link prefetch={false} href={`/${collection}/challenges`} onClick={onClose} className="rpc-pill" data-testid="panini-browse-challenges" style={{ alignSelf: "flex-start" }}>
+                Challenges and what they cost →
+              </Link>
             </>
           )}
         </div>
