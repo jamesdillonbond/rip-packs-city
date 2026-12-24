@@ -61,7 +61,7 @@ export default function SquadValueHistory({ days, since }: { days: SquadValueDay
                 ))}
               </ShowMoreItems>
             </div>
-            <p style={{ ...muted, fontSize: 12, marginTop: 4 }}>{`The squad estimate, recorded each morning since ${dayText(since, year)}. It moves when Players are bought or sold and when recent sales move.`}</p>
+            <p style={{ ...muted, fontSize: 12, marginTop: 4 }}>{`The squad estimate, recorded each morning since ${dayText(since, year)}. It moves when Players are bought or sold and when recent sales move. A Player's new rating can take up to a week to count here.`}</p>
           </>
         )}
     </div>

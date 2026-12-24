@@ -769,6 +769,7 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
           <h2 style={h2}>Player prices by rating</h2>
           <p style={{ ...muted, marginBottom: 12 }}>Median sale over the last 30 days, by rating at the time of sale and position group. Sales count in brackets; cells with fewer than 3 sales are left blank. One-cent transfers between wallets are not counted.</p>
           {ladder.ok ? <CompLadder rows={ladder.value} /> : <Unavailable what="Player prices" />}
+          <p style={{ ...muted, marginTop: 8 }}><Link href="/insights/mfl-player-prices">What age and a fresh pull do to a price →</Link></p>
         </section>
       ) : null}
 
@@ -1220,6 +1221,7 @@ async function MflPlayers({ cid, searchParams }: { cid: string; searchParams: SP
     </section>
     <section className="rpc-card" style={card} aria-label="Every MFL Player" id="catalog" data-jump-section="Every Player">
       <h2 style={h2}>Every Player</h2>
+      <p style={{ ...muted, marginBottom: 12 }}><Link href="/insights/mfl-player-prices">What age and a fresh pull do to a price →</Link></p>
       <form method="get" action="/mfl/market#catalog" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12, alignItems: "center" }}>
         <label style={muted}>{"Rating "}<input name="cmin" inputMode="numeric" defaultValue={cmin ?? ""} placeholder="min" size={4} style={field} aria-label="Minimum rating" /></label>
         <label style={muted}><input name="cmax" inputMode="numeric" defaultValue={cmax ?? ""} placeholder="max" size={4} style={field} aria-label="Maximum rating" /></label>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { MFL_SEASON, MFL_SEASON_TURNS, ageNow, knownTurnTimes, lastSeasonTurn, mflSeasonNow, seasonDateLabel } from "@/lib/flow-items/mfl-season"
-import { MFL_WINDOW_OPENED, windowPace } from "@/components/item-collection/MflNav"
+import { MFL_WINDOW_OPENED, windowPace } from "@/lib/flow-items/mfl-season"
 import type { MflDailyRow } from "@/lib/flow-items/read"
 
 // 2026-12-24: every MFL Player ages a year at a season turn. RPC's detector could not see the Season 19

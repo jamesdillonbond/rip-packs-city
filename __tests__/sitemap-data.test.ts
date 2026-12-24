@@ -487,7 +487,9 @@ describe("segment 0 — static + insights + overviews + series + profiles", () =
     // 129 → 130 2026-12-24: /insights/pinnacle-set-locks (Disney Pinnacle Set Locks).
     // 130 → 131 2026-12-24: /insights/pinnacle-burns (Disney Pinnacle Burns).
     // 131 → 132 2026-12-24: /candy-mlb/browse (every Candy collection).
-    expect(s).toHaveLength(132)
+    // 132 → 133 2026-12-24: /insights/mfl-player-prices (MFL Player Prices).
+    expect(s).toHaveLength(133)
+    expect(s.find((x) => x.url === `${BASE}/insights/mfl-player-prices`)).toBeTruthy()
     expect(s.find((x) => x.url === `${BASE}/candy-mlb/browse`)).toBeTruthy()
     expect(s.find((x) => x.url === `${BASE}/insights/pinnacle-burns`)).toBeTruthy()
     expect(s.find((x) => x.url === `${BASE}/insights/pinnacle-set-locks`)).toBeTruthy()

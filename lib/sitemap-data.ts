@@ -1103,6 +1103,7 @@ export const INSIGHT_ROUTES: readonly string[] = [
   'pinnacle-squeeze',
   'pinnacle-set-locks',
   'pinnacle-burns',
+  'mfl-player-prices',
   'candy-serial-premiums',
   'candy-squeeze',
   'candy-set-completers',

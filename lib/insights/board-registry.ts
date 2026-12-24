@@ -402,6 +402,14 @@ export const INSIGHTS_BOARDS: readonly InsightsBoard[] = [
     publicApi: true,
   },
   {
+    slug: "mfl-player-prices",
+    kind: "dataset",
+    name: "MFL Player Prices",
+    description:
+      "What MFL (Metaverse Football League) Players sell for by rating and age, how just-pulled Players compare with the rest, and what age does to a price, from sales recorded on the Flow blockchain.",
+    publicApi: true,
+  },
+  {
     slug: "pinnacle-burns",
     kind: "dataset",
     name: "Disney Pinnacle Burns",

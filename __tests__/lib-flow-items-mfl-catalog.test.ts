@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { MFL_BACKFILL_MAX_IDS, MFL_CATALOG_SLICES, MFL_PLAYER_BATCH, MFL_PLAYER_DATA_SCRIPT, catalogRow, runMflCatalogWalk, sliceForDay, walkMflPlayers } from "@/lib/flow-items/mfl-catalog"
+import { MFL_BACKFILL_MAX_IDS, MFL_CATALOG_SLICES, MFL_PLAYER_BATCH, MFL_PLAYER_DATA_SCRIPT, catalogRow, runMflCatalogWalk, sliceForDay, sliceSampleIds, stalestSlice, walkMflPlayers } from "@/lib/flow-items/mfl-catalog"
 
 // 2026-12-06: the MFL Player catalog — every Player's traits read from the contract with no holder.
 // Pinned: the daily walk refreshes the ids RPC KNOWS and discovers held ids it lacks — it owns no
@@ -8,9 +8,15 @@ import { MFL_BACKFILL_MAX_IDS, MFL_CATALOG_SLICES, MFL_PLAYER_BATCH, MFL_PLAYER_
 // check never fabricates a 0; the script reads through the two public, holder-free functions.
 
 const NOW = "2026-12-06T22:00:00Z"
+/** Every slice's sampled Players, read `days` ago by slice (default: slice 4 is the oldest). */
+const AGES = [1, 2, 3, 4, 12, 5, 6]
+const sample = (ages: Array<number | null> = AGES) => sliceSampleIds().map((id) => {
+  const d = ages[Math.floor(id / 500) % 7]
+  return { nft_id: id, traits_read_at: d === null ? null : new Date(Date.parse(NOW) - d * 86_400_000).toISOString() }
+})
 const traits = (o: Record<string, unknown> = {}) => ({ name: "Thor Damm", overall: "52", positions: "CAM, LW", ageAtMint: "20", ...o })
 
-function fakeDb(opts: { failWrite?: boolean; shortWrite?: boolean; count?: number | null; slice?: number[] | null; held?: number[] | null; histogram?: "fail" | "empty"; multipliers?: "fail" | "empty"; facets?: "fail" | "short" } = {}) {
+function fakeDb(opts: { failWrite?: boolean; shortWrite?: boolean; count?: number | null; slice?: number[] | null; held?: number[] | null; histogram?: "fail" | "empty"; multipliers?: "fail" | "empty"; facets?: "fail" | "short"; ages?: ReturnType<typeof sample> | "fail" } = {}) {
   const calls: Array<{ rows: Array<{ nft_id: number }>; now: string }> = []
   return {
     calls,
@@ -41,6 +47,7 @@ function fakeDb(opts: { failWrite?: boolean; shortWrite?: boolean; count?: numbe
       const b: Record<string, unknown> = {}
       b.select = () => b
       b.eq = () => b
+      b.in = () => Promise.resolve(opts.ages === "fail" ? { data: null, error: { message: "statement timeout" } } : { data: opts.ages ?? sample(), error: null })
       b.then = (res: (v: unknown) => void) => res(opts.count === null ? { count: null, error: { message: "timeout" } } : { count: opts.count ?? 400_000, error: null })
       return b
     },
@@ -109,16 +116,39 @@ describe("walkMflPlayers / runMflCatalogWalk", () => {
     expect(blind.counts.supply_minus_known).toBeUndefined()
   })
 
-  it("no from/to = REFRESH today's slice of the ids RPC knows + DISCOVER held ids it lacks (asked once each, de-duplicated)", async () => {
+  it("no from/to = REFRESH the slice read longest ago of the ids RPC knows + DISCOVER held ids it lacks (asked once each, de-duplicated)", async () => {
     const asked: number[] = []
     const db = fakeDb({ slice: [1, 2, 3, 700_001], held: [3, 465_665, 690_000] })
     const r = await runMflCatalogWalk(db, { runScript: async (code, args) => { if (code.includes("totalSupply")) return "1"; asked.push(...(args as Array<{ value: Array<{ value: string }> }>)[0].value.map((v) => Number(v.value))); return {} } }, {}, NOW)
-    expect(String(r.counts.mode)).toBe(`slice ${sliceForDay(NOW)} of 7`)
-    expect(db.lists[0]).toEqual(["get_mfl_catalog_slice", { p_slice: sliceForDay(NOW), p_slices: MFL_CATALOG_SLICES }])
+    expect(String(r.counts.mode)).toBe("slice 4 of 7")
+    expect(sliceForDay(NOW)).not.toBe(4) // the calendar would have picked another
+    expect(db.lists[0]).toEqual(["get_mfl_catalog_slice", { p_slice: 4, p_slices: MFL_CATALOG_SLICES }])
     expect(asked.sort((a, b) => a - b)).toEqual([1, 2, 3, 465_665, 690_000, 700_001])
     expect(r.counts).toMatchObject({ refresh_ids: 4, discovered_ids: 3, ids_asked: 6 })
     expect(r.ok).toBe(true)
-    expect(sliceForDay("2026-12-07T05:00:00Z")).toBe((sliceForDay("2026-12-06T05:00:00Z") + 1) % MFL_CATALOG_SLICES)
+    expect(r.counts.slice_pick_error).toBeUndefined()
+  })
+
+  it("a missed day is caught up next: the oldest slice wins, one stuck Player does not pin it, a never-read slice is oldest", () => {
+    expect(sliceSampleIds()).toHaveLength(7 * 15)
+    expect(Math.max(...sliceSampleIds())).toBeLessThan(412_000)
+    expect(stalestSlice(sample())).toBe(4)
+    // slice 0 read today except one Player the chain stopped returning, last read 300 days ago
+    const stuck = sample()
+    stuck[0] = { ...stuck[0], traits_read_at: "2026-02-09T00:00:00Z" }
+    expect(Math.floor(stuck[0].nft_id / 500) % 7).toBe(0)
+    expect(stalestSlice(stuck)).toBe(4)
+    expect(stalestSlice(sample([1, 2, null, 4, 12, 5, 6]))).toBe(2)
+    expect(() => stalestSlice(sample().filter((r) => Math.floor(r.nft_id / 500) % 7 !== 3))).toThrow("0 Players read for slice 3")
+  })
+
+  it("read times unavailable: the calendar's slice is still refreshed, and the run fails saying so", async () => {
+    const db = fakeDb({ slice: [1], ages: "fail" })
+    const r = await runMflCatalogWalk(db, { runScript: async (code) => (code.includes("totalSupply") ? "1" : {}) }, {}, NOW)
+    expect(db.lists[0]).toEqual(["get_mfl_catalog_slice", { p_slice: sliceForDay(NOW), p_slices: MFL_CATALOG_SLICES }])
+    expect(r.ok).toBe(false)
+    expect(r.counts.slice_pick_error).toBe("slice ages: statement timeout")
+    expect(r.counts.ids_asked).toBe(1)
   })
 
   it("a failed list read fails the run, and an empty catalog is a failure — never a quiet 'nothing to do'", async () => {

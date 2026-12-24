@@ -13,6 +13,8 @@
 // A trickle cannot do that. The turn is recorded here with the two reads that bound it, and an age read
 // before it is a year old. The detector still runs: a turn it finds later is used beside this list.
 
+import type { MflDailyRow } from "@/lib/flow-items/read"
+
 export interface MflSeasonTurn {
   season: number
   /** The last read RPC knows was BEFORE the turn. */
@@ -78,6 +80,24 @@ export function mflSeasonNow(now: number = Date.now()): MflSeasonNow | null {
     source: MFL_SEASON.source,
     dates: MFL_SEASON.dates.map((d, i) => ({ ...d, state: d.date <= today ? "past" : i === nextIdx ? "next" : "later" })),
   }
+}
+
+/** The day MFL opened Season 19's transfer window and registration (@playMFL, 2026-12-06). */
+export const MFL_WINDOW_OPENED = "2026-12-08"
+
+/** Pure: sales a day with the transfer window open and since it closed, whole days only. Null unless both spans are in `rows`. */
+export function windowPace(rows: MflDailyRow[], season: MflSeasonNow, opened: string): { open: number; openFrom: string; openTo: string; closed: number; closedFrom: string; closedTo: string } | null {
+  const closedOn = season.dates.find((d) => d.id === "window-closed")?.date
+  const reopens = season.dates.find((d) => d.id === "window-opens")?.date
+  if (!closedOn || !reopens || rows.length < 2) return null
+  // The last row is today, still going; the day the window opened and the day it closed are part days.
+  const whole = rows.slice(0, -1)
+  if (whole[0].day > opened) return null
+  const open = whole.filter((r) => r.day > opened && r.day < closedOn)
+  const closed = whole.filter((r) => r.day > closedOn && r.day < reopens)
+  if (open.length === 0 || closed.length < 3) return null
+  const mean = (x: MflDailyRow[]) => Math.round(x.reduce((a, r) => a + r.sales, 0) / x.length)
+  return { open: mean(open), openFrom: open[0].day, openTo: open[open.length - 1].day, closed: mean(closed), closedFrom: closed[0].day, closedTo: closed[closed.length - 1].day }
 }
 
 /** A turn the database detected is a new one only when it is well past the last recorded turn (seasons run about six weeks). */

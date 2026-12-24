@@ -4,7 +4,7 @@
 // between the sections is MflNavBar.tsx, mounted once in the collection layout.
 
 import { muted } from "@/components/item-collection/ItemParts"
-import { mflSeasonNow, seasonDateLabel, type MflSeasonNow } from "@/lib/flow-items/mfl-season"
+import { MFL_WINDOW_OPENED, mflSeasonNow, seasonDateLabel, windowPace } from "@/lib/flow-items/mfl-season"
 import type { MflDailyRow } from "@/lib/flow-items/read"
 import { formatCount } from "@/lib/format"
 
@@ -29,21 +29,6 @@ export function mflViewFrom(sp: Record<string, string | string[] | undefined>): 
   return ["kind", "min", "max", "sort", "page"].some((k) => sp[k] !== undefined && sp[k] !== "") ? "sales" : "players"
 }
 
-/** Pure: sales a day with the transfer window open and since it closed, whole days only. Null unless both spans are in `rows`. */
-export function windowPace(rows: MflDailyRow[], season: MflSeasonNow, opened: string): { open: number; openFrom: string; openTo: string; closed: number; closedFrom: string; closedTo: string } | null {
-  const closedOn = season.dates.find((d) => d.id === "window-closed")?.date
-  const reopens = season.dates.find((d) => d.id === "window-opens")?.date
-  if (!closedOn || !reopens || rows.length < 2) return null
-  // The last row is today, still going; the day the window opened and the day it closed are part days.
-  const whole = rows.slice(0, -1)
-  if (whole[0].day > opened) return null
-  const open = whole.filter((r) => r.day > opened && r.day < closedOn)
-  const closed = whole.filter((r) => r.day > closedOn && r.day < reopens)
-  if (open.length === 0 || closed.length < 3) return null
-  const mean = (x: MflDailyRow[]) => Math.round(x.reduce((a, r) => a + r.sales, 0) / x.length)
-  return { open: mean(open), openFrom: open[0].day, openTo: open[open.length - 1].day, closed: mean(closed), closedFrom: closed[0].day, closedTo: closed[closed.length - 1].day }
-}
-
 /** Pure: the section an MFL address belongs to; null on the overview; undefined where the row is not shown (the binder has its own Players / Clubs / Packs filter). */
 export function mflSectionOf(pathname: string, sp: Record<string, string>): MflView | null | undefined {
   if (/^\/mfl\/collection\/?$/.test(pathname)) return undefined
@@ -51,9 +36,6 @@ export function mflSectionOf(pathname: string, sp: Record<string, string>): MflV
   const kind = /^\/mfl\/item\/([a-z-]+)\//.exec(pathname)?.[1]
   return kind === "player" ? "players" : kind === "club" ? "clubs" : kind === "pack" || kind === "pack-type" ? "packs" : null
 }
-
-/** The day MFL opened Season 19's transfer window and registration (@playMFL, 2026-12-06). */
-export const MFL_WINDOW_OPENED = "2026-12-08"
 
 /** Where MFL's season is, and what is next. Renders nothing once the calendar it was given has run out. */
 export function MflSeasonStrip({ accent, daily, now }: { accent: string; daily: MflDailyRow[] | null; now?: number }) {

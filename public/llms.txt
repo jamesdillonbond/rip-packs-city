@@ -51,6 +51,7 @@ Each board is a schema.org Dataset (or WebApplication for the wallet tools); mos
 - /insights/pinnacle-squeeze — Disney Pinnacle Squeeze Board. Pins ranked by the share of collector-held copies listed for sale.
 - /insights/pinnacle-set-locks — Disney Pinnacle Set Locks. Every set that can be locked for a current event, what each lock earns, and the cost of the set at the lowest live listings. JSON: /api/public/insights/pinnacle-set-locks.
 - /insights/pinnacle-burns — Disney Pinnacle Burns. Pins destroyed on the Flow blockchain since December 10, 2026, by day, finish and pin, with the share of each mint that is gone. JSON: /api/public/insights/pinnacle-burns.
+- /insights/mfl-player-prices — MFL Player Prices. What MFL Players sell for by rating and age, just-pulled Players against the rest, and what age does to a price. JSON: /api/public/insights/mfl-player-prices.
 - /insights/candy-serial-premiums — Candy Serial Premiums. Every #1, jersey-match and perfect-serial Candy sale with the premium over the same card's other serials.
 - /insights/candy-squeeze — Candy Squeeze Board. 2026 Candy ICONs (Base, All-Star Game, Gold) ranked by the share of collector-held copies listed on Magic Eden or OpenSea; every other verifiable Candy set at /insights/candy-squeeze/set/<set id>.
 - /insights/candy-set-completers — Candy Set Completers. Every Candy MLB ICON set ranked by collectors holding a card of every player in it, one player away, and the leading wallet (exact counts from Candy's on-chain census). JSON: /api/public/insights/candy-set-completers.

@@ -265,6 +265,15 @@ const CARDS: Card[] = [
     available: true,
   },
   {
+    slug: "/insights/mfl-player-prices",
+    eyebrow: "Live",
+    title: "MFL Player Prices",
+    blurb:
+      "Two Players with the same rating can sell for very different prices. See what age and a fresh pull do to an MFL Player's price.",
+    cta: "Open Player prices",
+    available: true,
+  },
+  {
     slug: "/insights/pinnacle-squeeze",
     eyebrow: "Live",
     title: "Disney Pinnacle Squeeze Board",
