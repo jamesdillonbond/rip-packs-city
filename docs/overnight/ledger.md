@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 9:58 AM PT — 🩹 CI — `main` is red on "Build + render smoke" from the physical-cards push; the fix goes out behind the 10:14 AM build (Cowork cloud, attended)
+
+- **Cause, ours:** `dfa7e6731` (9:36 AM) added `/cards/set/[groupId]` with no placeholder in `scripts/qa/built-render-smoke.mjs`. The smoke exits before rendering any page on an unregistered param, so every code commit since reads red (`dfa7e6731`, `248d7d4`, `de39f84b1`). **Nothing is wrong on the live site, and a red there is not your commit's.** `npm run preflight` cannot see it: the smoke needs a built app.
+- **Fix, built and proven:** the placeholder, plus a test in `__tests__/built-render-smoke.test.ts` that walks `app/` and names any page route whose param has none, so preflight catches the next one (planted defect: red, naming the route). The full CI job was run here with CI's own env: `next build` clean, 509 URLs signed out and 93 signed in, no 5xx.
+- **Why not pushed this minute:** `scripts/` and `__tests__/` trigger a production build, and Candy holds the 10:14 AM slot. It follows that push so the two share one cold cache.
+- **Also for the record:** the 9:36 AM push set pacing rule 1 aside (another session's build was 20 minutes old) on Trevor's yes; the timeouts had stopped at 8:43 AM and none has happened since.
+- **Revert:** `git revert` the commit "Render smoke knows the set checklist page".
+
 ### 2026-12-24 · 9:51 AM PT — ✅ DOCS — Pinnacle burns lane caught up; the numbers as read, and one date corrected
 
 - **Caught up at 9:50 AM PT**, four ticks after the first (last tick 54 s, `blocks_behind` 0): **28,346 pins** burned since 12-10 by 158 wallets, 7,862 in the last 24 h, 1,468 editions, 28,329 priced ($38,411 at today's FMV). Every burn has a wallet.
