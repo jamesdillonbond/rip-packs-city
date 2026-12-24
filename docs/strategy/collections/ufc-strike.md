@@ -28,6 +28,10 @@
 5. ✅ **Price alerts on UFC editions.** The button was already there and the two ask alerts could never fire: `edition_live_ask` had no UFC source. Now it reads the Aptos floor (listings checked within 48 h). No UFC alert had been set, so nobody missed one.
 6. **Hot Floors: measured again 12-24 12:16 PM PT, not built; the bar was the wrong one.** The board lists sweeps: one buyer, 3+ copies of ONE edition, no gap over 60 minutes, 7 days. In 30 days no UFC edition sold more than 2 copies, so it would open empty. "≥ 20 sales from ≥ 5 buyers" could pass with that still true. **New bar: 3 sweeps in 30 days** (the same measure Candy is held to).
 7. ✅ **New editions add themselves** (12-24, `add_ufc_aptos_edition`, called by the supply lane). UFC Strike's metadata carries fighter, event, method, tier, series, size and art; the naming rule reproduces all 8 hand-written editions. Doubtful cases are held and named in the run's error. No new edition has appeared yet, so the first real one is still to be watched.
+8. ✅ **What a collector paid follows the Moment to Aptos** (12-24, `get_ufc_aptos_cost_basis`, `/api/cost-basis`). The owner's own binder showed a dash under Paid on every Aptos row. 1,944 held Moments were bought on Aptos and 17,533 on Flow by the linked wallet before migrating (164 wallets). No price is carried past a later sale. Owner only, like every other collection's.
+9. ✅ **Special serials name their owner** (12-24, `get_edition_special_serials`). The wallet cache knew 2 of 1,250; the census places 424 of the #1s and 425 of the last mints.
+10. ✅ **Sorting an Aptos binder works** (12-24). FMV, Serial, Acquired and Paid did nothing to Aptos rows, and on an Aptos-only binder the click answered with a Top Shot username error.
+11. ✅ **Concierge: `get_ufc_aptos_market`** (12-24): what sold or was listed lately, and who holds the most of an edition.
 
 ## 2026-12-11 — Fight Card on the overview, fight-day results, the migration woke up (Cowork cloud)
 

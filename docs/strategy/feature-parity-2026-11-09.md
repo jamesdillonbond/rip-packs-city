@@ -38,7 +38,7 @@
 | Edition: offers | ✓ | ✓ | — none exist upstream (10-26) | — none exist upstream (07-28) | — | ✓ | ✓ |
 | Edition: Top Owners | ✓ | ✓ top 5 from the monthly census (built 12-24, first rows 01-18) | ✓ (≥ 95 % attributable pins) | ✗ not built | ✓ exact, Aptos (12-24) | ✓ counts only | ✓ exact (census) |
 | Edition: found in packs | ✓ | ✓ | ✓ | ◐ | — | ✓ by product | — pack contents unknown |
-| Edition: special serials | ✓ | ✓ | ✓ serial premium | ◐ | ◐ | ✓ | ✓ |
+| Edition: special serials | ✓ | ✓ | ✓ serial premium | ◐ | ✓ owners from the Aptos census (12-24) | ✓ | ✓ |
 | Edition: parallel printings ladder (row added 11-23; n/r = not re-read) | ✓ | ✓ (12-11, Other Versions of This Play, with the premium over the widest version) | — render grain | n/r | n/r | ✓ (11-23, product + player + card number + family) | ✓ (10-26) |
 | Edition: "Featured in Insights" chips (row added 11-23) | ✓ | ✓ (10-26) | ✓ (11-23) | ✗ no chip branch in the edition page | n/r | ✓ (11-23: deals, sealed, floor move, bid vs floor) | ✓ (10-26) |
 | Edition: ask history | ✓ | ◐ | ✓ lowest-ask line on the pin chart (11-23; tracked since 10-19) | ◐ | — | ✓ | ✓ (from 10-26) |
@@ -58,8 +58,8 @@
 | Trophy cases / pins | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ MLB only (11-09) |
 | Trade room (`/trades`) | ✓ | ✓ | ✗ not tradeable here | ✓ | ✓ | — no wallet concept | — Solana |
 | Trade-in finder | ✓ | — Top Shot product | — | — | — | — | — |
-| Concierge: FMV, deals, wallet, sets, packs | ✓ | ✓ | ✓ | ✓ | ✓ incl. the fight card (12-11) | ✓ | ✓ |
-| Concierge refuses rather than substitutes Top Shot rows | n/a | ✓ (10-26) | ✓ (10-26) | not re-probed | not re-probed | ✓ | ✓ (10-26) |
+| Concierge: FMV, deals, wallet, sets, packs | ✓ | ✓ | ✓ | ✓ | ✓ incl. the fight card (12-11), recent Aptos sales and top owners (12-24) | ✓ | ✓ |
+| Concierge refuses rather than substitutes Top Shot rows | n/a | ✓ (10-26) | ✓ (10-26) | not re-probed | ✓ (11-10) | ✓ | ✓ (10-26) |
 
 ## 4. Insights boards with a leg per collection
 
@@ -86,7 +86,7 @@ A gap is listed only where the data exists or could exist; "—" cells above are
 1. **Candy: 22,578 of 22,768 editions have no price.** The 11-08 scope decision catalogued every Candy collection; the census created the editions, and FMV only follows sales. Candy sales stopped 10-12. This is the Sentinel's Edition Coverage warn (74.3 %). Options are a decision, not a build — see "Needs Trevor".
 2. **All Day Top Owners / Top Collectors.** ✅ Top Collectors done 12-14 (census); edition Top Owners shipped 12-24, first rows with the 01-18 census. Original: Needs an ownership walk; the free Dune plan's datapoint cap is ~88 % used by Top Shot. Blocked on spend (no spend before revenue).
 3. **Golazos Hot Floors and Pack Sniper.** Both would be empty boards today (0 sales in 7 days; 0 priced pack rows). Build only if the market wakes — the 10-20/21 burst (87 sales) is the kind of event to re-check on.
-4. **Golazos / UFC Top Owners.** `wallet_moments_cache` holds ~155 wallets each: a lower bound too thin to rank honestly. Same class as All Day's.
+4. **Golazos Top Owners.** `wallet_moments_cache` holds ~155 wallets: a lower bound too thin to rank honestly. ✅ UFC done 12-24, exact, from the Aptos census.
 5. **Pinnacle in the trade room.** Trevor's 11-03 rule holds assets in the Dapper account; whether a Flow Wallet can move a Pinnacle pin held there is untested.
 6. ✅ **Golazos and UFC concierge substitution check — probed and fixed 11-10 ~12:05 AM PT.** On a Golazos page "hot floors" was answered with Top Shot's sweep board; `get_hot_floors` and `get_edition_sweep` now refuse any named collection other than Top Shot (Pinnacle, All Day and Candy keep their own arms). The other three probes were clean: Golazos trophies answered from Golazos rows and declined holders; UFC challenges and offers were declined with the closed-market fact. On a UFC page a "best deals" question was answered with Top Shot deals by the model's own choice, stated up front — left as is.
 7. **Two h1 defects (fixed tonight).** Panini Collection / Analytics / Product shipped two `<h1>`; the Packs tab of Panini and Candy shipped none.

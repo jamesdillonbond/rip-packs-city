@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 1:34 PM PT — 🗄 DB live, ⏳ CODE next — UFC Strike: what you paid follows a Moment to Aptos, special serials name their owner, an Aptos binder sorts, and the concierge knows the Aptos market (Trevor, 1:25 PM PT: "Keep going"; **2:15 PM PT code slot reserved**, behind the 1:35 and 1:45 ones)
+
+- **DB, applied 1:31 PM PT, `20261224213116`:** new `get_ufc_aptos_cost_basis(flow address)` (service_role only) gives each Moment the linked Aptos accounts hold now the price its owner paid, on Aptos or on Flow before it migrated, and nothing once someone else bought it later. `get_edition_special_serials` reads the UFC holder from the Aptos census first; every other collection's answer is unchanged. Two indexes on `espn_mma_fight_sides` (19k rows) for the Fight Card and fighter fights reads.
+- **Measured before building:** 1,944 held Moments bought on Aptos and 17,533 bought on Flow by the linked wallet (164 wallets); the owner's binder showed a dash for all of them. Special serial owners known: 2 of 1,250 before, 424 of the #1s and 425 of the last mints now. A 1,855-Moment wallet costs 3,118 blocks.
+- **Live already, before the code push:** special serial owners (the edition and Moment pages read the function). Paid, sorting and the concierge tool wait for the push.
+- **Code:** `/api/cost-basis` appends the Aptos half behind its owner check; the binder shows it. FMV, Serial, Acquired and Paid now order Aptos rows, and on an Aptos-only binder they stop asking the Flow list, which answered "Top Shot's username lookup is unavailable" (reproduced live 1:33 PM PT). Concierge tool `get_ufc_aptos_market`.
+- **Tests:** `supabase/tests/ufc_aptos_cost_basis.sql` (C1 to C4, S1, S2, two pins), `ufc-aptos-cost-basis.test.ts`, `concierge-ufc-aptos-market-tool.test.ts`, new cases in `api-cost-basis` and `collection-filter-sort`.
+- **Revert:** `git revert` "UFC Strike: what you paid"; `DROP FUNCTION public.get_ufc_aptos_cost_basis(text)`; `get_edition_special_serials` back to the body in the previous live definition (the `a` lateral removed, `h.holder_address, h.nft_id` returned); `DROP INDEX espn_mma_fight_sides_athlete_idx, espn_mma_fight_sides_event_at_idx`.
+
 ### 2026-12-24 · 1:26 PM PT — ✨ DB + CODE + DUNE — Top Owners on NFL All Day edition pages, filled by the monthly census (first rows Mon 01-18)
 
 - **What (Trevor, 12:15 and 1:03 PM PT):** the Dune census that ranks All Day teams and players also returns the five biggest holders of every edition; the edition page shows them as Top Owners, dated and marked "counted once a month". The section stays hidden until a census has returned editions, so nothing changes on the site before 01-18.
