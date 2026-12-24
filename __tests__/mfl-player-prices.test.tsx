@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 // MFL Player Prices (2026-12-24): the comparison is like for like, a thin cell has no price, and a part that was not
 // read is never drawn as "too few sales" (nor the other way round).
-import { beforeEach, describe, expect, it, vi } from "vitest"
-import { render, screen } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { cleanup, render, screen } from "@testing-library/react"
 import type { AgeCompRow, CompRow, MflDailyRow } from "@/lib/flow-items/read"
 
 const h = vi.hoisted(() => ({ comps: vi.fn(), ages: vi.fn(), daily: vi.fn() }))
@@ -24,6 +24,8 @@ const daily: MflDailyRow[] = Array.from({ length: 30 }, (_, i) => {
 })
 const mult = [{ age_band: 5, sales: 3452, multiplier: 0.5 }, { age_band: 1, sales: 279, multiplier: 3.333 }, { age_band: 2, sales: 19, multiplier: 2 }, { age_band: 3, sales: 0, multiplier: null }]
 
+// Unmount before the DOM goes away: React work left queued threw "window is not defined" after the last test (CI, 12-24).
+afterEach(cleanup)
 beforeEach(() => {
   h.comps.mockResolvedValue({ ok: true, value: { all: [], fresh, nonFresh: other, freshByAge: [age(70, 1, 5, 60), age(70, 3, 19, 21), age(70, 4, 4, 9), age(83, 3, 5, 155)] } })
   h.ages.mockResolvedValue({ ok: true, value: mult })
