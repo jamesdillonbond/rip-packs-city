@@ -1,7 +1,7 @@
 // app/(collections)/[collection]/fast-break/page.tsx
 //
 // Fast Break optimizer page. Top Shot only — other collections see a
-// "coming soon" gate. Server component that does the auth + saved-wallet
+// "not part of this collection" gate. Server component that does the auth + saved-wallet
 // lookup, fetches the run + slate, then defers the per-wallet lineup
 // fetch to a client island so the optimize round-trip can use
 // useWarmCache (60s TTL) and stays responsive after a Save This Lineup.
@@ -73,6 +73,8 @@ export default async function FastBreakPage(props: {
   const mode: "classic" | "pro" = requested === "pro" ? "pro" : "classic"
 
   // 1. Collection gate — Top Shot only for now.
+  // 2026-12-24: this shell said "coming soon for other collections". It is a Top Shot
+  // game; nothing is planned elsewhere, so it says so and links to the real one.
   if (collectionId !== "nba-top-shot") {
     const c = getCollection(collectionId)
     return (
@@ -81,10 +83,10 @@ export default async function FastBreakPage(props: {
         <div style={{ ...CARD_STYLE, marginTop: 24, textAlign: "center" }}>
           <div style={{ fontSize: 32, marginBottom: 12 }}>{c?.icon ?? "🏀"}</div>
           <div style={{ fontFamily: "var(--font-display)", fontSize: 18, fontWeight: 700, letterSpacing: "0.04em", color: "var(--rpc-text-primary)", marginBottom: 8 }}>
-            Coming soon for {c?.label ?? "this collection"}
+            Not part of {c?.label ?? "this collection"}
           </div>
           <div style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--rpc-text-secondary)", lineHeight: 1.6, maxWidth: 440, margin: "0 auto" }}>
-            Fast Break is currently only available for NBA Top Shot — coming soon for other collections.
+            Fast Break is an NBA Top Shot game, played with Top Shot moments. There is no Fast Break for {c?.label ?? "this collection"}.
           </div>
           <Link
             href="/nba-top-shot/fast-break"

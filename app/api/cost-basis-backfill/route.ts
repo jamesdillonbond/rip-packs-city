@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
 import fcl from "@/lib/chains/flow/flow"
 import * as t from "@onflow/types"
+import { bearerMatches } from "@/lib/auth/bearer-secret"
 
 // POST /api/cost-basis-backfill
 // Body: { wallet: "0x..." }
@@ -12,11 +13,13 @@ import * as t from "@onflow/types"
 // The most recent sale of an nft_id is, by definition, the buy that placed it
 // in the current owner's collection.
 
-const INGEST_TOKEN = process.env.INGEST_SECRET_TOKEN
 
 export async function POST(req: NextRequest) {
   const auth = req.headers.get("authorization")
-  if (!INGEST_TOKEN || auth !== "Bearer " + INGEST_TOKEN) {
+  // 2026-12-24: bearerMatches, not `auth !== "Bearer " + token`. Both fail closed when the
+  // secret is unset; the plain compare returned at the first differing character, so the time
+  // a 401 took said how much of the secret a caller had right.
+  if (!bearerMatches(auth, "INGEST_SECRET_TOKEN")) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
 

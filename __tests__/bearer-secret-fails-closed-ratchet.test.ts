@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach } from "vitest"
 import { readFileSync, readdirSync, statSync } from "node:fs"
 import { join } from "node:path"
 import { bearerMatches, constantTimeEqual, tokenMatches } from "@/lib/auth/bearer-secret"
+import { stripComments } from "../scripts/lib/strip-comments.mjs"
 
 describe("tokenMatches — the bare ?token= form (review S4, 2026-10-11)", () => {
   it("fails closed when the secret is unset, and never matches the literal 'undefined'", () => {
@@ -122,5 +123,39 @@ describe("no bare `Bearer ${process.env.X}` compare in app/", () => {
     expect(bareSecretCompares("    auth === `Bearer ${process.env.CRON_SECRET}`")).toHaveLength(1)
     expect(bareSecretCompares("if (process.env.X && auth === `Bearer ${process.env.X}`) return true")).toHaveLength(0)
     expect(bareSecretCompares("if (!process.env.X || auth !== `Bearer ${process.env.X}`) {")).toHaveLength(0)
+  })
+})
+
+// 2026-12-24. The ban above keys on `process.env.X` inside a template, so a compare built
+// from a module constant (`auth !== "Bearer " + INGEST_TOKEN`) passed it. Two cost-basis
+// backfill routes carried that form: guarded against an unset secret, but a plain `!==`,
+// which returns at the first differing character. ANY `===` / `!==` against a string that
+// starts with "Bearer " is a hand-rolled secret compare; the helper is the only place one
+// belongs. Comments are stripped first: a route may quote the old form to explain itself.
+const HAND_ROLLED = /[=!]==\s*(?:"Bearer "|'Bearer '|`Bearer `)\s*\+|[=!]==\s*`Bearer \$\{|(?:"Bearer "|'Bearer ')\s*\+\s*[\w.]+\s*[=!]==/
+export function handRolledBearerCompares(src: string): string[] {
+  return (stripComments(src) as string)
+    .split("\n")
+    .filter((line) => HAND_ROLLED.test(line))
+    .map((line) => line.trim())
+}
+
+describe("no hand-rolled `Bearer` string compare in app/", () => {
+  const files = walk("app")
+  it("inspects a real population", () => {
+    expect(files.length).toBeGreaterThan(500)
+  })
+  it("is at zero", () => {
+    const offenders = files.flatMap((f) => handRolledBearerCompares(readFileSync(f, "utf8")).map((l) => `${f}: ${l}`))
+    expect(offenders).toEqual([])
+  })
+  it("is not vacuous: it flags the concatenated, the template and the reversed form, and spares the helper and a comment", () => {
+    expect(handRolledBearerCompares('if (!TOKEN || auth !== "Bearer " + TOKEN) {')).toHaveLength(1)
+    expect(handRolledBearerCompares("if (auth === 'Bearer ' + secret) return true")).toHaveLength(1)
+    expect(handRolledBearerCompares("if (process.env.X && auth === `Bearer ${process.env.X}`) return true")).toHaveLength(1)
+    expect(handRolledBearerCompares('if ("Bearer " + TOKEN !== auth) {')).toHaveLength(1)
+    expect(handRolledBearerCompares('if (!bearerMatches(auth, "INGEST_SECRET_TOKEN")) {')).toHaveLength(0)
+    expect(handRolledBearerCompares('  // was: auth !== "Bearer " + TOKEN')).toHaveLength(0)
+    expect(handRolledBearerCompares('headers.authorization = "Bearer " + token')).toHaveLength(0)
   })
 })

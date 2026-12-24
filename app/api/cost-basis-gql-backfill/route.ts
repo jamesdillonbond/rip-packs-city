@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
 import fcl from "@/lib/chains/flow/flow"
 import * as t from "@onflow/types"
+import { bearerMatches } from "@/lib/auth/bearer-secret"
 
 // POST /api/cost-basis-gql-backfill
 // Body: { wallet, offset?, limit? }
@@ -18,7 +19,6 @@ import * as t from "@onflow/types"
 //     noPrice, gqlErrors, nextOffset, remaining }
 // Caller loops while done === false.
 
-const INGEST_TOKEN = process.env.INGEST_SECRET_TOKEN
 const TOPSHOT_COLLECTION_ID = "95f28a17-224a-4025-96ad-adf8a4c63bfd"
 const TS_GQL = process.env.TS_PROXY_URL || "https://public-api.nbatopshot.com/graphql"
 const TS_PROXY_SECRET = process.env.TS_PROXY_SECRET || ""
@@ -112,7 +112,10 @@ async function getOwnedIds(wallet: string): Promise<string[]> {
 
 export async function POST(req: NextRequest) {
   const auth = req.headers.get("authorization")
-  if (!INGEST_TOKEN || auth !== "Bearer " + INGEST_TOKEN) {
+  // 2026-12-24: bearerMatches, not `auth !== "Bearer " + token`. Both fail closed when the
+  // secret is unset; the plain compare returned at the first differing character, so the time
+  // a 401 took said how much of the secret a caller had right.
+  if (!bearerMatches(auth, "INGEST_SECRET_TOKEN")) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
 

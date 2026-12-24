@@ -5,7 +5,7 @@ import PackMarketView from "@/components/packs/PackMarketView"
 // route stays live (deep-linkable + sitemap/SEO) and renders the exact same
 // <PackMarketView/> the Market section mounts. The surrounding
 // [collection]/packs/layout.tsx still gates access via collectionHasPage(id,
-// "packs") — other collections get the "coming soon" shell.
+// "packs") — other collections get the "no pack tools" shell.
 //
 // ⚠ THIS IS A SERVER PAGE, and it used to be a client one for a single reason:
 // it called `useParams()` to read the collection slug. A server page receives
