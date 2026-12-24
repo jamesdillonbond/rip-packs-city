@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 9:08 AM PT — 🔧 CODE — Pinnacle boards, first live read: burn history catches up in under an hour, and three copy fixes
+
+- **Live checks after the 8:55 AM PT push:** the lane's first tick (9:04 AM PT) stored 46 burns for 12-10, the number counted by hand; `/insights/pinnacle-set-locks` answers with and without a wallet at 500 px; `/insights/drops` reads "Draw requests close Tue 9 AM PT" on all six draws; both new e2e smoke rows pass in CI. `dom-smoke` is red on the header search panel only (the 7:26 AM push's open item, not this work).
+- **Catch-up:** `BURN_BLOCKS_PER_TICK` 100,000 → 500,000. The first tick read 100,000 blocks in 10.3 s, so a full tick is ~50 s inside a 150 s budget; 1.4 M blocks of history take three ticks instead of fifteen.
+- **Copy:** the burns page says it is still reading the chain when nothing has been counted yet (it said "No burned pin has been read yet"); "the The Muppets"; bullets back on "Before you lock".
+- **Revert:** find the commit by message "Pinnacle burns catch up" and `git revert` it.
+
 ### 2026-12-24 · 8:54 AM PT — ✨ CODE + DB — Disney Pinnacle burns are read from the chain: lane `pinnacle-burns`, /insights/pinnacle-burns, and the RPC Index learns "Limited Release"
 
 Collectors have destroyed 27,770 pins on chain since 12-10 (46 that day, then from 12-17 on; about 7,700 in the 24 h to 8:15 AM PT, by 111 wallets), the week Disney Pinnacle announced The Forge. RPC showed none of it, and its copy said Pinnacle had no burn mechanic.
