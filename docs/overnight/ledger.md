@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 11:15 AM PT — 🗄 DB live, CODE right behind the 11:14 AM PT push — physical cards: a public profile section (off by default) and logging packs you opened (Cowork cloud, attended)
+
+- **DB applied 11:13 AM PT on Trevor's yes** (asked and answered 11:12): `20261224191308`, two empty tables (`physical_profile_settings`, `physical_openings`) and three service_role functions (`get_public_physical_cards`, `get_set_pack_price`, `log_physical_opening`). Nothing existing changed. Live bodies equal the tested ones by md5; anon and authenticated cannot execute them; `check_secdef_anon_execute_violations()` is `[]`. A self-aborting trial save on production: hidden before opting in, the same save twice added one card, no price in the cards-only view; 0 rows left.
+- **Code** ("Physical cards: show them on your profile, log packs you opened"), preview accounts only. How it works and how it was tested: last section of `docs/physical/scan-to-claim.md`.
+- **Pacing:** rules 1 and 5 set aside on Trevor's yes to push. 6 statement-timeout kills since 7:47 AM PT, the last at 11:06 AM, so rule 5 would have held it an hour. UFC's code push had gone out about a minute earlier; following it shares that build's cold cache, where waiting would have cost a second one.
+- **Revert:** `git revert` the code commit; then `DROP FUNCTION public.get_public_physical_cards(uuid), public.log_physical_opening(uuid, uuid, int, int, jsonb, boolean), public.get_set_pack_price(int);` and `DROP TABLE public.physical_profile_settings, public.physical_openings;` (that deletes what collectors logged).
+
 ### 2026-12-24 · 11:14 AM PT — 🗄️ DB + 🧹 CODE (scripts + workflow) — UFC market cap reads the change feed; the Aptos audit walk fits the free limit (Cowork cloud; Trevor: "Do it all")
 
 - **Market cap (`20261224184522`, applied 10:45 AM PT):** `market_cap_edition_rows` judged UFC freshness by when an edition was last WALKED, which the feed no longer does. While `ufc_aptos_census_is_complete()` every edition counts. 26 → 590 of 625 editions, $36.7K → $1.17M, read live on `/ufc/overview` at 10:47.
@@ -19,10 +26,6 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **Supply step:** one `PGRST002` (a migration's schema reload) on write 535 of 591 ended it with no run logged. It now waits those out.
 - **Timeout check (`20261224184923`, applied 10:49 AM PT):** `check_when_others_timeout_blind()` read 1 for `ufc_aptos_feed_tick`; both handlers must let a kill end the tick, so it joins the exclusion list with the reason. Reads 0; the steer is removed.
 - **Revert:** `git revert` the commit "UFC Aptos audit walk fits the free limit"; DB: re-run `20261206212733`'s and `20261215060209`'s function bodies.
-
-### 2026-12-24 · 11:11 AM PT — ⏸ HELD for Trevor — physical cards: public profile section (off by default) and logging packs you opened (Cowork cloud, attended)
-
-Built and tested, nothing applied or live. The session's permission check refused the migration, which only adds two empty tables and three service_role functions. Migration, patch, order and checks: `docs/pending-sql/20261224-physical-profile-and-openings.*`. Preview accounts only once it ships. Testing it also proved the morning's scanner, import and checklist pages signed in, on a local copy of the site with two real sets. **Revert:** nothing to revert; delete the three files to drop it.
 
 ### 2026-12-24 · 11:09 AM PT — 🧹 CODE — Footer privacy link drops the Nov 20 flag; its 30-day window ended 12-20 (surface-QA session, attended: Trevor "Fix it yourself"; pushed inside the pacing window on his "Push now")
 
