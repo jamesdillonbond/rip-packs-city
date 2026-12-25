@@ -2,11 +2,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { renderToStaticMarkup } from "react-dom/server"
 
-const m = vi.hoisted(() => ({ byNumber: vi.fn(), byTemplate: vi.fn(), sneakerNumber: vi.fn(), sneakerTemplate: vi.fn(), summary: vi.fn(), board: vi.fn() }))
+const m = vi.hoisted(() => ({ byNumber: vi.fn(), byTemplate: vi.fn(), sneakerNumber: vi.fn(), sneakerTemplate: vi.fn(), summary: vi.fn(), board: vi.fn(), nftTemplates: vi.fn(), sneakerNft: vi.fn() }))
 vi.mock("next/cache", () => ({ unstable_cache: (fn: unknown) => fn }))
 vi.mock("@/lib/supabase", () => ({ supabaseAdmin: {} }))
-vi.mock("@/lib/flow-items/read", async (o) => ({ ...(await o<typeof import("@/lib/flow-items/read")>()), readBallerz: (q: unknown) => m.byNumber(q), readBallerzByTemplate: (ids: number[]) => m.byTemplate(ids) }))
-vi.mock("@/lib/flow-items/sneakerz-read", async (o) => ({ ...(await o<typeof import("@/lib/flow-items/sneakerz-read")>()), readSneakerz: (q: unknown) => m.sneakerNumber(q), readSneakerProfile: (id: number) => m.sneakerTemplate(id) }))
+vi.mock("@/lib/flow-items/read", async (o) => ({ ...(await o<typeof import("@/lib/flow-items/read")>()), readBallerz: (q: unknown) => m.byNumber(q), readBallerzByTemplate: (ids: number[]) => m.byTemplate(ids), readBallerTemplatesForNfts: (ids: number[]) => m.nftTemplates(ids) }))
+vi.mock("@/lib/flow-items/sneakerz-read", async (o) => ({ ...(await o<typeof import("@/lib/flow-items/sneakerz-read")>()), readSneakerz: (q: unknown) => m.sneakerNumber(q), readSneakerProfile: (id: number) => m.sneakerTemplate(id), readSneakerTemplateForNft: (id: number) => m.sneakerNft(id) }))
 vi.mock("@/lib/flow-items/streetball", async (o) => ({ ...(await o<typeof import("@/lib/flow-items/streetball")>()), readStreetballSummary: () => m.summary() }))
 vi.mock("@/lib/flow-items/ballerz-traits-read", () => ({ readBallerzTraitBoard: () => m.board(), readSimilarBallerz: vi.fn(), ballerzTeamFromSlug: vi.fn() }))
 import { BallerzPickup } from "@/components/item-collection/BallerzPickup"
@@ -20,7 +20,9 @@ const BOLT = { template_id: 900, sneaker_number: 17806, title: null, rarity: "Ic
 beforeEach(() => {
   m.sneakerNumber.mockImplementation(async ({ number }: { number: number }) => ({ ok: true, value: { rows: number === 17806 ? [BOLT] : [], total: 1 } }))
   m.sneakerTemplate.mockImplementation(async (id: number) => ({ ok: true, value: id === 900 ? { sneaker: BOLT } : null }))
-  m.summary.mockResolvedValue({ ok: true, value: { pickupSalaryCap: 21 } })
+  m.summary.mockResolvedValue({ ok: true, value: { pickupSalaryCap: 21, pickupWaiting: [], readAt: "2026-12-24T16:00:00Z" } })
+  m.nftTemplates.mockImplementation(async (ids: number[]) => ({ ok: true, value: new Map(ids.map((x) => [x, x - 100])) }))
+  m.sneakerNft.mockImplementation(async (id: number) => ({ ok: true, value: id === 1000 ? 900 : null }))
   const mid = { p50: 80 }
   m.board.mockResolvedValue({ ok: true, value: { ratings: { dunks: mid, shooting: mid, playmaking: mid, defense: mid } } })
   m.byTemplate.mockImplementation(async ([id]: number[]) => ({ ok: true, value: new Map([A, B].filter((x) => x.template_id === id).map((x) => [id, x])) }))
@@ -123,6 +125,38 @@ describe("BallerzPickup", () => {
       expect(out).toContain('data-state="not-allowed"')
       expect(out).not.toContain("data-pickup-odds")
     }
+  })
+  describe("against the squad on the court (?b=court)", () => {
+    const waiting = (sneakerId: number | null = null) => [104, 105, 106].map((ballerId, i) => ({ player: "0x1", ballerId, ballerNumber: ballerId, team: "T", sneakerId: i === 0 ? sneakerId : null }))
+    const court = (v: unknown[]) => m.summary.mockResolvedValue({ ok: true, value: { pickupSalaryCap: 21, pickupWaiting: v, readAt: "2026-12-24T16:00:00Z" } })
+    const three = { a1: "t1", a2: "t2", a3: "t3" }
+    beforeEach(() => { m.byTemplate.mockImplementation(async (ids: number[]) => ({ ok: true, value: new Map(pool.filter((x) => ids.includes(x.template_id)).map((x) => [x.template_id, x])) })) })
+    it("fills Squad 2 with the waiting Ballerz and their Sneakerz", async () => {
+      court(waiting())
+      const even = await pickup({ ...three, b: "court" })
+      expect(even).toContain('data-court="1"')
+      expect(chance(even)).toBeCloseTo(0.5, 3)
+      court(waiting(1000))
+      const laced = await pickup({ ...three, b: "court" })
+      expect(chance(laced)).toBeLessThan(0.5)
+      expect(laced).toContain('value="17806"')
+    })
+    it("nobody waiting and an unread Sneaker are two different answers, and neither plays average Ballerz as them", async () => {
+      court([])
+      const empty = await pickup({ ...three, b: "court" })
+      expect(empty).toContain('data-state="court-empty"')
+      court(waiting(77))
+      const unread = await pickup({ ...three, b: "court" })
+      expect(unread).toContain("read the squad on the court right now")
+      expect(unread).not.toContain('data-state="court-empty"')
+      for (const out of [empty, unread]) expect(out).not.toContain('data-court="1"')
+    })
+    it("offers the matchup only while three are waiting", async () => {
+      court(waiting())
+      expect(await pickup(three)).toContain('href="/ballerz/market?kind=pickup&amp;b=court"')
+      court([])
+      expect(await pickup(three)).not.toContain("b=court")
+    })
   })
   it("a short squad, an unknown number and a failed read are three different answers, none with odds", async () => {
     expect(await pickup({ a1: "t1" })).toContain("Squad 1 needs three Ballerz")

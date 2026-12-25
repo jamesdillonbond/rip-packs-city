@@ -660,6 +660,8 @@ export interface BallerRow {
   role: string | null
   body: string | null
   hair: string | null
+  /** 2026-12-24: not on chain. The project's published list, checked against the art; null on 23 Ballerz. */
+  face?: string | null
   jersey: string | null
   accessories: string | null
   jersey_number: string | null
@@ -689,6 +691,7 @@ export interface BallerzQuery {
   number?: number | null
   /** 2026-12-24: the look filters, and the least a rating may be. */
   hair?: string | null
+  face?: string | null
   /** One accessory as Gaia writes it, matched as an item ("Armband" does not match "Armband Headband"). */
   accessory?: string | null
   jersey?: string | null
@@ -698,7 +701,7 @@ export interface BallerzQuery {
   offset?: number
 }
 
-const BALLER_COLS = "template_id,set_id,baller_number,title,team,role,body,hair,jersey,accessories,jersey_number,shooting,playmaking,defense,dunks,overall,image_url,rarity_score,rarity_rank"
+const BALLER_COLS = "template_id,set_id,baller_number,title,team,role,body,hair,face,jersey,accessories,jersey_number,shooting,playmaking,defense,dunks,overall,image_url,rarity_score,rarity_rank"
 
 const num = (v: unknown): number | null => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v))
 
@@ -726,6 +729,7 @@ export async function readBallerz(q: BallerzQuery = {}): Promise<Read<{ rows: Ba
     if (q.role) query = query.eq("role", q.role)
     if (q.number != null) query = query.eq("baller_number", q.number)
     if (q.hair) query = query.eq("hair", q.hair)
+    if (q.face) query = query.eq("face", q.face)
     if (q.jersey) query = query.eq("jersey", q.jersey)
     if (q.accessory) query = query.contains("accessory_list", [q.accessory])
     for (const [k, v] of Object.entries(q.min ?? {})) if (v != null) query = query.gte(k, v)
@@ -789,7 +793,7 @@ export interface BallerProfile {
   total: number
   ranks: { overall: number; shooting: number; playmaking: number; defense: number; dunks: number }
   /** How many Ballerz share each trait value (this Baller included). */
-  counts: { team: number; role: number; body: number; hair: number; jersey: number; accessories: number }
+  counts: { team: number; role: number; body: number; hair: number; face?: number; jersey: number; accessories: number }
   team_rank: number
   /** The NFT and its holder, when the holder census or a sale has located it; null = not located. */
   /** `label` names a system account (flowty_excluded_addresses) — e.g. the BALLERZ project's own wallet — when the holder is one. */
@@ -981,22 +985,22 @@ export async function readBallerTemplatesForNfts(nftIds: number[]): Promise<Read
   }
 }
 
-/** Rarity rank and score by template id (2026-12-11, for the binder). A failed read is ok:false — the binder then shows no rarity. */
-export async function readBallerRarity(templateIds: number[]): Promise<Read<Map<number, { rank: number; score: number }>>> {
+/** Rarity rank and score, and the face (2026-12-24), by template id, for the binder. A failed read is ok:false — the binder then shows no rarity. */
+export async function readBallerRarity(templateIds: number[]): Promise<Read<Map<number, { rank: number; score: number; face?: string | null }>>> {
   const ids = [...new Set(templateIds.filter((x) => Number.isSafeInteger(x) && x >= 0))]
   if (ids.length === 0) return { ok: true, value: new Map() }
   try {
-    const out = new Map<number, { rank: number; score: number }>()
+    const out = new Map<number, { rank: number; score: number; face?: string | null }>()
     // ≤ 1,000 ids per read (PostgREST's row cap); a binder holds up to MAX_ITEMS (3,000).
     for (let i = 0; i < ids.length; i += 1000) {
       const { data, error } = await boundedRead(
-        db.from("ballerz_templates").select("template_id,rarity_rank,rarity_score").in("template_id", ids.slice(i, i + 1000)),
+        db.from("ballerz_templates").select("template_id,rarity_rank,rarity_score,face").in("template_id", ids.slice(i, i + 1000)),
         "flow-items/ballerz-rarity",
       )
       if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
-      for (const r of data as Array<{ template_id: number | string; rarity_rank: number | null; rarity_score: number | string | null }>) {
+      for (const r of data as Array<{ template_id: number | string; rarity_rank: number | null; rarity_score: number | string | null; face?: string | null }>) {
         const score = num(r.rarity_score)
-        if (r.rarity_rank !== null && r.rarity_rank !== undefined && score !== null) out.set(Number(r.template_id), { rank: Number(r.rarity_rank), score })
+        if (r.rarity_rank !== null && r.rarity_rank !== undefined && score !== null) out.set(Number(r.template_id), { rank: Number(r.rarity_rank), score, face: r.face ?? null })
       }
     }
     return { ok: true, value: out }

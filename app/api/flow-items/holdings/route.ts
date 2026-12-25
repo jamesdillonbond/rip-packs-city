@@ -6,7 +6,9 @@ import { MFL_SQUAD_VALUE_SINCE, readSquadValueDays, type SquadValueDay, squadWee
 import { readMflItemChanges, type MflItemChanges } from "@/lib/flow-items/mfl-changes"
 import { combineLines, hasPlayed, readStreetballRecord, readStreetballSummary, type StreetballLine } from "@/lib/flow-items/streetball"
 import { bestPickupSquad, DEFAULT_SALARY_CAP, squadCandidates, type Squad } from "@/lib/flow-items/streetball-squad"
-import { traitLines, traitProgress, type TraitProgress } from "@/lib/flow-items/ballerz-traits"
+import { traitLines, traitProgress, type LookTrait, type TraitProgress } from "@/lib/flow-items/ballerz-traits"
+import { bestSquadAgainst, type CourtAnswer } from "@/lib/flow-items/streetball-court"
+import { gameSkills, isRated, readCourtSquad } from "@/lib/flow-items/streetball-sides"
 import { readBallerzTraitBoard } from "@/lib/flow-items/ballerz-traits-read"
 import { clubValueFor, compValueForPlayer, positionGroup, readBallerRarity, readBallerzFacets, readClubLadder, readFreshPlayers, readMflSquadRank, readMflWalletListings, readMflWalletPulls, readPlayerComps, type ClubValue, type MflWalletListings, type MflWalletPulls, type CompValue } from "@/lib/flow-items/read"
 
@@ -143,6 +145,8 @@ export async function GET(req: NextRequest) {
   // and which looks the wallet holds (null = the trait catalog could not be read: no checklist shown).
   let squad: Squad | null = null
   let traits: TraitProgress[] | null = null
+  // Its best squad against the one waiting on the Pickup court; null = nobody waits, it is this wallet's own, no three fit, or a read failed.
+  let court: CourtAnswer | null = null
   if (collection === "ballerz") {
     const templateIds = holdings.items.map((it) => it.template_id).filter((x): x is number => x !== null)
     const [f, r, sb, summary, board] = await Promise.all([
@@ -154,9 +158,15 @@ export async function GET(req: NextRequest) {
     ])
     const c = squadCandidates(holdings.items)
     squad = bestPickupSquad(c.ballerz, c.sneakerz, (summary.ok ? summary.value.pickupSalaryCap : null) ?? DEFAULT_SALARY_CAP)
+    const held = new Set(holdings.items.map((it) => String(it.nft_id)))
+    const waiting = squad ? await readCourtSquad(summary) : null
+    if (waiting?.ok && waiting.value && waiting.value.every((p) => isRated(p.baller) && !held.has(String(p.nftId)))) {
+      const pick = bestSquadAgainst(gameSkills(waiting.value), c.ballerz, c.sneakerz, (summary.ok ? summary.value.pickupSalaryCap : null) ?? DEFAULT_SALARY_CAP)
+      if (pick) court = { ...pick, rival: waiting.value.map((p) => ({ name: `Baller #${p.baller.baller_number ?? p.nftId}`, templateId: p.baller.template_id })) }
+    }
     if (board.ok) {
-      const values = (t: "body" | "hair" | "accessory" | "role") => traitLines(board.value, t).map((x) => x.value)
-      traits = traitProgress(holdings.items.filter((it) => it.kind === "baller" && it.read).map((it) => it.traits), { body: values("body"), hair: values("hair"), accessory: values("accessory"), role: values("role") })
+      const values = (t: LookTrait) => traitLines(board.value, t).map((x) => x.value)
+      traits = traitProgress(holdings.items.filter((it) => it.kind === "baller" && it.read).map((it) => ({ ...(it.traits ?? {}), face: (it.template_id !== null && r.ok ? r.value.get(it.template_id)?.face : null) ?? undefined })), { body: values("body"), hair: values("hair"), ...(r.ok ? { face: values("face") } : {}), accessory: values("accessory"), role: values("role") })
     }
     if (f.ok) teamSizes = Object.fromEntries(f.value.teams.map((t) => [t.team, t.n]))
     if (r.ok) rarity = Object.fromEntries([...r.value].map(([k, v]) => [String(k), v]))
@@ -167,7 +177,7 @@ export async function GET(req: NextRequest) {
   }
 
   return NextResponse.json(
-    { ...holdings, priced, ladder_error: ladderError, values, club_values: clubValues, club_ladder_error: clubLadderError, ...(collection === "ballerz" ? { team_sizes: teamSizes, rarity, streetball, squad, traits } : { squad_rank: squadRank, pulls, listed, changes, squad_value: { days: squadDays, since: MFL_SQUAD_VALUE_SINCE } }) },
+    { ...holdings, priced, ladder_error: ladderError, values, club_values: clubValues, club_ladder_error: clubLadderError, ...(collection === "ballerz" ? { team_sizes: teamSizes, rarity, streetball, squad, court, traits } : { squad_rank: squadRank, pulls, listed, changes, squad_value: { days: squadDays, since: MFL_SQUAD_VALUE_SINCE } }) },
     { headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300" } },
   )
 }

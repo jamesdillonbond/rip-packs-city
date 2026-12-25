@@ -45,8 +45,11 @@ vi.mock("@/lib/flow-items/read", async (orig) => {
 })
 vi.mock("@/lib/flow-items/streetball", async (orig) => {
   const actual = await orig<typeof import("@/lib/flow-items/streetball")>()
-  return { ...actual, readStreetballRecord: (...a: unknown[]) => readStreetballRecord(...a) }
+  return { ...actual, readStreetballRecord: (...a: unknown[]) => readStreetballRecord(...a), readStreetballSummary: () => streetballSummary() }
 })
+const streetballSummary = vi.fn(async (): Promise<unknown> => ({ ok: false, error: "no chain in tests" }))
+const readCourtSquad = vi.fn(async (..._a: unknown[]): Promise<unknown> => ({ ok: true, value: null }))
+vi.mock("@/lib/flow-items/streetball-sides", async (orig) => ({ ...(await orig<typeof import("@/lib/flow-items/streetball-sides")>()), readCourtSquad: (...a: unknown[]) => readCourtSquad(...a) }))
 
 const url = "https://t/api/flow-items/holdings"
 const W = "0x016d63f926372090"
@@ -286,6 +289,20 @@ describe("GET /api/flow-items/holdings — BALLERZ rarity and Streetball", () =>
     expect(body.streetball).toBeNull()
     expect(body.rarity).toBeNull()
     expect(body.items).toHaveLength(2)
+  })
+
+  it("its best squad against the one on the court: none when nobody waits, the read failed, or the wallet's own Ballerz wait", async () => {
+    readStreetballRecord.mockResolvedValue([])
+    streetballSummary.mockResolvedValue({ ok: true, value: { pickupSalaryCap: 21, pickupWaiting: [] } })
+    const skills = { team: "A", role: "Player", shooting: 80, playmaking: 80, defense: 80, dunks: 80 }
+    readHoldings.mockResolvedValue({ wallet: W, counts: { baller: 3 }, capped: false, unread: 0, items: [1, 2, 3].map((i) => ({ ...baller(String(i), i), traits: { ...skills, team: `T${i}` } })) })
+    const rival = (first: number) => ({ ok: true, value: [first, 91, 92].map((nftId) => ({ nftId, sneaker: null, baller: { ...skills, team: `R${nftId}`, template_id: nftId + 500, baller_number: nftId } })) })
+    const court = async () => (await (await GET(makeReq({ url: `${url}?collection=ballerz&wallet=${W}`, method: "GET" }))).json()).court
+    readCourtSquad.mockResolvedValue(rival(90))
+    expect(await court()).toMatchObject({ tried: 1, chance: expect.closeTo(0.5, 5), rival: [{ name: "Baller #90", templateId: 590 }, {}, {}] })
+    readCourtSquad.mockResolvedValue(rival(2))
+    expect(await court()).toBeNull()
+    for (const r of [{ ok: true, value: null }, { ok: false, error: "x" }]) { readCourtSquad.mockResolvedValue(r); expect(await court()).toBeNull() }
   })
 
   it("a wallet that never played reads as played:false with no record", async () => {

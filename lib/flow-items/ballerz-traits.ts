@@ -2,11 +2,12 @@
 //
 // BALLERZ stats and traits (2026-12-24, Trevor: "Figure out how we can incorporate Ballerz stats and
 // traits"): what every trait value is worth knowing about — how many Ballerz have it, how they rate, who
-// holds them — plus the spread of each rating and a Baller's look-alikes. All of it is Gaia's own
-// on-chain template metadata; ballerz.com's off-chain "sim ratings" are NOT used. Pure: the binder
+// holds them — plus the spread of each rating and a Baller's look-alikes. All of it but the
+// face is Gaia's own on-chain template metadata. Faces are the project's published list, checked against
+// the art (docs/reference/ballerz-faces/README.md). ballerz.com's off-chain "sim ratings" are NOT used. Pure: the binder
 // (client) shares it. The reads are in ballerz-traits-read.ts.
 
-export const BALLER_TRAITS = ["body", "hair", "accessory", "jersey", "role", "team"] as const
+export const BALLER_TRAITS = ["body", "hair", "face", "accessory", "jersey", "role", "team"] as const
 export type BallerTrait = (typeof BALLER_TRAITS)[number]
 export const RATING_KEYS = ["overall", "shooting", "playmaking", "defense", "dunks"] as const
 export type RatingKey = (typeof RATING_KEYS)[number]
@@ -91,15 +92,16 @@ export function traitHref(trait: BallerTrait, value: string): string {
  * What a wallet holds of each trait, and what it is missing (the binder's trait checklist). Pure.
  * "None" is not an accessory to collect, and team and kit are left to their own sections.
  */
-export interface TraitProgress { trait: "body" | "hair" | "accessory" | "role"; held: number; of: number; missing: string[] }
-export function traitProgress(ballerz: Array<Record<string, unknown> | null | undefined>, catalog: Partial<Record<"body" | "hair" | "accessory" | "role", string[]>>): TraitProgress[] {
-  const have: Record<string, Set<string>> = { body: new Set(), hair: new Set(), accessory: new Set(), role: new Set() }
+export type LookTrait = "body" | "hair" | "face" | "accessory" | "role"
+export interface TraitProgress { trait: LookTrait; held: number; of: number; missing: string[] }
+export function traitProgress(ballerz: Array<Record<string, unknown> | null | undefined>, catalog: Partial<Record<LookTrait, string[]>>): TraitProgress[] {
+  const have: Record<string, Set<string>> = { body: new Set(), hair: new Set(), face: new Set(), accessory: new Set(), role: new Set() }
   for (const t of ballerz) {
     if (!t) continue
-    for (const k of ["body", "hair", "role"] as const) if (typeof t[k] === "string") have[k].add(t[k] as string)
+    for (const k of ["body", "hair", "face", "role"] as const) if (typeof t[k] === "string") have[k].add(t[k] as string)
     for (const a of accessoriesOf(typeof t.accessories === "string" ? t.accessories : null)) have.accessory.add(a)
   }
-  return (["body", "hair", "accessory", "role"] as const).flatMap((trait) => {
+  return (["body", "hair", "face", "accessory", "role"] as const).flatMap((trait) => {
     const all = (catalog[trait] ?? []).filter((v) => v !== "None")
     if (all.length === 0) return []
     const missing = all.filter((v) => !have[trait].has(v))

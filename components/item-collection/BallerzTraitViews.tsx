@@ -231,7 +231,7 @@ export async function BallerzTeamPage({ team }: { team: string }) {
 
 // ───────────────────────── Traits tab ─────────────────────────
 
-const TRAIT_TITLE: Record<Exclude<BallerTrait, "team">, string> = { body: "Body", accessory: "Accessories", hair: "Hair", role: "Role", jersey: "Kit" }
+const TRAIT_TITLE: Record<Exclude<BallerTrait, "team">, string> = { body: "Body", accessory: "Accessories", hair: "Hair", face: "Face", role: "Role", jersey: "Kit" }
 const TRAIT_SHOWN = 12
 
 function TraitTable({ rows, total, trait }: { rows: TraitLine[]; total: number; trait: BallerTrait }) {
@@ -265,7 +265,7 @@ function TraitTable({ rows, total, trait }: { rows: TraitLine[]; total: number; 
  * share, All-Stars' own values (every one rated 99) left out. Null when nothing qualifies.
  */
 export function lookSpread(b: TraitBoard, minN = 50): { low: TraitLine; high: TraitLine } | null {
-  const rows = b.traits.filter((t) => (t.trait === "body" || t.trait === "hair" || t.trait === "accessory") && t.n >= minN && t.overall !== null && t.overall < 99)
+  const rows = b.traits.filter((t) => (t.trait === "body" || t.trait === "hair" || t.trait === "face" || t.trait === "accessory") && t.n >= minN && t.overall !== null && t.overall < 99)
   if (rows.length === 0) return null
   const sorted = [...rows].sort((x, y) => (x.overall as number) - (y.overall as number))
   return { low: sorted[0], high: sorted[sorted.length - 1] }
@@ -279,7 +279,7 @@ export async function BallerzTraitsTab() {
 
 export function BallerzTraits({ board }: { board: TraitBoard }) {
   const spread = lookSpread(board)
-  const order = ["body", "accessory", "hair", "role", "jersey"] as const
+  const order = ["body", "accessory", "hair", "face", "role", "jersey"] as const
   return (
     <div data-ballerz-traits={board.traits.length}>
       <section className="rpc-card" style={card} aria-label="Ratings">
@@ -323,6 +323,7 @@ export function BallerzTraits({ board }: { board: TraitBoard }) {
           <section key={trait} id={trait} className="rpc-card" style={{ ...card, scrollMarginTop: 80 }} aria-label={TRAIT_TITLE[trait]} data-trait={trait} data-trait-values={rows.length}>
             <h2 style={h2}>{`${TRAIT_TITLE[trait]} · ${formatCount(rows.length)}`}</h2>
             {trait === "accessory" ? <p style={{ ...muted, marginBottom: 8 }}>A Baller can wear several, so the shares add up to more than 100%.</p> : null}
+            {trait === "face" ? <p style={{ ...muted, marginBottom: 8 }} data-face-source>Faces are not in the on-chain data. These come from the BALLERZ project&apos;s own published list, checked against the pictures. The 22 hand-drawn Ballerz have none.</p> : null}
             <TraitTable rows={rows.slice(0, rows.length > TRAIT_SHOWN + 3 ? TRAIT_SHOWN : rows.length)} total={board.total} trait={trait} />
             {rows.length > TRAIT_SHOWN + 3 ? (
               <details style={{ marginTop: 8 }}>
@@ -340,13 +341,13 @@ export function BallerzTraits({ board }: { board: TraitBoard }) {
 // ───────────────────────── Catalog filters ─────────────────────────
 
 /** The catalog form's folded "Look and ratings" filters. A failed trait read keeps the filter already in the address. */
-export function LookFilters({ board, hair, accessory, jersey, mins, set }: { board: Read<TraitBoard>; hair: string | null; accessory: string | null; jersey: string | null; mins: Record<RatingKey, number | null>; set: number }) {
+export function LookFilters({ board, hair, face, accessory, jersey, mins, set }: { board: Read<TraitBoard>; hair: string | null; face: string | null; accessory: string | null; jersey: string | null; mins: Record<RatingKey, number | null>; set: number }) {
   const row: React.CSSProperties = { display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8, alignItems: "center" }
   return (
     <details open={set > 0} style={{ flexBasis: "100%" }} data-more-filters={set}>
       <summary style={{ ...muted, cursor: "pointer" }}>{`Look and ratings${set > 0 ? ` (${set} set)` : ""}`}</summary>
       <div style={row}>
-        {([["hair", "Hair", hair], ["accessory", "Accessory", accessory]] as const).map(([k, label, v]) => {
+        {([["hair", "Hair", hair], ["face", "Face", face], ["accessory", "Accessory", accessory]] as const).map(([k, label, v]) => {
           const opts = board.ok ? traitLines(board.value, k).sort((x, y) => x.value.localeCompare(y.value)) : []
           return (
             <label key={k} style={muted}>
@@ -394,7 +395,7 @@ export function SimilarBallerz({ similar }: { similar: Read<SimilarBaller[]> | n
           </div>
         ))}
       </div>
-      <p style={small}>The Ballerz that share the most of this one&apos;s body, hair, role and accessories, with rarer ones counting for more.</p>
+      <p style={small}>The Ballerz that share the most of this one&apos;s body, hair, face, role and accessories, with rarer ones counting for more.</p>
     </section>
   )
 }

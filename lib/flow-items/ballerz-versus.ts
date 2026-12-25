@@ -111,6 +111,9 @@ export function versusHref(a: number | null, b: number | null = null, sa: number
 
 export interface SquadRef { baller: number; sneaker: number | null }
 
+/** The 3-on-3 address of a squad, or none yet, against whoever waits on the Pickup court. */
+export const courtHref = (a: SquadRef[] = []): string => `${pickupHref(a)}&b=court`
+
 /** The 3-on-3 address of one or two squads (template ids), each Baller with the Sneaker it laces. */
 export function pickupHref(a: SquadRef[], b: SquadRef[] = []): string {
   const u = new URLSearchParams({ kind: "pickup" })

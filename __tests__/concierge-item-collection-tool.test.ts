@@ -225,6 +225,16 @@ describe("get_item_collection — BALLERZ lookups", () => {
     expect(JSON.stringify(b)).not.toMatch(/"wallet"|last_sale_usd/)
     expect(b.streetball_shootout).toMatchObject({ expected_points_per_rack: 11.28, game_max: 14.87 })
   })
+  it("a Baller's face and best Sneakerz; an unread Sneaker list says nothing about them", async () => {
+    const gear = { total: 20735, groups: [{ rarity: "Iconic", enhancement: "None", team: null, jump: 60, dripfactor: 0, n: 2, ids: [900, 901], numbers: [17806, 17900] }] }
+    const deps2 = (g: unknown) => bdeps({ readBallerz: async () => ({ ok: true, value: { rows: [{ ...baller, face: "Tongue Out" }], total: 1 } }), readSneakerzGearGroups: async () => g as never })
+    const one = async (g: unknown) => ((await runItemCollectionTool({ ballerNumber: 1769 }, "ballerz", deps2(g))).baller as { ballerz: Array<Record<string, unknown>> }).ballerz[0]
+    const b = await one({ ok: true, value: gear })
+    expect(b.face).toBe("Tongue Out")
+    expect(b.best_sneakerz).toMatchObject({ of_all_sneakerz: 20735, as_good_as_the_first: 2 })
+    expect(JSON.stringify(b.best_sneakerz)).toContain('"sneaker":17806,"rarity":"Iconic","adds":"Defense +3","skill_points":3')
+    expect(await one({ ok: false, error: "x" })).not.toHaveProperty("best_sneakerz")
+  })
 
   it("a located Baller names its holder by username and states the last sale as a past sale", async () => {
     const out = await runItemCollectionTool({ ballerNumber: "#1769" }, "ballerz", bdeps({ readBallerProfile: async () => ({ ok: true, value: { ...profile, nft: { nft_id: 5402, holder_address: "0xab08c6d1bd71756a", holder_checked_at: "2026-12-06T12:00:00Z", username: "windmill_jam19", label: null }, sales: { n: 1, last_price_usd: 150, last_sold_at: "2026-04-22T21:02:08Z" } } }) }))

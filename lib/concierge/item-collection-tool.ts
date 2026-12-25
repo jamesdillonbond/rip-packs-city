@@ -27,6 +27,8 @@ import type { SneakerProfile, SneakerRow, SneakerzQuery, SneakerzSummary } from 
 import { boostLine, gearBoost, shootoutExpected } from "@/lib/flow-items/streetball-gear"
 import { horseOdds, pctLabel, rumbleOdds, versusHref } from "@/lib/flow-items/ballerz-versus"
 import { ballerzTeamHref, teamRanking, traitHref, traitLines, type TraitBoard, type TraitLine } from "@/lib/flow-items/ballerz-traits"
+import { bestSneakerz, type GearGroups } from "@/lib/flow-items/sneakerz-best"
+import { sneakerHref } from "@/lib/flow-items/format"
 import { textIncludes } from "@/lib/filter-match"
 import { seasonLinesForTeam, type StreetballRead } from "@/lib/flow-items/streetball"
 
@@ -72,6 +74,7 @@ export interface ItemCollectionToolDeps {
   readSneakerzSummary?: (limit?: number) => Promise<Read<SneakerzSummary>>
   /** BALLERZ stats and traits, and the Streetball standings (2026-12-24). Optional like the above. */
   readBallerzTraitBoard?: () => Promise<Read<TraitBoard>>
+  readSneakerzGearGroups?: () => Promise<Read<GearGroups>>
   readStreetballSummary?: () => Promise<StreetballRead>
 }
 
@@ -481,13 +484,15 @@ export async function runItemCollectionTool(input: Record<string, unknown>, acti
         if (!list.ok) out.baller = { status: "unavailable", message: "The catalog read failed — say you could not read it right now; never say the Baller does not exist." }
         else if (list.value.rows.length === 0) out.baller = { status: "no_such_baller", message: `No minted Baller has the number ${n}.` }
         else {
+          const gear = deps.readSneakerzGearGroups ? await deps.readSneakerzGearGroups() : null
           const found: Array<Record<string, unknown>> = []
           for (const b of list.value.rows) {
             const p = await deps.readBallerProfile(b.template_id)
             const base = {
               name: `Baller #${b.baller_number}`,
               ...(b.set_id !== 2 ? { note: `Minted in Gaia set ${b.set_id}, which re-uses numbers from the main set.` } : {}),
-              team: b.team, role: b.role, body: b.body, hair: b.hair, accessories: b.accessories,
+              team: b.team, role: b.role, body: b.body, hair: b.hair, ...(b.face ? { face: b.face } : {}), accessories: b.accessories,
+              ...(gear?.ok ? (() => { const best = bestSneakerz(b, gear.value); return best ? { best_sneakerz: { would_add_most_in_streetball: best.picks.map((x) => ({ sneaker: x.number, rarity: x.rarity, adds: boostLine(x.boost), skill_points: x.gain, page: `${deps.siteBase}${sneakerHref(x.templateId)}` })), of_all_sneakerz: best.total, as_good_as_the_first: best.sameAsTop, note: "Among every Sneaker minted, not the ones this holder owns." } } : {} })() : {}),
               ratings: { overall: b.overall, shooting: b.shooting, playmaking: b.playmaking, defense: b.defense, dunks: b.dunks },
               // 2026-12-11: trait rarity (rank 1 = rarest of all minted Ballerz; ratings are not part of it).
               ...(b.rarity_rank != null ? { rarity: { rank: b.rarity_rank, of_minted: "all minted Ballerz", method: "how few Ballerz share each trait and each accessory, added up; ratings excluded" } } : {}),
@@ -640,7 +645,7 @@ export async function runItemCollectionTool(input: Record<string, unknown>, acti
             ballerz_minted: board.value.total,
             what_a_good_rating_is: Object.fromEntries(Object.entries(board.value.ratings).map(([k, r]) => [k, { middle: r.p50, top_10_pct: r.p90, top_1_pct: r.p99, rated_90_or_more: r.n90 }])),
             ...(traitRaw !== "" ? { asked: hits.length > 0 ? hits.map(look) : { status: "no_exact_match", close: near.map(look) } } : {}),
-            rarest: Object.fromEntries((["body", "hair", "accessory"] as const).map((t) => [t, traitLines(board.value, t).slice(0, 5).map(look)])),
+            rarest: Object.fromEntries((["body", "hair", "face", "accessory"] as const).map((t) => [t, traitLines(board.value, t).slice(0, 5).map(look)])),
             page: `${deps.siteBase}/ballerz/traits`,
             rule: "Looks barely move ratings: quote average_overall as an average, never as a boost a look gives. Rarity is not a price; Ballerz are not priced.",
           }

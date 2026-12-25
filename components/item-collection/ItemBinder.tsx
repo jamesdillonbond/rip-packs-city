@@ -11,7 +11,8 @@ import { useEffect, useMemo, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { formatCount, formatCurrency } from "@/lib/format"
 import { FLOW_ITEM_UNITS, type FlowItemKind } from "@/lib/flow-items/registry"
-import { pickupHref } from "@/lib/flow-items/ballerz-versus"
+import type { CourtAnswer } from "@/lib/flow-items/streetball-court"
+import { courtHref, pctLabel, pickupHref } from "@/lib/flow-items/ballerz-versus"
 import type { Squad } from "@/lib/flow-items/streetball-squad"
 import { traitHref, type TraitProgress } from "@/lib/flow-items/ballerz-traits"
 import { ballerHref, itemHref, itemSubtitle, mergePulledPackTypes, sneakerHref, timeAgo } from "@/lib/flow-items/format"
@@ -154,6 +155,8 @@ interface Answer {
   changes?: MflItemChanges | null
   /** BALLERZ (2026-12-24): the wallet's best Pickup squad under the salary cap; null = no three fit. */
   squad?: Squad | null
+  /** BALLERZ (2026-12-24): its best squad against the one waiting on the Pickup court; null = nothing to show. */
+  court?: CourtAnswer | null
   /** BALLERZ (2026-12-24): looks held and missing; null = the trait catalog could not be read. */
   traits?: TraitProgress[] | null
   /** MFL: place by Players held among the squads RPC found; null/absent = not stated. */
@@ -201,6 +204,20 @@ function WalletForm({ collection, initial }: { collection: "mfl" | "ballerz"; in
   )
 }
 
+/** Against the squad on the Pickup court now (2026-12-24, lib/flow-items/streetball-court.ts). */
+export function CourtOdds({ court }: { court: CourtAnswer }) {
+  const refs = court.squad.picks.map((p) => ({ baller: p.baller.templateId, sneaker: p.sneaker?.templateId ?? null }))
+  const known = refs.every((x): x is { baller: number; sneaker: number | null } => x.baller !== null)
+  return (
+    <p style={{ ...muted, margin: "8px 0" }} data-court-odds={court.chance.toFixed(4)}>
+      {"On the Pickup court now: "}
+      {court.rival.map((r, i) => <span key={r.templateId}>{i > 0 ? ", " : ""}<Link href={ballerHref(r.templateId)} prefetch={false}>{r.name}</Link></span>)}
+      {`. ${court.tried > 1 ? `Of this wallet's ${court.tried} strongest squads, the best against them is` : "This wallet's best squad against them is"} ${court.squad.picks.map((p) => p.baller.name).join(", ")}, winning ${pctLabel(court.chance)} of games. `}
+      {known ? <Link href={courtHref(refs)} prefetch={false}>See the matchup →</Link> : null}
+    </p>
+  )
+}
+
 /** The three Ballerz to call next with in Streetball's 3-on-3 Pickup (2026-12-24, lib/flow-items/streetball-squad.ts). */
 export function PickupSquad({ squad, partial }: { squad: Squad; partial: boolean }) {
   return (
@@ -233,7 +250,7 @@ export function PickupSquad({ squad, partial }: { squad: Squad; partial: boolean
   )
 }
 
-const LOOK_NAME: Record<TraitProgress["trait"], string> = { body: "Bodies", hair: "Hairstyles", accessory: "Accessories", role: "Roles" }
+const LOOK_NAME: Record<TraitProgress["trait"], string> = { body: "Bodies", hair: "Hairstyles", face: "Faces", accessory: "Accessories", role: "Roles" }
 
 /** Which looks a wallet holds and which it is missing (2026-12-24): the trait checklist. */
 export function LookChecklist({ traits, partial }: { traits: TraitProgress[]; partial: boolean }) {
@@ -478,6 +495,7 @@ export default function ItemBinder({ collection, label }: { collection: "mfl" | 
         </p>
       ) : null}
       {collection === "ballerz" && d.squad ? <PickupSquad squad={d.squad} partial={d.unread > 0 || d.capped} /> : null}
+      {collection === "ballerz" && d.court ? <CourtOdds court={d.court} /> : null}
       {collection === "ballerz" && d.traits && d.traits.length > 0 && ballerz.length > 0 ? <LookChecklist traits={d.traits} partial={d.unread > 0 || d.capped} /> : null}
       {progress.length > 0 ? (
         <details style={{ margin: "8px 0" }} data-ballerz-team-progress>

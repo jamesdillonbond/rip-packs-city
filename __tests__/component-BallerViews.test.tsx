@@ -394,6 +394,10 @@ describe("BallerzOverviewPanels — rarest and Streetball (2026-12-11)", () => {
     expect(out).toContain('href="/ballerz/item/baller/t2643"')
     expect(out).toContain(" beat ")
     expect(out).toContain("1 challenge is open now.")
+    // Two waiting are not a squad; three are, and the overview then links the matchup.
+    expect(out).not.toContain("b=court")
+    const three = await html(<BallerzOverviewPanels facets={facets} summary={summary} board={board} streetball={{ read: { ok: true, value: { ...live, pickupWaiting: [g(1, 1), g(2, 2), g(3, 3)] } }, templates: null }} />)
+    expect(three).toContain('href="/ballerz/market?kind=pickup&amp;b=court"')
   })
 
   it("Streetball: counts, best racks with Baller links by template, Rumble champions; a failed read says so", async () => {

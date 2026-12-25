@@ -13,7 +13,7 @@ import { searchKindLabel } from "@/lib/search/href"
 import type { TraitBoard } from "@/lib/flow-items/ballerz-traits"
 
 const t = (trait: string, value: string, n: number) => ({ trait, value, n }) as never
-const board = { total: 9902, ratings: {}, traits: [t("team", "Portland Bats", 222), t("team", "Portland Creatures", 246), t("team", "New York Golden Bulls", 222), t("body", "Zombie", 295), t("body", "Bright Zombie", 53), t("accessory", "None", 3372)] } as unknown as TraitBoard
+const board = { total: 9902, ratings: {}, traits: [t("team", "Portland Bats", 222), t("team", "Portland Creatures", 246), t("team", "New York Golden Bulls", 222), t("body", "Zombie", 295), t("body", "Bright Zombie", 53), t("face", "Tongue Out", 11), t("accessory", "None", 3372)] } as unknown as TraitBoard
 const req = (qs: string) => ({ nextUrl: new URL("http://localhost/api/search" + qs) }) as never
 
 beforeEach(() => {
@@ -21,6 +21,12 @@ beforeEach(() => {
   m.board.mockResolvedValue({ ok: true, value: board })
   m.ballerz.mockReset(); m.ballerz.mockResolvedValue({ ok: true, value: { rows: [{ template_id: 1741, baller_number: 1769, team: "Seattle Scream", overall: 84.8, image_url: null }], total: 1 } })
   m.sneakerz.mockResolvedValue({ ok: true, value: { rows: [{ template_id: 30709, sneaker_number: 6374, rarity: "Common", design: "Trainer", image_url: null }], total: 1 } })
+})
+
+it("a face is found by name when BALLERZ is named", async () => {
+  const r = await ballerzHits(parseBallerzQuery("tongue out ballerz", null)!)
+  expect(r).toMatchObject({ ok: true, value: [expect.objectContaining({ label: "Tongue Out" })] })
+  expect(JSON.stringify(r)).toContain("11 Ballerz have this face")
 })
 
 describe("parseBallerzQuery", () => {

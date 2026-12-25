@@ -112,7 +112,7 @@ function StatTable({ a, b, na, nb, ka, kb }: { a: BallerRow; b: BallerRow; na: s
 }
 
 function LookTable({ a, b, na, nb }: { a: BallerRow; b: BallerRow; na: string; nb: string }) {
-  const rows: Array<[string, string | null, string | null]> = [["Team", a.team, b.team], ["Role", a.role, b.role], ["Body", a.body, b.body], ["Hair", a.hair, b.hair], ["Kit", a.jersey, b.jersey], ["Accessories", a.accessories, b.accessories]]
+  const rows: Array<[string, string | null, string | null]> = [["Team", a.team, b.team], ["Role", a.role, b.role], ["Body", a.body, b.body], ["Hair", a.hair, b.hair], ["Face", a.face ?? null, b.face ?? null], ["Kit", a.jersey, b.jersey], ["Accessories", a.accessories, b.accessories]]
   return (
     <div className="rpc-table-wrapper">
       <table className="rpc-table rpc-table--binder rpc-table--fit">

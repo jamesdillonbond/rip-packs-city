@@ -51,6 +51,12 @@ describe("traitProgress", () => {
       { trait: "role", held: 1, of: 2, missing: ["Captain"] },
     ])
   })
+  it("counts faces like any look; a bare face is not one to collect, and an unread face list shows no line", () => {
+    const held = [{ face: "Gold Grillz" }, { face: "None" }, {}]
+    expect(traitProgress(held, { face: ["Gold Grillz", "None", "Tongue Out"] })).toEqual([{ trait: "face", held: 1, of: 2, missing: ["Tongue Out"] }])
+    expect(traitProgress(held, {})).toEqual([])
+    expect(traitHref("face", "Euro 'Stache")).toBe("/ballerz/market?face=Euro+%27Stache&sort=overall")
+  })
 })
 
 describe("Streetball seasons", () => {

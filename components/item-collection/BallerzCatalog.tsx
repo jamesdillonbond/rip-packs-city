@@ -25,6 +25,7 @@ export async function BallerzCatalog({ searchParams, page }: { searchParams: SP;
   const number = intOrNull(one(searchParams.number))
   // 2026-12-24 (Trevor: "incorporate Ballerz stats and traits"): look and minimum-rating filters.
   const hair = one(searchParams.hair)
+  const face = one(searchParams.face)
   const accessory = one(searchParams.accessory)
   const jersey = one(searchParams.jersey)
   const minOf = (k: string) => { const v = intOrNull(one(searchParams[`min_${k}`])); return v !== null && v > 0 && v <= 99 ? v : null }
@@ -36,7 +37,7 @@ export async function BallerzCatalog({ searchParams, page }: { searchParams: SP;
   const walletRaw = (one(searchParams.wallet) ?? "").trim().toLowerCase()
   const wallet = /^0x[0-9a-f]{16}$/.test(walletRaw) ? walletRaw : null
   const [list, facets, teamHead, teamSneakerz, traitBoard] = await Promise.all([
-    readBallerz({ team, body, role, number, hair, accessory, jersey, min: mins, sort, limit: per, offset: (page - 1) * per }),
+    readBallerz({ team, body, role, number, hair, face, accessory, jersey, min: mins, sort, limit: per, offset: (page - 1) * per }),
     readBallerzFacets(),
     team ? readBallerzTeam(team) : Promise.resolve(null),
     // 2026-12-11: Sneakerz in this team's colors (a Streetball team match for its Ballerz).
@@ -46,13 +47,13 @@ export async function BallerzCatalog({ searchParams, page }: { searchParams: SP;
   const minParams = Object.fromEntries(Object.entries(mins).map(([k, v]) => [`min_${k}`, v]))
   const q = (p: Record<string, string | number | null>) => {
     const u = new URLSearchParams()
-    const merged = { number, team, body, role, hair, accessory, jersey, ...minParams, sort: sort === "number" ? null : sort, wallet, page: null, ...p }
+    const merged = { number, team, body, role, hair, face, accessory, jersey, ...minParams, sort: sort === "number" ? null : sort, wallet, page: null, ...p }
     for (const [k, v] of Object.entries(merged)) if (v !== null && v !== undefined && v !== "") u.set(k, String(v))
     const s = u.toString()
     return `/ballerz/market${s ? `?${s}` : ""}`
   }
   const minCount = Object.values(mins).filter((v) => v !== null).length
-  const moreFilters = (hair ? 1 : 0) + (accessory ? 1 : 0) + (jersey ? 1 : 0) + minCount
+  const moreFilters = (hair ? 1 : 0) + (face ? 1 : 0) + (accessory ? 1 : 0) + (jersey ? 1 : 0) + minCount
   const filtered = !!(team || body || role || number !== null) || moreFilters > 0
   const held = wallet && list.ok ? await readHeldBallerTemplates(wallet, list.value.rows.map((b) => b.template_id)) : null
   return (
@@ -98,7 +99,7 @@ export async function BallerzCatalog({ searchParams, page }: { searchParams: SP;
             <option value="dunks">Dunks</option>
           </select>
         </label>
-        <LookFilters board={traitBoard} hair={hair} accessory={accessory} jersey={jersey} mins={mins} set={moreFilters} />
+        <LookFilters board={traitBoard} hair={hair} face={face} accessory={accessory} jersey={jersey} mins={mins} set={moreFilters} />
         {wallet ? <input type="hidden" name="wallet" value={wallet} /> : null}
         <button type="submit" className="rpc-chip">Apply</button>
         {filtered ? <Link href={wallet ? `/ballerz/market?wallet=${wallet}` : "/ballerz/market"} style={muted}>Clear</Link> : null}

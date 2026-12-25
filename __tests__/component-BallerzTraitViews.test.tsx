@@ -15,7 +15,7 @@ vi.mock("@/lib/flow-items/sneakerz-read", async (o) => ({ ...(await o<typeof imp
 
 import { BallerzTeamPage, BallerzTeamRoute, LookFilters, BallerzTeamsTab, BallerzTraits, BallerzTraitsTab, lookSpread, SimilarBallerz } from "@/components/item-collection/BallerzTraitViews"
 import { accessoryRows } from "@/components/item-collection/BallerViews"
-import { LookChecklist, PickupSquad } from "@/components/item-collection/ItemBinder"
+import { CourtOdds, LookChecklist, PickupSquad } from "@/components/item-collection/ItemBinder"
 import { parseTraitBoard } from "@/lib/flow-items/ballerz-traits"
 import type { StreetballSeasonTable } from "@/lib/flow-items/streetball"
 
@@ -23,7 +23,7 @@ const line = (trait: string, value: string, n: number, overall: number, over = {
 const spread = { min: 60, p10: 68, p50: 80, p90: 91, p99: 98, max: 99, n90: 1261 }
 const hairs = Array.from({ length: 20 }, (_, i) => line("hair", `Hair ${i}`, 100 + i, 79.5))
 const board = parseTraitBoard({ total: 9902, ratings: { overall: spread, shooting: spread, playmaking: spread, defense: spread, dunks: spread }, traits: [
-  line("team", "Portland Bats", 222, 79.8, { captains: 8 }), line("team", "Phoenix Skulls", 223, 80.3), line("body", "Zombie", 295, 79.2), line("body", "Alien", 69, 80.2), line("body", "Human", 20, 99), line("accessory", "3D Glasses", 17, 90), ...hairs,
+  line("team", "Portland Bats", 222, 79.8, { captains: 8 }), line("team", "Phoenix Skulls", 223, 80.3), line("body", "Zombie", 295, 79.2), line("body", "Alien", 69, 80.2), line("body", "Human", 20, 99), line("accessory", "3D Glasses", 17, 90), line("face", "Tongue Out", 11, 78.7), ...hairs,
 ] })
 const season: StreetballSeasonTable = { current: 2, startsAt: 1791229401, lengthSeconds: 2419200, minGames: 10, champions: [{ season: 0, team: "Portland Bats" }], teams: [{ season: 0, team: "Portland Bats", wins: 8, losses: 4, points: 42 }, { season: 0, team: "Ghost Team", wins: 1, losses: 0, points: 2 }, { season: 1, team: "Portland Bats", wins: 1, losses: 0, points: 5 }] }
 const baller = { template_id: 77, set_id: 2, baller_number: 1234, title: null, team: "Portland Bats", role: "Player", body: "Zombie", hair: "Afro", jersey: "Home", accessories: "None", jersey_number: "1", shooting: 94, playmaking: 94, defense: 94, dunks: 94, overall: 94, image_url: null, rarity_score: 1, rarity_rank: 5 }
@@ -96,15 +96,34 @@ describe("the team route", () => {
 describe("catalog look filters", () => {
   const mins = { overall: null, shooting: 90, playmaking: null, defense: null, dunks: null }
   it("offers every look with its count and keeps what is set", () => {
-    const out = renderToStaticMarkup(<LookFilters board={{ ok: true, value: board }} hair={null} accessory="3D Glasses" jersey={null} mins={mins} set={2} />)
+    const out = renderToStaticMarkup(<LookFilters board={{ ok: true, value: board }} hair={null} face={null} accessory="3D Glasses" jersey={null} mins={mins} set={2} />)
     expect(out).toContain('<option value="3D Glasses" selected="">3D Glasses (17)</option>')
     expect(out).toContain('name="min_shooting"')
     expect(out).toContain('value="90"')
     expect(out).toContain("Look and ratings (2 set)")
   })
   it("a failed trait read does not drop the filter in the address", () => {
-    const out = renderToStaticMarkup(<LookFilters board={{ ok: false, error: "x" }} hair="Afro" accessory={null} jersey={null} mins={mins} set={1} />)
+    const out = renderToStaticMarkup(<LookFilters board={{ ok: false, error: "x" }} hair="Afro" face="Tongue Out" accessory={null} jersey={null} mins={mins} set={1} />)
     expect(out).toContain('<option value="Afro" selected="">Afro</option>')
+    expect(out).toContain('<option value="Tongue Out" selected="">Tongue Out</option>')
+  })
+})
+
+describe("faces", () => {
+  it("have their own table, linked to the catalog, and say they are not on-chain data", async () => {
+    const out = await html(BallerzTraitsTab())
+    expect(out).toContain('data-trait="face"')
+    expect(out).toContain('href="/ballerz/market?face=Tongue+Out&amp;sort=overall"')
+    expect(out).toContain("Faces are not in the on-chain data")
+  })
+  it("the binder names the matchup with the squad on the court, and links it only when every Baller is known", () => {
+    const pick = (id: string, templateId: number | null) => ({ baller: { nftId: id, templateId, name: `Baller #${id}`, team: "A", role: "Player", shooting: 80, playmaking: 80, defense: 80, dunks: 80 }, salary: 5, sneaker: null, skills: { shooting: 80, playmaking: 80, defense: 80, dunks: 80 } })
+    const court = (t: number | null) => ({ chance: 0.612, tried: 60, rival: [{ name: "Baller #9", templateId: 9 }], squad: { picks: [pick("1", 1), pick("2", 2), pick("3", t)], payroll: 15, cap: 21, total: 960, sameTeam: null, captains: 0 } })
+    const out = renderToStaticMarkup(<CourtOdds court={court(3)} />)
+    expect(out).toContain("winning 61% of games")
+    expect(out).toContain("Of this wallet&#x27;s 60 strongest squads")
+    expect(out).toContain('href="/ballerz/market?kind=pickup&amp;a1=t1&amp;a2=t2&amp;a3=t3&amp;b=court"')
+    expect(renderToStaticMarkup(<CourtOdds court={court(null)} />)).not.toContain("b=court")
   })
 })
 

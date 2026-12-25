@@ -72,9 +72,9 @@ export async function ballerzHits(ask: BallerzAsk): Promise<Read<SearchResult[]>
   if (!board.ok) return board
   const teams = matchTeams(board.value, ask).map((t) => row("ballerz_team", t.team, `${formatCount(t.n)} Ballerz`, ballerzTeamHref(t.team)))
   const looks = ask.named
-    ? (["body", "hair", "accessory"] as const).flatMap((trait) => traitLines(board.value, trait)
+    ? (["body", "hair", "face", "accessory"] as const).flatMap((trait) => traitLines(board.value, trait)
       .filter((t) => t.value !== "None" && textIncludes(t.value, ask.words))
-      .map((t) => row("ballerz_look", t.value, `${formatCount(t.n)} Ballerz have this ${trait === "accessory" ? "accessory" : trait === "hair" ? "hairstyle" : "body"}`, traitHref(trait, t.value))))
+      .map((t) => row("ballerz_look", t.value, `${formatCount(t.n)} Ballerz have this ${trait === "accessory" ? "accessory" : trait === "hair" ? "hairstyle" : trait}`, traitHref(trait, t.value))))
     : []
   return { ok: true, value: [...teams, ...looks].slice(0, BALLERZ_SEARCH_HITS) }
 }

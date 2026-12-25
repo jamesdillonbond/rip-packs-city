@@ -5,16 +5,15 @@
 // Ballerz with middle ratings. Nothing here is a price; "salary" is a game rule.
 
 import Link from "next/link"
-import type { BallerRow } from "@/lib/flow-items/read"
+import type { BallerRow, Read } from "@/lib/flow-items/read"
 import { sneakerHref, type SneakerRow } from "@/lib/flow-items/sneakerz-read"
-import { readBallerSide, readSneakerSide, type Side } from "@/lib/flow-items/streetball-sides"
+import { gameSkills, isRated, readBallerSide, readCourtSquad, readSneakerSide, type CourtPlayer, type Side } from "@/lib/flow-items/streetball-sides"
 import { readBallerzTraitBoard } from "@/lib/flow-items/ballerz-traits-read"
-import { pctLabel } from "@/lib/flow-items/ballerz-versus"
-import { boostOn, withBoost } from "@/lib/flow-items/streetball-gear"
-import { DEFAULT_SALARY_CAP, pickupSalary, SQUAD_SIZE, withLifts, type FullSkills } from "@/lib/flow-items/streetball-squad"
+import { courtHref, pctLabel } from "@/lib/flow-items/ballerz-versus"
+import { DEFAULT_SALARY_CAP, pickupSalary, SQUAD_SIZE, type FullSkills } from "@/lib/flow-items/streetball-squad"
 import { pickupOdds } from "@/lib/flow-items/streetball-pickup-odds"
 import { readStreetballSummary } from "@/lib/flow-items/streetball"
-import { ballerHref } from "@/lib/flow-items/format"
+import { ballerHref, timeAgo } from "@/lib/flow-items/format"
 import { ballerTitle } from "@/components/item-collection/BallerViews"
 import { boxValue, NumberRows, SideNote } from "@/components/item-collection/BallerzVersus"
 import { card, h2, muted } from "@/components/item-collection/ItemParts"
@@ -32,20 +31,19 @@ const readSquad = (sp: SP, side: "a" | "b"): Promise<Seat[]> => Promise.all(Arra
   return { baller, sneaker }
 }))
 
-const rated = (b: BallerRow) => b.dunks !== null && b.shooting !== null && b.playmaking !== null && b.defense !== null
-
 /** The three players, once every box that was filled in was read and rated; null otherwise. */
 function players(seats: Seat[]): Player[] | null {
   const out: Player[] = []
   for (const s of seats) {
-    if (s.baller.state !== "ok" || !rated(s.baller.row) || (s.sneaker.state !== "ok" && s.sneaker.state !== "empty")) return null
+    if (s.baller.state !== "ok" || !isRated(s.baller.row) || (s.sneaker.state !== "ok" && s.sneaker.state !== "empty")) return null
     out.push({ b: s.baller.row, g: s.sneaker.state === "ok" ? s.sneaker.row : null })
   }
   return out
 }
 
-/** Each player's skills in a game: the Sneaker, then the squad's lifts. */
-const gameSkills = (squad: Player[]): FullSkills[] => withLifts(squad.map((p) => (p.g ? withBoost(p.b, boostOn(p.b.team, p.g)) : withBoost(p.b, { dunks: 0, shooting: 0, playmaking: 0, defense: 0 })) as FullSkills), squad.map((p) => p.b))
+const skillsOf = (squad: Player[]): FullSkills[] => gameSkills(squad.map((p) => ({ baller: p.b, sneaker: p.g })))
+/** The waiting squad as filled-in boxes. */
+const courtSeats = (squad: CourtPlayer[]): Seat[] => squad.map((p) => ({ baller: { state: "ok", row: p.baller, twins: [] }, sneaker: p.sneaker ? { state: "ok", row: p.sneaker, twins: [] } : { state: "empty" } }))
 
 /** Why the contract would turn these squads away, in its own rules. */
 export function pickupProblems(a: Player[], b: Player[] | null, cap: number): string[] {
@@ -83,7 +81,7 @@ function PickupForm({ a, b }: { a: Seat[]; b: Seat[] }) {
 }
 
 function Roster({ title, squad, cap }: { title: string; squad: Player[]; cap: number }) {
-  const skills = gameSkills(squad)
+  const skills = skillsOf(squad)
   const team = squad[0].b.team
   const oneTeam = team !== null && squad.every((p) => p.b.team === team)
   const captains = squad.filter((p) => p.b.role === "Captain").length
@@ -105,8 +103,13 @@ function Roster({ title, squad, cap }: { title: string; squad: Player[]; cap: nu
 }
 
 export async function BallerzPickup({ searchParams }: { searchParams: SP }) {
-  const [seatsA, seatsB, streetball, board] = await Promise.all([readSquad(searchParams, "a"), readSquad(searchParams, "b"), readStreetballSummary(), readBallerzTraitBoard()])
+  const [seatsA, typedB, streetball, board] = await Promise.all([readSquad(searchParams, "a"), readSquad(searchParams, "b"), readStreetballSummary(), readBallerzTraitBoard()])
+  // ?b=court (2026-12-24): Squad 2 is whoever waits on the Pickup court now.
+  const wantCourt = param(searchParams.b) === "court"
+  const court: Read<CourtPlayer[] | null> | null = wantCourt ? await readCourtSquad(streetball) : null
+  const seatsB = court?.ok && court.value ? courtSeats(court.value) : typedB
   const cap = (streetball.ok ? streetball.value.pickupSalaryCap : null) ?? DEFAULT_SALARY_CAP
+  const waiting = streetball.ok ? streetball.value.pickupWaiting.length : 0
   const bEmpty = seatsB.every((s) => s.baller.state === "empty" && s.sneaker.state === "empty")
   const a = players(seatsA), b = players(seatsB)
   const problems = a ? pickupProblems(a, b, cap) : []
@@ -115,8 +118,8 @@ export async function BallerzPickup({ searchParams }: { searchParams: SP }) {
   const mid = board.ok ? board.value.ratings : null
   const middle: FullSkills | null = mid?.dunks && mid.shooting && mid.playmaking && mid.defense
     ? { dunks: mid.dunks.p50, shooting: mid.shooting.p50, playmaking: mid.playmaking.p50, defense: mid.defense.p50 } : null
-  const rival = b ? gameSkills(b) : bEmpty && middle ? [middle, middle, middle] : null
-  const odds = a && rival && !impossible ? pickupOdds(gameSkills(a), rival) : null
+  const rival = b ? skillsOf(b) : bEmpty && middle ? [middle, middle, middle] : null
+  const odds = a && rival && !impossible ? pickupOdds(skillsOf(a), rival) : null
   const anything = [...seatsA, ...seatsB].some((s) => s.baller.state !== "empty")
   const notes = ([["Squad 1", seatsA], ["Squad 2", seatsB]] as const).flatMap(([name, seats]) => seats.flatMap((s, i) => [
     <SideNote key={`${name}b${i}`} side={s.baller} what={`${name}, Baller ${i + 1}`} />, <SideNote key={`${name}s${i}`} side={s.sneaker} what={`${name}, Sneaker ${i + 1}`} />,
@@ -129,10 +132,13 @@ export async function BallerzPickup({ searchParams }: { searchParams: SP }) {
         <p style={{ ...muted, marginBottom: 12 }}>{`Who wins a Streetball Pickup game: three Ballerz a side, first to 11, under a salary cap of ${cap}. Leave Squad 2 empty to see how Squad 1 does against three average Ballerz.`}</p>
         <PickupForm a={seatsA} b={seatsB} />
         {notes}
+        {court && !court.ok ? <p style={muted} data-state="read-failed">{"Couldn't read the squad on the court right now."}</p> : null}
+        {court?.ok && court.value === null ? <p style={muted} data-state="court-empty">No squad is waiting on the court right now.</p> : null}
+        {court?.ok && court.value ? <p style={muted} data-court="1">{`Squad 2 is the one waiting on the Pickup court, read from Flow ${streetball.ok ? timeAgo(streetball.value.readAt) : "just now"}.`}</p> : null}
         {anything && !a && seatsA.every((s) => s.baller.state === "ok" || s.baller.state === "empty") ? <p style={muted} data-state="short-squad">Squad 1 needs three Ballerz.</p> : null}
         {a && !b && !bEmpty && seatsB.every((s) => s.baller.state === "ok" || s.baller.state === "empty") ? <p style={muted} data-state="short-squad">Squad 2 needs three Ballerz, or none.</p> : null}
         {problems.map((x) => <p key={x} style={muted} data-state="not-allowed">{`${x} The game would not let ${x.startsWith("Squad") ? "it" : "them"} on the court.`}</p>)}
-        <p style={small}><Link href="/ballerz/market?kind=versus">One on one: head to head →</Link></p>
+        <p style={small}>{!wantCourt && waiting === SQUAD_SIZE ? <><Link href={courtHref()} prefetch={false}>Play the squad on the court now →</Link>{" · "}</> : null}<Link href="/ballerz/market?kind=versus">One on one: head to head →</Link></p>
       </section>
       {a && !impossible ? (
         <section className="rpc-card" style={card} aria-label="The odds">

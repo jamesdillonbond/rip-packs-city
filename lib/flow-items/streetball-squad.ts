@@ -68,16 +68,21 @@ function trios<T>(rows: T[], visit: (t: [T, T, T]) => void): void {
   for (let i = 0; i < rows.length; i++) for (let j = i + 1; j < rows.length; j++) for (let k = j + 1; k < rows.length; k++) visit([rows[i], rows[j], rows[k]])
 }
 
-/** The best three different Sneakerz for these three Ballerz (each worn once), by skill points gained. */
-function lace(ballerz: SquadBaller[], sneakerz: SquadSneaker[]): Array<SquadSneaker | null> {
-  const options = ballerz.map((b) => [
+type LaceOption = { s: SquadSneaker | null; gain: number }
+/** The Sneakerz that add most to one Baller, and none. At most two can be taken by the other two seats. */
+function laceOptions(b: SquadBaller, sneakerz: SquadSneaker[]): LaceOption[] {
+  return [
     ...sneakerz
       .map((s) => ({ s, gain: sum(withBoost(b, boostOn(b.team, s)) as FullSkills) - sum(capped(b)) }))
       .filter((x) => x.gain > 0)
       .sort((x, y) => y.gain - x.gain || Number(x.s.nftId) - Number(y.s.nftId))
-      .slice(0, SQUAD_SIZE), // at most two can be taken by the other two seats
-    { s: null as SquadSneaker | null, gain: 0 },
-  ])
+      .slice(0, SQUAD_SIZE),
+    { s: null, gain: 0 },
+  ]
+}
+
+/** The best three different Sneakerz for these three Ballerz (each worn once), by skill points gained. */
+function lace(options: LaceOption[][]): Array<SquadSneaker | null> {
   let best: Array<SquadSneaker | null> = [null, null, null]
   let bestGain = 0
   for (const a of options[0]) for (const b of options[1]) for (const c of options[2]) {
@@ -89,17 +94,25 @@ function lace(ballerz: SquadBaller[], sneakerz: SquadSneaker[]): Array<SquadSnea
 }
 
 /**
- * The three Ballerz with the most skill points this wallet can field under the cap (squad lifts
- * counted), laced with its best Sneakerz — or null when no three of its Ballerz fit.
+ * The `count` squads with the most skill points this wallet can field under the cap (squad lifts
+ * counted), most first, each laced with the wallet's best Sneakerz. Empty when no three Ballerz fit.
  */
-export function bestPickupSquad(ballerz: SquadBaller[], sneakerz: SquadSneaker[], cap: number = DEFAULT_SALARY_CAP): Squad | null {
-  const rows = ballerz.map((b) => ({ b, salary: pickupSalary(b) as number }))
-  if (rows.length < SQUAD_SIZE) return null
-  let best: { t: Array<{ b: SquadBaller; salary: number }>; total: number } | null = null
-  const consider = (t: Array<{ b: SquadBaller; salary: number }>) => {
+export function topPickupSquads(ballerz: SquadBaller[], sneakerz: SquadSneaker[], cap: number = DEFAULT_SALARY_CAP, count = 1): Squad[] {
+  type Seat = { b: SquadBaller; salary: number }
+  const rows: Seat[] = ballerz.map((b) => ({ b, salary: pickupSalary(b) as number }))
+  if (rows.length < SQUAD_SIZE) return []
+  const kept: Array<{ t: Seat[]; total: number; key: string }> = []
+  const consider = (t: Seat[]) => {
     if (t.reduce((a, x) => a + x.salary, 0) > cap) return
     const total = withLifts(t.map((x) => capped(x.b)), t.map((x) => x.b)).reduce((a, s) => a + sum(s), 0)
-    if (best === null || total > best.total) best = { t: [...t], total }
+    if (kept.length === count && total <= kept[count - 1].total) return
+    // The shortlists overlap, so one trio can come by twice.
+    const key = t.map((x) => x.b.nftId).sort().join(",")
+    if (kept.some((k) => k.key === key)) return
+    let at = kept.length
+    while (at > 0 && kept[at - 1].total < total) at--
+    kept.splice(at, 0, { t: [...t], total, key })
+    if (kept.length > count) kept.pop()
   }
   if (rows.length <= EXHAUSTIVE_MAX) trios(rows, consider)
   else {
@@ -109,9 +122,17 @@ export function bestPickupSquad(ballerz: SquadBaller[], sneakerz: SquadSneaker[]
     for (const r of rows) if (r.b.team) teams.set(r.b.team, [...(teams.get(r.b.team) ?? []), r])
     for (const group of teams.values()) if (group.length >= SQUAD_SIZE) trios(group.length <= EXHAUSTIVE_MAX ? group : shortlist(group), consider)
   }
-  if (best === null) return null
-  const chosen = (best as { t: Array<{ b: SquadBaller; salary: number }> }).t.sort((a, b) => b.salary - a.salary || Number(a.b.nftId) - Number(b.b.nftId))
-  const worn = lace(chosen.map((x) => x.b), sneakerz)
+  const options = new Map<string, LaceOption[]>()
+  const optionsFor = (b: SquadBaller) => { const o = options.get(b.nftId) ?? laceOptions(b, sneakerz); options.set(b.nftId, o); return o }
+  return kept.map((k) => fieldSquad(k.t, cap, optionsFor))
+}
+
+/** The one squad with the most skill points, or null when no three of the wallet's Ballerz fit. */
+export const bestPickupSquad = (ballerz: SquadBaller[], sneakerz: SquadSneaker[], cap: number = DEFAULT_SALARY_CAP): Squad | null => topPickupSquads(ballerz, sneakerz, cap, 1)[0] ?? null
+
+function fieldSquad(t: Array<{ b: SquadBaller; salary: number }>, cap: number, optionsFor: (b: SquadBaller) => LaceOption[]): Squad {
+  const chosen = [...t].sort((a, b) => b.salary - a.salary || Number(a.b.nftId) - Number(b.b.nftId))
+  const worn = lace(chosen.map((x) => optionsFor(x.b)))
   const geared = chosen.map((x, i) => (worn[i] ? withBoost(x.b, boostOn(x.b.team, worn[i] as SquadSneaker)) as FullSkills : capped(x.b)))
   const final = withLifts(geared, chosen.map((x) => x.b))
   return {
