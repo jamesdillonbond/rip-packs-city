@@ -125,3 +125,35 @@ describe("SalesDashboard", () => {
     expect(fetchMock.mock.calls.every((c) => String(c[0]).includes("topshot"))).toBe(true)
   })
 })
+
+// 2026-12-25: the summary may be a kept answer (lib/analytics/sales-summary.ts). "Refreshed" is when the
+// page asked; the figures' own read time has to be on screen, or a three-hour-old answer looks like now.
+describe("SalesDashboard — the summary's own read time", () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+
+  it("prints when the figures were read, from the answer, not from the clock", async () => {
+    const asOf = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString()
+    vi.stubGlobal("fetch", routeFetch({ summary: { ...SUMMARY, as_of: asOf } }))
+    render(<SalesDashboard />)
+    const line = await screen.findByTestId("sales-summary-as-of")
+    expect(line.textContent).toBe(`Sales figures as of ${new Date(asOf).toLocaleString("en-US")}`)
+  })
+
+  it("prints no read time for an answer that carries none", async () => {
+    vi.stubGlobal("fetch", routeFetch())
+    render(<SalesDashboard />)
+    await waitFor(() => expect(kpi("Total Volume") ?? screen.getAllByTestId("kpi")[0]).toBeTruthy())
+    await waitFor(() => expect(screen.queryByText(/Refreshed/)).not.toBeNull())
+    expect(screen.queryByTestId("sales-summary-as-of")).toBeNull()
+  })
+
+  it("prints no read time when the summary failed (there are no figures to date)", async () => {
+    const f = routeFetch()
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => String(url).includes("/sales/summary")
+      ? ({ ok: false, status: 500, json: async () => ({ error: "summary_failed" }) } as any)
+      : f(url)))
+    render(<SalesDashboard />)
+    await waitFor(() => expect(screen.queryByText(/Refreshed/)).not.toBeNull())
+    expect(screen.queryByTestId("sales-summary-as-of")).toBeNull()
+  })
+})

@@ -1,19 +1,19 @@
 // GET /api/analytics/sales/summary
 //
-// Thin wrapper over analytics_sales_summary(p_start_at, p_end_at, p_collections).
-// Returns the jsonb response verbatim — totals, percentile spread, prior-period
-// deltas, and per-collection / per-marketplace roll-ups.
+// analytics_sales_summary(p_start_at, p_end_at, p_collections): totals,
+// percentile spread, prior-period deltas, and per-collection / per-marketplace
+// roll-ups. Each answer the Analytics pages ask for is kept (an hour at most)
+// and carries the time it was read (`as_of`); why, and the rules that keep a
+// kept answer honest: lib/analytics/sales-summary.ts.
 //
 // Query params:
 //   window      l7 | l30 | l90 | ytd | y2026 | y2025 | all  (default all)
 //   collections comma-separated list                         (optional)
 
 import { NextRequest, NextResponse } from "next/server"
-import { supabaseAdmin } from "@/lib/supabase"
-import { parseWindow, windowRange, parseCollections, priorPeriodPredatesSalesFloor } from "@/lib/analytics/window"
+import { parseWindow, parseCollections } from "@/lib/analytics/window"
 import { refuseUnknownCollections, refuseUnknownWindow } from "@/lib/analytics/refuse-unknown-collections"
-import { rpcWithRetry } from "@/lib/analytics/rpc-with-retry"
-import type { SalesSummaryResponse } from "@/lib/analytics-types"
+import { isLastAnswer, readSalesSummary } from "@/lib/analytics/sales-summary"
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 600
@@ -28,49 +28,23 @@ export async function GET(req: NextRequest) {
     const collections = parseCollections(url.searchParams.get("collections"))
     const refused = refuseUnknownCollections(collections)
     if (refused) return refused
-    const range = windowRange(window)
+
+    const payload = await readSalesSummary(window, collections)
+    // The last answer, standing in for a read that just failed: it says when it was read, and it is
+    // kept a minute at the CDN, not thirty, so the next request asks the database again.
+    const last = isLastAnswer(payload, Date.now())
 
     console.log(
-      `[analytics/sales/summary] start window=${window} collections=${collections?.join(",") ?? "all"}`
+      `[analytics/sales/summary] ok window=${window} collections=${collections?.join(",") ?? "all"} elapsed=${Date.now() - t0}ms total_sales=${payload.total_sales}${last ? " last_answer=1" : ""}`
     )
 
-    // Always pass an explicit p_end_at — when window=all, windowRange returns
-    // null endISO. The RPC's prior-period delta logic only computes when both
-    // start and end bounds are set, so we anchor end to "now" so the SalesDashboard
-    // delta chips populate correctly for every window.
-    const endISO = range.endISO ?? new Date().toISOString()
-
-    const { data, error } = await rpcWithRetry<SalesSummaryResponse>(
-      supabaseAdmin,
-      "analytics_sales_summary",
-      {
-        p_start_at: range.startISO,
-        p_end_at: endISO,
-        p_collections: collections,
-      }
-    )
-
-    if (error) {
-      console.error("[analytics/sales/summary] rpc_error", error.message)
-      return NextResponse.json({ error: "summary_failed" }, { status: 500 })
-    }
-
-    console.log(
-      `[analytics/sales/summary] ok elapsed=${Date.now() - t0}ms total_sales=${data?.total_sales ?? 0}`
-    )
-
-    // 2026-12-24: the RPC never reads `sales` before its floor, so a comparison
-    // period that starts before it is not a baseline (WINDOW = 2025 published
-    // "+129,999.7% sale count" against 2024). Drop the comparison, keep the
-    // period's own figures. null is what the dashboard already draws as no chip.
-    const body =
-      data && typeof data === "object" && priorPeriodPredatesSalesFloor(range.startISO, endISO)
-        ? { ...data, prior_period: null }
-        : data
-
-    return NextResponse.json(body, {
+    // `last_answer` is for a reader that prints no time (the Analytics hub's Sales card): it must not
+    // judge by the answer's age, because its own fetch is cached for 30 minutes on top of this route's hour.
+    return NextResponse.json(last ? { ...payload, last_answer: true } : payload, {
       headers: {
-        "Cache-Control": "public, max-age=0, s-maxage=600, stale-while-revalidate=1200",
+        "Cache-Control": last
+          ? "public, max-age=0, s-maxage=60"
+          : "public, max-age=0, s-maxage=600, stale-while-revalidate=1200",
       },
     })
   } catch (e: any) {

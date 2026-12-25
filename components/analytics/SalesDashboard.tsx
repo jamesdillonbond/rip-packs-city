@@ -362,6 +362,13 @@ export default function SalesDashboard({
           <Activity size={12} className="text-emerald-500" />
           {loading ? "Refreshing…" : refreshedAt ? `Refreshed ${new Date(refreshedAt).toLocaleTimeString()}` : "Idle"}
         </span>
+        {/* 2026-12-25: "Refreshed" is when this page last ASKED. The summary may be a kept answer (up to an
+            hour old, or the last one for up to six when a read fails), so it prints the time it was READ. */}
+        {!loading && summary?.as_of ? (
+          <span data-testid="sales-summary-as-of">
+            Sales figures as of {new Date(summary.as_of).toLocaleString("en-US")}
+          </span>
+        ) : null}
         <span className="text-[color:var(--rpc-text-muted)]">·</span>
         <Link
           href="/analytics/methodology/sales"

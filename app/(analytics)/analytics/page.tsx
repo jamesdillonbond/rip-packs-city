@@ -46,6 +46,10 @@ interface SalesSummaryResponse {
   total_volume_usd: number
   unique_buyers: number
   unique_sellers: number
+  /** When the figures were read from the database (lib/analytics/sales-summary.ts). */
+  as_of?: string
+  /** The route sets this when the answer stands in for a read that just failed. */
+  last_answer?: boolean
 }
 
 interface Pulse24hResponse {
@@ -102,7 +106,14 @@ async function loadSalesSummary(): Promise<SalesSummaryResponse | null> {
       next: { revalidate: 1800 },
     })
     if (!res.ok) return null
-    return (await res.json()) as SalesSummaryResponse
+    const body = (await res.json()) as SalesSummaryResponse
+    // 2026-12-25: the route may answer its LAST summary when a fresh read fails, with the time it was read
+    // (lib/analytics/sales-summary.ts). The Sales dashboard prints that time; this hub card prints none, so
+    // it does not take a last answer. That keeps what it did before the route kept anything: no figure.
+    // ⚠ By the route's own flag, never by the answer's age: this fetch is cached for 30 minutes, so an
+    // ordinary answer can be 90 minutes old by the time it is rendered here.
+    if (body.last_answer === true) return null
+    return body
   } catch {
     return null
   }

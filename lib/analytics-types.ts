@@ -211,6 +211,10 @@ export interface SalesSummaryWindow {
 
 export interface SalesSummaryResponse extends SalesSummaryWindow {
   prior_period: SalesSummaryWindow | null
+  /** When the summary was read from the database (stamped by lib/analytics/sales-summary.ts, never restamped). */
+  as_of?: string
+  /** Set by the route only when this answer stands in for a read that just failed (it is then older than an hour). */
+  last_answer?: boolean
 }
 
 export interface SalesTimeseriesRow {

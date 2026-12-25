@@ -1,8 +1,9 @@
 // A database answer kept for a few minutes, that is never served past its last day.
 //
-// Used by the Analytics pack summary (lib/analytics/packs-summary.ts) and the
-// liquidity panel (lib/analytics/liquidity-distribution.ts): two reads that cost
-// 6 to 20 s whenever the database has not served them recently.
+// Used by the Analytics pack summary (lib/analytics/packs-summary.ts), the
+// liquidity panel (lib/analytics/liquidity-distribution.ts) and, since
+// 2026-12-25, the sales summary (lib/analytics/sales-summary.ts): reads that cost
+// 6 to 20 s, or time out, whenever the database has not served them recently.
 //
 // WHAT `unstable_cache` DOES, read from its source (next 16,
 // server/web/spec-extension/unstable-cache.js), not from its name:
