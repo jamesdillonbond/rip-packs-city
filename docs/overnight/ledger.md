@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-25 · 12:04 AM PT — ✅ Panini Crafting is proven end to end: 10 points a card, $1.30 a burn; the Panini thread is closed (Cowork cloud, Trevor 11:55 PM PT: "update any relevant documentation or memories before I archive this thread")
+
+- **12:00 AM PT read:** 23 of 23 events, points per card measured on two of them, 10 both times, the same as by hand. The page says a burned card returns about $1.30, burning beats selling under that FMV, and buying to burn loses ($2.00 is the cheapest). The concierge answered `RaspySlabs`: 50 burnable copies on 9 cards, none worth more burned than sold.
+- **Fixed since the last entry:** the concierge gives the right age of a Panini read (`2aaec0b9`, live 10:33 PM PT).
+- **Not done, needs Trevor:** the one-function migration that names Combat Anthology (`docs/pending-sql/20261224-panini-name-new-product-from-pack.*`). The auto-mode check blocked it at 9:35 PM PT, and blocked a standalone one-time check for 12-31 at close-out, so the three dated reads are a steer in `docs/overnight/focus.md`.
+- **No scheduled task belongs to this thread.**
+- **Revert:** none needed; docs only.
+
 ### 2026-12-24 · 11:58 PM PT — 📄 docs only — Candy thread closed (Claude Code cloud, Trevor 12-24 11:54 PM PT: "Don't send any emails. Delete the draft … make sure any scheduled tasks live outside of this thread")
 
 - **Standalone tasks, read only, no email:** `trig_01XoCD9T9XPURQasY79R1USr` (12-27 2:34 PM PT, "Held sealed" and three days of the OpenSea pack lane), `trig_014LE5Lrnpbt6kJSx13rNskN` (01-06 10:43 AM PT, Hot Floors). Nothing is bound to the thread.

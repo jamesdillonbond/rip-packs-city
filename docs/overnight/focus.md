@@ -4,6 +4,14 @@
 
 **Rewrite rule for whoever edits this next: a focus file STEERS the next night, it is not an archive.** If a section is describing something that shipped more than ~a week ago and is not still a live trap, move it to the ledger and delete it here. A stale steer is worse than no steer.
 
+## STEER — added 2026-12-25 12:04 AM PT (Panini thread, archived after this) — three Panini reads; none has a task of its own
+
+Record: top block of `docs/strategy/collections/panini.md`. The pass that finds one done removes it here.
+
+1. **Needs Trevor's yes in an attended session:** `docs/pending-sql/20261224-panini-name-new-product-from-pack.*` names 2026 Combat Anthology, which reads "Panini product 2459" on the site. It can also fix itself: `select name from panini_products where set_id = 2459`. If that has a name, delete the two files; the rule is still worth having for the next drop.
+2. **On or after 2026-12-31: 2026 Flawless World Cup Soccer** (a Dutch auction from $1,000, about 12-30). Its `panini_products` rows should have `walk_cards`, a `property_slug` and a name within a day of the drop: `select set_id, name, walk_cards, property_slug, last_grid_items from panini_products where first_seen_at > '2026-12-25'`.
+3. **On or after 2027-02-01: crafting.** Its events close Jan 31, 7 AM PT. `/panini-blockchain/challenges#crafting` should say none is running, or list the next ones, and never keep showing the old ones as open.
+
 ## STEER — added 2026-12-24 11:45 AM PT (Claude Code cloud, evening-audit thread) — new Vercel error groups from Analytics and wallet-intel are old failures made visible; one migration is queued
 
 1. **Do not file the new groups as a regression.** Until today 114 failure branches logged at info level and answered 5xx, so they reached no error group. They log at error level now (guard `__tests__/api-5xx-answers-are-logged-at-error-level.test.ts`; lesson at the end of `docs/reference/key-files-and-honesty.md`). Expect groups tagged `[analytics/...] rpc_error`, `[api/public/wallet-intel] code=timeout`, `[market-pulse]`, `[cross-collection-deals]` and a few admin routes. A burst of five Analytics timeouts a few minutes after a deploy is the post-deploy smoke run reading a cold cache: handoff 12-23 queue items 25 and 28 carry the fix (two migrations).

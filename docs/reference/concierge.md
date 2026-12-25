@@ -326,3 +326,4 @@ Asked live which NFL teams were still alive, the bot had every number right and 
 - **An internal number beside its public name gets printed.** All Day's `series_number` 7 went out next to "2024 Season", so All Day rows no longer carry it.
 
 A test question uses a session id that starts `qa-`, `smoke-` or `cowork-`; those are filed as internal tests without the smoke token.
+- ⛔ **A tool hands the model an AGE ("3 min ago"), never a clock time to work one out from.** Given "10:00 PM PT" it compared that with UTC and said "about 8 hours ago" of a one-minute-old read (12-24, twice). `timeAgo()` in `lib/flow-items/format.ts`.
