@@ -57,6 +57,13 @@ export const CENSUS_QUERY = `query($c:String!,$a:String!){current_token_datas_v2
 // answer, gave_up = reads abandoned after every try, wait_ms = time inside fetch.
 const net = { pages: 0, retries: 0, gave_up: 0, wait_ms: 0 }
 
+// Pure: how long to wait after a read that got no answer. The keyless limit is a 5-minute allowance, so a keyless caller
+// waits up to 5 minutes in all before giving up. (Until 2026-12-25 it gave up after 22 s, inside the same refusal, and one
+// refused page discards the whole edition: the 12:05 AM audit read 2 pages and trusted 0 of 3.)
+export function retryWaitMs(attempt, keyed) {
+  return keyed ? 1500 * (attempt + 1) : [20_000, 40_000, 60_000, 90_000, 90_000][Math.min(attempt, 4)]
+}
+
 async function gql(query, variables, tries = 5) {
   for (let i = 0; i < tries; i++) {
     const tReq = Date.now()
@@ -68,7 +75,7 @@ async function gql(query, variables, tries = 5) {
       if (j?.data && !j.errors) { net.pages++; return j.data }
     } else net.wait_ms += Date.now() - tReq
     net.retries++
-    await sleep(1500 * (i + 1))
+    await sleep(retryWaitMs(i, Boolean(process.env.APTOS_API_KEY)))
   }
   net.gave_up++
   return null

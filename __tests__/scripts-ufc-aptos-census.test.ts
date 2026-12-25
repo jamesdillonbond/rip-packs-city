@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
-import { censusRow, passIsHealthy, passIsTrusted, diffPass, holderCounts, walkQueue, CENSUS_QUERY } from "../scripts/ufc-aptos-census.mjs"
+import { censusRow, passIsHealthy, passIsTrusted, diffPass, holderCounts, walkQueue, CENSUS_QUERY, retryWaitMs } from "../scripts/ufc-aptos-census.mjs"
 
 const A = "0x" + "a".repeat(64)
 const B = "0x" + "b".repeat(64)
@@ -101,6 +101,14 @@ describe("holderCounts", () => {
   it("distinct holders, and UFC Strike's own stock counted apart", () => {
     const rows = [A, A, B, OWN, OWN].map((o, i) => ({ token_data_id: "0x" + i, owner_address: o }))
     expect(holderCounts(rows)).toEqual({ holders: 3, issuer_held: 2 })
+  })
+})
+
+describe("retryWaitMs", () => {
+  const total = (keyed: boolean) => [0, 1, 2, 3, 4].reduce((t, i) => t + retryWaitMs(i, keyed), 0)
+  it("a keyless read waits out the 5-minute allowance before giving up; a keyed one gives up quickly", () => {
+    expect(total(false)).toBeGreaterThanOrEqual(5 * 60_000)
+    expect(total(true)).toBeLessThan(30_000)
   })
 })
 
