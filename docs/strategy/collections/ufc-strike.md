@@ -35,6 +35,13 @@
 12. ✅ **UFC Strike on the Special Serial Owners board** (12-24, `ufc_special_serial_owners`, sign-in only): 834 #1s and last mints with 258 holders. No jersey tag. The concierge's `get_special_serial_owners` answers UFC too; it refused before.
 13. ⏳ **Ask history has started** (12-24, `ufc_aptos_edition_ask_daily`, 8:17 PM PT daily): the lowest ask per edition per day, in APT and dollars. First day: 426 editions. **Next:** draw it on the edition page once there are two weeks of it (01-07); it cannot be back-filled.
 
+14. ✅ **A one-cent wallet transfer is not a sale** (12-24 evening, `20261225020157`). Late 2024 to Jan 2026, collectors moved Moments between their wallets by listing them for a cent on Flow: 6,637 rows on 567 editions, 84 % between two wallets that also traded the other way. FMV took them as prices (Belal Muhammad UFC 304 /50: $0.01 against a last real sale of $3,075). Backtest on each edition's first Aptos sale: price / next sale 0.15× → 1.07× on the 303 editions affected, within 2× 98 → 185. 388 editions re-priced. Paid and a special serial's last sale skip them too (`20261225021054`).
+15. ✅ **The Set Tracker names what is missing and what it costs** (12-24 evening, `get_ufc_set_progress`): each missing Moment with its cheapest live ask and a link. The cost used to be a sum of FMV. The binder's "Close to completing" works on UFC, cheapest first; 8 of 9 saved linked wallets were one Moment away from a set (116 sets between them).
+16. ✅ **Bundles on the Sniper** (12-24 evening, `/api/ufc/bundles`): what is inside, and the price of the same Moments one at a time. FMV is held to the cheapest single ask, so a single listing never shows as a discount; bundles are the only place one appears. 2 of 8 were cheaper that day, both from UFC Strike's store.
+17. ✅ **Origin 1 of 1s link to their Standard edition** (12-24 evening, `lib/ufc/edition-versions.ts`): 35 pairs.
+18. **Next, small:** the Recent Sales table and sale chart on UFC edition pages still list the one-cent transfers as sales. They did happen; label them "wallet transfer" or leave them out of the chart.
+19. **Next, small:** a Fight Card fighter's cheapest ask could say when that Moment also finishes one of your sets (signed in only).
+
 ## 2026-12-11 — Fight Card on the overview, fight-day results, the migration woke up (Cowork cloud)
 
 **Ask (Trevor, 12-11 4:16 PM PT):** "continue to further our progress on our UFC Strike roadmap … rolling out additional features, both specific to this collection, and those from other collections we have yet to bring over. What makes sense to do here? Do research on recent updates and news from the collection." Ledger 12-11 4:45 PM PT.

@@ -11,7 +11,7 @@
 > **2026-12-24:** Candy gained a collection browser (`/candy-mlb/browse`), previous / next and issue / season hops on set pages, and mirrored card art. It is the counterpart of the series pages and of Panini's `/product` index.
 > **2026-12-24:** Panini gained a browse bar on every page and a card-art products gallery (search, league, line, season, sort), and one product narrows Market, Sniper and Packs.
 > **2026-12-11 evening:** Panini also gained New Collectors (`/insights/panini-new-collectors`, the Top Shot New Collectors twin, by month), a per-username "one card away" card on the Sets tab, Set Completion on product pages and a Newest products card on the product index.
-> **2026-12-24:** UFC column re-read (six cells; it was still written as a closed archive). Top Owners and ask alerts closed the same day. Hot Floors re-measured: no UFC edition sold 3 copies in 30 days, so the board would be empty; bar is 3 sweeps in 30 days ([ufc-strike.md](collections/ufc-strike.md)).
+> **2026-12-24:** UFC column re-read (six cells; it was still written as a closed archive). Top Owners and ask alerts closed the same day. Hot Floors re-measured: no UFC edition sold 3 copies in 30 days, so the board would be empty; bar is 3 sweeps in 30 days ([ufc-strike.md](collections/ufc-strike.md)). Evening: parallel printings and "Close to completing" closed, the insights-chip cell read.
 >
 > **2026-12-11:** Panini gained Set Completers (`/insights/panini-set-completers` + a "Closest to Completing" section on set pages), the twin of Top Shot's board — counts are floors read from Panini's serial pages.
 
@@ -39,8 +39,8 @@
 | Edition: Top Owners | ✓ | ✓ top 5 from the monthly census (built 12-24, first rows 01-18) | ✓ (≥ 95 % attributable pins) | ✗ not built | ✓ exact, Aptos (12-24) | ✓ counts only | ✓ exact (census) |
 | Edition: found in packs | ✓ | ✓ | ✓ | ◐ | — | ✓ by product | ✓ odds on every 2026 set and 17 DC3 Super Power Packs (12-24); older MLB packs' contents are unpublished |
 | Edition: special serials | ✓ | ✓ | ✓ serial premium | ◐ | ✓ owners from the Aptos census (12-24) | ✓ | ✓ |
-| Edition: parallel printings ladder (row added 11-23; n/r = not re-read) | ✓ | ✓ (12-11, Other Versions of This Play, with the premium over the widest version) | — render grain | n/r | n/r | ✓ (11-23, product + player + card number + family) | ✓ (10-26) |
-| Edition: "Featured in Insights" chips (row added 11-23) | ✓ | ✓ (10-26) | ✓ (11-23) | ✗ no chip branch in the edition page | n/r | ✓ (11-23: deals, sealed, floor move, bid vs floor) | ✓ (10-26) |
+| Edition: parallel printings ladder (row added 11-23; n/r = not re-read) | ✓ | ✓ (12-11, Other Versions of This Play, with the premium over the widest version) | — render grain | n/r | ✓ (12-24: the 35 Moments with a 1 of 1 Origin) | ✓ (11-23, product + player + card number + family) | ✓ (10-26) |
+| Edition: "Featured in Insights" chips (row added 11-23) | ✓ | ✓ (10-26) | ✓ (11-23) | ✗ no chip branch in the edition page | — no public board has a UFC leg to point at (12-24) | ✓ (11-23: deals, sealed, floor move, bid vs floor) | ✓ (10-26) |
 | Edition: ask history | ✓ | ◐ | ✓ lowest-ask line on the pin chart (11-23; tracked since 10-19) | ◐ | ◐ recording since 12-24 | ✓ | ✓ (from 10-26) |
 | Edition: price alerts | ✓ | ✓ | ✓ | ✓ | ✓ ask alerts work since 12-24 (offered before, never fired) | ✓ | ✓ |
 | Player / character page + season stats | ✓ | ✓ | ✓ character | ✓ (ESPN box scores, 11-08) | ✓ UFC record, next and last fights (12-11) | ✓ (season stats via the ESPN crosswalk, 11-23) | ✓ |
@@ -54,7 +54,7 @@
 |---|---|---|---|---|---|---|---|
 | Collection tab input | Dapper address / username | same | same | same | same | Panini username | Solana address |
 | Portfolio value by day | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| "Close to completing" sets | ✓ | ✓ | ✓ | ◐ | ◐ | ✓ | ✓ |
+| "Close to completing" sets | ✓ | ✓ | ✓ | ◐ | ✓ (12-24, live Aptos asks, cheapest first) | ✓ | ✓ |
 | Trophy cases / pins | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ MLB only (11-09) |
 | Sealed packs held (row added 12-24; n/r = not re-read) | ✓ | ✓ | n/r | n/r | — no packs | ◐ count only | ✓ every product, with asks (12-24) |
 | Trade room (`/trades`) | ✓ | ✓ | ✗ not tradeable here | ✓ | ✓ | — no wallet concept | — Solana |

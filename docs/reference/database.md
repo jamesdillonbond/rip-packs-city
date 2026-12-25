@@ -547,6 +547,10 @@ used to carry — `edition_offers.updated_at` going confirmed→changed on 2026-
 
 ⛔ **A RE-PRICE MIGRATION MUST ALSO INSERT ITS ROWS INTO `fmv_restatements` (#233, 2026-11-04)** — `(source = the migration name, collection_slug, ext_id, old_fmv_usd, new_fmv_usd, restated_at)`; `ext_id` is `editions.external_id` (`pinnacle_catalog.render_id` for Pinnacle). The market-cap 7-day change adds `sum(new − old) × collector_held` over restatements dated after its baseline day, so a rule change does not publish as a market move for a week. Skip it and the cap/floor/algorithm change prints as a 7-day crash or rally (Drake Maye read −69 % from one 10-29 cap; Top Shot −8.1 % from 11-04's caps, −0.2 % once netted). Seed pattern: `20261105043000_audit_20261104_market_cap_7d_change_nets_out_fmv_restatements`.
 
+**Seen missed 2026-12-24:** the UFC re-price skipped this insert for six minutes and an edition page read "24h Change +30,749,900 %".
+Since then the edition page's 24h Change reads this table (`lib/entity/market-day-delta.ts`) and shows nothing on a day RPC corrected a
+price. `analytics_fmv_top_movers` still does not read it.
+
 ⚠ **A data-quality class keyed on ONE identifier is blind to rows where that identifier is NULL.** #232's "seller kept the moment" class keyed on `moment_id`; 754 more fake sales had NULL `moment_id` and surfaced only as 7 of the top 8 survivors, then matched on `nft_id`. Read the join key's NULL rate before calling a class complete.
 
 `edition_fmv_current` is a latest-FMV-per-edition cache. `refresh_edition_fmv_current()` is its
@@ -3013,6 +3017,11 @@ and 4,987 in 90 d for `0xe1f2…` alone, in bursts after drops. Counting them as
 only by luck: a quiet week. The fix is one view over the existing `buyback_wallets` registry, plus a
 guard. Rules: an FMV, price or buyer-behaviour reader reads `sales_market`. A selector or a display of
 real transactions reads `sales`. A new system wallet goes into the registry, never into a function.
+
+⛔ **2026-12-24: the view also leaves out UFC Strike's one-cent Flow sales (`20261225020157`).** They are collectors moving Moments
+between their own wallets at the lowest price the site allowed (6,637 rows, 84 % between pairs that traded both ways). **The tell was a
+price floor in the distribution: 68 % of one source's rows at exactly its minimum, late in a dying market.** Before trusting a source's
+prices, read its histogram, not its median. Backtest before / after on the editions it touches and require the untouched ones not to move.
 Table + guard: [schema-truth.md](schema-truth.md) (end).
 
 ⚠ **A view over an RLS-protected registry must not be granted to a role that cannot see the

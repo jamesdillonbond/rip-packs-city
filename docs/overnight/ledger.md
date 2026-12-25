@@ -12,6 +12,17 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 6:15 PM PT — 🗄️ db + code — UFC Strike: one-cent wallet transfers no longer set prices; sets name what is missing; bundles on the Sniper (code: right behind the 6:43 PM physical cards push) (Cowork cloud, Trevor "Keep going" 5:53 PM)
+
+- **What was wrong.** Late 2024 to Jan 2026, collectors moved UFC Moments between their wallets by listing them on ufcstrike.com for a cent: 6,637 "sales" at $0.05 or less on 567 editions. FMV read them as prices: a Belal Muhammad /50 last sold for $3,075 showed $0.01, Shevchenko /75 $0.02 against $500.
+- **Fix, live 6:02 PM PT:** `sales_market`, the view every price writer reads, leaves them out (`20261225020157`; UFC Flow rows only). Backtest against each edition's first Aptos sale: price / next sale 0.15x to 1.07x on 303 editions, within 2x 98 to 185, more than 5x too high 1 to 13; the 236 without a transfer do not move.
+- **Re-priced, 6:02 PM PT:** 388 STALE UFC editions, one new snapshot each, nothing deleted (`20261225020248`); catalogue sum of those $3.4k to $10.8k. Max Holloway UFC 300 /10 has only ever "sold" for a cent; tonight's 10:45 PM run withdraws its price.
+- **My miss, 6 minutes:** I re-priced without recording it in `fmv_restatements`, and a page read "24h Change +30,749,900 %". Recorded 6:08 PM PT (`20261225020842`), so market cap and the weekly email net it out. The page's own figure needs the code below and reads high on 24 editions until then. It is general: any edition RPC corrects now shows no 24h change that day.
+- **Paid and last sale** (`20261225021054`, 6:10 PM PT): a transfer is not what a collector paid, nor a special serial's last sale. In a sample, 8 of 33 "Paid" figures were transfers.
+- **Sets** (`20261225015721`, 5:57 PM PT): `get_ufc_set_progress` names each missing Moment with its cheapest live ask; `get_ufc_aptos_bundles` is new (service role only).
+- **Code in this push:** Set Tracker and the binder's "Close to completing" on UFC, bundles on `/ufc/sniper` and in the concierge, Origin 1 of 1s linked from their Standard edition, the 24h Change fix. Until it lands `migration-parity` is red for these five versions.
+- **Revert:** each migration's header has its own. Code: `git revert` the commit "UFC Strike: sets name what is missing, bundles on the Sniper, no 24h change on a corrected price".
+
 ### 2026-12-24 · 6:34 PM PT — ⏳ DOCS ONLY, NOTHING LIVE — Panini Crafting built and tested; its migration needs Trevor's go (Trevor, 5:59 PM PT: "Keep going")
 - **What it is:** a Crafting half on `/panini-blockchain/challenges`: what burning a Common returns (about $1.30), which cards can still burn, and which of a username's cards return more burned than sold.
 - **Why it waits:** the auto-mode check refused `apply_migration` at 6:04 PM PT. The code depends on it (a new column on `panini_pack_drops`), so neither half shipped. Package, order and measurements: `docs/pending-sql/20261224-panini-crafting.README.md`.
