@@ -9,7 +9,8 @@ const reads = vi.hoisted(() => ({ next: (() => "") as () => string, fails: false
 vi.mock("@/lib/physical/scan-picture", async (orig) => ({
   ...(await orig<typeof import("@/lib/physical/scan-picture")>()),
   frameUnderGuide: () => ({}),
-  photoLooks: (img: { name: string }) => ({ lower: () => img.name, whole: () => `whole ${img.name}` }),
+  aboveGuide: () => "top of frame",
+  photoLooks: (img: { name: string }) => ({ lower: () => img.name, whole: () => `whole ${img.name}`, upper: () => `top ${img.name}` }),
   withPhoto: async (f: File, work: (img: unknown) => Promise<string>) => { if (f.name.startsWith("broken")) throw new Error("not an image"); return work({ name: f.name }) },
   startReader: async () => {
     if (reads.fails) throw new Error("no wasm")
@@ -18,9 +19,10 @@ vi.mock("@/lib/physical/scan-picture", async (orig) => ({
 }))
 import ScanStack from "@/components/physical/ScanStack"
 
-const PHOTO: Record<string, string> = { "a.jpg": "x OP01-002 y", "b.jpg": "SSP EN 122/191", "c.jpg": "OP99-999", "blur.jpg": "retreat cost", "a2.jpg": "OP01-002" }
+const PHOTO: Record<string, string> = { "a.jpg": "x OP01-002 y", "b.jpg": "SSP EN 122/191", "c.jpg": "OP99-999", "blur.jpg": "retreat cost", "a2.jpg": "OP01-002", "flo.jpg": "017/159", "top flo.jpg": "Floragato Magical Leaf", "dim.jpg": "017/159", "top of frame": "BASIC Floragato HP90" }
+const shared = (id: string, name: string, set_code: string, set_name: string, released_on: string) => ({ single_id: id, game: "pokemon", name, set_name, set_code, released_on, card_number: "017/159", image_url: null, market_usd: null, set_match: false, printings: ["Normal"] })
 const card = (id: string, name: string, o = {}) => ({ single_id: id, game: "one_piece", name, set_name: "Romance Dawn", card_number: "OP01-002", image_url: null, market_usd: 2, set_match: false, printings: ["Normal"], ...o })
-const CATALOGUE: Record<string, unknown[]> = { "OP01-002": [card("law", "Trafalgar Law")], "SSP EN 122/191": [card("p1", "Pikachu"), card("p2", "Pikachu (Alt)")], "OP99-999": [] }
+const CATALOGUE: Record<string, unknown[]> = { "OP01-002": [card("law", "Trafalgar Law")], "SSP EN 122/191": [card("p1", "Pikachu"), card("p2", "Pikachu (Alt)")], "OP99-999": [], "017/159": [shared("flo", "Floragato", "JTG", "Journey Together", "2025-03-28"), shared("cal", "Calyrex", "CRZ", "Crown Zenith", "2023-01-20")] }
 let posts: Array<Record<string, unknown>> = []
 let onPost: (n: number) => Response | Promise<Response>
 let lookups = 0
@@ -65,6 +67,16 @@ describe("photos", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Add 1 card to my profile" }))
     await waitFor(() => expect(posts).toHaveLength(3))
     expect(posts[2]).toMatchObject({ singleId: "p2" })
+  })
+  it("settles a number two sets share by the card's name, asks when it cannot, and lets the pick be undone", async () => {
+    const { container } = render(<ScanStack game={null} />)
+    pickPhotos(container, "flo.jpg", "dim.jpg")
+    await waitFor(() => expect(screen.getByTestId("stack-photos").textContent).toMatch(/Found 2 of 2 photos\./))
+    expect(screen.getByTestId("stack-ask").textContent).toMatch(/^1 needs you to pick/)
+    expect(screen.getByRole("button", { name: "Add 1 card to my profile" })).toBeTruthy()
+    expect(screen.getByTestId("stack-items").textContent).toContain("Journey Together · 017/159")
+    fireEvent.click(screen.getByRole("button", { name: "Floragato is not my card" }))
+    expect(screen.getByTestId("stack-ask").textContent).toMatch(/^2 need you to pick/)
   })
   it("a refusal keeps the card with its reason; the copies that saved are not sent again", async () => {
     onPost = (n) => (n === 2 ? json({ error: "You can add up to 5000 physical cards." }, 409) : json({ id: "c", quantity: n }, 201))
@@ -121,6 +133,15 @@ describe("camera", () => {
     expect(posts).toEqual([])
     fireEvent.click(screen.getByRole("button", { name: "Stop camera" }))
     expect(track.stop).toHaveBeenCalled()
+  })
+  it("reads the name off the same frame when the number fits two cards", async () => {
+    const line = ["017/159", "017/159"]
+    reads.next = () => line.shift() ?? ""
+    render(<ScanStack game={null} />)
+    fireEvent.click(screen.getByRole("button", { name: "Start camera" }))
+    expect(await screen.findByRole("button", { name: "Add 1 card to my profile" }, { timeout: 4000 })).toBeTruthy()
+    expect(screen.getByTestId("stack-items").textContent).toContain("Floragato")
+    expect(screen.queryByTestId("stack-ask")).toBeNull()
   })
   it("a reader that will not start lets the camera go and says so", async () => {
     reads.fails = true

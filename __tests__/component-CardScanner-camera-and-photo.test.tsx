@@ -173,6 +173,24 @@ describe("CardScanner — photo", () => {
     await waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:card"))
   })
 
+  it("a number two sets share: reads the name, puts that card first and picks it; the other can still be tapped", async () => {
+    ocr.text = ["x2 017/159", "STAGE1 Floragato 90 Magical Leaf"]
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ok: true, cards: [
+      card({ single_id: "cal", name: "Calyrex", set_name: "Crown Zenith", set_code: "CRZ", released_on: "2023-01-20", set_match: false }),
+      card({ single_id: "flo", name: "Floragato", set_name: "Journey Together", set_code: "JTG", released_on: "2025-03-28", set_match: false }),
+    ] }), { status: 200 })))
+    const { container } = render(<CardScanner />)
+    choosePhoto(container)
+    await waitFor(() => expect(screen.getByText(/This is Floragato, Journey Together/)).toBeTruthy())
+    expect(cropped(1)).toEqual([0, 0, 900, 600])
+    const tiles = [...screen.getByTestId("scan-cards").querySelectorAll("button")]
+    expect(tiles.map((t) => t.getAttribute("aria-pressed"))).toEqual(["true", "false"])
+    expect(tiles[0].textContent).toContain("Floragato")
+    expect((screen.getByTestId("scan-claim") as HTMLButtonElement).disabled).toBe(false)
+    fireEvent.click(tiles[1])
+    expect(tiles[1].getAttribute("aria-pressed")).toBe("true")
+  })
+
   it("no card line in the lower half: looks once more at the whole photo", async () => {
     ocr.text = ["The Four Emperors", "Shanks OP01-120SEC"]
     const { container } = render(<CardScanner />)

@@ -160,7 +160,7 @@ export default function CardScanner() {
   }, [via, printing])
 
   /** Reads each picture in turn until one holds a card line; the later ones are wider looks at the same photo. */
-  const readText = useCallback(async (pictures: Array<() => HTMLCanvasElement>, upper?: HTMLCanvasElement) => {
+  const readText = useCallback(async (pictures: Array<() => HTMLCanvasElement>, upper?: () => HTMLCanvasElement) => {
     try {
       if (!readerRef.current) {
         setLookup({ state: "busy", what: READER_LOADING })
@@ -197,7 +197,7 @@ export default function CardScanner() {
       }
       setTyped(line)
       const r = readerRef.current
-      await find(line, "scan", (cards) => whichCard(cards, text, async () => (upper ? r.read(upper) : "")))
+      await find(line, "scan", (cards) => whichCard(cards, text, async () => (upper ? r.read(upper()) : "")))
     } catch {
       setLookup({ state: "error", message: "The card reader couldn't start on this device. You can type the line below instead." })
     }
@@ -229,8 +229,10 @@ export default function CardScanner() {
   const capture = useCallback(async () => {
     const v = videoRef.current
     if (!v || !v.videoWidth) return
-    const upper = mode === "slab" ? undefined : aboveGuide(v)
-    await readText([() => frameUnderGuide(v, mode === "slab" ? GUIDE_SLAB : GUIDE)], upper)
+    // Both cut now, from the same moment: the card may have moved by the time its name is wanted.
+    const strip = frameUnderGuide(v, mode === "slab" ? GUIDE_SLAB : GUIDE)
+    const top = mode === "slab" ? null : aboveGuide(v)
+    await readText([() => strip], top ? () => top : undefined)
   }, [readText, mode, videoRef])
 
   const fromPhoto = useCallback(async (file: File | undefined) => {
@@ -238,7 +240,7 @@ export default function CardScanner() {
     try {
       await withPhoto(file, (img) => {
         const { whole, lower, upper } = photoLooks(img)
-        return mode === "slab" ? readText([whole]) : readText([lower, whole], upper())
+        return mode === "slab" ? readText([whole]) : readText([lower, whole], upper)
       })
     } catch {
       setLookup({ state: "error", message: "Couldn't open that photo. Try another, or type the line below." })
