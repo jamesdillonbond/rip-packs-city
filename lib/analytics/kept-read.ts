@@ -11,7 +11,10 @@
 //     the value is past `revalidate`, starts the read again behind the request.
 //     It never waits for that read, and if the read fails it logs and keeps the
 //     old value. A route handler is never told which of the two it got.
-//   - the kept copy is shared across regions and survives a deploy.
+//   - the kept copy is shared across regions and survives a deploy, IF ITS NAME
+//     does. The name is `${cb.toString()}-${keyParts.join(",")}-${args}`: it
+//     starts with the TEXT of the function handed in, which in production is
+//     minified build output (`e=>l(e)` on 2026-12-25). See KEPT_COPY_NAME below.
 //
 // So the age of a kept answer is unbounded: one request an hour after the last
 // gets an hour-old answer, and one after a quiet night gets last night's.
@@ -92,6 +95,33 @@ export interface KeptReader<T> {
   readNow: (key: string) => Promise<T>
 }
 
+/**
+ * What `unstable_cache` sees as the text of the function it is handed, for every
+ * reader. Next puts that text at the front of a kept copy's name, so the copy is
+ * found again only while the text is the same. Left alone it is whatever the
+ * minifier wrote for this file in that build.
+ *
+ * 2026-12-25, 3:37 AM PT: a deploy that edited this file started with no kept
+ * copies at all. The two reads then timed out under the cold page cache and
+ * five requests in ten minutes got the failure, on the deploy that shipped
+ * `lastAnswerMs` to prevent exactly that: there was no last answer to find.
+ *
+ * With a fixed text the name is `rpc-kept-read-<cacheKey>-<args>`, and only
+ * `cacheKey` can change it. Next's reason for using the text (a changed function
+ * may keep a differently shaped answer) never held here: the function handed in
+ * is a one-line wrapper whose text says nothing about `opts.read`. The shape is
+ * guarded by `cacheKey`, as its doc comment says: BUMP IT WHEN THE ANSWER'S
+ * SHAPE CHANGES, because nothing else retires the old copies now.
+ *
+ * Pinned in __tests__/analytics-kept-read.test.ts, with the line of Next's
+ * source this depends on.
+ */
+export const KEPT_COPY_NAME = "rpc-kept-read"
+
+function namedForTheCache<A extends unknown[], R>(fn: (...args: A) => R): (...args: A) => R {
+  return Object.assign(fn, { toString: () => KEPT_COPY_NAME })
+}
+
 export function keptReader<T>(opts: KeptReadOptions<T>): KeptReader<T> {
   const reading = new Map<string, Promise<T>>()
   // The newest answer each key's reads have produced on this instance, numbered,
@@ -116,7 +146,7 @@ export function keptReader<T>(opts: KeptReadOptions<T>): KeptReader<T> {
     return p
   }
 
-  const kept = unstable_cache((key: string) => readShared(key), [opts.cacheKey], {
+  const kept = unstable_cache(namedForTheCache((key: string) => readShared(key)), [opts.cacheKey], {
     revalidate: opts.keepSeconds,
   })
 

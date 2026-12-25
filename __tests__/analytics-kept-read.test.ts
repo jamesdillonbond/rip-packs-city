@@ -17,7 +17,9 @@ import { describe, it, expect, beforeEach, vi } from "vitest"
 //     and the kept one is inside it: then that answer, with the time IT was
 //     read. Nothing kept, an answer that cannot be dated, or one older than
 //     that: the failure;
-//   - a failed read is never kept.
+//   - a failed read is never kept;
+//   - a kept copy's name holds nothing a build can change (2026-12-25): the
+//     fake names a copy the way Next does, with the TEXT of the function first.
 
 const cache = vi.hoisted(() => ({
   store: new Map<string, unknown>(),
@@ -25,13 +27,16 @@ const cache = vi.hoisted(() => ({
   // true: the refresh behind the request is over before the kept value is handed back
   refreshWinsTheRace: false,
   behind: [] as Promise<unknown>[],
+  names: [] as string[],
 }))
 
 vi.mock("next/cache", () => ({
   unstable_cache:
     (fn: (...a: unknown[]) => Promise<unknown>, keyParts: string[]) =>
     async (...args: unknown[]) => {
-      const k = JSON.stringify([keyParts, args])
+      // unstable-cache.js lines 54 and 77: `${cb.toString()}-${keyParts.join(",")}` then `-${JSON.stringify(args)}`
+      const k = `${fn.toString()}-${keyParts.join(",")}-${JSON.stringify(args)}`
+      cache.names.push(k)
       if (!cache.store.has(k)) {
         const v = await fn(...args)
         cache.store.set(k, v)
@@ -52,7 +57,9 @@ vi.mock("next/cache", () => ({
     },
 }))
 
-import { keptReader } from "@/lib/analytics/kept-read"
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
+import { keptReader, KEPT_COPY_NAME } from "@/lib/analytics/kept-read"
 
 interface Answer {
   at: number | null
@@ -104,8 +111,11 @@ function reader(db: ReturnType<typeof database>, cacheKey = `t-${++seq}`, lastAn
     readAtMs: (v) => v.at,
     lastAnswerMs,
   })
-  /** Put an answer in the kept copy as an earlier request (or another region) left it. */
-  const keep = (key: string, a: Answer) => cache.store.set(JSON.stringify([[cacheKey], [key]]), a)
+  /**
+   * Put an answer in the kept copy as an earlier request, another region or an EARLIER BUILD left it:
+   * under the name that holds the reader's key and nothing from this build's function text.
+   */
+  const keep = (key: string, a: Answer) => cache.store.set(`rpc-kept-read-${cacheKey}-${JSON.stringify([key])}`, a)
   return { read, keep }
 }
 
@@ -114,6 +124,7 @@ beforeEach(() => {
   cache.pastItsTime = true
   cache.refreshWinsTheRace = false
   cache.behind = []
+  cache.names = []
   vi.spyOn(console, "warn").mockImplementation(() => {})
   vi.spyOn(console, "error").mockImplementation(() => {})
 })
@@ -299,5 +310,50 @@ describe("keptReader", () => {
     expect((await b("topshot")).n).toBe(3)
     expect((await a("topshot")).n).toBe(1)
     expect(db.reads).toEqual(["topshot", "allday", "topshot"])
+  })
+})
+
+// 2026-12-25, 3:37 AM PT. Next names a kept copy with the TEXT of the function it
+// is handed, then the key parts, then the arguments. In production that text is
+// minified output, so a deploy that edited kept-read.ts started with no kept
+// copies: the two Analytics reads timed out and five requests got the failure, on
+// the deploy that shipped the last-answer fallback. Every test above that calls
+// `keep` also depends on this: `keep` writes under the build-independent name, so
+// a reader whose function text leaks into the name finds nothing kept.
+describe("the name of a kept copy", () => {
+  it("holds the reader's key and the argument, and nothing from the function's text", async () => {
+    const db = database()
+    db.answer({ at: Date.now(), n: 1 })
+    const { read } = reader(db, "name-check")
+    await read("topshot")
+    // Written out, not built from the constant: renaming the constant retires every kept copy in production.
+    expect(cache.names).toEqual(['rpc-kept-read-name-check-["topshot"]'])
+    expect(KEPT_COPY_NAME).toBe("rpc-kept-read")
+  })
+
+  it("is the same for two readers built from differently written reads, apart from their keys", async () => {
+    const db = database()
+    db.answer({ at: Date.now(), n: 1 })
+    db.answer({ at: Date.now(), n: 2 })
+    const one = keptReader<Answer>({ cacheKey: "one", label: "t", keepSeconds: 600, maxAgeMs: HOUR, read: (k) => db.read(k), readAtMs: (v) => v.at })
+    const two = keptReader<Answer>({
+      cacheKey: "two",
+      label: "t",
+      keepSeconds: 600,
+      maxAgeMs: HOUR,
+      read: async function aDifferentlyWrittenRead(k: string) {
+        return await db.read(k)
+      },
+      readAtMs: (v) => v.at,
+    })
+    await one("allday")
+    await two("allday")
+    expect(cache.names.map((n) => n.replace(/-(one|two)-/, "-KEY-"))).toEqual(['rpc-kept-read-KEY-["allday"]', 'rpc-kept-read-KEY-["allday"]'])
+  })
+
+  it("is built by Next the way the fake above builds it (re-read unstable-cache.js if this fails after an upgrade)", () => {
+    const src = readFileSync(join(process.cwd(), "node_modules/next/dist/server/web/spec-extension/unstable-cache.js"), "utf8")
+    expect(src).toContain("const fixedKey = `${cb.toString()}-${Array.isArray(keyParts) && keyParts.join(',')}`")
+    expect(src).toContain("const invocationKey = `${fixedKey}-${JSON.stringify(args)}`")
   })
 })
