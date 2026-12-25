@@ -157,3 +157,15 @@ catalogue card; profile-page display for other collectors (nothing is public yet
 **How it works.** `lib/physical/text-reader.ts` (browser) finds the lines, reads each one, and returns the text; `text-lines.ts` holds the arithmetic; `card-scan.ts` turns text into a card. Models and licence: `assets/ocr/README.md`. Only the card line is shown and sent (`cardLine`), not the rules text around it. The photo path reads the lower half, then the whole picture if that held no card number. The camera path maps the drawn guide to the frame: the preview crops the frame, and the old code read a strip lower than the box.
 
 **Prices are credited in TCGplayer's words** (`lib/physical/price-credit.ts`) on every page that shows one, and a price beside one card links to it on `/cards` and in the scanner. Not linked yet: the set checklist and the public profile section, whose database readers do not return the address.
+
+### 2026-12-24, evening — a stack at a time, and the list is theirs to take
+
+- **Stack** (third choice on `/cards/scan`): the camera stays on and reads by itself. Two reads that agree make a card; it is listed, and the next one can go up. The same card held still counts once; it has to leave the picture for two reads before it counts again, so a second copy is easier with **+**. The camera lets go after 90 s with nothing new. Or **Pick photos**: up to 60 at once, one card in each, and it names the photos it could not read. Nothing saves before **Add N cards**. The rules are in `lib/physical/scan-stack.ts`.
+- A card is chosen without asking only when one exact card matches, or one from the set it names. Otherwise its line waits for a tap.
+- Saving sends one request per copy. A refusal keeps the card with its reason; no answer stops the run and says that copy may or may not be there; copies that landed are not sent again. The list survives a reload of the tab (`sessionStorage`).
+- **The reader now reads upward and stops** at the card's number (`cardFound`), instead of reading all the rules text first.
+- **Measured** through the real page with a pretend camera: 23 fresh cards, three seconds each, a shaky hand, a gap between cards. 22 of 23 listed, none wrong, none counted twice; the card shown twice in a row counted once. The same 23 as photos: 21, in 26 s, in Chrome and in WebKit. The camera run is Chrome only: the test camera does not work in WebKit here. Not covered: a real phone.
+- **"Use a photo" no longer forces the camera open** (`capture` is gone), so a picture already taken can be picked. Phones still offer the camera.
+- **Download my list** on `/cards` (`GET /api/physical/export`): every card and slab as a CSV with TCGplayer's product id, which our own import reads back exactly. No prices in it. A failed page fails the download; it is never a shorter file.
+- **Copy this list** on a set's missing cards: plain text, for a message or a card show.
+- Lookups per address went from 120 to 600 an hour, because a pile passes 120.

@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 6:43 PM PT — ⚡ code — physical cards: scan a stack, download the list, copy a set's missing cards (Cowork cloud, attended: Trevor "Keep going and doing what you can", 5:53 PM PT)
+
+- **What:** Stack mode on `/cards/scan`; `GET /api/physical/export`; a copy button on the set checklist; the reader stops at the card's number; "Use a photo" can pick an existing picture. Preview accounts only.
+- **DB:** none. The scan lookup's per-address limit goes from 120 to 600 an hour (in code).
+- **Checked:** typecheck, lint, guards, 28 new tests, the built page in Chrome and WebKit: 22 of 23 cards from a pretend camera, 21 of 23 from photos, none wrong.
+- **Pacing:** goes out behind the 6:29–6:36 PM code pushes of four other sessions, inside their build window. No timeout kills since 11:06 AM.
+- **Revert:** `git revert` the code commit that follows.
+
 ### 2026-12-24 · 6:35 PM PT — 🗄 DB live, 🩹 CODE — NFL All Day: official season names on the checklists and in the concierge, a P90 ask for four collections, and no more "Top bid 0% of floor" (Cowork cloud, attended: Trevor "Keep going", 5:54 PM PT)
 
 - **How it was found:** every All Day page type walked at 390 px (27 pages) and read as text. No page error, no failed request, no overflow. Four wrong or empty things:
