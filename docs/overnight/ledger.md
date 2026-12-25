@@ -12,6 +12,16 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 10:01 PM PT — 🆕 CODE + db (applied 9:32 PM PT) — Pinnacle: how many copies are left, studio buttons that work, and what a wallet has burned (Cowork cloud, attended: Trevor "Keep going", 9:28 PM PT)
+
+- **Copies left.** New view `pinnacle_scarcity_supply` (`20261225053216`, service_role only): the scarcity board plus Disney Pinnacle's own all-time burned count (`atlas_edition_supply`, daily) and the chain burns since that read. 55,209 burned in all; RPC's burns board starts 12-10 and could not show the ~23,500 before it. Merlin, minted 333, has 91 left. On `/insights/pinnacle-scarcity` (column, sorts "Most burned" and "Fewest copies left"), its API (`sort=left|burned`) and the pin page's Mint card. A pin with no issuer row reads "—", never 0 burned.
+- **Fault fixed:** the board's studio buttons matched the franchise text. "Pixar" listed 86 of 832 pins, "Walt Disney" 12 of 1,430, "Marvel" none (never minted on Pinnacle). They match the studio now (`studio=`, any other name is a 400); 20th Century and Other Disney added.
+- **What a wallet has burned:** "Your spares" says how many pins, what they are worth today and what the wallet paid where RPC has the purchase. No list of who burns most: the burns board returns no wallet on purpose (morning entry), unchanged.
+- **DB tests:** `pinnacle_scarcity_supply.sql` (new; it caught `least(NULL, n)` reading an unknown pin as 100 % burned), `pinnacle_burned_pins_are_not_held.sql` (two more cases).
+- **Prism values:** looked again 9:29 PM PT, still not published.
+- **Pacing:** behind the Ballerz 9:57 PM PT push, no slot of its own. My last code push: 8:26 PM PT.
+- **Revert:** `git revert` "Pinnacle: copies left after burns"; the view and the extra `burned` key can stay.
+
 ### 2026-12-24 · 10:01 PM PT — ✨ CODE — Ballerz: faces, the best Sneakerz for any Baller, and your best squad against the one on the court (Trevor, 8:03 PM PT: "Figure it all out yourself")
 
 - **Faces** on the Baller page, Traits tab, catalog filter, look-alikes, binder checklist, head to head, header search and concierge. Data and checks: the 8:18 PM PT entry and `docs/reference/ballerz-faces/README.md`. Not in the rarity score, and both pages that explain the score say so.
