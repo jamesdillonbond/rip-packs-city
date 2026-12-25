@@ -16,6 +16,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 - **What broke:** asked about one Baller, the concierge said its lookup timed out. `get_ballerz_holder_board` averaged 6.6 s (worst 29.9 s) and `get_sneakerz_summary` 10.1 s (worst 29.1 s), against the concierge's 6 s and the overview's 8 s. Older than tonight's push: 133 and 56 calls since early December. The overview will have shown "couldn't load" for them on a cold read.
 - **Fix (`20261225061124`):** built once by the daily holder census with the trait board, read from `ballerz_board_store` in 16 ms for both. The stored answers equal the built ones. A failed build keeps yesterday's and fails that run, which is watched.
+- **Read live:** the same question at 10:12 PM PT got the face, the Sneakerz and the holder. A hand run of the census (10:12 PM PT, 228 s, ok) stored both boards at 10:16 PM PT.
 - **Watch:** `ballerz-holder-census`, 3:17 AM PT 12-25: `ok = true` and `ballerz_board_store.built_at` after 3:17 AM. Falsifier: an error naming `refresh_ballerz_trait_board`.
 - **Revert:** the migration's header.
 
