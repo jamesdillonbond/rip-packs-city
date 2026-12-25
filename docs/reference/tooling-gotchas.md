@@ -125,6 +125,16 @@ that reports **grep's** zero-match exit, which reads as a failure when the file 
 gating command in the FOREGROUND and capture `$?` immediately, or write the value to the log and parse it.
 
 
+## ⛔ A SHARED FIX GETS ONE NAMED CARRIER — the same addition from two threads rebases cleanly into a file that does not compile (2026-12-24)
+
+`main`'s unit shard was red on one line in another thread's file. A ledger note asked "whichever thread pushes code next" to carry the two-line fix (one new import, one changed call) and said the same change from two threads merges without conflict. Two threads carried it three minutes apart. The second commit rebased onto the first with no conflict: git dropped the changed call as already applied and kept the added import, so the file held `import { textIncludes }` twice. The next production build failed ("the name `textIncludes` is defined multiple times"). Production stayed up, because a failed build does not replace it, and the fix landed two minutes later.
+
+- **"It merges without conflict" is not "it merges to the same file".** A hunk that only ADDS a line applies again wherever its context still matches. An import, a registry row, a list entry and a migration pointer all double this way.
+- **Name the carrier.** Write "the Candy 9:25 push carries it", not "whoever pushes next". If you are the one asking, wait for a thread to answer in the ledger before a second one starts.
+- **If you carry someone else's fix, fetch first and check whether it is already there** (`git log -3 origin/main -- <file>`), and after any rebase over a commit that touched the same file, read the file's import block.
+- **The pre-push hook does catch it.** With the doubled import planted, `vitest related` on that file exits 1 ("Identifier `textIncludes` has already been declared"; measured 12-24). So a push that shipped it did not run the hook. A fresh clone has no `core.hooksPath` until the session-start script or `npm run hooks:install` sets it, so a push route that applies patches in a fresh clone runs no hook unless it installs them first.
+
+
 ## 🚨 THREE WRITERS, TWO IDENTITIES — `git log --format=%an` separates Cowork from this box, and NOTHING separates two sessions ON the box (2026-09-19, measured after it misfired twice in one evening)
 
 **Measured on `main` between 7:00 and 8:30 PM PT 2026-09-19: 17 commits authored `Claude (Cowork cloud) <noreply@anthropic.com>` and 13 authored `Trevor <tdillonbond@gmail.com>` — and those 13 came from TWO DIFFERENT Claude Code sessions on the Windows box.** A commit made from the box carries Trevor's git identity whichever session made it; the Cowork cloud pass carries its own.
