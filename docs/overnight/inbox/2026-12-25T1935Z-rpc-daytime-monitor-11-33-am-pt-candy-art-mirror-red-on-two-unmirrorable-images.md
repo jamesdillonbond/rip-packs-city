@@ -27,3 +27,7 @@
 - **Both ids are collection covers** (the suggestion asked): the video is SEX PISTOLS GOD SAVE THE QUEEN COLLECTION's cover and its one card; the over-limit image is Terry Dodson - Harley Quinn and Poison Ivy: Epic Artist Editions' cover and its one card. The first shows no art (the dead-image guard blanks an `<img>` that is handed a video); the second is served at its original weight. Recorded in `docs/strategy/collections/candy-mlb.md`.
 - **Proof:** 8 new tests in `__tests__/arweave-thumb-mirror.test.ts`, including whole runs (one image, one video and one over-limit image among 100 already mirrored: green; the same with the second gateway down, or with a refused upload: red). Ten planted defects, ten caught.
 
+## Correction 12-25 2:16 PM PT (same thread; ledger entry "2026-12-25 · 2:16 PM PT")
+
+The section above says a video needs every gateway to answer 200 with a video type. The first real run on that code (2:09 PM PT, started by hand, covers only) was red: arweave.net timed out for the video's id while Candy's gateway answered `200 video/mp4`. The rule is now: no gateway served an image and at least one answered 200 with a video type. The over-limit image was reported as "cannot be mirrored" on that run, as intended.
+
