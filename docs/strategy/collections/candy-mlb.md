@@ -50,6 +50,7 @@ Trevor, 12-24 7:44 AM PT: keep building Candy (features, roadmap, research, pari
 - **Typical figure with a price missing:** shown only when the missing price could not change it (the same answer at $0 and at infinity). 67 of 122 issue packs have one; 39 also have an average.
 - **Where:** the set page ("What a Sealed Pack Holds": odds, copies, prices), the comic's page (odds), one "DC comic packs" list on the Packs tab (on sale first), a typical value per pack in a wallet's sealed packs, the concierge.
 - **Limit, said on the page:** half of the DC3 comics last sold over 80 days ago. Packs that trade (Batman #181 $24.94, Action Comics #23 $24.26) sell between the typical and the average figure.
+- **Sealed packs on OpenSea** (`20261225053742`; the hourly `candy-opensea-chain-listings` lane). Pack asks used to come from Magic Eden only, so the 2026 Base Series pack read "none" on a day two sold on OpenSea. 12-24, from the chain: 115 live OpenSea pack asks on 55 products, beside 242 on Magic Eden. A pack counts under the cards' own rule: its on-chain owner is the listing's account. Every pack ask now names its venue and links to the listing, and a pack listed on OpenSea still shows in its seller's Binder.
 
 **Next — in order**
 0. **"Held sealed" per pack product** appears on the Packs tab by itself on 12-27 (~2:05 PM PT). Check then that the All-Star Game reads near 472. Steer in `docs/overnight/focus.md`.

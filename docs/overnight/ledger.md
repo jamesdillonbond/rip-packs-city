@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 10:33 PM PT — ✨ CODE right behind the 10:30 PM PT push — Candy: sealed packs listed on OpenSea (the code half of the 9:50 PM PT entry; it does not need the 11:27 PM PT slot, which is free) (Claude Code cloud, Candy thread)
+
+- The hourly OpenSea chain lane files sealed packs after the cards; every pack ask names its venue and links to the listing; a wallet's sealed-pack list is half as tall on a phone.
+- **Checks:** preflight 0, build 0, 671 renders with no 5xx, 2,400 related tests on today's `main`, and the Packs tab read locally at 390 and 1280 with a 239-pack wallet before the push.
+- **To check after the :41 run:** `packs_matched` near 131, `packs_written` near 115, `packs_error` null in `pipeline_runs.extra`.
+- **Revert:** `git revert` the commit "Candy: sealed packs listed on OpenSea", then the header of `20261225053742`.
+
 ### 2026-12-24 · 10:29 PM PT — ✅ Panini Crafting's first read landed, 23 of 23; ✨ CODE one wording fix; ⏳ a one-function migration needs Trevor's go (Cowork cloud, Panini thread)
 
 - **10:00 PM PT laptop run:** 23 crafting events offered, 23 written, 23 with points, 0 rejected; the pack write kept working with the new column, and four packs carry a price of 100 points. The page lists all 23 products, burns left and the cheapest card; `RaspySlabs` shows 50 burnable copies on 9 cards. The value of a burn waits for the midnight read, as designed.
