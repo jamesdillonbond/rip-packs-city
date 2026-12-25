@@ -93,6 +93,34 @@ Four commits: the 8:31 PM migration's file, two re-pinned SQL tests and the year
 - Pre-push: `npm run preflight` exit 0 on the final tree (9 steps, including the component coverage gate and 342 database test files); 0 statement-timeout kills since 5:13 PM; no other session had deployed since 8:16 PM.
 - CI on `581d7dab1` (read 9:25 PM): 26 checks passed, 3 skipped, 0 failed.
 
+## 7:40 to 8:06 AM PT 12-25: pacing stop extended to 9:05 AM, and a control for the checkpoint
+
+- **Kills at 8:05 AM: 8 tonight (none since 4:43 AM) against 3 and 2 on the two nights before at the same clock.** Five above the highest, so the stop runs to the 9:05 AM read. The night before gained three more between 8:24 and 8:43 AM, so if tonight stays at 8 the 9:05 read is 8 against 6 and the one bundled push (All Day lock refresh, image-proxy record, paged lists; 13 files, checked 7:02 AM) can go.
+- **Sentinel 8:04 AM: WARN on Panini Ingest only, 0 critical.** Same as 7:04.
+- **Errors 7:05 to 8:05 AM: 3 events in 3 groups, 2 visitors.** One `/sealed` board read past its 10 s bound with its background refresh failing beside it (queue item 36 is the fix that waits for Trevor), one team checklist read past 8 s. Nothing new.
+- **Control for the checkpoint: the database's own prober was never refused.** `site_probe` (pg_cron, every 5 minutes, from Supabase) recorded 12 of 12 answers at 200 in each hour from 2 AM to 8 AM PT, the two hours this container was challenged included. Visitors' events kept arriving as well. So the challenge is on this container's browser reads, not on the site. No firewall rule needs changing on this evidence.
+- **GitHub's availability check is not a second view of this.** Its schedule asks for a run every quarter hour and GitHub has run it about four times a day all week (last at 5:49 AM PT, passed); the workflow's own header already says so. The five-minute `site_probe` rows are the instrument to read.
+
+## 7:10 to 7:40 AM PT 12-25: why the daily wallet-cache prune backlog doubled (measured), and the checkpoint came back
+
+**The watch item (overnight pass, 9 nights): "wmc prune backlog 535 not reached, someone should check whether the 12-23 wave change widened the candidate set."** It did not. Measured at 7:35 AM PT with one read of `wallet_moments_cache` using the prune function's own rule (rows last seen more than 14 days ago, on wallets that are neither seeded nor saved), grouped by the day each wallet's newest stale row was last seen:
+
+| newest stale row last seen (PT) | wallets | stale rows |
+|---|---|---|
+| 12-11 (the day is only partly past the line) | 7 | 9,505 |
+| **12-10** | **198** | **402,862** |
+| **12-09** | **53** | **137,219** |
+| 12-01 to 12-08 | 108 | 203,598 |
+| 11-22 to 11-30 | 131 | 219,409 |
+| **total** | **497** | **972,593** |
+
+- **Cause: an inflow surge, not a wider rule.** 251 wallets that were last loaded on 12-09 and 12-10 crossed the 14-day line on 12-23 and 12-24, which is when the candidate count went 341 → 404 → 566. They average about 2,150 stale rows a wallet, against about 1,770 for the other 239 candidates, so they are ordinary in size and it is their number that moved the count. No Candy row is among the candidates, so the Candy floors are not involved.
+- **Rate against backlog.** The last five runs deleted 52,407 to 165,969 rows each (about 120,000 on average), two runs a day. At that rate 972,593 rows is about four days with no new inflow. Rows are the steadier count to watch: a run clears 30 to 70 wallets depending on their size, so "wallets not reached" moves with the mix.
+- **Not measured:** what last stamped 251 unsaved wallets on 12-09 and 12-10. One lead, not checked: the ledger's 12-10 1:06 AM overnight entry records a wallet-walk fix verified that night ("reloads 44.8 % → 3.9 %"). If those reloads were what kept re-stamping these wallets, they all stopped being stamped together and aged out together, and this is a one-time group. If a job is still loading unsaved wallets, it is filling the cache with rows this sweep deletes two weeks later; the daily candidate count after 12-29 tells the two apart.
+- **Suggested re-scope of the item:** close the "did the rule widen" question; keep one line, "stale rows remaining", due to reach zero around 12-29.
+
+**The checkpoint came back at 7:09 AM** after twelve page reads in four minutes ("Failed to verify your browser, Code 21" on the next two). So it is this container's reading pattern that draws it, and browser reads stay paused. Before it returned, eight Market URLs were read at 390 px with no layout or error-copy defect: Top Shot with a price band and a player search (24 rows, filters shown in their inputs), Top Shot grid with a tier and a discount sort, All Day grid with a tier, Golazos by discount, Pinnacle page 2 by FMV, a Top Shot URL of garbage values (unknown view, sort, page and owned values fall back to the defaults; an unknown tier is sent as typed and matches nothing, which the page says), and the two past-the-end pages recorded below. The UFC and Panini reads at the end of that batch came back with a heading and no data calls, and the very next read hit the checkpoint, so they are not counted either way.
+
 ## 6:10 to 7:10 AM PT 12-25: three changes built and waiting for one push, Trust Health cleared, and the pacing stop extended to 8:05 AM
 
 **No code was pushed in this hour and none can be before 8:05 AM.** Timeout kills at 7:05 AM PT: 8 tonight (since 5:13 PM 12-24) against 2 and 2 on the two nights before at the same clock time; none since 4:43 AM. The rule's line is 3 above the highest, so the stop runs a third hour. The two nights before each gained kills between 7:17 and 8:43 AM, so the count is expected under the line at the 9:05 AM read if tonight stays quiet. Last code push: 4:38 AM.
