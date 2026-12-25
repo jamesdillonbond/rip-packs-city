@@ -37,6 +37,8 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **Found:** 2026 Combat Anthology's cards are arriving, 338 at 9:12 PM PT (0 at 6:49 PM).
 - **Watch:** the 10 PM PT laptop run is the first to read the crafting page. `panini_crafting_events` should hold about 23 rows by 10:05 PM PT; the midnight run gives the second read, and with it the points per card (10 by hand). Falsifier: `no crafting event read` in the run's `extra.crafting`.
 - Carries the one-line fix for `main`'s red unit shard (`lib/concierge/allday-playoff-race.ts`), as the 9:23 PM PT note asked; the 10:27 PM PT push can drop its copy.
+- **Live 9:32 PM PT.** `/panini-blockchain/line/prizm` read at 390 and 1280 px: 24 products, no overflow, no errors; an unknown line and any other collection 404; nine line pages in the sitemap.
+- ⚠ **Pushed with a doubled import** (`6ccb61c5`, 9:28 PM PT): the All Day push had landed the same fix minutes earlier, git kept both lines, and the check and the push were in one command, so the push did not wait for the failure. Repaired in `7ee48ea8` 40 seconds later; that build never served. **A push goes behind `&&`, never after `;`.**
 - **Revert:** revert the commit titled "Panini: a page for every line, and the concierge answers crafting".
 
 ### 2026-12-24 · 9:26 PM PT — 🗄 DB live 9:20 and 9:24 PM PT, CODE in the 10:57 PM PT slot — Top Shot rewards store: ticket purchases recorded, and no longer filed as $0 pack pulls (claude.ai cloud chat, Top Shot thread, Trevor 9:19 PM PT: "Yes do it all")
