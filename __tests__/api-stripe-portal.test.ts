@@ -13,6 +13,8 @@ import { NextRequest } from "next/server"
 const auth: { user: any } = { user: null }
 // Owner of each wallet per lib/auth/owner-key-guard (verified, else first saver).
 const owners: Record<string, string> = {}
+// Wallets whose ownership LOOKUP fails (the guard still denies, and marks the deny).
+const lookupFails = new Set<string>()
 const db: { single: Record<string, any> } = { single: {} }
 
 vi.mock("@/lib/auth/supabase-server", () => ({
@@ -22,9 +24,12 @@ vi.mock("@/lib/auth/owner-key-guard", () => ({
   requireOwnedKey: async (key: string) =>
     !auth.user
       ? new Response("{}", { status: 401 })
-      : owners[key] === auth.user.id
-        ? { user: auth.user }
-        : new Response("{}", { status: 403 }),
+      : lookupFails.has(key)
+        ? new Response("{}", { status: 403, headers: { "X-Owner-Check": "unavailable" } })
+        : owners[key] === auth.user.id
+          ? { user: auth.user }
+          : new Response("{}", { status: 403 }),
+  ownerCheckUnavailable: (gate: Response) => gate.headers.get("X-Owner-Check") === "unavailable",
 }))
 vi.mock("@supabase/supabase-js", () => {
   const makeBuilder = (t: string) => {
@@ -54,6 +59,7 @@ beforeEach(() => {
   auth.user = null
   db.single = {}
   for (const k of Object.keys(owners)) delete owners[k]
+  lookupFails.clear()
 })
 
 describe("POST /api/stripe/portal", () => {
@@ -93,6 +99,33 @@ describe("POST /api/stripe/portal", () => {
     db.single.pro_users = { data: null, error: null }
     const res = await POST(post({ walletAddress: "0xabc" }))
     expect(res.status).toBe(404)
+  })
+
+  // 2026-12-24. Both of these used to be answered with a statement about the member's account.
+  it("a failed ownership lookup is not answered as 'not linked'", async () => {
+    auth.user = { id: "u1" }
+    owners["0xabc0000000000001"] = "u1"
+    lookupFails.add("0xabc0000000000001")
+    const res = await POST(post({ walletAddress: "0xabc0000000000001" }))
+    expect(res.status).toBe(503)
+    const text = await res.text()
+    expect(text).not.toContain("not linked")
+    expect(JSON.parse(text).url).toBeUndefined()
+    expect(JSON.parse(text).retryable).toBe(true)
+  })
+
+  it("a failed subscription read is not answered as 'No active subscription found'", async () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {})
+    auth.user = { id: "u1" }
+    owners["0xabc0000000000001"] = "u1"
+    db.single.pro_users = { data: null, error: { message: "canceling statement due to statement timeout", code: "57014" } }
+    const res = await POST(post({ walletAddress: "0xabc0000000000001" }))
+    expect(res.status).toBe(503)
+    const text = await res.text()
+    expect(text).not.toContain("No active subscription")
+    expect(text).not.toContain("canceling statement")
+    expect(JSON.parse(text).url).toBeUndefined()
+    quiet.mockRestore()
   })
 
   it("200s and returns the billing-portal url for a linked subscriber", async () => {

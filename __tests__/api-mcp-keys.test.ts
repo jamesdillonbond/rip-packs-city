@@ -40,6 +40,7 @@ const req = (body: any = {}) => ({ json: async () => body }) as any
 beforeEach(() => {
   auth.user = null
   notOwned.clear()
+  lookupFails.clear()
   ownedChecks.length = 0
   for (const k of Object.keys(rpcState)) delete rpcState[k]
   rpcCalls.length = 0
@@ -310,6 +311,19 @@ describe("/api/mcp/keys — SAVED is not OWNED (security audit 2026-10-25)", () 
     const res = await POST(req({ wallet_address: "0x1234567890abcdef" }))
     expect(res.status).toBe(403)
     expect((await res.json()).error).toBe("wallet_not_owned")
+    expect(rpcCalls.map((c) => c.name)).not.toContain("mcp_issue_api_key")
+  })
+
+  // 2026-12-24: GET and DELETE already answered a failed lookup with 503; POST said "another account owns it".
+  it("POST: a failed ownership lookup is a 503, not 'another account owns this wallet', and no key is issued", async () => {
+    auth.user = { id: "u1" }
+    rpcState["get_user_saved_wallets"] = SAVED("0x1234567890abcdef")
+    lookupFails.add("0x1234567890abcdef")
+    const res = await POST(req({ wallet_address: "0x1234567890abcdef" }))
+    expect(res.status).toBe(503)
+    const text = await res.text()
+    expect(text).not.toContain("wallet_not_owned")
+    expect(text).not.toContain("Another account")
     expect(rpcCalls.map((c) => c.name)).not.toContain("mcp_issue_api_key")
   })
 

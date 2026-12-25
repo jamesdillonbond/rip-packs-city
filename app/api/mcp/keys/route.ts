@@ -154,6 +154,11 @@ export async function POST(req: NextRequest) {
   // saved it first (lib/auth/owner-key-guard.ts, #176).
   const owned = await requireOwnedKey(wallet);
   if (owned instanceof Response) {
+    // 2026-12-24: a failed ownership LOOKUP is not a verdict. GET and DELETE have said so since
+    // 10-27; this branch still told the wallet's own owner that "another account owns this wallet".
+    if (ownerCheckUnavailable(owned)) {
+      return NextResponse.json({ error: "Key ownership check failed — try again" }, { status: 503 });
+    }
     return NextResponse.json(
       {
         error: "wallet_not_owned",

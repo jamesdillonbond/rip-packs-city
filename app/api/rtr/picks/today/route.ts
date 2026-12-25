@@ -3,7 +3,9 @@
 // Returns tonight's recommended Road to the Ring pick — the single
 // highest-implied-probability moneyline across nba_games rows whose odds
 // were refreshed within the last 90 minutes. Reads from `nba_games`
-// directly via supabaseAdmin so the route is unauthenticated and cheap.
+// directly via supabaseAdmin, so the handler itself checks no session. It is
+// not on proxy.ts's public list, though: a signed-out caller is answered 401
+// by the proxy before this runs (read live 2026-12-24).
 // When no fresh odds exist (off-night, off-season, sync-nba-odds outage)
 // the route returns picks: [] with message: "no_fresh_odds" so the UI can
 // render the graceful fallback card.

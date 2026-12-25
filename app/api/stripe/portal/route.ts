@@ -11,7 +11,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { apiErrorResponse } from "@/lib/api-error";
 import { getStripe } from "@/lib/stripe"
 import { getCurrentUser } from "@/lib/auth/supabase-server"
-import { requireOwnedKey } from "@/lib/auth/owner-key-guard"
+import { requireOwnedKey, ownerCheckUnavailable } from "@/lib/auth/owner-key-guard"
 import { createClient } from "@supabase/supabase-js"
 
 const supabase: any = createClient(
@@ -39,17 +39,29 @@ export async function POST(req: NextRequest) {
     // subscriber's billing email, address and card. Same class as /api/mcp/keys.
     const owned = await requireOwnedKey(normalised)
     if (owned instanceof Response) {
+      // 2026-12-24: a FAILED ownership lookup is not "not linked". The guard still denies
+      // (it fails closed), but telling a subscriber their wallet is not on their account
+      // because a read timed out is a false statement about their account.
+      if (ownerCheckUnavailable(owned)) {
+        return NextResponse.json(
+          { error: "We couldn't check this wallet right now. Try again in a minute.", code: "unavailable", retryable: true },
+          { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "30" } },
+        )
+      }
       return NextResponse.json(
         { error: "Wallet is not linked to your account" },
         { status: owned.status === 401 ? 401 : 403 },
       )
     }
 
-    const { data: row } = await supabase
+    // 2026-12-24: the error used to be dropped, so a failed read answered "No active
+    // subscription found" to a paying member. Thrown into the catch below instead.
+    const { data: row, error: rowError } = await supabase
       .from("pro_users")
       .select("stripe_customer_id")
       .eq("wallet_address", normalised)
       .maybeSingle()
+    if (rowError) throw Object.assign(new Error(rowError.message ?? "pro_users read failed"), { code: rowError.code })
 
     if (!row?.stripe_customer_id) {
       return NextResponse.json({ error: "No active subscription found" }, { status: 404 })
@@ -64,7 +76,6 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ url: session.url })
   } catch (err: any) {
-    console.log("[stripe/portal] error:", err.message)
     return apiErrorResponse(err, "api/stripe/portal");
   }
 }
