@@ -128,7 +128,7 @@ export async function BallerzPickup({ searchParams }: { searchParams: SP }) {
   return (
     <div data-ballerz-pickup={odds ? odds.chanceA.toFixed(4) : "open"}>
       <section className="rpc-card" style={card} aria-label="Three on three odds">
-        <h1 style={{ ...h2, fontSize: 26 }}>Three on three</h1>
+        <h2 style={{ ...h2, fontSize: 26 }}>Three on three</h2>
         <p style={{ ...muted, marginBottom: 12 }}>{`Who wins a Streetball Pickup game: three Ballerz a side, first to 11, under a salary cap of ${cap}. Leave Squad 2 empty to see how Squad 1 does against three average Ballerz.`}</p>
         <PickupForm a={seatsA} b={seatsB} />
         {notes}

@@ -181,7 +181,7 @@ export async function BallerzVersus({ searchParams }: { searchParams: SP }) {
   return (
     <div data-ballerz-versus={a && b && !same ? `${a.template_id}-${b.template_id}` : "open"}>
       <section className="rpc-card" style={card} aria-label="Compare two Ballerz">
-        <h1 style={{ ...h2, fontSize: 26 }}>Head to head</h1>
+        <h2 style={{ ...h2, fontSize: 26 }}>Head to head</h2>
         <VersusForm a={a} b={b} ga={ga} gb={gb} />
         <SideNote side={sideA} what="the first Baller" />
         <SideNote side={sideB} what="the second Baller" />
