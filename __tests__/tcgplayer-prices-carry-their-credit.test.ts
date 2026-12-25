@@ -11,6 +11,7 @@ const PUBLIC = [...walk("app/sealed"), ...walk("app/cards"), ...walk("components
 const WITHIN: Record<string, string> = {
   "components/sealed/SetSinglesPanel.tsx": "app/sealed/set/[groupId]/page.tsx",
   "components/physical/PhysicalSets.tsx": "components/physical/MyPhysicalCards.tsx",
+  "components/physical/CardListTools.tsx": "components/physical/MyPhysicalCards.tsx",
 }
 
 describe("TCGplayer prices carry their credit", () => {

@@ -119,14 +119,82 @@ describe("MyPhysicalCards — the list", () => {
     expect(document.body.textContent).not.toMatch(/\bowned\b/i)
   })
 
-  it("a partial list says it is partial, with the total only when the total is known", async () => {
-    serve({ GET: [listOf([raw()], { complete: false, total: 250 })] })
+  // Re-pinned 2026-12-24 (was "Showing your newest 1 of 250"): the page now reads every page, and says when it could not.
+  it("reads the rest of a long collection by itself, each page from where the list ends", async () => {
+    const page = (from: number, n: number, complete: boolean) => listOf(Array.from({ length: n }, (_, i) => raw({ id: `r${from + i}` })), { complete, total: 25 })
+    const f = serve({ GET: [page(0, 10, false), page(10, 10, false), page(20, 5, true)] })
     render(<MyPhysicalCards />)
-    await screen.findByText("Showing your newest 1 of 250.")
+    await screen.findByText("In my collection · 25")
+    expect(f.mock.calls.map((c) => c[0])).toEqual(["/api/physical/claims", "/api/physical/claims?offset=10", "/api/physical/claims?offset=20"])
+    expect(screen.queryByTestId("cards-rest-failed")).toBeNull()
+    expect(document.body.textContent).not.toContain("loaded so far")
+  })
+
+  it.each<[string, Reply]>([["failed", { status: 500, body: {} }], ["answered with nothing new", listOf([raw()], { complete: true, total: 250 })]])("when the rest %s it says what is here, never that this is all, and can be asked again", async (_n, second) => {
+    const f = serve({ GET: [listOf([raw()], { complete: false, total: 250 }), second, listOf([raw({ id: "r2" })], { complete: true, total: 2 })] })
+    render(<MyPhysicalCards />)
+    expect((await screen.findByTestId("cards-rest-failed")).textContent).toContain("Your newest 1 of 250 loaded. The rest didn't.")
+    expect(document.body.textContent).toContain("loaded so far")
+    fireEvent.click(screen.getByRole("button", { name: "Load the rest" }))
+    await screen.findByText("In my collection · 2")
+    expect(screen.queryByTestId("cards-rest-failed")).toBeNull()
+    expect(gets(f)).toBe(3)
+  })
+})
+
+describe("MyPhysicalCards — finding a card in a long list (2026-12-24)", () => {
+  const card = (name: string, set_name: string, card_number: string, game = "pokemon") => ({ game, name, set_name, card_number, rarity: "Common", image_url: null, tcgplayer_url: null })
+  const many = [
+    raw({ id: "a", market_usd: 9, quantity: 3, card: card("Flabébé", "Paldea Evolved", "10/193") }),
+    raw({ id: "b", market_usd: null, card: card("Zoro", "Romance Dawn", "OP01-025", "one_piece") }),
+    ...Array.from({ length: 14 }, (_, i) => raw({ id: `x${i}`, market_usd: 1, card: card(`Card ${i}`, "Black Bolt", `${i + 1}/086`) })),
+  ]
+  const names = () => Array.from(screen.getByTestId("cards-raw").children).map((c) => c.querySelector("img")?.alt || c.children[1].textContent)
+
+  it("a short list has no tools; a long one can be searched, without another read", async () => {
+    serve({ GET: [listOf([raw()])] })
+    render(<MyPhysicalCards />)
+    await screen.findByTestId("cards-raw")
+    expect(screen.queryByLabelText("Search your cards")).toBeNull()
     cleanup()
-    serve({ GET: [listOf([raw()], { complete: false, total: null })] })
+    const f = serve({ GET: [listOf(many)] })
     render(<MyPhysicalCards />)
-    await screen.findByText("Showing your newest 1.")
+    fireEvent.change(await screen.findByLabelText("Search your cards"), { target: { value: "flabebe paldea" } })
+    expect(names()).toEqual(["Flabébé"])
+    expect(screen.getByTestId("cards-found").textContent).toBe("1 card found · $27.00 at TCGplayer market")
+    fireEvent.change(screen.getByLabelText("Search your cards"), { target: { value: "charizard" } })
+    expect(screen.getByTestId("cards-none-match").textContent).toBe("None of your cards match.")
+    expect(gets(f)).toBe(1)
+  })
+
+  it("sorts by price with unpriced cards last, and narrows to one game", async () => {
+    serve({ GET: [listOf(many)] })
+    render(<MyPhysicalCards />)
+    fireEvent.change(await screen.findByLabelText("Sort your cards"), { target: { value: "high" } })
+    expect(names()[0]).toBe("Flabébé")
+    fireEvent.change(screen.getByLabelText("Game"), { target: { value: "one_piece" } })
+    expect(names()).toEqual(["Zoro"])
+    expect(screen.getByTestId("cards-found").textContent).toBe("1 card found")
+  })
+
+  it("extras count the copies past the first and copy as text", async () => {
+    const writeText = vi.fn(async () => {})
+    vi.stubGlobal("navigator", { clipboard: { writeText } })
+    serve({ GET: [listOf(many)] })
+    render(<MyPhysicalCards />)
+    fireEvent.click(await screen.findByRole("button", { name: "Extras · 1" }))
+    expect(screen.getByTestId("cards-found").textContent).toBe("2 extra copies of 1 card · $18.00 at TCGplayer market")
+    fireEvent.click(screen.getByRole("button", { name: "Copy my extras" }))
+    await screen.findByRole("button", { name: "Copied" })
+    expect(writeText).toHaveBeenCalledWith("My extras\n2x Flabébé 10/193 Paldea Evolved")
+  })
+
+  it("nothing matching in half a list is not nothing matching", async () => {
+    serve({ GET: [listOf(many, { complete: false, total: 900 }), { status: 500, body: {} }] })
+    render(<MyPhysicalCards />)
+    await screen.findByTestId("cards-rest-failed")
+    fireEvent.change(screen.getByLabelText("Search your cards"), { target: { value: "charizard" } })
+    expect(screen.getByTestId("cards-none-match").textContent).toBe("None of the cards loaded so far match, and the rest didn't load.")
   })
 })
 
@@ -175,15 +243,24 @@ describe("MyPhysicalCards — adding a PSA slab", () => {
 })
 
 describe("MyPhysicalCards — removing", () => {
-  it("removes the tapped card by its id and reads the list again", async () => {
+  it("asks once more, then removes the tapped card by its id without reading the list again", async () => {
     const f = serve({ GET: [listOf([raw(), slab()]), listOf([slab()])], DELETE: [{ body: { ok: true } }] })
     render(<MyPhysicalCards />)
     const list = await screen.findByTestId("cards-raw")
     fireEvent.click(within(list).getByRole("button", { name: "Remove" }))
+    expect(f.mock.calls.some((c) => c[1]?.method === "DELETE")).toBe(false)
+    fireEvent.click(within(list).getByRole("button", { name: "Yes, remove" }))
     await waitFor(() => expect(screen.queryByTestId("cards-raw")).toBeNull())
     const del = f.mock.calls.find((c) => c[1]?.method === "DELETE")!
     expect(JSON.parse(String(del[1]!.body))).toEqual({ id: "r1" })
     expect(screen.getByTestId("cards-slabs")).toBeTruthy()
+    expect(gets(f)).toBe(1)
+  })
+  it("removing several copies says how many", async () => {
+    serve({ GET: [listOf([raw({ quantity: 4 })])] })
+    render(<MyPhysicalCards />)
+    fireEvent.click(await screen.findByRole("button", { name: "Remove" }))
+    screen.getByRole("button", { name: "Yes, remove all 4" })
   })
 
   it.each<[string, Reply, string]>([
@@ -193,7 +270,8 @@ describe("MyPhysicalCards — removing", () => {
     const f = serve({ GET: [listOf([slab()])], DELETE: [reply] })
     render(<MyPhysicalCards />)
     const list = await screen.findByTestId("cards-slabs")
-    fireEvent.click(list.querySelector("button")!)
+    fireEvent.click(within(list).getByRole("button", { name: "Remove" }))
+    fireEvent.click(within(list).getByRole("button", { name: "Yes, remove" }))
     expect((await screen.findByTestId("remove-error")).textContent).toBe(copy)
     expect(screen.getByTestId("cards-slabs")).toBeTruthy()
     expect(gets(f)).toBe(1)
@@ -201,8 +279,8 @@ describe("MyPhysicalCards — removing", () => {
 })
 
 describe("MyPhysicalCards — copy counts", () => {
-  it("+ sends the new count and reads the list again; − is disabled at one", async () => {
-    const f = serve({ GET: [listOf([raw()]), listOf([raw({ quantity: 2 })])], PATCH: [{ body: { id: "r1", quantity: 2 } }] })
+  it("+ sends the new count; − is disabled at one", async () => {
+    const f = serve({ GET: [listOf([raw()])], PATCH: [{ body: { id: "r1", quantity: 2 } }] })
     render(<MyPhysicalCards />)
     await waitFor(() => expect(screen.getByTestId("raw-qty").textContent).toBe("1"))
     expect((screen.getByRole("button", { name: "One fewer Snivy" }) as HTMLButtonElement).disabled).toBe(true)
@@ -222,8 +300,8 @@ describe("MyPhysicalCards — copy counts", () => {
 })
 
 describe("MyPhysicalCards — printing (2026-12-24)", () => {
-  it("asks only when the card comes more than one way; choosing one sends it and re-reads", async () => {
-    const f = serve({ GET: [listOf([raw({ printing: null, printings: ["Normal", "Reverse Holofoil"] }), raw({ id: "r2", printing: "Holofoil", printings: ["Holofoil"] })]), listOf([raw({ printing: "Reverse Holofoil", printings: ["Normal", "Reverse Holofoil"] })])], PATCH: [{ body: { id: "r1", printing: "Reverse Holofoil" } }] })
+  it("asks only when the card comes more than one way; choosing one sends it and takes that printing's price", async () => {
+    const f = serve({ GET: [listOf([raw({ printing: null, printings: ["Normal", "Reverse Holofoil"], prices: [{ printing: "Normal", usd: 2.5 }, { printing: "Reverse Holofoil", usd: 8 }] }), raw({ id: "r2", printing: "Holofoil", printings: ["Holofoil"] })])], PATCH: [{ body: { id: "r1", printing: "Reverse Holofoil" } }] })
     render(<MyPhysicalCards />)
     const pickers = await screen.findAllByLabelText("Printing of Snivy")
     expect(pickers).toHaveLength(1)
@@ -231,6 +309,7 @@ describe("MyPhysicalCards — printing (2026-12-24)", () => {
     fireEvent.change(pickers[0], { target: { value: "Reverse Holofoil" } })
     await waitFor(() => expect(screen.queryByText("Not said (lowest price shown)")).toBeNull())
     expect(JSON.parse(String(f.mock.calls.find((c) => c[1]?.method === "PATCH")![1]!.body))).toEqual({ id: "r1", printing: "Reverse Holofoil" })
+    expect(screen.getByTestId("cards-raw").textContent).toContain("$8.00")
   })
   it("a refused printing shows the route's words", async () => {
     serve({ GET: [listOf([raw({ printing: null, printings: ["Normal", "Reverse Holofoil"] })])], PATCH: [{ status: 409, body: { error: "You already have that printing listed. Raise its count and remove this one." } }] })

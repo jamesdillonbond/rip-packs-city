@@ -12,7 +12,7 @@ const take = (key: string): Result => (results[key]?.shift() ?? { data: [], erro
 function builder(table: string) {
   let op = "select"
   const b: Record<string, unknown> = {}
-  for (const m of ["select", "eq", "order", "limit", "in", "single"]) {
+  for (const m of ["select", "eq", "order", "limit", "range", "in", "single"]) {
     b[m] = (...args: unknown[]) => {
       calls.push({ table, op: m, args })
       return b
@@ -47,18 +47,19 @@ afterEach(() => {
   for (const k of Object.keys(results)) delete results[k]
 })
 const route = () => import("@/app/api/physical/claims/route")
+const ask = (offset?: string) => new NextRequest(`https://www.rippackscity.com/api/physical/claims${offset == null ? "" : `?offset=${offset}`}`)
 const post = async (body: unknown) => (await route()).POST(new NextRequest("https://www.rippackscity.com/api/physical/claims", { method: "POST", body: JSON.stringify(body) }))
 const SINGLE = "0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b"
 
 describe("claims route — switch and account", () => {
   it("off → 404; not on the preview list → 404; signed out → 401", async () => {
     delete process.env.PHYSICAL_SCAN
-    expect((await (await route()).GET()).status).toBe(404)
+    expect((await (await route()).GET(ask())).status).toBe(404)
     process.env.PHYSICAL_SCAN = "users"
     me.id = "33a80b32-393f-4c14-87eb-b89017e65c5e"
     expect((await post({ kind: "raw", singleId: SINGLE })).status).toBe(404)
     me.id = null
-    expect((await (await route()).GET()).status).toBe(401)
+    expect((await (await route()).GET(ask())).status).toBe(401)
     expect(rpc).not.toHaveBeenCalled()
   })
 })
@@ -158,7 +159,7 @@ describe("claims route — GET and DELETE", () => {
   it("prices an unsaid printing at the card's lowest, and lists the printings to choose from", async () => {
     results["physical_card_claims:select"] = [{ data: [claim], error: null, count: 1 }]
     results["tcg_single_prices:select"] = [{ data: [{ single_id: SINGLE, sub_type: "Normal", market_usd: 0.1, priced_on: "2026-12-22" }, { single_id: SINGLE, sub_type: "Holofoil", market_usd: 0.5, priced_on: "2026-12-22" }], error: null }]
-    const b = await (await (await route()).GET()).json()
+    const b = await (await (await route()).GET(ask())).json()
     expect(b).toMatchObject({ complete: true, total: 1, prices_unavailable: false })
     expect(b.claims[0]).toMatchObject({ id: "c1", quantity: 2, market_usd: 0.1, printing: null, printings: ["Holofoil", "Normal"], card: { name: "Snivy" } })
   })
@@ -167,21 +168,36 @@ describe("claims route — GET and DELETE", () => {
     for (const [printing, want] of [["Reverse Holofoil", 0.5], ["Holofoil", null]] as const) {
       results["physical_card_claims:select"] = [{ data: [{ ...claim, printing }], error: null, count: 1 }]
       results["tcg_single_prices:select"] = [{ ...prices }]
-      expect((await (await (await route()).GET()).json()).claims[0].market_usd).toBe(want)
+      expect((await (await (await route()).GET(ask())).json()).claims[0].market_usd).toBe(want)
     }
   })
   it("a failed price read says prices are unavailable — no $0", async () => {
     results["physical_card_claims:select"] = [{ data: [claim], error: null, count: 1 }]
     results["tcg_single_prices:select"] = [{ data: null, error: { message: "timeout" } }]
-    const b = await (await (await route()).GET()).json()
+    const b = await (await (await route()).GET(ask())).json()
     expect(b.prices_unavailable).toBe(true)
     expect(b.claims[0].market_usd).toBeNull()
   })
   it("a failed list read is an error status, not an empty list", async () => {
     results["physical_card_claims:select"] = [{ data: null, error: { message: "boom" } }]
-    const r = await (await route()).GET()
+    const r = await (await route()).GET(ask())
     expect(r.status).toBeGreaterThanOrEqual(500)
     expect((await r.json()).claims).toBeUndefined()
+  })
+  it("pages from where the caller got to, in one fixed order, and knows when that was the last page (2026-12-24)", async () => {
+    results["physical_card_claims:select"] = [{ data: [claim], error: null, count: 501 }, { data: [claim], error: null, count: 502 }]
+    expect(await (await (await route()).GET(ask("500"))).json()).toMatchObject({ complete: true, total: 501 })
+    expect(calls.find((c) => c.op === "range")!.args).toEqual([500, 999])
+    expect(calls.filter((c) => c.op === "order").map((c) => c.args[0])).toEqual(["created_at", "id"])
+    expect((await (await (await route()).GET(ask("500"))).json()).complete).toBe(false)
+    for (const o of ["-1", "x", "1.5", "99999"]) expect((await (await route()).GET(ask(o))).status).toBe(400)
+  })
+  it("past the end is an empty page; a price answer that may be cut off is no price at all", async () => {
+    results["physical_card_claims:select"] = [{ data: null, error: { code: "PGRST103", message: "Requested range not satisfiable" } }, { data: [claim], error: null, count: 1 }]
+    expect(await (await (await route()).GET(ask("500"))).json()).toMatchObject({ claims: [], complete: true, total: null })
+    results["tcg_single_prices:select"] = [{ data: Array.from({ length: 1000 }, () => ({ single_id: SINGLE, sub_type: "Normal", market_usd: 1, priced_on: null })), error: null }]
+    const b = await (await (await route()).GET(ask())).json()
+    expect(b).toMatchObject({ prices_unavailable: true, claims: [{ market_usd: null, prices: [] }] })
   })
   it("DELETE is scoped to the caller and 404s when nothing of theirs matched", async () => {
     const del = async () => (await route()).DELETE(new NextRequest("https://www.rippackscity.com/api/physical/claims", { method: "DELETE", body: JSON.stringify({ id: SINGLE }) }))

@@ -3,7 +3,8 @@
 // Physical cards a user claims into their profile (2026-12-22, Trevor: raw = self-reported, slab = PSA-verified card
 // and grade, one profile per cert). Same switch as the scanner: 404 unless physicalScanAllowed for this account.
 //
-//   GET                                         — { claims: [...], complete, total } for the signed-in user
+//   GET ?offset=N                                — { claims: [...], complete, total }: a page, newest first (the page asks
+//                                                 again from where it got to, so a big collection is never cut off)
 //   POST { kind: "raw", singleId, via, printing? } — add a card ("In my collection"); a repeat adds 1. printing is one of
 //                                                 the card's own (Normal, Reverse Holofoil …) or left out = not said
 //   POST { kind: "graded", grader: "psa", certNumber } — check the cert with PSA, then save it verified
@@ -20,10 +21,11 @@ import { apiErrorResponse } from "@/lib/api-error"
 import { boundedRead } from "@/lib/api/bounded-read"
 import { bumpAnonRates } from "@/lib/abuse/anon-rate"
 import { NO_STORE, physicalBad as bad, physicalGate as gate, UUID_RE as UUID } from "@/lib/physical/api-gate"
+import { pickPrice, type PriceRow } from "@/lib/physical/claim-list"
 import { lookupPsaCert, normalizeCertNumber, PSA_FAILURE_COPY } from "@/lib/physical/psa"
 
 export const dynamic = "force-dynamic"
-/** Newest claims returned per GET; `complete` says when there are more. */
+/** Claims per GET; `complete` says when there are more. */
 export const CLAIMS_PAGE = 500
 /** Slab checks a day, all accounts together. Raise only with a paid PSA plan. */
 export const PSA_SITE_DAILY = 90
@@ -51,26 +53,15 @@ type ClaimRow = {
   created_at: string
   tcg_singles: { game: string; name: string; group_name: string; card_number: string | null; rarity: string | null; image_url: string | null; tcgplayer_url: string | null } | null
 }
-type PriceRow = { single_id: string; sub_type: string | null; market_usd: number | null; priced_on: string | null }
-
-/**
- * A claim's price: its own printing's, or — when the collector has not said which printing it is — the LOWEST of the
- * card's printings, so an unanswered question never raises a total (same rule as get_physical_collection_sets). A
- * printing with no market price is unpriced; another printing's price is never borrowed.
- */
-export function pickPrice(rows: PriceRow[], printing: string | null = null): { market_usd: number; priced_on: string | null } | null {
-  const priced = rows.filter((r) => typeof r.market_usd === "number" && (printing == null || r.sub_type === printing))
-  if (priced.length === 0) return null
-  priced.sort((a, b) => (a.market_usd as number) - (b.market_usd as number))
-  return { market_usd: priced[0].market_usd as number, priced_on: priced[0].priced_on }
-}
 
 /** disputable: the page may offer "This is my slab" (/api/physical/cert-dispute). */
 const heldElsewhere = () => NextResponse.json({ error: "That slab is already on another collector's profile.", disputable: true }, { status: 409, headers: NO_STORE })
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   const g = await gate()
   if (g instanceof Response) return g
+  const asked = Number(new URL(req.url).searchParams.get("offset") ?? 0)
+  if (!Number.isInteger(asked) || asked < 0 || asked > MAX_CLAIMS) return bad("offset must be a whole number.")
   const { data, error, count } = await boundedRead(
     supabase
       .from("physical_card_claims")
@@ -81,9 +72,11 @@ export async function GET() {
       .eq("user_id", g.id)
       .order("created_at", { ascending: false })
       .order("id", { ascending: true })
-      .limit(CLAIMS_PAGE),
+      .range(asked, asked + CLAIMS_PAGE - 1),
     "api/physical/claims/list",
   )
+  // Asked past the end (cards were removed while the page was still loading): an empty page, not a failure.
+  if (error && asked > 0 && (error as { code?: string }).code === "PGRST103") return NextResponse.json({ claims: [], complete: true, total: null, prices_unavailable: false }, { headers: NO_STORE })
   if (error) return apiErrorResponse(error, "api/physical/claims")
   const rows = (data ?? []) as unknown as ClaimRow[]
 
@@ -97,7 +90,8 @@ export async function GET() {
       supabase.from("tcg_single_prices").select("single_id, sub_type, market_usd, priced_on").in("single_id", chunk).limit(1000),
       "api/physical/claims/prices",
     )
-    if (pr.error) {
+    // A full answer may be a cut one, and a printing cut off would misprice its card.
+    if (pr.error || (pr.data ?? []).length >= 1000) {
       pricesError = true
       break
     }
@@ -117,6 +111,7 @@ export async function GET() {
       printing: r.printing ?? null,
       // The printings TCGplayer lists for this card, so the page can ask which one it is. Empty when that read failed.
       printings: r.tcg_single_id ? (bySingle.get(r.tcg_single_id) ?? []).map((p) => p.sub_type).filter((x): x is string => !!x).sort() : [],
+      prices: r.tcg_single_id && !pricesError ? (bySingle.get(r.tcg_single_id) ?? []).filter((p) => typeof p.market_usd === "number").map((p) => ({ printing: p.sub_type, usd: p.market_usd as number })) : [],
       added_via: r.added_via,
       created_at: r.created_at,
       card: r.tcg_singles
@@ -131,7 +126,7 @@ export async function GET() {
     }
   })
   const total = typeof count === "number" ? count : null
-  const complete = total != null ? total <= rows.length : rows.length < CLAIMS_PAGE
+  const complete = total != null ? total <= asked + rows.length : rows.length < CLAIMS_PAGE
   return NextResponse.json({ claims, complete, total, prices_unavailable: pricesError }, { headers: NO_STORE })
 }
 
