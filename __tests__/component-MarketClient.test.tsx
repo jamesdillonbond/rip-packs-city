@@ -1653,3 +1653,84 @@ describe("MarketClient — a league / brand pick stays in the address on every c
     expect(replace.mock.calls.every((c) => !String(c[0]).includes("property="))).toBe(true)
   })
 })
+
+// 2026-12-25. Read live: /panini-blockchain/market?product=zzzz-not-a-product showed "ERROR — HTTP 400" and
+// "Couldn't load market — HTTP 400". The route's 400 "unknown product" is an answer about the address, not a
+// failed read, and the strip above it ("Showing one product: see its page") linked a page that does not exist.
+describe("MarketClient — a Panini product the address names but RPC does not have", () => {
+  const marketCalls = () => fetchMock.mock.calls.filter(([u]) => String(u).startsWith("/api/market?")).length
+  beforeEach(() => {
+    PARAMS.collection = "panini-blockchain"
+    searchParams = new URLSearchParams("product=zzzz-not-a-product")
+  })
+  afterEach(() => {
+    PARAMS.collection = "nba-top-shot"
+  })
+
+  it("says there is no such product and links the whole market; no error copy, no strip, no empty-market copy", async () => {
+    marketResponse = () => json(400, { error: "unknown product", code: "bad_request", retryable: false })
+    render(<MarketClient />)
+    const card = await screen.findByTestId("market-unknown-product")
+    expect(card.textContent).toContain("RPC has no product at this address")
+    expect(screen.getByRole("link", { name: "Show every product" }).getAttribute("href")).toBe("/panini-blockchain/market")
+    expect(screen.queryByText(/Couldn't load market/)).toBeNull()
+    expect(screen.queryByText(/ERROR/)).toBeNull()
+    expect(screen.queryByTestId("panini-product-strip")).toBeNull()
+    expect(screen.queryByText(/No listings/)).toBeNull()
+    expect(screen.queryByText("Damian Lillard")).toBeNull()
+    expect(marketCalls()).toBe(1)
+  })
+
+  it("no-change control: any other 400 is still a failed read, named with its status", async () => {
+    marketResponse = () => json(400, { error: "unknown league or brand", code: "bad_request", retryable: false })
+    render(<MarketClient />)
+    const el = await screen.findByText(/Couldn't load market/)
+    expect(el.textContent).toContain("HTTP 400")
+    expect(screen.queryByTestId("market-unknown-product")).toBeNull()
+  })
+
+  it("no-change control: a 400 whose body cannot be read is still a failed read", async () => {
+    marketResponse = () => new Response("<html>bad request</html>", { status: 400 })
+    render(<MarketClient />)
+    // Named by its status, never by the parser's own message ("Unexpected token '<'…").
+    expect((await screen.findByText(/Couldn't load market/)).textContent).toBe("Couldn't load market — HTTP 400")
+    expect(screen.queryByTestId("market-unknown-product")).toBeNull()
+  })
+
+  it("no-change control: a 5xx carrying the same words is a failed read (only a 400 is that answer)", async () => {
+    marketResponse = () => json(500, { error: "unknown product" })
+    render(<MarketClient />)
+    await screen.findByText(/Couldn't load market/)
+    expect(screen.queryByTestId("market-unknown-product")).toBeNull()
+  })
+
+  it("a known product still shows its rows and its strip", async () => {
+    searchParams = new URLSearchParams("product=2025-26-prizm-basketball")
+    marketResponse = () => json(200, { ...market(), product: { slug: "2025-26-prizm-basketball", name: "2025-26 Prizm Basketball" } })
+    render(<MarketClient />)
+    await screen.findByText("Damian Lillard")
+    expect(screen.getByTestId("panini-product-strip")).toBeTruthy()
+    expect(screen.queryByTestId("market-unknown-product")).toBeNull()
+  })
+
+  // The reader was on a real product and follows a link to one RPC does not have. Nothing of the first
+  // product may stay on screen under the second one's address.
+  it("coming from a known product, nothing of that product stays on screen", async () => {
+    searchParams = new URLSearchParams("product=2025-26-prizm-basketball")
+    marketResponse = () => json(200, { ...market(), product: { slug: "2025-26-prizm-basketball", name: "2025-26 Prizm Basketball" } })
+    const view = render(<MarketClient />)
+    await screen.findByText("Damian Lillard")
+    const before = document.body.textContent ?? ""
+    expect(before).toContain("2025-26 Prizm Basketball")
+
+    searchParams = new URLSearchParams("product=zzzz-not-a-product")
+    marketResponse = () => json(400, { error: "unknown product", code: "bad_request", retryable: false })
+    view.rerender(<MarketClient />)
+    await screen.findByTestId("market-unknown-product")
+    const after = document.body.textContent ?? ""
+    expect(after).not.toContain("Damian Lillard")
+    expect(after).not.toContain("2025-26 Prizm Basketball")
+    expect(screen.queryByTestId("panini-product-strip")).toBeNull()
+    expect(after).toContain("NO SUCH PRODUCT")
+  })
+})

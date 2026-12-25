@@ -54,6 +54,7 @@ import PaniniCoverageNote from "@/components/collection/PaniniCoverageNote"
 import type { PaniniCoverage } from "@/lib/panini/coverage"
 import { getCollectionByUrlSlug, isPinnacleUrlSlug } from "@/lib/collection-slug"
 import { accentText, labelOn, accentFill } from "@/lib/accent-text"
+import { saysUnknownProduct, UnknownProductCard } from "./unknown-product"
 
 // ── Ask age ─────────────────────────────────────────────────────────────────
 //
@@ -442,6 +443,8 @@ function MarketInner() {
   const [data, setData] = useState<MarketResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  // 2026-12-25: the address named a Panini product RPC has no row for. An answer, not a failed read.
+  const [unknownProduct, setUnknownProduct] = useState(false)
 
   // 2026-11-26: Panini's league / brand scope (shared with its other tabs). Called BEFORE the URL-writing
   // effect below so the `?property=` a visitor arrived with is read before that effect rewrites the query.
@@ -499,8 +502,19 @@ function MarketInner() {
     // the cold origin. `no-store` here defeated that edge cache — the dominant
     // cause of the "5-8s to first data" on the common (default-filter) view.
     fetchMarketOnceRetried(`/api/market?${fetchKey}`, () => cancelled)
-      .then((r) => r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))
-      .then((j: MarketResponse) => { if (!cancelled) setData(j) })
+      .then(async (r): Promise<MarketResponse | null> => {
+        if (r.ok) return r.json()
+        // null = the route's "unknown product" answer (./unknown-product.tsx); every other status is a failed read.
+        if (await saysUnknownProduct(r)) return null
+        return Promise.reject(new Error(`HTTP ${r.status}`))
+      })
+      .then((j) => {
+        if (cancelled) return
+        setUnknownProduct(j === null)
+        // null also drops the rows of the product shown before. Nothing on screen reads them in this state
+        // (the card replaces the list and the strip is hidden; both tested), so this is a second guard only.
+        setData(j)
+      })
       .catch((e) => { if (!cancelled) setError(e instanceof Error ? e.message : String(e)) })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
@@ -649,7 +663,7 @@ function MarketInner() {
       {collectionId === "panini-blockchain" && (
         <PaniniCoverageNote coverage={data?.coverage} failed={data?.coverage_failed === true || error != null} />
       )}
-      {productSlug ? (
+      {productSlug && unknownProduct && !loading && !error ? null : productSlug ? (
         <PaniniProductStrip
           collection={collectionId}
           slug={productSlug}
@@ -861,7 +875,7 @@ function MarketInner() {
 
         {/* Row 4: result summary */}
         <div className="rpc-mono" style={{ fontSize: 10, color: "var(--rpc-text-muted)", letterSpacing: "0.08em" }}>
-          {loading ? "LOADING…" : error ? `ERROR — ${error}` :
+          {loading ? "LOADING…" : error ? `ERROR — ${error}` : unknownProduct ? "NO SUCH PRODUCT" :
             `${filteredListings.length.toLocaleString("en-US")} OF ${total.toLocaleString("en-US")}${totalPlus} ${rowNoun}${total === 1 && !totalPlus ? "" : "S"}` +
             (data?.diagnostics && data.diagnostics.rawCount > data.diagnostics.postClampCount
               ? ` · ${(data.diagnostics.rawCount - data.diagnostics.postClampCount).toLocaleString("en-US")} OUTLIERS CLAMPED`
@@ -883,6 +897,8 @@ function MarketInner() {
         <div className="rpc-card" style={{ padding: 20, borderLeft: "3px solid #EF4444" }}>
           <span className="rpc-mono" style={{ color: accentText("#FCA5A5") }}>Couldn&apos;t load market — {error}</span>
         </div>
+      ) : unknownProduct ? (
+        <UnknownProductCard collectionId={collectionId} />
       ) : filteredListings.length === 0 && baseListings.length > 0 && ownedFilter !== "all" ? (
         // ⚠ The Owned filter runs over THIS PAGE's listings only (known-issues
         // #146). An empty result here says nothing about the market, so it must
@@ -1449,6 +1465,7 @@ function MarketSection() {
 // failure is surfaced exactly as before ("Couldn't load market — HTTP 503"); other
 // statuses are never retried. Exported for tests.
 export const MARKET_RETRY_DELAY_MS = 600
+
 export async function fetchMarketOnceRetried(url: string, isCancelled: () => boolean): Promise<Response> {
   const first = await fetch(url)
   if ((first.status !== 503 && first.status !== 504) || isCancelled()) return first
