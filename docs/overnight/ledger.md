@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 8:34 PM PT — 🗄 DB live 8:07 and 8:25 PM PT, CODE in the 8:58 PM PT slot — Top Shot auctions: the bid to beat, live (claude.ai cloud chat, Top Shot thread, Trevor 8:06 PM PT: "Yes do it all")
+
+- **Database (applied).** `20261225040707` adds `topshot_atlas_auction_bids` and `topshot_auction_bids(boolean)`: the lowest bid now winning on each open auction, asked on demand, at most once a minute per auction, no bidder named. `20261225042527` also records each request in `atlas_ondemand_requests` (fn `auction-bids:nba`) so `check_edge_fn_http_failures()` can name the lane. First read: the Luka ticket auction, 1,375 tickets, 6 bidders.
+- **Files:** the two migrations, the pinned test and the code land together at 8:58 PM PT; until then `migration-parity` reads two versions with no file.
+- **Revert:** revert the commit titled "Top Shot auctions: the bid to beat, live", then `DROP FUNCTION public.topshot_auction_bids(boolean); DROP TABLE public.topshot_atlas_auction_bids;`.
+
 ### 2026-12-24 · 8:31 PM PT — 🗄 DB live 8:06 to 8:10 PM PT, ✨ CODE right behind the 8:22 PM PT pushes — NFL All Day: Road to the Super Bowl (Cowork cloud, attended: Trevor "Yes do it all", 8:05 PM PT)
 
 - **`/insights/allday-playoff-race`:** all 32 NFL teams, the ones still alive first (18 tonight, 4 clinched), record, seed, Moments sold in the last 14 days against the 14 before, dollars spent, cheapest ask. Under it, what the last four playoff runs did to prices: the champion's Moments held price better than teams that missed in 3 of 4 seasons (level in 1), the other 12 playoff teams in none. "This is not a tip" is on the page and in the concierge's instructions.
