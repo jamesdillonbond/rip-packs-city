@@ -23,3 +23,8 @@ Filed by `rpc-daytime-monitor` (read-only pass). All times PT.
 - Vercel runtime errors in 3 h: Analytics timeouts (`analytics_packs_summary` 57014, liquidity, sales summary) are the class the 11:45 AM PT focus steer names (queue items 25/28); `[insights/trophies] last sales` 18 events 12:00–12:12 PM PT right after the 11:58 AM trophy last-sale ship, none since — symptom only, re-check on the next tick before acting.
 - `ufc-aptos-census` 5/5 failed: known (Geomi credit cap until Jan 1; Declined list).
 - 13/13 dashboards: all 77 referenced objects exist.
+
+## ✅ RESOLVED 12-24 2:51 PM PT (read 12-25 5:10 AM PT by the evening-audit thread)
+
+- **Item 1:** the pin was registered 17 minutes after this filing, in `e343ee412` (12-24 2:51 PM PT): `__tests__/db-invariants-drift-guard.test.ts` now carries a PINS entry for `record_ufc_aptos_edition_ask_daily`. CI on the 12-25 4:38 AM PT tip (`c308d403a`): 27 passed, 3 skipped, 0 failed.
+- **Item 2:** no action, as filed. The suggestion stands for whoever next changes a ledger entry's status: put it in the body, not the heading.

@@ -41,7 +41,7 @@ failure it documents.
 
 ## 2026-12-24 — 1 filing
 
-- [Daytime monitor 12-24 2:33 PM PT — main CI red: the new UFC ask-daily pin is not registered in the drift guard](2026-12-24T2240Z-rpc-daytime-monitor-2-33-pm-pt-main-red-unregistered-ufc-ask-daily-pin.md)
+- [↪ RESOLVED 12-24 2:51 PM PT (pin registered in `e343ee412`) — Daytime monitor 12-24 2:33 PM PT — main CI red: the new UFC ask-daily pin is not registered in the drift guard](2026-12-24T2240Z-rpc-daytime-monitor-2-33-pm-pt-main-red-unregistered-ufc-ask-daily-pin.md)
 
 ## 2026-12-23 — 2 filings
 

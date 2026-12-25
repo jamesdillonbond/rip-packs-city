@@ -93,7 +93,7 @@ Four commits: the 8:31 PM migration's file, two re-pinned SQL tests and the year
 - Pre-push: `npm run preflight` exit 0 on the final tree (9 steps, including the component coverage gate and 342 database test files); 0 statement-timeout kills since 5:13 PM; no other session had deployed since 8:16 PM.
 - CI on `581d7dab1` (read 9:25 PM): 26 checks passed, 3 skipped, 0 failed.
 
-## 5:04 to 5:20 AM PT 12-25: kills are 4 above the highest earlier night, so no push and no page sweep until 6:05 AM
+## 5:04 to 5:09 AM PT 12-25: kills are 4 above the highest earlier night, so no push and no page sweep until 6:05 AM
 
 - **Kills.** 17 statement-timeout kills since 5:13 PM PT 12-23, against 13 in the same window a day earlier and 9 two days earlier. The pacing rule's line is 3 above the highest, so this thread pushes no code and sweeps no pages until 6:05 AM PT.
 - **The two new ones are mine in part.** `topshot-parallel-sales-followup` (started 4:41:00 AM, killed at 120 s) and `refresh_wmc_fmv_changed` (started 4:43:50 AM, killed at 30 s). My deploy went READY at 4:40 AM and I read both Analytics routes at 4:42 to 4:43 AM, each a 30-second statement. The timing fits; no measurement separates the deploy's own cold renders from my two reads. I should not have made those reads inside ten minutes of a deploy.
