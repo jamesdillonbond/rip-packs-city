@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 11:58 PM PT — 📄 docs only — Candy thread closed (Claude Code cloud, Trevor 12-24 11:54 PM PT: "Don't send any emails. Delete the draft … make sure any scheduled tasks live outside of this thread")
+
+- **Standalone tasks, read only, no email:** `trig_01XoCD9T9XPURQasY79R1USr` (12-27 2:34 PM PT, "Held sealed" and three days of the OpenSea pack lane), `trig_014LE5Lrnpbt6kJSx13rNskN` (01-06 10:43 AM PT, Hot Floors). Nothing is bound to the thread.
+- **The Postseason drop has no task:** a weekly one that turns itself off was refused by the session's auto-mode check. The night pass carries it from `focus.md`, Candy steer item 2, which now has the query for "on sale".
+- **The permission note to Candy was deleted unsent** (Project doc). Candy has not been contacted. The 6:30 PM PT entry of 12-24 names that doc; it is gone.
+- **Lessons moved to `docs/reference/chain-strategy.md`:** an opened Candy pack goes back to Candy, OpenSea's escrow is the listing's own account, "none" from one venue is not "none".
+- **Latest lane run** (12-24 11:41 PM PT): 131 matched, 116 written, no error. CI green on `909e26e8`.
+
 ### 2026-12-24 · 11:57 PM PT — ✅ read back + 📌 DOCS — the NFL All Day thread closes: every automatic run worked, one more check scheduled (claude.ai cloud chat, Trevor 11:54 PM PT: "Work through anything still unresolved … before I archive this thread")
 - **Read back:** `nfl-season-feed` 10:01 and 10:05 PM, `allday-playoff-race` 9:11 and 11:11 PM, all ok; the board holds tonight's HOU at PHI result; the overview says "NFL Week 16: top lines so far"; CI is green on `main`.
 - **Scheduled, its own session:** Wed 03-03 10:40 AM PT, the season close (`trig_01QtNSRBp1odTMrz78N5AucN`, read-only). Revert: delete that task.
