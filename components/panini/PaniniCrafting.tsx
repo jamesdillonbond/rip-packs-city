@@ -8,6 +8,12 @@
 // HONESTY: read failed · never read · old · none running are four messages. The value is a pack's last sale divided by
 // the cards it takes, said as such; with no measured rate or no priced pack there is no value and no verdict. Burning
 // cannot be undone, and the page says so before it says what it pays.
+//
+// ⚠ THE PAGE IS CACHED FOR FIVE MINUTES WITH WHATEVER ITS SERVER READ RETURNED (2026-12-25). A cold crafting read ran
+// past its 8 s bound at 10:27 PM PT on 12-24, and until the page was rebuilt every visitor was told "couldn't load"
+// while the read itself had recovered. So with no server read the browser asks once itself, username or not, says it
+// is loading while it does, and offers "Try again" if that fails too. A browser read carries its own age: the
+// `stale` prop describes the server's read only.
 
 import { useEffect, useState } from "react"
 import { fmtCount, fmtUsd } from "@/components/entity/_shared"
@@ -18,6 +24,7 @@ import TrackedOutboundLink from "@/components/TrackedOutboundLink"
 import Shelf from "@/components/ui/Shelf"
 import { fetchJson } from "@/lib/analytics/fetch-json"
 import { fmtEndsPt } from "@/lib/challenges/board"
+import { challengesAreStale } from "@/lib/panini/challenges"
 import { burnBeatsSelling, burnValue, toCraftingRead, type BurnValue, type PaniniCraftCard, type PaniniCraftEvent, type PaniniCraftingRead } from "@/lib/panini/crafting"
 
 const muted = { fontFamily: "var(--font-mono)", fontSize: 12, lineHeight: 1.6, color: "var(--rpc-text-secondary)" } as const
@@ -29,20 +36,27 @@ const short = (name: string) => name.replace(/\bPanini (NFT|Blockchain) ?/i, "")
 export default function PaniniCrafting({ collection, initial, stale }: { collection: string; initial: PaniniCraftingRead | null; stale: boolean }) {
   const username = useSavedPaniniUsername()
   const [nonce, setNonce] = useState(0)
-  const [answer, setAnswer] = useState<{ key: string; read: PaniniCraftingRead | null } | null>(null)
-  const key = username ? `${username}|${nonce}` : ""
+  const [answer, setAnswer] = useState<{ key: string; read: PaniniCraftingRead | null; stale: boolean } | null>(null)
+  // A username always asks. With none, the browser asks only when the server handed it no read.
+  const key = username ? `${username}|${nonce}` : initial === null ? `|${nonce}` : ""
   useEffect(() => {
     if (!key) return
     let live = true
-    void fetchJson<unknown>(`/api/panini-crafting?username=${encodeURIComponent(key.split("|")[0])}`).then((r) => {
-      if (live) setAnswer({ key, read: r.ok ? toCraftingRead(r.json) : null })
+    const name = key.split("|")[0]
+    void fetchJson<unknown>(name ? `/api/panini-crafting?username=${encodeURIComponent(name)}` : "/api/panini-crafting").then((r) => {
+      const got = r.ok ? toCraftingRead(r.json) : null
+      // hydration-safe: post-mount only — this runs in the answer to a fetch an effect started, never during a render
+      if (live) setAnswer({ key, read: got, stale: !!got?.read_at && challengesAreStale(got.read_at, Date.now()) })
     })
     return () => { live = false }
   }, [key])
-  const checked = key && answer?.key === key ? answer.read : null
-  const checking = !!key && answer?.key !== key
-  const checkFailed = !!key && answer?.key === key && answer.read === null
-  const read = checked ?? initial
+  const answered = key && answer?.key === key ? answer : null
+  const fetched = answered?.read ?? null
+  const checked = username ? fetched : null
+  const checking = !!key && !answered
+  const checkFailed = !!username && !!answered && answered.read === null
+  const read = fetched ?? initial
+  const isStale = fetched && answered ? answered.stale : stale
   const value = read ? burnValue(read) : null
 
   return (
@@ -57,7 +71,11 @@ export default function PaniniCrafting({ collection, initial, stale }: { collect
         </p>
       </header>
       {!read ? (
-        <div role="alert" style={box}>Couldn&rsquo;t load Panini&rsquo;s crafting events right now. Try again shortly.</div>
+        checking ? (
+          <div role="status" data-testid="panini-crafting-loading" style={box}>Loading Panini&rsquo;s crafting events…</div>
+        ) : (
+          <div role="alert" data-testid="panini-crafting-failed" style={box}>Couldn&rsquo;t load Panini&rsquo;s crafting events right now. <button type="button" className="rpc-pill" onClick={() => setNonce((n) => n + 1)}>Try again</button></div>
+        )
       ) : read.read_at === null ? (
         <div data-testid="panini-crafting-unread" style={box}>RPC hasn&rsquo;t read Panini&rsquo;s crafting events yet. The first read is on its way.</div>
       ) : (
@@ -71,9 +89,9 @@ export default function PaniniCrafting({ collection, initial, stale }: { collect
             {checked && checked.username_seen && checked.source === "seen" ? "Counts only cards RPC has seen under your name, so you may hold more." : null}
           </div>
           {checked?.mine && checked.username_seen ? <Mine collection={collection} mine={checked.mine} value={value} /> : null}
-          {stale ? <div role="status" data-testid="panini-crafting-stale" style={{ ...box, marginBottom: 14 }}>RPC last read Panini&rsquo;s crafting page {fmtEndsPt(read.read_at)}. Events may have changed since.</div> : null}
+          {isStale ? <div role="status" data-testid="panini-crafting-stale" style={{ ...box, marginBottom: 14 }}>RPC last read Panini&rsquo;s crafting page {fmtEndsPt(read.read_at)}. Events may have changed since.</div> : null}
           {read.events.length === 0 ? (
-            !stale ? <div data-testid="panini-crafting-none" style={box}>Panini has no crafting event running right now.</div> : null
+            !isStale ? <div data-testid="panini-crafting-none" style={box}>Panini has no crafting event running right now.</div> : null
           ) : (
             <section>
               <h2 style={h2}>Cards that can still burn</h2>

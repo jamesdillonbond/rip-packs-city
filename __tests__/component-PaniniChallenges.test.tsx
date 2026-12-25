@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
+import { renderToString } from "react-dom/server"
 import { render, cleanup, fireEvent, screen, waitFor } from "@testing-library/react"
 
 /** The Panini Challenges page. Held: four different states are never collapsed into "none"; a failed username check
@@ -45,9 +46,10 @@ describe("Panini Challenges", () => {
     const two = ["Jaquez", "Clark"].flatMap((who, i) => [1, 2].map((step) => ch(10 * (i + 1) + step, `2026 Panini NFT Prizm WNBA - Rainbow - P${step} - ${who}`, step, [])))
     expect(groupSteps(two).map((g) => g.map((c) => c.id))).toEqual([[11, 12], [21, 22]])
   })
-  it("failed, never read, old and none are four different messages", () => {
+  it("failed, never read, old and none are four different messages", async () => {
+    answer = () => new Response("{}", { status: 503, headers: { "content-type": "application/json" } })
     show(null)
-    expect(document.body.textContent).toMatch(/Couldn.t load/)
+    await waitFor(() => expect(screen.getByTestId("panini-challenges-failed").textContent).toMatch(/Couldn.t load/))
     cleanup()
     show(read({ read_at: null, challenges: [] }))
     expect(screen.getByTestId("panini-challenges-unread")).toBeTruthy()
@@ -79,5 +81,51 @@ describe("Panini Challenges", () => {
     fireEvent.click(screen.getByRole("button", { name: "Check" }))
     expect(screen.getByRole("alert").textContent).toContain("doesn't look like")
     expect(fetch).not.toHaveBeenCalled()
+  })
+})
+
+// The page is cached for five minutes with whatever its server read returned (2026-12-25, see PaniniCrafting).
+describe("a page cached without a challenges read asks again from the browser", () => {
+  const ok = (r: PaniniChallengesRead) => () => new Response(JSON.stringify(r), { status: 200, headers: { "content-type": "application/json" } })
+  const asked = () => (globalThis.fetch as unknown as { mock: { calls: unknown[][] } }).mock.calls.map((c) => String(c[0]))
+  it("asks once with no username, says it is loading and never says it failed, then shows the challenges", async () => {
+    answer = ok(read())
+    show(null)
+    expect(screen.getByTestId("panini-challenges-loading")).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/Couldn.t load/)
+    await waitFor(() => expect(document.body.textContent).toContain("Jaquez"))
+    expect(asked()).toEqual(["/api/panini-challenges"])
+    expect(screen.queryByTestId("panini-challenges-loading")).toBeNull()
+    expect(screen.queryByTestId("panini-challenges-failed")).toBeNull()
+    expect(screen.getByTestId("panini-challenges-status").textContent).toBe("")
+  })
+  // Asserted on the SERVER's HTML too: a mount effect corrects the state before jsdom looks, and the cached page is
+  // what a visitor is handed first. It must not carry the failure as its answer.
+  it("the cached page itself says loading, never that the read failed", () => {
+    const html = renderToString(<PaniniChallenges collection="panini-blockchain" initial={null} stale={false} />)
+    expect(html).toContain('data-testid="panini-challenges-loading"')
+    expect(html).not.toMatch(/Couldn(.|&#x27;|&rsquo;)t load/)
+    expect(html).not.toContain('role="alert"')
+  })
+  it("a server read is not asked for again", async () => {
+    answer = ok(read())
+    show(read())
+    await new Promise((r) => setTimeout(r, 0))
+    expect(asked()).toEqual([])
+  })
+  it("when the browser's read fails too it says so, and Try again asks again", async () => {
+    answer = () => new Response("{}", { status: 503, headers: { "content-type": "application/json" } })
+    show(null)
+    await waitFor(() => expect(screen.getByTestId("panini-challenges-failed")).toBeTruthy())
+    answer = ok(read())
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }))
+    await waitFor(() => expect(document.body.textContent).toContain("Jaquez"))
+    expect(asked()).toEqual(["/api/panini-challenges", "/api/panini-challenges"])
+  })
+  it("an old read fetched by the browser says it is old: the server's flag describes the server's read only", async () => {
+    answer = ok(read({ read_at: "2026-11-01T02:10:00Z", challenges: [] }))
+    show(null, false)
+    await waitFor(() => expect(screen.getByTestId("panini-challenges-stale")).toBeTruthy())
+    expect(screen.queryByTestId("panini-challenges-none")).toBeNull()
   })
 })

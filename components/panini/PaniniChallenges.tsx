@@ -19,7 +19,7 @@ import TrackedOutboundLink from "@/components/TrackedOutboundLink"
 import Shelf from "@/components/ui/Shelf"
 import { fetchJson } from "@/lib/analytics/fetch-json"
 import { fmtEndsPt } from "@/lib/challenges/board"
-import { challengeCost, challengeNames, toChallengesRead, type PaniniChallenge, type PaniniChallengesRead } from "@/lib/panini/challenges"
+import { challengeCost, challengeNames, challengesAreStale, toChallengesRead, type PaniniChallenge, type PaniniChallengesRead } from "@/lib/panini/challenges"
 
 const muted = { fontFamily: "var(--font-mono)", fontSize: 12, lineHeight: 1.6, color: "var(--rpc-text-secondary)" } as const
 const box = { ...muted, padding: 16, border: "1px solid var(--rpc-border)", borderRadius: 10 } as const
@@ -27,22 +27,30 @@ const box = { ...muted, padding: 16, border: "1px solid var(--rpc-border)", bord
 export default function PaniniChallenges({ collection, initial, stale }: { collection: string; initial: PaniniChallengesRead | null; stale: boolean }) {
   const username = useSavedPaniniUsername()
   const [nonce, setNonce] = useState(0)
-  const [answer, setAnswer] = useState<{ key: string; read: PaniniChallengesRead | null } | null>(null)
+  const [answer, setAnswer] = useState<{ key: string; read: PaniniChallengesRead | null; stale: boolean } | null>(null)
 
-  const key = username ? `${username}|${nonce}` : ""
+  // ⚠ The page is cached for five minutes WITH whatever its server read returned (2026-12-25, see PaniniCrafting):
+  // with no server read the browser asks once itself, username or not. A username always asks.
+  const key = username ? `${username}|${nonce}` : initial === null ? `|${nonce}` : ""
   useEffect(() => {
     if (!key) return
     let live = true
-    void fetchJson<unknown>(`/api/panini-challenges?username=${encodeURIComponent(key.split("|")[0])}`).then((r) => {
-      if (live) setAnswer({ key, read: r.ok ? toChallengesRead(r.json) : null })
+    const name = key.split("|")[0]
+    void fetchJson<unknown>(name ? `/api/panini-challenges?username=${encodeURIComponent(name)}` : "/api/panini-challenges").then((r) => {
+      const got = r.ok ? toChallengesRead(r.json) : null
+      // hydration-safe: post-mount only — this runs in the answer to a fetch an effect started, never during a render
+      if (live) setAnswer({ key, read: got, stale: !!got?.read_at && challengesAreStale(got.read_at, Date.now()) })
     })
     return () => { live = false }
   }, [key])
 
-  const mine = key && answer?.key === key ? answer.read : null
-  const checking = !!key && answer?.key !== key
-  const checkFailed = !!key && answer?.key === key && answer.read === null
-  const read = mine ?? initial
+  const answered = key && answer?.key === key ? answer : null
+  const fetched = answered?.read ?? null
+  const mine = username ? fetched : null
+  const checking = !!key && !answered
+  const checkFailed = !!username && !!answered && answered.read === null
+  const read = fetched ?? initial
+  const isStale = fetched && answered ? answered.stale : stale
 
   return (
     <div data-testid="panini-challenges" style={{ padding: "8px 0 40px" }}>
@@ -57,7 +65,11 @@ export default function PaniniChallenges({ collection, initial, stale }: { colle
       </header>
 
       {!read ? (
-        <div role="alert" style={box}>Couldn&rsquo;t load Panini&rsquo;s challenges right now. Try again shortly.</div>
+        checking ? (
+          <div role="status" data-testid="panini-challenges-loading" style={box}>Loading Panini&rsquo;s challenges…</div>
+        ) : (
+          <div role="alert" data-testid="panini-challenges-failed" style={box}>Couldn&rsquo;t load Panini&rsquo;s challenges right now. <button type="button" className="rpc-pill" onClick={() => setNonce((n) => n + 1)}>Try again</button></div>
+        )
       ) : read.read_at === null ? (
         <div data-testid="panini-challenges-unread" style={box}>RPC hasn&rsquo;t read Panini&rsquo;s challenges yet. The first read is on its way.</div>
       ) : (
@@ -70,13 +82,13 @@ export default function PaniniChallenges({ collection, initial, stale }: { colle
             {mine && mine.username_seen && mine.source === "seen" ? "Counts only cards RPC has seen under your name, so you may hold more." : null}
           </div>
 
-          {stale ? (
+          {isStale ? (
             <div role="status" data-testid="panini-challenges-stale" style={{ ...box, marginBottom: 14 }}>
               RPC last read Panini&rsquo;s challenges {fmtEndsPt(read.read_at)}. Newer ones may be missing here.
             </div>
           ) : null}
           {read.challenges.length === 0 ? (
-            !stale ? <div data-testid="panini-challenges-none" style={box}>Panini has no challenge running right now.</div> : null
+            !isStale ? <div data-testid="panini-challenges-none" style={box}>Panini has no challenge running right now.</div> : null
           ) : (
             <div style={{ display: "grid", gap: 12 }}>
               {groupSteps(read.challenges).map((g) => <ChallengeGroup key={g[0].id} collection={collection} steps={g} />)}
