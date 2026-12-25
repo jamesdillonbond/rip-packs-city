@@ -36,7 +36,7 @@ failure it documents.
 
 ## 2026-12-25 — 2 filings
 
-- [Daytime monitor 12-24 8:33 PM PT — cursor_stalled high on ballerz-evm-logs, a lane that runs once a day](2026-12-25T0438Z-rpc-daytime-monitor-8-33-pm-pt-ballerz-evm-logs-cursor-stalled-pages-high-on-a-daily-lane.md)
+- [↪ RESOLVED 12-24 8:54 PM PT (muted for that cursor until 2027-06-30; the lane is watched by its own cadence row) — Daytime monitor 12-24 8:33 PM PT — cursor_stalled high on ballerz-evm-logs, a lane that runs once a day](2026-12-25T0438Z-rpc-daytime-monitor-8-33-pm-pt-ballerz-evm-logs-cursor-stalled-pages-high-on-a-daily-lane.md)
 - [↪ RESOLVED 12-24 6:00 PM PT (migration 20261225020022) — Daytime monitor 12-24 5:33 PM PT — the new get_ballerz_trait_board read runs past its 8 s client bound on four routes](2026-12-25T0136Z-rpc-daytime-monitor-5-33-pm-pt-new-ballerz-trait-board-read-over-its-8s-bound.md)
 
 ## 2026-12-24 — 1 filing

@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 11:59 PM PT — 📚 docs + one scheduled task rewritten — Ballerz stats-and-traits thread closed (Trevor, 11:54 PM PT: finish what is open, scheduled tasks outside the thread, docs and memory, then archive)
+
+- **Task `trig_01JKAM3DCcPsvCdeqwJX7zYf`, 12-28 10:17 AM PT:** it still planned to rewrite the Flow EVM read, which shipped 12-24. It is now a read-only check that the holder census (with its three stored boards) and the EVM read ran by themselves every morning since 12-25. Same time, own session. No scheduled task is tied to the thread.
+- **Corrected:** Ballerz sale history from Dune is mid-February work, not January. January's credits went to the old pack-history load (Trevor, 12-18).
+- **Records:** `docs/strategy/collections/ballerz.md`, inbox INDEX (the EVM cursor filing is resolved), `docs/overnight/focus.md`. The unsent message to the BALLERZ team is now in the Project handoff `claude/handoff-2026-12-24-ballerz-stats-and-traits.md`, not only in the chat.
+
 ### 2026-12-24 · 11:55 PM PT — 📋 DOCS ONLY — Pinnacle thread closed; the 12-30 check is its own scheduled task (Cowork cloud, attended: Trevor "Work through anything still unresolved … before I archive this thread", 12-24 11:54 PM PT)
 
 - **Loose ends read 12-24 11:54 PM PT:** nothing unpushed; CI green on every commit of the thread; all 11 Pinnacle migrations of 12-24 are in the database and in `supabase/migrations/`; no one-off cron job left; 0 burned pins in the wallet cache; `pinnacle-burns`, `pinnacle-render-owners` and `compute-pinnacle-pack-ev` last runs ok.
