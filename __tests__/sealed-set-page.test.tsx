@@ -84,6 +84,31 @@ describe("/sealed/set/<id> route", () => {
   })
 })
 
+// 2026-12-25: about a quarter of the set pages hold one priced product, and their search description read
+// "1 sealed products — booster boxes, Elite Trainer Boxes, bundles". One product is named; two or more are counted.
+describe("/sealed/set/<id> search description", () => {
+  const meta = async () => (await import("@/app/sealed/set/[groupId]/page")).generateMetadata({ params: Promise.resolve({ groupId: "23821" }) })
+  const on = () => {
+    process.env.SEALED_BOARD_PUBLIC = "1"
+    statusSpy.mockResolvedValue({ ok: true, launched: ["lorcana"] })
+  }
+
+  it("a set with one product names that product and never says \"1 sealed products\"", async () => {
+    on()
+    setSpy.mockResolvedValue(okSet())
+    const d = String((await meta()).description)
+    expect(d).not.toMatch(/\b1 sealed products\b/)
+    expect(d).not.toMatch(/Elite Trainer Boxes/)
+    expect(d).toBe("Lorcana · Fabled: Fabled Booster Box at TCGplayer market price, read nightly, against the launch price where one is sourced.")
+  })
+
+  it("a set with two products counts them", async () => {
+    on()
+    setSpy.mockResolvedValue(okSet([row(), row({ product_id: "99999999-2222-3333-4444-555555555555", name: "Fabled Booster Pack", product_type: "booster_pack" })]))
+    expect(String((await meta()).description)).toMatch(/^Lorcana · Fabled: 2 sealed products — booster boxes, Elite Trainer Boxes, bundles — at TCGplayer market price/)
+  })
+})
+
 describe("fetchSealedSetPage", () => {
   const db = (head: unknown, headErr: unknown = null, boardErr: unknown = null) => {
     const calls: Array<{ fn: string; args: Record<string, unknown> }> = []

@@ -50,7 +50,10 @@ export async function generateMetadata(props: { params: Promise<{ groupId: strin
   if (!r || !r.page.ok) return { robots: { index: false, follow: false } }
   const { set, board } = r.page
   const title = `${set} sealed prices vs MSRP`
-  const description = `${SEALED_GAME_LABEL[r.game]} · ${set}: ${board.rows.length} sealed products — booster boxes, Elite Trainer Boxes, bundles — at TCGplayer market price, read nightly, against the launch price where one is sourced.`
+  // A set with ONE priced product names it (2026-12-25): about a quarter of the set pages hold one product, and
+  // their search description read "1 sealed products — booster boxes, Elite Trainer Boxes, bundles".
+  const what = board.rows.length === 1 ? board.rows[0].name : `${board.rows.length} sealed products — booster boxes, Elite Trainer Boxes, bundles —`
+  const description = `${SEALED_GAME_LABEL[r.game]} · ${set}: ${what} at TCGplayer market price, read nightly, against the launch price where one is sourced.`
   const url = `${SITE}/sealed/set/${r.page.groupId}`
   return {
     title,
