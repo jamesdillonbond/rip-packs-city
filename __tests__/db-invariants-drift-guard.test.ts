@@ -15,6 +15,18 @@ const root = process.cwd()
 
 const PINS = [
   {
+    // Added 2026-12-24 (new). An MFL squad's rating and division changes in a window: alerts and the Binder both read it.
+    fn: "get_mfl_item_changes",
+    test: "supabase/tests/dispatch_mfl_squad_alerts.sql",
+    migration: "supabase/migrations/20261225020011_audit_20261224_mfl_squad_alerts.sql",
+  },
+  {
+    // Added 2026-12-24 (new). Queues one message per linked channel; the marker moves only for what was told or quiet.
+    fn: "dispatch_mfl_squad_alerts",
+    test: "supabase/tests/dispatch_mfl_squad_alerts.sql",
+    migration: "supabase/migrations/20261225020011_audit_20261224_mfl_squad_alerts.sql",
+  },
+  {
     // Added 2026-12-24 (new). The signed-in-member twin of check_anon_write_surface(): zero rows is clean.
     fn: "check_member_write_surface",
     test: "supabase/tests/check_member_write_surface.sql",

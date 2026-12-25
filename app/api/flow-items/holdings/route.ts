@@ -3,6 +3,7 @@ import { apiErrorResponse } from "@/lib/api-error"
 import { normalizeFlowAddress } from "@/lib/address"
 import { readHoldings } from "@/lib/flow-items/holdings"
 import { MFL_SQUAD_VALUE_SINCE, readSquadValueDays, type SquadValueDay } from "@/lib/flow-items/mfl-squad-value"
+import { readMflItemChanges, type MflItemChanges } from "@/lib/flow-items/mfl-changes"
 import { combineLines, hasPlayed, readStreetballRecord, readStreetballSummary, type StreetballLine } from "@/lib/flow-items/streetball"
 import { bestPickupSquad, DEFAULT_SALARY_CAP, squadCandidates, type Squad } from "@/lib/flow-items/streetball-squad"
 import { traitLines, traitProgress, type TraitProgress } from "@/lib/flow-items/ballerz-traits"
@@ -102,11 +103,15 @@ export async function GET(req: NextRequest) {
   let pulls: MflWalletPulls | null = null
   // The squad estimate by day (2026-12-24): null = the read failed; [] = none recorded for this wallet.
   let squadDays: SquadValueDay[] | null = null
+  // Rating and division changes seen in the last 7 days (2026-12-24): null = the read failed, never "nothing changed".
+  let changes: MflItemChanges | null = null
   // Players this wallet has listed (2026-12-11), from the latest listings census: three states,
   // so a failed or stale read never renders as "nothing listed".
   let listed: ({ state: "ok" } & MflWalletListings) | { state: "stale" } | { state: "unavailable" } | undefined
   if (collection === "mfl" && req.nextUrl.searchParams.get("summary") !== "1") {
-    const [wp, wl, sv] = await Promise.all([readMflWalletPulls(wallet, 90), readMflWalletListings(wallet), readSquadValueDays(wallet)])
+    const ids = (kind: "player" | "club") => holdings.items.filter((it) => it.kind === kind).map((it) => Number(it.nft_id)).filter(Number.isSafeInteger)
+    const [wp, wl, sv, ch] = await Promise.all([readMflWalletPulls(wallet, 90), readMflWalletListings(wallet), readSquadValueDays(wallet), readMflItemChanges(ids("player"), ids("club"))])
+    if (ch.ok) changes = ch.value
     if (wp.ok) pulls = wp.value
     if (sv.ok) squadDays = sv.value
     listed = !wl.ok ? { state: "unavailable" } : wl.value === null ? { state: "stale" } : { state: "ok", ...wl.value }
@@ -156,7 +161,7 @@ export async function GET(req: NextRequest) {
   }
 
   return NextResponse.json(
-    { ...holdings, priced, ladder_error: ladderError, values, club_values: clubValues, club_ladder_error: clubLadderError, ...(collection === "ballerz" ? { team_sizes: teamSizes, rarity, streetball, squad, traits } : { squad_rank: squadRank, pulls, listed, squad_value: { days: squadDays, since: MFL_SQUAD_VALUE_SINCE } }) },
+    { ...holdings, priced, ladder_error: ladderError, values, club_values: clubValues, club_ladder_error: clubLadderError, ...(collection === "ballerz" ? { team_sizes: teamSizes, rarity, streetball, squad, traits } : { squad_rank: squadRank, pulls, listed, changes, squad_value: { days: squadDays, since: MFL_SQUAD_VALUE_SINCE } }) },
     { headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300" } },
   )
 }

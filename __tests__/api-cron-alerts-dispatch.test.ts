@@ -28,6 +28,7 @@ vi.mock("@/lib/alerts", () => ({
   dispatchDueDealAlerts: async () => ({ enqueued: 3 }),
   dispatchTriggeredFmvAlerts: async () => ({ enqueued: 1 }),
   dispatchWalletMoveAlerts: async () => ({ enqueued: 0 }),
+  dispatchMflSquadAlerts: async () => ({ scanned: 0, enqueued: 0 }),
 }))
 
 const req = (auth?: string) =>

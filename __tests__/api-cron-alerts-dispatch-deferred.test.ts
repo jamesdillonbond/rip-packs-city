@@ -24,10 +24,12 @@ vi.mock("next/server", async (importOriginal) => {
 const dealMock = vi.hoisted(() => vi.fn())
 const fmvMock = vi.hoisted(() => vi.fn())
 const walletMock = vi.hoisted(() => vi.fn())
+const squadMock = vi.hoisted(() => vi.fn())
 vi.mock("@/lib/alerts", () => ({
   dispatchDueDealAlerts: dealMock,
   dispatchTriggeredFmvAlerts: fmvMock,
   dispatchWalletMoveAlerts: walletMock,
+  dispatchMflSquadAlerts: squadMock,
   getOwnerChannelTargets: async () => [],
 }))
 
@@ -62,6 +64,8 @@ beforeEach(() => {
   // measuring only their own legs.
   walletMock.mockReset()
   walletMock.mockResolvedValue({ scanned: 0, eligible: 0, enqueued: 0, stopped_early: false })
+  squadMock.mockReset()
+  squadMock.mockResolvedValue({ scanned: 0, eligible: 0, enqueued: 0 })
   rpcMock.mockReset()
   rpcMock.mockResolvedValue({ data: null, error: null })
 })
@@ -321,5 +325,32 @@ describe("/api/cron/alerts-dispatch — deferred dispatch body", () => {
     const p = await drive()
     expect(p.p_ok).toBe(false)
     expect(p.p_error).toContain("wallet threw: boom")
+  })
+
+  // ── MFL squad leg (2026-12-24) ────────────────────────────────────────────────
+  it("squad leg: its rows count, its verdict is logged under squad_*, and 'settling' is kept", async () => {
+    dealMock.mockResolvedValue({ enqueued: 1 })
+    fmvMock.mockResolvedValue({ enqueued: 0 })
+    squadMock.mockResolvedValue({ scanned: 4, eligible: 4, quiet: 1, fired: 1, enqueued: 2, no_channel: 1, no_squad: 0, stale_squad: 1, stopped_early: false, changes_through: "x" })
+    const p = await drive()
+    expect(p.p_ok).toBe(true)
+    expect(p.p_rows_written).toBe(3)
+    expect(p.p_extra).toMatchObject({ enqueued_squad: 2, squad_scanned: 4, squad_fired: 1, squad_no_channel: 1, squad_stale_squad: 1, squad_stopped_early: false })
+    squadMock.mockResolvedValue({ scanned: 0, eligible: 0, enqueued: 0, skipped: "settling" })
+    rpcMock.mockClear()
+    expect((await drive()).p_extra).toMatchObject({ squad_skipped: "settling" })
+  })
+
+  it("squad leg failing (returned or thrown) fails the run and carries no squad key", async () => {
+    dealMock.mockResolvedValue({ enqueued: 0 })
+    fmvMock.mockResolvedValue({ enqueued: 0 })
+    squadMock.mockResolvedValue({ error: "timeout" })
+    const p = await drive()
+    expect(p.p_ok).toBe(false)
+    expect(p.p_error).toContain("squad: timeout")
+    expect(p.p_extra).not.toHaveProperty("enqueued_squad")
+    squadMock.mockRejectedValue(new Error("boom"))
+    rpcMock.mockClear()
+    expect((await drive()).p_error).toContain("squad threw: boom")
   })
 })

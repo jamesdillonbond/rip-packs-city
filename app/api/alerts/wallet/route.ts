@@ -22,21 +22,13 @@ import { apiErrorResponse } from "@/lib/api-error"
 import { boundedRead } from "@/lib/api/bounded-read"
 import { supabaseAdmin as supabase } from "@/lib/supabase"
 import { requireUser } from "@/lib/auth/supabase-server"
-import { WALLET_MOVE_STEPS, savedWalletLabel } from "@/lib/alerts/wallet-alerts"
+import { WALLET_MOVE_STEPS, dedupeWallets, type SavedWalletRow } from "@/lib/alerts/wallet-alerts"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const sb: any = supabase
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const MAX_WALLET_ALERTS = 25
 const ALERT_COLS = "id, wallet_addr, label, move_pct, min_usd, active, baseline_at, last_checked_at, last_fired_at, last_fired_count, created_at"
-
-interface SavedWalletRow {
-  wallet_addr: string
-  username: string | null
-  display_name: string | null
-  nickname: string | null
-  cached_moment_count: number | null
-}
 
 async function savedWallets(userId: string) {
   return boundedRead(
@@ -45,31 +37,6 @@ async function savedWallets(userId: string) {
       .eq("user_id", userId),
     "api/alerts/wallet/saved",
   ) as Promise<{ data: SavedWalletRow[] | null; error: unknown }>
-}
-
-// One row per address (a wallet can be saved once per collection). The reader's own
-// nickname beats a username, which beats a display name, whichever row carries it.
-function labelRank(w: SavedWalletRow): number {
-  if ((w.nickname ?? "").trim()) return 0
-  if ((w.username ?? "").trim()) return 1
-  if ((w.display_name ?? "").trim()) return 2
-  return 3
-}
-function dedupeWallets(rows: SavedWalletRow[]) {
-  const byAddr = new Map<string, { wallet_addr: string; label: string | null; moments: number | null; rank: number }>()
-  for (const r of rows) {
-    if (!r.wallet_addr) continue
-    const cur = byAddr.get(r.wallet_addr)
-    const rank = labelRank(r)
-    const moments = typeof r.cached_moment_count === "number" ? r.cached_moment_count : null
-    if (!cur) {
-      byAddr.set(r.wallet_addr, { wallet_addr: r.wallet_addr, label: savedWalletLabel(r), moments, rank })
-      continue
-    }
-    if (rank < cur.rank) { cur.label = savedWalletLabel(r); cur.rank = rank }
-    if (moments !== null && (cur.moments === null || moments > cur.moments)) cur.moments = moments
-  }
-  return [...byAddr.values()].map(({ rank: _rank, ...w }) => w)
 }
 
 export async function GET() {

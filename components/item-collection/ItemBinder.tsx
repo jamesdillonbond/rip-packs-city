@@ -20,6 +20,9 @@ import type { MflWalletListings, MflWalletPulls } from "@/lib/flow-items/read"
 import ShowMoreItems from "@/components/ui/ShowMoreItems"
 import { field } from "@/components/item-collection/ItemParts"
 import SquadValueHistory from "@/components/item-collection/SquadValueHistory"
+import SquadChanges from "@/components/item-collection/SquadChanges"
+import { MflSquadAlertControl } from "@/components/alerts/MflSquadAlerts"
+import type { MflItemChanges } from "@/lib/flow-items/mfl-changes"
 import type { SquadValueDay } from "@/lib/flow-items/mfl-squad-value"
 
 interface Held {
@@ -146,6 +149,8 @@ interface Answer {
   } | null
   /** MFL: the squad estimate by day; days null = that read failed; absent on an older cached answer. */
   squad_value?: { days: SquadValueDay[] | null; since: string }
+  /** MFL (2026-12-24): rating and division changes seen in the last 7 days; null = that read failed; absent on an older cached answer. */
+  changes?: MflItemChanges | null
   /** BALLERZ (2026-12-24): the wallet's best Pickup squad under the salary cap; null = no three fit. */
   squad?: Squad | null
   /** BALLERZ (2026-12-24): looks held and missing; null = the trait catalog could not be read. */
@@ -447,6 +452,9 @@ export default function ItemBinder({ collection, label }: { collection: "mfl" | 
           {"Ballerz are not priced: there are too few recent sales to price one fairly."}
         </p>
       )}
+      {collection === "mfl" && d.changes !== undefined && (d.counts.player ?? 0) + (d.counts.club ?? 0) > 0 ? (
+        <SquadChanges changes={d.changes}>{own && saved ? <MflSquadAlertControl wallet={saved} /> : null}</SquadChanges>
+      ) : null}
       {collection === "mfl" && d.squad_value && ((d.counts.player ?? 0) > 0 || (d.squad_value.days?.length ?? 0) > 0) ? <SquadValueHistory days={d.squad_value.days} since={d.squad_value.since} /> : null}
       {matches.length > 0 ? (
         <p style={muted} data-team-matches={matches.length}>

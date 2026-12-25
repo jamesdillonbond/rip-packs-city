@@ -17,7 +17,7 @@ import { bearerMatches } from "@/lib/auth/bearer-secret"
 import { NextRequest, NextResponse, after } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat";
-import { dispatchDueDealAlerts, dispatchTriggeredFmvAlerts, dispatchWalletMoveAlerts, getOwnerChannelTargets } from "@/lib/alerts";
+import { dispatchDueDealAlerts, dispatchTriggeredFmvAlerts, dispatchWalletMoveAlerts, dispatchMflSquadAlerts, getOwnerChannelTargets } from "@/lib/alerts";
 import { runPackChaseDispatch, type PackChaseRunResult } from "@/lib/packs/chase-alerts";
 
 const supabaseAdmin = createClient(
@@ -173,14 +173,38 @@ async function run(req: NextRequest) {
       errMsg = `${errMsg ? errMsg + "; " : ""}wallet threw: ${e instanceof Error ? e.message : String(e)}`;
     }
 
+    // MFL squad alerts (2026-12-24). Same rule: a leg that did not answer carries no key.
+    let enqueuedSquad = 0;
+    let squadVerdict: Record<string, number | boolean | string> | null = null;
+    try {
+      const sq = await dispatchMflSquadAlerts(50);
+      if ("error" in sq) {
+        ok = false;
+        errMsg = `${errMsg ? errMsg + "; " : ""}squad: ${sq.error}`;
+      } else {
+        enqueuedSquad = sq.enqueued ?? 0;
+        squadVerdict = {};
+        for (const k of ["scanned", "eligible", "quiet", "fired", "no_channel", "no_squad", "stale_squad"] as const) {
+          const v = (sq as Record<string, unknown>)[k];
+          if (typeof v === "number" && Number.isFinite(v)) squadVerdict[`squad_${k}`] = v;
+        }
+        if (typeof sq.stopped_early === "boolean") squadVerdict.squad_stopped_early = sq.stopped_early;
+        // "settling": the morning's changes are under an hour old, so this tick looked at nobody.
+        if (typeof sq.skipped === "string") squadVerdict.squad_skipped = sq.skipped;
+      }
+    } catch (e) {
+      ok = false;
+      errMsg = `${errMsg ? errMsg + "; " : ""}squad threw: ${e instanceof Error ? e.message : String(e)}`;
+    }
+
     try {
       // supabase-js RESOLVES with { error } rather than throwing, so an
       // un-destructured await dropped a failed log write without a trace.
       const { error: logError } = await supabaseAdmin.rpc("log_pipeline_run", {
         p_pipeline: PIPELINE_NAME,
         p_started_at: startedAt,
-        p_rows_found: enqueuedDeal + enqueuedFmv + enqueuedChase + enqueuedWallet,
-        p_rows_written: enqueuedDeal + enqueuedFmv + enqueuedChase + enqueuedWallet,
+        p_rows_found: enqueuedDeal + enqueuedFmv + enqueuedChase + enqueuedWallet + enqueuedSquad,
+        p_rows_written: enqueuedDeal + enqueuedFmv + enqueuedChase + enqueuedWallet + enqueuedSquad,
         p_rows_skipped: 0,
         p_ok: ok,
         p_error: errMsg,
@@ -202,6 +226,7 @@ async function run(req: NextRequest) {
               }
             : {}),
           ...(walletVerdict ? { enqueued_wallet: enqueuedWallet, ...walletVerdict } : {}),
+          ...(squadVerdict ? { enqueued_squad: enqueuedSquad, ...squadVerdict } : {}),
           duration_ms: Date.now() - startedMs,
         },
       });

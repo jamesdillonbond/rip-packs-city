@@ -7,7 +7,8 @@
 // Pure formatting — no DB, no network. Safe to import anywhere server-side.
 
 import { emailBrandHeader } from "@/lib/emails/brand";
-import type { Delivery, DealPayload, FmvPayload, WalletMovePayload } from "@/lib/alerts";
+import type { Delivery, DealPayload, FmvPayload, MflSquadPayload, WalletMovePayload } from "@/lib/alerts";
+import { SQUAD_ALERT_NOTE, squadAlertHeadline, squadAlertHref, squadAlertMore, squadAlertRows } from "@/lib/alerts/mfl-squad-format";
 import {
   moverHref, moverMove, moverSubline, moverTitle, walletHref, walletLabel,
   walletMoveHeadline, walletMoveMore, walletMoveSummary,
@@ -34,6 +35,11 @@ function isPackChase(d: Delivery): d is Delivery & { payload: PackChasePayload }
 // Whole-wallet alert (dispatch_wallet_move_alerts, 2026-12-20).
 function isWalletMove(d: Delivery): d is Delivery & { payload: WalletMovePayload } {
   return d.alert_kind === "wallet_move" && Array.isArray((d.payload as { movers?: unknown })?.movers);
+}
+// MFL squad alert (dispatch_mfl_squad_alerts, 2026-12-24).
+function isMflSquad(d: Delivery): d is Delivery & { payload: MflSquadPayload } {
+  const p = d.payload as { players?: unknown; clubs?: unknown } | null;
+  return d.alert_kind === "mfl_squad" && Array.isArray(p?.players) && Array.isArray(p?.clubs);
 }
 function tierWord(t: string): string {
   return t.charAt(0).toUpperCase() + t.slice(1);
@@ -276,6 +282,15 @@ export function buildTelegramMessage(deliveries: Delivery[], now: Date = new Dat
     lines.push(`\n${more ? `${esc(more)} · ` : ""}<a href="${walletHref(p)}">Open ${esc(walletLabel(p))} ↗</a>`);
   }
 
+  for (const d of deliveries.filter(isMflSquad)) {
+    const p = d.payload;
+    if (lines.length) lines.push("");
+    lines.push(`⚽ <b>${esc(squadAlertHeadline(p))}</b>`);
+    for (const r of squadAlertRows(p)) lines.push(`\n<a href="${r.href}">${esc(r.title)}</a>${r.sub ? ` · ${esc(r.sub)}` : ""}\n${esc(r.move)}`);
+    const more = squadAlertMore(p);
+    lines.push(`\n${more ? `${esc(more)} · ` : ""}<a href="${squadAlertHref(p)}">Open the squad ↗</a>\n${esc(SQUAD_ALERT_NOTE)}`);
+  }
+
   const chases = deliveries.filter(isPackChase);
   if (chases.length) {
     if (lines.length) lines.push("");
@@ -356,6 +371,17 @@ export function buildDiscordEmbeds(deliveries: Delivery[], now: Date = new Date(
         color: RPC_RED,
         footer: { text: "Rip Packs City · /alerts to manage" },
       });
+    } else if (isMflSquad(d)) {
+      const p = d.payload;
+      const more = squadAlertMore(p);
+      const rows = squadAlertRows(p).map((r) => `[${r.title}](${r.href})${r.sub ? ` · ${r.sub}` : ""}\n${r.move}`);
+      embeds.push({
+        title: squadAlertHeadline(p).slice(0, 256),
+        url: squadAlertHref(p),
+        description: [...rows, ...(more ? ["", more] : []), "", SQUAD_ALERT_NOTE].join("\n").slice(0, 4000),
+        color: RPC_RED,
+        footer: { text: "Rip Packs City · /alerts to manage" },
+      });
     } else if (isPackChase(d)) {
       const p = d.payload;
       embeds.push({
@@ -381,14 +407,17 @@ export function buildEmailMessage(deliveries: Delivery[], now: Date = new Date()
   const fmvs = deliveries.filter(isFmv);
   const chases = deliveries.filter(isPackChase);
   const wallets = deliveries.filter(isWalletMove);
-  const total = deals.length + fmvs.length + chases.length + wallets.length;
+  const squads = deliveries.filter(isMflSquad);
+  const total = deals.length + fmvs.length + chases.length + wallets.length + squads.length;
 
   const subject =
-    wallets.length === 1 && !deals.length && !fmvs.length && !chases.length
+    wallets.length === 1 && total === 1
       ? walletMoveHeadline(wallets[0].payload)
-      : chases.length && !deals.length && !fmvs.length && !wallets.length
+      : squads.length === 1 && total === 1
+      ? squadAlertHeadline(squads[0].payload)
+      : chases.length && chases.length === total
       ? `${chases.length} pack chase alert${chases.length === 1 ? "" : "s"} from Rip Packs City`
-      : deals.length && !fmvs.length && !chases.length && !wallets.length
+      : deals.length && deals.length === total
       ? `${deals.length} new deal${deals.length === 1 ? "" : "s"} match your Rip Packs City alert`
       : `${total} Rip Packs City alert${total === 1 ? "" : "s"}`;
 
@@ -484,17 +513,42 @@ export function buildEmailMessage(deliveries: Delivery[], now: Date = new Date()
     })
     .join("");
 
+  const squadBlocks = squads
+    .map((d) => {
+      const p = d.payload;
+      const more = squadAlertMore(p);
+      const rows = squadAlertRows(p)
+        .map((r) => `
+        <tr>
+          <td style="padding:10px 0;border-bottom:1px solid #27272a;">
+            <a href="${r.href}" style="color:#fafafa;font-weight:700;text-decoration:none;font-size:15px;">${esc(r.title)}</a>
+            ${r.sub ? `<div style="color:rgba(255,255,255,0.5);font-size:12px;margin-top:2px;">${esc(r.sub)}</div>` : ""}
+          </td>
+          <td style="padding:10px 0 10px 8px;border-bottom:1px solid #27272a;text-align:right;white-space:nowrap;width:1%;">
+            <div style="color:${r.good ? "#34d399" : "#f87171"};font-weight:800;font-family:ui-monospace,Menlo,monospace;">${esc(r.move)}</div>
+          </td>
+        </tr>`)
+        .join("");
+      return `<div style="margin-top:16px;font-size:11px;letter-spacing:0.18em;text-transform:uppercase;color:rgba(255,255,255,0.5);font-weight:700;">MFL squad</div>
+          ${total > 1 ? `<div style="color:rgba(255,255,255,0.7);font-size:13px;margin-top:4px;">${esc(squadAlertHeadline(p))}</div>` : ""}
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table>
+          <div style="margin-top:8px;font-size:12px;">${more ? `<span style="color:rgba(255,255,255,0.5);">${esc(more)} · </span>` : ""}<a href="${squadAlertHref(p)}" style="color:#e55a4c;font-weight:700;text-decoration:none;">Open the squad ↗</a></div>
+          <div style="color:rgba(255,255,255,0.55);font-size:11px;margin-top:4px;">${esc(SQUAD_ALERT_NOTE)}</div>`;
+    })
+    .join("");
+
   const html = `<!doctype html><html><head><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"></head><body style="margin:0;background:#0a0a0a;color:#fafafa;font-family:-apple-system,Segoe UI,Roboto,sans-serif;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px;">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#18181b;border:1px solid #27272a;border-radius:14px;">
         <tr><td style="padding:28px 28px 8px 28px;">
-          ${emailBrandHeader({ subtitle: wallets.length && total === wallets.length ? "Wallet alert" : "Deal alert" })}
+          ${emailBrandHeader({ subtitle: wallets.length && total === wallets.length ? "Wallet alert" : squads.length && total === squads.length ? "Squad alert" : "Deal alert" })}
           <h1 style="margin:0 0 4px 0;font-size:22px;">${esc(subject)}</h1>
         </td></tr>
         <tr><td style="padding:8px 28px 24px 28px;">
           ${deals.length ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${dealRows}</table>` : ""}
           ${chases.length ? `<div style="margin-top:16px;font-size:11px;letter-spacing:0.18em;text-transform:uppercase;color:rgba(255,255,255,0.5);font-weight:700;">Pack chase</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${chaseRows}</table>` : ""}
           ${wallets.length ? walletBlocks : ""}
+          ${squads.length ? squadBlocks : ""}
           ${fmvs.length ? `<div style="margin-top:16px;font-size:11px;letter-spacing:0.18em;text-transform:uppercase;color:rgba(255,255,255,0.5);font-weight:700;">FMV alerts</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${fmvRows}</table>` : ""}
           <p style="margin:22px 0 0 0;text-align:center;">
             <a href="${SITE}/alerts" style="color:rgba(255,255,255,0.55);font-size:12px;text-decoration:underline;">Manage your alerts</a>
@@ -534,6 +588,14 @@ export function buildEmailMessage(deliveries: Delivery[], now: Date = new Date()
     const more = walletMoveMore(p);
     if (more) textLines.push(more);
     textLines.push(`  Open ${walletLabel(p)}: ${walletHref(p)}`);
+  }
+  for (const d of squads) {
+    const p = d.payload;
+    textLines.push(squadAlertHeadline(p));
+    for (const r of squadAlertRows(p)) textLines.push(`• ${r.title}${r.sub ? ` (${r.sub})` : ""}: ${r.move}`);
+    const more = squadAlertMore(p);
+    if (more) textLines.push(more);
+    textLines.push(`  Open the squad: ${squadAlertHref(p)}`, `  ${SQUAD_ALERT_NOTE}`);
   }
   for (const d of chases) {
     const p = d.payload;

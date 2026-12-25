@@ -21,6 +21,8 @@ let freshByAge: unknown[] = []
 
 const readSquadValueDays = vi.fn(async (..._a: unknown[]): Promise<unknown> => ({ ok: true, value: [] }))
 vi.mock("@/lib/flow-items/mfl-squad-value", () => ({ MFL_SQUAD_VALUE_SINCE: "2026-12-24", readSquadValueDays: (...a: unknown[]) => readSquadValueDays(...a) }))
+const readMflItemChanges = vi.fn(async (..._a: unknown[]): Promise<unknown> => ({ ok: true, value: { players_changed: 0 } }))
+vi.mock("@/lib/flow-items/mfl-changes", () => ({ readMflItemChanges: (...a: unknown[]) => readMflItemChanges(...a) }))
 vi.mock("@/lib/flow-items/holdings", () => ({ readHoldings: (...a: unknown[]) => readHoldings(...a) }))
 vi.mock("@/lib/flow-items/read", async (orig) => {
   const actual = await orig<typeof import("@/lib/flow-items/read")>()
@@ -152,6 +154,11 @@ describe("GET /api/flow-items/holdings", () => {
     readSquadValueDays.mockResolvedValueOnce({ ok: false, error: "timeout" })
     expect((await get()).squad_value).toEqual({ days: null, since: "2026-12-24" })
     expect((await get("&summary=1")).squad_value).toBeUndefined()
+    // 2026-12-24: changes this week, read for the items just found; a failed read is null, never "nothing changed"
+    expect((await get()).changes).toEqual({ players_changed: 0 })
+    readMflItemChanges.mockResolvedValue({ ok: false, error: "x" })
+    expect((await get()).changes).toBeNull()
+    expect((await get("&summary=1")).changes).toBeUndefined()
   })
 
   it("a FRESH pull is priced from fresh-pull comparables (they sell 2–4× other Players, 11-29); a failed freshness read prices nothing, never as an old Player", async () => {
