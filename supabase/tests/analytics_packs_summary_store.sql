@@ -16,7 +16,7 @@
 --   6. anon and authenticated can execute neither function and cannot read the table.
 --
 -- The DDL below is VERBATIM from the committed migration
--- (__MIGRATION__).
+-- (supabase/migrations/20261225191513_audit_20261224_analytics_packs_summary_store.sql).
 -- __tests__/db-invariants-drift-guard.test.ts fails CI on drift.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.

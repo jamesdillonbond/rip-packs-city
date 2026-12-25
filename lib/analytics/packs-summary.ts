@@ -9,8 +9,18 @@
 // and after a deploy each of them was a cold one (6.6 s, 11,284 blocks from
 // disk; 13 timeouts in 5.5 hours on 12-24).
 //
-// So the route asks for ALL collections, keeps that answer ten minutes, and
+// So the route asks for ALL collections, keeps that answer two minutes, and
 // picks the requested collections out of it.
+//
+// SINCE THE STORED COPY (2026-12-25): the route no longer starts that walk. It
+// calls analytics_packs_summary_stored(), which answers from a one-row table
+// that pg_cron refreshes every 15 minutes (minutes 10, 25, 40, 55), and falls
+// back to the walk only when that row is more than 30 minutes old. Why: the keep
+// below is per server instance, and after a deploy the five collection
+// Analytics pages landed on five instances that each started the walk within
+// seconds of each other (22 walks killed at 30 s between noon and 9 PM PT on
+// 2026-12-24). The answer carries `source`: "stored" or "walk". `as_of` is when
+// the WALK ran, so the age checks below still measure the data's own age.
 //
 // EQUIVALENCE, proven on production 11:50 AM PT 2026-12-24, not assumed: for
 // every key in the all-collections answer (allday, golazos, pinnacle, topshot)
@@ -46,9 +56,13 @@ export interface PacksSummaryPayload {
   collections: Record<string, PacksSummaryStats>
   as_of?: string
   note?: string
+  /** "stored": the 15-minute stored copy answered. "walk": it was too old and the full walk ran. */
+  source?: string
 }
 
-export const PACKS_SUMMARY_KEEP_SECONDS = 600
+// Two minutes, down from ten: the read is one row now, and the stored copy is
+// already up to 15 minutes behind the pack-EV writers.
+export const PACKS_SUMMARY_KEEP_SECONDS = 120
 export const MAX_KEPT_AGE_MS = 60 * 60 * 1000
 /** How old the last answer may be when it stands in for a failed read. */
 export const LAST_ANSWER_MS = 6 * 60 * 60 * 1000
@@ -67,18 +81,18 @@ function readAtMs(v: PacksSummaryPayload): number | null {
 
 async function readAllCollections(): Promise<PacksSummaryPayload> {
   const t0 = Date.now()
-  const { data, error } = await rpcWithRetry<unknown>(supabaseAdmin, "analytics_packs_summary", {
-    p_collections: null,
-  })
+  const { data, error } = await rpcWithRetry<unknown>(supabaseAdmin, "analytics_packs_summary_stored", {})
   if (error) {
     const code = (error as { code?: string }).code
-    throw new Error(`analytics_packs_summary failed${code ? ` (${code})` : ""}: ${error.message}`)
+    throw new Error(`analytics_packs_summary_stored failed${code ? ` (${code})` : ""}: ${error.message}`)
   }
   if (!isPayload(data)) {
-    throw new Error("analytics_packs_summary answered without a collections object")
+    throw new Error("analytics_packs_summary_stored answered without a collections object")
   }
+  // `source=walk` in this line means the stored copy was over 30 minutes old: the
+  // refresher (pg_cron rpc-analytics-packs-summary-store) has missed two ticks.
   console.log(
-    `[analytics/packs/summary] shared read ok elapsed=${Date.now() - t0}ms keys=${Object.keys(data.collections).join(",")}`
+    `[analytics/packs/summary] shared read ok elapsed=${Date.now() - t0}ms source=${data.source ?? "unstated"} keys=${Object.keys(data.collections).join(",")}`
   )
   return data
 }

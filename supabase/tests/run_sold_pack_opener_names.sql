@@ -22,7 +22,7 @@
 --   7. At most 6,000 packs are examined in one run.
 --
 -- The function DDL below is VERBATIM from the committed migration
--- (__MIGRATION__).
+-- (supabase/migrations/20261225191607_audit_20261224_sold_pack_opener_names_reads_the_work_list_and_allday_naming_off_minute_27.sql).
 -- __tests__/db-invariants-drift-guard.test.ts fails CI on drift.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.

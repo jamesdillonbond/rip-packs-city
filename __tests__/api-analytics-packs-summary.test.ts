@@ -86,9 +86,19 @@ describe("GET /api/analytics/packs/summary", () => {
     await GET(req())
     expect(rpc.calls.length).toBe(3)
     for (const c of rpc.calls) {
-      expect(c.name).toBe("analytics_packs_summary")
-      expect(c.args).toEqual({ p_collections: null })
+      // The stored copy, never the walk: analytics_packs_summary_stored decides
+      // in the database whether its row is young enough.
+      expect(c.name).toBe("analytics_packs_summary_stored")
+      expect(c.args).toEqual({})
     }
+  })
+
+  it("passes on which source answered: the stored copy or the walk", async () => {
+    rpc.data = { ...all(), source: "stored" }
+    expect((await (await GET(req("?collections=topshot"))).json()).source).toBe("stored")
+    kept.value = undefined
+    rpc.data = { ...all(), source: "walk" }
+    expect((await (await GET(req())).json()).source).toBe("walk")
   })
 
   it("answers one named collection with that collection only", async () => {

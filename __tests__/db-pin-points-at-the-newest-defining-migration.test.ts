@@ -25,8 +25,8 @@ import { join } from "node:path"
 // "what runs in production". It is wrong in one direction: a committed migration
 // that was never applied would make a correct pin look stale. That case is an
 // ALLOWLIST entry below, and the allowlist is TWO-WAY — an entry that stops
-// violating fails too, so it cannot rot silently. It is currently EMPTY, which is
-// the state to keep it in.
+// violating fails too, so it cannot rot silently. It was EMPTY until 2026-12-25 and
+// holds one entry now (an overload); keep it that short.
 //
 // ⚠ THE PIN REGEX IS COPIED FROM scripts/check-db-pin-staleness.mjs DELIBERATELY,
 // non-greedy `[\s\S]*?` and all. An adjacency-only pattern SILENTLY drops pins
@@ -70,8 +70,18 @@ const GUARD = "__tests__/db-invariants-drift-guard.test.ts"
 const MIGRATIONS = "supabase/migrations"
 
 // Pins that deliberately do NOT name the newest defining migration, with the
-// reason. Two-way: an entry that no longer violates is stale and fails.
-const NOT_NEWEST_ALLOWED: Record<string, string> = {}
+// reason. Two-way: an entry that no longer violates is stale and fails. One entry since
+// 2026-12-25 (it was empty before): an OVERLOAD, which a name-keyed scan cannot tell from a rewrite.
+const NOT_NEWEST_ALLOWED: Record<string, string> = {
+  // Added 2026-12-25, when the definition scan learned plain `CREATE FUNCTION`. 20261114205525 used the plain
+  // form to add a SECOND overload, (text, uuid), beside the pinned July function (text); that overload was
+  // dropped the same day in 20261114214338. Read live 12-25 11:39 AM PT: one function of this name, arguments
+  // `p_wallet text`. The pin is right and this scan is keyed on the NAME, so it cannot tell an overload from a
+  // rewrite. If a later migration really redefines the (text) function, repoint the pin and delete this entry
+  // (the two-way check below fails an entry that stops violating).
+  get_wallet_best_offer_total:
+    "20261114205525 created a (text, uuid) overload with plain CREATE FUNCTION, dropped in 20261114214338; the pinned (text) function is still the 20260725003941 body",
+}
 
 // "<migration basename>:<fn>" pairs where a splice file quotes a pinned function
 // WITHOUT redefining it (e.g. it only md5-checks it). Two-way, like the above.
@@ -96,7 +106,10 @@ function definitionsByFunction(): Map<string, string[]> {
     // Strip `--` comments: migrations routinely quote a prior version in a note,
     // and a commented-out definition is not a definition.
     const code = readFileSync(join(ROOT, MIGRATIONS, f), "utf-8").replace(/--[^\n]*/g, "")
-    const re = /CREATE\s+OR\s+REPLACE\s+(?:FUNCTION|PROCEDURE)\s+(?:public\.)?([a-zA-Z0-9_]+)\s*\(/g
+    // 2026-12-25: `OR REPLACE` is optional. A migration that ADDS a function may say plain `CREATE FUNCTION`
+    // (it should fail if the name is taken), and with the OR REPLACE form only, a pin on such a function read
+    // as "defined by no migration" (refresh_analytics_packs_summary_store was the first).
+    const re = /CREATE\s+(?:OR\s+REPLACE\s+)?(?:FUNCTION|PROCEDURE)\s+(?:public\.)?([a-zA-Z0-9_]+)\s*\(/g
     for (const m of code.matchAll(re)) {
       const list = out.get(m[1]) ?? []
       if (list[list.length - 1] !== f) list.push(f)

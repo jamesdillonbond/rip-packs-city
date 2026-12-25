@@ -15,6 +15,25 @@ const root = process.cwd()
 
 const PINS = [
   {
+    // Added 2026-12-25 (new). Runs the Analytics pack-summary walk once and stores the answer; a failed walk leaves the row.
+    fn: "refresh_analytics_packs_summary_store",
+    test: "supabase/tests/analytics_packs_summary_store.sql",
+    migration: "supabase/migrations/20261225191513_audit_20261224_analytics_packs_summary_store.sql",
+  },
+  {
+    // Added 2026-12-25 (new). What /api/analytics/packs/summary reads: the stored row up to 30 minutes old, else the walk.
+    fn: "analytics_packs_summary_stored",
+    test: "supabase/tests/analytics_packs_summary_store.sql",
+    migration: "supabase/migrations/20261225191513_audit_20261224_analytics_packs_summary_store.sql",
+  },
+  {
+    // Added 2026-12-25. Opener names read the sold-pack work list (due packs only, 6,000 a run), not every sold pack.
+    fn: "run_sold_pack_opener_names",
+    test: "supabase/tests/run_sold_pack_opener_names.sql",
+    migration:
+      "supabase/migrations/20261225191607_audit_20261224_sold_pack_opener_names_reads_the_work_list_and_allday_naming_off_minute_27.sql",
+  },
+  {
     // Added 2026-12-24 (new). Which open MFL listings answer a price alert: the page's count and the dispatcher share it.
     fn: "get_mfl_listing_matches",
     test: "supabase/tests/dispatch_mfl_listing_alerts.sql",
@@ -4447,17 +4466,24 @@ const PINS = [
 // in this repo: the guard's own predicate decided what it was able to see.
 const FN_KINDS = ["FUNCTION", "PROCEDURE"] as const
 
+// 2026-12-25: a migration that ADDS a function may say plain `CREATE FUNCTION` (it should fail if the name is
+// taken). Those were unpinnable for the same reason procedures once were. The plain form is tried only when the
+// OR REPLACE form is absent, and the name must be followed by `(` so `x` never matches `x_stored`.
+const FN_VERBS = ["CREATE OR REPLACE", "CREATE"] as const
+
 function findFnStart(src: string, name: string): number {
-  for (const kind of FN_KINDS) {
-    const needle = `CREATE OR REPLACE ${kind} public.${name}`
-    let from = 0
-    for (;;) {
-      const idx = src.indexOf(needle, from)
-      if (idx < 0) break
-      const lineStart = src.lastIndexOf("\n", idx) + 1
-      // if the same line has a `--` before the match, it's a comment — skip it.
-      if (!src.slice(lineStart, idx).includes("--")) return idx
-      from = idx + needle.length
+  for (const verb of FN_VERBS) {
+    for (const kind of FN_KINDS) {
+      const needle = verb === "CREATE" ? `CREATE ${kind} public.${name}(` : `CREATE OR REPLACE ${kind} public.${name}`
+      let from = 0
+      for (;;) {
+        const idx = src.indexOf(needle, from)
+        if (idx < 0) break
+        const lineStart = src.lastIndexOf("\n", idx) + 1
+        // if the same line has a `--` before the match, it's a comment — skip it.
+        if (!src.slice(lineStart, idx).includes("--")) return idx
+        from = idx + needle.length
+      }
     }
   }
   return -1
@@ -4495,6 +4521,17 @@ describe("the extractor itself handles both object kinds", () => {
 
   it("extracts a PROCEDURE", () => {
     expect(extractSqlFn(PROC, "zz_probe")).toContain("CREATE OR REPLACE PROCEDURE public.zz_probe")
+  })
+
+  it("finds a plain CREATE FUNCTION, but only for the exact name and only when no OR REPLACE form exists", () => {
+    const PLAIN = `CREATE FUNCTION public.zz_probe()\n RETURNS void LANGUAGE plpgsql\nAS $fn$ BEGIN NULL; END $fn$;\n`
+    expect(extractSqlFn(PLAIN, "zz_probe")).toContain("CREATE FUNCTION public.zz_probe()")
+    // a longer name that starts the same way is another object
+    expect(extractSqlFn(PLAIN.replace("zz_probe()", "zz_probe_stored()"), "zz_probe")).toBeNull()
+    // a plain stub earlier in the file never wins over the OR REPLACE declaration
+    const both = PLAIN.replace("BEGIN NULL; END", "BEGIN RAISE EXCEPTION 'stub'; END") + FN
+    expect(extractSqlFn(both, "zz_probe")).toContain("CREATE OR REPLACE FUNCTION public.zz_probe")
+    expect(extractSqlFn(`-- ${PLAIN}`, "zz_probe")).toBeNull()
   })
 
   it("still skips a commented-out declaration of either kind", () => {

@@ -98,13 +98,19 @@ function readPins() {
 // collector sees on their saved wallets, and it was in the PINS array looking
 // covered the whole time. A pin that cannot parse its own DDL asserts nothing.
 const DDL_KINDS = ['FUNCTION', 'PROCEDURE']
+// 2026-12-25, THIRD copy of the same gap: a migration that ADDS a function may say plain `CREATE FUNCTION`.
+// The drift guard learned the plain form that day; without it here the pin would report NO_DDL_IN_MIGRATION on
+// every daily run and its live comparison would never run (the PROCEDURE story above, again). The plain form
+// needs the `(` so `x` never matches `x_stored`.
 function bodiesOf(src, name) {
   const out = []
-  for (const kind of DDL_KINDS) bodiesOfKind(src, name, kind, out)
+  for (const kind of DDL_KINDS) {
+    bodiesOfKind(src, `CREATE OR REPLACE ${kind} public.${name}`, out)
+    bodiesOfKind(src, `CREATE ${kind} public.${name}(`, out)
+  }
   return out
 }
-function bodiesOfKind(src, name, kind, out) {
-  const needle = `CREATE OR REPLACE ${kind} public.${name}`
+function bodiesOfKind(src, needle, out) {
   let from = 0
   for (;;) {
     const i = src.indexOf(needle, from)
