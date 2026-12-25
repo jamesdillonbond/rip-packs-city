@@ -3715,3 +3715,5 @@ Record: ledger 2026-12-23 10:36 PM PT; migrations `20261224063045` and `20261224
 - ⚠ **A tie on a page edge is not a difference.** The read has no unique last key, so two same-instant sales can swap across a page boundary between any two calls, before or after a change. Compare sale TIMES for equality and row sets for the whole year, and count ties separately (45 comparisons: 45 the same times, 44 the same rows).
 
 Record: ledger 2026-12-23 11:31 PM PT; migration `20261224073133`; `supabase/tests/get_set_activity.sql`.
+
+⚠ **Read a board sweep from `public_board_liveness_history`, not `public_board_liveness_state` (2026-12-25).** `_state` keeps one row per view name forever, so a view that left the watchlist still sits there with its last timing: on 12-25 it held 50 rows against 48 swept, and the "slowest board" it showed (`v_insights_trophies` 9,252 ms) was a row from 11-28 for a view since replaced by `mv_insights_trophies` (65 ms). A count over `_state` with no `checked_at` filter reports a sweep that never happened. Group `_history` by `date_trunc('minute', checked_at)` and join `public_board_liveness_watchlist` for each board's own `max_ms`.

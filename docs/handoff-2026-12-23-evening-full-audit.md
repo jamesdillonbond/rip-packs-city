@@ -93,6 +93,13 @@ Four commits: the 8:31 PM migration's file, two re-pinned SQL tests and the year
 - Pre-push: `npm run preflight` exit 0 on the final tree (9 steps, including the component coverage gate and 342 database test files); 0 statement-timeout kills since 5:13 PM; no other session had deployed since 8:16 PM.
 - CI on `581d7dab1` (read 9:25 PM): 26 checks passed, 3 skipped, 0 failed.
 
+## Just after 8:06 AM PT 12-25: three of the overnight pass's watch items re-read
+
+- **Item 11, `public_board_slow_count` 5 from the 10:28 PM sweep: one sweep under load, as the pass judged.** From `public_board_liveness_history`: the 6:28 AM 12-25 sweep had 0 of 48 boards over their own limit and 0 over 5 s; the 10:28 PM 12-24 sweep had 5 over their limit; 4:28 PM had 1; the three before had 0. `v_topshot_parallel_premiums` read 4.3 s at 6:28 AM against its 25 s limit. Over the last 28 sweeps its median is 5.7 s (it was 4.4 s when the limit was set on 12-13), so the read is getting slower as the board grows. The page is served from a stored snapshot, so visitors do not wait on it. Suggested: close item 11; if the median passes 8 s, the snapshot writer's read is the thing to look at.
+- **Item 7, `/nba-top-shot/collection` plain-object rejection (19 nights): no occurrence in 7 days.** Vercel's 7-day error groups for the collection route hold two groups, both the Sealed launch-status read on 12-24 (one event each); neither is this. Suggested: close it. The 24-hour read each night would catch a return.
+- **Item 5, wallet-cache prune backlog:** measured in the 7:10 to 7:40 section below. The rule did not widen.
+- **My own correction:** the 7:04 AM note above quoted a board count from the wrong table (see the corrected line there).
+
 ## 7:40 to 8:06 AM PT 12-25: pacing stop extended to 9:05 AM, and a control for the checkpoint
 
 - **Kills at 8:05 AM: 8 tonight (none since 4:43 AM) against 3 and 2 on the two nights before at the same clock.** Five above the highest, so the stop runs to the 9:05 AM read. The night before gained three more between 8:24 and 8:43 AM, so if tonight stays at 8 the 9:05 read is 8 against 6 and the one bundled push (All Day lock refresh, image-proxy record, paged lists; 13 files, checked 7:02 AM) can go.
@@ -125,7 +132,7 @@ Four commits: the 8:31 PM migration's file, two re-pinned SQL tests and the year
 
 **No code was pushed in this hour and none can be before 8:05 AM.** Timeout kills at 7:05 AM PT: 8 tonight (since 5:13 PM 12-24) against 2 and 2 on the two nights before at the same clock time; none since 4:43 AM. The rule's line is 3 above the highest, so the stop runs a third hour. The two nights before each gained kills between 7:17 and 8:43 AM, so the count is expected under the line at the 9:05 AM read if tonight stays quiet. Last code push: 4:38 AM.
 
-**Sentinel 7:04 AM: WARN on Panini Ingest only, 0 critical.** Trust Health left the warn list after the 6:28 AM board timing sweep (50 boards timed, 0 errored, 1 over 5 s: `v_insights_trophies` 9.3 s; 4 over 2 s). Panini Ingest is item 21 (Trevor's call).
+**Sentinel 7:04 AM: WARN on Panini Ingest only, 0 critical.** Trust Health left the warn list after the 6:28 AM board timing sweep (48 boards timed, 0 errored, 0 over 5 s, 3 over 2 s; slowest `v_topshot_parallel_premiums` 4.3 s). ⚠ Corrected 8:07 AM: this line first said "50 boards, 1 over 5 s: `v_insights_trophies` 9.3 s". That count came from `public_board_liveness_state`, which keeps two rows no sweep has touched since 11-28 and 08-30 (`v_insights_trophies` was replaced by `mv_insights_trophies`, 65 ms). `public_board_liveness_history` is the table to read a sweep from. Panini Ingest is item 21 (Trevor's call).
 
 **Site errors, 5:50 to 7:05 AM: 4 events in 3 groups** (one All Day edition page read that failed with an empty message and failed open; one team-page section timeout on a background refresh; one Panini set-progress read over its 8 s bound). No image-proxy error in the window.
 

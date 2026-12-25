@@ -3460,3 +3460,28 @@ Built for the Sentinel on 12-24 (`check_pgcron_missed_slots`; held at apply that
 
 pg_cron's day rule is Vixie's: when both day-of-month and day-of-week are restricted, either matches; 7 is Sunday; the schedule is read in `cron.timezone` (GMT here). One schedule in the estate is not five fields (`20 seconds`); a reader must report what it cannot parse by name and keep going.
 
+## Which minute of the hour is quiet: a dated sample and the query that re-derives it (2026-12-25)
+
+**Use this before choosing a slot for an hourly job, and before blaming a job for a timeout it took in a crowded minute.** Seconds of pg_cron job time that START in each minute of the hour, averaged over the 24 hours to 8:08 AM PT 12-25 (`cron.job_run_details`; 8,349 s an hour in all, median minute 120 s):
+
+| busiest | s an hour | quietest | s an hour |
+|---|---|---|---|
+| :37 | 460 | :58 | 39 |
+| :23 | 347 | :48 | 40 |
+| :09 | 313 | :55 | 44 |
+| :07 | 311 | :35 | 49 |
+| :41 | 299 | :08 | 52 |
+| :17 | 291 | :02 | 58 |
+| :27 | 249 | :44 | 68 |
+| :38 | 232 | :32 | 70 |
+
+```sql
+with r as (select extract(minute from start_time)::int m, extract(epoch from (end_time - start_time)) s
+             from cron.job_run_details where start_time >= now() - interval '24 hours' and end_time is not null)
+select m, round(sum(s) / 24.0) sec_per_hour, count(*) runs from r group by 1 order by 2 desc;
+```
+
+- ⚠ **It is a dated sample.** Every job that is moved changes it; re-run the query, do not quote the table.
+- ⚠ **It counts pg_cron only.** A Vercel cron (`vercel.json`), a GitHub Actions schedule and a cron-job.org entry load the same database and appear nowhere in it. The All Day lock refresh (a Vercel cron at :23) lost 3 of 72 hourly runs to a 30 s timeout on its first read while four heavy pg_cron jobs started on the same second; its move to :55 was chosen from this table. That the crowd caused those timeouts is an inference from timing.
+- ⚠ **A job that starts in a quiet minute still runs into the next one.** Check the minute after as well (a 51 s job started at :55 ends in :56).
+- An hourly total says nothing about jobs that run every second or third hour: read the job list for the hours they share before placing something beside them.

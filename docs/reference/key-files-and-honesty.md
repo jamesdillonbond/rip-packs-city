@@ -3082,3 +3082,11 @@ The #33 class again, on a page that is not a board. `/panini-blockchain/challeng
 - **A browser read carries its own age.** The `stale` prop is computed by the server from the server's read. Applied to a read the browser fetched, it would call an old read fresh. The panel computes the age of what it fetched.
 - **Assert it on the server's HTML** (`renderToString`), as the server-seeded-prop rule says: the cached page says "Loading", and carries no `role="alert"`. A jsdom test alone sees the state after the mount effect has already asked.
 - ⚠ Where a panel has NO read of its own to fall back on, this does not apply and the ladder (`readBoardOrLive`) is still the remedy.
+
+## An empty PAGE is not an empty LIST (2026-12-25)
+
+A list that takes a page number has a state the failed / empty / unrenderable ladder does not name: **the read succeeded, the list has rows, and THIS page has none** (a link kept from when a market was longer, or a typed `?page=`). Five lists rendered their empty-list copy there. Read live on production before the fix: `/disney-pinnacle/market?page=999` showed "0 OF 2,902+ PINS" directly above "No Disney Pinnacle pins are listed at the moment", and `/nba-top-shot/market?page=9999` showed "No listings match these filters." with no filter set, with the pagination hidden so there was no way back. In code only: `?number=5&page=2` on the Ballerz and Sneakerz catalogs said no item has that number.
+
+- **The tell is in the control flow, not the copy:** an empty-state branch keyed on `rows.length === 0` in a component that also reads a page number, with no `page > 1` arm ahead of it.
+- **Two remedies, both in the tree.** Say only what is true and link page 1 (`MarketClient`'s `market-page-past-end` card; `PastTheEnd` in `components/item-collection/ItemParts.tsx`, whose link keeps the filters). Or clamp the page to the last one before reading, as `browseClubs` does, so the state cannot occur.
+- **Page 1 keeps the real empty state,** and each test has a first-page control so the new arm cannot swallow it.
