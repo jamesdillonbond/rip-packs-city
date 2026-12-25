@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 9:29 PM PT — 🗄 DB live + ⚡ code — physical cards: sealed products you own (Cowork cloud, attended: Trevor "Yes" at 9:28 PM PT)
+
+- **DB:** migration `20261225052838_audit_20261224_physical_sealed_holdings`, applied 9:28 PM PT. One new empty table `physical_sealed_holdings` (own rows readable, writes by the server only) and one reader `get_sealed_latest_prices(uuid[])` (service_role only). Read back: row security on, signed-out and signed-in roles cannot call the reader, real prices for six Black Bolt products, no anon-execute violations.
+- **Code:** a Sealed section on `/cards` and `/api/physical/sealed`; the privacy page names it. Preview accounts only.
+- **Checked:** typecheck, lint ratchet, guards, 3,608 tree-walking tests, 41 new tests, the migration on a local Postgres, the section in Chrome at 390 and 320 px.
+- **Pacing:** goes out right behind the 9:28 PM Panini push. One timeout kill in the last two hours.
+- **Revert:** `git revert` the code commit that follows; then `DROP FUNCTION public.get_sealed_latest_prices(uuid[]); DROP TABLE public.physical_sealed_holdings;` (loses any sealed products listed).
+
 ### 2026-12-24 · 9:30 PM PT — ✨ DB live 8:52 PM PT + CODE — MFL price alerts ("a CB rated 60 to 70, up to $5"), the week's change on the dashboard squad tile, and Packs working in the phone menu inside MFL (Claude cloud, attended: Trevor 8:43 PM PT, "Yes do it all … just do it")
 
 - **Price alerts:** position, rating range, age and price, up to 20 per collector, set on the MFL Market under "Newly listed under what similar Players sold for" and listed on `/alerts`. Sent by a new leg of `alerts-dispatch` (every 15 minutes) over `mfl_open_listings_cache`; no new read of MFL. Listings are read twice a day (about 4:19 and 10:19 PM PT), so a message follows a read by 15 to 45 minutes. Verdict keys `listing_*` in the run's `extra`; `listing_skipped: stale_listings` means no completed read in 30 hours.

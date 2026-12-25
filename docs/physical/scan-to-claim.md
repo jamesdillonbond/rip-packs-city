@@ -178,3 +178,12 @@ catalogue card; profile-page display for other collectors (nothing is public yet
 - **Remove asks once more**, and says how many copies go with it.
 - A change updates its own line after the server confirms it. The page used to read the whole list again after every tap.
 - Checked in Chrome with 5,000 pretend cards at 390 and 320 px: nothing runs off the side, and a search shows in about 30 ms.
+
+### 2026-12-24, late — sealed products you own
+
+- **Sealed**, on `/cards` under the card list: boxes, bundles, tins and packs kept closed. Search the sealed catalogue (all six games), add, set the count, say what each one cost.
+- One row per product in `physical_sealed_holdings` (migration `20261225052838`). The page sends the count it wants, never "one more", so a save whose answer was lost can be sent again. After a lost answer the page reads the list back.
+- **Price:** TCGplayer's newest market price from the last 14 days (`get_sealed_latest_prices`). None in 14 days is "No recent price" and is counted, never $0. A failed price read says so.
+- **Paid** is the collector's own number and optional; 0 is a gift. The up or down figure covers only the boxes that have both numbers, and says how many. It is before selling fees. It never touches RPC cost basis or Portfolio FMV.
+- Private. The public profile section does not include it, and `/cards` and the privacy page say so. The CSV download is still cards and slabs only.
+- Up to 500 different products a profile. Route `GET / PUT / DELETE /api/physical/sealed`; rules in `lib/physical/sealed-holdings.ts`.
