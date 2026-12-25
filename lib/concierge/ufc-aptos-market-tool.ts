@@ -24,7 +24,7 @@ export const UFC_APTOS_MARKET_METHOD =
   "'estimated' prices are converted at the latest APT price: listings, and sales from today. UFC Strike's Flow market closed in May 2026, so Aptos is the whole market. Full list: /ufc/overview."
 
 export const UFC_TOP_OWNERS_METHOD =
-  "Every Moment of this edition on Aptos, counted by owner. UFC Strike's own unsold stock is left out and a listed Moment counts for its seller. Moments still on Flow are not counted, so say 'on Aptos'."
+  "Every Moment of this edition on Aptos, counted by owner. UFC Strike's own account is left out and a listed Moment counts for its seller. Moments still on Flow are not counted, so say 'on Aptos'."
 
 export const UFC_BUNDLES_METHOD =
   "Bundles for sale now, best value first: several Moments for one price. one_at_a_time_usd is the cheapest single listing of each Moment added up, null when some are not listed singly (then no comparison can be made). What is inside each: /ufc/sniper."
@@ -40,7 +40,7 @@ async function bundlesForSale(deps: UfcAptosMarketToolDeps): Promise<Record<stri
       bundles_for_sale: p.data.bundles.length,
       best_value_bundles: p.data.bundles.slice(0, 3).map((b) => ({
         moments: b.moments, price_usd: b.priceUsd, price_apt: b.priceApt, one_at_a_time_usd: b.singlesUsd, percent_less: bundleSavingPct(b),
-        seller_is_ufc_strike_store: b.fromStore, fighters: [...new Set(b.items.flatMap((i) => (i.player ? [i.player] : [])))].slice(0, 8),
+        fighters: [...new Set(b.items.flatMap((i) => (i.player ? [i.player] : [])))].slice(0, 8),
       })),
       bundles_method: UFC_BUNDLES_METHOD,
     }
@@ -74,7 +74,7 @@ export async function runUfcAptosMarketTool(input: { editionKey?: unknown; limit
         const l = ufcAptosEventLabel(e)
         return {
           what: l.tag, title: l.title, set_name: e.setName, moments: e.moments, price_usd: e.priceUsd, estimated: e.estimated,
-          at: e.at, seller_is_ufc_strike_store: e.fromStore, edition: editionHref(e.editionKey),
+          at: e.at, edition: editionHref(e.editionKey),
         }
       }),
       ...bundles,

@@ -129,7 +129,6 @@ AS $function$
     SELECT i.listing_address, round(max(i.bundle_price_apt) * (SELECT usd FROM px), 2) AS price_usd, max(i.bundle_price_apt) AS price_apt,
            count(*)::int AS moments, count(i.single_usd)::int AS with_single, round(sum(i.single_usd), 2) AS singles_usd,
            max(i.listed_at) AS listed_at,
-           bool_or('0x' || lpad(substr(i.seller, 3), 64, '0') = '0x8a94446716e60160571b930bd1097b31c7788decbe4d375802bebfc79d928e7f') AS from_store,
            jsonb_agg(jsonb_build_object('edition_key', i.external_id, 'player', i.player_name, 'set_name', i.set_name, 'tier', i.tier,
              'serial', i.serial_number, 'single_usd', i.single_usd) ORDER BY i.single_usd DESC NULLS LAST, i.external_id, i.serial_number) AS items
       FROM item i GROUP BY i.listing_address)
@@ -138,7 +137,7 @@ AS $function$
     'current', coalesce((SELECT checked_at > now() - interval '48 hours' FROM book), false),
     'bundles', coalesce((SELECT jsonb_agg(jsonb_build_object(
         'listing', b.listing_address, 'price_usd', b.price_usd, 'price_apt', b.price_apt, 'moments', b.moments,
-        'with_single', b.with_single, 'singles_usd', b.singles_usd, 'listed_at', b.listed_at, 'from_store', coalesce(b.from_store, false), 'items', b.items)
+        'with_single', b.with_single, 'singles_usd', b.singles_usd, 'listed_at', b.listed_at, 'items', b.items)
         ORDER BY (b.with_single = b.moments) DESC, b.price_usd / nullif(b.singles_usd, 0) NULLS LAST, b.listing_address)
       FROM (SELECT * FROM b WHERE b.price_usd > 0 ORDER BY b.price_usd / nullif(b.singles_usd, 0) NULLS LAST LIMIT 20) b), '[]'::jsonb))
 $function$;
@@ -173,9 +172,9 @@ INSERT INTO ufc_aptos_listings VALUES
   ('0xb2','00000000-0000-0000-0000-0000000000e5',3,'bundle',NULL,50,'0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',now(),now()),
   ('0xb2','00000000-0000-0000-0000-0000000000e3',4,'bundle',NULL,50,'0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',now(),now()),
   ('0xs1','00000000-0000-0000-0000-0000000000e5',9,'single',0.68,NULL,'0xaaa',now(),now());
-SELECT _assert_eq((SELECT string_agg((b->>'listing') || ':' || (b->>'price_usd') || ':' || (b->>'moments') || ':' || (b->>'with_single') || ':' || (b->>'singles_usd') || ':' || (b->>'from_store'), ' ' ORDER BY o)
+SELECT _assert_eq((SELECT string_agg((b->>'listing') || ':' || (b->>'price_usd') || ':' || (b->>'moments') || ':' || (b->>'with_single') || ':' || (b->>'singles_usd'), ' ' ORDER BY o)
                      FROM jsonb_array_elements(get_ufc_aptos_bundles()->'bundles') WITH ORDINALITY z(b,o)),
-  '0xb1:10.00:2:2:23.86:true 0xb2:100.00:2:1:1.36:false', 'B1/B2: price, singles, coverage, best first');
+  '0xb1:10.00:2:2:23.86 0xb2:100.00:2:1:1.36', 'B1/B2: price, singles, coverage, best first');
 SELECT _assert_eq((SELECT string_agg((x->>'edition_key') || '#' || (x->>'serial') || ':' || coalesce(x->>'single_usd','-'), ' ' ORDER BY o)
                      FROM jsonb_array_elements(get_ufc_aptos_bundles()->'bundles'->1->'items') WITH ORDINALITY z(x,o)), 'K5#3:1.36 K3#4:-', 'B1: every Moment inside');
 SELECT _assert(get_ufc_aptos_bundles()::text !~ '0x(a{20}|8a9444)', 'B2: no seller address');

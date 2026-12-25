@@ -14,7 +14,7 @@
 //      crosswalk does not hold is REPORTED (extra.unmapped_collections) and never written: it is a new edition for a
 //      human to map (docs: claude/ufc-strike-aptos-scoping-2026-11-15.md).
 //   2. HOLDERS, stalest first inside the time budget: per collection, distinct owners and the tokens held by UFC's
-//      own store wallet + issuer account (two aggregates in one request). A read that fails or times out leaves the
+//      own (issuer) account (two aggregates in one request). A read that fails or times out leaves the
 //      stored value and its age alone, and is counted.
 //
 // Needs SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY for --apply; APTOS_API_KEY recommended (keyless works, slowly).
@@ -28,7 +28,6 @@ import { writeFileSync, readFileSync } from "node:fs"
 
 const INDEXER = "https://api.mainnet.aptoslabs.com/v1/graphql"
 const ISSUER = "0x80f686c7bba12a0fce839ff160cb69774715497288996b861528727ccd256cdb"
-const STORE = "0x8a94446716e60160571b930bd1097b31c7788decbe4d375802bebfc79d928e7f"
 // The first-party creator that is NOT UFC Strike's live issuer (scoping doc, 2026-11-15): never read.
 
 const args = process.argv.slice(2)
@@ -182,7 +181,7 @@ async function main() {
   for (const c of queue) {
     if (Date.now() - t0 > BUDGET_MS) break
     const supply = supplyOf.get(c.aptos_collection_id)?.current_supply ?? c.current_supply
-    const row = holderRow(await gql(Q, { c: c.aptos_collection_id, own: [STORE, ISSUER] }, 2), supply)
+    const row = holderRow(await gql(Q, { c: c.aptos_collection_id, own: [ISSUER] }, 2), supply)
     if (!row) { stats.holders_failed++; continue }
     stats.holders_read++
     out.push({ aptos_collection_id: c.aptos_collection_id, ...row, holders_read_at: nowIso() })

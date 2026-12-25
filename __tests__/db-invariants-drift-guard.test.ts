@@ -532,7 +532,7 @@ const PINS = [
     test: "supabase/tests/get_market_cap_board.sql",
     // Re-pointed 2026-12-24: UFC editions count while the change feed keeps the census complete.
     // Re-pointed 2026-12-06: UFC Strike's supply comes from the Aptos holder census (source 'aptos_census').
-    migration: "supabase/migrations/20261224184522_audit_20261224_ufc_market_cap_reads_the_change_feed.sql",
+    migration: "supabase/migrations/20261225044551_audit_20261224_ufc_dealer_wallet_is_not_the_store.sql",
   },
   {
     // Added 2026-10-03. One entity's cap + rank for the edition/player/team/set
@@ -2944,7 +2944,7 @@ const PINS = [
     // 2026-12-24 (Trevor, "Do it all"): UFC reads over the Aptos change feed. Never names a holder but UFC.
     fn: "get_ufc_moment_chain",
     test: "supabase/tests/ufc_aptos_reads.sql",
-    migration: "supabase/migrations/20261224171705_audit_20261224_ufc_aptos_reads_from_the_feed.sql",
+    migration: "supabase/migrations/20261225044551_audit_20261224_ufc_dealer_wallet_is_not_the_store.sql",
   },
   {
     // 2026-12-24: UFC sets name what a collector lacks at its live ask; a stale book prices nothing.
@@ -2956,7 +2956,7 @@ const PINS = [
     // 2026-12-24: UFC bundles for sale, what is inside and what it costs one at a time.
     fn: "get_ufc_aptos_bundles",
     test: "supabase/tests/ufc_sets_and_bundles.sql",
-    migration: "supabase/migrations/20261225015721_audit_20261224_ufc_set_missing_pieces_and_bundles.sql",
+    migration: "supabase/migrations/20261225044551_audit_20261224_ufc_dealer_wallet_is_not_the_store.sql",
   },
   {
     // 2026-12-24: UFC Strike's daily lowest ask on Aptos, APT and dollars; a stale book records nothing.
@@ -2979,7 +2979,7 @@ const PINS = [
     // 2026-12-24 (Trevor, "Do it all"): UFC reads over the Aptos change feed. A listed Moment counts for its seller.
     fn: "get_ufc_edition_top_owners",
     test: "supabase/tests/ufc_aptos_reads.sql",
-    migration: "supabase/migrations/20261224171705_audit_20261224_ufc_aptos_reads_from_the_feed.sql",
+    migration: "supabase/migrations/20261225044551_audit_20261224_ufc_dealer_wallet_is_not_the_store.sql",
   },
   {
     // 2026-12-24 (Trevor, "Yes do it all"): All Day edition owners from the Dune census.
@@ -3021,7 +3021,7 @@ const PINS = [
     // 2026-12-24 (Trevor, "Do it all"): UFC reads over the Aptos change feed. No wallet address; live listings only.
     fn: "get_ufc_aptos_activity",
     test: "supabase/tests/ufc_aptos_reads.sql",
-    migration: "supabase/migrations/20261224171705_audit_20261224_ufc_aptos_reads_from_the_feed.sql",
+    migration: "supabase/migrations/20261225044551_audit_20261224_ufc_dealer_wallet_is_not_the_store.sql",
   },
   {
     // 2026-12-24 (Trevor, "Yes do it all"): a new UFC collection on Aptos becomes an edition, or is held and writes nothing.
@@ -3039,7 +3039,7 @@ const PINS = [
     // 2026-12-24 (Trevor, "Do it all"): the UFC Aptos change feed. Events to holders, counts, listings, queue.
     fn: "ufc_aptos_feed_apply",
     test: "supabase/tests/ufc_aptos_feed_apply.sql",
-    migration: "supabase/migrations/20261224165949_audit_20261224_ufc_aptos_change_feed.sql",
+    migration: "supabase/migrations/20261225044551_audit_20261224_ufc_dealer_wallet_is_not_the_store.sql",
   },
   {
     // 2026-12-24 (Trevor, "Do it all"): the UFC Aptos change feed. The party that paid is the buyer; a sale waits for its day's close.

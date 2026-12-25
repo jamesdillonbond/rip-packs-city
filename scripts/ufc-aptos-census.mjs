@@ -89,9 +89,9 @@ export function censusRow(t, collectionId, editionId) {
 
 // Pure: the per-edition holder counts the edition page shows, from the same trusted pass (so every edition's
 // count is as fresh as its census, not rotated in by the supply lane a third at a time).
-const UFC_OWN = new Set(["0x8a94446716e60160571b930bd1097b31c7788decbe4d375802bebfc79d928e7f", "0x80f686c7bba12a0fce839ff160cb69774715497288996b861528727ccd256cdb"])
+const UFC_OWN = "0x80f686c7bba12a0fce839ff160cb69774715497288996b861528727ccd256cdb"
 export function holderCounts(rows) {
-  return { holders: new Set(rows.map((r) => r.owner_address)).size, issuer_held: rows.filter((r) => UFC_OWN.has(r.owner_address)).length }
+  return { holders: new Set(rows.map((r) => r.owner_address)).size, issuer_held: rows.filter((r) => r.owner_address === UFC_OWN).length }
 }
 
 // Pure: may this pass replace what is stored? `held` = tokens seen with an owner, `supply` = the collection's

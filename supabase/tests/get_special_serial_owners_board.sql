@@ -39,8 +39,7 @@ CREATE VIEW public.ufc_special_serial_owners WITH (security_invoker = on) AS
        WHERE c.aptos_collection_id = k.aptos_collection_id AND c.serial_number = s.serial
        LIMIT 1) h
     LEFT JOIN public.edition_fmv_current f ON f.edition_id = e.id
-   WHERE h.holder_address NOT IN ('0x8a94446716e60160571b930bd1097b31c7788decbe4d375802bebfc79d928e7f',
-                                  '0x80f686c7bba12a0fce839ff160cb69774715497288996b861528727ccd256cdb');
+   WHERE h.holder_address <> '0x80f686c7bba12a0fce839ff160cb69774715497288996b861528727ccd256cdb';
 
 -- >>> BEGIN verbatim get_special_serial_owners_board (keep byte-identical to the migration) >>>
 CREATE OR REPLACE FUNCTION public.get_special_serial_owners_board(p_tag text DEFAULT NULL::text, p_tier text DEFAULT NULL::text, p_player text DEFAULT NULL::text, p_holder text DEFAULT NULL::text, p_sort text DEFAULT 'fmv'::text, p_limit integer DEFAULT 100, p_offset integer DEFAULT 0, p_collection text DEFAULT 'nba-top-shot'::text)
@@ -149,7 +148,7 @@ SELECT _assert_eq((SELECT count(*)::text FROM get_special_serial_owners_board(p_
 INSERT INTO editions VALUES ('00000000-0000-0000-0000-0000000f0b01','U1','Conor McGregor','KO','CHAMPION',1,50), ('00000000-0000-0000-0000-0000000f0b02','U2','Erin Blanchfield','SUB','COMMON',2,3000);
 INSERT INTO ufc_aptos_collections VALUES ('0xc1','00000000-0000-0000-0000-0000000f0b01'), ('0xc2','00000000-0000-0000-0000-0000000f0b02');
 INSERT INTO ufc_aptos_census VALUES ('t1','0xc1','0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',1,now()-interval '3 day'), ('t2','0xc1','0x1111111111111111111111111111111111111111111111111111111111111111',50,now()), ('t3','0xc1','0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',7,now()),
-  ('t4','0xc2','0x8a94446716e60160571b930bd1097b31c7788decbe4d375802bebfc79d928e7f',1,now());
+  ('t4','0xc2','0x80f686c7bba12a0fce839ff160cb69774715497288996b861528727ccd256cdb',1,now());
 INSERT INTO ufc_aptos_listings VALUES ('0x1111111111111111111111111111111111111111111111111111111111111111','t2','0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
 INSERT INTO edition_fmv_current VALUES ('00000000-0000-0000-0000-0000000f0b01', 900);
 SELECT _assert_eq((SELECT string_agg(player_name || ':' || serial || ':' || tag || ':' || left(holder_address, 4) || ':' || edition_fmv, ' ')

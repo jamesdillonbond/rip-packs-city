@@ -239,12 +239,11 @@ AS $function$
     LEFT JOIN ufc_aptos_collections ua
       ON c.slug = 'ufc_strike' AND ua.edition_id = e.id
      AND (ua.census_read_at > now() - interval '4 days' OR (SELECT public.ufc_aptos_census_is_complete()))
-    -- UFC Strike's own live listings sit in listing objects, not in its wallets: still issuer stock.
+    -- UFC Strike's own live listings sit in listing objects, not in its account: still issuer stock.
     LEFT JOIN (
       SELECT l.edition_id, count(*) AS n
         FROM ufc_aptos_listings l
-       WHERE l.seller IN ('0x8a94446716e60160571b930bd1097b31c7788decbe4d375802bebfc79d928e7f',
-                          '0x80f686c7bba12a0fce839ff160cb69774715497288996b861528727ccd256cdb')
+       WHERE l.seller = '0x80f686c7bba12a0fce839ff160cb69774715497288996b861528727ccd256cdb'
          AND l.last_checked_at > now() - interval '3 days'
        GROUP BY l.edition_id
     ) uo ON c.slug = 'ufc_strike' AND uo.edition_id = e.id
@@ -732,10 +731,12 @@ SELECT _assert((SELECT bool_and(mcap_usd_7d_ago IS NULL) FROM get_market_cap_boa
 -- not count as issuer stock): collector-held 275, cap 825. Burned stays unknown.
 INSERT INTO public.ufc_aptos_collections VALUES ('0xc1', '00000000-0000-0000-0000-000000000e09', 300, 20, now() - interval '1 day');
 INSERT INTO public.ufc_aptos_listings
-SELECT 't' || g, '00000000-0000-0000-0000-000000000e09', '0x8a94446716e60160571b930bd1097b31c7788decbe4d375802bebfc79d928e7f', now() - interval '1 hour' FROM generate_series(1, 5) g;
+SELECT 't' || g, '00000000-0000-0000-0000-000000000e09', '0x80f686c7bba12a0fce839ff160cb69774715497288996b861528727ccd256cdb', now() - interval '1 hour' FROM generate_series(1, 5) g;
 INSERT INTO public.ufc_aptos_listings VALUES
+  -- 2026-12-24: the big Rarible dealer once named "UFC Strike store" is a collector here
+  ('td', '00000000-0000-0000-0000-000000000e09', '0x8a94446716e60160571b930bd1097b31c7788decbe4d375802bebfc79d928e7f', now() - interval '1 hour'),
   ('tc', '00000000-0000-0000-0000-000000000e09', '0xcollector', now() - interval '1 hour'),
-  ('ts', '00000000-0000-0000-0000-000000000e09', '0x8a94446716e60160571b930bd1097b31c7788decbe4d375802bebfc79d928e7f', now() - interval '9 days');
+  ('ts', '00000000-0000-0000-0000-000000000e09', '0x80f686c7bba12a0fce839ff160cb69774715497288996b861528727ccd256cdb', now() - interval '9 days');
 SELECT _assert_eq((SELECT mcap_usd || '/' || collector_held || '/' || issuer_held || '/' || minted || '/' || coalesce(burned::text, 'null') || '/' || mcap_minted_usd
                    FROM get_market_cap_board('collection', 'ufc_strike')),
   '825.00/275/25/1000/null/3000.00', 'UFC cap = FMV x Moments on Aptos in collectors'' wallets; own wallets and own live listings are issuer stock; Flow Moments are not counted');

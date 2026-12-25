@@ -11,7 +11,7 @@ import { censusRow, passIsHealthy, passIsTrusted, diffPass, holderCounts, walkQu
 
 const A = "0x" + "a".repeat(64)
 const B = "0x" + "b".repeat(64)
-const STORE = "0x8a94446716e60160571b930bd1097b31c7788decbe4d375802bebfc79d928e7f"
+const OWN = "0x80f686c7bba12a0fce839ff160cb69774715497288996b861528727ccd256cdb"
 const tok = (id: string, owners: string[], serial?: unknown) => ({
   token_data_id: id, token_properties: serial === undefined ? {} : { "Serial Number": serial },
   current_token_ownerships: owners.map((o) => ({ owner_address: o })),
@@ -99,7 +99,7 @@ describe("diffPass", () => {
 
 describe("holderCounts", () => {
   it("distinct holders, and UFC Strike's own stock counted apart", () => {
-    const rows = [A, A, B, STORE, STORE].map((o, i) => ({ token_data_id: "0x" + i, owner_address: o }))
+    const rows = [A, A, B, OWN, OWN].map((o, i) => ({ token_data_id: "0x" + i, owner_address: o }))
     expect(holderCounts(rows)).toEqual({ holders: 3, issuer_held: 2 })
   })
 })

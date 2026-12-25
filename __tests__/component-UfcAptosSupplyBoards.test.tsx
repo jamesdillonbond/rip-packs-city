@@ -14,25 +14,22 @@ const row = (o: Record<string, unknown> = {}) => ({
 })
 
 describe("UfcAptosSupplyBoards", () => {
-  it("renders both lists with counts in context and links each row to its edition page", () => {
+  it("renders the list with counts in context, links each row, and claims no stock for UFC Strike", () => {
     const { container, getByTestId } = render(
       <UfcAptosSupplyBoards failed={false} accent="#f00" boards={{
         scarcest: [row()],
-        storeStock: [row({ editionId: "ed-2", editionKey: "102", fighter: "Jiri Prochazka", issuerHeld: 1417, onAptos: 3873, float: 2456 })],
       }} />,
     )
     expect(getByTestId("ufc-supply-scarcest").textContent).toContain("3 on Aptos")
     expect(getByTestId("ufc-supply-scarcest").textContent).toContain("of 3,000 minted · 2 holders")
-    expect(getByTestId("ufc-supply-store").textContent).toContain("1,417 held")
-    expect(getByTestId("ufc-supply-store").textContent).toContain("of 3,873 on Aptos")
-    expect(Array.from(container.querySelectorAll("a")).map((a) => a.getAttribute("href"))).toEqual(["/ufc/edition/101", "/ufc/edition/102"])
+    expect(container.textContent).not.toMatch(/UFC Strike/)
+    expect(Array.from(container.querySelectorAll("a")).map((a) => a.getAttribute("href"))).toEqual(["/ufc/edition/101"])
   })
   it("says one holder, not '1 holders', and a row without an edition key is not a dead link", () => {
-    const { container } = render(<UfcAptosSupplyBoards failed={false} accent="#f00" boards={{ scarcest: [row({ holders: 1, editionKey: null })], storeStock: [] }} />)
+    const { container } = render(<UfcAptosSupplyBoards failed={false} accent="#f00" boards={{ scarcest: [row({ holders: 1, editionKey: null })] }} />)
     expect(container.textContent).toContain("1 holder")
     expect(container.textContent).not.toContain("1 holders")
     expect(container.querySelectorAll("a")).toHaveLength(0)
-    expect(container.textContent).toContain("UFC Strike's own wallets hold none right now.")
   })
   it("a failed read says it couldn't load; absent data renders nothing", () => {
     const failed = render(<UfcAptosSupplyBoards boards={null} failed accent="#f00" />)

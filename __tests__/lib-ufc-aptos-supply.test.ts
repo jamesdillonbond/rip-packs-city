@@ -84,11 +84,11 @@ describe("ufcAptosSupplySentence", () => {
     const s = ufcAptosSupplySentence(base)
     expect(s).toContain("526,719 of 1,990,001 minted Moments (26%)")
     expect(s).toContain("554 are listed on Rarible.")
-    expect(s).toContain("UFC Strike's own wallets hold 4,100.")
+    expect(s).toContain("UFC Strike's own account holds 4,100.")
   })
   it("says nothing about a figure it does not have", () => {
     const s = ufcAptosSupplySentence({ ...base, listed: null, issuerHeld: null })
-    expect(s).not.toMatch(/listed|own wallets/)
+    expect(s).not.toMatch(/listed|own account/)
   })
 })
 

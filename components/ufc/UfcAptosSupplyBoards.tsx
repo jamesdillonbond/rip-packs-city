@@ -1,6 +1,6 @@
 // components/ufc/UfcAptosSupplyBoards.tsx
 //
-// UFC Strike overview: two short supply lists from the Aptos holder census (2026-12-06).
+// UFC Strike overview: the short supply list from the Aptos holder census (2026-12-06).
 // Presentational only; the data and its three states come from lib/ufc-aptos-supply-boards.ts.
 
 import Link from "next/link"
@@ -52,12 +52,12 @@ export default function UfcAptosSupplyBoards({ boards, failed, accent }: { board
     if (!failed) return null
     return (
       <p className="rpc-mono" data-testid="ufc-supply-boards-unavailable" style={{ margin: "0 0 12px", fontSize: "var(--text-xs)", color: "var(--rpc-text-muted)" }}>
-        Couldn{"’"}t load the per-edition Aptos supply lists right now.
+        Couldn{"’"}t load the per-edition Aptos supply list right now.
       </p>
     )
   }
   return (
-    <div className="rpc-ov-2col">
+    <div>
       <List
         testId="ufc-supply-scarcest"
         label="Fewest on Aptos"
@@ -66,16 +66,6 @@ export default function UfcAptosSupplyBoards({ boards, failed, accent }: { board
         rows={boards.scarcest}
         lead={(r) => `${n(r.float)} on Aptos`}
         sub={(r) => `of ${n(r.minted)} minted · ${n(r.holders)} ${r.holders === 1 ? "holder" : "holders"}`}
-        accent={accent}
-      />
-      <List
-        testId="ufc-supply-store"
-        label="Still Held by UFC Strike"
-        note="Editions UFC Strike's own wallets hold the most of on Aptos: stock that has not reached a collector."
-        empty="UFC Strike's own wallets hold none right now."
-        rows={boards.storeStock}
-        lead={(r) => `${n(r.issuerHeld)} held`}
-        sub={(r) => `of ${n(r.onAptos)} on Aptos`}
         accent={accent}
       />
     </div>

@@ -3,8 +3,8 @@
 // UFC Strike's lowest live ask on Aptos, for the edition page (2026-11-25).
 //
 // WHY: UFC moved Flow -> Aptos and Rarible is its only venue there. Measured 2026-11-25 PT: Rarible
-// recorded 5 purchases across ALL Aptos collections from 09-13 to 11-25 (the last on 10-22), while UFC's
-// own store wallet listed 55 Moments 10-19..11-13. Asks are the only live price evidence, so the edition
+// recorded 5 purchases across ALL Aptos collections from 09-13 to 11-25 (the last on 10-22), while one
+// dealer listed 55 Moments 10-19..11-13. Asks are the only live price evidence, so the edition
 // page shows the cheapest single-Moment Rarible ask even while RPC still treats UFC's FMV as closed.
 //
 // SOURCE: v_ufc_aptos_edition_floor (service-role only), fed by scripts/ufc-aptos-listings.mjs, which

@@ -2,7 +2,7 @@
 // scripts/ufc-aptos-listings.mjs — UFC Strike: live Rarible listings on Aptos -> public.ufc_aptos_listings.
 //
 // Why (measured 2026-11-15): 255 live UFC listings on Rarible across 198 editions, and RPC's UFC FMV was ABOVE the
-// cheapest live ask on 100 of 166 editions. UFC's own store wallet (0x8a94…7e8f) posts ~78% of single listings.
+// cheapest live ask on 100 of 166 editions. One dealer (0x8a94…8e7f) posts ~78% of single listings.
 // v_ufc_aptos_edition_floor turns this table into a per-edition floor (edition page "UFC ASK", FMV ask ceiling).
 // Plan: claude/ufc-reopen-on-aptos-plan-2026-11-16.md (improvements backlog item 1).
 //

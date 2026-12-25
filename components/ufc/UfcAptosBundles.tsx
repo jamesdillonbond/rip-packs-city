@@ -30,7 +30,7 @@ function BundleRow({ b }: { b: UfcBundle }) {
             {saving != null && <span style={{ marginLeft: 8, fontSize: "var(--text-xs)", fontWeight: 700, color: "var(--rpc-success-text)" }}>{saving}% less</span>}
           </div>
           <div className="rpc-mono" style={{ fontSize: 11, color: "var(--rpc-text-muted)", lineHeight: 1.5 }}>
-            {bundleSinglesLine(b)}{b.fromStore ? " · from the UFC Strike store" : ""}
+            {bundleSinglesLine(b)}
           </div>
         </div>
         <div className="rpc-mono" style={{ textAlign: "right", flexShrink: 0 }}>

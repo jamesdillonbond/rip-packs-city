@@ -20,14 +20,14 @@ import { bannerCopy } from "@/lib/marketplace-status-banner"
 
 afterEach(cleanup)
 
-const STORE = "0x8a94446716e60160571b930bd1097b31c7788decbe4d375802bebfc79d928e7f"
+const DEALER = "0x8a94446716e60160571b930bd1097b31c7788decbe4d375802bebfc79d928e7f"
 const BUYER = "0x721f786f5728483d0ce359a7179332246622ed7999e514df19fe17bfc78f7f9b"
 const FLOW = "0x4ecf6aaa3a6bfe3a"
 
 function sale(o: Record<string, unknown> = {}): any {
   return {
     serial_number: 733, price_usd: 3, marketplace: "rarible", source: "aptos_indexer_v1",
-    buyer_address: BUYER, seller_address: STORE, nft_id: "0xc1bd", transaction_hash: "0x8713",
+    buyer_address: BUYER, seller_address: DEALER, nft_id: "0xc1bd", transaction_hash: "0x8713",
     sold_at: "2026-10-22T08:56:20Z", parallel: null, ...o,
   }
 }
@@ -41,9 +41,13 @@ describe("Aptos sale rows", () => {
     expect(hrefs).toContain(`https://explorer.aptoslabs.com/account/${BUYER}?network=mainnet`)
   })
 
-  it("name UFC's own store wallet instead of a truncated address", () => {
-    const { container } = render(<SalesTablePaginated {...props([sale()])} />)
-    expect(container.textContent).toContain("UFC Strike store")
+  it("name UFC Strike's own account, and never call the big Rarible dealer UFC Strike's store", () => {
+    const dealer = render(<SalesTablePaginated {...props([sale()])} />)
+    expect(dealer.container.textContent).toContain("0x8a94…8e7f")
+    expect(dealer.container.textContent).not.toContain("UFC Strike")
+    cleanup()
+    const own = render(<SalesTablePaginated {...props([sale({ seller_address: "0x80f686c7bba12a0fce839ff160cb69774715497288996b861528727ccd256cdb" })])} />)
+    expect(own.container.textContent).toContain("UFC Strike")
   })
 
   it("mark the venue: Aptos · Rarible / Aptos · Tradeport", () => {

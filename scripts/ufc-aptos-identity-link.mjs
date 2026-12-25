@@ -13,7 +13,7 @@
 //   1. get_ufc_identity_link_candidates(p_per_wallet) — saved Flow wallets with NO link yet, and Moments they still
 //      held as far as RPC's records go (last recorded Flow buyer, or acquired with no later sale to anyone else).
 //   2. For each candidate: the Aptos token with that collection + "Serial Number", then its FIRST transfer. Only a
-//      first transfer made by UFC's issuer::mint_for counts; UFC's own store/issuer wallets never count as a user's.
+//      first transfer made by UFC's issuer::mint_for counts; UFC's own issuer account never counts as a user's.
 //   3. Per wallet, tally mint recipients. Link a recipient only when at least MIN_AGREE Moments agree AND it holds at
 //      least MIN_SHARE of the Moments found on Aptos (a user with two Aptos wallets can link both). Confidence 'high'
 //      only when every found Moment agrees and there are at least HIGH_AGREE of them; otherwise 'medium'.
@@ -39,7 +39,7 @@ import { readWithTimeoutRetry } from "./lib/retry-statement-timeout.mjs"
 
 const INDEXER = "https://api.mainnet.aptoslabs.com/v1/graphql"
 const ISSUER = "0x80f686c7bba12a0fce839ff160cb69774715497288996b861528727ccd256cdb"
-const UFC_OWN = new Set([ISSUER, "0x8a94446716e60160571b930bd1097b31c7788decbe4d375802bebfc79d928e7f"])
+const UFC_OWN = new Set([ISSUER])
 const MIN_AGREE = 3
 const MIN_SHARE = 0.3
 const HIGH_AGREE = 5

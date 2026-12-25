@@ -10,10 +10,10 @@ const ED = "e0000000-0000-0000-0000-000000000001"
 
 describe("UfcMomentChain", () => {
   it("an Aptos Moment says so, tagged Aptos, with Rarible and explorer links", async () => {
-    stub({ ok: true, body: { chain: "aptos", rarible_url: "https://rarible.com/collection/aptos/0xabc/items", explorer_url: "https://explorer.aptoslabs.com/token/0xt?network=mainnet", held_by_ufc: "UFC Strike store" } })
+    stub({ ok: true, body: { chain: "aptos", rarible_url: "https://rarible.com/collection/aptos/0xabc/items", explorer_url: "https://explorer.aptoslabs.com/token/0xt?network=mainnet", held_by_ufc: "UFC Strike" } })
     const { findByTestId, container } = render(<UfcMomentChain editionId={ED} serial={7} />)
     const box = await findByTestId("ufc-moment-chain")
-    expect(box.textContent).toContain("lives on Aptos, held by UFC Strike store")
+    expect(box.textContent).toContain("lives on Aptos, held by UFC Strike")
     expect(container.querySelector('[data-testid="chain-tag"]')?.textContent).toBe("Aptos")
     expect([...container.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toContain("https://rarible.com/collection/aptos/0xabc/items")
   })

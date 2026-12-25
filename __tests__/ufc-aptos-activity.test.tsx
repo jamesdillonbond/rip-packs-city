@@ -10,7 +10,7 @@ vi.mock("@/lib/supabase", () => ({ supabaseAdmin: { rpc: () => Promise.resolve({
 
 const NOW = "2026-12-24T18:00:00.000Z"
 const ev = (over: Record<string, unknown> = {}) => ({
-  kind: "sale", at: "2026-12-24T17:30:00Z", moments: 1, serial: 18, price_usd: 86.48, estimated: false, from_store: false,
+  kind: "sale", at: "2026-12-24T17:30:00Z", moments: 1, serial: 18, price_usd: 86.48, estimated: false,
   edition_key: "MACKENZIE-DERN-147", player: "Mackenzie Dern", set_name: "Dern vs Ribas 2", ...over,
 })
 const raw = (over: Record<string, unknown> = {}) => ({
@@ -78,11 +78,11 @@ describe("UfcAptosActivityPanel", () => {
   })
 
   it("marks a converted price and says when the feed last caught up if it is behind", async () => {
-    serve(raw({ current: false, events: [ev({ kind: "listing", estimated: true, price_usd: 0.33, from_store: true })] }))
+    serve(raw({ current: false, events: [ev({ kind: "listing", estimated: true, price_usd: 0.33 })] }))
     render(<UfcAptosActivityPanel accent="#fff" />)
     const panel = await screen.findByTestId("ufc-aptos-activity")
     expect(panel.textContent).toContain("≈$0.33")
-    expect(panel.textContent).toContain("by the UFC Strike store")
+    expect(panel.textContent).not.toContain("UFC Strike store")
     expect(panel.textContent).toContain("last caught up 4m ago")
   })
 

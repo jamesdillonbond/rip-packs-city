@@ -33,8 +33,10 @@ export function isUfcAptosBinder(collectionSlug: string | null | undefined): boo
 // addresses. The sales tables linked every buyer/seller into RPC's wallet analyzer,
 // /<collection>/collection?wallet=<addr>, which reads FLOW wallets — an Aptos address there is
 // a link to a wallet page that cannot describe that collector. Aptos addresses go to the Aptos
-// explorer instead, and UFC's own two wallets are named (78 % of UFC's single Rarible listings
-// on 2026-11-15 came from the store wallet).
+// explorer instead, and UFC Strike's own account (the one that mints) is named.
+// ⛔ 2026-12-24: 0x8a94…8e7f was named "UFC Strike store" here for a month because it posts most Rarible listings.
+// It is a private dealer (migration 20261225044551). Volume is not evidence of who owns a wallet: name one only when
+// it signs the issuer's contract or UFC Strike publishes it.
 
 const APTOS_ACCOUNT_RE = /^0x[0-9a-fA-F]{64}$/
 
@@ -47,9 +49,8 @@ export function isAptosAccountAddress(value: string | null | undefined): boolean
 export const UFC_APTOS_NOT_INDEXED_COPY =
   "RPC hasn't indexed UFC Moments for this Aptos wallet yet. Search it on the Binder tab to see what it holds."
 
-/** UFC Strike's own Aptos wallets, by lowercase address. */
+/** UFC Strike's own Aptos account, by lowercase address. */
 export const UFC_APTOS_KNOWN_WALLETS: Readonly<Record<string, string>> = {
-  "0x8a94446716e60160571b930bd1097b31c7788decbe4d375802bebfc79d928e7f": "UFC Strike store",
   "0x80f686c7bba12a0fce839ff160cb69774715497288996b861528727ccd256cdb": "UFC Strike",
 }
 
@@ -265,14 +266,14 @@ export function ufcAptosSupplySentence(t: UfcAptosSupplyTotals): string {
     parts.push(t.recent.added > 0 ? `${n(t.recent.added)} migrated since ${since}.` : `None migrated since ${since}.`)
   }
   if (t.listed != null) parts.push(`${n(t.listed)} are listed on Rarible.`)
-  if (t.issuerHeld != null && t.issuerHeld > 0) parts.push(`UFC Strike's own wallets hold ${n(t.issuerHeld)}.`)
+  if (t.issuerHeld != null && t.issuerHeld > 0) parts.push(`UFC Strike's own account holds ${n(t.issuerHeld)}.`)
   return parts.join(" ")
 }
 
-// ── Supply boards on the UFC overview (2026-12-06) ───────────────────────────────────────────────────
-// Two short lists from the per-edition Aptos counts (ufc_aptos_collections, written by the census lane):
-// the editions with the fewest Moments in collectors' hands on Aptos, and the editions UFC Strike's own
-// wallets still hold the most of. Client-safe types + the pure picker; the reader is lib/ufc-aptos-supply-boards.ts.
+// ── Supply board on the UFC overview (2026-12-06) ────────────────────────────────────────────────────
+// A short list from the per-edition Aptos counts (ufc_aptos_collections): the editions with the fewest Moments in
+// collectors' hands on Aptos. A second list, "Still Held by UFC Strike", was removed 2026-12-24: it was a private
+// dealer's stock, and UFC Strike's own account never holds more than 7 of an edition. Client-safe types + the pure picker; the reader is lib/ufc-aptos-supply-boards.ts.
 
 export interface UfcAptosSupplyBoardRow {
   editionId: string
@@ -290,7 +291,6 @@ export interface UfcAptosSupplyBoardRow {
 
 export interface UfcAptosSupplyBoards {
   scarcest: UfcAptosSupplyBoardRow[]
-  storeStock: UfcAptosSupplyBoardRow[]
 }
 
 export interface UfcAptosSupplyCountRow {
@@ -306,9 +306,8 @@ export interface UfcAptosSupplyCountRow {
  * Scarcest = smallest collector float of at least 1 among editions that are NOT fully on Aptos (a 1-of-1 with
  * its one Moment on Aptos is scarce by its mint, which the page already says; this list is about a small
  * tradable float against a larger mint). Ties: the larger mint first (the wider gap), then id.
- * Store stock = most held by UFC Strike, at least 1.
  */
-export function pickUfcAptosSupplyBoards(rows: readonly UfcAptosSupplyCountRow[], limit = 5): { scarcest: Omit<UfcAptosSupplyBoardRow, "editionKey" | "fighter" | "setName">[]; storeStock: Omit<UfcAptosSupplyBoardRow, "editionKey" | "fighter" | "setName">[] } {
+export function pickUfcAptosSupplyBoards(rows: readonly UfcAptosSupplyCountRow[], limit = 5): { scarcest: Omit<UfcAptosSupplyBoardRow, "editionKey" | "fighter" | "setName">[] } {
   const ok = [] as Omit<UfcAptosSupplyBoardRow, "editionKey" | "fighter" | "setName">[]
   for (const r of rows) {
     const { edition_id: id, current_supply: cur, max_supply: max, holders, issuer_held: iss } = r
@@ -318,6 +317,5 @@ export function pickUfcAptosSupplyBoards(rows: readonly UfcAptosSupplyCountRow[]
   }
   const byId = (a: { editionId: string }, b: { editionId: string }) => (a.editionId < b.editionId ? -1 : a.editionId > b.editionId ? 1 : 0)
   const scarcest = ok.filter((r) => r.float >= 1 && r.onAptos < r.minted).sort((a, b) => a.float - b.float || b.minted - a.minted || byId(a, b)).slice(0, limit)
-  const storeStock = ok.filter((r) => r.issuerHeld >= 1).sort((a, b) => b.issuerHeld - a.issuerHeld || byId(a, b)).slice(0, limit)
-  return { scarcest, storeStock }
+  return { scarcest }
 }

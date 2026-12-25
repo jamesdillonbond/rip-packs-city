@@ -7,7 +7,7 @@ import { runUfcAptosMarketTool } from "@/lib/concierge/ufc-aptos-market-tool"
 const A = "0x" + "a".repeat(60) + "beef"
 const activity = {
   as_of: "2026-12-24T21:00:00Z", current: true, sales_30d: 27, volume_30d_usd: 263.22, buyers_30d: 2, migrated_7d: 1204,
-  events: [{ kind: "sale", at: "2026-12-23T18:00:00Z", moments: 1, serial: 7, price_usd: 1.36, estimated: false, from_store: true, edition_key: "ERIN X", player: "Erin Blanchfield", set_name: "Submission" }],
+  events: [{ kind: "sale", at: "2026-12-23T18:00:00Z", moments: 1, serial: 7, price_usd: 1.36, estimated: false, edition_key: "ERIN X", player: "Erin Blanchfield", set_name: "Submission" }],
 }
 const owners = [{ owner_address: A, moment_count: 41, low_serial: 12, total_holders: 427, total_moments: 1734 }]
 type Res = { data: unknown; error: unknown }
@@ -20,15 +20,15 @@ describe("get_ufc_aptos_market tool", () => {
   it("answers recent sales with 30-day facts and an edition link, and no wallet address", async () => {
     const out = await runUfcAptosMarketTool({}, { supabase: db({ get_ufc_aptos_activity: { data: activity, error: null } }) })
     expect(out).toMatchObject({ status: "ok", current: true, single_sales_30d: 27, buyers_30d: 2, moments_moved_from_flow_7d: 1204 })
-    expect((out.latest as any[])[0]).toMatchObject({ what: "Sold", title: "Erin Blanchfield #7", price_usd: 1.36, seller_is_ufc_strike_store: true, edition: "/ufc/edition/ERIN%20X" })
-    expect(JSON.stringify(out)).not.toMatch(/0x[0-9a-f]{16}/)
+    expect((out.latest as any[])[0]).toMatchObject({ what: "Sold", title: "Erin Blanchfield #7", price_usd: 1.36, edition: "/ufc/edition/ERIN%20X" })
+    expect(JSON.stringify(out)).not.toMatch(/0x[0-9a-f]{16}|store/)
   })
-  const bundle = (over: Record<string, unknown> = {}) => ({ listing: "0xb", price_usd: 4.59, price_apt: 13, moments: 2, with_single: 2, singles_usd: 7.21, from_store: true, items: [{ player: "Dan Ige", serial: 1, edition_key: "D", single_usd: 5 }, { player: "Dan Ige", serial: 2, edition_key: "D", single_usd: 2.21 }], ...over })
+  const bundle = (over: Record<string, unknown> = {}) => ({ listing: "0xb", price_usd: 4.59, price_apt: 13, moments: 2, with_single: 2, singles_usd: 7.21, items: [{ player: "Dan Ige", serial: 1, edition_key: "D", single_usd: 5 }, { player: "Dan Ige", serial: 2, edition_key: "D", single_usd: 2.21 }], ...over })
   it("names the best-value bundles, compares only when every Moment inside is listed, and never calls a failed read 'none'", async () => {
     const ask = async (b: Res) => runUfcAptosMarketTool({}, { supabase: db({ get_ufc_aptos_activity: { data: activity, error: null }, get_ufc_aptos_bundles: b }) })
     const ok = await ask({ data: { current: true, checked_at: "x", bundles: [bundle(), bundle({ with_single: 1, listing: "0xc" })] }, error: null })
     expect(ok.bundles_for_sale).toBe(2)
-    expect((ok.best_value_bundles as any[])[0]).toEqual({ moments: 2, price_usd: 4.59, price_apt: 13, one_at_a_time_usd: 7.21, percent_less: 36, seller_is_ufc_strike_store: true, fighters: ["Dan Ige"] })
+    expect((ok.best_value_bundles as any[])[0]).toEqual({ moments: 2, price_usd: 4.59, price_apt: 13, one_at_a_time_usd: 7.21, percent_less: 36, fighters: ["Dan Ige"] })
     expect((ok.best_value_bundles as any[])[1]).toMatchObject({ one_at_a_time_usd: null, percent_less: null })
     for (const b of [{ data: null, error: { message: "boom" } }, { data: { current: false, bundles: [] }, error: null }]) {
       const out = await ask(b)

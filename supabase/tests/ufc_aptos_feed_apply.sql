@@ -5,7 +5,7 @@
 --   F1. a changed Moment takes the indexer's CURRENT owner, and a re-read window changes nothing;
 --   F2. a Moment with no owner row is burned and leaves the census; one with no reading, or two owners, is left alone;
 --   F3. an older answer never overwrites a newer one;
---   F4. touched editions' token / holder / store counts are recounted;
+--   F4. touched editions' token / holder / own-account counts are recounted;
 --   F5. a listing ends when its Moment leaves the listing object;
 --   F6. a purchase function nobody taught the lane is named;
 --   B1. an accepted offer books the party that PAID as buyer (the script had it reversed);
@@ -149,9 +149,7 @@ begin
   update public.ufc_aptos_collections c
      set census_tokens = n.tokens, holders = n.holders, issuer_held = n.own, holders_read_at = now()
     from (select t.coll, count(x.token_data_id)::int tokens, count(distinct x.owner_address)::int holders,
-                 (count(*) filter (where x.owner_address in (
-                    '0x8a94446716e60160571b930bd1097b31c7788decbe4d375802bebfc79d928e7f',
-                    '0x80f686c7bba12a0fce839ff160cb69774715497288996b861528727ccd256cdb')))::int own
+                 (count(*) filter (where x.owner_address = '0x80f686c7bba12a0fce839ff160cb69774715497288996b861528727ccd256cdb'))::int own
             from (select distinct r->'current_token_data'->>'collection_id' coll from jsonb_array_elements(p_rows) r) t
             left join public.ufc_aptos_census x on x.aptos_collection_id = t.coll
            group by t.coll) n
@@ -346,7 +344,7 @@ end
 $function$;
 -- <<< END verbatim ufc_aptos_market_tx_book <<<
 
--- fixtures: S = UFC Strike's store, C = a collector, L = a listing object; T1..T4 = Moments
+-- fixtures: S = the big Rarible dealer, a collector, C = a collector, L = a listing object; T1..T4 = Moments
 CREATE FUNCTION pg_temp.a(c text) RETURNS text LANGUAGE sql AS $$ select '0x' || repeat(c, 64) $$;
 CREATE FUNCTION pg_temp.s() RETURNS text LANGUAGE sql AS $$ select '0x8a94446716e60160571b930bd1097b31c7788decbe4d375802bebfc79d928e7f' $$;
 CREATE FUNCTION pg_temp.ev(v bigint, i int, fn text, tok text, f text, t text, owners jsonb) RETURNS jsonb LANGUAGE sql AS $$
@@ -362,7 +360,7 @@ INSERT INTO ufc_aptos_census VALUES
   (pg_temp.a('3'), pg_temp.a('c'), '00000000-0000-0000-0000-0000000000ed', pg_temp.a('b'), 3, now());
 INSERT INTO ufc_aptos_listings VALUES (pg_temp.a('9'), pg_temp.a('1'), pg_temp.a('c'), '00000000-0000-0000-0000-0000000000ed', 93, 'single', 'rarible', 60, null, pg_temp.s(), 50, now(), now());
 
--- v100: T1's listing is cancelled into the store and handed to the collector (a real accepted offer); T2 burned; T3 unreadable
+-- v100: T1's listing is cancelled back to its seller and handed to the collector (a real accepted offer); T2 burned; T3 unreadable
 CREATE TEMP TABLE r1 AS SELECT jsonb_build_array(
   pg_temp.ev(100, 0, :'R' || '::offers::accept', pg_temp.a('1'), pg_temp.a('9'), pg_temp.s(), pg_temp.own(pg_temp.a('d'), 100)),
   pg_temp.ev(100, 2, :'R' || '::offers::accept', pg_temp.a('1'), pg_temp.s(), pg_temp.a('d'), pg_temp.own(pg_temp.a('d'), 100)),

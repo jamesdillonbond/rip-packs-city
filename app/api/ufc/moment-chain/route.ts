@@ -13,8 +13,8 @@
 // keeps minutes old). The chain's indexer is asked only when that copy says it is not current, or cannot be read:
 // production has no Aptos key, and the anonymous limit cost visitors the answer.
 // The Aptos owner is NOT returned: on a Flow Moment's page it would publish the Flow→Aptos owner link that
-// RPC keeps internal (claude/ufc-reopen-on-aptos-plan-2026-11-16.md). `held_by_ufc` names only UFC's own
-// wallets (the store / issuer), which is what tells a collector the Moment is buyable from UFC.
+// RPC keeps internal (claude/ufc-reopen-on-aptos-plan-2026-11-16.md). `held_by_ufc` names only UFC Strike's
+// own account, the one that mints.
 
 import { NextRequest, NextResponse } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"

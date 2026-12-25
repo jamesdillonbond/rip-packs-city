@@ -28,7 +28,6 @@ export interface UfcBundle {
   singlesUsd: number | null
   /** How many of the Moments also have a single listing. */
   withSingle: number
-  fromStore: boolean
   items: UfcBundleItem[]
 }
 
@@ -58,7 +57,6 @@ export function parseUfcBundles(raw: unknown): { ok: true; data: UfcBundles } | 
     bundles.push({
       listing, priceUsd: price, priceApt: num(b.price_apt), moments, withSingle,
       singlesUsd: withSingle === moments && singles != null && singles > 0 ? singles : null,
-      fromStore: b.from_store === true,
       items: (b.items as Array<Record<string, unknown>>).map((i) => ({
         editionKey: str(i?.edition_key), player: str(i?.player), setName: str(i?.set_name), tier: str(i?.tier),
         serial: num(i?.serial), singleUsd: num(i?.single_usd),

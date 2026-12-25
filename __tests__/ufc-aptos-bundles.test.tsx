@@ -11,7 +11,7 @@ vi.mock("@/lib/supabase", () => ({ supabaseAdmin: { rpc: () => Promise.resolve({
 
 const item = (over: Record<string, unknown> = {}) => ({ edition_key: "DAN IGE-1", player: "Dan Ige", set_name: "UFC 247", tier: "COMMON", serial: 7, single_usd: 5, ...over })
 const bundle = (over: Record<string, unknown> = {}) => ({
-  listing: "0xb1", price_usd: 4.59, price_apt: 13, moments: 2, with_single: 2, singles_usd: 7.21, listed_at: "2026-12-15T00:22:33Z", from_store: true,
+  listing: "0xb1", price_usd: 4.59, price_apt: 13, moments: 2, with_single: 2, singles_usd: 7.21, listed_at: "2026-12-15T00:22:33Z",
   items: [item(), item({ serial: 8, single_usd: null })], ...over,
 })
 const raw = (bundles: unknown[], over: Record<string, unknown> = {}) => ({ checked_at: "2026-12-24T20:51:38Z", current: true, bundles, ...over })

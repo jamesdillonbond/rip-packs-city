@@ -23,20 +23,14 @@ describe("pickUfcAptosSupplyBoards", () => {
     expect(scarcest.find((r) => r.editionId === "f")).toBeUndefined()
     expect(scarcest.find((r) => r.editionId === "d")).toBeUndefined() // all of it is UFC Strike's own: no collector float
   })
-  it("store stock = most held by UFC Strike, at least 1", () => {
-    const { storeStock } = pickUfcAptosSupplyBoards([c("a", 500, 3000, 90, 417), c("b", 300, 1000, 2, 0), c("c", 50, 500, 1, 12)])
-    expect(storeStock.map((r) => `${r.editionId}:${r.issuerHeld}`)).toEqual(["a:417", "c:12"])
-  })
-  it("an edition with any unread or impossible count is in neither list (a missing read is not 0)", () => {
-    const { scarcest, storeStock } = pickUfcAptosSupplyBoards([c("a", 3, 100, null, 0), c("b", 3, 100, 2, null), c("c", null, 100, 1, 0), c("d", 200, 100, 5, 0), c("e", 5, 100, 2, 9)])
+  it("an edition with any unread or impossible count is not in the list (a missing read is not 0)", () => {
+    const { scarcest } = pickUfcAptosSupplyBoards([c("a", 3, 100, null, 0), c("b", 3, 100, 2, null), c("c", null, 100, 1, 0), c("d", 200, 100, 5, 0), c("e", 5, 100, 2, 9)])
     expect(scarcest).toEqual([])
-    expect(storeStock).toEqual([])
   })
   it("keeps at most the limit", () => {
     const rows = Array.from({ length: 20 }, (_, i) => c("e" + String(i).padStart(2, "0"), i + 1, 100, 1, 1))
     const b = pickUfcAptosSupplyBoards(rows, 5)
     expect(b.scarcest).toHaveLength(5)
-    expect(b.storeStock).toHaveLength(5)
   })
 })
 
@@ -60,7 +54,7 @@ describe("readUfcAptosSupplyBoards", () => {
     expect(r.ok).toBe(true)
     if (!r.ok) return
     expect(r.boards.scarcest[0]).toMatchObject({ editionId: "a", editionKey: "101", fighter: "Royce Gracie", float: 3, minted: 3000, holders: 2 })
-    expect(r.boards.storeStock[0]).toMatchObject({ editionId: "b", issuerHeld: 417, onAptos: 500 })
+    expect(Object.keys(r.boards)).toEqual(["scarcest"]) // no "Still Held by UFC Strike" list: it was a dealer's stock
   })
   it("a failed read, a clamped page or a failed name read is ok:false, never a shorter list", async () => {
     expect(await readUfcAptosSupplyBoards(fakeDb({ ufc_aptos_collections: { data: null, error: { message: "x" } } }))).toEqual({ ok: false })

@@ -402,7 +402,7 @@ async function fetchCandyTopOwners(editionId: string): Promise<TopOwnerRow[]> {
 }
 
 // UFC Strike (2026-12-24): exact, from every UFC Moment on Aptos (ufc_aptos_census, kept current by the change
-// feed). UFC's own wallets are left out and a listed Moment counts for its seller; no rows while the census is stale.
+// feed). UFC's own account is left out and a listed Moment counts for its seller; no rows while the census is stale.
 async function fetchUfcTopOwners(editionId: string): Promise<TopOwnerRow[]> {
   return sectionRows<TopOwnerRow>("ufc edition top owners", "get_ufc_edition_top_owners", { p_edition_id: editionId, p_limit: 10 })
 }

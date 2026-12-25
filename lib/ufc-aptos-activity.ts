@@ -18,7 +18,6 @@ export interface UfcAptosEvent {
   priceUsd: number
   /** Converted at the latest APT close, not the sale day's own (a listing, or a sale from today). */
   estimated: boolean
-  fromStore: boolean
   editionKey: string | null
   player: string | null
   setName: string | null
@@ -52,7 +51,7 @@ export function parseUfcAptosActivity(raw: unknown): { ok: true; activity: UfcAp
     if (!kind || !KINDS.has(kind) || !at || Number.isNaN(Date.parse(at)) || price == null || price <= 0 || moments == null || moments < 1) continue
     events.push({
       kind: kind as UfcAptosEventKind, at, moments, serial: num(e.serial), priceUsd: price, estimated: e.estimated === true,
-      fromStore: e.from_store === true, editionKey: str(e.edition_key), player: str(e.player), setName: str(e.set_name),
+      editionKey: str(e.edition_key), player: str(e.player), setName: str(e.set_name),
     })
   }
   return {

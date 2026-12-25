@@ -1,15 +1,14 @@
 // lib/ufc-aptos-supply-boards.ts
 //
-// UFC Strike overview: "Fewest on Aptos" and "Still in UFC Strike's store" (2026-12-06).
+// UFC Strike overview: "Fewest on Aptos" (2026-12-06).
 //
 // WHY: the migration to Aptos is opt-in, so an edition minted to 3,000 can have a handful of Moments a
-// collector can actually buy, and UFC Strike's own wallets still hold unsold stock of others. Both are the
-// first questions a UFC collector asks about supply, and both are answered by counts the census lane already
-// writes per edition (ufc_aptos_collections: current_supply, holders, issuer_held).
+// collector can actually buy. The first question a UFC collector asks about supply, answered by counts already
+// written per edition (ufc_aptos_collections: current_supply, holders, issuer_held).
 //
 // THREE STATES: `ok:false` = a read failed or was clamped (the page says it couldn't load); `ok:true` with
-// empty lists = the counts exist and nothing qualifies. An edition with any unread count is left out of both
-// lists (pickUfcAptosSupplyBoards), and the lists are withheld entirely until MOST editions have holder
+// an empty list = the counts exist and nothing qualifies. An edition with any unread count is left out
+// (pickUfcAptosSupplyBoards), and the list is withheld entirely until MOST editions have holder
 // counts: a "scarcest" list picked from a third of the editions would name the wrong ones.
 
 import { supabaseAdmin } from "@/lib/supabase"
@@ -43,7 +42,7 @@ export async function readUfcAptosSupplyBoards(
     if (counted < mapped.length * MIN_HOLDER_COVERAGE) return { ok: false }
 
     const picked = pickUfcAptosSupplyBoards(mapped)
-    const ids = Array.from(new Set([...picked.scarcest, ...picked.storeStock].map((r) => r.editionId)))
+    const ids = Array.from(new Set(picked.scarcest.map((r) => r.editionId)))
     const names = new Map<string, { external_id: string | null; player_name: string | null; set_name: string | null }>()
     if (ids.length > 0) {
       const edRes = await withQueryDeadline<Raw>(
@@ -59,7 +58,7 @@ export async function readUfcAptosSupplyBoards(
       const e = names.get(r.editionId)
       return { ...r, editionKey: e?.external_id ?? null, fighter: e?.player_name ?? null, setName: e?.set_name ?? null }
     }
-    return { ok: true, boards: { scarcest: picked.scarcest.map(named), storeStock: picked.storeStock.map(named) } }
+    return { ok: true, boards: { scarcest: picked.scarcest.map(named) } }
   } catch {
     return { ok: false }
   }

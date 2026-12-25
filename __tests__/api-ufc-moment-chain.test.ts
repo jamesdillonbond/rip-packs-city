@@ -45,9 +45,9 @@ describe("GET /api/ufc/moment-chain", () => {
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).variables.p).toEqual({ "Serial Number": "733" })
   })
 
-  it("names UFC's own store wallet as the holder (it is buyable from UFC)", async () => {
-    fetchMock.mockResolvedValueOnce(ok([{ owner_address: "0x8a94446716e60160571b930bd1097b31c7788decbe4d375802bebfc79d928e7f", token_data_id: "0xtok" }]))
-    expect((await (await GET(req(`?edition=${ED}&serial=1`))).json()).held_by_ufc).toBe("UFC Strike store")
+  it("names UFC Strike's own account as the holder", async () => {
+    fetchMock.mockResolvedValueOnce(ok([{ owner_address: "0x80f686c7bba12a0fce839ff160cb69774715497288996b861528727ccd256cdb", token_data_id: "0xtok" }]))
+    expect((await (await GET(req(`?edition=${ED}&serial=1`))).json()).held_by_ufc).toBe("UFC Strike")
   })
 
   it("a mapped edition whose serial is not on Aptos is Flow", async () => {
@@ -82,11 +82,11 @@ describe("GET /api/ufc/moment-chain", () => {
   })
 
   // 2026-12-24: RPC's own copy (the change feed's census) answers first; the indexer is the fallback.
-  const STORE = "0x8a94446716e60160571b930bd1097b31c7788decbe4d375802bebfc79d928e7f"
+  const STORE = "0x80f686c7bba12a0fce839ff160cb69774715497288996b861528727ccd256cdb"
   it("a current own copy answers without asking the indexer, on Aptos and on Flow", async () => {
     db.own = { mapped: true, current: true, token_data_id: "0xtok", aptos_collection_id: "0xabc", ufc_wallet: STORE }
     const body = await (await GET(req(`?edition=${ED}&serial=5`))).json()
-    expect(body).toMatchObject({ chain: "aptos", token_data_id: "0xtok", held_by_ufc: "UFC Strike store", rarible_url: "https://rarible.com/collection/aptos/0xabc/items" })
+    expect(body).toMatchObject({ chain: "aptos", token_data_id: "0xtok", held_by_ufc: "UFC Strike", rarible_url: "https://rarible.com/collection/aptos/0xabc/items" })
     db.own = { mapped: true, current: true, token_data_id: null, aptos_collection_id: null, ufc_wallet: null }
     expect(await (await GET(req(`?edition=${ED}&serial=6`))).json()).toEqual({ chain: "flow" })
     expect(fetchMock).not.toHaveBeenCalled()

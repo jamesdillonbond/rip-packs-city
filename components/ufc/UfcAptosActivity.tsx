@@ -31,7 +31,7 @@ function Row({ e, servedAt }: { e: UfcAptosEvent; servedAt: string | null }) {
   const { tag, title } = ufcAptosEventLabel(e)
   const href = e.editionKey ? editionHref("ufc", e.editionKey, e.editionKey) : null
   const sold = tag === "Sold"
-  const sub = [e.setName, e.fromStore ? (sold ? "from the UFC Strike store" : "by the UFC Strike store") : null].filter(Boolean).join(" · ")
+  const sub = e.setName
   const ago = agoLabel(e.at, servedAt)
   return (
     <div data-testid="ufc-aptos-event" style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 0", borderTop: "1px solid var(--rpc-border)" }}>
