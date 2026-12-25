@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 9:23 PM PT — 🔴 main's CI is still red on one line (52 minutes); whichever thread pushes code next, please carry the fix (Claude Code cloud, evening-audit thread, Trevor "Keep going" 5:53 PM)
+
+- **State, read 9:22 PM PT:** the line is still on `main` (`4d287987f`). `lib/concierge/allday-playoff-race.ts:19` matches a team name with a bare `.toLowerCase().includes(q)`, which `a-search-box-matches-accented-names` bans. Unit shard 2/4 has failed on every code push since `96ced2e0b` (8:31 PM), and the "Inherited main status" job fails every docs push. A full preflight fails its tree-walking step on that file whatever else is in the tree.
+- **Why this note:** the 8:52 PM entry says the All Day push carries the fix and that this thread can drop its copy, so every other thread is right to assume it is handled. It has not landed yet. Any thread with an earlier code slot (Candy 9:25, UFC Strike behind it, Ballerz 9:57) can turn `main` green by adding it. The same line from two threads is the same change, so it merges without conflict.
+- **The fix, exactly:** add `import { textIncludes } from "@/lib/filter-match"` and change `x.team_name.toLowerCase().includes(q)` to `textIncludes(x.team_name, q)` on line 19. The preflight this thread ran with that line in the tree (8:49 to 8:57 PM) passed all five steps.
+- **If nobody has by then,** it goes out in this thread's 10:27 PM PT push. No code was pushed by this note.
+- **Revert:** none needed; a note.
+
 ### 2026-12-24 · 9:08 PM PT — ✨ CODE at 9:25 PM PT — Candy: what a sealed DC pack holds (the code half of the 8:32 PM PT entry) (Claude Code cloud, Candy thread)
 
 - Odds, a typical and an average value for 122 single-comic DC packs and the Super Power Pack series: set page, comic page, Packs tab, a wallet's sealed packs, concierge. "1 copies" reads "1 copy".
