@@ -348,6 +348,40 @@ describe("ItemMarket / ItemDetail — populated paths", () => {
     expect(out).toContain("No minted Baller has the number 99999.")
   })
 
+  // 2026-12-25: an EMPTY page other than the first (a typed or stale ?page=) borrowed the list's empty copy:
+  // `?number=5&page=2` read "No minted Baller has the number 5." about a Baller that exists on page 1.
+  it("BALLERZ catalog: an empty page past the first says the PAGE is empty, keeps the filters in the way back, and claims nothing about the list", async () => {
+    reads.ballerz.mockResolvedValue({ ok: true, value: { rows: [], total: 1 } })
+    const out = await html(ItemMarket({ collection: ballerz, searchParams: { number: "5", page: "2" } }))
+    expect(out).toContain('data-state="past-the-end"')
+    expect(out).toContain("Nothing on page 2.")
+    expect(out).toContain('href="/ballerz/market?number=5"')
+    expect(out).not.toContain("No minted Baller has the number")
+    expect(out).not.toContain("No Ballerz match these filters")
+    const bare = await html(ItemMarket({ collection: ballerz, searchParams: { page: "9999" } }))
+    expect(bare).toContain("Nothing on page 9,999.")
+    expect(bare).toContain('href="/ballerz/market"')
+    expect(bare).not.toContain("No Ballerz match these filters")
+  })
+
+  it("MFL: an empty catalog page or sales page past the first says the PAGE is empty; page 1 keeps the list's own empty copy", async () => {
+    // reads.catalog and reads.sales are empty by default / here.
+    reads.sales.mockResolvedValue({ ok: true, value: { rows: [], total: 3 } })
+    const cat = await html(ItemMarket({ collection: mfl, searchParams: { cmin: "80", cpage: "7" } }))
+    expect(cat).toContain("Nothing on page 7.")
+    expect(cat).toContain('href="/mfl/market?cmin=80#catalog"')
+    expect(cat).not.toContain("No Player matches these filters")
+    const sales = await html(ItemMarket({ collection: mfl, searchParams: { view: "sales", kind: "club", page: "4" } }))
+    expect(sales).toContain("Nothing on page 4.")
+    expect(sales).toContain('href="/mfl/market?view=sales&amp;kind=club"')
+    expect(sales).not.toContain("No sales match these filters")
+    // CONTROL: the first page still owns the empty state.
+    expect(await html(ItemMarket({ collection: mfl, searchParams: { cmin: "80" } }))).toContain("No Player matches these filters")
+    const first = await html(ItemMarket({ collection: mfl, searchParams: { view: "sales", kind: "club" } }))
+    expect(first).toContain("No sales match these filters")
+    expect(first).not.toContain('data-state="past-the-end"')
+  })
+
   it("an item RPC has never seen says so instead of inventing details", async () => {
     reads.item.mockResolvedValue({ ok: true, value: null })
     reads.sales.mockResolvedValue({ ok: true, value: { rows: [], total: 0 } })

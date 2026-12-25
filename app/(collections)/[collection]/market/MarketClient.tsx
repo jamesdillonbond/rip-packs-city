@@ -893,6 +893,22 @@ function MarketInner() {
             The Owned filter applies to the current page only — try the next page, or clear the filter.
           </span>
         </div>
+      ) : filteredListings.length === 0 && page > 1 ? (
+        // 2026-12-25: a page PAST THE END of the list (a link kept from when the market was longer, or a
+        // typed ?page=) came back empty and fell through to the collection's empty state: "No listings" on a
+        // 137-listing market, and on Pinnacle "No Disney Pinnacle pins are listed at the moment". An empty
+        // page other than the first says nothing about the market, so say only what is true and offer the way
+        // back; pagination is hidden on an empty page, so without this there was none. Page 1 keeps the real
+        // empty state.
+        <div className="rpc-card" style={{ padding: 24, textAlign: "center", display: "flex", flexDirection: "column", gap: 10, alignItems: "center" }} data-testid="market-page-past-end">
+          <span className="rpc-mono" style={{ fontSize: 12, color: "var(--rpc-text-muted)", lineHeight: 1.7 }}>
+            Nothing on page {page.toLocaleString("en-US")}.
+            {total > 0 ? ` This list has ${Math.max(1, Math.ceil(total / 50)).toLocaleString("en-US")}${totalPlus} page${Math.ceil(total / 50) === 1 && !totalPlus ? "" : "s"}.` : ""}
+          </span>
+          <button type="button" className="rpc-chip" onClick={() => setPage(1)}>
+            Back to page 1
+          </button>
+        </div>
       ) : filteredListings.length === 0 ? (
         <>
           <SpellingHint typed={debouncedPlayer} names={playerSuggestions} onPick={setPlayerQuery} />

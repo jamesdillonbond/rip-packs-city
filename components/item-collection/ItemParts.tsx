@@ -90,6 +90,20 @@ export function SalesTable({ rows, urlSlug, showItem = true, initial, mobileOnly
   )
 }
 
+/**
+ * An EMPTY page other than the first (a typed or stale `?page=`). It says nothing about the list, so it must
+ * not borrow the list's empty copy: `?number=5&page=2` read "No minted Baller has the number 5." (2026-12-25).
+ * Page 1 keeps the real empty state.
+ */
+export function PastTheEnd({ page, firstHref }: { page: number; firstHref: string }) {
+  return (
+    <p style={muted} data-state="past-the-end">
+      {`Nothing on page ${formatCount(page)}. `}
+      <Link href={firstHref}>Back to page 1</Link>
+    </p>
+  )
+}
+
 /** Previous / next links of a paged list. */
 export function Pager({ page, hasMore, total, hrefFor, prev = "← Newer", next = "Older →" }: { page: number; hasMore: boolean; total: number | null; hrefFor: (p: number) => string; prev?: string; next?: string }) {
   return (

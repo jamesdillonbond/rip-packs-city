@@ -13,7 +13,7 @@ import { horseForSneaker, horseLetters, readStreetballSummary, rumbleForSneaker,
 import { ballerHref } from "@/lib/flow-items/format"
 import { BALLERZ_COLLECTION_ID } from "@/lib/flow-items/registry"
 import { gaiaEvmTokenHref, isEvmAddress, openSeaFlowItemUrl, shortAddress, timeAgo, topPercent } from "@/lib/flow-items/format"
-import { card, grid, h2, muted, SalesTable, Stat, Unavailable } from "@/components/item-collection/ItemParts"
+import { card, grid, h2, muted, PastTheEnd, SalesTable, Stat, Unavailable } from "@/components/item-collection/ItemParts"
 import { askSentence, BallerCard } from "@/components/item-collection/BallerViews"
 import { boostLine, gearBoost } from "@/lib/flow-items/streetball-gear"
 import {
@@ -361,7 +361,9 @@ export async function SneakerzMarket({ searchParams }: { searchParams: SP }) {
         <Link href="/ballerz/market">Ballerz catalog →</Link>
       </p>
       {!facets.ok ? <p style={{ ...muted, marginBottom: 8 }} data-state="read-failed">{"Filters couldn't load right now; the catalog below is complete."}</p> : null}
-      {!list.ok ? <Unavailable what="the Sneakerz catalog" /> : list.value.rows.length === 0 ? (
+      {!list.ok ? <Unavailable what="the Sneakerz catalog" /> : list.value.rows.length === 0 && page > 1 ? (
+        <PastTheEnd page={page} firstHref={q({})} />
+      ) : list.value.rows.length === 0 ? (
         <p style={muted} data-state="empty">{number !== null && !rarity && !design && !enhancement && !team ? `No Sneaker has the number ${number}.` : "No Sneakerz match these filters."}</p>
       ) : (
         <>

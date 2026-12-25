@@ -10,7 +10,7 @@ import { readBallerzTraitBoard } from "@/lib/flow-items/ballerz-traits-read"
 import { readSneakerz } from "@/lib/flow-items/sneakerz-read"
 import { sneakerTeamFor } from "@/lib/flow-items/streetball-gear"
 import { shortAddress } from "@/lib/flow-items/format"
-import { card, field, grid, h2, muted, Pager, Unavailable } from "@/components/item-collection/ItemParts"
+import { card, field, grid, h2, muted, Pager, PastTheEnd, Unavailable } from "@/components/item-collection/ItemParts"
 import { LookFilters } from "@/components/item-collection/BallerzTraitViews"
 import { BallerCard, BallerzTeamHeader } from "@/components/item-collection/BallerViews"
 
@@ -118,7 +118,9 @@ export async function BallerzCatalog({ searchParams, page }: { searchParams: SP;
           <p style={{ ...muted, marginBottom: 12 }} data-state="read-failed">{"Couldn't read which of these Ballerz that wallet holds right now, so none are marked."}</p>
         )
       ) : null}
-      {!list.ok ? <Unavailable what="the catalog" /> : list.value.rows.length === 0 ? (
+      {!list.ok ? <Unavailable what="the catalog" /> : list.value.rows.length === 0 && page > 1 ? (
+        <PastTheEnd page={page} firstHref={q({})} />
+      ) : list.value.rows.length === 0 ? (
         <p style={muted} data-state="empty">{number !== null && !team && !body && !role && moreFilters === 0 ? `No minted Baller has the number ${number}.` : "No Ballerz match these filters."}</p>
       ) : (
         <>

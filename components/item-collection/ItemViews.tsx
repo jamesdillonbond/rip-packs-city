@@ -80,7 +80,7 @@ import {
 } from "@/lib/flow-items/read"
 import { FLOW_ITEM_UNITS, type FlowItemKind } from "@/lib/flow-items/registry"
 import { itemHref, itemSubtitle, shortAddress, shortDatePt, timeAgo } from "@/lib/flow-items/format"
-import { card, field, grid, h2, muted, Pager, SalesTable, Stat, Unavailable } from "@/components/item-collection/ItemParts"
+import { card, field, grid, h2, muted, Pager, PastTheEnd, SalesTable, Stat, Unavailable } from "@/components/item-collection/ItemParts"
 import { BallerzCatalog } from "@/components/item-collection/BallerzCatalog"
 import { BallerzPickup } from "@/components/item-collection/BallerzPickup"
 import { BallerzVersus } from "@/components/item-collection/BallerzVersus"
@@ -1143,7 +1143,9 @@ async function MflPlayers({ cid, searchParams }: { cid: string; searchParams: SP
           return <Link key={b.label} href={`${href({ cmin: on ? null : b.min, cmax: on ? null : b.max })}#catalog`} aria-current={on ? "true" : undefined} className="rpc-chip" style={{ minHeight: 36, display: "inline-flex", alignItems: "center", textDecoration: "none", fontSize: 12, ...(on ? { color: "var(--rpc-text-primary)", borderColor: "var(--rpc-text-secondary)" } : {}) }}>{b.label}</Link>
         })}
       </div>
-      {!catalog.ok ? <Unavailable what="the Player catalog" /> : catalog.value.rows.length === 0 ? (
+      {!catalog.ok ? <Unavailable what="the Player catalog" /> : catalog.value.rows.length === 0 && cpage > 1 ? (
+        <PastTheEnd page={cpage} firstHref={`${href({})}#catalog`} />
+      ) : catalog.value.rows.length === 0 ? (
         <p style={muted} data-state="empty">No Player matches these filters.</p>
       ) : (
         <>
@@ -1218,7 +1220,9 @@ async function MflSales({ cid, searchParams }: { cid: string; searchParams: SP }
           {"A rating filter counts only sales whose rating at the time of sale RPC recorded. That is nearly every sale since late November 2026, but many earlier sales have none, so older sales are under-listed here."}
         </p>
       ) : null}
-      {!res.ok ? <Unavailable what="sales" /> : res.value.rows.length === 0 ? (
+      {!res.ok ? <Unavailable what="sales" /> : res.value.rows.length === 0 && page > 1 ? (
+        <PastTheEnd page={page} firstHref={href({})} />
+      ) : res.value.rows.length === 0 ? (
         <p style={muted} data-state="empty">No sales match these filters.</p>
       ) : (
         <>

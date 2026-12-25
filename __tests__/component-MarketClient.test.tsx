@@ -204,6 +204,92 @@ describe("MarketClient — a failed read must not render as an empty market", ()
   })
 })
 
+// 2026-12-25: a page PAST THE END of the list (a link kept from when the market was longer, or a typed
+// ?page=) comes back with no rows and a real total. It used to fall through to the collection's empty
+// state: "No listings" on a 137-listing market and, on Pinnacle, "No Disney Pinnacle pins are listed at
+// the moment", with the pagination hidden so there was no way back. An empty page other than the first
+// says nothing about the market.
+describe("MarketClient — a page past the end is not an empty market", () => {
+  const pastEnd = (total: number, page: number, extra: Record<string, unknown> = {}) =>
+    json(200, market({ listings: [], pagination: { total, page, limit: 50, hasMore: false, ...extra } }))
+
+  it("says the PAGE is empty and how many pages there are, never that nothing is listed", async () => {
+    searchParams = new URLSearchParams("page=40")
+    marketResponse = () => pastEnd(137, 40)
+    render(<MarketClient />)
+    const card = await screen.findByTestId("market-page-past-end")
+    expect(card.textContent).toContain("Nothing on page 40.")
+    expect(card.textContent).toContain("This list has 3 pages.")
+    expect(screen.queryByText("No listings match these filters.")).toBeNull()
+    expect(screen.queryByText("No listings")).toBeNull()
+  })
+
+  it("Pinnacle: does not say no pins are listed", async () => {
+    PARAMS.collection = "disney-pinnacle"
+    searchParams = new URLSearchParams("page=40")
+    marketResponse = () => pastEnd(612, 40)
+    try {
+      render(<MarketClient />)
+      const card = await screen.findByTestId("market-page-past-end")
+      expect(card.textContent).toContain("This list has 13 pages.")
+      expect(screen.queryByText(/No Disney Pinnacle pins are listed/)).toBeNull()
+      expect(screen.queryByText(/No pin listings right now/)).toBeNull()
+    } finally {
+      PARAMS.collection = "nba-top-shot"
+    }
+  })
+
+  it("offers the way back, and it works: page 1 is requested and its rows are shown", async () => {
+    searchParams = new URLSearchParams("page=40")
+    fetchMock.mockImplementation(async (input: unknown) => {
+      const url = String(input)
+      if (url.startsWith("/api/ready")) return readyResponse()
+      if (url.startsWith("/api/wallet/edition-counts")) return json(200, { counts: {} })
+      if (url.startsWith("/api/market/filter-options")) return filterOptionsResponse()
+      return url.includes("page=40") ? pastEnd(137, 40) : json(200, market())
+    })
+    render(<MarketClient />)
+    fireEvent.click(await screen.findByRole("button", { name: "Back to page 1" }))
+    await screen.findByText("Damian Lillard")
+    expect(screen.queryByTestId("market-page-past-end")).toBeNull()
+    const urls = fetchMock.mock.calls.map((c) => String(c[0])).filter((u) => u.startsWith("/api/market?"))
+    expect(urls.some((u) => /[?&]page=1(&|$)/.test(u))).toBe(true)
+  })
+
+  it("prints a windowed total as a floor of pages ('10+ pages')", async () => {
+    searchParams = new URLSearchParams("page=40")
+    marketResponse = () => pastEnd(500, 40, { totalIsExact: false })
+    render(<MarketClient />)
+    const card = await screen.findByTestId("market-page-past-end")
+    expect(card.textContent).toContain("This list has 10+ pages.")
+  })
+
+  it("a one-page list is '1 page'", async () => {
+    searchParams = new URLSearchParams("page=2")
+    marketResponse = () => pastEnd(7, 2)
+    render(<MarketClient />)
+    const card = await screen.findByTestId("market-page-past-end")
+    expect(card.textContent).toContain("This list has 1 page.")
+  })
+
+  it("with a total of zero it states no page count (page 1 owns the empty state)", async () => {
+    searchParams = new URLSearchParams("page=3&tier=LEGENDARY")
+    marketResponse = () => pastEnd(0, 3)
+    render(<MarketClient />)
+    const card = await screen.findByTestId("market-page-past-end")
+    expect(card.textContent).toContain("Nothing on page 3.")
+    expect(card.textContent).not.toContain("This list has")
+    expect(screen.queryByText("No listings match these filters.")).toBeNull()
+  })
+
+  it("CONTROL: an empty FIRST page still gets the collection's empty state", async () => {
+    marketResponse = () => pastEnd(0, 1)
+    render(<MarketClient />)
+    await screen.findByText("No listings match these filters.")
+    expect(screen.queryByTestId("market-page-past-end")).toBeNull()
+  })
+})
+
 // ─── Thin volume ─────────────────────────────────────────────────────────────
 
 describe("MarketClient — the thin-volume notice", () => {

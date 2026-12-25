@@ -157,6 +157,21 @@ describe("SneakerzMarket", () => {
     reads.list.mockResolvedValue({ ok: true, value: { rows: [], total: 0 } })
     expect(await html(SneakerzMarket({ searchParams: { kind: "sneaker", number: "99999" } }))).toContain("No Sneaker has the number 99999.")
   })
+
+  // 2026-12-25: `?number=5&page=2` read "No Sneaker has the number 5." about a Sneaker that is on page 1.
+  it("an empty page past the first says the PAGE is empty and claims nothing about the catalog", async () => {
+    reads.list.mockResolvedValue({ ok: true, value: { rows: [], total: 1 } })
+    const out = await html(SneakerzMarket({ searchParams: { kind: "sneaker", number: "5", page: "2" } }))
+    expect(out).toContain('data-state="past-the-end"')
+    expect(out).toContain("Nothing on page 2.")
+    expect(out).toContain('href="/ballerz/market?kind=sneaker&amp;number=5"')
+    expect(out).not.toContain("No Sneaker has the number")
+    expect(out).not.toContain("No Sneakerz match these filters")
+    // CONTROL: the first page still owns the empty state.
+    const first = await html(SneakerzMarket({ searchParams: { kind: "sneaker", number: "5" } }))
+    expect(first).toContain("No Sneaker has the number 5.")
+    expect(first).not.toContain('data-state="past-the-end"')
+  })
 })
 
 describe("SneakerzOverviewPanel", () => {
