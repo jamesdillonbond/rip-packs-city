@@ -93,6 +93,15 @@ Four commits: the 8:31 PM migration's file, two re-pinned SQL tests and the year
 - Pre-push: `npm run preflight` exit 0 on the final tree (9 steps, including the component coverage gate and 342 database test files); 0 statement-timeout kills since 5:13 PM; no other session had deployed since 8:16 PM.
 - CI on `581d7dab1` (read 9:25 PM): 26 checks passed, 3 skipped, 0 failed.
 
+## What the 2:36 to 3:05 AM PT 12-25 reads found, and the 3:36 AM PT push
+
+- **Two commits.** (1) The quiet-refresh hook stamps "last read" in the commit that shows the list: the cause of the red CI shard on `b4fd15682` (section below). No visible change. (2) The liquidity heatmap and the pack summary show their last answer, with its time, when a refresh fails.
+- **Why (2).** Reading the error log after the 2:35 AM deploy, the liquidity route had answered an error to the page twice. Over 12 hours: 7 such answers on the two reads, each 6 to 16 minutes after a deploy, each with an earlier answer in the cache (an hour old or more; the log does not say how old). Detail in the ledger entry.
+- **What you would notice.** A collection's Analytics tab now prints "As of <date, time>" under the Pack EV figures and under the liquidity heatmap.
+- **Not fixed by it.** The reads still time out after a deploy. Item 35 (pack summary stored copy) is the fix for one; the liquidity read would need the same and none is built.
+- **Sentinel 3:04 AM:** WARN on Panini Ingest and Trust Health, 0 critical (unchanged since 10:04 PM). Kills 15 since 5:13 PM PT 12-23, 13 in the same window a day earlier.
+- **A log-reading trap, recorded in `docs/reference/tooling-gotchas.md`:** two Candy index timeouts were filed under `/mfl/collection` and `/nfl-all-day/overview`, pages that never make that read.
+
 ## Verified after the 2:35 AM PT 12-25 push (`b95b04416`, `b4fd15682`), and one red CI job that is not from it
 
 - **Deploy** READY 2:36 AM. **Panini Challenges, read live 2:39 AM:** title "Panini Challenges & Crafting — Cost to Finish | Rip Packs City", canonical and share address both `/panini-blockchain/challenges`, and the page is in `/sitemap/0.xml`. Unchanged, as intended: Top Shot Challenges still names `/nba-top-shot/play` as canonical and is not in the sitemap; Panini Hot Floors still names `/panini-blockchain/market`.
