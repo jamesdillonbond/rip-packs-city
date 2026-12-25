@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-25 · 1:20 AM PT — 📋 overnight pass, review + docs only, 0 shipped (scheduled, cloud)
+
+- GREEN: security `[]` ×4, stalled `[]`, one trust breach (`public_board_slow_count` 5, from the 10:28 PM PT sweep under the evening's load; re-read at 4:28 AM). Prod `2b20a98` READY.
+- 0 shipped: seven threads shipped 11:34 PM–12:43 AM PT and nothing was in the SHIP set. Two new watches: `/sealed` board bound 31 events in 24 h (9), and the board sweep. The wmc prune backlog got worse (535 not reached, 277 before).
+- Handoff `docs/handoff-2026-12-25-overnight-pass.md`. Nothing to revert (docs only).
+
 ### 2026-12-25 · 12:15 AM PT — 🔧 db fix + 📌 two scheduled tasks — Top Shot: the store recorder asks for Moments first; the Top Shot thread closes (claude.ai cloud chat, Trevor 12-24 11:54 PM PT: "Work through anything still unresolved … before I archive this thread")
 
 - **Applied 11:56 PM PT, `20261225075636`:** `run_topshot_store_sales_lane()` asks for single Moments before editions. Five of the 716 Moment reads had been refused (403) and were due again behind 15,000 editions, about 40 hours away. Four were read within 13 minutes; the last was refused again and is retried on its own. SQL test case T6 fails on the old order. Revert: re-run the CREATE FUNCTION and CREATE INDEX from `20261225051959_*`.

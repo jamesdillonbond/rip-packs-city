@@ -1,38 +1,38 @@
 {
-  "generated_at_pt": "2026-12-24 ~1:05 AM PT (scheduled overnight pass, review + docs only)",
-  "generated_at_utc": "2026-12-24T09:05Z",
-  "pass": "GREEN (security [] x4, stalled [], trust breaches []), 0 shipped (idle: collision with another session's 11:31 PM-12:37 AM PT ships + routed-to-trevor). Handoff docs/handoff-2026-12-24-overnight-pass.md",
+  "generated_at_pt": "2026-12-25 ~1:20 AM PT (scheduled overnight pass, review + docs only)",
+  "generated_at_utc": "2026-12-25T09:20Z",
+  "pass": "GREEN with one board-timing breach (public_board_slow_count 5, one sweep under load), security [] x4, stalled []. 0 shipped (idle: collision with seven threads' 11:34 PM-12:43 AM PT ships + routed-to-trevor). Handoff docs/handoff-2026-12-25-overnight-pass.md",
   "shipped": 0,
   "reverted": 0,
-  "idle": "collision / routed-to-trevor. Oldest routed: /nba-top-shot/collection plain-object rejection watch 18 nights.",
-  "watches": "(1) All Day published ratio 0.867 (<0.90), naive 0.833. (2) wmc prune not-reached 277 (271, 299, 317). (3) Top Shot HIGH ratio 0.900 vs naive 0.947, fourth night. (4) parallel-on-base failure_rate pools across the 12-22 fix; last two runs ok.",
-  "verdict": "GREEN at 1:05 AM PT. Prod deploy a95101f READY (dpl_8S4hHj7K8SrbNCJkjSMY4rjpuYrJ).",
+  "idle": "collision / routed-to-trevor. Oldest routed: /nba-top-shot/collection plain-object rejection watch 19 nights.",
+  "watches": "(1) All Day published ratio 0.857, naive 0.818. (2) wmc prune not-reached 535 of 566 (277 last run). (3) Top Shot HIGH ratio 0.905 vs naive 0.950. (4) /sealed board bound 31 events/24h (9). (5) public_board_slow_count 5 from the 10:28 PM PT sweep.",
+  "verdict": "GREEN at 1:05 AM PT. Prod deploy 2b20a98 READY (dpl_9krL71enZSrTidKNxg6nsoMzzjxc).",
   "fmv_accuracy_r125": {
-    "nba_top_shot": {"published_ratio": 0.947, "published_abs_err_pct": 15.0, "naive_ratio": 1.000, "naive_abs_err_pct": 13.3, "published_high_ratio": 0.900, "naive_high_ratio": 0.947},
-    "nfl_all_day": {"published_ratio": 0.867, "published_abs_err_pct": 21.7, "naive_ratio": 0.833, "naive_abs_err_pct": 25.0}
+    "nba_top_shot": {"published_ratio": 0.947, "published_abs_err_pct": 15.0, "naive_ratio": 1.000, "naive_abs_err_pct": 13.4, "published_high_ratio": 0.905, "naive_high_ratio": 0.950},
+    "nfl_all_day": {"published_ratio": 0.857, "published_abs_err_pct": 20.0, "naive_ratio": 0.818, "naive_abs_err_pct": 24.0}
   },
   "fmv_high_med": {
-    "nba_top_shot": {"HIGH": 1941, "MEDIUM": 5741, "sum": 7682},
-    "panini_blockchain": {"HIGH": 2560, "MEDIUM": 28809, "sum": 31369},
-    "nfl_all_day": {"HIGH": 132, "MEDIUM": 1595, "sum": 1727},
-    "disney_pinnacle": {"HIGH": 465, "MEDIUM": 525, "sum": 990},
-    "candy_mlb": {"HIGH": 1, "MEDIUM": 169, "sum": 170},
+    "nba_top_shot": {"HIGH": 1913, "MEDIUM": 5705, "sum": 7618},
+    "panini_blockchain": {"HIGH": 2637, "MEDIUM": 29025, "sum": 31662},
+    "nfl_all_day": {"HIGH": 140, "MEDIUM": 1560, "sum": 1700},
+    "disney_pinnacle": {"HIGH": 477, "MEDIUM": 546, "sum": 1023},
+    "candy_mlb": {"HIGH": 2, "MEDIUM": 160, "sum": 162},
     "laliga_golazos": {"HIGH": 0, "MEDIUM": 9, "sum": 9},
     "ufc_strike": {"HIGH": 0, "MEDIUM": 0, "sum": 0}
   },
   "editions_by_collection": {
-    "candy_mlb": 21880,
+    "candy_mlb": 22012,
     "ufc_strike": 625,
     "nfl_all_day": 6190,
     "nba_top_shot": 15691,
     "laliga_golazos": 575,
-    "panini_blockchain": 76261
+    "panini_blockchain": 76868
   },
-  "db_size_mb": 77073,
+  "db_size_mb": 77859,
   "unmapped_sales_open": 1058,
   "sentinel_ts_uuid_editions_48h": 0,
-  "client_errors_24h": 0,
-  "statement_timeout_errors_pipeline_runs_24h": {"tonight": 14, "prev_24h": 13, "note": "no IO spell"},
-  "vercel_error_groups_24h": 36,
-  "deltas_vs_prev": "FMV HIGH+MED: nba 7634->7682, panini 31211->31369 (+158), nfl 1716->1727, pinnacle 977->990, candy 178->170, golazos 9->9. Editions panini +342, candy +18. db 76499->77073 MB. unmapped 1056->1058."
+  "client_errors_24h": 1,
+  "statement_timeout_errors_pipeline_runs_24h": {"tonight": 25, "prev_24h": 14, "note": "spread over 11 hours, no cluster, no IO spell"},
+  "vercel_error_groups_24h": 50,
+  "deltas_vs_prev": "FMV HIGH+MED: nba 7682->7618, panini 31369->31662, nfl 1727->1700, pinnacle 990->1023, candy 170->162, golazos 9->9. Editions panini +607, candy +132. db 77073->77859 MB. unmapped 1058->1058."
 }
