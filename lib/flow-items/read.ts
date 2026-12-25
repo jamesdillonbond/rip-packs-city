@@ -6,6 +6,7 @@
 
 import { supabaseAdmin } from "@/lib/supabase"
 import { boundedRead } from "@/lib/api/bounded-read"
+import { isPageBeyondTheEnd } from "@/lib/api/page-beyond-the-end"
 import { ageNow, type AgeNow } from "@/lib/flow-items/mfl-season"
 import { BALLERZ_COLLECTION_ID, MFL_COLLECTION_ID, isTransferSale, type FlowItemKind } from "@/lib/flow-items/registry"
 
@@ -13,6 +14,9 @@ import { BALLERZ_COLLECTION_ID, MFL_COLLECTION_ID, isTransferSale, type FlowItem
 const db = supabaseAdmin as any
 
 export type Read<T> = { ok: true; value: T } | { ok: false; error: string }
+
+// A counted range past the end is an empty page, not a failed read: lib/api/page-beyond-the-end.ts.
+export { isPageBeyondTheEnd }
 
 export function collectionIdForSlug(urlSlug: string): string | null {
   if (urlSlug === "mfl") return MFL_COLLECTION_ID
@@ -471,6 +475,7 @@ export async function readSales(collectionId: string, q: SalesQuery = {}): Promi
     const limit = Math.min(Math.max(q.limit ?? 25, 1), 100)
     const offset = Math.max(q.offset ?? 0, 0)
     const { data, error, count } = await boundedRead(query.range(offset, offset + limit - 1), "flow-items/sales")
+    if (isPageBeyondTheEnd(error, offset)) return { ok: true, value: { rows: [], total: null } }
     if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
     const rows = data as Array<Omit<SaleView, "name" | "image_url" | "transfer" | "team">>
     const names = await readItemNames(collectionId, rows.map((r) => ({ kind: r.kind, nft_id: Number(r.nft_id) })))
@@ -744,6 +749,7 @@ export async function readBallerz(q: BallerzQuery = {}): Promise<Read<{ rows: Ba
     const limit = Math.min(Math.max(q.limit ?? 48, 1), 96)
     const offset = Math.max(q.offset ?? 0, 0)
     const { data, error, count } = await boundedRead(query.range(offset, offset + limit - 1), "flow-items/ballerz")
+    if (isPageBeyondTheEnd(error, offset)) return { ok: true, value: { rows: [], total: null } }
     if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
     return { ok: true, value: { rows: (data as Array<Record<string, unknown>>).map(ballerRow), total: typeof count === "number" ? count : null } }
   } catch (e) {

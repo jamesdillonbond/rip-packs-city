@@ -38,6 +38,7 @@ import {
   readBallerProfile,
   readBallerAsks,
   readBallerTemplateForNft,
+  isPageBeyondTheEnd,
   readBallerz,
   readBallerzFacets,
   readBallerzHolderBoard,
@@ -691,5 +692,47 @@ describe("readPlayerComps cache (2026-12-06)", () => {
     expect(a).toMatchObject({ ok: true })
     expect(b).toBe(a)
     expect(rpcCalls()).toBe(3)
+  })
+})
+
+// 2026-12-25: PostgREST answers a COUNTED range whose offset is past the end with 416 / PGRST103, not
+// with an empty page. The readers returned ok:false for it, so `/ballerz/market?number=5&page=2` read
+// "Couldn't load the catalog right now. Try again in a minute." about a page that no retry would load,
+// and the "Nothing on page N" state shipped the same morning could not be reached.
+describe("a page past the end of a counted list is an empty page, not a failed read", () => {
+  const beyond = () => ({ data: null, error: { message: "Requested range not satisfiable", code: "PGRST103" } })
+
+  it("readBallerz: past the first page it is ok:true, no rows, total unknown", async () => {
+    state.queue.push(beyond())
+    expect(await readBallerz({ number: 5, limit: 48, offset: 48 })).toEqual({ ok: true, value: { rows: [], total: null } })
+  })
+
+  it("readSales: past the first page it is ok:true, no rows, total unknown, and no name lookup is made", async () => {
+    state.queue.push(beyond())
+    expect(await readSales(MFL_COLLECTION_ID, { kind: "player", limit: 25, offset: 2500 })).toEqual({ ok: true, value: { rows: [], total: null } })
+    expect(called("rpc")).toEqual([])
+    expect(called("from").length).toBe(1)
+  })
+
+  it("on the FIRST page the same code stays a failed read (an empty first page is a 200, so this is something else)", async () => {
+    state.queue.push(beyond())
+    expect(await readBallerz({ number: 5, offset: 0 })).toEqual({ ok: false, error: "Requested range not satisfiable" })
+    state.queue.push(beyond())
+    expect(await readSales(MFL_COLLECTION_ID)).toEqual({ ok: false, error: "Requested range not satisfiable" })
+  })
+
+  it("any OTHER error past the first page is still a failed read", async () => {
+    state.queue.push({ data: null, error: { message: "canceling statement due to statement timeout", code: "57014" } as { message: string } })
+    expect(await readBallerz({ offset: 96 })).toEqual({ ok: false, error: "canceling statement due to statement timeout" })
+    state.queue.push({ data: null, error: { message: "boom" } })
+    expect(await readSales(MFL_COLLECTION_ID, { offset: 25 })).toEqual({ ok: false, error: "boom" })
+  })
+
+  it("isPageBeyondTheEnd keys on the code and on an offset past 0, nothing else", () => {
+    expect(isPageBeyondTheEnd({ code: "PGRST103", message: "x" }, 48)).toBe(true)
+    expect(isPageBeyondTheEnd({ code: "PGRST103", message: "x" }, 0)).toBe(false)
+    expect(isPageBeyondTheEnd({ code: "57014", message: "Requested range not satisfiable" }, 48)).toBe(false)
+    expect(isPageBeyondTheEnd(null, 48)).toBe(false)
+    expect(isPageBeyondTheEnd("PGRST103", 48)).toBe(false)
   })
 })

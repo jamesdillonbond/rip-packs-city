@@ -58,6 +58,35 @@ describe("GET /api/packs", () => {
     expect((await res.json()).error).not.toContain("view exploded")
   })
 
+  // 2026-12-25: PostgREST answers a COUNTED range past the end with 416 / PGRST103, not an empty page.
+  // The board walks one more page whenever its last page came back full, so a board holding an exact
+  // multiple of the page size asked for offset = total, and that 416 failed the whole board as a 5xx.
+  describe("a page asked past the end", () => {
+    const beyond = () => ({ data: null, count: null, error: { message: "Requested range not satisfiable", code: "PGRST103" } })
+
+    it("is an empty page with an unknown total, not a failure, and is not cached", async () => {
+      tables.pack_table_rows = beyond()
+      const res = await GET(req("https://t/api/packs?collection=nba-top-shot&limit=1000&offset=3000"))
+      expect(res.status).toBe(200)
+      expect(await res.json()).toEqual({ rows: [], total: null, collection_slug: "nba-top-shot", past_the_end: true })
+      expect(res.headers.get("Cache-Control")).toBe("no-store")
+    })
+
+    it("on the FIRST page the same code is still a failed read", async () => {
+      tables.pack_table_rows = beyond()
+      const res = await GET(req("https://t/api/packs?collection=nba-top-shot&limit=1000&offset=0"))
+      expect(res.status).toBeGreaterThanOrEqual(500)
+      expect((await res.json()).rows).toBeUndefined()
+    })
+
+    it("any OTHER error past the first page is still a failed read", async () => {
+      tables.pack_table_rows = { data: null, count: null, error: { message: "canceling statement due to statement timeout", code: "57014" } }
+      const res = await GET(req("https://t/api/packs?collection=nba-top-shot&limit=1000&offset=3000"))
+      expect(res.status).toBeGreaterThanOrEqual(500)
+      expect((await res.json()).rows).toBeUndefined()
+    })
+  })
+
   it("returns an empty result set with the collection echoed back", async () => {
     tables.pack_table_rows = { data: [], count: 0, error: null }
     const res = await GET(req("https://t/api/packs?collection=nfl-all-day"))

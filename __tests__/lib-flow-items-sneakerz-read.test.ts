@@ -64,6 +64,18 @@ describe("readSneakerz", () => {
     state.queue.push(new Error("timeout"))
     expect(await readSneakerz()).toEqual({ ok: false, error: "timeout" })
   })
+
+  // 2026-12-25: a counted range past the end is 416 / PGRST103 from PostgREST. It was read as a failure
+  // ("Couldn't load the Sneakerz catalog right now"); it is an empty page.
+  it("a page past the end is an empty page, not a failed read; the first page and other errors are unchanged", async () => {
+    const beyond = () => ({ data: null, error: { message: "Requested range not satisfiable", code: "PGRST103" } })
+    state.queue.push(beyond())
+    expect(await readSneakerz({ number: 5, offset: 48 })).toEqual({ ok: true, value: { rows: [], total: null } })
+    state.queue.push(beyond())
+    expect(await readSneakerz({ number: 5, offset: 0 })).toEqual({ ok: false, error: "Requested range not satisfiable" })
+    state.queue.push({ data: null, error: { message: "down" } })
+    expect(await readSneakerz({ offset: 48 })).toEqual({ ok: false, error: "down" })
+  })
 })
 
 describe("readSneakerzFacets", () => {

@@ -5,6 +5,7 @@ import { derivePackAvailability, packEvBasis } from "@/lib/pack-availability"
 import { apiErrorResponse } from "@/lib/api-error"
 import { accentInsensitiveRegex } from "@/lib/search/accent-regex"
 import { boundedRead } from "@/lib/api/bounded-read"
+import { isPageBeyondTheEnd } from "@/lib/api/page-beyond-the-end"
 import { POOL_SKEW_COLUMNS, askHeavyPct, poolMixMeasuredFlat, type PoolSkewRow } from "@/lib/packs/pool-skew"
 
 // GET /api/packs?collection=<slug>&sort=<key>&tier=<tier>&search=<q>&limit=<n>
@@ -95,9 +96,24 @@ export async function GET(req: NextRequest) {
   // #207: "clasico" found none of Golazos' 23 "ElClásico" packs. An EMPTY search
   // is re-run once with the exact accent-blind regex (lib/search/accent-regex), so
   // count, sort and paging stay exact. A search that matched is never re-run.
-  const titleRx = !error && search && (data ?? []).length === 0 ? accentInsensitiveRegex(search) : null
+  // 2026-12-25: a page asked past the end of the plain search is "no rows" for this purpose too (PostgREST
+  // answers a counted range past the end with 416, not an empty page), so it gets the same accent-blind
+  // re-run a first page does.
+  const plainFoundNothing = isPageBeyondTheEnd(error, offset) || (!error && (data ?? []).length === 0)
+  const titleRx = search && plainFoundNothing ? accentInsensitiveRegex(search) : null
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   if (titleRx) ({ data, count, error } = await readPage((q: any) => q.filter("title", "imatch", titleRx)))
+
+  // Asked past the end: an EMPTY page, not a failure. The board walks one more page whenever its last
+  // page came back full (lib/packs/fetch-all-pack-rows.ts), so a board holding an exact multiple of the
+  // page size asked for `offset = total`, got the 416 as a 5xx, and failed whole. The total is unknown
+  // on this answer (the count rides the success path only), and it is not cached.
+  if (isPageBeyondTheEnd(error, offset)) {
+    return NextResponse.json(
+      { rows: [], total: null, collection_slug: collection, past_the_end: true },
+      { headers: { "Cache-Control": "no-store" } },
+    )
+  }
 
   if (error) {
     return apiErrorResponse(error, "api/packs")

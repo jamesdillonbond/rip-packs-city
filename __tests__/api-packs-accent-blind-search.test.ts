@@ -5,7 +5,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest"
 // title search is re-run ONCE with the exact accent-blind regex (`imatch`), so
 // count and paging stay exact; a search that matched is never re-run.
 
-const st = vi.hoisted(() => ({ titles: [] as string[], reads: [] as Array<{ ilike?: string; imatch?: string }> }))
+const st = vi.hoisted(() => ({ titles: [] as string[], reads: [] as Array<{ ilike?: string; imatch?: string }>, beyond: "none" as "none" | "plain" | "both" }))
 
 vi.mock("@supabase/supabase-js", () => {
   const builder = () => {
@@ -16,6 +16,10 @@ vi.mock("@supabase/supabase-js", () => {
       filter: (_c: string, op: string, v: string) => { if (op === "imatch") f.imatch = v; return b },
       then: (resolve: any) => {
         st.reads.push({ ...f })
+        // A counted range past the end: PostgREST's 416, which supabase-js hands back as an error.
+        if (st.beyond === "both" || (st.beyond === "plain" && f.ilike)) {
+          return resolve({ data: null, count: null, error: { message: "Requested range not satisfiable", code: "PGRST103" } })
+        }
         const rows = st.titles
           .filter((t) => (f.ilike ? t.toLowerCase().includes(f.ilike.replace(/%/g, "").toLowerCase()) : true))
           .filter((t) => (f.imatch ? new RegExp(f.imatch, "iu").test(t) : true))
@@ -34,6 +38,7 @@ const req = (url: string) => ({ nextUrl: new URL(url), url }) as any
 beforeEach(() => {
   st.titles = ["ElClásico Challenge 3/3 - Real Reward", "ElClásico", "Jornadas 10-18"]
   st.reads = []
+  st.beyond = "none"
 })
 
 describe("GET /api/packs — accent-blind title search", () => {
@@ -53,5 +58,23 @@ describe("GET /api/packs — accent-blind title search", () => {
   it("a search that truly matches nothing stays empty", async () => {
     const body = await (await GET(req("https://t/api/packs?collection=laliga-golazos&search=zzzz"))).json()
     expect(body.rows).toEqual([])
+  })
+
+  // 2026-12-25: past the first page the plain search's "nothing here" arrives as a 416, not as an empty
+  // list. It gets the same accent-blind re-run, or page 2 of an accent-blind result could never be read.
+  it("past the first page, a plain search that ran out is still re-run accent-blind", async () => {
+    st.beyond = "plain"
+    const res = await GET(req("https://t/api/packs?collection=laliga-golazos&search=clasico&limit=1&offset=1"))
+    expect(res.status).toBe(200)
+    expect((await res.json()).rows.map((r: any) => r.title)).toEqual(["ElClásico Challenge 3/3 - Real Reward", "ElClásico"])
+    expect(st.reads.filter((r) => r.imatch)).toHaveLength(1)
+  })
+
+  it("past the end of BOTH searches it is an empty page, not a failure", async () => {
+    st.beyond = "both"
+    const res = await GET(req("https://t/api/packs?collection=laliga-golazos&search=clasico&limit=1&offset=5"))
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ rows: [], total: null, collection_slug: "laliga-golazos", past_the_end: true })
+    expect(st.reads.filter((r) => r.imatch)).toHaveLength(1)
   })
 })

@@ -9,6 +9,7 @@
 import { supabaseAdmin } from "@/lib/supabase"
 import { boundedRead } from "@/lib/api/bounded-read"
 import { BALLERZ_COLLECTION_ID } from "@/lib/flow-items/registry"
+import { isPageBeyondTheEnd } from "@/lib/api/page-beyond-the-end"
 import type { Read } from "@/lib/flow-items/read"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -97,6 +98,7 @@ export async function readSneakerz(q: SneakerzQuery = {}): Promise<Read<{ rows: 
     const limit = Math.min(Math.max(q.limit ?? 48, 1), 96)
     const offset = Math.max(q.offset ?? 0, 0)
     const { data, error, count } = await boundedRead(query.range(offset, offset + limit - 1), "flow-items/sneakerz")
+    if (isPageBeyondTheEnd(error, offset)) return { ok: true, value: { rows: [], total: null } }
     if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
     return { ok: true, value: { rows: (data as Array<Record<string, unknown>>).map(sneakerRow), total: typeof count === "number" ? count : null } }
   } catch (e) {

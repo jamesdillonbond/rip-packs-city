@@ -92,8 +92,10 @@ export function SalesTable({ rows, urlSlug, showItem = true, initial, mobileOnly
 
 /**
  * An EMPTY page other than the first (a typed or stale `?page=`). It says nothing about the list, so it must
- * not borrow the list's empty copy: `?number=5&page=2` read "No minted Baller has the number 5." (2026-12-25).
- * Page 1 keeps the real empty state.
+ * not borrow the list's empty copy, nor its failed-read copy. Its readers must hand it an empty page: a
+ * counted PostgREST range past the end answers 416, which `isPageBeyondTheEnd` (lib/api/page-beyond-the-end.ts)
+ * turns into one; before that `/ballerz/market?number=5&page=2` read "Couldn't load the catalog right now"
+ * (2026-12-25, read live). Page 1 keeps the real empty state.
  */
 export function PastTheEnd({ page, firstHref }: { page: number; firstHref: string }) {
   return (
