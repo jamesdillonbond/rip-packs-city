@@ -78,7 +78,7 @@ import { slugifyName, slugifyPlayerName } from '@/lib/entity-labels'
 import { isTeamMoment, pinnacleFranchiseName } from '@/lib/entity-href'
 import { isExhibitionTeamSlug } from '@/lib/team-denylist'
 import { CANDY_MLB_PUBLIC, GACHA_ONCHAIN_PUBLIC, PANINI_PUBLIC } from '@/lib/launch-flags'
-import { PUBLIC_TAB_PAGES } from '@/lib/seo'
+import { PUBLIC_TAB_PAGES, isStandaloneFoldedTab } from '@/lib/seo'
 import { franchiseHubPath } from '@/lib/franchise-hub-path'
 import { playerHubPath } from '@/lib/player-hub-path'
 
@@ -1662,7 +1662,9 @@ async function buildSitemapSegmentUncapped(id: number): Promise<MetadataRoute.Si
       priority: 0.9,
     },
     ...(col.pages ?? [])
-      .filter((p) => p !== 'overview' && PUBLIC_TAB_PAGES.includes(p))
+      // …plus a folded tab that is a page of its own for this collection (it
+      // self-canonicalises there: lib/seo isStandaloneFoldedTab).
+      .filter((p) => p !== 'overview' && (PUBLIC_TAB_PAGES.includes(p) || isStandaloneFoldedTab(p, col.id)))
       .map((p) => ({
         url: `${BASE_URL}/${col.id}/${p}`,
         // Below /overview (0.9): a tab is what a collector lands on from a

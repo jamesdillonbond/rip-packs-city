@@ -505,7 +505,11 @@ describe("segment 0 — static + insights + overviews + series + profiles", () =
     // 133 → 135 2026-12-24 (PT): /ballerz/teams and /ballerz/traits (BALLERZ stats and traits).
     // 135 → 136 2026-12-24: /insights/allday-playoff-race (Road to the Super Bowl, NFL All Day).
     // 136 → 137 2026-12-24: /insights/topshot-rewards-store (What a Trade Ticket Buys).
-    expect(s).toHaveLength(137)
+    // 137 → 138 2026-12-25: /panini-blockchain/challenges. A folded tab that Panini ships without the
+    // Play tab it folds into is a page of its own there (lib/seo isStandaloneFoldedTab). Top Shot's stays out.
+    expect(s.find((x) => x.url === `${BASE}/panini-blockchain/challenges`)).toBeTruthy()
+    expect(s.find((x) => x.url === `${BASE}/nba-top-shot/challenges`)).toBeFalsy()
+    expect(s).toHaveLength(138)
     expect(s.find((x) => x.url === `${BASE}/insights/topshot-rewards-store`)).toBeTruthy()
     expect(s.find((x) => x.url === `${BASE}/insights/allday-playoff-race`)).toBeTruthy()
     expect(s.find((x) => x.url === `${BASE}/insights/pinnacle-burns`)).toBeTruthy()

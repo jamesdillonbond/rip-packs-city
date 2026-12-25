@@ -394,6 +394,14 @@ export const PUBLIC_TAB_PAGES: string[] = Object.keys(PAGE_META)
 const PINNACLE_ID = 'disney-pinnacle'
 const PANINI_ID = 'panini-blockchain'
 const PAGE_META_OVERRIDES: Record<string, PageMeta> = {
+  // 2026-12-25: Panini's Challenges page (12-24) is a page of its own there, see
+  // isStandaloneFoldedTab below. Says what the two halves hold and no more: costs at
+  // the lowest asks, what a username still needs, what a burn returns.
+  'challenges:panini-blockchain': {
+    title: 'Panini Challenges & Crafting — Cost to Finish',
+    description:
+      "Every live Panini Blockchain challenge with what finishing it costs at today's lowest asks, and every crafting event with what burning a card returns. Enter a Panini username to see what you still need.",
+  },
   // 2026-12-24: the catalogue browser. Names what is in it — the DC comics are a third of Candy's trade.
   'browse:candy-mlb': {
     title: 'Every Candy Collection — MLB ICONs, DC Comics, NASCAR & More',
@@ -798,9 +806,36 @@ export const FOLDED_TAB_PARENT: Record<string, string> = {
 // published collection exposes, and it is anon-public, self-canonical and
 // sitemapped.
 export function foldedTabCanonical(page: string, collectionId: string): string {
+  if (isStandaloneFoldedTab(page, collectionId)) return `${BASE_URL}/${collectionId}/${page}`
   const parent = ownMeta(FOLDED_TAB_PARENT, page)
   const target = parent && collectionHasPage(collectionId, parent as CollectionPage) ? parent : 'overview'
   return `${BASE_URL}/${collectionId}/${target}`
+}
+
+// ── A folded tab with nothing to fold into is a page of its own (2026-12-25) ──
+//
+// The fold above consolidates a sub-surface under the parent tab that already
+// claims its queries (`challenges` under `play`). Panini ships `challenges` and
+// no `play`: its Challenges and Crafting page (12-24) is the only page RPC has on
+// the subject for that collection. Folded, it fell back to
+// `canonical=/panini-blockchain/overview` and inherited the layout's title, so the
+// live page read "Panini Blockchain Analytics — Rip Packs City" in the browser
+// tab and told a crawler that the Overview was the real copy of it. There was no
+// parent in query competition with it; the fold only hid the page.
+//
+// So: a folded tab is STANDALONE for a collection when that collection ships the
+// tab, does not ship the parent, and has its own copy in PAGE_META_OVERRIDES.
+// The third condition makes it a decision per collection, never a side effect of
+// a registry edit. A standalone tab takes `pageMetadata` (own title, description,
+// self-canonical, share tags) and is listed in the sitemap.
+//
+// The population is pinned in __tests__/folded-tab-canonicals-are-anon-public.test.ts.
+export function isStandaloneFoldedTab(page: string, collectionId: string): boolean {
+  const parent = ownMeta(FOLDED_TAB_PARENT, page)
+  if (!parent) return false
+  if (!collectionHasPage(collectionId, page as CollectionPage)) return false
+  if (collectionHasPage(collectionId, parent as CollectionPage)) return false
+  return Boolean(ownMeta(PAGE_META_OVERRIDES, `${page}:${collectionId}`))
 }
 
 // ── Folded-tab SHARE tags (2026-12-10) ─────────────────────────────────────

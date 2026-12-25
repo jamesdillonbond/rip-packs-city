@@ -21,6 +21,7 @@ import {
   foldedTabShareMetadata,
   pageShareMetadata,
   collectionLayoutMetadata,
+  isStandaloneFoldedTab,
 } from "@/lib/seo"
 import { COLLECTIONS, PAGE_LABELS, collectionHasPage, type CollectionPage } from "@/lib/collections"
 import { closedMarket } from "@/lib/market-closed"
@@ -66,12 +67,27 @@ describe("folded tabs: the share card names the tab and points at it", () => {
     expect(og.url).not.toBe(layout.url)
   })
 
-  it.each(shipped)("%s/%s — no-change control: the canonical still names the parent tab", (id, page) => {
+  // 2026-12-25 re-pin: a tab the collection ships WITHOUT its parent is a page of its own
+  // (isStandaloneFoldedTab) and is pinned in the next case. Every other shipped tab is still folded.
+  const folded = shipped.filter(([id, page]) => !isStandaloneFoldedTab(page, id))
+  const standalone = shipped.filter(([id, page]) => isStandaloneFoldedTab(page, id))
+
+  it("the fold is still exercised, on more tabs than stand alone", () => {
+    expect(folded.length).toBeGreaterThan(standalone.length)
+    expect(folded.some(([, p]) => p === "challenges"), "some collection still folds challenges").toBe(true)
+  })
+
+  it.each(folded)("%s/%s — no-change control: the canonical still names the parent tab", (id, page) => {
     const parent = FOLDED_TAB_PARENT[page]
     const expected = collectionHasPage(id, parent as CollectionPage) ? parent : "overview"
     expect(foldedTabCanonical(page, id)).toBe(`${BASE}/${id}/${expected}`)
     // the share URL and the canonical are different tags with different jobs
     expect((foldedTabShareMetadata(page, id).openGraph as Og).url).not.toBe(foldedTabCanonical(page, id))
+  })
+
+  it.each(standalone)("%s/%s — a page of its own: canonical and share URL are both the tab's own URL", (id, page) => {
+    expect(foldedTabCanonical(page, id)).toBe(`${BASE}/${id}/${page}`)
+    expect((foldedTabShareMetadata(page, id).openGraph as Og).url).toBe(`${BASE}/${id}/${page}`)
   })
 
   it.each(notShipped)("%s/%s — a tab the collection does not ship gets NO share block (the gate shell is not the feature)", (id, page) => {

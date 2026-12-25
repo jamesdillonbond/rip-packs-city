@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import type { ReactNode } from "react"
 import { getCollection } from "@/lib/collections"
-import { foldedTabCanonical, foldedTabShareMetadata, gatedTabRobots, unknownCollectionMetadata } from "@/lib/seo"
+import { foldedTabCanonical, foldedTabShareMetadata, gatedTabRobots, isStandaloneFoldedTab, pageMetadata, unknownCollectionMetadata } from "@/lib/seo"
 import FeatureTabGate from "@/components/collection/FeatureTabGate"
 
 // Folded tab (2026-07-18 IA reorg) — deliberately has NO `PAGE_META` entry, so
@@ -23,6 +23,10 @@ export async function generateMetadata(
   const { collection: id } = await props.params
   const collection = getCollection(id)
   if (!collection) return unknownCollectionMetadata("challenges", id)
+  // 2026-12-25: where a collection ships this tab and not the parent it folds into
+  // (Panini: no Play tab), it is a page of its own: its own title, description,
+  // self-canonical and share tags. See isStandaloneFoldedTab in lib/seo.ts.
+  if (isStandaloneFoldedTab("challenges", collection.id)) return pageMetadata("challenges", collection.label, collection.id)
   return {
     alternates: { canonical: foldedTabCanonical("challenges", collection.id) },
     // noindex when this collection does not ship the tab — the gate below then
