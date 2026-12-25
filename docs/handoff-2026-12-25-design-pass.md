@@ -1,0 +1,74 @@
+# Handoff — 2026-12-25 design pass (Cowork cloud)
+
+**Design pass, first day: SHIPPED in one code push; the post-deploy read is in section 4.** Trevor, 2:15 PM PT 12-25, from his phone: "You are our designer. Work on improving the site's graphics, UI, UX, new user onboarding flow, optimization for mobile, cleaning up clutter and extra wording and explanations … improve the scrolling and navigation, how users can find all of our features … Dig into how actual users have navigated the website over the past month."
+
+> This session pushed to `main` directly (`add_repo`, push access confirmed by dry run). Nothing in this document is blocked on an environment limit. **Commit and push as usual.**
+
+## 1. What a month of use showed
+
+30 days to 12-25, read with `scripts/demand-read.sql`, per-page reads of `usage_events` (engaged visits only, internal accounts out) and Vercel Web Analytics by device.
+
+- 458 engaged browsers, 46 signed-in members, 19 signups, 42 sign-in links requested.
+- Vercel counts 421 phone visitors; its 95,723 "desktop" visitors are almost all crawlers. The phone page mix matches the engaged mix page for page, so a phone is a first-class reader here, not an edge case.
+- **The largest landing is an edition page**: 138 landings, 119 of them one-page visits. From an edition page there were 140 exits against about 30 onward clicks.
+- **From the home page**: a wallet look-up 39, sign-in 14, the dashboard 9, a collection's Packs or Binder 11, nothing 30.
+- **From the dashboard** (about 120 moves): the challenge 20, the binder 18, pack history 16, sale history 9, nothing 36. Market, Sniper and an Insights board together: 4.
+- **Members use about eight pages**: dashboard (34 members), binder (24), challenge (16), overview (12), pack history (12), packs (9), Market (9), Insights hub (7).
+- **Not found, rather than not wanted**: trade room, Trade Block and Compare 0 engaged visitors; Alerts 2; Help 1; Teams 9; Sniper 9.
+- **Look-up boxes**: home 51, the account-value page 25, a shared wallet page 17, the band on collection pages 15, the edition page's own prompt 5.
+
+The full table is in `docs/strategy/features/information-architecture-2026-11-06.md` §6.
+
+## 2. What a phone showed
+
+390 × 844 against production, signed out, read by eye from screenshots.
+
+| Page | Screens | Words | First screen |
+|---|---|---|---|
+| Home | 11.0 | 956 | Hero and two paragraphs of copy; the first thing to tap after the search box was three screens down |
+| Edition | 10.9 | 1,042 | Site header, ticker, breadcrumb, title, switcher, tabs, wallet box, jump links. Nothing of the Moment |
+| Collection overview | 10.5 | 1,490 | The same chrome, then one KPI tile per row |
+| Insights hub | 10.8 | 3,061 | A pitch paragraph; 1.5 boards per screen |
+| Packs tab | 9.1 | 1,088 | Chrome, wallet box, then the filter controls |
+| Binder | 7.2 | 626 | Clean |
+| Market | 5.5 | 487 | Clean. This page is the model for the rest |
+| Sign-in | 1.1 | 154 | Three numbered steps above the one field |
+
+Under every page: about 2,800 px of footer links in one column.
+
+## 3. What shipped (one code push)
+
+Ledger entry 2026-12-25, "Phone design pass". In order of how many readers it touches:
+
+1. **Collection header at phone width** is the switcher and the tabs. Ended at 250 px; ends at 151.
+2. **Footer** link columns fold on a phone.
+3. **Edition page**: name, set and FMV first, then the Moment. The FMV line in the hero is new at every width.
+4. **Wallet band**: above the page on tab pages, after the content on entity pages, absent on an edition page that has its own prompt.
+5. **Site menu** on a phone: every group and page of `lib/ia.ts`, from a button in the header.
+6. **Home**: stats band and "How it works" removed; collections first; hero under 75 words.
+7. **Insights hub**: boards are rows on a phone.
+8. **Sign-in**: one line of how, not three steps.
+
+Rules for whoever builds the next page: `RPC_DESIGN_SYSTEM.md` §9 ("A page's own subject goes on the first phone screen", "Copy budget").
+
+## 4. After the deploy
+
+Not yet read when this file was first committed. Layout can only be measured on the deployed site; this section is replaced by the measured figures in the follow-up docs commit of the same day.
+
+## 5. Design backlog, in the order I would take it
+
+1. **Collection overview on a phone** (34 engaged browsers, 12 members). One KPI tile per row for three rows before any content; 1,490 words. Make the KPIs one three-up strip and cut the tool blurbs.
+2. **Edition page below the hero**. Still about nine screens. The tier chips and the team sit under the look-up prompt; the description paragraph comes before the price tiles. Order by what the month says people came for: price, sales, then the rest.
+3. **Packs tab on a phone** (31 browsers, 9 members). The search box, the sort select and three mode pills stack before the first pack; 505 links on the page.
+4. **Dashboard → the rest of the site**. Of about 120 moves from the dashboard, 36 were exits and 4 reached Market, Sniper or an Insights board. The one-line tools strip under the chart is small mono text; it should be the dashboard's second row.
+5. **Home, "A price you can check"**: seven bullets, the longest 30 words. Three would say it.
+6. **Desktop**: the feature ticker repeats five feature blurbs on every collection page. It is brand colour more than information; hiding it everywhere is a one-line change, and it is Trevor's call (below).
+7. **Light theme**: every page changed today was read in the dark theme and the menu in both. A full light sweep at 390 px belongs to the next pass.
+8. **Signed-in phone walk**. Today's walk was signed out (the new visitor) plus a desktop look at the dashboard. The dashboard, trophy cases and pack history on a phone, signed in, are not yet read by eye.
+
+## Queued for Trevor / Claude Code
+
+1. **[P3, Trevor, 0 nights] The Insights hub's headline.** "Things Top Shot won't tell you." sits over boards for nine collections. I left it: it is your voice. "What the marketplaces won't tell you." is the group's own subtitle and would be accurate.
+2. **[P3, Trevor, 0 nights] The feature ticker on desktop.** Hidden on phones today for trading collections. Keep it on desktop, or drop it everywhere.
+3. **[P3, Trevor, 0 nights] The phone bar's first tab.** HOME duplicates the logo. With the menu in the header I left the bar alone; if you would rather the menu live in the bar, HOME is the tab to give up.
+4. **[P2, Cowork, 0 nights] Re-read on or after 2026-01-08**, same script and page table: engaged browsers on Trade, Teams, Sniper, Alerts and Help; edition landings that see a second page (was 19 of 138); look-ups from the edition prompt (was 5) and the band (was 15).

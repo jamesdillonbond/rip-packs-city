@@ -87,3 +87,38 @@ Everything else here is a default I will take unless told otherwise.
 ---
 
 *Revert for any phase: `git revert` its commit — no DB half in any of them.*
+
+---
+
+## 6. 2026-12-25 — what a month of use showed, and the phone half of Home 2
+
+Read over the 30 days to 12-25 (`scripts/demand-read.sql`, per-page reads of `usage_events`, Vercel Web Analytics by device): 458 engaged browsers, 46 signed-in members, 19 signups.
+
+| Page family | Engaged browsers | Members |
+|---|---|---|
+| Edition page | 143 | 6 |
+| Home | 82 | 6 |
+| Binder (`/<c>/collection`) | 67 | 24 |
+| Sign-in | 46 | 2 |
+| Dashboard | 40 | 34 |
+| Collection overview | 34 | 12 |
+| Packs tab | 31 | 9 |
+| Challenge board | 25 | 16 |
+| Pack page | 22 | 4 |
+| Market (hub and tab) | 30 | 9 |
+| Insights hub | 18 | 7 |
+| Any Insights board | 93 | 6 |
+| Sniper (hub and tab) | 9 | 4 |
+| Teams (index and hubs) | 9 | 1 |
+| Leagues and brands | 3 | 2 |
+| Trade-in boards | 3 | 1 |
+| Alerts | 2 | 2 |
+| Help | 1 | 0 |
+| Trade room, Trade Block, Compare | 0 | 0 |
+
+(Engaged = a visit with a second page, an action, a referrer or a sign-in; internal accounts left out. Insights boards are mostly search landings: the rookie board 23, account value 20, drops 14.)
+
+- **Where a visit goes.** From the home page: a wallet look-up 39, sign-in 14, the dashboard 9, a collection's Packs or Binder 11, nothing 30. From the dashboard (about 120 moves): the challenge 20, the binder 18, pack history 16, sale history 9, nothing 36; Market, Sniper and an Insights board together 4. From an edition page: 140 exits against about 30 onward clicks.
+- **Reading.** Members use about eight pages. The Trade pages, the team hubs, Alerts and Help are not found, and an Insights board is reached from search far more often than from the site; nothing in the month says they are not wanted. Home 2's phone half was the gap: under 768 px the header's menus are not drawn and the bar has five tabs, so those pages were reachable only from the footer.
+- **Shipped 12-25** (ledger, same date): the header's menu button and its sheet (`components/SiteMenu.tsx`, rendered from `lib/ia.ts`); the collection header reduced to the switcher and the tabs at phone width; the edition page's name and price ahead of its media; the wallet band after the content on entity pages; the folding footer; the Insights hub as rows; the home page and the sign-in page cut down. Rules: `RPC_DESIGN_SYSTEM.md` §9.
+- **Read next** (on or after 2026-01-08, same script and the same page table): engaged browsers on Trade, Teams, Sniper and Alerts; the share of edition landings that see a second page (was 19 of 138); look-ups from the edition page's own prompt (was 5) and from the band (was 15).

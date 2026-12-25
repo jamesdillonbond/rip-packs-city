@@ -443,6 +443,11 @@ The Phase 1 surface is read-plane only. Agent execution / writes / on-chain tran
   - ⚠ **jsdom returns a zero box for every element and coverage sees whether a line RAN, not what
     it measured** — no unit test can observe this class. The browser monitor is the only instrument.
 - `MobileNav` is 5-tab — coordinate any new top-level route with it
+- **Under 768px the rest of the site is the header's menu button** (`components/SiteMenu.tsx`, 2026-12-25):
+  a full-screen sheet with the collections, every job group of `lib/ia.ts` and its pages, Help, the theme
+  switch and the account doors. It renders from the registry, so a page added to a group is in it with no
+  edit. Before it, a phone reached the Trade pages, Teams, Leagues, the Sniper hub and Alerts only from
+  the footer. The theme switch is in that sheet (and the footer) under 768px, not in the header row.
 - Auth uses Supabase IMPLICIT flow; magic links return tokens in URL hash fragment. `/auth/confirm` parses `window.location.hash → setSession`.
 - Respect safe-area insets on full-bleed sections (`env(safe-area-inset-*)`)
 - Mobile screen budget: ~6–8 sentences visible at a time. Don't bury CTAs below 2 screenfuls.
@@ -473,6 +478,33 @@ The Phase 1 surface is read-plane only. Agent execution / writes / on-chain tran
     a hand-built `<section>` (as on the pack page) adds the two attributes.
   - Check a change at 390×844 in Playwright against production; page height before/after is the
     measure. jsdom has no layout, so unit tests cannot see this class.
+- **A page's own subject goes on the first phone screen (2026-12-25 design pass).** Measured that
+  day at 390×844: the collection chrome ended at 250px and the wallet band at ~360, so an edition
+  page (the largest search landing) showed nothing of its Moment on the first screen and its price
+  on the fourth. The rules now:
+  - At ≤640px the collection header is the switcher and the tabs. The feature ticker of a trading
+    collection (`.rpc-coll-ticker[data-ticker-status="live"]`) and the breadcrumb (`.rpc-coll-crumb`)
+    are not drawn; the title row (`.rpc-coll-titlerow`) is clipped, never `display:none` — it is the
+    tab pages' `<h1>`. A closed market's ticker states a fact and stays. Rules: `app/(collections)/layout.tsx`.
+  - The wallet band is mounted twice by the collection layout (`placement="top"` / `"bottom"`).
+    Tab pages carry it above the page; entity pages (3+ path segments) carry it after the page's
+    content; an edition page whose collection has its own look-up prompt carries none.
+  - The edition hero's head block (name, set, FMV: `.rpc-edition-head`) is ordered before the slab
+    at ≤640px (`.rpc-edition-info{display:contents}`). A new entity hero follows the same shape:
+    name and price first, media second.
+  - The footer's link columns fold (`components/FooterLinkGroup.tsx`): ~60 links were ~2,800px
+    under every page. The links stay in the HTML, closed or open.
+  - Layout that changes at a breakpoint is a class in a stylesheet, never an inline style (an
+    inline `display` or `max-width` cannot be overridden by a media query).
+  - On the Insights hub a board is a row at ≤640px (stat, title, two lines of description, a
+    chevron): five to a screen, was one and a half.
+  - The sign-in page says how it works in one line above its one field, not three numbered steps.
+  - Pinned by `__tests__/phone-design-pass-2026-12-25.test.tsx`; the pixels are read with
+    `scripts/qa/mobile-sweep.mjs`.
+- **Copy budget.** A hero says what to do once. The home hero was 120 words on 12-25 and is held
+  under 75 by test; a section that neither lets a visitor do something nor tells them something
+  they can check (the "4M+ / 20 MIN / 24/7" stats band, the three "How it works" cards) is cut,
+  not shortened.
 
 ---
 
