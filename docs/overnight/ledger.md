@@ -12,6 +12,16 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 9:16 PM PT — CODE in the 9:25 PM PT slot, right behind Candy's push — Panini: line pages, and the concierge answers crafting (Cowork cloud, Panini thread, Trevor 8:43 PM PT: "Yes do it all")
+
+- **Line pages:** `/panini-blockchain/line/<slug>`, every product of one Panini line by league (Prizm 24 products, 11 leagues and brands). One rule for the page, the links and the sitemap: two or more products (`lib/panini/lines.ts`). No new query, no database change.
+- **Concierge:** `get_panini_crafting`, the Crafting page's own read and sums. No measured rate, no value and no verdict.
+- **Overview "What's new" for Panini** is back to six items (it held eleven; the type asks for three to six).
+- **Found:** 2026 Combat Anthology's cards are arriving, 338 at 9:12 PM PT (0 at 6:49 PM).
+- **Watch:** the 10 PM PT laptop run is the first to read the crafting page. `panini_crafting_events` should hold about 23 rows by 10:05 PM PT; the midnight run gives the second read, and with it the points per card (10 by hand). Falsifier: `no crafting event read` in the run's `extra.crafting`.
+- Carries the one-line fix for `main`'s red unit shard (`lib/concierge/allday-playoff-race.ts`), as the 9:23 PM PT note asked; the 10:27 PM PT push can drop its copy.
+- **Revert:** revert the commit titled "Panini: a page for every line, and the concierge answers crafting".
+
 ### 2026-12-24 · 9:26 PM PT — 🗄 DB live 9:20 and 9:24 PM PT, CODE in the 10:57 PM PT slot — Top Shot rewards store: ticket purchases recorded, and no longer filed as $0 pack pulls (claude.ai cloud chat, Top Shot thread, Trevor 9:19 PM PT: "Yes do it all")
 
 - **Recorder (applied).** `20261225051959`: `topshot_store_sales`, `topshot_store_reads`, `run_topshot_store_sales_lane()`, pg_cron `rpc-topshot-store-sales` (jobid 1082, every minute, 8 reads at most). First runs 0.3 s, every answer read. The 716 arrivals take about 90 minutes, all 15,566 editions about 33 hours.

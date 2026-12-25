@@ -308,3 +308,11 @@ Anthropic released Sonnet 5.6 (same token price). The route was checked against 
 ## `get_challenges` answers for Panini too (2026-12-24)
 
 On a Panini page, or with `collectionId: "panini-blockchain"`, the tool reads `get_panini_challenges` through `lib/concierge/panini-challenges.ts`, the page's own read and sums. A typed name is a PANINI username; a `0x` address on a Panini page still asks about Top Shot. Four answers are kept apart: read failed, never read yet, old list (`active_count: null`), none running. It gives no reward value and never calls a challenge worth it: RPC has no price for the reward cards.
+
+## `get_panini_crafting` (2026-12-24)
+
+Panini burns: "should I burn my commons?", "what are Block Points worth?", "which of my cards can burn?". It reads `get_panini_crafting` through `lib/concierge/panini-crafting.ts`, the Crafting page's own read and sums (`lib/panini/crafting.ts`).
+
+- **A burn is compared with a card's FMV, never its ask.** The value is the best points pack's last sale divided by the cards it takes, before fees. No measured rate = no value and no verdict.
+- Kept apart: read failed, never read yet, old read, name never seen (never "holds none"), name seen only on listings (a floor).
+- Every answer carries that burning is permanent. The tool reads; it never burns.
