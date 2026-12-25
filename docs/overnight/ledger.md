@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 9:30 PM PT — ✨ DB live 8:52 PM PT + CODE — MFL price alerts ("a CB rated 60 to 70, up to $5"), the week's change on the dashboard squad tile, and Packs working in the phone menu inside MFL (Claude cloud, attended: Trevor 8:43 PM PT, "Yes do it all … just do it")
+
+- **Price alerts:** position, rating range, age and price, up to 20 per collector, set on the MFL Market under "Newly listed under what similar Players sold for" and listed on `/alerts`. Sent by a new leg of `alerts-dispatch` (every 15 minutes) over `mfl_open_listings_cache`; no new read of MFL. Listings are read twice a day (about 4:19 and 10:19 PM PT), so a message follows a read by 15 to 45 minutes. Verdict keys `listing_*` in the run's `extra`; `listing_skipped: stale_listings` means no completed read in 30 hours.
+- **Migration `20261225045250`:** table `mfl_listing_alerts` (RLS on, service role only), `get_mfl_listing_matches`, `get_mfl_listing_alerts`, the dispatcher, and `mfl_listing` in the `alert_deliveries` kind CHECK. Pin `supabase/tests/dispatch_mfl_listing_alerts.sql`; four planted defects each red it. ⚠ `told_through` comes from the CACHE's newest listing, never `now()`: a read in progress writes listings before the cache shows them.
+- **Dashboard tile:** "+$12.40 since Dec 24" appears by itself once a squad has a day 7 to 9 days back, so from December 31.
+- **Navigation:** the phone tab bar greyed Packs out inside MFL; it now opens the Pack types. `/mfl/players`, `/mfl/clubs`, `/mfl/packs` and `/mfl/sales` redirect to the Market view of that name (signed-out visitors were being sent to the login page).
+- **Checked signed in, on Trevor's account:** his squad alert turned on 8:44 PM PT and left on, daily. A Player and a Club pinned to a temporary trophy case showed right on the dashboard and public profile at phone width; the daily refresh corrected a rating set wrong on purpose (70 → 79); the case was then deleted and his 18 pins are unchanged. Found by doing it: a double tap on "Turn on" landed on "Delete"; the buttons are reordered.
+- **Revert:** `git revert` the commit "MFL price alerts"; then the DB steps in the migration's header.
+
 ### 2026-12-24 · 9:16 PM PT — CODE in the 9:25 PM PT slot, right behind Candy's push — Panini: line pages, and the concierge answers crafting (Cowork cloud, Panini thread, Trevor 8:43 PM PT: "Yes do it all")
 
 - **Line pages:** `/panini-blockchain/line/<slug>`, every product of one Panini line by league (Prizm 24 products, 11 leagues and brands). One rule for the page, the links and the sitemap: two or more products (`lib/panini/lines.ts`). No new query, no database change.

@@ -250,12 +250,12 @@ Trevor, 7:47 AM PT: "continuing to build out features, roadmaps, research, and f
 | Pack contents, chances, what came out, returns, resale | ✓ | per type since 12-24 |
 | Search, concierge, dashboard tiles | ✓ | |
 | Sitemap | ✓ | sections, Pack types, and Players / Clubs with a recent sale |
-| Deals (Sniper twin) | ✗ | listings are read twice a day from Chrome, too slow for a deals page |
+| Deals (Sniper twin) | ◐ | the Market's "Newly listed under what similar Players sold for"; listings are read twice a day from Chrome, too slow for a live deals page |
 | Squad alerts (rating, division) | ✓ | 12-24, on `/alerts` and in the Binder |
-| Price alerts, watchlist | ✗ | would key on rating + position, not an item |
-| Portfolio value by day | ✓ | "Squad value by day" in the Binder, from 12-24 |
+| Price alerts | ✓ | 12-24, by position, rating, age and price; set on the Market. A watchlist of single Players: no, each is one of a kind and sells once |
+| Portfolio value by day | ✓ | "Squad value by day" in the Binder, from 12-24; the week's change on the dashboard tile from 12-31 |
 | Trophy cases | ✓ | Players and Clubs, 12-24; not in challenge cases |
-| Trade room | ✗ | |
+| Trade room | ✗ | decided 12-24: not now. It needs a new signing transaction proven live by two wallets with real assets, and the room has no regular users yet |
 | Insights board | ✓ | MFL Player Prices, 12-24 |
 
 **Best next parity steps:** see Next below.
@@ -289,7 +289,9 @@ Trevor, 7:47 AM PT: "continuing to build out features, roadmaps, research, and f
 - **Every one of the 20,013 changes logged since 12-06 is upward.** Whether ratings ever fall is not known; the text covers both.
 - **January 19 is the first real test for Clubs:** a season turn moves many divisions at once, in one morning message.
 
-**Next, in order:** check the first unattended run (December 25, 5:47 AM PT: Clubs, Pack types and squad values) · refresh the season calendar for Season 20 and read the January 19 turn in the moves panel · squad value on the dashboard tile once there are two weeks of days.
+**Sixth batch, 12-24 (Trevor 8:43 PM PT: "Yes do it all"): price alerts, the tile's week, Packs on phones.** Migration `20261225045250` + code. An MFL Player is one of a kind, so the alert names a kind of Player (`lib/alerts/mfl-listing.ts`; route `/api/alerts/mfl-listing`; form `components/alerts/MflListingAlerts.tsx`). It reads `mfl_open_listings_cache`, so it is as fresh as the twice-daily listings read (about 4:19 and 10:19 PM PT) and says so on the form. It never names the reader's own listing or one RPC has since seen sold. The tile's week is `squadWeek` in `lib/flow-items/mfl-squad-value.ts`. Short addresses (`/mfl/players`, `/clubs`, `/packs`, `/sales`) redirect in `next.config.ts`.
+
+**Next (each has a scheduled task of its own):** check the first unattended run (December 25, 7:12 AM PT: Clubs, Pack types, squad values, squad alerts) · one week on (December 31, 10:22 AM PT: the tile's week, both alert kinds, sales after the transfer window reopened) · Season 20 (January 20, 10:38 AM PT: the new calendar, the first full division turn).
 
 ## UI flow
 
