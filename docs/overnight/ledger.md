@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 8:26 PM PT — 🗄 DB live 8:09 PM PT, 🩹 CODE behind the 8:22 PM PT push — Pinnacle: a burned pin no longer counts as anyone's (Cowork cloud, attended: Trevor, 8:07 PM PT: "Yes do it all")
+
+- **Owner map swapped** (`20261225040837_audit_20261224_pinnacle_render_owners_swap`), after a refresh. 22,126 burned copies sit under `burned`, none under a collector. Read back: the Lady pin's top list no longer has the wallet that showed 141 copies; 1,043 of 1,043 copies accounted for, 167 of them burned. No anon grant.
+- **Wallet cache cleaned:** `purge_burned_pinnacle_wmc('2026-12-10', 25000)` removed 3,616 rows in 33 wallets ($4,523.50 of FMV), 157,679 → 154,063, the exact difference. 0 burned pins left. The delete guard stayed on throughout.
+- **CODE:** the `pinnacle-burns` lane runs the purge after every read (`extra.cache_rows_removed`); an error, a refusal or a missing count fails the run. A link to `#your-spares` no longer lands under the top bar.
+- **Closes** the waiting item in the 6:10 PM entry.
+- **Revert:** `git revert` "Pinnacle: burned pins leave the wallet cache". Purged rows return if the chain still holds them, at the wallet's next read. The old map: see the migration's header.
+
 ### 2026-12-24 · 8:25 PM PT — 🩹 CODE — Road to the Ring "Tonight's Pick": a failed odds read is answered as an error, not as "No game odds in the last 90 minutes" (Claude Code cloud, evening-audit thread, Trevor "Keep going" 5:53 PM)
 
 - **What was wrong (found by a probe, not seen in the logs).** `pickTonightsBest` (`lib/rtr-picks.ts`) returned `null` both when no game had fresh odds and when its read of `nba_games` failed. `/api/rtr/picks/today` turned either into a 200 with `no_fresh_odds`, so on a database timeout the page said "No game odds available right now … check back closer to tipoff". The page has had a "couldn't be loaded, that is our side, not a quiet slate" branch since 11-02; it keys on a non-200, which this route never sent for a failed read, so the branch could not be reached. No line from this reader in the last 23 hours of runtime logs, so no evidence anyone was shown it.
