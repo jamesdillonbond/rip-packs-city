@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { cardLine, confusableNumbers, numberKey, parseCardText } from "@/lib/physical/card-scan"
+import { cardFound, cardLine, confusableNumbers, numberKey, parseCardText } from "@/lib/physical/card-scan"
 
 // 2026-12-22 card scanner: the printed identity line → match candidates. Examples are the real formats read from
 // TCGCSV that day (Surging Sparks SSP 122/191, Romance Dawn OP01-002, The First Chapter 158/204 set "1", Origins OGN 001/298).
@@ -112,5 +112,14 @@ describe("what the reader really returns", () => {
   })
   it("bare numbers keep up to three, because any of them may be the card", () => {
     expect(cardLine("20/100 then 13/109")).toBe("20/100 13/109")
+  })
+})
+
+describe("cardFound: when to stop reading upward", () => {
+  it("at once for a line that names its set, after two more rows for a bare number, never without one", () => {
+    expect(cardFound()("SSP EN 122/191 ©2024")).toBe(true)
+    expect(cardFound()("OP02-105GO")).toBe(true)
+    const f = cardFound()
+    expect([f("©2024"), f("62/124 ©2024"), f("Illus. 62/124 ©2024"), f("retreat Illus. 62/124 ©2024")]).toEqual([false, false, false, true])
   })
 })

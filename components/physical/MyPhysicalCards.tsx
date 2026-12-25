@@ -52,6 +52,7 @@ export default function MyPhysicalCards() {
   const [certState, setCertState] = useState<{ state: "idle" | "busy" } | { state: "error" | "done"; message: string; dispute?: string }>({ state: "idle" })
   const [allRaw, setAllRaw] = useState(false)
   const [removeError, setRemoveError] = useState<string | null>(null)
+  const [file, setFile] = useState<"idle" | "busy" | "failed">("idle")
 
   const load = useCallback(async () => {
     try {
@@ -123,6 +124,26 @@ export default function MyPhysicalCards() {
   const setQuantity = useCallback((id: string, quantity: number) => patch(id, { quantity }, "Couldn't change the count"), [patch])
   const setPrinting = useCallback((id: string, printing: string) => patch(id, { printing }, "Couldn't change the printing"), [patch])
 
+  const download = useCallback(async () => {
+    setFile("busy")
+    try {
+      const res = await fetch("/api/physical/export", { cache: "no-store" })
+      // A sign-in page also answers 200: only a CSV is the file.
+      if (!res.ok || !(res.headers.get("content-type") ?? "").startsWith("text/csv")) throw new Error(`export ${res.status}`)
+      const url = URL.createObjectURL(await res.blob())
+      const a = document.createElement("a")
+      a.href = url
+      a.download = "rip-packs-city-physical-cards.csv"
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 60_000)
+      setFile("idle")
+    } catch {
+      setFile("failed")
+    }
+  }, [])
+
   const raw = list.state === "ok" ? list.claims.filter((c) => c.kind === "raw") : []
   const slabs = list.state === "ok" ? list.claims.filter((c) => c.kind === "graded") : []
   const rawCount = raw.reduce((n, c) => n + c.quantity, 0)
@@ -134,6 +155,7 @@ export default function MyPhysicalCards() {
       <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 18 }}>
         <Link href="/cards/scan" style={{ ...btn(true), display: "inline-flex", alignItems: "center", textDecoration: "none" }}>Scan or search a card</Link>
         <Link href="/cards/import" style={{ ...btn(), display: "inline-flex", alignItems: "center", textDecoration: "none" }}>Import from another app</Link>
+        {list.state === "ok" && list.claims.length > 0 ? <button type="button" onClick={() => void download()} disabled={file === "busy"} style={btn()}>{file === "busy" ? "Making the file…" : "Download my list"}</button> : null}
       </div>
 
       <section style={{ border: "1px solid var(--rpc-border-subtle)", borderRadius: 12, padding: 14, marginBottom: 22, background: "var(--rpc-surface)" }}>
@@ -155,6 +177,7 @@ export default function MyPhysicalCards() {
         {certState.state === "error" && certState.dispute ? <CertDispute key={certState.dispute} cert={certState.dispute} /> : null}
       </section>
 
+      {file === "failed" ? <p data-testid="export-error" role="alert" style={{ ...muted, color: "var(--rpc-text-secondary)" }}>Couldn&apos;t make the file. Try again.</p> : null}
       {removeError ? <p data-testid="remove-error" style={{ ...muted, color: "var(--rpc-text-secondary)" }}>{removeError}</p> : null}
       {list.state === "loading" ? <p data-testid="cards-loading" style={muted}>Loading your cards…</p> : null}
       {list.state === "error" ? <p data-testid="cards-error" style={{ ...muted, color: "var(--rpc-text-secondary)" }}>{list.message}</p> : null}

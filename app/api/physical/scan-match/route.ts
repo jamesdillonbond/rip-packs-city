@@ -87,7 +87,7 @@ export async function GET(req: NextRequest) {
 
   const ip = anonIpKey(req.headers)
   const verdict = await bumpAnonRates([
-    ...(ip ? [{ bucket: "physical_scan_ip", key: ip, limit: 120, windowSecs: 3600 }] : []),
+    ...(ip ? [{ bucket: "physical_scan_ip", key: ip, limit: 600, windowSecs: 3600 }] : []),
     { bucket: "physical_scan_global", key: "*", limit: 5000, windowSecs: 3600 },
   ])
   if (!verdict.allowed) {

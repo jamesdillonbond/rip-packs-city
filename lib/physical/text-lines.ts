@@ -84,14 +84,17 @@ export function findLines(map: ArrayLike<number>, w: number, h: number): TextLin
 }
 
 /** Top to bottom, then left to right among boxes that sit on the same line. */
-export function inReadingOrder(lines: TextLine[]): TextLine[] {
+export const inReadingOrder = (lines: TextLine[]): TextLine[] => rowsOf(lines).flat()
+
+/** The printed rows, top to bottom; a set code and its number are often two boxes in one row. */
+export function rowsOf(lines: TextLine[]): TextLine[][] {
   const rows: TextLine[][] = []
   for (const l of [...lines].sort((a, b) => a.cy - b.cy)) {
     const row = rows.find((r) => Math.abs(r[0].cy - l.cy) < Math.min(r[0].hh, l.hh) * 0.8)
     if (row) row.push(l)
     else rows.push([l])
   }
-  return rows.flatMap((r) => r.sort((a, b) => a.cx - b.cx))
+  return rows.map((r) => r.sort((a, b) => a.cx - b.cx))
 }
 
 /** Per step, the likeliest letter; repeats collapse and class 0 is "nothing here". The last class is a space. */

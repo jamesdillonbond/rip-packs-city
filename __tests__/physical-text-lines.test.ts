@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest"
 import fs from "node:fs"
-import { findLines, finderSize, inReadingOrder, lettersFrom, planar, READ_HALF, underGuide } from "@/lib/physical/text-lines"
+import { findLines, finderSize, inReadingOrder, lettersFrom, planar, READ_HALF, rowsOf, underGuide } from "@/lib/physical/text-lines"
 
 // 2026-12-24: the arithmetic around the card scanner's reader. The networks themselves were measured in Chrome on
 // simulated phone photos (docs/physical/scan-to-claim.md); here every step has an answer that can be worked out by hand.
@@ -39,6 +39,10 @@ describe("the rest of the arithmetic", () => {
   it("reads top to bottom, then left to right on one line even when it slopes", () => {
     const l = (cx: number, cy: number) => ({ cx, cy, hw: 20, hh: 8, angle: 0, score: 1 })
     expect(inReadingOrder([l(150, 50), l(40, 90), l(30, 54), l(90, 10)]).map((x) => [x.cx, x.cy])).toEqual([[90, 10], [30, 54], [150, 50], [40, 90]])
+  })
+  it("a set code and its number in two boxes are one row", () => {
+    const l = (cx: number, cy: number) => ({ cx, cy, hw: 20, hh: 8, angle: 0, score: 1 })
+    expect(rowsOf([l(150, 90), l(40, 92), l(90, 10)]).map((r) => r.map((x) => x.cx))).toEqual([[90], [40, 150]])
   })
   it("letters: repeats collapse, a blank between two lets a letter double, the last class is a space", () => {
     const letters = ["1", "2", "/"], classes = 5

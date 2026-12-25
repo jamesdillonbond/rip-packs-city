@@ -6,6 +6,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
+import { missingList } from "@/lib/physical/collection-export"
 import { TCGPLAYER_CREDIT } from "@/lib/physical/price-credit"
 import { hasBaseSet, setProgress, type ChecklistCard, type SetScope } from "@/lib/physical/set-progress"
 import { cardDay } from "@/lib/physical/profile-section"
@@ -42,6 +43,7 @@ export default function PhysicalSetChecklist({ groupId }: { groupId: string }) {
   const [limit, setLimit] = useState(PAGE)
   const [busy, setBusy] = useState<string | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
+  const [copied, setCopied] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     try {
@@ -88,6 +90,15 @@ export default function PhysicalSetChecklist({ groupId }: { groupId: string }) {
   if (s.state === "error" || !p) return <p data-testid="checklist-error" style={{ ...muted, color: "var(--rpc-text-secondary)" }}>{s.state === "error" ? s.message : "Couldn't load that set. Try again."}</p>
 
   const rows = p.slots.filter((x) => (show === "all" ? true : show === "have" ? x.owned > 0 : x.owned === 0))
+  const scopeName = !base && scope === "cards" ? "Every card" : SCOPE_LABEL[scope]
+  const copyMissing = async () => {
+    try {
+      await navigator.clipboard.writeText(missingList(s.set.set_name, scopeName, rows, scope === "printings"))
+      setCopied(`Copied ${rows.length} ${rows.length === 1 ? "card" : "cards"}, ready to paste.`)
+    } catch {
+      setCopied("Couldn't copy. Your browser may be blocking it.")
+    }
+  }
   const pct = p.total > 0 ? (p.have / p.total) * 100 : 0
   return (
     <div>
@@ -97,7 +108,7 @@ export default function PhysicalSetChecklist({ groupId }: { groupId: string }) {
       <Link href={`/cards/open/${s.set.group_id}`} style={{ ...chip(false), display: "inline-flex", alignItems: "center", textDecoration: "none", marginBottom: 14 }}>Log packs I opened</Link>
       <div role="group" aria-label="What counts as complete" style={{ display: "flex", gap: 6, overflowX: "auto", marginBottom: 12, paddingBottom: 2 }}>
         {(base ? (["base", "cards", "printings"] as const) : (["cards", "printings"] as const)).map((k) => (
-          <button key={k} type="button" aria-pressed={scope === k} onClick={() => { setPicked(k); setLimit(PAGE) }} style={chip(scope === k)}>{!base && k === "cards" ? "Every card" : SCOPE_LABEL[k]}</button>
+          <button key={k} type="button" aria-pressed={scope === k} onClick={() => { setPicked(k); setLimit(PAGE); setCopied(null) }} style={chip(scope === k)}>{!base && k === "cards" ? "Every card" : SCOPE_LABEL[k]}</button>
         ))}
       </div>
 
@@ -125,6 +136,12 @@ export default function PhysicalSetChecklist({ groupId }: { groupId: string }) {
           </button>
         ))}
       </div>
+      {show === "missing" && rows.length > 0 ? (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", marginBottom: 8 }}>
+          <button type="button" onClick={() => void copyMissing()} style={chip(false)}>Copy this list</button>
+          {copied ? <span data-testid="checklist-copied" role="status" style={muted}>{copied}</span> : null}
+        </div>
+      ) : null}
       {saveError ? <p data-testid="checklist-save-error" role="alert" style={{ ...muted, color: "var(--rpc-text-secondary)" }}>{saveError}</p> : null}
       {rows.length === 0 ? <p data-testid="checklist-none" style={muted}>{show === "missing" ? "You have all of these." : "None yet."}</p> : null}
 

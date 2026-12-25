@@ -133,6 +133,19 @@ export function cardLine(raw: string, gameHint?: ScanGame | null): string {
 }
 
 /**
+ * For one picture read from the foot up: has the card been found? A line that names its set (or a One Piece number) is the
+ * card. A bare "62/124" is probably it, so two more rows are read first in case its set is printed just above.
+ */
+export function cardFound(gameHint?: ScanGame | null): (text: string) => boolean {
+  let bare = 0
+  return (text) => {
+    const c = parseCardText(text, gameHint)[0]
+    if (!c) return false
+    return c.setCode != null || c.how === "one_piece" || ++bare > 2
+  }
+}
+
+/**
  * Measured 2026-12-22 on real card images: OCR reads the card number right far more often than the set TOTAL
  * ("156/182" → "156/152", "170/182" → "170/752"). The total is a set size, so when an exact read matches nothing the
  * route retries the total's look-alike variants (at most two swaps from the confusion pairs below) and the catalogue

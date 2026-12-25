@@ -31,7 +31,7 @@ export default async function CardScanRoute() {
       <p style={{ fontFamily: "var(--font-mono)", fontSize: 13, color: "var(--rpc-text-secondary)", margin: "0 0 18px", lineHeight: 1.5 }}>
         Point your camera at the small line at the bottom of a Pokémon, One Piece, Lorcana or Riftbound card — the set
         code and number, like <span style={{ color: "var(--rpc-text-primary)" }}>SSP EN 122/191</span> or{" "}
-        <span style={{ color: "var(--rpc-text-primary)" }}>OP01-002</span>. Your phone reads it; the photo never leaves your device.
+        <span style={{ color: "var(--rpc-text-primary)" }}>OP01-002</span>. Your phone reads it; the photo never leaves your device. Got a pile? Use Stack.
       </p>
       <p style={{ fontFamily: "var(--font-mono)", fontSize: 12, margin: "0 0 16px" }}>
         <Link href="/cards" style={{ color: "var(--rpc-red-text)" }}>My physical cards</Link>

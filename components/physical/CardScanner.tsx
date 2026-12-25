@@ -13,14 +13,16 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
-import { cardLine, parseCardText, SCAN_GAMES, type ScanGame } from "@/lib/physical/card-scan"
+import { cardFound, cardLine, parseCardText, SCAN_GAMES, type ScanGame } from "@/lib/physical/card-scan"
 import { certCandidates } from "@/lib/physical/psa"
 import CertDispute from "@/components/physical/CertDispute"
+import ScanStack from "@/components/physical/ScanStack"
+import { useRearCamera } from "@/components/physical/use-rear-camera"
 import { cardDay } from "@/lib/physical/profile-section"
 import { TCGPLAYER_CREDIT } from "@/lib/physical/price-credit"
 import { refusal } from "@/lib/physical/refusal"
 import { reloadIfAnotherPagesHeaders } from "@/lib/physical/scan-document"
-import { underGuide } from "@/lib/physical/text-lines"
+import { frameUnderGuide, GUIDE, GUIDE_SLAB, photoLooks, READER_LOADING, startReader, withPhoto } from "@/lib/physical/scan-picture"
 import type { TextReader } from "@/lib/physical/text-reader"
 
 type Card = {
@@ -59,11 +61,6 @@ type Lookup =
   | { state: "error"; message: string }
 
 const GAME_LABEL: Record<ScanGame, string> = { pokemon: "Pokémon", one_piece: "One Piece", lorcana: "Lorcana", riftbound: "Riftbound" }
-/** The guide box: the bottom strip of a card held to fill the frame. */
-const GUIDE = { x: 0.06, y: 0.62, w: 0.88, h: 0.22 }
-/** Slab mode: the label at the top of a PSA slab held to fill the frame. */
-const GUIDE_SLAB = { x: 0.04, y: 0.05, w: 0.92, h: 0.28 }
-
 const mono: React.CSSProperties = { fontFamily: "var(--font-mono)" }
 const muted: React.CSSProperties = { ...mono, fontSize: 12, color: "var(--rpc-text-muted)" }
 const btn = (primary = false): React.CSSProperties => ({
@@ -88,29 +85,6 @@ function usd(v: number | null): string {
   return v == null ? "—" : `$${v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
-type Crop = { x: number; y: number; w: number; h: number }
-/** The widest picture worth reading; a phone photo is three times that and the reader works from this size anyway. */
-const WIDEST = 1600
-
-/** Cut the part to read out of the camera frame or photo. */
-function cut(source: CanvasImageSource, sw: number, sh: number, crop: Crop): HTMLCanvasElement {
-  const x = Math.max(0, crop.x * sw), y = Math.max(0, crop.y * sh)
-  const w = Math.min(sw - x, crop.w * sw), h = Math.min(sh - y, crop.h * sh)
-  const k = Math.min(1, WIDEST / Math.max(1, w))
-  const c = document.createElement("canvas")
-  c.width = Math.max(1, Math.round(w * k))
-  c.height = Math.max(1, Math.round(h * k))
-  c.getContext("2d")!.drawImage(source, x, y, w, h, 0, 0, c.width, c.height)
-  return c
-}
-/** A browser that refuses the engine can leave it waiting for good instead of failing, so the wait has an end. */
-function withinTwoMinutes<T>(work: Promise<T>): Promise<T> {
-  let timer: ReturnType<typeof setTimeout>
-  return Promise.race([work, new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error("reader did not start")), 120_000) })]).finally(() => clearTimeout(timer))
-}
-/** A hand is never exact: read a little past the drawn guide, above, below and to the sides. */
-const around = (g: Crop): Crop => ({ x: 0, y: Math.max(0, g.y - 0.06), w: 1, h: Math.min(1, g.h + 0.12) })
-
 export default function CardScanner() {
   const [game, setGame] = useState<ScanGame | null>(null)
   const [typed, setTyped] = useState("")
@@ -119,28 +93,12 @@ export default function CardScanner() {
   const [printing, setPrinting] = useState<string | null>(null)
   const [via, setVia] = useState<"scan" | "typed">("typed")
   const [claim, setClaim] = useState<Claim>({ state: "idle" })
-  const [camera, setCamera] = useState<"off" | "starting" | "on" | "denied">("off")
-  const [mode, setMode] = useState<"card" | "slab">("card")
+  const { camera, videoRef, mountedRef, startCamera, stopCamera } = useRearCamera()
+  const [mode, setMode] = useState<"card" | "stack" | "slab">("card")
   const [cert, setCert] = useState("")
   const [slab, setSlab] = useState<Slab>({ state: "idle" })
-  const videoRef = useRef<HTMLVideoElement>(null)
-  const streamRef = useRef<MediaStream | null>(null)
   const readerRef = useRef<TextReader | null>(null)
-
-  const stopCamera = useCallback(() => {
-    streamRef.current?.getTracks().forEach((t) => t.stop())
-    streamRef.current = null
-    setCamera((c) => (c === "denied" ? c : "off"))
-  }, [])
-
-  // False once the reader has left: a permission prompt or an engine load answered after that must be let go at once,
-  // because the cleanup below has already run and nothing else would ever stop it.
-  const mountedRef = useRef(true)
-  useEffect(() => { mountedRef.current = true; return () => {
-    mountedRef.current = false
-    streamRef.current?.getTracks().forEach((t) => t.stop())
-    readerRef.current?.close()
-  } }, [])
+  useEffect(() => () => readerRef.current?.close(), [])
 
   const pick = useCallback((id: string) => {
     setPicked(id)
@@ -196,9 +154,8 @@ export default function CardScanner() {
   const readText = useCallback(async (pictures: Array<() => HTMLCanvasElement>) => {
     try {
       if (!readerRef.current) {
-        setLookup({ state: "busy", what: "Loading the card reader (about 7 MB the first time)…" })
-        const { createTextReader } = await import("@/lib/physical/text-reader")
-        const r = await withinTwoMinutes(createTextReader())
+        setLookup({ state: "busy", what: READER_LOADING })
+        const r = await startReader()
         if (!mountedRef.current) {
           r.close()
           return
@@ -208,7 +165,7 @@ export default function CardScanner() {
       setLookup({ state: "busy", what: mode === "slab" ? "Reading the label…" : "Reading the card…" })
       let text = "", line = ""
       for (const picture of pictures) {
-        text = await readerRef.current.read(picture())
+        text = await readerRef.current.read(picture(), mode === "slab" ? undefined : cardFound(game))
         if (!mountedRef.current) return
         line = cardLine(text, game)
         if (mode === "slab" || line) break
@@ -234,7 +191,7 @@ export default function CardScanner() {
     } catch {
       setLookup({ state: "error", message: "The card reader couldn't start on this device. You can type the line below instead." })
     }
-  }, [find, mode, game])
+  }, [find, mode, game, mountedRef])
 
   const addSlab = useCallback(async (certNumber: string) => {
     setSlab({ state: "busy" })
@@ -259,49 +216,21 @@ export default function CardScanner() {
     reloadIfAnotherPagesHeaders()
   }, [])
 
-  const startCamera = useCallback(async () => {
-    setCamera("starting")
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 } }, audio: false })
-      if (!mountedRef.current) {
-        stream.getTracks().forEach((t) => t.stop())
-        return
-      }
-      streamRef.current = stream
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream
-        await videoRef.current.play().catch(() => undefined)
-      }
-      setCamera("on")
-    } catch {
-      setCamera("denied")
-    }
-  }, [])
-
   const capture = useCallback(async () => {
     const v = videoRef.current
     if (!v || !v.videoWidth) return
-    // The preview hides the edges of the frame, so the guide is mapped from what is on screen to the frame itself.
-    const box = { w: v.clientWidth, h: v.clientHeight }
-    const part = underGuide({ w: v.videoWidth, h: v.videoHeight }, box, around(mode === "slab" ? GUIDE_SLAB : GUIDE))
-    await readText([() => cut(v, v.videoWidth, v.videoHeight, part)])
-  }, [readText, mode])
+    await readText([() => frameUnderGuide(v, mode === "slab" ? GUIDE_SLAB : GUIDE)])
+  }, [readText, mode, videoRef])
 
   const fromPhoto = useCallback(async (file: File | undefined) => {
     if (!file) return
-    const url = URL.createObjectURL(file)
     try {
-      const img = new Image()
-      img.src = url
-      await img.decode()
-      // Every covered game prints its line at the foot of the card, so the lower half first. A close-up of the line, or a
-      // card high in the picture, is found by the second look at all of it. A slab photo is read whole.
-      const whole = () => cut(img, img.naturalWidth, img.naturalHeight, { x: 0, y: 0, w: 1, h: 1 })
-      await readText(mode === "slab" ? [whole] : [() => cut(img, img.naturalWidth, img.naturalHeight, { x: 0, y: 0.5, w: 1, h: 0.5 }), whole])
+      await withPhoto(file, (img) => {
+        const { whole, lower } = photoLooks(img)
+        return readText(mode === "slab" ? [whole] : [lower, whole])
+      })
     } catch {
       setLookup({ state: "error", message: "Couldn't open that photo. Try another, or type the line below." })
-    } finally {
-      URL.revokeObjectURL(url)
     }
   }, [readText, mode])
 
@@ -313,9 +242,10 @@ export default function CardScanner() {
     <div data-testid="card-scanner">
       <div role="group" aria-label="What are you scanning" style={{ display: "flex", gap: 6, marginBottom: 10 }}>
         <button type="button" aria-pressed={mode === "card"} onClick={() => { setMode("card"); setSlab({ state: "idle" }) }} style={btn(mode === "card")}>Card</button>
+        <button type="button" aria-pressed={mode === "stack"} onClick={() => { stopCamera(); setMode("stack"); setLookup({ state: "idle" }); setSlab({ state: "idle" }) }} style={btn(mode === "stack")}>Stack</button>
         <button type="button" aria-pressed={mode === "slab"} onClick={() => { setMode("slab"); setLookup({ state: "idle" }) }} style={btn(mode === "slab")}>PSA slab</button>
       </div>
-      {mode === "card" ? <nav aria-label="Game" style={{ display: "flex", gap: 6, overflowX: "auto", marginBottom: 14, paddingBottom: 2 }}>
+      {mode !== "slab" ? <nav aria-label="Game" style={{ display: "flex", gap: 6, overflowX: "auto", marginBottom: 14, paddingBottom: 2 }}>
         {[null, ...SCAN_GAMES].map((g) => (
           <button key={g ?? "any"} type="button" aria-pressed={game === g} onClick={() => setGame(g)} style={{ ...btn(game === g), flexShrink: 0, whiteSpace: "nowrap" }}>
             {g ? GAME_LABEL[g] : "Any game"}
@@ -323,6 +253,7 @@ export default function CardScanner() {
         ))}
       </nav> : <p style={{ ...muted, marginBottom: 12 }}>Point the camera at the slab&apos;s label, or type the cert number. PSA&apos;s own record says which card and grade it is.</p>}
 
+      {mode === "stack" ? <ScanStack game={game} /> : <>
       <div style={{ position: "relative", background: "var(--rpc-black)", borderRadius: 10, overflow: "hidden", aspectRatio: "3 / 4", maxHeight: 460, display: camera === "on" ? "block" : "none", marginBottom: 10 }}>
         <video ref={videoRef} playsInline muted style={{ width: "100%", height: "100%", objectFit: "cover" }} />
         <div aria-hidden style={{ position: "absolute", left: `${(mode === "slab" ? GUIDE_SLAB : GUIDE).x * 100}%`, top: `${(mode === "slab" ? GUIDE_SLAB : GUIDE).y * 100}%`, width: `${(mode === "slab" ? GUIDE_SLAB : GUIDE).w * 100}%`, height: `${(mode === "slab" ? GUIDE_SLAB : GUIDE).h * 100}%`, border: "2px solid var(--rpc-red)", borderRadius: 6, boxShadow: "0 0 0 9999px rgba(0,0,0,0.35)" }} />
@@ -340,7 +271,7 @@ export default function CardScanner() {
         )}
         <label style={{ ...btn(), display: "inline-flex", alignItems: "center" }}>
           Use a photo
-          <input type="file" accept="image/*" capture="environment" onChange={(e) => void fromPhoto(e.target.files?.[0])} style={{ display: "none" }} />
+          <input type="file" accept="image/*" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void fromPhoto(f) }} style={{ display: "none" }} />
         </label>
       </div>
       {camera === "denied" ? <p style={{ ...muted, marginBottom: 12 }}>Camera access was blocked. Use a photo or type the line instead.</p> : null}
@@ -468,6 +399,7 @@ export default function CardScanner() {
         ) : null}
       </div>
       </> : null}
+      </>}
       <p style={{ ...muted, fontSize: 11, marginTop: 18 }}>
         Prices are TCGplayer&apos;s market price for the card in general (via TCGCSV), not a value for your copy — condition
         and grading change what a card is worth. Not advice to buy or sell. {TCGPLAYER_CREDIT}

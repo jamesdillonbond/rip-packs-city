@@ -2,7 +2,7 @@
 // pages: on 94 simulated phone photos of real cards it found 33, this finds 80 or more (docs/physical/scan-to-claim.md). The
 // networks and the runtime come from /ocr/ on our own origin (scripts/physical/copy-ocr-assets.mjs); nothing is sent.
 
-import { FIND_MEAN, FIND_STD, findLines, finderSize, lettersFrom, planar, READ_HALF, type TextLine } from "./text-lines"
+import { FIND_MEAN, FIND_STD, findLines, finderSize, lettersFrom, planar, READ_HALF, rowsOf, type TextLine } from "./text-lines"
 
 type Tensor = { data: Float32Array; dims: readonly number[] }
 type Session = { inputNames: readonly string[]; outputNames: readonly string[]; run: (feeds: Record<string, unknown>) => Promise<Record<string, Tensor>>; release: () => Promise<void> }
@@ -11,7 +11,11 @@ type Runtime = {
   Tensor: new (type: "float32", data: Float32Array, dims: number[]) => Tensor
   InferenceSession: { create: (url: string, o: { executionProviders: string[] }) => Promise<Session> }
 }
-export type TextReader = { read: (picture: HTMLCanvasElement) => Promise<string>; close: () => void }
+/**
+ * read: every line, top to bottom. With `enough`, rows are read from the bottom up and it stops once `enough` says so: a
+ * card's number is at its foot, and the dozen lines of rules text above it cost most of the time.
+ */
+export type TextReader = { read: (picture: HTMLCanvasElement, enough?: (text: string) => boolean) => Promise<string>; close: () => void }
 
 const BASE = "/ocr/"
 /** The reader takes lines 48 px tall. */
@@ -63,14 +67,19 @@ export async function createTextReader(): Promise<TextReader> {
   }
 
   return {
-    async read(picture) {
+    async read(picture, enough) {
       const s = finderSize(picture.width, picture.height, 480, 1280)
       const px = pixels(s.w, s.h, (ctx) => ctx.drawImage(picture, 0, 0, s.w, s.h))
       const map = await run(find, planar(px, s.w, s.h, FIND_MEAN, FIND_STD), s.w, s.h)
       const sx = picture.width / s.w, sy = picture.height / s.h
-      const parts: string[] = []
-      for (const l of findLines(map.data, s.w, s.h).slice(-MOST_LINES)) parts.push(await readLine(picture, l, sx, sy))
-      return parts.filter(Boolean).join(" ")
+      let text = ""
+      for (const row of rowsOf(findLines(map.data, s.w, s.h).slice(-MOST_LINES)).reverse()) {
+        const parts: string[] = []
+        for (const l of row) parts.push(await readLine(picture, l, sx, sy))
+        text = [...parts, text].filter(Boolean).join(" ")
+        if (enough?.(text)) break
+      }
+      return text
     },
     close() {
       void find.release().catch(() => undefined)
