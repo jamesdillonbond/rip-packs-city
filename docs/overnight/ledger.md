@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 11:55 PM PT — 📋 DOCS ONLY — Pinnacle thread closed; the 12-30 check is its own scheduled task (Cowork cloud, attended: Trevor "Work through anything still unresolved … before I archive this thread", 12-24 11:54 PM PT)
+
+- **Loose ends read 12-24 11:54 PM PT:** nothing unpushed; CI green on every commit of the thread; all 11 Pinnacle migrations of 12-24 are in the database and in `supabase/migrations/`; no one-off cron job left; 0 burned pins in the wallet cache; `pinnacle-burns`, `pinnacle-render-owners` and `compute-pinnacle-pack-ev` last runs ok.
+- **Scheduled outside the thread:** `trig_01K5NL5uX2VZhT6TNXMqoJes`, "RPC: Pinnacle holiday packs and The Forge (12-30)", once, Wed 12-30 3:20 PM PT, read-only plus a docs commit. It checks the holiday packs and both calendars in Pack Reality, that set locks and draws read as closed, that burned pins stay out of wallets, and whether Prism values are public.
+- **Open:** Prism values (Disney Pinnacle's to publish); locked copies on pin pages (Trevor's call, off until he says); the trivia pin, once its first window pays out. Roadmap: `docs/strategy/collections/disney-pinnacle.md`, 12-24 "Next, in order".
+- Revert: `git revert` this commit; delete the task on its page.
+
 ### 2026-12-24 · 11:41 PM PT — ✅ read back — Candy: the concierge names the marketplace and no longer calls Candy's wallet "unsold" (`909e26e8`, pushed 11:33 PM PT) (Claude Code cloud, Candy thread)
 
 - Same two questions asked again on the live site. Cheapest Base pack: $24.41 on OpenSea, with the listing. Unsold: "I can't give you that number", with why. DC packs listed at or below their typical figure: one of 54, over the whole list.
