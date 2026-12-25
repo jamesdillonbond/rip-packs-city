@@ -143,6 +143,14 @@ export const INSIGHTS_BOARDS: readonly InsightsBoard[] = [
     publicApi: true,
   },
   {
+    slug: "allday-playoff-race",
+    kind: "dataset",
+    name: "Road to the Super Bowl",
+    description:
+      "Every NFL team's record, playoff seed and whether it is still alive, beside its NFL All Day Moment sales in the last 14 days and the 14 before, and what past playoff runs did to Moment prices.",
+    publicApi: true,
+  },
+  {
     slug: "autographs",
     kind: "dataset",
     name: "Autographed Moments",

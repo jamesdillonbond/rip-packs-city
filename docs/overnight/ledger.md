@@ -12,6 +12,16 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 8:31 PM PT — 🗄 DB live 8:06 to 8:10 PM PT, ✨ CODE right behind the 8:22 PM PT pushes — NFL All Day: Road to the Super Bowl (Cowork cloud, attended: Trevor "Yes do it all", 8:05 PM PT)
+
+- **`/insights/allday-playoff-race`:** all 32 NFL teams, the ones still alive first (18 tonight, 4 clinched), record, seed, Moments sold in the last 14 days against the 14 before, dollars spent, cheapest ask. Under it, what the last four playoff runs did to prices: the champion's Moments held price better than teams that missed in 3 of 4 seasons (level in 1), the other 12 playoff teams in none. "This is not a tip" is on the page and in the concierge's instructions.
+- **DB:** `20261225040651` (NFL records, seeds, playoff results from ESPN: 3 tables, `sync_nfl_season_feed`), `20261225040954` (`allday_team_market`, `allday_playoff_runs`, two writers, one view), `20261225041037` (jobids 1080 and 1081, two watchlist rows). All service-role only; live bodies match the files by md5. The two function files say CREATE OR REPLACE where the apply said CREATE, for the drift guard.
+- **Read back:** 52 playoff games over 4 seasons, 13 each, the right champions; 32 standings rows; the four history rows equal the numbers measured earlier tonight. First market run 9.0 s with one history season in it.
+- **Code:** page, two panels that fail separately, `/api/public/insights/allday-playoff-race`, concierge board `allday_playoff_race`, registry, sitemap (136), nav, llms.txt, smoke, overview news and a link on the week strip.
+- **Checks:** 14 board tests; two DB tests on a scratch Postgres, five planted defects caught; the real page rendered locally at 390 and 1280 px against tonight's figures: no overflow, both tables fit a phone.
+- **Pacing:** follows the Panini Crafting push of about 8:29 PM PT inside its build window; Candy keeps 9:25 PM and Ballerz 9:57 PM.
+- **Revert:** revert the commit "All Day: Road to the Super Bowl"; DB: the revert blocks at the top of the three files.
+
 ### 2026-12-24 · 8:26 PM PT — ⚡ code — physical cards: a collection of thousands loads in full and can be searched (Cowork cloud, attended: Trevor "Keep going and doing what you can", 8:04 PM PT)
 
 - **What:** `/cards` reads every page of a collection, not the newest 500; search, sort, game, extras and unsaid-printing filters; Remove asks once more; a price answer that may be cut off is treated as no price. Preview accounts only.

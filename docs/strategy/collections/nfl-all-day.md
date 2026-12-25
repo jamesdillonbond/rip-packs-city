@@ -25,7 +25,11 @@ Trevor, 5:54 PM PT: "Keep going." Dated samples, 12-24 PT.
 
 **Shipped the same evening** (ledger 6:35 PM PT): official season names on the checklist filters and in the concierge ("2025 Season", never "Series 9"); a P90 ask on the Order Book Depth card for All Day, Golazos, Pinnacle and Candy; no "Top bid 0% of floor" chip; the overview strip says "so far · N games" while a week is being played.
 
-**Next, needs Trevor's yes:** the playoff feed (`docs/pending-sql/20261224-nfl-season-feed.sql`: records, seeds, who is out, round winners; 18 teams were still alive on 12-24). On it: a board with the 32 teams, still in or out, their Moments' sales this fortnight against the last, the cheapest live ask, and the table above. Falsifier: the same as Big Weeks.
+**Built the same night (Trevor, 8:05 PM PT: "Yes do it all"): Road to the Super Bowl**, `/insights/allday-playoff-race`. All 32 teams (still alive first), record, seed, status, Moments sold in the last 14 days against the 14 before, dollars spent, cheapest ask; under it, the table above, counted live from `allday_playoff_runs`. The concierge reads it as board `allday_playoff_race`. ESPN's own results confirmed the four brackets, and the stored history matches the table to the decimal.
+- **Feed:** `sync_nfl_season_feed()` (jobid 1080, 1 and 5 past even hours UTC) reads records and seeds all season and the four playoff rounds in January and February. **Market:** `refresh_allday_playoff_race()` (jobid 1081, 11 past odd hours UTC, about 5 s).
+- **It runs itself:** a beaten team turns "Lost in the Divisional round", the field closes when all six Wild Card pairings are known, and the 2026 season records its own history row 16 days after the Super Bowl (Feb 14, 2027).
+- **Cheapest ask is not a signal here:** every team has a Moment near $0.10. Sales change against all 32 teams together is the column to read.
+- **Check on Jan 17:** the first Wild Card results flip a team to out; the board names round and opponent for the winners.
 
 ## ⭐ 2026-12-24 morning — the season is the news: Big Weeks, your players, Founding Collector (read first)
 

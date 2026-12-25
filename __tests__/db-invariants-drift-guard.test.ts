@@ -2993,6 +2993,24 @@ const PINS = [
     migration: "supabase/migrations/20261224210431_audit_20261224_allday_edition_owners_from_the_census.sql",
   },
   {
+    // 2026-12-24 (Trevor, "Yes do it all"): Road to the Super Bowl — 32 teams or none; no TBD, no Pro Bowl; a failure is recorded.
+    fn: "sync_nfl_season_feed",
+    test: "supabase/tests/sync_nfl_season_feed.sql",
+    migration: "supabase/migrations/20261225040651_audit_20261224_nfl_season_feed.sql",
+  },
+  {
+    // 2026-12-24 (Trevor, "Yes do it all"): Road to the Super Bowl — only editions that already traded before the playoffs.
+    fn: "record_allday_playoff_run",
+    test: "supabase/tests/allday_playoff_race.sql",
+    migration: "supabase/migrations/20261225040954_audit_20261224_allday_playoff_race.sql",
+  },
+  {
+    // 2026-12-24 (Trevor, "Yes do it all"): Road to the Super Bowl — 32 franchises, WSH under ESPN's code; a season records itself once.
+    fn: "refresh_allday_playoff_race",
+    test: "supabase/tests/allday_playoff_race.sql",
+    migration: "supabase/migrations/20261225040954_audit_20261224_allday_playoff_race.sql",
+  },
+  {
     // 2026-12-24 (Trevor, "Do it all"): UFC reads over the Aptos change feed. No wallet address; live listings only.
     fn: "get_ufc_aptos_activity",
     test: "supabase/tests/ufc_aptos_reads.sql",

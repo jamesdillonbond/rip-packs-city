@@ -1115,6 +1115,7 @@ export const INSIGHT_ROUTES: readonly string[] = [
   'allday-serial-premiums',
   'allday-version-premiums',
   'allday-big-weeks',
+  'allday-playoff-race',
   'market',
   'offer-spread',
   'deals',

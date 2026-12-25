@@ -65,6 +65,7 @@ export const IA_GROUPS: readonly IaGroup[] = [
       { label: "MFL Player prices", href: "/insights/mfl-player-prices", hint: "What rating, age and a fresh pull do to a price" },
       { label: "Big nights", href: "/insights/big-nights", hint: "Last night's best lines and their Moments" },
       { label: "Big weeks (NFL)", href: "/insights/allday-big-weeks", hint: "This week's best NFL lines and their Moments" },
+      { label: "Road to the Super Bowl", href: "/insights/allday-playoff-race", hint: "NFL teams still alive, and their Moments" },
       { label: "Market pulse", href: "/insights/market-pulse" },
       { label: "Market cap", href: "/insights/market-cap" },
     ],

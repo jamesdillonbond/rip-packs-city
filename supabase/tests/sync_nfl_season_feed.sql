@@ -1,11 +1,23 @@
--- 2026-12-24 (NFL All Day, Trevor "Keep going", 5:54 PM PT): who is still in the NFL playoff race, and who won each round.
--- RPC had box scores from Oct 1 but no records, seeds or postseason results, so no page could say which teams are alive.
--- Facts only, from ESPN's public standings and scoreboard: the same host and pg_net pattern as the espn-game-logs lane.
--- One function: read the answers that came back, then ask again when the last ask is over an hour old. A bad answer raises
--- inside its own block, is recorded on the request row, and leaves the last good rows in place.
--- anon-exec: revoked (sync_nfl_season_feed) — SECDEF writer; postgres / service_role / cron_heavy only.
--- Revert: SELECT cron.unschedule('rpc-nfl-season-feed'); DROP FUNCTION public.sync_nfl_season_feed(integer[]);
---         DROP TABLE public.nfl_season_feed_requests, public.nfl_postseason_games, public.nfl_team_standings;
+-- DB invariant: public.sync_nfl_season_feed — records, seeds and postseason results from ESPN for
+-- /insights/allday-playoff-race. Added 2026-12-24.
+--
+-- Claims:
+--   1. A standings answer with all 32 teams is written, with ESPN's own clincher letter; 'e' survives as eliminated.
+--   2. An answer with any other number of teams writes NOTHING (a partial table reads as "team missing").
+--   3. A failed answer is recorded on its request row, makes the run ok=false, and leaves the last good rows.
+--   4. A postseason game has a winner and scores only when it is final; TBD pairings and the Pro Bowl are never stored.
+--   5. It asks again only when the last ask for the season is over an hour old.
+--
+-- The function DDL below is VERBATIM from the committed migration (supabase/migrations/20261225040651_audit_20261224_nfl_season_feed.sql).
+-- __tests__/db-invariants-drift-guard.test.ts fails CI on drift.
+--
+-- Runs inside a rolled-back transaction so it leaves no residue.
+
+BEGIN;
+CREATE SCHEMA IF NOT EXISTS net;
+CREATE TABLE net._http_response (id bigint, status_code int, content text, error_msg text, timed_out boolean);
+CREATE SEQUENCE net.test_seq START 9000;
+CREATE FUNCTION net.http_get(url text, timeout_milliseconds int DEFAULT 5000) RETURNS bigint LANGUAGE sql AS $f$ SELECT nextval('net.test_seq') $f$;
 
 CREATE TABLE public.nfl_team_standings (
   season      integer     NOT NULL,
@@ -45,14 +57,7 @@ CREATE TABLE public.nfl_season_feed_requests (
 );
 CREATE INDEX nfl_season_feed_requests_pending_idx ON public.nfl_season_feed_requests (dispatched_at) WHERE drained_at IS NULL;
 
-ALTER TABLE public.nfl_team_standings       ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.nfl_postseason_games     ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.nfl_season_feed_requests ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.nfl_team_standings, public.nfl_postseason_games, public.nfl_season_feed_requests FROM anon, authenticated;
-GRANT ALL ON public.nfl_team_standings, public.nfl_postseason_games, public.nfl_season_feed_requests TO service_role;
-
--- p_history: seasons whose postseason to ask for now, beside the normal work (a one-time backfill; NULL on the schedule).
-CREATE FUNCTION public.sync_nfl_season_feed(p_history integer[] DEFAULT NULL)
+CREATE OR REPLACE FUNCTION public.sync_nfl_season_feed(p_history integer[] DEFAULT NULL)
 RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path TO 'public', 'pg_temp'
@@ -186,5 +191,53 @@ BEGIN
   RETURN jsonb_build_object('ok', v_errs = 0, 'read', v_read, 'written', v_written, 'errors', v_errs, 'error', v_error, 'asked', v_asked, 'season', v_season);
 END;
 $$;
-REVOKE EXECUTE ON FUNCTION public.sync_nfl_season_feed(integer[]) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.sync_nfl_season_feed(integer[]) TO postgres, service_role, cron_heavy;
+
+CREATE FUNCTION pg_temp.standings(p_n int) RETURNS text LANGUAGE sql AS $f$
+  SELECT jsonb_build_object('children', jsonb_agg(jsonb_build_object('abbreviation', conf, 'standings', jsonb_build_object('entries', ents))))::text
+    FROM (SELECT CASE WHEN i <= 16 THEN 'AFC' ELSE 'NFC' END AS conf,
+                 jsonb_agg(jsonb_build_object('team', jsonb_build_object('abbreviation', 'T' || i, 'displayName', 'Team ' || i),
+                   'stats', jsonb_build_array(jsonb_build_object('name', 'wins', 'displayValue', '9'), jsonb_build_object('name', 'losses', 'displayValue', '5'),
+                     jsonb_build_object('name', 'ties', 'displayValue', '1'), jsonb_build_object('name', 'playoffSeed', 'displayValue', ((i - 1) % 16 + 1)::text),
+                     jsonb_build_object('name', 'clincher', 'displayValue', CASE i WHEN 1 THEN 'z' WHEN 16 THEN 'e' END)))) AS ents
+            FROM generate_series(1, p_n) i GROUP BY 1) x
+$f$;
+CREATE FUNCTION pg_temp.game(p_id text, p_type int, p_done boolean, h text, hs text, hw text, a text, as_ text, aw text) RETURNS jsonb LANGUAGE sql AS $f$
+  SELECT jsonb_build_object('id', p_id, 'date', '2026-01-10T18:00Z', 'season', jsonb_build_object('type', p_type, 'year', 2025),
+    'status', jsonb_build_object('type', jsonb_build_object('completed', p_done)),
+    'competitions', jsonb_build_array(jsonb_build_object('competitors', jsonb_build_array(
+      jsonb_build_object('homeAway', 'home', 'score', hs, 'winner', hw::boolean, 'team', jsonb_build_object('abbreviation', h)),
+      jsonb_build_object('homeAway', 'away', 'score', as_, 'winner', aw::boolean, 'team', jsonb_build_object('abbreviation', a))))))
+$f$;
+
+-- 1 + 4. a good standings answer and a postseason slate
+INSERT INTO public.nfl_season_feed_requests (request_id, kind, season, round) VALUES (1, 'standings', 2025, NULL), (2, 'postseason', 2025, 1);
+INSERT INTO net._http_response VALUES (1, 200, pg_temp.standings(32), NULL, false),
+  (2, 200, jsonb_build_object('events', jsonb_build_array(
+     pg_temp.game('g1', 3, true,  'NE', '16', 'true',  'LAC', '3', 'false'),
+     pg_temp.game('g2', 3, false, 'SEA', '0', NULL,    'SF',  '0', NULL),
+     pg_temp.game('g3', 3, false, 'TBD', '0', NULL,    'DEN', '0', NULL),
+     pg_temp.game('g4', 3, true,  'NFC', '76', 'true', 'AFC', '63', 'false'),
+     pg_temp.game('g5', 2, true,  'KC', '20', 'true',  'LV',  '10', 'false'))::jsonb)::text, NULL, false);
+SELECT _assert_eq((public.sync_nfl_season_feed()->>'ok'), 'true', 'two good answers: ok');
+SELECT _assert_eq((SELECT count(*)::text FROM public.nfl_team_standings WHERE season = 2025), '32', 'all 32 teams written');
+SELECT _assert_eq((SELECT string_agg(team_abbr || ':' || clincher, ',' ORDER BY team_abbr) FROM public.nfl_team_standings WHERE clincher IS NOT NULL), 'T1:z,T16:e', 'the clincher letter is kept, and no letter stays NULL');
+SELECT _assert_eq((SELECT string_agg(event_id, ',' ORDER BY event_id) FROM public.nfl_postseason_games), 'g1,g2', 'no TBD pairing, no Pro Bowl, no regular-season game');
+SELECT _assert_eq((SELECT winner_abbr || home_score || '-' || away_score FROM public.nfl_postseason_games WHERE event_id = 'g1'), 'NE16-3', 'a final has its winner and scores');
+SELECT _assert((SELECT winner_abbr IS NULL AND home_score IS NULL FROM public.nfl_postseason_games WHERE event_id = 'g2'), 'an unplayed game has no winner and no 0-0 score');
+
+-- 2 + 3. a partial table and a failed answer
+UPDATE public.nfl_team_standings SET wins = 7;
+INSERT INTO public.nfl_season_feed_requests (request_id, kind, season, round) VALUES (3, 'standings', 2025, NULL), (4, 'postseason', 2025, 2);
+INSERT INTO net._http_response VALUES (3, 200, pg_temp.standings(31), NULL, false), (4, 500, 'oops', NULL, false);
+SELECT _assert_eq((SELECT (r->>'ok') || ':' || (r->>'errors') FROM (SELECT public.sync_nfl_season_feed() AS r) x), 'false:2', 'both bad answers fail the run');
+SELECT _assert_eq((SELECT min(wins)::text || max(wins)::text FROM public.nfl_team_standings), '77', 'a 31-team answer overwrote nothing');
+SELECT _assert_eq((SELECT count(*)::text FROM public.nfl_season_feed_requests WHERE request_id IN (3, 4) AND outcome->>'ok' = 'false'), '2', 'each failure is recorded on its request');
+
+-- 5. asking: a history ask is always sent; the season's own ask never twice in an hour
+DELETE FROM public.nfl_season_feed_requests;
+SELECT _assert((public.sync_nfl_season_feed(ARRAY[2022, 2023])->>'asked')::int >= 8, 'the history ask is sent');
+SELECT _assert_eq((SELECT string_agg(season || '/' || round, ',' ORDER BY season, round) FROM public.nfl_season_feed_requests WHERE season IN (2022, 2023)), '2022/1,2022/2,2022/3,2022/4,2023/1,2023/2,2023/3,2023/4', 'four rounds for each history season');
+SELECT _assert_eq((public.sync_nfl_season_feed()->>'asked'), '0', 'a second run inside the hour asks for nothing');
+
+SELECT '✓ sync_nfl_season_feed: all assertions passed' AS result;
+ROLLBACK;

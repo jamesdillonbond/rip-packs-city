@@ -61,9 +61,14 @@ export function WeekTopLinesView({ data }: { data: WeekTopLines | null }) {
             {data.gamesSoFar != null ? ` · ${data.gamesSoFar} ${data.gamesSoFar === 1 ? "game" : "games"}` : ""}
           </span>
         </h2>
-        <Link prefetch={false} href="/insights/allday-big-weeks" className="rpc-mono" style={{ fontSize: 12, color: "var(--rpc-red-text)" }}>
-          Every player, and yours →
-        </Link>
+        <span style={{ display: "flex", flexWrap: "wrap", gap: "4px 16px" }}>
+          <Link prefetch={false} href="/insights/allday-big-weeks" className="rpc-mono" style={{ fontSize: 12, color: "var(--rpc-red-text)" }}>
+            Every player, and yours →
+          </Link>
+          <Link prefetch={false} href="/insights/allday-playoff-race" className="rpc-mono" style={{ fontSize: 12, color: "var(--rpc-red-text)" }}>
+            Road to the Super Bowl →
+          </Link>
+        </span>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))", gap: "14px 28px" }}>
         <Lines title="OFFENSE" rows={data.offense} />

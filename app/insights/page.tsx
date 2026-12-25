@@ -472,6 +472,15 @@ const CARDS: Card[] = [
     available: true,
   },
   {
+    slug: "/insights/allday-playoff-race",
+    eyebrow: "Live",
+    title: "Road to the Super Bowl (NFL All Day)",
+    blurb:
+      "Which NFL teams are still alive, whether collectors are buying their NFL All Day Moments, and what past playoff runs did to prices.",
+    cta: "Open the race",
+    available: true,
+  },
+  {
     slug: "/insights/autographs",
     eyebrow: "Live",
     title: "Autographed Moments",
