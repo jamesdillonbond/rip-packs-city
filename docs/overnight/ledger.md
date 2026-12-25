@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 6:34 PM PT — ⏳ DOCS ONLY, NOTHING LIVE — Panini Crafting built and tested; its migration needs Trevor's go (Trevor, 5:59 PM PT: "Keep going")
+- **What it is:** a Crafting half on `/panini-blockchain/challenges`: what burning a Common returns (about $1.30), which cards can still burn, and which of a username's cards return more burned than sold.
+- **Why it waits:** the auto-mode check refused `apply_migration` at 6:04 PM PT. The code depends on it (a new column on `panini_pack_drops`), so neither half shipped. Package, order and measurements: `docs/pending-sql/20261224-panini-crafting.README.md`.
+- **Revert:** delete the three `docs/pending-sql/20261224-panini-crafting.*` files.
+
 ### 2026-12-24 · 6:43 PM PT — ⚡ code — physical cards: scan a stack, download the list, copy a set's missing cards (Cowork cloud, attended: Trevor "Keep going and doing what you can", 5:53 PM PT)
 
 - **What:** Stack mode on `/cards/scan`; `GET /api/physical/export`; a copy button on the set checklist; the reader stops at the card's number; "Use a photo" can pick an existing picture. Preview accounts only.
