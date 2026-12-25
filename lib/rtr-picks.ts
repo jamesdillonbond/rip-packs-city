@@ -146,8 +146,12 @@ export async function pickTonightsBest(
 
   const { data, error } = await query
   if (error) {
-    console.warn(`[pickTonightsBest] query err: ${error.message}`)
-    return null
+    // 2026-12-24: a failed read is not "no fresh odds". Returning null here made
+    // /api/rtr/picks/today answer "No game odds in the last 90 minutes" out of a
+    // statement timeout, and the page's "couldn't be loaded" branch (2026-11-02),
+    // which keys on a non-200, could never be reached for a database failure.
+    // null now means one thing: the read worked and no game has fresh odds.
+    throw Object.assign(new Error(error.message ?? "nba_games read failed"), { code: error.code })
   }
   const rows = (data ?? []) as NbaGameOddsRow[]
   if (rows.length === 0) return null

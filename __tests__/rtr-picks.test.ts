@@ -147,9 +147,11 @@ describe("pickTonightsBest", () => {
     expect(typeof pick!.oddsLastSyncedAt).toBe("string")
   })
 
-  it("returns null when the query errors", async () => {
-    const { supabase } = makeSupabase({ data: null, error: { message: "db down" } })
-    expect(await pickTonightsBest(supabase)).toBeNull()
+  // Inverted 2026-12-24. This pinned `null` for a failed read, the same value as "no
+  // game has fresh odds", so the route told people the slate was quiet out of a timeout.
+  it("throws when the query errors: a failed read is not a quiet slate", async () => {
+    const { supabase } = makeSupabase({ data: null, error: { message: "db down", code: "57014" } })
+    await expect(pickTonightsBest(supabase)).rejects.toMatchObject({ message: "db down", code: "57014" })
   })
 
   it("returns null when no games are fresh/available", async () => {
