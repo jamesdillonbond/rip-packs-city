@@ -32,6 +32,22 @@
 // time on an instance, so the wait costs no second walk and the fresh answer is
 // kept for the next request.
 //
+// 2026-12-25, WHEN THAT FRESH READ FAILS. Until then the request got the
+// failure, whatever was kept. In the 12 hours to 3 AM PT that was 7 failed
+// panels (4 liquidity, 3 pack summary), each 6 to 16 minutes after a deploy,
+// when the read ran into the statement timeout under the load of a cold page
+// cache. A reader that sets `lastAnswerMs` now gets the kept answer back
+// instead, when that answer can say when it was read and that is no longer ago
+// than `lastAnswerMs`. Three conditions on setting it:
+//   - the surface SHOWS the answer's time. The answer carries the time it was
+//     read and is never restamped; without that line on screen an answer from
+//     four hours ago looks like one from now;
+//   - the route keeps such an answer only briefly at the CDN, so the next
+//     request asks again (`isLastAnswer` in each reader's file);
+//   - the failed read is still logged at error level. It did fail.
+// With nothing kept, or an answer older than that, the request gets the
+// failure as before.
+//
 // ⚠ KEYS MUST COME FROM A CLOSED SET (a registry key, a constant). The helper
 // holds the newest answer per key for the life of the server instance, so a key
 // taken straight from a query string would let a caller grow that map without
@@ -58,10 +74,19 @@ export interface KeptReadOptions<T> {
   read: (key: string) => Promise<T>
   /** When the answer was read, in ms, or null when it cannot say. */
   readAtMs: (value: T) => number | null
+  /**
+   * Optional. When the fresh read FAILS, a kept answer read no longer ago than
+   * this is served in place of the failure. Only for a surface that shows the
+   * answer's time (see the header). Unset: the request gets the failure.
+   */
+  lastAnswerMs?: number
 }
 
 export interface KeptReader<T> {
-  /** The answer for `key`: kept if young enough, otherwise freshly read. Throws when the read fails. */
+  /**
+   * The answer for `key`: kept if young enough, otherwise freshly read. When that read fails it throws,
+   * unless `lastAnswerMs` is set and the kept answer is inside it: then the kept answer, with its own time.
+   */
   (key: string): Promise<T>
   /** One read of `key`, shared with any read of it already running on this instance. Not kept. */
   readNow: (key: string) => Promise<T>
@@ -108,7 +133,16 @@ export function keptReader<T>(opts: KeptReadOptions<T>): KeptReader<T> {
     console.warn(
       `[${opts.label}] kept answer for ${key} is ${age === null ? "of unknown age" : `${Math.round(age / 60_000)} min old`}; waiting for a fresh read`
     )
-    return readShared(key)
+    try {
+      return await readShared(key)
+    } catch (e) {
+      // `age` was taken before the wait; a read that ran into a 30 s timeout adds 30 s to it, no more.
+      if (opts.lastAnswerMs === undefined || age === null || age > opts.lastAnswerMs) throw e
+      console.error(
+        `[${opts.label}] fresh read for ${key} failed (${e instanceof Error ? e.message : String(e)}); serving the answer read ${Math.round(age / 60_000)} min ago`
+      )
+      return value
+    }
   }
   reader.readNow = readShared
   return reader

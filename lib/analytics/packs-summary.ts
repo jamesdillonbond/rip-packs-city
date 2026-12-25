@@ -29,6 +29,12 @@
 //    answer with no readable `as_of` cannot say how old it is and is treated the
 //    same way. How, and the 12-24 mistake that rule comes from:
 //    lib/analytics/kept-read.ts.
+//  - 2026-12-25: when that fresh read FAILS, the last answer is served for up
+//    to LAST_ANSWER_MS with its own `as_of`. Both surfaces print that time (the
+//    Analytics page footer and the collection tab's Pack EV card), and each
+//    collection's "minutes since refresh" is derived at serve time as above, so
+//    the answer says how old it is twice. The route keeps it one minute at the
+//    CDN. Why: lib/analytics/kept-read.ts.
 
 import { keptReader } from "@/lib/analytics/kept-read"
 import { supabaseAdmin } from "@/lib/supabase"
@@ -44,6 +50,8 @@ export interface PacksSummaryPayload {
 
 export const PACKS_SUMMARY_KEEP_SECONDS = 600
 export const MAX_KEPT_AGE_MS = 60 * 60 * 1000
+/** How old the last answer may be when it stands in for a failed read. */
+export const LAST_ANSWER_MS = 6 * 60 * 60 * 1000
 
 function isPayload(v: unknown): v is PacksSummaryPayload {
   if (!v || typeof v !== "object" || Array.isArray(v)) return false
@@ -84,9 +92,19 @@ const reader = keptReader<PacksSummaryPayload>({
   maxAgeMs: MAX_KEPT_AGE_MS,
   read: () => readAllCollections(),
   readAtMs,
+  lastAnswerMs: LAST_ANSWER_MS,
 })
 
-/** Every collection's summary: kept up to MAX_KEPT_AGE_MS, freshly read past it. Throws when the read fails. */
+/** True for an answer past its last day: the reader only hands one back when the fresh read failed. */
+export function isLastAnswer(v: PacksSummaryPayload, nowMs: number): boolean {
+  const at = readAtMs(v)
+  return at !== null && nowMs - at > MAX_KEPT_AGE_MS
+}
+
+/**
+ * Every collection's summary: kept up to MAX_KEPT_AGE_MS, freshly read past it. When that read fails: the
+ * last answer if it is inside LAST_ANSWER_MS (see `isLastAnswer`), otherwise it throws.
+ */
 export function readPacksSummaryAll(): Promise<PacksSummaryPayload> {
   return reader(ALL)
 }

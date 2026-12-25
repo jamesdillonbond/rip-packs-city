@@ -1242,6 +1242,47 @@ describe("CollectionAnalyticsClient — populated cards", () => {
     render(<CollectionAnalyticsClient />)
     await waitFor(() => expect(document.body.textContent).toMatch(/pack ev/i))
   })
+
+  // 2026-12-25: when a refresh fails, the liquidity and pack summary routes answer their LAST answer
+  // (lib/analytics/kept-read.ts), which can be hours old. The time it was read is what tells it from a
+  // read a minute ago, so each card prints it, and prints nothing for an answer that cannot say.
+  const READ_AT = "2026-12-25T18:47:00.000Z"
+  const heatmap = () => screen.getByText("Liquidity Heatmap").closest("section") as HTMLElement
+  const packCard = () => screen.getByText("Pack EV").parentElement as HTMLElement
+
+  it("the liquidity heatmap prints when its answer was read", async () => {
+    routes["/api/analytics/fmv/liquidity-distribution"] = () => json(200, { ...LIQUIDITY, as_of: READ_AT })
+    render(<CollectionAnalyticsClient />)
+    await screen.findByText("L5")
+    expect(heatmap().textContent).toMatch(/As of Dec 25, \d{1,2}:47 (AM|PM)/)
+  })
+
+  it("the liquidity heatmap prints no time for an answer that carries none, or one it cannot read", async () => {
+    for (const body of [LIQUIDITY, { ...LIQUIDITY, as_of: "soon" }, { ...LIQUIDITY, as_of: 1798224420000 }]) {
+      routes["/api/analytics/fmv/liquidity-distribution"] = () => json(200, body)
+      render(<CollectionAnalyticsClient />)
+      await screen.findByText("L5")
+      expect(heatmap().textContent).not.toMatch(/As of|Invalid Date/)
+      cleanup()
+    }
+  })
+
+  it("the pack EV card prints when its answer was read", async () => {
+    routes["/api/analytics/packs/summary"] = () => json(200, { ...PACK_EV, as_of: READ_AT })
+    render(<CollectionAnalyticsClient />)
+    await screen.findByText("packs tracked")
+    expect(packCard().textContent).toMatch(/As of Dec 25, \d{1,2}:47 (AM|PM)/)
+  })
+
+  it("the pack EV card prints no time for an answer that carries none, or one it cannot read", async () => {
+    for (const body of [PACK_EV, { ...PACK_EV, as_of: "soon" }]) {
+      routes["/api/analytics/packs/summary"] = () => json(200, body)
+      render(<CollectionAnalyticsClient />)
+      await screen.findByText("packs tracked")
+      expect(packCard().textContent).not.toMatch(/As of|Invalid Date/)
+      cleanup()
+    }
+  })
 })
 
 // ─── Per-collection slugs ────────────────────────────────────────────────────

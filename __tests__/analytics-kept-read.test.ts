@@ -12,7 +12,11 @@ import { describe, it, expect, beforeEach, vi } from "vitest"
 //   - a kept answer young enough is served without waiting for any read;
 //   - one past its last day is neither served nor refused: the caller gets the
 //     fresh read, and that read is the ONE the cache started, not a second;
-//   - when that read fails the caller gets the failure, never the old answer;
+//   - when that read fails the caller gets the failure, never the old answer,
+//     unless the reader asked for its last answer (`lastAnswerMs`, 2026-12-25)
+//     and the kept one is inside it: then that answer, with the time IT was
+//     read. Nothing kept, an answer that cannot be dated, or one older than
+//     that: the failure;
 //   - a failed read is never kept.
 
 const cache = vi.hoisted(() => ({
@@ -90,7 +94,7 @@ function database() {
 }
 
 let seq = 0
-function reader(db: ReturnType<typeof database>, cacheKey = `t-${++seq}`) {
+function reader(db: ReturnType<typeof database>, cacheKey = `t-${++seq}`, lastAnswerMs?: number) {
   const read = keptReader<Answer>({
     cacheKey,
     label: "test",
@@ -98,6 +102,7 @@ function reader(db: ReturnType<typeof database>, cacheKey = `t-${++seq}`) {
     maxAgeMs: HOUR,
     read: db.read,
     readAtMs: (v) => v.at,
+    lastAnswerMs,
   })
   /** Put an answer in the kept copy as an earlier request (or another region) left it. */
   const keep = (key: string, a: Answer) => cache.store.set(JSON.stringify([[cacheKey], [key]]), a)
@@ -110,6 +115,7 @@ beforeEach(() => {
   cache.refreshWinsTheRace = false
   cache.behind = []
   vi.spyOn(console, "warn").mockImplementation(() => {})
+  vi.spyOn(console, "error").mockImplementation(() => {})
 })
 
 describe("keptReader", () => {
@@ -166,7 +172,7 @@ describe("keptReader", () => {
     expect(db.reads.length).toBe(1)
   })
 
-  it("answers the failure, never the old answer, when the fresh read fails", async () => {
+  it("answers the failure, never the old answer, when the fresh read fails and the reader asked for nothing else", async () => {
     const db = database()
     const { read, keep } = reader(db)
     keep("all", { at: minutesAgo(180), n: 1 })
@@ -176,6 +182,73 @@ describe("keptReader", () => {
     release()
     await expect(pending).rejects.toThrow("statement timeout")
     expect(db.reads.length).toBe(1)
+  })
+
+  describe("a reader that asked for its last answer when the fresh read fails", () => {
+    const SIX_HOURS = 6 * HOUR
+    const lastAnswerReader = (db: ReturnType<typeof database>) => reader(db, undefined, SIX_HOURS)
+
+    it("gets the kept answer with the time IT was read, and the failure is logged as an error", async () => {
+      const db = database()
+      const { read, keep } = lastAnswerReader(db)
+      const readAt = minutesAgo(180)
+      keep("all", { at: readAt, n: 1 })
+      const release = db.hold(new Error("statement timeout"))
+      const pending = read("all")
+      release()
+      const got = await pending
+      expect(got.n).toBe(1)
+      // Not restamped: the answer still says it is three hours old.
+      expect(got.at).toBe(readAt)
+      expect(db.reads.length).toBe(1)
+      const logged = (console.error as unknown as { mock: { calls: unknown[][] } }).mock.calls.map((c) => String(c[0]))
+      expect(logged.some((l) => l.includes("statement timeout") && l.includes("180 min ago"))).toBe(true)
+    })
+
+    it("still gets the FRESH answer when the read works: the last answer is for a failure only", async () => {
+      const db = database()
+      const { read, keep } = lastAnswerReader(db)
+      keep("all", { at: minutesAgo(180), n: 1 })
+      const release = db.hold({ at: minutesAgo(0), n: 2 })
+      const pending = read("all")
+      release()
+      expect((await pending).n).toBe(2)
+    })
+
+    it("does not keep the failure or stop asking: the next request reads again", async () => {
+      const db = database()
+      const { read, keep } = lastAnswerReader(db)
+      keep("all", { at: minutesAgo(180), n: 1 })
+      db.fail("statement timeout")
+      expect((await read("all")).n).toBe(1)
+      await Promise.all(cache.behind)
+      db.answer({ at: minutesAgo(0), n: 2 })
+      expect((await read("all")).n).toBe(2)
+      expect(db.reads.length).toBe(2)
+    })
+
+    it("gets the failure for an answer older than it asked for", async () => {
+      const db = database()
+      const { read, keep } = lastAnswerReader(db)
+      keep("all", { at: minutesAgo(6 * 60 + 5), n: 1 })
+      db.fail("statement timeout")
+      await expect(read("all")).rejects.toThrow("statement timeout")
+    })
+
+    it("gets the failure for a kept answer that cannot say when it was read", async () => {
+      const db = database()
+      const { read, keep } = lastAnswerReader(db)
+      keep("all", { at: null, n: 1 })
+      db.fail("statement timeout")
+      await expect(read("all")).rejects.toThrow("statement timeout")
+    })
+
+    it("gets the failure when nothing is kept", async () => {
+      const db = database()
+      const { read } = lastAnswerReader(db)
+      db.fail("statement timeout")
+      await expect(read("all")).rejects.toThrow("statement timeout")
+    })
   })
 
   it("an answer that cannot say when it was read is served fresh, never from the kept copy", async () => {

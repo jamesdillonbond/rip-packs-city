@@ -10,7 +10,10 @@ import { describe, it, expect, beforeEach, vi } from "vitest"
 //     collection with no editions);
 //   - a kept answer inside its last day is served with the time it was read;
 //   - one past its last day is neither served nor an error: the request gets a
-//     fresh read, and an error only when that read fails;
+//     fresh read;
+//   - when that fresh read fails (2026-12-25): the last answer, if it was read in
+//     the last LAST_ANSWER_MS, with ITS time and a one-minute life at the CDN;
+//     an error for anything older, or for an answer that cannot be dated;
 //   - only what the Analytics tab asks for is kept (all, or one known key).
 
 const rpc: { data: any; error: any; throws?: boolean; calls: any[] } = { data: null, error: null, calls: [] }
@@ -39,7 +42,7 @@ vi.mock("@/lib/supabase", () => ({
 }))
 
 import { GET } from "@/app/api/analytics/fmv/liquidity-distribution/route"
-import { MAX_KEPT_AGE_MS, keptKeyFor } from "@/lib/analytics/liquidity-distribution"
+import { LAST_ANSWER_MS, MAX_KEPT_AGE_MS, keptKeyFor } from "@/lib/analytics/liquidity-distribution"
 
 const req = (qs = "") => ({ url: `https://t/api/analytics/fmv/liquidity-distribution${qs}` }) as any
 const minutesAgo = (m: number) => new Date(Date.now() - m * 60_000).toISOString()
@@ -116,9 +119,43 @@ describe("GET /api/analytics/fmv/liquidity-distribution", () => {
     expect(rpc.calls.length).toBe(1)
   })
 
-  it("a kept answer past its last day and a failed fresh read is an error, never the old counts", async () => {
-    kept.value = answer(MAX_KEPT_AGE_MS / 60_000 + 5, 111)
-    rpc.error = { message: "canceling statement due to statement timeout", code: "57014" }
+  const TIMEOUT = { message: "canceling statement due to statement timeout", code: "57014" }
+  const LONG = "public, max-age=0, s-maxage=600, stale-while-revalidate=1200"
+
+  it("a failed fresh read answers the last counts with the time THEY were read, kept one minute at the CDN", async () => {
+    kept.value = answer(MAX_KEPT_AGE_MS / 60_000 + 120, 111)
+    rpc.error = TIMEOUT
+    const res = await GET(req("?collections=topshot"))
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body.rows[0].l5).toBe(111)
+    // Three hours old and it says so: the panel prints this time.
+    expect(body.as_of).toBe(kept.value.as_of)
+    expect(Date.now() - Date.parse(body.as_of)).toBeGreaterThan(MAX_KEPT_AGE_MS)
+    // The next request must reach the database again, not a CDN copy for half an hour.
+    expect(res.headers.get("Cache-Control")).toBe("public, max-age=0, s-maxage=60")
+    const errors = (console.error as unknown as { mock: { calls: unknown[][] } }).mock.calls.map((c) => String(c[0]))
+    expect(errors.some((l) => l.includes("statement timeout"))).toBe(true)
+  })
+
+  it("a fresh answer and a young kept one keep the long CDN life", async () => {
+    rpc.data = answer(0, 3)
+    expect((await GET(req("?collections=topshot"))).headers.get("Cache-Control")).toBe(LONG)
+    kept.value = answer(MAX_KEPT_AGE_MS / 60_000 - 5, 111)
+    expect((await GET(req("?collections=topshot"))).headers.get("Cache-Control")).toBe(LONG)
+  })
+
+  it("a failed fresh read is an error, never the old counts, once the last answer is older than LAST_ANSWER_MS", async () => {
+    kept.value = answer(LAST_ANSWER_MS / 60_000 + 5, 111)
+    rpc.error = TIMEOUT
+    const res = await GET(req("?collections=topshot"))
+    expect(res.status).toBe(500)
+    expect((await res.json()).rows).toBeUndefined()
+  })
+
+  it("a failed fresh read is an error when the kept answer cannot say when it was read", async () => {
+    kept.value = { rows: answer(0, 111).rows }
+    rpc.error = TIMEOUT
     const res = await GET(req("?collections=topshot"))
     expect(res.status).toBe(500)
     expect((await res.json()).rows).toBeUndefined()

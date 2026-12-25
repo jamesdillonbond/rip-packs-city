@@ -24,6 +24,10 @@
 //    never restamped, so a kept answer says how old it is; one with no readable
 //    `as_of` cannot, and is read fresh every time instead of served from the
 //    kept copy.
+//  - 2026-12-25: when the fresh read FAILS, the last answer is served for up to
+//    LAST_ANSWER_MS, with its own `as_of`. The heatmap card prints that time
+//    ("As of ..."), which is the condition for doing this at all, and the route
+//    keeps such an answer one minute at the CDN. Why: lib/analytics/kept-read.ts.
 //  - Only what the Analytics tab asks for is kept: every collection, or ONE
 //    collection key the registry knows. Any other request is read directly, so a
 //    stream of made-up keys cannot fill the cache.
@@ -36,6 +40,8 @@ import type { LiquidityDistributionResponse } from "@/lib/analytics-types"
 
 export const LIQUIDITY_KEEP_SECONDS = 600
 export const MAX_KEPT_AGE_MS = 60 * 60 * 1000
+/** How old the last answer may be when it stands in for a failed read. The bands move with repricing, a few editions an hour. */
+export const LAST_ANSWER_MS = 6 * 60 * 60 * 1000
 
 const ALL = "all"
 
@@ -75,7 +81,14 @@ const reader = keptReader<LiquidityDistributionResponse>({
   maxAgeMs: MAX_KEPT_AGE_MS,
   read: (key) => readFromDatabase(key === ALL ? null : [key]),
   readAtMs,
+  lastAnswerMs: LAST_ANSWER_MS,
 })
+
+/** True for an answer past its last day: the reader only hands one back when the fresh read failed. */
+export function isLastAnswer(v: LiquidityDistributionResponse, nowMs: number): boolean {
+  const at = readAtMs(v)
+  return at !== null && nowMs - at > MAX_KEPT_AGE_MS
+}
 
 /** The key a request is kept under, or null when its answer is not kept (see the header). */
 export function keptKeyFor(collections: string[] | null): string | null {
@@ -87,7 +100,10 @@ export function keptKeyFor(collections: string[] | null): string | null {
   return key
 }
 
-/** Kept up to MAX_KEPT_AGE_MS for a request the Analytics tab makes, freshly read otherwise. Throws when the read fails. */
+/**
+ * Kept up to MAX_KEPT_AGE_MS for a request the Analytics tab makes, freshly read otherwise. When the read
+ * fails: the last answer if it is inside LAST_ANSWER_MS (see `isLastAnswer`), otherwise it throws.
+ */
 export function readLiquidityDistribution(collections: string[] | null): Promise<LiquidityDistributionResponse> {
   const key = keptKeyFor(collections)
   return key === null ? readFromDatabase(collections) : reader(key)

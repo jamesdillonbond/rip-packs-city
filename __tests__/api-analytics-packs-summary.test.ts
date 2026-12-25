@@ -12,7 +12,11 @@ import { describe, it, expect, beforeEach, vi } from "vitest"
 //   - a failed read is an error, never an empty summary, and is not kept;
 //   - a kept answer past its last day is neither served nor answered with an
 //     error: the request gets a fresh read (the 1:04 PM 12-24 version answered
-//     500 here, to the first visitor after every quiet hour).
+//     500 here, to the first visitor after every quiet hour);
+//   - when that fresh read fails (2026-12-25): the last answer, if it was read in
+//     the last LAST_ANSWER_MS, with ITS read time, each collection's age derived
+//     at serve time, and a one-minute life at the CDN; an error for anything
+//     older or undatable.
 
 const rpc: { data: any; error: any; throws?: boolean; calls: any[] } = {
   data: null,
@@ -44,7 +48,7 @@ vi.mock("@/lib/supabase", () => ({
 }))
 
 import { GET } from "@/app/api/analytics/packs/summary/route"
-import { MAX_KEPT_AGE_MS, pickPacksSummary } from "@/lib/analytics/packs-summary"
+import { LAST_ANSWER_MS, MAX_KEPT_AGE_MS, pickPacksSummary } from "@/lib/analytics/packs-summary"
 
 const req = (qs = "") => ({ url: `https://t/api/analytics/packs/summary${qs}` }) as any
 
@@ -69,6 +73,9 @@ beforeEach(() => {
   rpc.error = null
   rpc.throws = false
   rpc.calls = []
+  vi.spyOn(console, "error").mockImplementation(() => {})
+  vi.spyOn(console, "warn").mockImplementation(() => {})
+  vi.spyOn(console, "log").mockImplementation(() => {})
 })
 
 describe("GET /api/analytics/packs/summary", () => {
@@ -207,9 +214,47 @@ describe("GET /api/analytics/packs/summary", () => {
     expect(rpc.calls.length).toBe(1)
   })
 
-  it("a kept answer past its last day and a failed fresh read is an error, never the old counts", async () => {
-    kept.value = all(MAX_KEPT_AGE_MS / 60_000 + 5)
-    rpc.error = { message: "canceling statement due to statement timeout", code: "57014" }
+  const TIMEOUT = { message: "canceling statement due to statement timeout", code: "57014" }
+  const LONG = "public, max-age=0, s-maxage=600, stale-while-revalidate=1200"
+
+  it("a failed fresh read answers the last summary with the time IT was read, kept one minute at the CDN", async () => {
+    kept.value = all(180)
+    kept.value.collections.topshot.packs_tracked = 111
+    // As the database left it three hours ago: "refreshed 1 minute ago".
+    kept.value.collections.topshot.last_refresh = minutesAgo(181)
+    rpc.error = TIMEOUT
+    const res = await GET(req("?collections=topshot"))
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body.collections.topshot.packs_tracked).toBe(111)
+    // Three hours old and it says so twice: the read time, and the collection's own age.
+    expect(body.as_of).toBe(kept.value.as_of)
+    expect(Date.now() - Date.parse(body.as_of)).toBeGreaterThan(MAX_KEPT_AGE_MS)
+    expect(body.collections.topshot.minutes_since_refresh).toBeGreaterThanOrEqual(181)
+    // The next request must reach the database again, not a CDN copy for half an hour.
+    expect(res.headers.get("Cache-Control")).toBe("public, max-age=0, s-maxage=60")
+    const errors = (console.error as unknown as { mock: { calls: unknown[][] } }).mock.calls.map((c) => String(c[0]))
+    expect(errors.some((l) => l.includes("statement timeout"))).toBe(true)
+  })
+
+  it("a fresh answer and a young kept one keep the long CDN life", async () => {
+    rpc.data = all(0)
+    expect((await GET(req("?collections=topshot"))).headers.get("Cache-Control")).toBe(LONG)
+    kept.value = all(MAX_KEPT_AGE_MS / 60_000 - 5)
+    expect((await GET(req("?collections=topshot"))).headers.get("Cache-Control")).toBe(LONG)
+  })
+
+  it("a failed fresh read is an error, never the old counts, once the last answer is older than LAST_ANSWER_MS", async () => {
+    kept.value = all(LAST_ANSWER_MS / 60_000 + 5)
+    rpc.error = TIMEOUT
+    const res = await GET(req())
+    expect(res.status).toBe(500)
+    expect((await res.json()).collections).toBeUndefined()
+  })
+
+  it("a failed fresh read is an error when the kept answer cannot say when it was read", async () => {
+    kept.value = { ...all(0), as_of: undefined }
+    rpc.error = TIMEOUT
     const res = await GET(req())
     expect(res.status).toBe(500)
     expect((await res.json()).collections).toBeUndefined()

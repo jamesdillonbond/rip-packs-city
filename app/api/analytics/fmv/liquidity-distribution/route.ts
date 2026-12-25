@@ -12,7 +12,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { parseCollections } from "@/lib/analytics/window"
 import { refuseUnknownCollections } from "@/lib/analytics/refuse-unknown-collections"
-import { readLiquidityDistribution } from "@/lib/analytics/liquidity-distribution"
+import { isLastAnswer, readLiquidityDistribution } from "@/lib/analytics/liquidity-distribution"
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 600
@@ -26,14 +26,19 @@ export async function GET(req: NextRequest) {
     if (refused) return refused
 
     const payload = await readLiquidityDistribution(collections)
+    // The last answer, standing in for a read that just failed: it says when it was read, and it is
+    // kept a minute at the CDN, not thirty, so the next request asks the database again.
+    const last = isLastAnswer(payload, Date.now())
 
     console.log(
-      `[analytics/fmv/liquidity-distribution] ok collections=${collections?.join(",") ?? "all"} elapsed=${Date.now() - t0}ms rows=${payload.rows.length}`
+      `[analytics/fmv/liquidity-distribution] ok collections=${collections?.join(",") ?? "all"} elapsed=${Date.now() - t0}ms rows=${payload.rows.length}${last ? " last_answer=1" : ""}`
     )
 
     return NextResponse.json(payload, {
       headers: {
-        "Cache-Control": "public, max-age=0, s-maxage=600, stale-while-revalidate=1200",
+        "Cache-Control": last
+          ? "public, max-age=0, s-maxage=60"
+          : "public, max-age=0, s-maxage=600, stale-while-revalidate=1200",
       },
     })
   } catch (e: any) {

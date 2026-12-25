@@ -704,6 +704,23 @@ function CandyPackEvCard({ urlSlug }: { urlSlug: string }) {
   )
 }
 
+/**
+ * When an answer was read, as the database stamped it (2026-12-25). The pack summary and the liquidity
+ * heatmap show their last answer when a refresh fails (lib/analytics/kept-read.ts), and that answer can
+ * be hours old: this line is what tells it from one read a minute ago. Nothing is printed for an answer
+ * that cannot say when it was read.
+ */
+function ReadAt({ iso }: { iso?: string | null }) {
+  const at = typeof iso === "string" ? Date.parse(iso) : NaN
+  if (!Number.isFinite(at)) return null
+  const when = new Date(at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+  return (
+    <div className="mt-2 text-[10px] text-[color:var(--rpc-text-muted)]" style={{ fontFamily: "var(--font-mono)" }}>
+      As of {when}
+    </div>
+  )
+}
+
 function PackEvCard({ short, urlSlug }: { short: string; urlSlug: string }) {
   const [data, setData] = useState<PacksSummaryResponse | null>(null)
   const [loading, setLoading] = useState(true)
@@ -759,6 +776,7 @@ function PackEvCard({ short, urlSlug }: { short: string; urlSlug: string }) {
               <div className="text-[color:var(--rpc-text-primary)]">{ratio != null ? `${ratio.toFixed(2)}x` : "—"}</div>
             </div>
           </div>
+          <ReadAt iso={data?.as_of} />
           <Link
             href={`/${urlSlug}/packs`}
             className="mt-2 inline-flex items-center gap-1 text-[11px] uppercase tracking-widest"
@@ -779,6 +797,7 @@ function LiquidityHeatmapCard({ short, countNoun }: { short: string; countNoun: 
     cold: number; total: number; high_conf_total_fmv: number
   }
   const [row, setRow] = useState<Row | null>(null)
+  const [asOf, setAsOf] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
   useEffect(() => {
@@ -796,6 +815,7 @@ function LiquidityHeatmapCard({ short, countNoun }: { short: string; countNoun: 
         if (!j?.rows) { setFailed(true); return }
         const match = (j.rows as Row[]).find((r) => (r.collection || "").toLowerCase() === short)
         setRow(match ?? null)
+        setAsOf(typeof j.as_of === "string" ? j.as_of : null)
       })
       .catch(() => { if (!cancelled) setFailed(true) })
       .finally(() => { if (!cancelled) setLoading(false) })
@@ -873,6 +893,7 @@ function LiquidityHeatmapCard({ short, countNoun }: { short: string; countNoun: 
               )
             })}
           </div>
+          <ReadAt iso={asOf} />
         </>
       )}
     </section>

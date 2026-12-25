@@ -12,7 +12,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { parseCollections } from "@/lib/analytics/window"
 import { refuseUnknownCollections } from "@/lib/analytics/refuse-unknown-collections"
-import { pickPacksSummary, readPacksSummaryAll } from "@/lib/analytics/packs-summary"
+import { isLastAnswer, pickPacksSummary, readPacksSummaryAll } from "@/lib/analytics/packs-summary"
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 600
@@ -26,14 +26,19 @@ export async function GET(req: NextRequest) {
     if (refused) return refused
 
     const all = await readPacksSummaryAll()
+    // The last answer, standing in for a read that just failed: it says when it was read, and it is
+    // kept a minute at the CDN, not thirty, so the next request asks the database again.
+    const last = isLastAnswer(all, Date.now())
 
     console.log(
-      `[analytics/packs/summary] ok collections=${collections?.join(",") ?? "all"} elapsed=${Date.now() - t0}ms`
+      `[analytics/packs/summary] ok collections=${collections?.join(",") ?? "all"} elapsed=${Date.now() - t0}ms${last ? " last_answer=1" : ""}`
     )
 
     return NextResponse.json(pickPacksSummary(all, collections, Date.now()), {
       headers: {
-        "Cache-Control": "public, max-age=0, s-maxage=600, stale-while-revalidate=1200",
+        "Cache-Control": last
+          ? "public, max-age=0, s-maxage=60"
+          : "public, max-age=0, s-maxage=600, stale-while-revalidate=1200",
       },
     })
   } catch (e: any) {
