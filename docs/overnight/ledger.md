@@ -12,6 +12,16 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 6:03 PM PT — CODE live 6:31 PM PT (`34e988852`) — Top Shot auctions: Trade Ticket auctions open now, and what auctions like each one took (Trevor, 5:59 PM PT: "Keep going")
+
+- **Defect, from today's "Coming up" list:** the "Open on Top Shot now" panel reads only auctions bid with Moments, so a Trade Ticket auction left "Coming up" at its opening and was then shown nowhere. Luka Dončić's (open noon 12-24 to noon 12-25) was missing. Now listed there with its closing time and the prize's lowest ask.
+- **New line under a listed auction:** what finished auctions of the same kind took to win. Same kind = same prize type, paid the same way, same number of winners and prizes (`auctionKind`). On the live list at 6:01 PM PT: Origins /99 upgrades, 30 on record, $9.00 to $226.00, median $23.63; 5 Silver Forge Packs, 928 tickets; 2 Origins Premium Packs, 3,005 tickets. No match shows nothing ("Gold Pack" is not taken for "Gold Forge Pack"). History only, no prediction.
+- **Concierge:** `get_trade_in` mode `auction_upcoming` also returns the open Trade Ticket auctions and the past results per kind.
+- **Copy:** results go back to 11-20, so "since December 2026" becomes "since late November 2026" on the panel and in the concierge.
+- **Found: Top Shot publishes live bids.** `AuctionService/GetAuctionStandings` answers with the lowest bid now winning, spots filled and bidder count; on finished auctions it equals the clearing price RPC stores. That closes the last gap to Nothing But Stats ("bid to beat"). Built and tested, **waits for Trevor's yes on the database half** (auto mode refused a new table and function): `docs/pending-sql/20261224-topshot-auction-live-bids.*` (SQL, its test, the code patch). On demand, at most one request a minute per auction, no schedule; bidders are counted, never named.
+- **Read cost:** one read of `topshot_atlas_auctions` (100 rows) instead of the drafts only; no new requests to Top Shot. **DB:** none.
+- **Revert:** `git revert` the commit "Top Shot auctions: ticket auctions open now".
+
 ### 2026-12-24 · 6:00 PM PT — 🗄 DB — Ballerz: the trait board is stored once a day instead of built on every read
 
 - **Why:** the daytime monitor filed it at 5:33 PM PT. `get_ballerz_trait_board()` (shipped this morning) averaged 5.5 s and peaked at 16 s over 20 calls, past the reader's 8 s limit on the binder, search and Baller pages.
