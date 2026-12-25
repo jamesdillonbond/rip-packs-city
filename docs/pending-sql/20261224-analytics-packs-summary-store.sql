@@ -15,6 +15,10 @@
 --   and 12.1 s. No visitor was shown an error by this (the kept answer was served each time); the cost
 --   is database work, at the moment after a deploy when the database has least to spare.
 --
+-- WHO ASKS (read 9:14 PM): the post-deploy browser check, E2E DOM Smoke, opens the five collection
+--   Analytics pages after every production deploy; the six newest bursts each sit inside one of its
+--   runs. A collector opening the page more than ten minutes after the last one starts the same walk.
+--
 -- WHAT THIS ADDS (new objects only; analytics_packs_summary and its pin are not touched)
 --   analytics_packs_summary_store            one row: the walk's answer and when it was read.
 --   refresh_analytics_packs_summary_store()  runs the walk once and stores the answer. A failed, killed
