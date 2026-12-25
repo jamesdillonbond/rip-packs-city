@@ -20,7 +20,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **Code:** page, two panels that fail separately, `/api/public/insights/allday-playoff-race`, concierge board `allday_playoff_race`, registry, sitemap (136), nav, llms.txt, smoke, overview news and a link on the week strip.
 - **Checks:** 14 board tests; two DB tests on a scratch Postgres, five planted defects caught; the real page rendered locally at 390 and 1280 px against tonight's figures: no overflow, both tables fit a phone.
 - **Pacing:** follows the Panini Crafting push of about 8:29 PM PT inside its build window; Candy keeps 9:25 PM and Ballerz 9:57 PM.
-- **Revert:** revert the commit "All Day: Road to the Super Bowl"; DB: the revert blocks at the top of the three files.
+- **Revert:** revert `96ced2e0`. ⚠ Its title says "docs: ledger, roadmap and session for Road to the Super Bowl", but it carries the code too (a stash pop staged both). DB: the revert blocks at the top of the three files.
 
 ### 2026-12-24 · 8:26 PM PT — ⚡ code — physical cards: a collection of thousands loads in full and can be searched (Cowork cloud, attended: Trevor "Keep going and doing what you can", 8:04 PM PT)
 
