@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 10:11 PM PT — 🗄 DB live — Ballerz: the two holder boards are stored, not built on every question (found by the 10:09 PM PT concierge check; Trevor, 8:03 PM PT: "Figure it all out yourself")
+
+- **What broke:** asked about one Baller, the concierge said its lookup timed out. `get_ballerz_holder_board` averaged 6.6 s (worst 29.9 s) and `get_sneakerz_summary` 10.1 s (worst 29.1 s), against the concierge's 6 s and the overview's 8 s. Older than tonight's push: 133 and 56 calls since early December. The overview will have shown "couldn't load" for them on a cold read.
+- **Fix (`20261225061124`):** built once by the daily holder census with the trait board, read from `ballerz_board_store` in 16 ms for both. The stored answers equal the built ones. A failed build keeps yesterday's and fails that run, which is watched.
+- **Watch:** `ballerz-holder-census`, 3:17 AM PT 12-25: `ok = true` and `ballerz_board_store.built_at` after 3:17 AM. Falsifier: an error naming `refresh_ballerz_trait_board`.
+- **Revert:** the migration's header.
+
 ### 2026-12-24 · 10:01 PM PT — 🆕 CODE + db (applied 9:32 PM PT) — Pinnacle: how many copies are left, studio buttons that work, and what a wallet has burned (Cowork cloud, attended: Trevor "Keep going", 9:28 PM PT)
 
 - **Copies left.** New view `pinnacle_scarcity_supply` (`20261225053216`, service_role only): the scarcity board plus Disney Pinnacle's own all-time burned count (`atlas_edition_supply`, daily) and the chain burns since that read. 55,209 burned in all; RPC's burns board starts 12-10 and could not show the ~23,500 before it. Merlin, minted 333, has 91 left. On `/insights/pinnacle-scarcity` (column, sorts "Most burned" and "Fewest copies left"), its API (`sort=left|burned`) and the pin page's Mint card. A pin with no issuer row reads "—", never 0 burned.

@@ -111,6 +111,8 @@ DB: migration `20261224155321` (`get_ballerz_trait_board`, `get_similar_ballerz`
 16. **Best Sneakerz for any Baller,** of all 20,735, on its page (`lib/flow-items/sneakerz-best.ts`), with the best in its team's colors. Points past 99 are not counted. Checked against a straight count over every Sneaker for four Ballerz: same best, same number of ties. Two Iconic Sneakerz (#19843, #19982) lead for 9,290 of 9,902 Ballerz, which is why the team list is there.
 17. **Against the squad on the court.** `/ballerz/market?kind=pickup&b=court` fills Squad 2 with whoever waits on the Pickup court, Sneakerz in. The overview links to it, and the binder names the wallet's best squad against them: its 60 strongest squads are each played and the likeliest winner kept (`lib/flow-items/streetball-court.ts`), because the most skill points is not always the best odds.
 
+18. **Holder boards stored** (`20261225061124`, 10:11 PM PT): the Ballerz and Sneakerz holder boards took 6.6 s and 10.1 s on average and timed the concierge out on a plain question about one Baller. The daily census stores both now; 16 ms to read. ⚠ An answer built from several reads is as slow as its slowest one, asked for or not: every BALLERZ question reads the holder board.
+
 **Next candidates (12-24):**
 - **Sim ratings: decided, not without the BALLERZ team.** The project's own published dataset (MIT) does not hold them, and ballerz.com publishes no API, formula or terms (GitHub's list of their other repositories could not be read on 12-24). A draft message is in the 12-24 handoff. Baller pages link to theirs.
 - Count the face in the rarity score? It would move every rank, so only with a note on the page and a reason someone wants it.
