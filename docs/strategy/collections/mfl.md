@@ -251,6 +251,7 @@ Trevor, 7:47 AM PT: "continuing to build out features, roadmaps, research, and f
 | Search, concierge, dashboard tiles | ✓ | |
 | Sitemap | ✓ | sections, Pack types, and Players / Clubs with a recent sale |
 | Deals (Sniper twin) | ✗ | listings are read twice a day from Chrome, too slow for a deals page |
+| Squad alerts (rating, division) | ✓ | 12-24, on `/alerts` and in the Binder |
 | Price alerts, watchlist | ✗ | would key on rating + position, not an item |
 | Portfolio value by day | ✓ | "Squad value by day" in the Binder, from 12-24 |
 | Trophy cases | ✓ | Players and Clubs, 12-24; not in challenge cases |
@@ -281,6 +282,12 @@ Trevor, 7:47 AM PT: "continuing to build out features, roadmaps, research, and f
 - **The daily Player read takes the seventh read longest ago**, so a missed day (12-19) is caught up the next morning. Every seventh then runs one day later than before; the weekly cycle is unchanged.
 
 **Fourth batch, 12-24 (Trevor 1:43 PM PT: "Keep going"), code only: trophy cases take MFL Players and Clubs.** Picker chip, pin route, slab, share cards, PDF. `lib/trophy/mfl-item.ts` (ids, links, words; client-safe) and `lib/trophy/mfl-trophy.ts` (wallet pool, ownership check, daily refresh). Nothing shown is taken from the request, as with Panini cards. A sold Player stays pinned until its owner removes it: MFL holdings are not in the wallet index, so the slab's "no longer held" note cannot speak for them.
+
+**Fifth batch, 12-24 (Trevor 5:54 PM PT: "Yes do it all"): squad alerts.** Migration `20261225020011` + code. One alert per saved wallet, daily or weekly: a Player's rating changed, a Club changed division. Message text `lib/alerts/mfl-squad-format.ts`, route `/api/alerts/mfl-squad`, page pieces `components/alerts/MflSquadAlerts.tsx`. "Changed this week" in the Binder (`lib/flow-items/mfl-changes.ts`) reads the same function, for any wallet looked up.
+
+- **Who it helps:** squads that are being played. In the week to 12-24, 1,333 of 4,414 squads had at least one change (12,022 Players, every one of them up; median 4 a squad). Of the squads holding a Club it was 1,221 of 2,195; without one, 112 of 2,219. None of the 10 MFL wallets saved on RPC has had a change since the log began on 12-06.
+- **Every one of the 20,013 changes logged since 12-06 is upward.** Whether ratings ever fall is not known; the text covers both.
+- **January 19 is the first real test for Clubs:** a season turn moves many divisions at once, in one morning message.
 
 **Next, in order:** check the first unattended run (December 25, 5:47 AM PT: Clubs, Pack types and squad values) · refresh the season calendar for Season 20 and read the January 19 turn in the moves panel · squad value on the dashboard tile once there are two weeks of days.
 

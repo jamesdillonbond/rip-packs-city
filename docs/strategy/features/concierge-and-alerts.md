@@ -35,6 +35,7 @@ Since 10-14 a "?" control on the edition page's FMV tile and on the team checkli
 - **Deal alerts:** `dispatch_due_deal_alerts`, deduplicated per LISTING.
 - **Per-edition FMV alerts:** `fmv_alerts`, armed and fired on the transition. The outbox is the only sender.
 - `/alerts` and `/dashboard/alerts`. The concierge can create and remove alerts.
+- **MFL squad alerts (12-24):** `mfl_squad_alerts`, rating and division changes, one per saved wallet, daily or weekly. The concierge points to it and cannot set one. Detail: [mfl.md](../collections/mfl.md).
 
 Live 10-17: `alerts-dispatch` 104/104 runs ok in 24 h; 14 `alert_deliveries` in 7 d; **`fmv_alerts` holds 0 rows** (the designed state for `fmv_scanned 0`).
 

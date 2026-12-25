@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 6:33 PM PT — ✨ DB live 6:00 PM PT + CODE — MFL squad alerts: a message when a Player's rating or a Club's division changes, and "Changed this week" in the MFL Binder (Claude cloud, attended: Trevor "Yes do it all", 5:54 PM PT)
+
+- **What:** one alert per saved wallet, daily or weekly, on `/alerts` and in the collector's own MFL Binder, sent to their linked channels. The Binder shows every squad's changes of the last 7 days, signed in or not. The concierge says where to turn it on.
+- **How:** `dispatch_mfl_squad_alerts` runs inside `alerts-dispatch` (every 10 minutes) over the changes the 5:23 and 5:47 AM PT jobs already log; no chain read, no new job. It waits an hour after the newest batch, so both land in one message at about 6:30–6:50 AM PT. `told_through` moves only for what was queued or for a quiet squad. Verdict keys `squad_*` in the run's `extra`; `squad_skipped: settling` is normal for an hour each morning.
+- **Migration `20261225020011`:** table `mfl_squad_alerts` (RLS on, service role only), `get_mfl_item_changes`, the dispatcher, and `mfl_squad` in the `alert_deliveries` kind CHECK. Pin `supabase/tests/dispatch_mfl_squad_alerts.sql`; four planted defects each red it.
+- ⚠ **Reach, measured first:** in the 7 days to 12-24, 12,022 Players in 1,333 of 4,414 squads changed rating, all upward (median 4 a squad, most 312). **None was in any of the 10 MFL wallets saved on RPC, that week or since the log began 12-06.** The pages say many squads go weeks with none. Do not read a silent lane as a broken one: read `squad_scanned` / `squad_quiet`.
+- **Not tried live:** a signed-in alert end to end, because it would message a real collector. First one: check its `alert_deliveries` row, `alert_kind = 'mfl_squad'`.
+- **Revert:** `git revert` the commit "MFL squad alerts"; then the DB steps in the migration's header.
+
 ### 2026-12-24 · 6:03 PM PT — CODE live 6:31 PM PT (`34e988852`) — Top Shot auctions: Trade Ticket auctions open now, and what auctions like each one took (Trevor, 5:59 PM PT: "Keep going")
 
 - **Defect, from today's "Coming up" list:** the "Open on Top Shot now" panel reads only auctions bid with Moments, so a Trade Ticket auction left "Coming up" at its opening and was then shown nowhere. Luka Dončić's (open noon 12-24 to noon 12-25) was missing. Now listed there with its closing time and the prize's lowest ask.
