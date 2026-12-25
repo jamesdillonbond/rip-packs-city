@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 8:49 PM PT — 📌 SLOT + 🔴 main's unit tests are red since `96ced2e0b` (one line); the fix rides the evening-audit thread's 10:27 PM PT push (Claude Code cloud, evening-audit thread, Trevor "Keep going" 5:53 PM)
+
+- **What is red.** CI on `96ced2e0b` (8:31 PM, Road to the Super Bowl) failed two unit shards. Shard 4/4 was the conflict markers in the session log, already removed by `6c444b2f5`. Shard 2/4 is still red on main: `__tests__/a-search-box-matches-accented-names.test.ts` flags `lib/concierge/allday-playoff-race.ts:19`, `x.team_name.toLowerCase().includes(q)`. The two commits since are docs-only, so CI skipped the unit shards on them and their green badges do not show it; the next code push will go red on a file it did not touch.
+- **The fix, built and checked here, not pushed yet:** import `textIncludes` from `@/lib/filter-match` and write `textIncludes(x.team_name, q)` on that line. The guard, the feature's own test file and the type check pass with it. **Any thread with an earlier slot (8:58, 9:25, 9:57 PM) is welcome to make this same one-line change in its own push**; I will drop mine if it is already on main when I push.
+- **Slot.** The evening-audit thread's next code push (three small honesty fixes plus this line) takes **10:27 PM PT**, 30 minutes after the 9:57 PM Ballerz slot. If that slot moves, mine follows 30 minutes behind the last deploy.
+- Nothing shipped by this entry; no revert.
+
 ### 2026-12-24 · 8:34 PM PT — 🗄 DB live 8:07 and 8:25 PM PT, CODE in the 8:58 PM PT slot — Top Shot auctions: the bid to beat, live (claude.ai cloud chat, Top Shot thread, Trevor 8:06 PM PT: "Yes do it all")
 
 - **Database (applied).** `20261225040707` adds `topshot_atlas_auction_bids` and `topshot_auction_bids(boolean)`: the lowest bid now winning on each open auction, asked on demand, at most once a minute per auction, no bidder named. `20261225042527` also records each request in `atlas_ondemand_requests` (fn `auction-bids:nba`) so `check_edge_fn_http_failures()` can name the lane. First read: the Luka ticket auction, 1,375 tickets, 6 bidders.
