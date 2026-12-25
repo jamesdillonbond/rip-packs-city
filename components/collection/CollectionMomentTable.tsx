@@ -535,7 +535,7 @@ export default function CollectionMomentTable(props: {
                         if (label === "Airdrop") return <span className="inline-block rounded border border-green-900 bg-green-900 px-1.5 py-0.5 font-mono text-[10px] text-green-400">AIRDROP</span>
                         // Desktop splits these across TWO columns: a Cost cell that shows any
                         // positive buyPrice, and a P&L cell whose basis comes from
-                        // resolveMomentPnlBasis (only "Bought"/"Loan" are trusted as a purchase
+                        // resolveMomentPnlBasis ("Bought"/"Loan"/"Tickets" are trusted as a purchase
                         // price, else lastPurchasePrice). The card renders both in one cell, so it
                         // derives each the same way — deriving one from the other is what once made
                         // the two layouts disagree (component-CollectionMomentTable-pnl-parity).
@@ -767,6 +767,7 @@ export default function CollectionMomentTable(props: {
                                   challenge_reward: { label: "REWARD", icon: "M12 15l-2 5h4l-2-5zm-4-3a4 4 0 0 1 8 0H8zm-2-2h12l1-2H5l1 2zm3-4h6V3H9v3z", color: "245,158,11" },
                                   gift: { label: "GIFT", icon: "", prefix: "🎁 ", color: "168,85,247" },
                                   loan_default: { label: "LOAN DEFAULT", icon: "M14 11l7-7M9 7l7 7M3 21l4-4M9 11l4 4M14 4l6 6M3 13l8 8", color: "239,68,68", title: "Acquired via loan default. The displayed price is the principal that was lent against this moment in USDCF (1:1 USD)." },
+                                  store_purchase: { label: "TICKETS", icon: "", color: "245,158,11", title: "Bought in Top Shot's rewards store with Trade Tickets. The cost counts each ticket at the lowest price any Top Shot Moment is listed at." },
                                   airdrop: { label: "AIRDROP", icon: "", color: "52,211,153" },
                                   unknown: { label: "? UNVERIFIED", icon: "", color: "113,113,122" },
                                 }
@@ -973,6 +974,7 @@ export default function CollectionMomentTable(props: {
                             challenge_reward: { label: "REWARD",       cls: "bg-amber-950 text-amber-300 border border-amber-800" },
                             gift:             { label: "🎁 GIFT",      cls: "bg-purple-950 text-purple-300 border border-purple-700" },
                             loan_default:     { label: "LOAN DEFAULT", cls: "bg-red-950 text-red-300 border border-red-800", title: "Acquired via loan default. The displayed price is the principal that was lent against this moment in USDCF (1:1 USD)." },
+                            store_purchase:   { label: "TICKETS",      cls: "bg-amber-950 text-amber-300 border border-amber-800", title: "Bought in Top Shot's rewards store with Trade Tickets. The cost counts each ticket at the lowest price any Top Shot Moment is listed at." },
                             airdrop:          { label: "AIRDROP",      cls: "bg-emerald-950 text-emerald-300 border border-emerald-800" },
                           }
                           const cfg = row.acquisitionMethod ? acqPillMap[row.acquisitionMethod] : null

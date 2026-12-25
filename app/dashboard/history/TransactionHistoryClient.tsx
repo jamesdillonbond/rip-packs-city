@@ -18,6 +18,7 @@ import DashboardTabs from "@/components/dashboard/DashboardTabs"
 import { useQuietRefresh } from "@/lib/hooks/use-quiet-refresh"
 import { fmtUsd, relativeTime, truncAddr } from "@/lib/dashboard/format"
 import { currencySuffix } from "@/lib/usd-format"
+import { storePriceText } from "@/lib/dashboard/store-price"
 import Link from "next/link"
 import { DB_SLUG_TO_SLUG } from "@/lib/collections"
 import { proxyIpfsImageUrl } from "@/lib/ipfs-media"
@@ -49,6 +50,9 @@ interface TxEvent {
   currency: string | null
   counterparty: string | null
   method: string | null
+  /** A rewards store purchase: how many Trade Tickets or points it took. */
+  store_price?: number | string | null
+  store_currency?: string | null
   moments_pulled: number | null
   serial_number: number | null
   nft_id: string | null
@@ -100,6 +104,7 @@ const METHOD_LABEL: Record<string, string> = {
   gift: "Gift",
   challenge_reward: "Challenge reward",
   loan_default: "Loan default",
+  store_purchase: "Rewards store",
   // 2026-12-14: on-chain ledger rows — a transfer in, and a buy settled in a currency other than USD/DUC
   // (no dollar amount is claimed for it).
   transfer: "Received",
@@ -408,7 +413,7 @@ function TimelineRow({ e }: { e: TxEvent }) {
   // Amount tint: sells are proceeds (green); everything else neutral.
   const amountTint = e.kind === "moment_sell" || e.kind === "pack_sell" ? accentText("#34D399") : "var(--rpc-text-primary)"
   // 2026-09-25: a dollar-pegged unit (USD, Dapper's DUC) shows no ticker — "$35.00", never "$35.00 DUC".
-  const amountText = e.amount_usd != null ? fmtUsd(e.amount_usd) + currencySuffix(e.currency) : "—"
+  const amountText = storePriceText(e) ?? (e.amount_usd != null ? fmtUsd(e.amount_usd) + currencySuffix(e.currency) : "—")
 
   const counterpartyLabel =
     (e.kind === "moment_sell" || e.kind === "pack_sell" || e.kind === "moment_send") && e.counterparty

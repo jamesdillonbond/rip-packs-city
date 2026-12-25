@@ -504,7 +504,9 @@ describe("segment 0 — static + insights + overviews + series + profiles", () =
     expect(s.find((x) => x.url === `${BASE}/candy-mlb/browse`)).toBeTruthy()
     // 133 → 135 2026-12-24 (PT): /ballerz/teams and /ballerz/traits (BALLERZ stats and traits).
     // 135 → 136 2026-12-24: /insights/allday-playoff-race (Road to the Super Bowl, NFL All Day).
-    expect(s).toHaveLength(136)
+    // 136 → 137 2026-12-24: /insights/topshot-rewards-store (What a Trade Ticket Buys).
+    expect(s).toHaveLength(137)
+    expect(s.find((x) => x.url === `${BASE}/insights/topshot-rewards-store`)).toBeTruthy()
     expect(s.find((x) => x.url === `${BASE}/insights/allday-playoff-race`)).toBeTruthy()
     expect(s.find((x) => x.url === `${BASE}/insights/pinnacle-burns`)).toBeTruthy()
     expect(s.find((x) => x.url === `${BASE}/insights/pinnacle-set-locks`)).toBeTruthy()

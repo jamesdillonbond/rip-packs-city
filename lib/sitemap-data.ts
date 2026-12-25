@@ -1129,6 +1129,7 @@ export const INSIGHT_ROUTES: readonly string[] = [
   'autographs',
   'trade-in',
   'trade-in-auctions',
+  'topshot-rewards-store',
   'trade-in-or-sell',
   'big-nights',
   'market-pulse',

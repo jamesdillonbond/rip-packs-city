@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest"
+import { resolveMomentPnlBasis } from "@/lib/collection-moment-cells"
 import { serverMomentToRow, type ServerMoment } from "@/lib/collection/server-moment"
 
 function sm(over: Partial<ServerMoment> = {}): ServerMoment {
@@ -73,6 +74,15 @@ describe("serverMomentToRow", () => {
       expect(r.bestMarket, String(confidence)).toBeNull()
       expect(r.recentLow30d, String(confidence)).toBe(35.92)
     }
+  })
+
+  it("a rewards store purchase costs its tickets' value, and is labelled as tickets", () => {
+    const row = serverMomentToRow(sm({ acquisition_method: "store_purchase", buy_price: 11.97 }))
+    expect(row.costBasis).toBe(11.97)
+    expect(row.costBasisLabel).toBe("Tickets")
+    expect(resolveMomentPnlBasis(row.costBasisLabel, row.costBasis, null)).toBe(11.97)
+    // points have no dollar value: no cost, no P&L
+    expect(serverMomentToRow(sm({ acquisition_method: "store_purchase", buy_price: null })).costBasis).toBeNull()
   })
 
   it("derives cost basis only for marketplace(buy_price) and loan_default(principal)", () => {

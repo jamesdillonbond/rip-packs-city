@@ -152,6 +152,7 @@ export const COLLECTIONS: Collection[] = [
     news: [
       // 2026-10-25: the January items had gone stale (one named "LAVA tools integration live");
       // these are dated RPC changes, each in the ledger. Keep them true, not promotional.
+      { title: "What a Trade Ticket buys", date: "2026-12-24", summary: "A new board shows the Moments collectors bought in Top Shot's rewards store this week, how many Trade Tickets each took, and what it is worth today. Your own store purchases now show as store purchases, not as pack pulls.", url: "/insights/topshot-rewards-store" },
       { title: "Buyback purchases tagged in Activity", date: "2026-10-25", summary: "Edition and moment Activity tables now mark Top Shot buyback purchases. Sale counts and FMV on those pages already leave them out.", url: "/nba-top-shot/market" },
       { title: "2026 rookie class on the rookie boards", date: "2026-10-22", summary: "Rookies and Rookie Board gain a 2026 class tab, filled from Series 9 Rookie Debut editions as they mint.", url: "/insights/rookie-board?class=2026" },
       { title: "Series 9 (2026-27) tracked from its first mint", date: "2026-10-21", summary: "The first Series 9 editions were picked up the day they minted; a new player's page appears within about an hour.", url: "/nba-top-shot/market" },

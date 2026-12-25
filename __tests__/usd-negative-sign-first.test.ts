@@ -56,6 +56,8 @@ describe("negative USD is sign-first across lib/", () => {
         } catch {
           continue
         }
+        // an async reader called with a number rejects; it formats no dollars, and unhandled it fails the whole run
+        if (out instanceof Promise) out.catch(() => {})
         if (typeof out === "string" && out.includes("$-")) offenders.push(`${name}(${n}) → ${out}`)
       }
     }

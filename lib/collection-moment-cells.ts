@@ -106,7 +106,7 @@ export function resolveMomentPnlBasis(
   lastPurchasePrice: number | null | undefined,
 ): number {
   const cbBasis =
-    costBasisLabel === "Bought" || costBasisLabel === "Loan" ? buyPrice ?? 0 : 0
+    costBasisLabel === "Bought" || costBasisLabel === "Loan" || costBasisLabel === "Tickets" ? buyPrice ?? 0 : 0
   if (cbBasis > 0) return cbBasis
   if (lastPurchasePrice != null && lastPurchasePrice > 0) return lastPurchasePrice
   return 0

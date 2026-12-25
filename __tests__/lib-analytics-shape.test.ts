@@ -315,6 +315,7 @@ describe("bucketAcquisitionCounts", () => {
     expect(
       bucketAcquisitionCounts([
         { method: "loan_default", count: 9 },
+        { method: "store_purchase", count: 3 },
         { method: "airdrop", count: 9 },
         { method: "unknown", count: 9 },
       ]),
@@ -357,6 +358,7 @@ describe("acquisitionMethodLabel", () => {
     expect(acquisitionMethodLabel("marketplace")).toBe("Bought")
     expect(acquisitionMethodLabel("pack_pull")).toBe("Pack")
     expect(acquisitionMethodLabel("loan_default")).toBe("Loan")
+    expect(acquisitionMethodLabel("store_purchase")).toBe("Tickets")
     expect(acquisitionMethodLabel("gift")).toBe("Gift")
     expect(acquisitionMethodLabel("challenge_reward")).toBe("Reward")
     expect(acquisitionMethodLabel("airdrop")).toBe("Airdrop")

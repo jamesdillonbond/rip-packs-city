@@ -493,6 +493,13 @@ const PINS = [
     migration: "supabase/migrations/20261015225311_audit_20261015_issuer_split_maps_parallels_per_row_not_per_call.sql",
   },
   {
+    // Added 2026-12-24. Single Moments sold in Top Shot's rewards store: a count of tickets or points, once each, no
+    // username; a refused answer is never "no sales".
+    fn: "run_topshot_store_sales_lane",
+    test: "supabase/tests/run_topshot_store_sales_lane.sql",
+    migration: "supabase/migrations/20261225051959_audit_20261224_topshot_rewards_store_sales.sql",
+  },
+  {
     // Added 2026-12-24. The bid to beat on Top Shot's open auctions, asked on demand: once a minute per
     // auction at most, never while an answer is in flight, no bid = NULL, no bidder named.
     fn: "topshot_auction_bids",
@@ -736,7 +743,7 @@ const PINS = [
     fn: "apply_chain_arrival_pack_pulls",
     test: "supabase/tests/apply_chain_arrival_pack_pulls.sql",
     migration:
-      "supabase/migrations/20261009162222_audit_20261009_chain_arrival_pack_pulls_checks_each_probe_once.sql",
+      "supabase/migrations/20261225052340_audit_20261224_topshot_store_purchases_are_not_pack_pulls.sql",
   },
   {
     // Added 2026-09-29. When and from whom a wallet got a Top Shot moment,

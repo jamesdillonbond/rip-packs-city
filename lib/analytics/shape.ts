@@ -32,7 +32,7 @@ import { ownLookup } from "@/lib/safe-lookup"
 //     in would inflate "Marketplace Buys" with acquisitions nobody paid for, and
 //     folding it into `gift` would claim the collector received it for nothing
 //     when they in fact gave up Pins for it. Neither is true, so it is neither.
-// `loan_default` / `airdrop` / `unknown` have no honest home among the buckets
+// `loan_default` / `airdrop` / `store_purchase` / `unknown` have no honest home among the buckets
 // and are deliberately left uncategorized (counted in total_tracked, shown in
 // none of the cards).
 type AcquisitionBucket = "pack_pull" | "marketplace" | "challenge_reward" | "gift" | "trade"
@@ -83,6 +83,9 @@ const ACQUISITION_METHOD_LABEL: Record<string, string | null> = {
   pack_pull: "Pack",
   mint: "Pack",
   loan_default: "Loan",
+  // 2026-12-24: bought in Top Shot's rewards store with Trade Tickets. buy_price is the tickets at the lowest price any
+  // Top Shot Moment is listed at (Trevor's ticket value, 11-14), so it counts as a cost like "Bought" does.
+  store_purchase: "Tickets",
   gift: "Gift",
   // ⚠ NOT "Bought". resolveMomentPnlBasis() trusts only "Bought"/"Loan" as a
   // cost basis, so labelling a trade "Bought" against its absent buy_price would

@@ -111,6 +111,14 @@ export const INSIGHTS_BOARDS: readonly InsightsBoard[] = [
     publicApi: true,
   },
   {
+    slug: "topshot-rewards-store",
+    kind: "dataset",
+    name: "What a Trade Ticket Buys",
+    description:
+      "The Moments collectors bought in NBA Top Shot's rewards store in the last 7 days, the Trade Tickets each one took, and what it is worth on the marketplace today.",
+    publicApi: true,
+  },
+  {
     slug: "trade-in-or-sell",
     kind: "tool",
     name: "Trade In or Sell? Top Shot Trade-In Value Finder",

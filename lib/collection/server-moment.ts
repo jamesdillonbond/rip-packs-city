@@ -72,7 +72,7 @@ export function serverMomentToRow(m: ServerMoment, sport?: string | null): Momen
   const acqMethod = m.acquisition_method ?? null
   const label = acquisitionMethodLabel(acqMethod)
   let basis: number | null = null
-  if (acqMethod === "marketplace" && m.buy_price != null) basis = Number(m.buy_price)
+  if ((acqMethod === "marketplace" || acqMethod === "store_purchase") && m.buy_price != null) basis = Number(m.buy_price)
   else if (acqMethod === "loan_default" && m.loan_principal != null) basis = Number(m.loan_principal)
 
   // Map confidence to FMV method label.

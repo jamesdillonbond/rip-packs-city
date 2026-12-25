@@ -1085,7 +1085,7 @@ async function enrichWithAcquisitionData(rows: WalletRow[], wallet: string): Pro
       const acq = acqMap.get(row.momentId)
       if (!acq) return row
       const method = acq.acquisition_method
-      const costBasis = method === "marketplace" ? (acq.buy_price != null ? Number(acq.buy_price) : null)
+      const costBasis = method === "marketplace" || method === "store_purchase" ? (acq.buy_price != null ? Number(acq.buy_price) : null)
         : method === "loan_default" ? (acq.loan_principal != null ? Number(acq.loan_principal) : null)
         : null
       return {

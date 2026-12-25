@@ -445,6 +445,15 @@ const CARDS: Card[] = [
     available: true,
   },
   {
+    slug: "/insights/topshot-rewards-store",
+    eyebrow: "Live",
+    title: "What a Trade Ticket Buys",
+    blurb:
+      "Top Shot's rewards store sells Moments for Trade Tickets. See what collectors bought this week, how many tickets each one took, and what it is worth on the marketplace today.",
+    cta: "Open store prices",
+    available: true,
+  },
+  {
     slug: "/insights/trade-in-or-sell",
     eyebrow: "Live",
     title: "Trade In or Sell?",
