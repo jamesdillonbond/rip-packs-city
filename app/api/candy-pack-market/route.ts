@@ -198,7 +198,8 @@ export async function GET(req: NextRequest) {
       ),
       // Pull value of the packs whose contents Candy published (2026-12-24: All-Star Game, Postseason).
       readCandyPackPulls(),
-      // Packs still sealed per product (2026-12-24): empty until every collection has had time for a full walk.
+      // Sealed packs collectors hold, per product (2026-12-24): Candy's own wallets are left out, because an opened pack's
+      // token goes back to one. Empty until every collection has had time for a full walk.
       boundedRead(
         (supabaseAdmin as any).from("candy_sealed_pack_supply").select("pack_collection, sealed").order("pack_collection", { ascending: true }).limit(1000),
         "candy-pack-market/sealed-supply",

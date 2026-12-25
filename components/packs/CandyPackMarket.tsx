@@ -64,7 +64,7 @@ interface PackMarketResponse {
   asks_error: boolean
   sales: { serial: number | null; priceUsd: number | null; priceSol: number | null; marketplace: string | null; soldAt: string | null }[] | null
   /** Sealed packs of Candy's other products with recorded sales (2026-12-06). null = the read failed. */
-  other_products?: { name: string; brandSlug: string | null; salesAll: number | null; sales30d: number | null; median30dUsd: number | null; lastSaleAt: string | null; lastSaleUsd: number | null; asks?: number | null; lowestAskUsd?: number | null; asksCheckedAt?: string | null; /** Packs still sealed, any holder; null = not counted (yet). */ sealed?: number | null }[] | null
+  other_products?: { name: string; brandSlug: string | null; salesAll: number | null; sales30d: number | null; median30dUsd: number | null; lastSaleAt: string | null; lastSaleUsd: number | null; asks?: number | null; lowestAskUsd?: number | null; asksCheckedAt?: string | null; /** Sealed packs outside Candy's own wallets (an opened pack's token goes back there); null = not counted (yet). */ sealed?: number | null }[] | null
   other_products_asks_error?: boolean
   /** Recorded pack sales not matched to a product yet; null = that count could not be read. */
   other_products_pending?: number | null
@@ -429,7 +429,7 @@ export default function CandyPackMarket() {
                     <th scope="col" style={th}>Last sale</th>
                     <th scope="col" style={th}>Median, 30 days</th>
                     <th scope="col" style={th}>Sales recorded</th>
-                    {showSealed ? <th scope="col" style={th}>Still sealed</th> : null}
+                    {showSealed ? <th scope="col" style={th}>Held sealed</th> : null}
                   </tr>
                 </thead>
                 <tbody>
@@ -462,6 +462,7 @@ export default function CandyPackMarket() {
                 </tbody>
               </table>
             </div>
+            {showSealed ? <Note>Held sealed counts packs outside Candy&apos;s own wallets. An opened pack goes back to Candy.</Note> : null}
             <div style={{ marginTop: 8 }}>
               <Note>
                 Sales RPC has recorded on Magic Eden and OpenSea, newest first. Most have no pull value because Candy has not published what is in them; the ones that do are above.

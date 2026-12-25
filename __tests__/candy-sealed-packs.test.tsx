@@ -15,7 +15,7 @@ vi.mock("@/lib/analytics/fetch-json", () => ({ fetchJson: async () => ({ ok: fj.
 
 import CandySealedPacks from "@/components/candy/CandySealedPacks"
 import { GET } from "@/app/api/candy-sealed-packs/route"
-import { candyCardPack } from "@/lib/candy/pack-odds"
+import { candyCardPack, GOLD_THEMES } from "@/lib/candy/pack-odds"
 import { CANDY_PACK_SPECS, perPackLabel } from "@/lib/candy/pack-pull-model"
 import { noteSealedPacks, sealedPackRows } from "@/lib/candy/sealed-packs"
 import { toWalletSealedPacks } from "@/lib/candy/wallet-sealed-packs"
@@ -130,8 +130,31 @@ describe("the odds of one card", () => {
     expect(100 * b.perPack).toBe(b.slots)
     expect((25 * 15) / b.packs).toBe(0.15)
   })
-  it("no odds without published contents: Gold, older sets, an unknown mint count", () => {
+  it("Gold: a card's pack is its player's theme, 36 packs of six, one copy of each player a pack", () => {
+    const gold = (key: string, supply: number) => candyCardPack("2026-mlb-gold-series-icons", supply, key)
+    expect(gold("gold26:aaron-judge-legendary-8iGGRQDyBaFh", 1)).toMatchObject({ name: "2026 MLB Gold Series: Award Winners", packs: 36, slots: 6, priceUsd: null })
+    expect(perPackLabel(gold("gold26:aaron-judge-epic", 10)!.perPack)).toBe("1 in 3.6 packs")
+    expect(gold("gold26:paul-skenes-rare", 25)?.name).toContain("Aces")
+    expect(gold("gold26:juan-soto-pixicons-insert", 5)?.name).toContain("Power")
+    // Six themes of six, no player in two: 36 packs × 6 = the theme's 6 × (25 + 10 + 1) regular cards.
+    const all = Object.values(GOLD_THEMES).flat()
+    expect(Object.values(GOLD_THEMES).map((t) => t.length)).toEqual([6, 6, 6, 6, 6, 6])
+    expect(new Set(all).size).toBe(36)
+    // No key, or a player RPC has not tied to a theme: no odds.
+    expect(gold("gold26:someone-new-rare", 25)).toBeNull()
     expect(candyCardPack("2026-mlb-gold-series-icons", 25)).toBeNull()
+  })
+  it("DC3 Super Power Packs: three comics a pack, so the five printings fill the packs exactly; a sixth comic gets no odds", () => {
+    const at = (supply: number) => candyCardPack("dc3-super-power-packs-series-justice-league-vs-suicide-squad", supply)
+    expect([5000, 4750, 2750, 1750, 750].reduce((s, c) => s + at(c)!.perPack, 0)).toBeCloseTo(3, 10)
+    expect(perPackLabel(at(750)!.perPack)).toBe("1 in 6.7 packs")
+    expect(at(181)).toBeNull()
+    const bats = [2090, 1938, 1413, 1026, 520].map((c) => candyCardPack("dc3-super-power-packs-series-batman", c)!.perPack)
+    expect(bats.reduce((s, x) => s + x, 0)).toBeCloseTo(3, 10)
+    // 11,690 comics do not divide by three: RPC does not know its pack count.
+    expect(candyCardPack("dc3-super-power-packs-series-superman", 3481)).toBeNull()
+  })
+  it("no odds without known contents: older sets, an unknown mint count", () => {
     expect(candyCardPack("2022-leadoff-icons", 850)).toBeNull()
     expect(candyCardPack("2026-mlb-base-series-icons", null)).toBeNull()
     expect(candyCardPack(null, 250)).toBeNull()
@@ -142,7 +165,7 @@ describe("the odds of one card", () => {
 describe("the concierge", () => {
   it("answers by product, and a failed read tells it never to say none", async () => {
     const ok = await readCandySealedPacksForConcierge({ rpc: async () => ({ data: { products: [product("A", { packs: 3, listed: 1 })] }, error: null }) }, WALLET)
-    expect(ok).toMatchObject({ status: "ok", packs: 3, products: [{ pack: "A", held: 3, listed_for_sale: 1 }] })
+    expect(ok).toMatchObject({ status: "ok", packs: 3, products_total: 1, products: [{ pack: "A", held: 3, listed_for_sale: 1 }] })
     const bad = await readCandySealedPacksForConcierge({ rpc: async () => ({ data: null, error: { message: "x" } }) }, WALLET)
     expect(bad.status).toBe("error")
     expect(String(bad.message)).toContain("never say this wallet has no sealed packs")

@@ -1868,7 +1868,7 @@ async function EditionBottomSections({
   // H5: only render pack tiles that resolved a real title. Some All Day dist_ids
   // have no matching pack_distributions row, so get_edition_in_packs returns
   // pack_title=NULL and the card would render a bare "Pack" placeholder.
-  const candyPack = collection === "candy-mlb" ? candyCardPack(detail.set_slug, detail.circulation_count) : null
+  const candyPack = collection === "candy-mlb" ? candyCardPack(detail.set_slug, detail.circulation_count, detail.external_id) : null
   const namedPacks = packs.filter(p => typeof p.pack_title === "string" && p.pack_title.trim().length > 0)
 
   return (
@@ -2013,7 +2013,7 @@ async function EditionBottomSections({
         </Section>
       )}
 
-      {/* Candy (2026-12-24): the one sealed pack a card comes from, for the packs whose contents Candy published. */}
+      {/* Candy (2026-12-24): the one sealed pack a card comes from, where the pack's contents are known (lib/candy/pack-odds.ts). */}
       {candyPack && (
         <Section title="Found in These Packs">
           <div className="rpc-cp-tiles" data-testid="candy-card-pack">
@@ -2032,7 +2032,7 @@ async function EditionBottomSections({
                 </Link>
               </div>
               <div className="rpc-cp-sub">
-                {candyPack.slots} cards, {fmtUsd(candyPack.priceUsd)} from Candy
+                {candyPack.slots} cards{candyPack.priceUsd === null ? "" : `, ${fmtUsd(candyPack.priceUsd)} from Candy`}
               </div>
             </div>
           </div>

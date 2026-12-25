@@ -250,8 +250,9 @@ export async function readCandySealedPacksForConcierge(db: Db, wallet: string): 
     return {
       status: "ok",
       packs: packs.packs,
+      products_total: packs.products.length,
       products: packs.products.slice(0, 25).map((p) => ({ pack: p.name, held: p.packs, listed_for_sale: p.listed, lowest_confirmed_ask_usd: p.lowestAskUsd, last_sale_usd: p.lastSaleUsd })),
-      note: "Sealed Candy packs RPC has seen in this wallet, separate from its card count and value. 0 means RPC has seen none, not that none exist: a pack that arrived in the last day or two may not show until the wallet is opened on the Binder.",
+      note: "Sealed Candy packs RPC has seen in this wallet, separate from its card count and value. products lists the 25 most held of products_total. 0 means RPC has seen none, not that none exist: a pack that arrived in the last day or two may not show until the wallet is opened on the Binder.",
     }
   } catch {
     return failed

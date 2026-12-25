@@ -500,6 +500,7 @@ export function buildPinnacleOpenEditionDrops(sets: PinnacleOpenEditionSet[], no
 
 // ── Candy MLB ─────────────────────────────────────────────────────────────────────────
 export const CANDY_FEED_URL = "https://blog.candy.io/rss/"
+export const CANDY_FEED_REVALIDATE_S = 6 * 3600
 const CANDY_DROP_TITLE = /\b(drops?|packs?|icons?|series)\b/i
 const CANDY_NOT_A_DROP = /\b(wallet|community update|questions|connect|buyback)\b/i
 
@@ -523,7 +524,9 @@ async function readCandy(fetchImpl: typeof fetch, now: Date): Promise<{ ok: bool
   try {
     const ctl = new AbortController()
     const t = setTimeout(() => ctl.abort(), 6000)
-    const r = await fetchImpl(CANDY_FEED_URL, { signal: ctl.signal, headers: { "user-agent": "RipPacksCity/1.0 (www.rippackscity.com)" } })
+    // Four reads a day, whatever the calendar's own 15 minutes (2026-12-24): a drop post goes up days ahead, and Candy's
+    // terms are strict about automated reads. The permission note drafted for Candy says "a few times a day": keep it true.
+    const r = await fetchImpl(CANDY_FEED_URL, { signal: ctl.signal, headers: { "user-agent": "RipPacksCity/1.0 (www.rippackscity.com)" }, next: { revalidate: CANDY_FEED_REVALIDATE_S } } as RequestInit)
     clearTimeout(t)
     if (!r.ok) return { ok: false, announcements: [] }
     const xml = await r.text()

@@ -232,6 +232,15 @@ describe("fetchPackCalendar — Panini and Candy MLB", () => {
     ])
   })
 
+  // 2026-12-24: the calendar refreshes every 15 minutes, Candy's feed is asked four times a day.
+  it("Candy's feed is asked for at its own slow pace, under our own name", async () => {
+    let init: (RequestInit & { next?: { revalidate?: number } }) | undefined
+    const f = (async (_u: string, i: RequestInit) => { init = i as typeof init; return new Response(RSS, { status: 200 }) }) as unknown as typeof fetch
+    await cal(fakeSb({ ...base, panini_pack_drops: { data: freshPanini } }), NOW, f)
+    expect(init?.next?.revalidate).toBe(6 * 3600)
+    expect((init?.headers as Record<string, string>)["user-agent"]).toContain("RipPacksCity")
+  })
+
   it("Candy's feed unreachable is UNREAD, not 'no Candy drops'", async () => {
     const r = await cal(fakeSb({ ...base, panini_pack_drops: { data: freshPanini } }), NOW, candyDown)
     expect(r.complete).toBe(false)
