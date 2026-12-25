@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 7:07 PM PT — ✅ Panini Challenges' first read landed, 19 of 19; Combat Anthology found; ⏳ CODE at 7:21 PM PT for one display fix
+- **First read, 6:49 PM PT:** `listed` 19, `unread` 0, 262 cards, about a minute (`panini-ingest-enum`, `extra.challenges`). The live page shows all 19 with costs, $4 (Track Kings Rainbow Amber, 4 cards) to $289. 15 of the 19 have every card on sale ($4 to $284). No overflow, no page error at 390 and 1280 px.
+- **Combat Anthology:** `panini_products` has set 2459 under Combat sports, `walk_cards` true. No cards yet; the walk picks them up.
+- **Fix (code):** a series' steps sit together, in order. The four Rolling Stones steps showed as four boxes, 1, 4, 2, 3. Commit by message "Panini Challenges: a series' steps sit together, in order"; revert it alone.
+
 ### 2026-12-24 · 7:05 PM PT — ✅ read back + 🗄️ db — UFC Strike's 6:52 PM push is live 6:59 PM PT (`e170f66`), CI green; the sale chart drops the transfers; a small follow-up goes out at 7:55 PM PT (slot reserved) (Cowork cloud, Trevor "Keep going" 5:53 PM)
 
 - **Read live, phone 390 (dark and light) and desktop 1280 (dark):** `/ufc/sniper` shows two bundles, both 36 % under the one-at-a-time price, and opens to what is inside; a linked wallet's binder names three sets one Moment away at $0.32 to $0.35; its Set Tracker has 82 complete, 34 in progress; Belal Muhammad's /50 reads $3,075 with no 24h change; Tai Tuivasa's Standard and Origin pages link to each other. Page width equals the screen on all.

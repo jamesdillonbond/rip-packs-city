@@ -414,7 +414,7 @@ index 00000000..6f12468c
 +  }
 +}
 diff --git a/components/panini/PaniniChallenges.tsx b/components/panini/PaniniChallenges.tsx
-index 3bb7c23b..206a153c 100644
+index 382150ab..8cf5ef40 100644
 --- a/components/panini/PaniniChallenges.tsx
 +++ b/components/panini/PaniniChallenges.tsx
 @@ -13,21 +13,19 @@
