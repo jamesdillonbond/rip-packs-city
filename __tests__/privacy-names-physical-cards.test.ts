@@ -10,6 +10,8 @@ describe("/privacy names physical cards", () => {
     expect(page).toMatch(/If you add physical cards to your account, we store what you save/)
     expect(page).toMatch(/the photo never leaves it; we receive only the text it read/)
     expect(page).toMatch(/private unless you choose to show them on your public profile, and a cert number is never shown there/)
+    expect(page).toMatch(/the sealed products you list and what you say you paid for them/)
+    expect(page).toMatch(/Sealed products and what you paid are never shown to anyone else/)
     expect(page).toMatch(/its cert number, and nothing about you, is sent to PSA/)
   })
   it("the code still matches: the scanner posts text only, and PSA is asked by cert number alone", () => {

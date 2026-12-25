@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth/supabase-server"
 import MyPhysicalCards from "@/components/physical/MyPhysicalCards"
 import PhysicalOpenings from "@/components/physical/PhysicalOpenings"
 import PhysicalProfileChoice from "@/components/physical/PhysicalProfileChoice"
+import PhysicalSealed from "@/components/physical/PhysicalSealed"
 import PhysicalSets from "@/components/physical/PhysicalSets"
 
 // /cards — the signed-in user's physical cards (2026-12-22). Same switch as /cards/scan: 404 unless the account is
@@ -34,6 +35,7 @@ export default async function MyCardsRoute() {
       </p>
       <PhysicalSets />
       <MyPhysicalCards />
+      <PhysicalSealed />
       <PhysicalOpenings />
       <PhysicalProfileChoice />
     </main>

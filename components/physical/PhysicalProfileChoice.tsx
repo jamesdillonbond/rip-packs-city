@@ -75,7 +75,7 @@ export default function PhysicalProfileChoice() {
               </div>
             ))}
           </div>
-          <p style={{ ...muted, margin: "8px 0 0" }}>PSA cert numbers are never shown.</p>
+          <p style={{ ...muted, margin: "8px 0 0" }}>PSA cert numbers and sealed products are never shown.</p>
           {message ? <p role="status" data-testid="profile-choice-message" style={{ ...muted, color: "var(--rpc-text-secondary)", margin: "8px 0 0" }}>{message}</p> : null}
           {s.visibility !== "off" ? (
             <p style={{ ...muted, margin: "8px 0 0" }}>

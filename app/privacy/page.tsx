@@ -102,11 +102,13 @@ export default function PrivacyPage() {
             physical reward, we collect the shipping address you give us for
             that delivery only. If you add physical cards to your account, we
             store what you save: which cards, how many, which printing, any packs
-            you log, and the cert number of a graded slab. The card scanner reads
+            you log, the sealed products you list and what you say you paid for
+            them, and the cert number of a graded slab. The card scanner reads
             a card or slab label on your own device, and the photo never leaves
             it; we receive only the text it read. Your physical cards are private
             unless you choose to show them on your public profile, and a cert
-            number is never shown there. If you tell us a slab listed by someone
+            number is never shown there. Sealed products and what you paid are
+            never shown to anyone else. If you tell us a slab listed by someone
             else is yours, we use the photo you email us only to settle that, and
             we ask the other collector about the slab without saying who asked.
             Page views, clicks on

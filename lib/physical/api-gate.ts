@@ -6,7 +6,7 @@ import { requireUser } from "@/lib/auth/supabase-server"
 import { physicalScanAllowed, physicalScanEnabled } from "@/lib/physical/flags"
 
 export const NO_STORE = { "Cache-Control": "no-store" }
-export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+export { UUID_RE } from "@/lib/physical/uuid"
 
 export const physicalOff = () => NextResponse.json({ error: "Not found" }, { status: 404, headers: NO_STORE })
 export const physicalBad = (error: string, status = 400) => NextResponse.json({ error }, { status, headers: NO_STORE })
