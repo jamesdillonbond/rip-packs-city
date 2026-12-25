@@ -1,6 +1,7 @@
 // lib/concierge/panini-challenges.ts — get_challenges on Panini (2026-12-24): the page's own read and the page's own
 // sums (lib/panini/challenges.ts). Until now the tool said Panini has no challenges, which is false.
 
+import { timeAgo } from "@/lib/flow-items/format"
 import { fmtEndsPt } from "@/lib/challenges/board"
 import { challengeCost, challengeNames, challengesAreStale } from "@/lib/panini/challenges"
 import { fetchPaniniChallenges } from "@/lib/panini/challenges-read"
@@ -30,7 +31,7 @@ export async function readPaniniChallengesForConcierge(base: string, rawUsername
     }
   })
   return JSON.stringify({
-    status: "ok", collection: "panini-blockchain", read_from_panini: fmtEndsPt(read.read_at), active_count: stale && !challenges.length ? null : challenges.length,
+    status: "ok", collection: "panini-blockchain", read_from_panini: timeAgo(read.read_at), active_count: stale && !challenges.length ? null : challenges.length,
     username: read.username, challenges, page,
     ...(username && read.username_seen === false ? { username_note: "RPC has never seen this username on Panini's marketplace, so cards_held is not evidence they hold none. Say these are full costs." } : {}),
     ...(username && read.username_seen && read.source === "seen" ? { username_note: "cards_held counts only cards RPC has seen under this name: a floor. Say they may hold more." } : {}),

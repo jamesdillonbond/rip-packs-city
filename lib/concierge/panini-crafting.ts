@@ -1,6 +1,7 @@
 // lib/concierge/panini-crafting.ts — get_panini_crafting (2026-12-24): the Crafting page's own read and sums
 // (lib/panini/crafting.ts) for "should I burn these?", "what is a burned card worth?", "which of my cards can burn?".
 
+import { timeAgo } from "@/lib/flow-items/format"
 import { fmtEndsPt } from "@/lib/challenges/board"
 import { challengesAreStale } from "@/lib/panini/challenges"
 import { burnBeatsSelling, burnValue, type PaniniCraftCard } from "@/lib/panini/crafting"
@@ -27,7 +28,7 @@ export async function readPaniniCraftingForConcierge(base: string, rawUsername: 
   })
   const asks = read.events.map((e) => e.low_ask_usd).filter((n): n is number => n !== null && n > 0)
   return JSON.stringify({
-    status: "ok", collection: "panini-blockchain", read_from_panini: fmtEndsPt(read.read_at), username: read.username, page,
+    status: "ok", collection: "panini-blockchain", read_from_panini: timeAgo(read.read_at), username: read.username, page,
     points_per_burned_card: read.points_per_card,
     burned_card_value_usd: v ? usd(v.perCard) : null,
     value_basis: v ? { pack: v.pack.name, price_points: v.pack.price_points, cards_to_burn: v.cardsPerPack, pack_last_sale_usd: v.pack.last_sale_usd } : null,

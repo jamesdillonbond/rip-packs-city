@@ -269,6 +269,8 @@ describe("get_panini_crafting answers from the Crafting page's own read (2026-12
     const r = await ask({ username: "@joe" }, { data: read(), error: null })
     expect(r).toMatchObject({ status: "ok", points_per_burned_card: 10, burned_card_value_usd: 1.3, cheapest_burnable_card_ask_usd: 2, my_burnable_copies: 3, my_cards_better_burned: 1 })
     expect(r.my_burnable_cards.map((c: any) => c.burn_pays_more_than_fmv)).toEqual([true, false, null])
+    // An AGE, not a clock: given "10:00 PM PT" the model compared it with UTC and said "about 8 hours ago" (12-24).
+    expect(r.read_from_panini).toMatch(/ago|just now/i)
     expect(r.products_with_burns_left[0]).toMatchObject({ product: "2024 Prizm WNBA", burns_left: 800 })
     expect(r.username_note).toContain("may hold more")
     expect(r.note).toContain("permanent")
