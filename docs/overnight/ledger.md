@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 6:15 PM PT — 🗄 DB live, ⏳ CODE next — Candy: "still sealed" counted opened packs, corrected before it first showed; Gold Series and DC pack odds (Cowork cloud, attended: Trevor "Do all you can yourself from here, don't send anything", 5:53 PM PT)
+
+- **`20261225020321_audit_20261224_candy_sealed_pack_supply_collectors_only`** (applied 6:03 PM PT): the view leaves `candy_house_wallets` out. An opened Candy pack is not burnt, its token goes back to Candy: all 2,414 All-Star tokens exist and Candy holds 1,937. The view was behind its three-day gate, so no wrong count was ever shown. `security_invoker=on` and no anon grant read back.
+- **CODE:** the column says "Held sealed" with a line on what it counts; `lib/candy/pack-odds.ts` gains the Gold Series (theme proven by mint time on chain) and 17 DC3 Super Power Packs (three comics a pack, per Candy's blog); the concierge says how many pack products a wallet holds, not only the 25 it lists.
+- **Not sent:** a permission note to Candy, drafted in the Project (`claude/candy-permission-note-2026-12-24.md`). The blog feed is now read four times a day instead of up to every 15 minutes.
+- **Revert:** `git revert` "Candy: Gold Series and DC pack odds"; the view body in `20261224220511`.
+
 ### 2026-12-24 · 3:36 PM PT — ✅ CODE — UFC Strike's 3:20 PM push went out 3:23 PM PT (`e343ee4`), and it turned `main` green for the UFC pin
 
 - **Read live 3:25 PM PT:** the special serials row fits at 320 px (UFC) and 390 px (Top Shot), owner visible on both; page width equals the screen. UFC's line no longer mentions a jersey match.

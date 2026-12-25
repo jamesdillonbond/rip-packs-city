@@ -37,7 +37,7 @@
 | Edition: listings / % listed | ✓ | ✓ | ✓ | ✓ | ✓ Aptos (12-06) | ✓ | ✓ |
 | Edition: offers | ✓ | ✓ | — none exist upstream (10-26) | — none exist upstream (07-28) | — | ✓ | ✓ |
 | Edition: Top Owners | ✓ | ✓ top 5 from the monthly census (built 12-24, first rows 01-18) | ✓ (≥ 95 % attributable pins) | ✗ not built | ✓ exact, Aptos (12-24) | ✓ counts only | ✓ exact (census) |
-| Edition: found in packs | ✓ | ✓ | ✓ | ◐ | — | ✓ by product | ✓ odds on 2026 Base, All-Star Game, Postseason, Award Winners (12-24); older packs' contents are unpublished |
+| Edition: found in packs | ✓ | ✓ | ✓ | ◐ | — | ✓ by product | ✓ odds on every 2026 set and 17 DC3 Super Power Packs (12-24); older MLB packs' contents are unpublished |
 | Edition: special serials | ✓ | ✓ | ✓ serial premium | ◐ | ✓ owners from the Aptos census (12-24) | ✓ | ✓ |
 | Edition: parallel printings ladder (row added 11-23; n/r = not re-read) | ✓ | ✓ (12-11, Other Versions of This Play, with the premium over the widest version) | — render grain | n/r | n/r | ✓ (11-23, product + player + card number + family) | ✓ (10-26) |
 | Edition: "Featured in Insights" chips (row added 11-23) | ✓ | ✓ (10-26) | ✓ (11-23) | ✗ no chip branch in the edition page | n/r | ✓ (11-23: deals, sealed, floor move, bid vs floor) | ✓ (10-26) |
