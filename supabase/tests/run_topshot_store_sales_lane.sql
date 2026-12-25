@@ -5,10 +5,11 @@
 --   · a Moment with no sale ends as read with no row (not a store sale), a failed answer does not;
 --   · an edition found through a Moment is read next; sold in the last week = asked again in 12 h, else in 10 days;
 --   · a full page of new sales asks for the next page; a repeat read does not;
+--   · a Moment asked again after a refused answer goes before the edition backlog;
 --   · every request is logged for the 4xx alert; nothing is written to moment_acquisitions.
 --
 -- The function DDL below is a VERBATIM copy of the committed migration
--- (supabase/migrations/20261225051959_audit_20261224_topshot_rewards_store_sales.sql);
+-- (supabase/migrations/20261225075636_audit_20261225_topshot_store_moments_are_asked_before_editions.sql);
 -- __tests__/db-invariants-drift-guard.test.ts fails CI if a copy drifts from it.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
@@ -174,11 +175,12 @@ BEGIN
     GET DIAGNOSTICS v_seed_e = ROW_COUNT;
   END IF;
 
-  -- 3. The next requests, longest overdue first.
+  -- 3. The next requests: Moments before editions, then longest overdue first. A Moment asked again after a refused answer
+  --    is due later than the whole edition backlog, and a saved wallet's purchase waits on it.
   FOR v_r IN
     SELECT q.kind, q.key, q.next_offset FROM public.topshot_store_reads q
      WHERE q.request_id IS NULL AND q.due_at <= now()
-     ORDER BY q.due_at, q.kind, q.key
+     ORDER BY q.kind DESC, q.due_at, q.key
      LIMIT CASE WHEN v_failed > v_ok THEN 1 ELSE greatest(0, least(coalesce(p_requests, 8), 20) - v_pending) END
   LOOP
     v_id := net.http_post(
@@ -258,5 +260,11 @@ SELECT _assert_eq((public.run_topshot_store_sales_lane(8) ->> 'sent'), '1', 'T5 
 INSERT INTO net._http_response SELECT max(id), 200, NULL, '{"sales":[],"pagination":{"totalCount":"0"}}' FROM net.sent;
 SELECT _assert_eq((public.run_topshot_store_sales_lane(8) ->> 'answered'), '1', 'T5 answered');
 SELECT _assert((SELECT read_at IS NOT NULL AND attempts = 0 AND last_error IS NULL AND due_at = now() + interval '10 days' FROM public.topshot_store_reads WHERE kind = 'edition' AND key = '70'), 'T5 quiet: ten days');
+
+-- T6: a Moment refused once is asked again before editions that have waited longer
+INSERT INTO public.topshot_store_reads (kind, key, due_at, attempts, last_error) VALUES
+  ('edition', '80', now() - interval '3 hours', 0, NULL), ('moment', '505', now() - interval '1 minute', 1, 'HTTP 403');
+SELECT _assert_eq((public.run_topshot_store_sales_lane(1) ->> 'sent'), '1', 'T6 one asked');
+SELECT _assert_eq((SELECT body ->> 'nftId' FROM net.sent ORDER BY id DESC LIMIT 1), '505', 'T6 the Moment, not the edition');
 
 ROLLBACK;

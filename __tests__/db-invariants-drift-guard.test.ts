@@ -497,7 +497,7 @@ const PINS = [
     // username; a refused answer is never "no sales".
     fn: "run_topshot_store_sales_lane",
     test: "supabase/tests/run_topshot_store_sales_lane.sql",
-    migration: "supabase/migrations/20261225051959_audit_20261224_topshot_rewards_store_sales.sql",
+    migration: "supabase/migrations/20261225075636_audit_20261225_topshot_store_moments_are_asked_before_editions.sql",
   },
   {
     // Added 2026-12-24. The bid to beat on Top Shot's open auctions, asked on demand: once a minute per
