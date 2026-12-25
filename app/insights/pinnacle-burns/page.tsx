@@ -6,6 +6,7 @@
 
 import Link from "next/link"
 import ShowMoreRows from "@/components/ui/ShowMoreRows"
+import PinnacleSpares from "@/components/pinnacle/PinnacleSpares"
 import DegradedDataNotice from "@/components/insights/DegradedDataNotice"
 import { boardStatus, summarizeDegraded } from "@/lib/insights/board-status"
 import { fetchBoardForPage } from "@/lib/insights/board-page-fetch"
@@ -205,6 +206,8 @@ export default async function PinnacleBurnsPage() {
               <Bars label="Pins burned per finish" items={d.finishes.slice(0, 10).map((x) => ({ key: x.finish, value: x.burned }))} />
             </section>
           </div>
+
+          <PinnacleSpares />
 
           {market.ok && market.data ? <BurnMarket m={market.data} /> : null}
 

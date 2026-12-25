@@ -4339,6 +4339,24 @@ const PINS = [
     test: "supabase/tests/get_pinnacle_burn_market.sql",
     migration: "supabase/migrations/20261224212847_audit_20261224_pinnacle_burn_market.sql",
   },
+  {
+    // Added 2026-12-24: a burned pin is held by nobody: burned copies count toward coverage and are never a holder.
+    fn: "get_pinnacle_pin_top_owners",
+    test: "supabase/tests/pinnacle_burned_pins_are_not_held.sql",
+    migration: "supabase/migrations/20261225020150_audit_20261224_pinnacle_burned_pins_are_not_held.sql",
+  },
+  {
+    // Added 2026-12-24: deletes cached rows of burned Pinnacle pins only, one wallet per statement (rpc_delete_guard armed), nothing past its cap.
+    fn: "purge_burned_pinnacle_wmc",
+    test: "supabase/tests/pinnacle_burned_pins_are_not_held.sql",
+    migration: "supabase/migrations/20261225020150_audit_20261224_pinnacle_burned_pins_are_not_held.sql",
+  },
+  {
+    // Added 2026-12-24: spares are copies past the first, burned ones out; an unread wallet is unknown, a pin with no FMV is unpriced, never $0.
+    fn: "get_pinnacle_spares",
+    test: "supabase/tests/pinnacle_burned_pins_are_not_held.sql",
+    migration: "supabase/migrations/20261225020150_audit_20261224_pinnacle_burned_pins_are_not_held.sql",
+  },
 ]/**
  * Find the first `CREATE OR REPLACE FUNCTION public.<name>` occurrence that is
  * NOT inside a `--` line comment. Migrations frequently carry the prior version
