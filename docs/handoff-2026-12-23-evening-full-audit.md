@@ -93,6 +93,14 @@ Four commits: the 8:31 PM migration's file, two re-pinned SQL tests and the year
 - Pre-push: `npm run preflight` exit 0 on the final tree (9 steps, including the component coverage gate and 342 database test files); 0 statement-timeout kills since 5:13 PM; no other session had deployed since 8:16 PM.
 - CI on `581d7dab1` (read 9:25 PM): 26 checks passed, 3 skipped, 0 failed.
 
+## What the 2:04 AM PT 12-25 tab read found, and the 2:34 AM PT push
+
+- **30 collection tabs had no row in the post-deploy page check.** All 30 read live at 1280 and 390 px, one page at a time: one main heading each, no sideways scroll, no failure copy. The MFL and Ballerz Binder came back under the check's text floor and are whole (a sentence and a wallet form). The list is now 151 pages and a test holds it to the registry.
+- **Panini Challenges was hidden from search.** Title "Panini Blockchain Analytics", canonical `/panini-blockchain/overview`, not in the sitemap. Fixed in the same push; see the ledger entry of that time.
+- **Still folded, by design:** Top Shot Challenges under Play, and every Hot Floors and Pack Sniper tab under its parent. Top Shot Challenges and the four Hot Floors tabs carry the collection's browser-tab title ("NBA Top Shot Analytics — Rip Packs City"), not their own (read live 2:04 AM); the Pack Sniper tabs carry the Packs title. Search engines are pointed at the parent either way. Not changed in this push.
+- **Sentinel 2:04 AM:** WARN on Panini Ingest and Trust Health, 0 critical, as every sweep since 10:04 PM. Kills since 5:13 PM PT 12-23: 14 (12 in the same window a day earlier).
+- **Error log 1:36 to 2:11 AM:** the seven lines already recorded under the 1:33 AM push, nothing after 1:39 AM. The two tab reads opened the Panini and Candy Analytics tabs and logged no error.
+
 ## Verified after the 1:33 AM PT 12-25 push (`60097f2e8`, `233be1494`, `982db5966`)
 
 - **Deploy** created 1:33:27 AM PT, READY by 1:36. **CI** on the tip: 28 passed, 3 skipped, 0 failed.
