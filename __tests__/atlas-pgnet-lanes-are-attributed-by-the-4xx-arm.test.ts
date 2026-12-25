@@ -50,6 +50,9 @@ const SUPPRESSED: Record<string, string> = {
   // 2026-12-18: request_id here is the IN-FLIGHT mark of the player-name lane, cleared on collect. Every
   // request it sends is recorded in atlas_ondemand_requests (fn 'players:nba'), which the arm joins.
   topshot_atlas_players: "dispatch identity recorded in atlas_ondemand_requests (fn players:nba), which the arm joins",
+  // 2026-12-24: the on-demand live bids. request_id is the IN-FLIGHT mark, cleared on collect; since 20261225042527
+  // every request is also recorded in atlas_ondemand_requests (fn 'auction-bids:nba'), which the arm joins.
+  topshot_atlas_auction_bids: "dispatch identity recorded in atlas_ondemand_requests (fn auction-bids:nba), which the arm joins",
 }
 
 function lanes() {

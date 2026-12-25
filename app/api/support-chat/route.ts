@@ -23,6 +23,7 @@ import { readPaniniChallengesForConcierge } from "@/lib/concierge/panini-challen
 import { fmtEndsPt, ladderLines, rewardNow, withKnownCostOnly } from "@/lib/challenges/board";
 import { fetchAuctionResults, nameKey, overAskSummary } from "@/lib/insights/trade-in-auction-results";
 import { fetchAuctionSchedule, type UpcomingAuction } from "@/lib/insights/trade-in-upcoming-auctions";
+import { liveBidLine, readLiveBids, type LiveBids } from "@/lib/insights/auction-bids";
 import { priceRuleNotes } from "@/lib/fmv-basis";
 import { capKind, capSaleSentence, pickCapSale, type CapSale } from "@/lib/concierge/cap-sale";
 import { isSolanaAddress, normalizeFlowAddress as normalizeFlowAddressForItems } from "@/lib/address";
@@ -6202,7 +6203,12 @@ async function executeToolInner(
     // 2026-12-24: announced auctions, the same read as "Coming up" on /insights/trade-in-auctions.
     if (String(toolInput.mode ?? "").toLowerCase() === "auction_upcoming") {
       try {
-        const schedule = await fetchAuctionSchedule(supabase);
+        const [schedule, live] = await Promise.all([
+          fetchAuctionSchedule(supabase),
+          // its own read: a failure leaves bids_now null, which the note explains, and never fails the list
+          readLiveBids(supabase, 3000).catch((e): LiveBids | null => { console.error("[support-chat] live bids:", e?.message ?? e); return null; }),
+        ]);
+        const bidNow = (id: string) => { const b = live?.bids.find((x) => x.auction_id === id); return b ? liveBidLine(b) : null; };
         const want = nameKey(String(toolInput.player ?? "").trim().slice(0, 60));
         const scoped = (all: UpcomingAuction[]) => (want ? all.filter((r) => nameKey(r.title).includes(want)) : all);
         const shape = ({ auction_id: _id, opens_at, closes_at, past, ...r }: UpcomingAuction) => ({
@@ -6214,9 +6220,9 @@ async function executeToolInner(
         return JSON.stringify({
           status: "ok", total: rows.length,
           upcoming: rows.slice(0, limit).map(shape),
-          open_ticket_auctions: tickets.slice(0, limit).map(shape),
+          open_ticket_auctions: tickets.slice(0, limit).map((r) => ({ ...shape(r), bids_now: bidNow(r.auction_id) })),
           page: "/insights/trade-in-auctions",
-          note: "upcoming = auctions Top Shot lists as upcoming; it can change or cancel them, so say 'scheduled'. open_ticket_auctions = Trade Ticket auctions open NOW. Auctions open now that take MOMENTS are not here (mode auction). Times are Pacific. bid_with is Top Shot's wording; null = not stated. prize_low_ask is that Moment's lowest ask TODAY; null = unknown or not a single Moment. past = lowest winning bids of FINISHED auctions of the same kind on RPC's record: a count of Trade Tickets when pays_with is tickets, else dollars at Top Shot's value for the Moments, not cash; null = none on record. Quote past as history; never predict a winning bid. An empty list = none on RPC's list right now, not that Top Shot has none planned.",
+          note: "upcoming = auctions Top Shot lists as upcoming; it can change or cancel them, so say 'scheduled'. open_ticket_auctions = Trade Ticket auctions open NOW; bids_now = the bid to beat with the time it was read, null = RPC could not read it (say so, never 'no bids'). Auctions open now that take MOMENTS are not here (mode auction). Times are Pacific. bid_with is Top Shot's wording; null = not stated. prize_low_ask is that Moment's lowest ask TODAY; null = unknown or not a single Moment. past = lowest winning bids of FINISHED auctions of the same kind on RPC's record: a count of Trade Tickets when pays_with is tickets, else dollars at Top Shot's value for the Moments, not cash; null = none on record. Quote past as history; never predict a winning bid. An empty list = none on RPC's list right now, not that Top Shot has none planned.",
         });
       } catch (err: any) {
         return JSON.stringify({ status: "error", message: safeApiError(err, "upcoming auctions read failed").error });

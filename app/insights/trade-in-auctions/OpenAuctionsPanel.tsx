@@ -10,6 +10,7 @@
 import Link from "next/link"
 import type { CSSProperties } from "react"
 import HideAfter from "@/components/ui/HideAfter"
+import AuctionBidLine from "./AuctionBidLine"
 import { bidEditionHref } from "@/lib/insights/trade-in-bid-board"
 import { fmtUsdCents, type OpenAuction } from "@/lib/insights/trade-in-open-auctions"
 import { auctionFacts, pastLine } from "@/lib/insights/trade-in-auction-lines"
@@ -55,6 +56,7 @@ export default function OpenAuctionsPanel({ auctions, tickets = [] }: { auctions
               {a.closes_at ? `Closes ${fmtPt(a.closes_at)}` : "Closing time not listed"}
               {a.eligible_editions != null ? ` · ${a.eligible_editions.toLocaleString("en-US")} eligible editions` : ""}
             </div>
+            <AuctionBidLine auctionId={a.auction_id} />
             {a.values_read_at == null ? (
               <p style={{ color: "var(--rpc-text-muted)", fontSize: 12, margin: "6px 0 0" }}>
                 Top Shot&apos;s values for this auction have not been read yet.
@@ -118,6 +120,7 @@ export default function OpenAuctionsPanel({ auctions, tickets = [] }: { auctions
               ) : a.title}
             </div>
             <div>Closes {fmtPt(a.closes_at)} · {auctionFacts(a)}</div>
+            <AuctionBidLine auctionId={a.auction_id} />
             {a.past ? <div style={{ color: "var(--rpc-text-muted)" }}>{pastLine(a.past, a.pays_with)}</div> : null}
           </div>
         </HideAfter>

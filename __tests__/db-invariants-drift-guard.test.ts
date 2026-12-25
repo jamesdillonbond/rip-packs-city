@@ -481,6 +481,13 @@ const PINS = [
     migration: "supabase/migrations/20261015225311_audit_20261015_issuer_split_maps_parallels_per_row_not_per_call.sql",
   },
   {
+    // Added 2026-12-24. The bid to beat on Top Shot's open auctions, asked on demand: once a minute per
+    // auction at most, never while an answer is in flight, no bid = NULL, no bidder named.
+    fn: "topshot_auction_bids",
+    test: "supabase/tests/topshot_auction_bids.sql",
+    migration: "supabase/migrations/20261225042527_audit_20261224_topshot_auction_bids_requests_are_logged.sql",
+  },
+  {
     // Added 2026-10-03. Atlas DistributionService walk for Top Shot pack supply: a
     // steady 2-request trickle that backs off while the market lane is 403'd; an
     // edition pass lands under its summary and closes on the page reaching totalCount.
