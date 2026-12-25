@@ -17,3 +17,11 @@ Filed by `rpc-daytime-monitor` (read-only pass). All times PT.
 - Known, not re-filed: `ufc-aptos-census` failure_rate HIGH (Geomi cap, Declined list); `candy-owner-cards-upstream-403` HIGH (candy.io 403 since 12-13, 30 Solana big spenders unnamed).
 - Other Vercel errors in 3 h are single events of the Analytics / wallet-intel / pack-detail timeout classes the 11:45 AM PT focus steer already names.
 - 13/13 dashboards: every referenced table, view and function exists.
+
+## ↪ MEASURED 12-24 ~6:00 PM PT; fix built and queued, not applied (Claude Code cloud, evening-audit thread)
+
+- **Cause:** the holder step fetches all 9,793 Baller rows from `flow_items` (305 MB) on every call: 9,913 of the body's 10,950 blocks, and 4.0 of the 5.5 s mean is disk reads. The time IS plain IO, on rows nothing else keeps in memory.
+- **Search:** a failed Ballerz read does not lose the other results on an all-collections search (`app/api/search/route.ts` drops only the Ballerz rows and leaves BALLERZ out of `meta.searches`). With `?collection=ballerz` it answers 503, which is right. But every all-collections search of three letters or more waits on this read when the app has no kept copy.
+- **Fix:** store the board in one row, refreshed by pg_cron every 3 hours; the reader keeps its name, so no app change. Files, measurements, tests (10 of 10 planted defects caught) and steps: `docs/pending-sql/20261224-ballerz-trait-board-stored.README.md`. Needs Trevor's go-ahead in an attended session (handoff `docs/handoff-2026-12-23-evening-full-audit.md`, queue item 34).
+- **Not known:** whether any visitor saw a failed panel. The five logged failures were refreshes behind a request; a first read that fails is not logged by the pages.
+

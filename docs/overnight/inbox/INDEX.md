@@ -36,7 +36,7 @@ failure it documents.
 
 ## 2026-12-25 — 1 filing
 
-- [Daytime monitor 12-24 5:33 PM PT — the new get_ballerz_trait_board read runs past its 8 s client bound on four routes](2026-12-25T0136Z-rpc-daytime-monitor-5-33-pm-pt-new-ballerz-trait-board-read-over-its-8s-bound.md)
+- [↪ MEASURED 12-24 6:00 PM PT, fix queued in docs/pending-sql (needs Trevor's go-ahead) — Daytime monitor 12-24 5:33 PM PT — the new get_ballerz_trait_board read runs past its 8 s client bound on four routes](2026-12-25T0136Z-rpc-daytime-monitor-5-33-pm-pt-new-ballerz-trait-board-read-over-its-8s-bound.md)
 
 ## 2026-12-24 — 1 filing
 
