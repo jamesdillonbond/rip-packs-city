@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 11:32 PM PT — ⏳ CODE at about 12:25 AM PT — the post-deploy page check will count main headings (Claude Code cloud, evening-audit thread, Trevor "Keep going" 5:53 PM)
+
+- **What is coming.** `e2e/healthy-page.ts`, the check `E2E DOM Smoke` runs on 109 pages after every deploy, will fail a page that renders more than one `<h1>`. Its header has listed "double-h1" as one of the shapes it exists for and nothing in it counted a heading, which is how the two Ballerz views in the 10:33 PM entry got out. Two files under `e2e/`, no page or route changes.
+- **Why this note.** A push that only touches `e2e/` still builds production (`scripts/vercel-ignore-build.sh` skips docs, migrations and `.github`, not `e2e/`), so it takes a slot. And it adds an assertion to a check every thread's deploy runs, so it is measured before it ships: 73 of the 109 pages read so far, at 11:10 and 11:30 PM, one page at a time, and all 73 have exactly one. The last 36 and the entity pages are read at about 12:06 AM, 30 minutes after the Candy 11:33 PM deploy.
+- **Slot.** About 12:25 AM PT, after that read and a preflight. If another thread pushes code between 12:05 and 12:25 AM, this goes right behind it inside that build. If the last read finds a page with two headings, the page is fixed first when the file is this thread's, or left on a per-page allowance with the owner named here.
+- **Nothing shipped by this entry.**
+
 ### 2026-12-24 · 11:15 PM PT — ✅ READ BACK LIVE — Top Shot rewards store: board, wallet fix and recorder (claude.ai cloud chat, Top Shot thread)
 
 - **Code live 11:06 PM PT** (`66ded41b7`, carried by the 11:05 PM push's build; CI, Smoke and E2E DOM Smoke green). `/insights/topshot-rewards-store` checked signed out at phone width; API, OG card and sitemap entry answer.
