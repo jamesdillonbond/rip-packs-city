@@ -34,7 +34,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 - **Read live, phone 390 (dark and light) and desktop 1280 (dark):** `/ufc/sniper` shows two bundles, both 36 % under the one-at-a-time price, and opens to what is inside; a linked wallet's binder names three sets one Moment away at $0.32 to $0.35; its Set Tracker has 82 complete, 34 in progress; Belal Muhammad's /50 reads $3,075 with no 24h change; Tai Tuivasa's Standard and Origin pages link to each other. Page width equals the screen on all.
 - **Sale chart** (`20261225030227`, 7:02 PM PT): `get_edition_sale_history` leaves UFC's one-cent transfers out. Pantoja UFC 290 now draws its four real sales, $250 to $350.
-- **In the 7:55 PM push:** Recent Sales tags a transfer; an expanded set card is no longer mid-grey in light mode (every collection); two versions of a Moment sit side by side on a phone.
+- **Live 8:01 PM PT (`1d68f91`, pushed 7:54 PM), CI green, read on a phone in light mode:** Recent Sales tags a transfer (15 of 19 rows on Pantoja UFC 290); an expanded set card is no longer mid-grey in light mode (every collection); two versions of a Moment sit side by side on a phone.
 - Statement-timeout kills 5 to 7 PM PT: 0.
 - **Revert:** the migration header names the previous definition; code by its commit message, "UFC Strike: a wallet transfer says so in Recent Sales".
 
