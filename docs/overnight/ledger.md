@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 10:52 PM PT — ✅ read back + ⏳ CODE at 11:33 PM PT — Candy: OpenSea packs live, and two concierge faults (Claude Code cloud, Candy thread)
+
+- **`5b0cb4d4` is live** (10:34 PM PT), CI green. First lane run on it, 10:41 PM PT: `packs_matched` 131, `packs_written` 116, `packs_error` null, 5,306 cards as usual, 88 s. The Base Series pack shows four asks from $24.41 where it said none; All-Star Game 23 where it said 12; DC packs with an ask 54, up from 37.
+- **Two live concierge questions** (`qa-candy-20261224-packs-*`, flagged as smoke tests) found two faults. It could not name the marketplace of the cheapest ask. And it said "about 2,347 of the 2,500 packs are still unsold": the payload field was named `unsold_in_candy_treasury`, but an opened pack's token goes back to Candy's wallet, and collectors hold 21,254 of the 25,375 Base cards. The figure is the wallet's count, not unsold stock. The Packs tab tile gets the same note.
+- **Slot:** 11:33 PM PT, behind the 10:57 PM Top Shot push. Concierge payload and one tile's caption only.
+
 ### 2026-12-24 · 10:33 PM PT — 🩹 CODE — Ballerz head to head and three on three: one main heading on the page, not two (Claude Code cloud, evening-audit thread, Trevor "Keep going" 5:53 PM)
 
 - **What was wrong.** `/ballerz/market?kind=versus` and `?kind=pickup` each rendered two `<h1>`: the banner's "Ballerz — Market" and the view's own "Head to head" / "Three on three". Read in the rendered page at 9:28 PM PT, at 1280 and 390 px. It is the fault the Panini and Candy Packs tabs had on 11-23. The plain Market tab and the MFL Market views read one h1 each.
