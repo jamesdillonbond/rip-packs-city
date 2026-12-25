@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 7:05 PM PT — ✅ read back + 🗄️ db — UFC Strike's 6:52 PM push is live 6:59 PM PT (`e170f66`), CI green; the sale chart drops the transfers; a small follow-up goes out at 7:55 PM PT (slot reserved) (Cowork cloud, Trevor "Keep going" 5:53 PM)
+
+- **Read live, phone 390 (dark and light) and desktop 1280 (dark):** `/ufc/sniper` shows two bundles, both 36 % under the one-at-a-time price, and opens to what is inside; a linked wallet's binder names three sets one Moment away at $0.32 to $0.35; its Set Tracker has 82 complete, 34 in progress; Belal Muhammad's /50 reads $3,075 with no 24h change; Tai Tuivasa's Standard and Origin pages link to each other. Page width equals the screen on all.
+- **Sale chart** (`20261225030227`, 7:02 PM PT): `get_edition_sale_history` leaves UFC's one-cent transfers out. Pantoja UFC 290 now draws its four real sales, $250 to $350.
+- **In the 7:55 PM push:** Recent Sales tags a transfer; an expanded set card is no longer mid-grey in light mode (every collection); two versions of a Moment sit side by side on a phone.
+- Statement-timeout kills 5 to 7 PM PT: 0.
+- **Revert:** the migration header names the previous definition; code by its commit message, "UFC Strike: a wallet transfer says so in Recent Sales".
+
 ### 2026-12-24 · 6:15 PM PT — 🗄️ db + code — UFC Strike: one-cent wallet transfers no longer set prices; sets name what is missing; bundles on the Sniper (code: right behind the 6:43 PM physical cards push) (Cowork cloud, Trevor "Keep going" 5:53 PM)
 
 - **What was wrong.** Late 2024 to Jan 2026, collectors moved UFC Moments between their wallets by listing them on ufcstrike.com for a cent: 6,637 "sales" at $0.05 or less on 567 editions. FMV read them as prices: a Belal Muhammad /50 last sold for $3,075 showed $0.01, Shevchenko /75 $0.02 against $500.
