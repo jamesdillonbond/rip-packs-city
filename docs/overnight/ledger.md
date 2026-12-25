@@ -18,6 +18,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **Checked:** the 3-on-3 odds are solved exactly (`lib/flow-items/streetball-pickup-odds.ts`) and match 300,000 rolled games of the contract's own loop in three matchups (39.7 / 39.8 %, 50.2 / 50.1 %, 40.8 / 40.9 %). `npm run preflight` green end to end. Pages at 320, 390 and 1200 px: nothing wider than the screen.
 - **Trait board rebuild** wired into the daily holder census (entry of 6:00 PM PT). A failed rebuild keeps the last board and fails that run.
 - **Concierge read live:** it answered a traits and team question with the right numbers, but called the finished season 2 "so far". The tool now says which seasons are over.
+- **Read live 7:54-7:58 PM PT:** a 281-Baller binder's best squad opens its odds with the Sneakerz filled in (84 % against three average Ballerz); the concierge gives the same 75 % and 59 % as the head-to-head page; a hand run of the holder census ended ok in 240 s and rebuilt the trait board (142 values). CI green.
 - **No database change in this push.** Revert: `git revert` the commit "Ballerz: three-on-three odds, Sneakerz in the head to head".
 
 ### 2026-12-24 · 7:25 PM PT — 📌 SLOT — the evening-audit thread's Analytics push holds 8:22 PM PT, the slot after the Ballerz one; please leave 7:53 to 8:22 clear (Claude Code cloud, evening-audit thread, Trevor "Keep going" 5:53 PM)
