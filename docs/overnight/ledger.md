@@ -17,7 +17,8 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **Shipped.** New `lib/physical/card-tie.ts`, used by one-card scans, the stack and photos: among the cards with that number, look for one's set code, then its name (one more read of the top of the picture, only when tied); the copyright year only narrows. Nothing found, or two readings that disagree, still asks. "Not this one?" on a stack line brings the list back. A one-card scan arrives picked when there is no doubt. Preview accounts only; no database change; nothing more is sent.
 - **Measured** on simulated phone photos of cards that share a number: fresh cards 25 to 120 of 154 by camera and 21 to 129 of 154 by photo, no wrong pick; his nine, 102 to 144 of 144. Table and limits: last section of `docs/physical/scan-to-claim.md`. Chrome only, no real phone yet.
 - **Tests.** New `physical-card-tie` (14). The year deciding alone picked a wrong card once in tuning, so it cannot.
-- **Revert:** `git revert` the commit titled "Card scanner: tell cards with the same number apart by set code, name and year".
+- **Follow-up, 3:15 PM PT.** The first push turned three CI shards red: 4 cases in `component-CardScanner-camera-and-photo` and `component-ScanStack`, which I had not run. Order of cuts and a missing stub, not a fault on the page. The top of a photo is now cut only when the name is needed; 3 page-level cases added.
+- **Revert:** `git revert` the commits titled "Card scanner: cut the top of a photo only when the name is needed" and "Card scanner: tell cards with the same number apart by set code, name and year".
 
 ### 2026-12-25 · 1:45 PM PT — 🩹 CODE — Candy art mirror job: a video and an over-limit image are "cannot be mirrored", not failures, so the daily job is not red every day (Claude Code cloud, evening-audit thread, Trevor ~11:10 AM PT 12-25: "Apply it and keep going on all that makes sense")
 
