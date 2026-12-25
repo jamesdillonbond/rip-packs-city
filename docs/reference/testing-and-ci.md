@@ -3688,6 +3688,22 @@ The runner-side pager (`scripts/ci/page-via-github-issue.sh`) had a seven-case u
 - **Measure the population before adding an assertion to a shared check.** `E2E DOM Smoke` runs after every thread's deploy, so a new assertion that fails on one existing page turns the badge red for everyone. The 109 smoke pages and the entity pages were read first; the result is in the ledger entry for the push.
 - **What it still cannot see:** a page that is not on the smoke list. The two Ballerz views are not, so a source-level test holds them (`__tests__/bespoke-pack-markets-carry-no-h1.test.ts`). And it bans two headings; it does not demand one.
 
+## ⚠ A RETRY'S REMEDY THAT FINDS NOTHING TO CHANGE MUST SAY SO (2026-12-25, `scripts/ci/install-chromium.sh`)
+
+The browser install for `E2E DOM Smoke` retries three times, and from the second attempt it is meant to leave the runner's Azure package mirror. On 12-25 at 12:15 AM PT all three attempts ran against `azure.archive.ubuntu.com` at about 26 kB/s and the run failed before opening a page. The switch had become a no-op: the runner image moved the mirror's name out of the two sources files and into a list, `/etc/apt/apt-mirrors.txt` (the job log's `Get:1 file:/etc/apt/apt-mirrors.txt Mirrorlist [144 B]`), and the script edited only the sources files. It printed its warning only when it changed something, so a switch that did nothing looked the same in the log as a run that never needed one.
+
+- **The tell was a missing line.** A log with `attempt 2 of 3` and no `apt mirror switched` between them. The script now prints `apt mirror NOT switched` when it finds nothing to edit.
+- **Read the failing STEP before the page list.** A red `E2E DOM Smoke` whose failed step is "Install Chromium" has checked no page. The pages are checked by the next run that installs; on 12-25 that was the 12:30 AM run on the next deploy.
+- **A slow mirror is not a stalled one.** apt's 30-second stall timer (`Acquire::http::Timeout`) never fired, because bytes kept arriving. Only the 240-second bound on the whole attempt caught it.
+- Pinned by `__tests__/ci-install-chromium-retries-for-real.test.ts` against a temporary apt directory (`APT_ROOT`) holding the runner's own list. Not checkable from a sandbox: that apt on a runner then downloads from `archive.ubuntu.com`.
+
+## ⚠ A NEW ASSERTION COVERS ONLY THE PAGES ALREADY LISTED — run it once over what the list leaves out (2026-12-25)
+
+The heading count went into the post-deploy page check at 12:12 AM PT on 12-25 with all 109 listed pages passing. An hour later the same check, pointed at 13 live tabs with no row in the list, failed one: `/candy-mlb/browse`, shipped the day before with two `<h1>`. The list's block of collection tabs had been written for five collections and never grew: Panini, Candy, MFL and Ballerz had no tab row. "109 of 109 pass" was true and said nothing about them.
+
+- **When an assertion is added to a list-driven check, derive the list's gaps from the registry** (`lib/collections.ts`, each collection's `pages`) and run the assertion over them once. A temp spec that imports `assertHealthyPage` does it in under a minute.
+- The list now has those tabs (121 pages). It is still a hand list. A guard that derives the signed-out tabs from the registry and requires a row for each would close this for the next collection; not built.
+
 ## ⚠ REPRODUCE A CI-ONLY TEST FAILURE ON CI'S RUNTIME — Node 24, not the sandbox's 22 (2026-10-04)
 
 `component-GiveawayClient` failed on CI three times (`13f3934f8`, `bdd2af035`, `a58e57eca`) and passed every local run. The first diagnosis (a 1 s `findBy*` budget overrun on a loaded shard) was "reproduced" by delaying every mocked fetch 1.1 s. That proved only that a slow chain fails a 1 s budget. The 5 s fix then failed the same way. The cloud sandbox runs **Node 22**; CI and `package.json` `engines` run **Node 24**. On Node 24 the file failed 3 runs in 30, and every failing test (no passing one) printed FCL's "WalletConnect Service Plugin" banner: a dynamic `import()` of a `vi.mock`ed module had resolved to the REAL module, whose wallet connect never returns. The page showed "Opening Flow Wallet…", which is a HANG, not slowness. Fix: also mock the module the mocked one re-exports from (32/32 green, 0 FCL loads). The timeout was reverted.
