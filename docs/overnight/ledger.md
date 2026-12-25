@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 11:41 PM PT — ✅ read back — Candy: the concierge names the marketplace and no longer calls Candy's wallet "unsold" (`909e26e8`, pushed 11:33 PM PT) (Claude Code cloud, Candy thread)
+
+- Same two questions asked again on the live site. Cheapest Base pack: $24.41 on OpenSea, with the listing. Unsold: "I can't give you that number", with why. DC packs listed at or below their typical figure: one of 54, over the whole list.
+- Preflight 0, build 0. **Revert:** `git revert 909e26e8`.
+- **Next for Candy:** the "Held sealed" check, 12-27 about 2:05 PM PT (`focus.md`).
+
 ### 2026-12-24 · 11:33 PM PT — 🗄 DB live 10:08 PM PT, 🩹 CODE right behind Candy's 11:33 PM PT push — Pinnacle: old burns are not unsold stock, and the concierge knows how many copies are left (Cowork cloud, attended: Trevor "Keep going", 9:28 PM PT)
 
 - **Read back 10:06 PM PT** (`017267029`, live 10:04): all five studio buttons answer with the right studio, `studio=Marvel` is a 400, Merlin leads "Most burned" (73 %, 91 left), a wallet's burns show.
