@@ -93,6 +93,36 @@ Four commits: the 8:31 PM migration's file, two re-pinned SQL tests and the year
 - Pre-push: `npm run preflight` exit 0 on the final tree (9 steps, including the component coverage gate and 342 database test files); 0 statement-timeout kills since 5:13 PM; no other session had deployed since 8:16 PM.
 - CI on `581d7dab1` (read 9:25 PM): 26 checks passed, 3 skipped, 0 failed.
 
+## 8:06 to 10:05 AM PT 12-25: the 9:07 push verified, one of its claims was wrong, and the fix behind it
+
+**Readings before the 9:07 AM push.** Kills at 9:05 AM: 8 tonight (none since 4:43 AM) against 6 and 2 on the two prior nights at the same clock, so 2 above and the push was allowed. Sentinel 9:04 AM: WARN on Panini Ingest only, 0 critical. At 8:13 AM: `check_public_security_invariants()` 0 rows, `check_when_others_timeout_blind()` 0, `detect_stalled_pipelines()` an empty list.
+
+**The push (four commits, tip `65be85a66`, deploy READY 9:09 AM).** All Day lock refresh moved from minute 23 to 55 with one retry of the wallet list after a statement timeout; the image proxy records how each losing gateway was stopped; paged lists say "Nothing on page N" past the end. CI on the tip: 28 passed, 3 skipped, 0 failed. `Smoke Tests` and `E2E DOM Smoke` passed after the deploy.
+
+**Verified live.**
+- Market: `/disney-pinnacle/market?page=999` at 390 px and `/nba-top-shot/market?page=9999` show "Nothing on page N. This list has M+ pages." and "Back to page 1"; pressing it returns page 1 with no "No listings" flash.
+- MFL Every Player: `/mfl/market?cmin=99&cpage=9` shows "Nothing on page 9. Back to page 1" (9:22 AM).
+- Image proxy: 11 of 11 `[ipfs-media] ok` lines read at 9:14–9:15 AM carry `aborted=3 cancelled=0`. No "loser answered before its abort" line yet. The cause of the "another gateway answered first" errors is still unknown; this is the record that will name it.
+- Kept Analytics copies (shipped 4:38 AM, needed a later deploy to prove): at 9:11:59–9:12:20 AM, five minutes after the deploy, one visitor's five pack-summary requests each answered in 12–28 ms while the refresh behind them (`rpc-kept-read-analytics-packs-summary-all-v2`) was killed by a statement timeout four times; the fifth refresh took 14.8 s and succeeded. After the 4:38 AM deploy the same situation gave the visitor two timeouts. The stored copy queued as item 35 is what removes those four killed reads.
+
+**⚠ My mistake: the 9:05 AM ledger entry said what three lists showed without reading them, and it was wrong.** It said a page past the end on the Ballerz catalog, the Sneakerz catalog and the item sales list showed the list's empty copy. Read live at 9:11 AM, `/ballerz/market?number=5&page=2` showed "Couldn't load the catalog right now. Try again in a minute." (page 1 of the same search shows its 2 Ballerz). The cause is PostgREST: a counted range (`count: "exact"` with `.range()`) past the end answers 416 / `PGRST103`, and the three readers returned that as a failed read. So the new "Nothing on page N" state could not be reached on those three lists, and my component tests passed because they handed each component a reader that returned an empty page, which the real readers could not do.
+
+**The fix (built and tested by 9:40 AM; pushed at the next allowed slot, see the ledger).** `isPageBeyondTheEnd` in `lib/api/page-beyond-the-end.ts`, used by `readBallerz`, `readSales`, `readSneakerz` and `/api/packs`. Full pre-push check passed on the final tree at 9:38 AM. 11 new tests, 9 planted defects caught.
+
+**The sweep that found the Packs board.** 15 other files hold both an exact count and a `.range(`. Verdicts:
+
+| file | verdict |
+|---|---|
+| `app/api/packs/route.ts` | **affected**: count and range on one query, `?offset=` from the caller. The board's walker asks one more page when the last came back full, so a board of an exact multiple of 1,000 packs would fail whole. Not live today (3,302 and 3,226 rows). Fixed. |
+| `app/api/og/insights/panini-squeeze/route.tsx` | safe: asks for the count on page 0 only (checked in the installed client: an undefined count sends no count header) |
+| `app/api/ufc/aptos-holdings/route.ts`, `lib/candy/printing-premiums-server.ts`, `app/api/wallet-search/route.ts`, `app/api/tier-backfill/route.ts`, `app/api/ingest/candy-offers/route.ts`, `app/api/cron/offers-sweep/route.ts`, `app/api/badges/route.ts`, `lib/trade-block/store.ts`, `app/api/wallet-cost-basis/route.ts`, `app/api/support-chat/route.ts`, `app/api/seed-golazos-badges/route.ts`, `app/api/seed-allday-badges/route.ts`, `app/api/cron/stage-topshot-acquisitions-dune/route.ts` | safe: the exact count is a separate head query; the paging query carries no count, so past the end it returns an empty list |
+
+Already handled before today: `app/api/physical/claims/route.ts`. Not affected: `app/api/market/route.ts` (verified live) and `lib/flow-items/mfl-browse.ts` (clamps its page).
+
+**The bot check returned on this container at 9:42 AM (third time today).** It came after about ten page loads between 9:20 and 9:42, six of them inside 70 seconds, and each Market page also fires two or three API calls. I stopped reading pages. The site's own probe from Supabase read 200 on every resolved probe through 9:42 AM, so the site was fine. One reading from that minute is NOT trustworthy and wants a re-read: `/panini-blockchain/market?product=zzzz-not-a-product` stayed on "LOADING…" for 30 seconds with no answer from `/api/market`. By the code the route answers 400 for an unknown product and the list does not retry a 400, so the likely cause is the bot check holding the request; I could not confirm it. `/candy-mlb/market?page=9999` was refused by the check outright, so it was not read.
+
+**Other reads.** `/ufc/market` shows an honest "Market isn't available for UFC Strike" with a link back (8:24 AM). Errors 9:07–9:21 AM: one group, the four killed pack-summary refreshes above. UFC Aptos ingest: the 5:37 AM slot had not started by 9:21 AM (GitHub schedule delay); the last scheduled run, 12:01 AM, failed in the known keyless steps. No action: the paid key was declined 12-16.
+
 ## Just after 8:06 AM PT 12-25: three of the overnight pass's watch items re-read
 
 - **Item 11, `public_board_slow_count` 5 from the 10:28 PM sweep: one sweep under load, as the pass judged.** From `public_board_liveness_history`: the 6:28 AM 12-25 sweep had 0 of 48 boards over their own limit and 0 over 5 s; the 10:28 PM 12-24 sweep had 5 over their limit; 4:28 PM had 1; the three before had 0. `v_topshot_parallel_premiums` read 4.3 s at 6:28 AM against its 25 s limit. Over the last 28 sweeps its median is 5.7 s (it was 4.4 s when the limit was set on 12-13), so the read is getting slower as the board grows. The page is served from a stored snapshot, so visitors do not wait on it. Suggested: close item 11; if the median passes 8 s, the snapshot writer's read is the thing to look at.
