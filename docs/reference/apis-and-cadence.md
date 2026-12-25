@@ -646,3 +646,12 @@ data is the fallback that needs no permission. Case: `docs/strategy/features/gac
 
 - ⚠ **Dune strips leading zeros from Flow addresses (2026-12-14).** `json_extract_scalar(data,'$.to')` on `flow.cadence_events` returns `0xa076d7e31bdad20` (15 hex digits) for `0x0a076d7e31bdad20`. Comparing that against RPC's padded addresses fails silently: on the Top Fans census, 97 rows failed the 16-hex check, and the exclusion list missed zero-led system wallets. **Re-pad in the SQL** (`concat('0x', lpad(regexp_replace(lower(x), '^0x', ''), 16, '0'))`, see `padAddr` in `lib/dune/top-collector-census.ts`) **and in the mapper** (`padFlowAddress`).
 - ⚠ **A full-holder census surfaces infrastructure accounts as "collectors" (2026-12-14).** The 12-14 census put these at #1/#2 on hundreds of boards: the All Day and Golazos contract accounts (issuer stock), the TSHOT vault (`TSHOT`/`TSHOTExchange`) and the Flow EVM bridge escrow (`FlowEVMBridgeNFTEscrow`). Before naming an unnamed wallet holding tens of thousands of items a collector, read `https://rest-mainnet.onflow.org/v1/accounts/<addr>?expand=contracts` (the access node is reachable from the cloud sandbox).
+
+## Top Shot's public Atlas methods for the rewards store and live auction bids (2026-12-24, PT)
+
+Same host and call shape as the other public methods (`https://nbatopshot.com/api/atlas/public/atlas.v1.<Service>/<Method>`, POST, JSON, `connect-protocol-version: 1`, our named User-Agent). About 1 read in 100 gets a 403 challenge page; ask again later, never work around it.
+
+- **`StorefrontService/ListStorefrontSales`**: every single-Moment sale of the rewards store, by edition or by Moment id: serial, price in Trade Tickets or points, buyer, time. It pages. ⛔ The `buyer` object carries an internal account id: store the wallet address and username only.
+- **`AuctionService/GetAuctionStandings`**: the bids of one open auction. Read on demand by `topshot_auction_bids()`; we show the lowest bid now winning and the number of bidders, never a name.
+- **A Moment sent by Top Shot's delivery account is not always a pack pull.** Since the store opened on 12-11 the same account delivers store purchases: 686 of 716 such arrivals in saved wallets were ticket buys. Ask the store before calling one a pull.
+- **Not published:** which Forge packs were bought with tickets. Prices are; per-pack sales are not.

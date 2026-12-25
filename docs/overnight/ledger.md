@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-25 · 12:15 AM PT — 🔧 db fix + 📌 two scheduled tasks — Top Shot: the store recorder asks for Moments first; the Top Shot thread closes (claude.ai cloud chat, Trevor 12-24 11:54 PM PT: "Work through anything still unresolved … before I archive this thread")
+
+- **Applied 11:56 PM PT, `20261225075636`:** `run_topshot_store_sales_lane()` asks for single Moments before editions. Five of the 716 Moment reads had been refused (403) and were due again behind 15,000 editions, about 40 hours away. Four were read within 13 minutes; the last was refused again and is retried on its own. SQL test case T6 fails on the old order. Revert: re-run the CREATE FUNCTION and CREATE INDEX from `20261225051959_*`.
+- **Applied 12:11 AM PT, `20261225081110`:** `chk_acquisition_method` is validated over all 2.07M rows (it had been added as NOT VALID). Nothing to revert.
+- **Read back 12:43 AM PT:** all 716 Moments are read and all 686 purchases are moved ($1,311.76, 32 wallets); 21 wallets still wait for their pack history (4 to 8 an hour, at :41), so done by about 5 AM. **Not covered:** four $0 "pulls" from May and June were bought in Top Shot's older points store; the fix starts at the ticket store's opening, 12-11. More may show as editions are read. The recorder reads 6 to 7 editions a minute, not 8, so a round takes about 40 hours: first one done Sat 12-26 in the evening. The concierge was asked both new questions on production at 12:10 AM PT (what a ticket buys; the bid to beat) and answered both right, with the "562 of 15,566 editions" caveat.
+- **Scheduled, each a fresh session:** 12-25 10:52 AM PT (Deck the Hoops quests, auctions, live bids, the 32 wallets) and 12-31 11:14 AM PT (what winning took, the store's first week).
+- Build slot: the test pin for the first migration triggers one build, about 1:00 AM PT (30 minutes after the 12:29 AM one).
+
 ### 2026-12-25 · 12:42 AM PT — ✅ read back, UFC Strike thread closed (Claude Code cloud, UFC thread)
 
 - `4379a984d` pushed 12:13 AM PT right behind the page-check push; CI green. Its own E2E DOM Smoke failed because the runner could not download a browser; Smoke and E2E DOM Smoke pass on the next deploy (`44177717`), which contains it.
