@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 8:32 PM PT — 🗄 DB live 8:16 PM PT, ✨ CODE in the 9:25 PM PT slot — Candy: what a sealed DC comic pack holds, 122 single-comic packs and 17 Super Power Pack series (Claude Code cloud, Candy thread, Trevor 8:06 PM PT: "Keep going")
+
+- **Finding.** A pack token says how many packs were made; the comics of the same issue, by rarity, add up to exactly that number for 52 of 128 DC products, and for 70 more once one comic (69 times the Common) is left out. So one pack holds one comic. Candy's own drop page for Summer of Superman Special #1 agrees (1,938 packs, 40 / 30 / 20 / 10 %, no Common). Six products do not add up and get no figure.
+- **DB** (`20261225041533`, `20261225041611`): `get_candy_issue_packs()`, service_role only, 8.4k buffers. The first version took 3.0 s (1.88M buffers, prices read once per set) and was replaced 40 seconds later, before anything called it. Same file: `get_candy_pack_pull_inputs` read only the first 20 sets it was given; now 200 (17 DC3 series would have pushed the MLB packs past it).
+- **Code (to follow):** odds and value on each DC issue's set page, odds on each comic's page, one "DC comic packs" list on the Packs tab beside the asks, a typical value per pack in a wallet's sealed packs, the concierge; and "1 copies" → "1 copy".
+- **Revert:** `git revert` the code commit (find it by message); then `DROP FUNCTION public.get_candy_issue_packs();` and re-apply `get_candy_pack_pull_inputs` from `20261224200213`.
+
 ### 2026-12-24 · 8:18 PM PT — 🗄 DB live 8:18 PM PT, 📌 SLOT for its code at 9:57 PM PT — Ballerz: faces, and the best Sneaker for any Baller (Trevor, 8:03 PM PT: "Figure it all out yourself")
 
 - **DB (`20261225041803`):** column `ballerz_templates.face`; `build_ballerz_trait_board` and `get_similar_ballerz` count it; new reader `get_sneakerz_gear_groups()` (anon and authenticated EXECUTE false; 279 ms, 1,304 buffers, read once a day by the app). Live pages do not change until the code ships: the app drops a trait it does not know, and look-alikes may already name a shared face.
