@@ -100,10 +100,16 @@ DB: migration `20261224155321` (`get_ballerz_trait_board`, `get_similar_ballerz`
 9. **Head to head** (`/ballerz/market?kind=versus&a=…&b=…`): ratings, rarity, looks, Shootout rack, Rumble power and Pickup salary side by side, and who wins at H-O-R-S-E and Rumble. H-O-R-S-E is solved exactly for one shot per side: in 2,000 random pairs each side always had a single best shot whatever the other called, so there is one answer. A number shared by several Ballerz opens the main-set one and links the others.
 10. **EVM read through Multicall3.** Item 8's first production run failed with HTTP 429: the node refuses Vercel 676 separate reads that it gives a cloud sandbox. It is 11 requests now, with retries. ⚠ A lane proven from a sandbox is not proven from Vercel: run it once by hand after the deploy.
 
+**Third push, that evening ("Keep going"):**
+11. **Three on three** (`/ballerz/market?kind=pickup`): the odds of a Pickup game, two squads or one against three Ballerz with middle ratings. A payroll over the cap is said beside the odds; a Baller on both squads gets none. The binder's best squad links to it with its Sneakerz.
+12. **Sneakerz in the head to head** (`sa`, `sb`). A Sneaker that could not be read hides the odds instead of showing barefoot ones.
+13. **Concierge** `compareBallerNumbers`: two numbers, both sets of ratings, H-O-R-S-E and Rumble chances, and the page.
+14. **Trait board stored** (`20261225020022`): it took 5.5 s a read and passed the reader's 8 s limit within hours of shipping. It is one row now, rebuilt by the holder census. ⚠ The morning check timed it on a warm cache; time a new aggregate cold before putting it on a visitor's request.
+
 **Next candidates (12-24):**
 - **Ask the BALLERZ community** (Trevor's to send) whether RPC may show the sim ratings, positions and boosts, with a link back. It would add 15 stats per Baller.
 - Sale history back to the 2021 drop: Dune only; its credits are spent until Jan 13, 4 PM PT, and the pre-2024 wallet history has first call on them.
-- Head to head, next step: let each side lace a Sneaker, and add the 3-on-3 Pickup chance for two squads.
+- Best Sneaker for a Baller among all minted, not only its holder's; best squad against the one waiting on the court (`pickupWaiting` is already read).
 - Follow a team or a look: tell a collector when one is listed on OpenSea. Worth building only if asks grow past two.
 - MFL on Flow EVM can reuse `evm-node.ts` if that lane is ever built.
 

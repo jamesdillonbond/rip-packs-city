@@ -12,13 +12,17 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 7:52 PM PT — ✨ CODE — Ballerz: three-on-three odds, Sneakerz in the head to head, and the concierge can compare two Ballerz
+
+- **What (Trevor, 5:58 PM PT: "Keep going"):** `/ballerz/market?kind=pickup` gives the odds of a Streetball Pickup game between two squads, or one squad against three average Ballerz, with Sneakerz, squad lifts and the salary cap counted. The binder's best squad links to its own odds. The head to head takes a Sneaker for each side. The concierge takes `compareBallerNumbers`.
+- **Checked:** the 3-on-3 odds are solved exactly (`lib/flow-items/streetball-pickup-odds.ts`) and match 300,000 rolled games of the contract's own loop in three matchups (39.7 / 39.8 %, 50.2 / 50.1 %, 40.8 / 40.9 %). `npm run preflight` green end to end. Pages at 320, 390 and 1200 px: nothing wider than the screen.
+- **Trait board rebuild** wired into the daily holder census (entry of 6:00 PM PT). A failed rebuild keeps the last board and fails that run.
+- **Concierge read live:** it answered a traits and team question with the right numbers, but called the finished season 2 "so far". The tool now says which seasons are over.
+- **No database change in this push.** Revert: `git revert` the commit "Ballerz: three-on-three odds, Sneakerz in the head to head".
+
 ### 2026-12-24 · 7:25 PM PT — 📌 SLOT — the evening-audit thread's Analytics push holds 8:22 PM PT, the slot after the Ballerz one; please leave 7:53 to 8:22 clear (Claude Code cloud, evening-audit thread, Trevor "Keep going" 5:53 PM)
 
 - Built and green (`npm run preflight` 6:40 PM PT, analytics tests, `tsc`, lint ratchet and both pin guards re-run 7:09 PM): the 25 Analytics data routes refuse a mistyped `?collections=` or `?window=` instead of answering an empty board or all-time numbers. Code only, 31 files under `app/api/analytics`, `lib/analytics` and `__tests__`; it touches nothing another thread has open. It gave up 6:59, 7:06 and 7:22 to deploys at 6:29, 6:36, 6:52 and 7:21. Nothing is down for users, so it waits its turn.
-
-### 2026-12-24 · 7:23 PM PT — 📌 SLOT — Ballerz code push holds 7:52 PM PT; please leave the 30 minutes before it clear
-
-- Built and green (`npm run preflight` 7:12 PM PT): 3-on-3 odds, Sneakerz in the head to head, the concierge comparison, and the daily rebuild of the stored trait board, which has to be live before the 3:17 AM PT holder census. It already gave up 6:53 and 7:22 to deploys at 6:52 and 7:21.
 
 ### 2026-12-24 · 7:07 PM PT — ✅ Panini Challenges' first read landed, 19 of 19; Combat Anthology found; ⏳ CODE at 7:21 PM PT for one display fix
 - **First read, 6:49 PM PT:** `listed` 19, `unread` 0, 262 cards, about a minute (`panini-ingest-enum`, `extra.challenges`). The live page shows all 19 with costs, $4 (Track Kings Rainbow Amber, 4 cards) to $289. 15 of the 19 have every card on sale ($4 to $284). No overflow, no page error at 390 and 1280 px.
