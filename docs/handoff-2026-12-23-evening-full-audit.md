@@ -93,6 +93,15 @@ Four commits: the 8:31 PM migration's file, two re-pinned SQL tests and the year
 - Pre-push: `npm run preflight` exit 0 on the final tree (9 steps, including the component coverage gate and 342 database test files); 0 statement-timeout kills since 5:13 PM; no other session had deployed since 8:16 PM.
 - CI on `581d7dab1` (read 9:25 PM): 26 checks passed, 3 skipped, 0 failed.
 
+## Verified after the 1:33 AM PT 12-25 push (`60097f2e8`, `233be1494`, `982db5966`)
+
+- **Deploy** created 1:33:27 AM PT, READY by 1:36. **CI** on the tip: 28 passed, 3 skipped, 0 failed.
+- **Post-deploy page check:** browser install 32 seconds, then all 121 pages, 1:35:55 to 1:40:37 AM PT, passed. This is the first run with the 12 new tab rows.
+- **Live, 1:37 AM PT, at 1280 and 390 px.** `/candy-mlb/browse` has one `<h1>` ("Every Candy collection"); `/candy-mlb/overview` keeps the banner's. `/panini-blockchain/challenges` has one `<h1>`, no failure copy and no sideways overflow, and its two panels made no request of their own, which is the design: this page had its server read. The path where the server read is missing cannot be forced on the live site; it is covered by the 10 tests, two of them on the server's HTML.
+- **Error log, 1:08 to 1:44 AM PT: 8 lines.** Seven at 1:39 AM are the page check opening Analytics pages three minutes after the deploy: the pack summary (5) and the liquidity panel (2) failed a background refresh on a statement timeout and kept their stored answer. The pack summary is queue item 35, waiting on Trevor. One at 1:06 AM is the image proxy's known harmless line.
+- **Candy "cold read" (the overnight pass's item 8, 17 nights): nothing user-facing in the last day.** Its two log events (10:52 and 11:36 AM PT 12-24) both carry Next's `revalidating cache with key` prefix. That is the 30-minute cache refreshing an entry it already holds, in the background; when the refresh fails the stored copy keeps being served. The request path printed on those lines (`/login`, `/nba-top-shot/collection`) is not a page that reads the Candy index: only the Candy Browse, property, Overview, Sets and set pages do. The read itself is heavy (36 calls, 2.0 s on average, 21.6 s at worst, 64,808 blocks a call), so a first-ever read with nothing stored can still fail. No change made.
+- **Sentinel 1:04 AM PT:** WARN on Panini Ingest and Trust Health, 0 critical. Statement-timeout kills since 5:13 PM PT 12-23: 14, against 12 in the same window a day earlier.
+
 ## Verified after the 12:12 AM PT 12-25 push (`70d9b7505`), and what the cross-thread read found
 
 - **The heading count is live in the post-deploy page check.** Before the push, all 109 pages of the smoke list were read on the live site in three reads (11:10 PM, 11:30 PM, 12:08 AM PT): 109 of 109 have exactly one `<h1>`. The entity smoke run against the live site with the new assertion: 8 passed, 1 skipped. Deploy READY about 12:17 AM. CI on `70d9b7505`: 25 passed, 3 skipped, 0 failed, and 1 cancelled (the page check, replaced by the run for the next commit one minute later).
