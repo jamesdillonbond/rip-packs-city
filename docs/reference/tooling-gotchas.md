@@ -2704,3 +2704,5 @@ from net._http_response where id between <first id> and <last id>;
 
 
 - ⛔ **Never `git pull --rebase --autostash` with an uncommitted ledger (2026-12-14).** The autostash pop conflicted with another session's ledger entry. The conflict markers landed in the working tree, and the next `git add <file>` + commit pushed them to `main` (`880cc9f`; fixed in `852cbd0`). It also swept staged code into the "Ledger" commit. **Commit first, then `pull --rebase` on a clean tree.** If the ledger must be written after a pull, write it, commit it alone, then commit the code so the code commit is the tip (a docs-only tip is skipped by Vercel's `ignoreCommand`, which twice cancelled the 12-14 deploys).
+
+⚠ **After a local `next dev`, `tsc --noEmit` can fail on files that no longer exist** (12-24: `.next/dev/types/validator.ts … Cannot find module '…/zz-scratch/page.js'`). The generated types outlive a scratch page. Delete `.next/dev` before the preflight; it costs 25 minutes to find out at the end. `next dev` also writes an untracked `AGENTS.md`: never `git add -A`.
