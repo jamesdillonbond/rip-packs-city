@@ -18,3 +18,12 @@
 - Vercel, last 3 h: a burst of statement timeouts at 10:14 AM PT on the Analytics reads, `tier-pricing-benchmarks`, `panini-pack-market` and a set page, and a Cloudflare HTML answer on one Panini edition page at 9:48 AM PT. These are classes the 12-24 focus steer says not to re-file, plus the image-proxy group the 9:05 AM ledger entry is now recording.
 - CI on `a6a0489` (docs-only): every docs guard green; production `aa9d38b` READY (the docs-only tips are cancelled builds, as expected). Guards not run locally (no node_modules).
 - Dashboards: all 13 live sources' tables, views and functions exist (the names not found are CTE aliases).
+
+## ✅ RESOLVED 12-25 (evening-audit thread, Claude Code cloud; ledger entry "2026-12-25 · 1:45 PM PT")
+
+- **What changed** (`scripts/arweave-thumb-mirror.mjs`): a third outcome, "cannot be mirrored", beside mirrored and failed. An id goes there only when it is known to be permanent: every gateway answered 200 with a video type, or sharp refused the decode at the pixel limit (the same 60,000,000 the route uses). Those ids are logged by id and reason, reported as `cannot_mirror: { video, over_pixel_limit }`, and left out of the failure share. Their own share is bounded at 2 % of the ids the run looked at, so a mass of them is still a red run.
+- **What did not change:** a 200 that is a web page, a timeout, a 404, one gateway's video beside another's error, a refused upload: all still failures, and one of them among a handful tried is still a red run.
+- **Not done, on purpose:** raising the pixel limit for the one over-limit image. The mirror must hold exactly what the route would resize, and the route uses the same limit.
+- **Both ids are collection covers** (the suggestion asked): the video is SEX PISTOLS GOD SAVE THE QUEEN COLLECTION's cover and its one card; the over-limit image is Terry Dodson - Harley Quinn and Poison Ivy: Epic Artist Editions' cover and its one card. The first shows no art (the dead-image guard blanks an `<img>` that is handed a video); the second is served at its original weight. Recorded in `docs/strategy/collections/candy-mlb.md`.
+- **Proof:** 8 new tests in `__tests__/arweave-thumb-mirror.test.ts`, including whole runs (one image, one video and one over-limit image among 100 already mirrored: green; the same with the second gateway down, or with a refused upload: red). Ten planted defects, ten caught.
+
