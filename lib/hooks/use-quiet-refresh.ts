@@ -43,7 +43,15 @@ export function useQuietRefresh<T>({ url, shown, loading, stale = false, seq, on
   // parallel load locally.
   useLayoutEffect(() => { latest.current = { shown, loading, stale, onRead } })
   const lastCheckAt = useRef(0)
-  useEffect(() => {
+  // A LAYOUT effect as well (2026-12-25), for the same reason as the one above: the time the list was
+  // last read is stamped in the commit that shows it. As a passive useEffect the stamp could land after
+  // the clock had moved on, and it then read as "checked just now": a return to the tab inside the next
+  // 30 s of that late stamp skipped its check. The 12-22 fix left this one passive, and the same test
+  // file failed on CI again on 12-25 ("reads nothing while the tab is hidden, and re-reads on return",
+  // "expected 1 to be 2"): 1 of 40 runs on Node 24, where the log showed the stamp written six minutes
+  // late, 20 ms before the return. Pinned without a race in
+  // __tests__/hook-quiet-refresh-stamps-in-the-commit.test.tsx.
+  useLayoutEffect(() => {
     // hydration-safe: runs only after mount, never during render
     lastCheckAt.current = Date.now()
   }, [shown])
