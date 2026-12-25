@@ -15,6 +15,8 @@ Format per item: date · status · what · revert path (if shipped) · target me
 ### 2026-12-24 · 8:18 PM PT — 🗄 DB live 8:18 PM PT, 📌 SLOT for its code at 9:57 PM PT — Ballerz: faces, and the best Sneaker for any Baller (Trevor, 8:03 PM PT: "Figure it all out yourself")
 
 - **DB (`20261225041803`):** column `ballerz_templates.face`; `build_ballerz_trait_board` and `get_similar_ballerz` count it; new reader `get_sneakerz_gear_groups()` (anon and authenticated EXECUTE false; 279 ms, 1,304 buffers, read once a day by the app). Live pages do not change until the code ships: the app drops a trait it does not know, and look-alikes may already name a shared face.
+- **DB (`20261225041934`, 8:19 PM PT):** `get_baller_profile` answers with the face and how many share it.
+- **Loaded 8:21 PM PT:** 9,879 rows, board rebuilt in 3.2 s (159 values).
 - **Faces are not on chain.** They come from the BALLERZ project's own MIT-licensed dataset, checked before use: its other fields agree with the chain on all 9,769 Ballerz it could be matched to, and the face labels agree with the art on 9,495 of the 9,498 that share a mouth with another. 23 left empty. Record and licence: `docs/reference/ballerz-faces/README.md`.
 - **Load:** `faces.json` in that folder → 9,879 rows of `ballerz_templates.face`, then `refresh_ballerz_trait_board()`.
 - **Slot:** 9:57 PM PT, 30 minutes after the 9:25 PM PT Candy push. If that one slips, this goes 30 minutes behind it.
