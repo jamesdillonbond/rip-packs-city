@@ -1,3 +1,4 @@
+import { NextRequest } from "next/server"
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 import { addToStack, certain, leftToSave, look, NOTHING_SEEN, readStack, sameCard, toAsk, type StackCard } from "@/lib/physical/scan-stack"
 import { EXPORT_COLUMNS, missingList, physicalCsv, type ExportRow } from "@/lib/physical/collection-export"
@@ -111,7 +112,7 @@ vi.mock("@/lib/auth/supabase-server", () => ({ requireUser: () => user() }))
 describe("GET /api/physical/export", () => {
   beforeEach(() => { process.env.PHYSICAL_SCAN = "users"; process.env.PHYSICAL_SCAN_USERS = ME; pages.length = 0; asked.length = 0; user.mockReset().mockResolvedValue({ id: ME }) })
   afterEach(() => { delete process.env.PHYSICAL_SCAN; delete process.env.PHYSICAL_SCAN_USERS })
-  const get = async () => (await import("@/app/api/physical/export/route")).GET()
+  const get = async () => (await import("@/app/api/physical/export/route")).GET(new NextRequest("https://www.rippackscity.com/api/physical/export"))
   it("walks every page of the caller's own cards", async () => {
     pages.push({ data: Array(1000).fill(raw()), error: null }, { data: [slab], error: null })
     const res = await get()

@@ -4,6 +4,7 @@
 // market line covers only the boxes with both numbers, and the count of those is beside it.
 
 import { useCallback, useEffect, useRef, useState } from "react"
+import { saveCsv } from "@/components/physical/save-csv"
 import { TCGPLAYER_CREDIT } from "@/lib/physical/price-credit"
 import { refusal } from "@/lib/physical/refusal"
 import { PRODUCT_TYPE_LABEL } from "@/lib/sealed/public-board-shape"
@@ -41,6 +42,7 @@ export default function PhysicalSealed() {
   const [paying, setPaying] = useState<{ id: string; text: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [all, setAll] = useState(false)
+  const [file, setFile] = useState<"idle" | "busy" | "failed">("idle")
   const search = useRef(0)
 
   const load = useCallback(async () => {
@@ -110,6 +112,16 @@ export default function PhysicalSealed() {
       if (search.current === mine) setFind({ state: "error", message: "Search failed. Check your connection and try again." })
     }
   }, [q])
+
+  const download = useCallback(async () => {
+    setFile("busy")
+    try {
+      await saveCsv("/api/physical/export?what=sealed", "rip-packs-city-sealed-products.csv")
+      setFile("idle")
+    } catch {
+      setFile("failed")
+    }
+  }, [])
 
   if (s.state === "loading") return null
   if (s.state === "error") {
@@ -181,7 +193,13 @@ export default function PhysicalSealed() {
       </ul>
       {s.list.length > FIRST ? <button type="button" aria-expanded={all} onClick={() => setAll((v) => !v)} style={{ ...btn, margin: "4px 0 10px" }}>{all ? "Show fewer" : `Show all ${s.list.length}`}</button> : null}
 
-      {!adding ? <div><button type="button" onClick={() => setAdding(true)} style={btn}>Add a sealed product</button></div> : (
+      {!adding ? (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+          <button type="button" onClick={() => setAdding(true)} style={btn}>Add a sealed product</button>
+          {s.list.length > 0 ? <button type="button" disabled={file === "busy"} onClick={() => void download()} style={btn}>{file === "busy" ? "Making the file…" : "Download my sealed list"}</button> : null}
+          {file === "failed" ? <p role="alert" data-testid="sealed-file-error" style={{ ...muted, color: "var(--rpc-text-secondary)", flexBasis: "100%", margin: 0 }}>Couldn&apos;t make the file. Try again.</p> : null}
+        </div>
+      ) : (
         <div style={{ border: "1px solid var(--rpc-border-subtle)", borderRadius: 12, padding: 12, marginTop: 8, background: "var(--rpc-surface)" }}>
           <form onSubmit={(e) => { e.preventDefault(); if (q.trim()) void look() }} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <input type="search" aria-label="Find a sealed product" placeholder="e.g. black bolt booster" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" style={{ ...field, flex: "1 1 180px" }} />

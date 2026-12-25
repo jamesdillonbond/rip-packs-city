@@ -20,7 +20,7 @@ import { searchWords } from "@/lib/physical/card-search"
 import { MAX_SEALED, sealedChange, sealedProduct, type LatestPrice, type ProductRow } from "@/lib/physical/sealed-holdings"
 
 export const dynamic = "force-dynamic"
-const PRODUCT = "id, game, group_name, name, product_type, image_url, tcgplayer_url"
+const PRODUCT = "id, group_id, game, group_name, name, product_type, image_url, tcgplayer_url"
 const FOUND = 24
 
 /** Newest market prices for these products; null = the read failed. */

@@ -25,7 +25,7 @@ vi.mock("@/lib/auth/supabase-server", () => ({ requireUser: async () => { if (!m
 
 const URL_ = "https://www.rippackscity.com/api/physical/sealed"
 const P = "0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b"
-const product = { id: P, game: "pokemon", group_name: "Black Bolt", name: "Booster Bundle", product_type: "booster_bundle", image_url: null, tcgplayer_url: null }
+const product = { id: P, group_id: 24325, game: "pokemon", group_name: "Black Bolt", name: "Booster Bundle", product_type: "booster_bundle", image_url: null, tcgplayer_url: null }
 const held = { product_id: P, quantity: 2, paid_each_usd: "20", product }
 const T = "physical_sealed_holdings"
 const route = () => import("@/app/api/physical/sealed/route")
@@ -51,7 +51,7 @@ describe("GET", () => {
   it("lists the caller's own, with each product's newest price", async () => {
     results[`${T}:select`] = [{ data: [held], error: null }]
     const b = await (await get()).json()
-    expect(b).toMatchObject({ complete: true, prices_unavailable: false, holdings: [{ product_id: P, quantity: 2, paid_each_usd: 20, product: { name: "Booster Bundle", market_usd: 26.94 } }] })
+    expect(b).toMatchObject({ complete: true, prices_unavailable: false, holdings: [{ product_id: P, quantity: 2, paid_each_usd: 20, product: { name: "Booster Bundle", group_id: 24325, market_usd: 26.94 } }] })
     expect(calls.find((c) => c.op === "eq")!.args).toEqual(["user_id", ME])
   })
   it("a failed list is an error; a failed price read keeps the list and says so", async () => {
@@ -107,5 +107,27 @@ describe("PUT and DELETE", () => {
     expect(calls.filter((c) => c.op === "eq").map((c) => c.args)).toEqual([["product_id", P], ["user_id", ME]])
     results[`${T}:delete`] = [{ data: [{ id: "x" }], error: null }]
     expect((await send("DELETE", { productId: P })).status).toBe(200)
+  })
+})
+
+describe("the sealed file", () => {
+  const file = async () => (await import("@/app/api/physical/export/route")).GET(new NextRequest("https://www.rippackscity.com/api/physical/export?what=sealed"))
+  it("is the caller's own, with what they paid and no price of ours; unsaid is blank, a gift is 0", async () => {
+    const p = { source_product_id: 654137, game: "pokemon", group_name: "SV: Black Bolt", name: 'Bundle, "Exclusive"', product_type: "booster_bundle" }
+    results[`${T}:select`] = [{ data: [{ quantity: 2, paid_each_usd: "20.5", product: p }, { quantity: 1, paid_each_usd: null, product: p }, { quantity: 1, paid_each_usd: 0, product: p }], error: null }]
+    const res = await file()
+    expect(res.headers.get("content-type")).toContain("text/csv")
+    expect((await res.text()).trim().split("\r\n")).toEqual([
+      "Quantity,Name,Set,Type,Game,Product ID,Paid Each (USD)",
+      '2,"Bundle, ""Exclusive""",SV: Black Bolt,Booster bundle,Pokemon,654137,20.5',
+      '1,"Bundle, ""Exclusive""",SV: Black Bolt,Booster bundle,Pokemon,654137,',
+      '1,"Bundle, ""Exclusive""",SV: Black Bolt,Booster bundle,Pokemon,654137,0',
+    ])
+    expect(calls.find((c) => c.op === "eq")!.args).toEqual(["user_id", ME])
+  })
+  it("a failed read, or more than the cap, is an error and never a shorter file", async () => {
+    results[`${T}:select`] = [{ data: null, error: { message: "boom" } }, { data: Array.from({ length: 501 }, () => ({})), error: null }]
+    expect((await file()).status).toBeGreaterThanOrEqual(500)
+    expect((await file()).status).toBeGreaterThanOrEqual(500)
   })
 })

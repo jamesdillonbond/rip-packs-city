@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import CertDispute from "@/components/physical/CertDispute"
+import { saveCsv } from "@/components/physical/save-csv"
 import CardListTools from "@/components/physical/CardListTools"
 import { EVERYTHING, merge, viewOf, withPrinting, type Claim, type View } from "@/lib/physical/claim-list"
 import { announceClaimsChanged } from "@/lib/physical/claims-changed"
@@ -198,17 +199,7 @@ export default function MyPhysicalCards() {
   const download = useCallback(async () => {
     setFile("busy")
     try {
-      const res = await fetch("/api/physical/export", { cache: "no-store" })
-      // A sign-in page also answers 200: only a CSV is the file.
-      if (!res.ok || !(res.headers.get("content-type") ?? "").startsWith("text/csv")) throw new Error(`export ${res.status}`)
-      const url = URL.createObjectURL(await res.blob())
-      const a = document.createElement("a")
-      a.href = url
-      a.download = "rip-packs-city-physical-cards.csv"
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      setTimeout(() => URL.revokeObjectURL(url), 60_000)
+      await saveCsv("/api/physical/export", "rip-packs-city-physical-cards.csv")
       setFile("idle")
     } catch {
       setFile("failed")

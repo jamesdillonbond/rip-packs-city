@@ -6,6 +6,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import Link from "next/link"
+import OpenedSealed from "@/components/physical/OpenedSealed"
 import { TCGPLAYER_CREDIT } from "@/lib/physical/price-credit"
 import type { ChecklistCard } from "@/lib/physical/set-progress"
 import { textIncludes } from "@/lib/filter-match"
@@ -118,6 +119,7 @@ export default function LogOpening({ groupId }: { groupId: string }) {
         <h1 style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: "clamp(24px, 5.5vw, 38px)", textTransform: "uppercase", margin: "4px 0 6px", lineHeight: 1.04 }}>Saved</h1>
         <p style={{ ...mono, fontSize: 14, color: "var(--rpc-text-primary)", lineHeight: 1.5 }}>{o.packs} {o.packs === 1 ? "pack" : "packs"} of {o.set_name}. {resultText(o)}.</p>
         {o.added_to_collection && o.pulls_count > 0 ? <p style={muted}>{o.pulls_count} {o.pulls_count === 1 ? "card" : "cards"} added to your collection.</p> : null}
+        <OpenedSealed key={o.id} groupId={Number(groupId)} />
         <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginTop: 14 }}>
           <button type="button" onClick={() => { setId(crypto.randomUUID()); setGot({}); setPacks(1); setQ(""); setSave({ state: "idle" }) }} style={btn(true)}>Log more packs</button>
           <Link href="/cards" style={{ ...btn(), display: "inline-flex", alignItems: "center", textDecoration: "none" }}>My physical cards</Link>

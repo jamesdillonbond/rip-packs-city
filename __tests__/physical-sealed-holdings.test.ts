@@ -4,7 +4,7 @@ import { sealedChange, sealedProduct, sealedTotals, typedPaid, type SealedHoldin
 
 // 2026-12-24: sealed products a collector has. Unknown is never $0, and paid is compared with market over the same boxes.
 const ID = "0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b"
-const row = { id: ID, game: "pokemon", group_name: "Black Bolt", name: "Booster Bundle", product_type: "booster_bundle", image_url: null, tcgplayer_url: null }
+const row = { id: ID, group_id: 24325, game: "pokemon", group_name: "Black Bolt", name: "Booster Bundle", product_type: "booster_bundle", image_url: null, tcgplayer_url: null }
 const h = (quantity: number, market: number | null, paid: number | null): SealedHolding => ({ product_id: ID, quantity, paid_each_usd: paid, product: { ...sealedProduct(row, new Map()), market_usd: market } })
 
 describe("sealedChange", () => {

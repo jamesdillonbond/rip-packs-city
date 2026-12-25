@@ -13,6 +13,8 @@ export type SealedHolding = {
 }
 export type SealedProduct = {
   product_id: string
+  /** TCGplayer's set id, the same one the card catalogue and /cards/open use. */
+  group_id: number
   game: string
   set_name: string
   name: string
@@ -22,7 +24,7 @@ export type SealedProduct = {
   market_usd: number | null
   priced_on: string | null
 }
-export type ProductRow = { id: string; game: string; group_name: string; name: string; product_type: string; image_url: string | null; tcgplayer_url: string | null }
+export type ProductRow = { id: string; group_id: number; game: string; group_name: string; name: string; product_type: string; image_url: string | null; tcgplayer_url: string | null }
 export type LatestPrice = { product_id: string; market_usd: number | string; priced_on: string | null }
 
 /** Different products on one profile. */
@@ -33,7 +35,7 @@ export function sealedProduct(p: ProductRow, prices: Map<string, LatestPrice>): 
   const at = prices.get(p.id)
   const usd = at == null ? NaN : Number(at.market_usd)
   const priced = Number.isFinite(usd) && usd > 0
-  return { product_id: p.id, game: p.game, set_name: p.group_name, name: p.name, product_type: p.product_type, image_url: p.image_url, tcgplayer_url: p.tcgplayer_url, market_usd: priced ? usd : null, priced_on: priced ? (at?.priced_on ?? null) : null }
+  return { product_id: p.id, group_id: p.group_id, game: p.game, set_name: p.group_name, name: p.name, product_type: p.product_type, image_url: p.image_url, tcgplayer_url: p.tcgplayer_url, market_usd: priced ? usd : null, priced_on: priced ? (at?.priced_on ?? null) : null }
 }
 
 export type SealedChange = { productId: string; quantity: number; paidEach?: number | null }
