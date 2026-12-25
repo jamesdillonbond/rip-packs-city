@@ -13,21 +13,19 @@
 import { useEffect, useState } from "react"
 import { fmtCount, fmtUsd } from "@/components/entity/_shared"
 import { PaniniCardTile } from "@/components/panini/PaniniTiles"
-import { savePaniniUsername, useSavedPaniniUsername } from "@/components/panini/saved-username"
+import PaniniUsernameCheck from "@/components/panini/PaniniUsernameCheck"
+import { useSavedPaniniUsername } from "@/components/panini/saved-username"
 import TrackedOutboundLink from "@/components/TrackedOutboundLink"
 import Shelf from "@/components/ui/Shelf"
 import { fetchJson } from "@/lib/analytics/fetch-json"
 import { fmtEndsPt } from "@/lib/challenges/board"
 import { challengeCost, challengeNames, toChallengesRead, type PaniniChallenge, type PaniniChallengesRead } from "@/lib/panini/challenges"
-import { normalizePaniniUsernameClient } from "@/lib/panini/username-storage"
 
 const muted = { fontFamily: "var(--font-mono)", fontSize: 12, lineHeight: 1.6, color: "var(--rpc-text-secondary)" } as const
 const box = { ...muted, padding: 16, border: "1px solid var(--rpc-border)", borderRadius: 10 } as const
 
 export default function PaniniChallenges({ collection, initial, stale }: { collection: string; initial: PaniniChallengesRead | null; stale: boolean }) {
   const username = useSavedPaniniUsername()
-  const [draft, setDraft] = useState("")
-  const [inputError, setInputError] = useState<string | null>(null)
   const [nonce, setNonce] = useState(0)
   const [answer, setAnswer] = useState<{ key: string; read: PaniniChallengesRead | null } | null>(null)
 
@@ -45,13 +43,6 @@ export default function PaniniChallenges({ collection, initial, stale }: { colle
   const checking = !!key && answer?.key !== key
   const checkFailed = !!key && answer?.key === key && answer.read === null
   const read = mine ?? initial
-
-  const submit = () => {
-    const u = normalizePaniniUsernameClient(draft)
-    if (!u) return setInputError("That doesn't look like a Panini username (2–16 letters, numbers, . _ -).")
-    setInputError(null)
-    savePaniniUsername(u)
-  }
 
   return (
     <div data-testid="panini-challenges" style={{ padding: "8px 0 40px" }}>
@@ -71,24 +62,7 @@ export default function PaniniChallenges({ collection, initial, stale }: { colle
         <div data-testid="panini-challenges-unread" style={box}>RPC hasn&rsquo;t read Panini&rsquo;s challenges yet. The first read is on its way.</div>
       ) : (
         <>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginBottom: 8 }}>
-            {username ? (
-              <>
-                <span style={muted}>Checking Panini username <b style={{ color: "var(--rpc-text-primary)" }}>{username}</b></span>
-                <button type="button" className="rpc-pill" onClick={() => { setDraft(""); savePaniniUsername(null) }}>Clear</button>
-              </>
-            ) : (
-              <form onSubmit={(e) => { e.preventDefault(); submit() }} style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-                <label htmlFor="pch-username" style={muted}>See what you still need:</label>
-                <input
-                  id="pch-username" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Panini username" autoComplete="off" spellCheck={false}
-                  style={{ flex: "1 1 160px", minWidth: 0, maxWidth: 220, minHeight: 40, padding: "6px 10px", background: "var(--rpc-surface)", color: "var(--rpc-text-primary)", border: "1px solid var(--rpc-border)", borderRadius: 6, fontFamily: "var(--font-mono)", fontSize: 16 }}
-                />
-                <button type="submit" className="rpc-pill">Check</button>
-              </form>
-            )}
-          </div>
-          {inputError ? <div role="alert" style={{ ...muted, color: "var(--rpc-red-text)", marginBottom: 8 }}>{inputError}</div> : null}
+          <PaniniUsernameCheck username={username} label="See what you still need:" id="pch-username" />
           <div role="status" data-testid="panini-challenges-status" style={{ ...muted, marginBottom: 12 }}>
             {checking ? "Checking your cards…" : null}
             {checkFailed ? <>Your cards couldn&rsquo;t be checked, so these are full costs. <button type="button" className="rpc-pill" onClick={() => setNonce((n) => n + 1)}>Try again</button></> : null}

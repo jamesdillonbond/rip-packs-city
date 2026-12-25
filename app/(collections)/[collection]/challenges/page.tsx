@@ -12,8 +12,11 @@ import { fetchActiveChallenges, fetchChallengeFeed } from "@/lib/challenges/hub-
 import { accentText } from "@/lib/accent-text"
 import ChallengesBoard from "@/components/challenges/ChallengesBoard"
 import PaniniChallenges from "@/components/panini/PaniniChallenges"
+import PaniniCrafting from "@/components/panini/PaniniCrafting"
+import PaniniGameOn from "@/components/panini/PaniniGameOn"
 import { challengesAreStale } from "@/lib/panini/challenges"
 import { fetchPaniniChallenges } from "@/lib/panini/challenges-read"
+import { fetchPaniniCrafting } from "@/lib/panini/crafting-read"
 
 export const revalidate = 300
 
@@ -25,8 +28,15 @@ export default async function ChallengesPage(props: { params: Promise<{ collecti
 
   // Panini (2026-12-24): its own challenges, read by the residential runner (get_panini_challenges).
   if (collectionId === "panini-blockchain") {
-    const read = await fetchPaniniChallenges()
-    return <PaniniChallenges collection={collectionId} initial={read} stale={!!read && read.read_at !== null && challengesAreStale(read.read_at, new Date().getTime())} />
+    const [read, craft] = await Promise.all([fetchPaniniChallenges(), fetchPaniniCrafting()])
+    const now = new Date().getTime()
+    const old = (at: string | null | undefined) => !!at && challengesAreStale(at, now)
+    return (
+      <PaniniGameOn
+        challenges={<PaniniChallenges collection={collectionId} initial={read} stale={old(read?.read_at)} />}
+        crafting={<PaniniCrafting collection={collectionId} initial={craft} stale={old(craft?.read_at)} />}
+      />
+    )
   }
 
   if (collectionId !== "nba-top-shot") {

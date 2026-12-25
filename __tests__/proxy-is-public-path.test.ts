@@ -230,6 +230,8 @@ const TABLE: Row[] = [
   ["/panini-blockchain/challenges", "POST", false, "GET/HEAD only"],
   ["/api/panini-challenges", "GET", true, "the Challenges page backend, public in the same commit"],
   ["/api/panini-challenges", "POST", false, "GET/HEAD only"],
+  ["/api/panini-crafting", "GET", true, "the same page's Crafting half"],
+  ["/api/panini-crafting", "POST", false, "GET/HEAD only"],
   ["/panini", "GET", false, "unpublished root stays gated"],
   // 2026-11-28: MFL + BALLERZ (item grain, published BETA 11-28) — their roots 307'd to /login.
   ["/mfl", "GET", true, "published 2026-11-28 — root redirects to the public /mfl/overview"],

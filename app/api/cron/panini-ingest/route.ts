@@ -48,6 +48,7 @@ import { parseProductNameObservations, decideProductNames } from "@/lib/chains/p
 import { bearerMatches } from "@/lib/auth/bearer-secret";
 import { normalizePaniniPackDrops } from "@/lib/panini/pack-drops";
 import { parseChallengePayload } from "@/lib/panini/challenges";
+import { measuredPointsPerCard, parseCraftingPayload } from "@/lib/panini/crafting";
 import { selectHotPskus, PANINI_HOT_SOLD_DAYS } from "@/lib/chains/panini/hot-walk";
 
 export const dynamic = "force-dynamic";
@@ -352,6 +353,28 @@ async function upsertPackDrops(payload: unknown, nowIso: string): Promise<{ offe
   return { offered: rows.length, written: error ? 0 : (data?.length ?? 0), error: error ? error.message : null };
 }
 
+// CRAFTING (2026-12-24): Panini's burn events (scripts/panini-crafting.mjs → lib/panini/crafting.ts). The previous read is
+// loaded FIRST: the points a card pays are measured from the two, and a read that measures nothing keeps the last rate.
+async function upsertCrafting(payload: unknown, nowIso: string): Promise<{ offered: number; written: number; rejected: number; measured: number; error: string | null }> {
+  const { rows, rejected } = parseCraftingPayload(payload);
+  const out = { offered: rows.length, written: 0, rejected, measured: 0, error: null as string | null };
+  if (!rows.length) return out;
+  const db = supabaseAdmin as any;
+  const before = await db.from("panini_crafting_events").select("cid,craft_type,burn_count,points_paid,points_per_card,points_measured_at").order("cid").order("craft_type").limit(1000);
+  if (before.error) return { ...out, error: `previous read: ${before.error.message}` };
+  const prev = new Map<string, any>((before.data ?? []).map((r: any) => [`${r.cid}|${r.craft_type}`, r]));
+  const put = await db.from("panini_crafting_events")
+    .upsert(rows.map((r) => {
+      const p = prev.get(`${r.cid}|${r.craft_type}`);
+      const rate = measuredPointsPerCard(p, r);
+      if (rate !== null) out.measured++;
+      return { ...r, points_per_card: rate ?? p?.points_per_card ?? null, points_measured_at: rate !== null ? nowIso : p?.points_measured_at ?? null, last_seen_at: nowIso };
+    }), { onConflict: "cid,craft_type" })
+    .select("cid");
+  if (put.error) return { ...out, error: put.error.message };
+  return { ...out, written: put.data?.length ?? 0 };
+}
+
 // CHALLENGES (2026-12-24, migration 20261224202243): Panini's live collecting challenges (scripts/panini-challenges.mjs
 // → lib/panini/challenges.ts). The card list is replaced only when this read returned it whole: cards first written,
 // then the ones no longer asked for removed, then cards_read_at stamped, so a half-finished write is never "read".
@@ -458,6 +481,15 @@ export async function POST(req: NextRequest) {
     await logRun(startedAtIso, cr.offered, cr.written, error === null && cr.written === cr.offered, error,
       { challenges: { listed, offered: cr.offered, written: cr.written, cards: cr.cards, rejected: cr.rejected, without_cards: cr.without_cards, unread: Number(challengesBody.unread) || 0, complete: challengesBody.complete === true } }, PIPELINE_ENUM);
   }
+  const craftingBody = body.crafting && typeof body.crafting === "object" && !Array.isArray(body.crafting) ? body.crafting : null;
+  if (craftingBody) {
+    const cr = await upsertCrafting(craftingBody, startedAtIso);
+    // The page always lists events (23 on 12-24): none seen is a page that did not answer, not "crafting is over".
+    const walkError = typeof craftingBody.error === "string" ? craftingBody.error.slice(0, 200) : cr.offered === 0 ? "no crafting event read" : null;
+    const error = cr.error ?? walkError;
+    await logRun(startedAtIso, cr.offered, cr.written, error === null && cr.written === cr.offered, error,
+      { crafting: { seen: Number(craftingBody.seen) || 0, offered: cr.offered, written: cr.written, rejected: cr.rejected, with_points: Number(craftingBody.with_points) || 0, measured: cr.measured } }, PIPELINE_ENUM);
+  }
   const nameObs = parseProductNameObservations(body.product_names);
   if (nameObs.length) {
     const { named, ambiguous } = decideProductNames(nameObs);
@@ -466,7 +498,7 @@ export async function POST(req: NextRequest) {
       { product_names: { offered: nameObs.length, decided: named.length, ambiguous: ambiguous.length, named: res.written, not_updated: res.notUpdated } }, PIPELINE_ENUM);
   }
   if (!found) {
-    if (enumStats || stall || nameObs.length || products.length || packPages.length || packDropsBody || challengesBody) return NextResponse.json({ accepted: true, logged: "discovery" }, { status: 202 });
+    if (enumStats || stall || nameObs.length || products.length || packPages.length || packDropsBody || challengesBody || craftingBody) return NextResponse.json({ accepted: true, logged: "discovery" }, { status: 202 });
     await logRun(startedAtIso, 0, 0, true, null, { skip: "empty" });
     return NextResponse.json({ accepted: false, skipped: "empty" }, { status: 202 });
   }

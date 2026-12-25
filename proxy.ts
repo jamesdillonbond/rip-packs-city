@@ -1358,6 +1358,8 @@ export function isPublicPath(pathname: string, method: string): boolean {
     "/api/panini-catalogue",
     // 2026-12-24: Panini's Challenges page backend — same commit as the page. GET-only, no session.
     "/api/panini-challenges",
+    // 2026-12-24: the same page's Crafting half. GET-only, no session.
+    "/api/panini-crafting",
     // 2026-11-26: the same index for Candy's tabs (catalogue data only: get_candy_property_board).
     "/api/candy-properties",
     // 2026-11-26: a Panini username's / Solana wallet's cards by league or brand — the same public holdings

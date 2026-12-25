@@ -252,7 +252,7 @@ describe("dbChain registry invariant", () => {
     expect(arm).toBeGreaterThan(-1)
     expect(arm).toBeLessThan(page.indexOf('collectionId !== "nba-top-shot"'))
     expect(arm).toBeLessThan(page.indexOf("<ChallengesBoard"))
-    expect(page.slice(arm)).toMatch(/fetchPaniniChallenges\(\)[\s\S]{0,80}return <PaniniChallenges/)
+    expect(page.slice(arm, page.indexOf('collectionId !== "nba-top-shot"'))).toMatch(/fetchPaniniChallenges\(\)[\s\S]*return \([\s\S]*<PaniniChallenges/)
     expect(read("lib/panini/challenges-read.ts")).toContain('"get_panini_challenges"')
   })
 

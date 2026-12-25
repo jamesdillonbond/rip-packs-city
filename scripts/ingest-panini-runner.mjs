@@ -59,6 +59,7 @@ import readline from "node:readline";
 import { enumProgress, stepStability, enumStopReason } from "./panini-enum-progress.mjs";
 import { tagSaleRecords } from "./panini-sales-list.mjs";
 import { collectChallenges } from "./panini-challenges.mjs";
+import { collectCrafting, craftEventsIn } from "./panini-crafting.mjs";
 import { saleListOf } from "./panini-sales-list.mjs";
 import { buildWalkOrder } from "./panini-walk-order.mjs";
 import { selectPackPages } from "./panini-pack-pages.mjs";
@@ -170,7 +171,7 @@ async function post(payload) {
   // of the grid this walk actually enumerated, and that number previously existed nowhere except
   // a console line nobody reads and a size-capped local JSONL that rotates. A walk that enumerates
   // far less than usual is otherwise indistinguishable from a walk that ran normally.
-  if (!n && !payload.enum && !payload.stall && !payload.pack_drops && !payload.challenges) return;
+  if (!n && !payload.enum && !payload.stall && !payload.pack_drops && !payload.challenges && !payload.crafting) return;
   // ALWAYS append the batch to a local backup first — a captured walk is never lost to a bad token;
   // scripts/panini-replay.mjs can POST the file once auth is fixed (no re-walk).
   appendBackup(JSON.stringify(payload) + "\n");
@@ -430,6 +431,9 @@ async function main() {
   // (every release, by year) — carry the real release date of each pack. Kept as the SPA received
   // them; the route normalizes (lib/panini/pack-drops.ts) into panini_pack_drops.
   const storeDrops = { store: [], timeline: [] };
+  // CRAFTING (2026-12-24): the burn page's events, as Panini answered them (scripts/panini-crafting.mjs).
+  const craftEvents = [];
+  let craftWatch = false;
   function opNameOf(resp) {
     try {
       const pj = JSON.parse(resp.request().postData() || "null");
@@ -565,6 +569,7 @@ async function main() {
     if (resp.status() !== 200 || !j) return;
     const d = j?.data; if (!d) return;
     opCount++; for (const k in d) dataKeys.add(k);
+    if (craftWatch) craftEvents.push(...craftEventsIn(d));
     if (Array.isArray(d?.packs?.data)) storeDrops.store = d.packs.data;
     if (Array.isArray(d?.packsTimeline?.data)) storeDrops.timeline = d.packsTimeline.data.flatMap((y) => (Array.isArray(y?.packs) ? y.packs : []));
     if (packVisitOps) {
@@ -1131,6 +1136,18 @@ async function main() {
   }
   console.log(`[panini-runner] pack drops: store=${storeDrops.store.length} timeline=${storeDrops.timeline.length}`);
   if (storeDrops.store.length || storeDrops.timeline.length) await post({ pack_drops: storeDrops });
+
+  // --- 1b2. CRAFTING --- (2026-12-24) one page load, same runs as the pack drops: how many cards each product can
+  //     still burn and the points paid so far. Two reads give the points per card. PANINI_CRAFTING=0 turns it off.
+  if (RUN_MODE !== "focus" && !HOT && process.env.PANINI_CRAFTING !== "0") {
+    watchdog.mark("crafting", "burn page");
+    await ensurePage("crafting");
+    craftWatch = true;
+    const craft = await collectCrafting(page, { base: BASE, wait, events: craftEvents }).catch((e) => ({ seen: 0, rows: [], with_points: 0, error: String(e?.message ?? e).slice(0, 200) }));
+    craftWatch = false;
+    console.log(`[panini-runner] crafting: seen=${craft.seen} rows=${craft.rows.length} with_points=${craft.with_points}${craft.error ? ` error=${craft.error}` : ""}`);
+    await post({ crafting: craft });
+  }
 
   // --- 1c. CHALLENGES --- (2026-12-24) the live collecting challenges and the cards each requires. Full runs only
   //     (three a day; challenges last days). About 4 min for 19; bounded at 8. PANINI_CHALLENGES=0 turns it off.

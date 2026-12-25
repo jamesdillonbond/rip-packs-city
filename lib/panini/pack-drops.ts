@@ -15,6 +15,8 @@ export interface PaniniPackDropRow {
   name: string
   sport: string | null
   price_usd: number | null
+  /** Block Points price (`blockpoints`); null when the pack is not sold for points (Panini sends 0). */
+  price_points: number | null
   cards_per_pack: number | null
   start_at: string | null
   end_at: string | null
@@ -80,6 +82,8 @@ export function paniniUtcToIso(v: unknown): string | null {
   return Number.isFinite(t) && d.getUTCFullYear() >= 2015 && d.getUTCFullYear() <= 2100 ? d.toISOString() : null
 }
 
+const pointsPrice = (v: unknown): number | null => { const n = num(v); return n !== null && Number.isInteger(n) && n > 0 ? n : null }
+
 function one(raw: unknown, source: "store" | "timeline"): PaniniPackDropRow | null {
   if (!raw || typeof raw !== "object") return null
   const r = raw as Record<string, unknown>
@@ -91,6 +95,7 @@ function one(raw: unknown, source: "store" | "timeline"): PaniniPackDropRow | nu
     name,
     sport: str(r.sport),
     price_usd: num(r.subpack_price),
+    price_points: pointsPrice(r.blockpoints),
     cards_per_pack: num(r.cards_per_subpack),
     start_at: paniniUtcToIso(r.start_date),
     end_at: paniniUtcToIso(r.end_date),
