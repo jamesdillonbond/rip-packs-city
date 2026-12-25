@@ -67,15 +67,20 @@ describe("GlobalSiteHeader — every control has an accessible name", () => {
     expect(unnamed, "these header controls have NO accessible name").toEqual([])
   })
 
-  it("the icon-only theme toggle is named by aria-label, not by text", async () => {
+  // RE-PINNED 2026-12-25: the header gained a second icon-only button, the phone menu
+  // (components/SiteMenu.tsx). The property is unchanged and now holds for both: an icon-only
+  // button is named by aria-label, and its SVG stays out of the name.
+  it("the icon-only buttons (theme toggle, menu) are named by aria-label, not by text", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 401, json: async () => ({}) })))
     const { container } = render(<GlobalSiteHeader />)
     await screen.findByText(/sign in/i)
     const iconOnly = Array.from(container.querySelectorAll("button")).filter((b) => (b.textContent?.trim() ?? "") === "")
-    expect(iconOnly.length, "the header has exactly one icon-only button (ThemeToggle)").toBe(1)
-    expect(iconOnly[0].getAttribute("aria-label")).toMatch(/switch to (light|dark) mode/i)
-    // Its SVG is decorative and must stay out of the name.
-    expect(iconOnly[0].querySelector("svg")?.getAttribute("aria-hidden")).toBe("true")
+    expect(iconOnly.length, "the header has exactly two icon-only buttons (ThemeToggle, SiteMenu)").toBe(2)
+    const names = iconOnly.map((b) => b.getAttribute("aria-label") ?? "")
+    expect(names.filter((n) => /switch to (light|dark) mode/i.test(n)).length).toBe(1)
+    expect(names.filter((n) => n === "Menu").length).toBe(1)
+    // Each SVG is decorative and must stay out of the name.
+    for (const b of iconOnly) expect(b.querySelector("svg")?.getAttribute("aria-hidden"), b.getAttribute("aria-label") ?? "").toBe("true")
   })
 
   it("the logo link keeps a name when its text label is hidden on a phone", async () => {

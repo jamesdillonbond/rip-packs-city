@@ -369,6 +369,16 @@ describe("LoginClient — the anonymous escape hatches", () => {
     const form = screen.getByPlaceholderText("you@example.com").closest("form")!
     expect(within(form).getByText(/no invite needed/i)).toBeTruthy()
   })
+
+  // 2026-12-25: a returning visitor's page says how sign-in works in one line too.
+  it("sign-in intent: one line of how, and no numbered steps", () => {
+    renderAt("")
+    const how = screen.getByTestId("login-how").textContent ?? ""
+    expect(how).toMatch(/no password/i)
+    expect(how).toMatch(/signs you in/i)
+    expect(how).not.toMatch(/creates your account/i)
+    expect(screen.queryByRole("list", { name: /how it works/i })).toBeNull()
+  })
 })
 
 // 2026-10-14: one beacon per submit, outcome-tagged, so the funnel can tell a
@@ -401,13 +411,18 @@ describe("LoginClient — magic-link request beacon", () => {
 // magic-link form as account creation; the request is identical (a first link
 // creates the account), only the words change — and the reader can flip either way.
 describe("LoginClient — ?intent=signup heads the page as account creation", () => {
-  it("signup intent: headline, three steps, button label and 'sign in instead' toggle", async () => {
+  // RE-PINNED 2026-12-25 (phone design pass): the three numbered steps (about 60 words above the
+  // one field on the page) are one line. What a new visitor must still be told before typing an
+  // email is unchanged and still asserted: no password, and the link or the code creates the account.
+  // The third step ("add what you collect") is asked by the dashboard after sign-in, not promised here.
+  it("signup intent: headline, one line of how, button label and 'sign in instead' toggle", async () => {
     renderAt("intent=signup")
     expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/Create your free account/i)
-    const steps = within(screen.getByRole("list", { name: /how it works/i })).getAllByRole("listitem")
-    expect(steps).toHaveLength(3)
-    expect(steps[1].textContent).toMatch(/creates your account/i)
-    expect(steps[2].textContent).toMatch(/Dapper username/i)
+    const how = screen.getByTestId("login-how").textContent ?? ""
+    expect(how).toMatch(/no password/i)
+    expect(how).toMatch(/creates your account/i)
+    expect(how.trim().split(/\s+/).length).toBeLessThan(25)
+    expect(screen.queryByRole("list", { name: /how it works/i })).toBeNull()
     const btn = screen.getByRole("button", { name: /create my account/i })
     fireEvent.change(emailBox(), { target: { value: "new@b.com" } })
     fireEvent.click(btn)

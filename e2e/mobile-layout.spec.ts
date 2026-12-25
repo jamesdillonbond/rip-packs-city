@@ -304,8 +304,26 @@ test.describe("mobile layout (touch context)", () => {
     await page.goto("/insights", { waitUntil: "domcontentloaded" })
     await page.waitForTimeout(1500)
 
+    // 2026-12-25: the footer's link columns fold at phone width (components/FooterLinkGroup.tsx:
+    // ~60 links were ~2,800 px under every page). Open each column so the links this test exists
+    // for are drawn, and measure the column buttons with them. A DOM click, not a pointer click:
+    // the fixed phone bar can sit over a control at the bottom edge and that is not this test's
+    // subject. Retried, because a click before hydration does nothing.
+    const groups = page.locator("footer .rpc-footer-group")
+    const groupCount = await groups.count()
+    expect(groupCount, "footer link columns").toBeGreaterThanOrEqual(6)
+    for (let i = 0; i < groupCount; i++) {
+      const group = groups.nth(i)
+      await expect(async () => {
+        if ((await group.getAttribute("data-open")) !== "true") {
+          await group.locator(".rpc-footer-group-toggle").evaluate((el) => (el as HTMLElement).click())
+        }
+        expect(await group.getAttribute("data-open")).toBe("true")
+      }).toPass({ timeout: 15_000 })
+    }
+
     const r = await page.evaluate(() => {
-      const els = Array.from(document.querySelectorAll("nav a, footer a")).filter((e) => {
+      const els = Array.from(document.querySelectorAll("nav a, footer a, footer .rpc-footer-group-toggle")).filter((e) => {
         const b = e.getBoundingClientRect()
         return b.width > 0 && b.height > 0
       })

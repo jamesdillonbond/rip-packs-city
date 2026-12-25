@@ -303,28 +303,17 @@ export default function LoginClient() {
                 <strong>{destination.title}.</strong> {destination.description}
               </div>
             )}
-            <ol aria-label="How it works" style={{
-              listStyle: "none", display: "flex", flexDirection: "column", gap: 6,
-              fontFamily: "var(--font-mono)", fontSize: 11, lineHeight: 1.55,
+            {/* 2026-12-25 (phone design pass): three numbered steps (about 60 words) stood between a
+                visitor and the one field on this page, and the third was about what happens after
+                sign-in, which the dashboard asks for itself. One line now. */}
+            <p data-testid="login-how" style={{
+              fontFamily: "var(--font-mono)", fontSize: 12, lineHeight: 1.55, textAlign: "center",
               color: "var(--rpc-text-secondary)",
             }}>
-              {[
-                "Enter your email — no password, no invite.",
-                signup ? "Click the link we send, or type the code from that email. Either one creates your account." : "Click the link we send, or type the code from that email, and you're in.",
-                "Add what you collect: a Dapper username, a Panini username or a Solana wallet. Your binder, trophy case and FMV alerts load from it.",
-              ].map((line, i) => (
-                <li key={i} style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
-                  <span aria-hidden style={{
-                    flexShrink: 0, width: 18, height: 18, borderRadius: 9,
-                    // brand-exception: white numeral on the --rpc-red disc, both themes
-                    background: "var(--rpc-red-fill)", color: "#fff",
-                    fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 11,
-                    display: "inline-flex", alignItems: "center", justifyContent: "center",
-                  }}>{i + 1}</span>
-                  <span>{line}</span>
-                </li>
-              ))}
-            </ol>
+              {signup
+                ? "No password, no invite. We email you a link and a code; either one creates your account."
+                : "No password. We email you a link and a code; either one signs you in."}
+            </p>
           </div>
         ) : null}
 
@@ -591,7 +580,10 @@ export default function LoginClient() {
               color: "var(--rpc-text-muted)",
               letterSpacing: "0.08em",
               textTransform: "uppercase",
+              // 2026-12-25: one choice per line. These ran together as a single wrapped sentence.
+              display: "flex", flexDirection: "column", alignItems: "center", gap: 10,
             }}>
+              <span>
               {signup ? (
                 <>
                   Already have an account?{" "}
@@ -605,12 +597,13 @@ export default function LoginClient() {
                   <button type="button" onClick={() => setSignup(true)} className="rpc-login-switch" style={{ background: "none", border: "none", padding: 0, font: "inherit", color: "var(--rpc-red-text)", textDecoration: "underline", cursor: "pointer", textTransform: "uppercase", letterSpacing: "0.08em" }}>
                     Create a free account →
                   </button>{" "}
-                  Instant, no invite needed.
+                  No invite needed.
                 </>
-              )}{" "}
+              )}
+              </span>
               <Link href="/insights" style={{ color: "var(--rpc-text-muted)" }}>
-                Or browse without an account →
-              </Link>{" "}
+                Browse without an account →
+              </Link>
               {/* 2026-11-27: the beginner's primer, for a visitor who doesn't yet have a Dapper username to add. */}
               <Link href="/help/new-to-collecting" style={{ color: "var(--rpc-text-muted)" }}>
                 New to digital collectibles? Start here →
@@ -627,8 +620,6 @@ export default function LoginClient() {
           letterSpacing: "0.15em", textTransform: "uppercase",
           lineHeight: 1.8,
         }}>
-          No password {"·"} Magic-link only
-          <br />
           {/* 2026-09-04: 10px text on a 44x10 box is not a tap target on a phone —
               the links get an inline-block hit area of their own. */}
           <Link href="/privacy" style={{ color: "var(--rpc-text-muted)", textDecoration: "none", fontSize: 11, display: "inline-block", padding: "10px 6px" }}>Privacy</Link>

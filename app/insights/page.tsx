@@ -685,10 +685,8 @@ export default async function InsightsIndexPage() {
         <div className="rpc-ins-eyebrow">Rip Packs City · Public Insights</div>
         <h1 className="rpc-ins-h1">Things Top Shot won&apos;t tell you.</h1>
         <p className="rpc-ins-lede">
-          Free, no signup. Built for the collector who wants the math, not
-          the marketing. The wedges of intelligence the marketplace
-          structurally can&apos;t (or won&apos;t) ship — plus tools to check
-          your own wallet.
+          Boards built from the data the marketplaces don&apos;t show you.
+          Free, no signup.
         </p>
         <InsightsWalletSearch />
       </section>
@@ -959,5 +957,22 @@ const CSS = `
 @media (max-width: 880px) {
   .rpc-ins-grid { grid-template-columns: 1fr; }
   .rpc-ins-market-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+}
+/* 2026-12-25 (phone design pass): at phone width a board is a ROW, not a card. Each card was about
+   300 px (an eyebrow, a stat, a title, a four-line description and a call to action), so the hub was
+   10.8 screens of 390 x 844 with every group already clipped. A row keeps the live stat and the
+   title, holds the description to two lines and drops the eyebrow and the call to action (the whole
+   row is the link; the chevron says so). A board that is not live yet keeps its label. */
+@media (max-width: 640px) {
+  .rpc-ins-grid { gap: 8px; }
+  .rpc-ins-card { position: relative; padding: 14px 40px 14px 16px; }
+  .rpc-ins-card::after { content: "\\203A"; position: absolute; right: 16px; top: 50%; transform: translateY(-50%); font-size: 22px; line-height: 1; color: var(--rpc-text-muted); }
+  .rpc-ins-card-soon::after { content: none; }
+  .rpc-ins-card-eyebrow { display: none; }
+  .rpc-ins-card-stat { font-size: 11px; margin-bottom: 4px; }
+  .rpc-ins-card-title { font-size: 19px; margin: 0 0 4px; }
+  .rpc-ins-card-blurb { margin: 0; font-size: 13px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .rpc-ins-card-cta { display: none; }
+  .rpc-ins-card-soon .rpc-ins-card-cta { display: block; margin-top: 6px; font-size: 10px; }
 }
 `

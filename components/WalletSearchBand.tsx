@@ -64,6 +64,22 @@ import { getSupabaseBrowser } from "@/lib/auth/supabase-client"
 import { getCollection } from "@/lib/collections"
 import { trackFunnelEvent } from "@/lib/track-funnel"
 import InsightsEmailCapture, { DIGEST_BAND_PATHS } from "@/components/insights/InsightsEmailCapture"
+import { anonValueCtaCopy } from "@/lib/auth/anon-value-cta-copy"
+
+// WHERE IT SITS (2026-12-25, phone design pass). An ENTITY page (an edition, a player, a set, a
+// pack: three or more path segments) is where search lands, and the visitor came for that page's
+// subject. Read at 390 px that day, this band and the header above it filled the first screen of
+// /nba-top-shot/edition/<key> and the Moment's name and price began on the second. Over the 30
+// days to 12-25 the band took 15 look-ups (funnel_events wallet_paste, surface collection_layout)
+// against 51 from the home page, while edition pages were 138 of the landings and 119 of those
+// visitors left after one page. So the collection layout now mounts the band twice and each mount
+// answers for its own place: "top" renders on the tab pages only, "bottom" on entity pages only,
+// after the page's content. An edition page whose collection has its own look-up prompt
+// (AnonCollectionValueCta) gets no band at all: that prompt is the same question, already asked
+// beside the Moment.
+export function isEntityPath(pathname: string | null | undefined): boolean {
+  return !!pathname && /^\/[^/]+\/[^/]+\/[^/]/.test(pathname)
+}
 
 // Kill switch. Absent/anything-but-"off" = on, so no env var is required to
 // ship; setting NEXT_PUBLIC_WALLET_BAND=off in Vercel disables both placements
@@ -138,6 +154,7 @@ const CSS = `
    2026-08-22) instead of the ~100px it is specified as. NOTE: no backticks in
    this comment — it lives inside a template literal. */
 .rpc-wsb-input{flex:1 1 300px;}
+.rpc-wsb[data-placement="bottom"]{margin-top:28px;margin-bottom:0;}
 @media (max-width:640px){
   .rpc-wsb{flex-direction:column;align-items:stretch;gap:10px;padding:12px 14px;margin-bottom:16px;}
   .rpc-wsb-title{font-size:var(--text-base);}
@@ -150,6 +167,7 @@ const CSS = `
 export default function WalletSearchBand({
   scope,
   collectionId,
+  placement = "top",
 }: {
   /**
    * Which layout mounted this. Drives copy, destination and — via `surface` —
@@ -158,6 +176,8 @@ export default function WalletSearchBand({
    */
   scope: "collection" | "insights"
   collectionId?: string
+  /** Which of the collection layout's two mounts this is. See WHERE IT SITS above. */
+  placement?: "top" | "bottom"
 }) {
   const pathname = usePathname()
   const [hasWallet, setHasWallet] = useState(false)
@@ -230,6 +250,11 @@ export default function WalletSearchBand({
   // input, so the anonymous visitor saw two lookup boxes on one screen. Same
   // rule as SUPPRESSED above, keyed on the tab rather than one collection's path.
   if (pathname && /^\/[^/]+\/collection$/.test(pathname)) return null
+  if (scope === "collection") {
+    const entity = isEntityPath(pathname)
+    if (placement === "top" ? entity : !entity) return null
+    if (entity && pathname?.split("/")[2] === "edition" && collectionId && anonValueCtaCopy(collectionId)) return null
+  }
   // 2026-09-06: the band submits to /share/<addr>, a FLOW wallet card. On a
   // non-Flow collection (Candy MLB, Solana, published thin) it would invite a
   // base58 address into a Cadence lookup and answer with an empty card — a
@@ -250,7 +275,7 @@ export default function WalletSearchBand({
       if (pathname === `/${collectionId}/collection`) return null // the tool itself
       // 2026-12-24: Challenges asks for the same username in its own box; two on one screen read as two tools.
       if (pathname === `/${collectionId}/challenges`) return null
-      return <PaniniUsernameBand collectionId={collectionId} />
+      return <PaniniUsernameBand collectionId={collectionId} placement={placement} />
     }
     if (c && c.dbChain !== "flow") return null
     // 2026-11-28: MFL / BALLERZ (item grain) — /share is the edition-collection Total-FMV card
@@ -283,6 +308,7 @@ export default function WalletSearchBand({
       className="rpc-card rpc-wsb"
       aria-label="Look up a wallet"
       data-rpc-wallet-band={scope}
+      data-placement={placement}
     >
       <style>{CSS}</style>
       <div className="rpc-wsb-copy">
@@ -327,11 +353,11 @@ export default function WalletSearchBand({
 // tab, which reads ?username= on mount. The copy states what that tab shows —
 // cards RPC has seen under the username, mostly its listings — so the band
 // promises nothing the tab cannot deliver.
-function PaniniUsernameBand({ collectionId }: { collectionId: string }) {
+function PaniniUsernameBand({ collectionId, placement = "top" }: { collectionId: string; placement?: "top" | "bottom" }) {
   const router = useRouter()
   const [value, setValue] = useState("")
   return (
-    <section className="rpc-card rpc-wsb" aria-label="Look up a Panini username" data-rpc-panini-band>
+    <section className="rpc-card rpc-wsb" aria-label="Look up a Panini username" data-rpc-panini-band data-placement={placement}>
       <style>{CSS}</style>
       <div className="rpc-wsb-copy">
         <span className="rpc-wsb-title">Collect Panini cards?</span>

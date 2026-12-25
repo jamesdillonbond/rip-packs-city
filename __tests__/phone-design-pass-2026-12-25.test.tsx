@@ -1,0 +1,258 @@
+// @vitest-environment jsdom
+//
+// The phone design pass of 2026-12-25 (Trevor: "optimization for mobile, cleaning up clutter …
+// how actual users have navigated the website over the past month").
+//
+// What was measured that day, at 390 px against production and in 30 days of usage_events:
+//   · On every collection page the header chrome (site header, feature ticker, breadcrumb, title
+//     row, switcher, tabs) ended at 250 px and the wallet band under it at ~360, so a page's own
+//     content began on the lower half of the first screen. With these rules the chrome ends at 151.
+//   · An edition page (the largest landing: 138 landings, 119 of them one-page visits) showed
+//     nothing of its Moment on the first screen, its name at the bottom of the second and its
+//     price on the fourth.
+//   · The footer's ~60 links stacked into one column of 44 px rows: about 2,800 px under every page.
+//
+// jsdom has no layout, so none of that can be measured here. What CAN be pinned is the part a
+// later edit would silently undo: which elements carry the hooks, that the rules sit inside the
+// phone-width media block (and nowhere else), and that nothing a reader or crawler needs is
+// removed from the page. The pixel checks live in scripts/qa and the e2e mobile specs.
+
+import { describe, it, expect, afterEach, vi } from "vitest"
+import { render, cleanup, fireEvent } from "@testing-library/react"
+import { readFileSync } from "node:fs"
+import { stripComments } from "../scripts/lib/strip-comments.mjs"
+
+const ticker = vi.hoisted(() => ({ closed: false }))
+vi.mock("@/lib/collection/closed-market-chrome", async (orig) => {
+  const actual = await orig<typeof import("@/lib/collection/closed-market-chrome")>()
+  return {
+    ...actual,
+    tickerStatusLabel: (slug: string) => (ticker.closed ? actual.TICKER_STATUS_CLOSED : actual.tickerStatusLabel(slug)),
+  }
+})
+vi.mock("@/components/CollectionSwitcher", () => ({ default: () => <div data-testid="switcher" /> }))
+vi.mock("@/components/collection-tab-bar", () => ({ CollectionTabBar: () => <div data-testid="tab-bar" /> }))
+vi.mock("@/components/CollectionHeading", () => ({
+  default: ({ collection }: { collection: { label: string } }) => <h1 data-testid="heading">{collection.label}</h1>,
+}))
+
+import { CollectionTicker, CollectionBanner } from "@/components/collection-chrome"
+import FooterLinkGroup from "@/components/FooterLinkGroup"
+import SiteFooter from "@/components/SiteFooter"
+import { getCollection } from "@/lib/collections"
+
+const TOPSHOT = getCollection("nba-top-shot")!
+
+afterEach(() => {
+  cleanup()
+  ticker.closed = false
+})
+
+/** The body of the first `@media (max-width:640px)` block in a stylesheet string, braces balanced. */
+function phoneBlock(css: string): string {
+  const m = /@media\s*\(\s*max-width:\s*640px\s*\)\s*\{/.exec(css)
+  if (!m) return ""
+  let depth = 1
+  let i = m.index + m[0].length
+  const start = i
+  for (; i < css.length && depth > 0; i++) {
+    if (css[i] === "{") depth++
+    else if (css[i] === "}") depth--
+  }
+  return css.slice(start, i - 1)
+}
+
+describe("collection header at phone width", () => {
+  it("a trading collection's ticker is marked live, a closed market's is marked as a notice", () => {
+    const live = render(<CollectionTicker collection={TOPSHOT} />)
+    expect(live.container.querySelector(".rpc-coll-ticker")?.getAttribute("data-ticker-status")).toBe("live")
+    cleanup()
+    ticker.closed = true
+    const closed = render(<CollectionTicker collection={TOPSHOT} />)
+    expect(closed.container.textContent).toContain("CLOSED")
+    expect(closed.container.querySelector(".rpc-coll-ticker")?.getAttribute("data-ticker-status")).toBe("notice")
+  })
+
+  it("the banner tags its breadcrumb and its title row, and the heading lives in the title row", () => {
+    const { container } = render(<CollectionBanner collection={TOPSHOT} />)
+    expect(container.querySelectorAll(".rpc-coll-crumb").length).toBe(1)
+    const title = container.querySelector(".rpc-coll-titlerow")
+    expect(title).toBeTruthy()
+    expect(title!.querySelector("[data-testid='heading']")).toBeTruthy()
+    // The switcher and the tabs are what a phone keeps: they must not sit inside either hidden row.
+    for (const kept of ["switcher", "tab-bar"]) {
+      const el = container.querySelector(`[data-testid='${kept}']`)!
+      expect(el.closest(".rpc-coll-crumb, .rpc-coll-titlerow"), kept).toBeNull()
+    }
+  })
+
+  it("the phone rules hide only a LIVE ticker and the breadcrumb, and keep the title row readable by a screen reader", () => {
+    const css = stripComments(readFileSync("app/(collections)/layout.tsx", "utf8")).replace(/\s+/g, "")
+    const phone = phoneBlock(css)
+    expect(phone).toContain('.rpc-coll-ticker[data-ticker-status="live"]{display:none!important;}')
+    expect(phone).toContain(".rpc-coll-crumb{display:none!important;}")
+    // A closed market's bar states a fact: no rule may hide the ticker regardless of its status.
+    expect(css).not.toMatch(/\.rpc-coll-ticker\{[^}]*display:none/)
+    // The title row is the tab pages' <h1>. display:none would take it from screen readers.
+    const titleRule = /\.rpc-coll-titlerow\{([^}]*)\}/.exec(phone)?.[1] ?? ""
+    expect(titleRule).toContain("clip:rect(0,0,0,0)")
+    expect(titleRule).not.toContain("display:none")
+    // And none of it applies above phone width.
+    const outside = css.replace(phone, "")
+    expect(outside).not.toContain(".rpc-coll-crumb{")
+    expect(outside).not.toContain(".rpc-coll-titlerow{")
+  })
+})
+
+describe("footer link columns fold on a phone", () => {
+  it("a column starts closed, keeps its links in the page, and its button opens and closes it", () => {
+    const { container, getByRole } = render(
+      <FooterLinkGroup label="Market" groupId="market">
+        <a href="#market">Market</a>
+        <a href="#sniper">Sniper</a>
+      </FooterLinkGroup>,
+    )
+    const group = container.querySelector(".rpc-footer-group")!
+    const button = getByRole("button", { name: /Market/ })
+    expect(group.getAttribute("data-open")).toBe("false")
+    expect(group.getAttribute("data-ia-footer-group")).toBe("market")
+    expect(button.getAttribute("aria-expanded")).toBe("false")
+    // Closed is a CSS state at phone width only: the links are always rendered.
+    expect(container.querySelectorAll(".rpc-footer-group-links a").length).toBe(2)
+    expect(button.getAttribute("aria-controls")).toBe(container.querySelector(".rpc-footer-group-links")!.id)
+
+    fireEvent.click(button)
+    expect(group.getAttribute("data-open")).toBe("true")
+    expect(button.getAttribute("aria-expanded")).toBe("true")
+    fireEvent.click(button)
+    expect(group.getAttribute("data-open")).toBe("false")
+  })
+
+  it("every link column of the footer is one, and no explore link sits outside a column", () => {
+    const { container } = render(<SiteFooter />)
+    const nav = container.querySelector("nav.rpc-footer-nav")!
+    const groups = nav.querySelectorAll(".rpc-footer-group")
+    // Market, Packs, Collectors, Trade, Insights, Collections.
+    expect(groups.length).toBe(6)
+    const all = nav.querySelectorAll("a").length
+    const inGroups = nav.querySelectorAll(".rpc-footer-group .rpc-footer-group-links a").length
+    expect(all).toBeGreaterThan(30)
+    expect(inGroups).toBe(all)
+  })
+
+  it("the closed state hides a list at phone width only", () => {
+    const { container } = render(<SiteFooter />)
+    const css = (container.querySelector("footer style")?.textContent ?? "").replace(/\s+/g, "")
+    const phone = phoneBlock(css)
+    const closedRule = '.rpc-footer-group[data-open="false"].rpc-footer-group-links{display:none;}'
+    expect(phone).toContain(closedRule)
+    expect(css.replace(phone, "")).not.toContain("rpc-footer-group-links{display:none")
+    // Above phone width the button is not drawn and the list always is.
+    expect(css.replace(phone, "")).toContain(".rpc-footer-group-toggle{display:none;}")
+    // 44 px is the tap floor for navigation (RPC_DESIGN_SYSTEM §9).
+    expect(phone).toMatch(/\.rpc-footer-group-toggle\{[^}]*min-height:44px/)
+  })
+})
+
+describe("edition page hero: the name and the price come first on a phone", () => {
+  const page = stripComments(readFileSync("app/(collections)/[collection]/edition/[slug]/page.tsx", "utf8"))
+  const tokens = stripComments(readFileSync("app/rpc-tokens.css", "utf8")).replace(/\s+/g, "")
+
+  it("the head block holds the h1 and the hero FMV, inside the info column, after the slab", () => {
+    const slab = page.indexOf('className="rpc-edition-slab"')
+    const info = page.indexOf('className="rpc-edition-info"')
+    const head = page.indexOf('className="rpc-edition-head"')
+    const h1 = page.indexOf("<h1", head)
+    const price = page.indexOf('data-testid="edition-hero-fmv"')
+    const block = page.indexOf("<OnTheBlockLink", head)
+    for (const [name, at] of Object.entries({ slab, info, head, h1, price, block })) expect(at, name).toBeGreaterThan(-1)
+    expect(slab).toBeLessThan(info)
+    expect(info).toBeLessThan(head)
+    expect(head).toBeLessThan(h1)
+    expect(h1).toBeLessThan(price)
+    // The head closes before the rest of the column: the look-up prompt and the chips stay under the slab.
+    expect(price).toBeLessThan(block)
+    expect((page.slice(head, price).match(/<h1/g) ?? []).length).toBe(1)
+  })
+
+  it("the hero FMV has the same gate as the FMV sentence: a real FMV, on an open market", () => {
+    const price = page.indexOf('data-testid="edition-hero-fmv"')
+    const before = page.slice(0, price)
+    const gate = before.slice(before.lastIndexOf("{fmvAvailable"))
+    expect(gate.replace(/\s+/g, " ")).toMatch(/^\{fmvAvailable && !marketClosed && \(\s*<div className="rpc-edition-price"/)
+    // No confidence tier beside it (CLAUDE.md: FMV confidence is internal).
+    const line = page.slice(price, page.indexOf("</div>", price))
+    expect(line).not.toMatch(/confidence/i)
+  })
+
+  it("the reorder and the narrower slab are phone-width rules; desktop keeps the two columns", () => {
+    const at = tokens.indexOf(".rpc-edition-slab{width:100%;max-width:320px;}")
+    expect(at).toBeGreaterThan(-1)
+    const m = /@media\(max-width:640px\)\{\.rpc-edition-info\{display:contents;\}\.rpc-edition-head\{order:-1;gap:6px;\}\.rpc-edition-slab\{max-width:250px;margin-inline:auto;\}\}/.exec(tokens)
+    expect(m).toBeTruthy()
+    // Outside that block neither rule exists, so a desktop hero is the slab beside the column.
+    const outside = tokens.replace(m![0], "")
+    expect(outside).not.toContain("display:contents;}.rpc-edition-head")
+    expect(outside).not.toMatch(/\.rpc-edition-head\{[^}]*order:/)
+    // The classes carry the layout: an inline display or max-width could not be overridden.
+    expect(page).not.toMatch(/className="rpc-edition-(info|head|slab)"\s+style=/)
+  })
+})
+
+describe("site header: the menu button takes the theme switch's place under 768 px", () => {
+  const header = stripComments(readFileSync("components/GlobalSiteHeader.tsx", "utf8"))
+  const home = stripComments(readFileSync("components/HomePageMarketing.tsx", "utf8"))
+
+  it("both headers mount the menu, after the account controls", () => {
+    expect(header.indexOf("<SignOutButton />")).toBeGreaterThan(-1)
+    expect(header.indexOf("<SiteMenu />")).toBeGreaterThan(header.indexOf("<SignOutButton />"))
+    expect(home.indexOf("<SiteMenu />")).toBeGreaterThan(home.indexOf('<AccountCta surface="home_header"'))
+    expect((header.match(/<SiteMenu \/>/g) ?? []).length).toBe(1)
+    expect((home.match(/<SiteMenu \/>/g) ?? []).length).toBe(1)
+  })
+
+  it("the theme switch leaves the row where the menu button enters it, and nowhere wider", () => {
+    const css = header.replace(/\s+/g, "")
+    expect(css).toContain("@media(max-width:767.98px){.rpc-gsh-theme{display:none!important;}}")
+    expect((css.match(/\.rpc-gsh-theme\{/g) ?? []).length).toBe(1)
+    expect(header).toMatch(/<span className="rpc-gsh-theme"[^>]*><ThemeToggle \/><\/span>/)
+    // The home header hides its links at 768 px and under: the button must be on at exactly 768 too.
+    const homeCss = home.replace(/\s+/g, "")
+    const block = /@media\(max-width:768px\)\{(.*?)\}@media/.exec(homeCss)?.[1] ?? ""
+    expect(block).toContain(".rpc-home-nava{display:none;}")
+    expect(block).toContain(".rpc-home-header-inner.rpc-site-menu-btn{display:inline-flex;}")
+  })
+})
+
+describe("Insights hub: a board is a row at phone width", () => {
+  const src = stripComments(readFileSync("app/insights/page.tsx", "utf8"))
+  const css = src.slice(src.indexOf("const CSS = `")).replace(/\s+/g, "")
+  const phone = phoneBlock(css)
+
+  it("the row keeps the stat, the title and two lines of the description; the eyebrow and the call to action go", () => {
+    expect(phone).toContain(".rpc-ins-card-eyebrow{display:none;}")
+    expect(phone).toContain(".rpc-ins-card-cta{display:none;}")
+    expect(phone).toMatch(/\.rpc-ins-card-blurb\{[^}]*-webkit-line-clamp:2;/)
+    expect(phone).not.toMatch(/\.rpc-ins-card-(stat|title)\{[^}]*display:none/)
+  })
+
+  it("a board that is not live yet still says so, and draws no chevron", () => {
+    expect(phone).toContain(".rpc-ins-card-soon.rpc-ins-card-cta{display:block;")
+    expect(phone).toContain(".rpc-ins-card-soon::after{content:none;}")
+    // Order matters: the exception must come after the rule it overrides.
+    expect(phone.indexOf(".rpc-ins-card-soon.rpc-ins-card-cta{display:block;")).toBeGreaterThan(phone.indexOf(".rpc-ins-card-cta{display:none;}"))
+  })
+
+  it("none of it applies above phone width", () => {
+    const outside = css.replace(phone, "")
+    expect(outside).not.toMatch(/\.rpc-ins-card-(eyebrow|cta)\{display:none/)
+    expect(outside).not.toContain("-webkit-line-clamp")
+  })
+
+  it("the hub's opening line is one sentence of what it is, not a pitch", () => {
+    const lede = /<p className="rpc-ins-lede">([\s\S]*?)<\/p>/.exec(src)?.[1] ?? ""
+    const words = lede.replace(/&apos;/g, "'").trim().split(/\s+/).length
+    expect(words).toBeGreaterThan(5)
+    expect(words).toBeLessThan(20)
+  })
+})

@@ -29,6 +29,15 @@ export default async function CollectionLayout(props: any) {
           .rpc-coll-tabs{overflow-x:auto;}
           .rpc-chat-fab{bottom:76px!important;}
         }
+        /* 2026-12-25 (phone design pass): at phone width the collection header is the switcher and the
+           tabs only. The feature ticker of a trading collection and the breadcrumb are not drawn; the
+           title row stays in the page for screen readers and crawlers (it is the tab pages' h1) but
+           takes no room. Measured at 390 px on /nba-top-shot/overview: content began at 532 px, now ~400. */
+        @media(max-width:640px){
+          .rpc-coll-ticker[data-ticker-status="live"]{display:none!important;}
+          .rpc-coll-crumb{display:none!important;}
+          .rpc-coll-titlerow{position:absolute!important;width:1px;height:1px;padding:0!important;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
+        }
         .rpc-coll-tab:hover{background:var(--rpc-surface-hover)!important;color:var(--rpc-text-primary)!important;}
       `}</style>
 

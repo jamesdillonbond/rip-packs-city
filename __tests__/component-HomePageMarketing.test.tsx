@@ -164,9 +164,39 @@ describe("HomePageMarketing — the five doors", () => {
     expect(text).not.toMatch(/THINGS TOP SHOT WON.T TELL YOU/i)
     expect(text).not.toMatch(/FAST BREAK LINEUP OPTIMIZER/i)
     expect(text).not.toMatch(/FIND YOUR EDGE\./i)
-    // What stays: the proof — stats band, collections, pricing you can check, a real trophy case, how it works, signup.
+    // What stays: the proof — collections, pricing you can check, a real trophy case, signup.
+    // 2026-12-25: the stats band and the three "How it works" cards went (phone design pass).
+    expect(text).not.toMatch(/SALES INDEXED/i)
+    expect(text).not.toMatch(/FROM SEARCH TO ACTION/i)
     expect(text).toMatch(/A PRICE YOU CAN CHECK/i)
     expect(container.querySelector("[data-home-trophy-case]")).toBeTruthy()
     expect(text).toMatch(/FREE\. NO INVITE NEEDED\./i)
+  })
+})
+
+// 2026-12-25 (phone design pass). The page was 11 screens at 390 px and the first thing to tap
+// after the search box was three screens down.
+describe("HomePageMarketing — the order a new visitor meets it in (2026-12-25)", () => {
+  it("the collection tiles come before the job doors, and both come before the proof", () => {
+    const { container } = render(<HomePageMarketing />)
+    const main = container.querySelector("main")!
+    const order: string[] = Array.from(main.querySelectorAll("section")).map((s) =>
+      s.id === "collections" ? "collections" : s.getAttribute("aria-labelledby") === "home-doors-h2" ? "doors" : s.hasAttribute("data-home-trophy-case") ? "trophy" : s.id === "pricing" ? "free" : "other",
+    )
+    const at = (k: string) => order.indexOf(k)
+    expect(at("collections")).toBeGreaterThan(-1)
+    expect(at("collections")).toBeLessThan(at("doors"))
+    expect(at("doors")).toBeLessThan(at("trophy"))
+    expect(at("trophy")).toBeLessThan(at("free"))
+  })
+
+  it("the hero says what to do once, and names the collections beside their tiles, not in the hero", () => {
+    const { container } = render(<HomePageMarketing />)
+    const hero = container.querySelector(".rpc-home-hero")!
+    const heroWords = (hero.textContent ?? "").trim().split(/\s+/).length
+    // 120 words filled the first phone screen on 12-25 and ran under the fold.
+    expect(heroWords).toBeLessThan(75)
+    expect(hero.textContent).not.toMatch(/Covering /)
+    expect(container.querySelector("#collections")!.textContent).toMatch(/Covering .*NBA Top Shot/)
   })
 })

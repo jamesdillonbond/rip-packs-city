@@ -1007,7 +1007,7 @@ export default async function EditionPage(
               NEXT_PUBLIC_MOMENT_SLAB_3D=0 is the kill switch. An edition has no serial, so the
               back carries the edition's label (set, printing, mint, FMV) and, where a stats feed
               exists, the player's line from that game and season. */}
-          <div style={{ width: "100%", maxWidth: 320 }}>
+          <div className="rpc-edition-slab">
           <InteractiveSlab
             frameColor={tierColorVar(detail.tier)}
             title={editionTitle}
@@ -1051,7 +1051,15 @@ export default async function EditionPage(
           </InteractiveSlab>
           </div>
 
-          <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
+          {/* 2026-12-25 (phone design pass): edition pages are where search lands (138 of the landings in
+              the 30 days to 12-25; 119 of those visitors left after one page), and at phone width the first
+              two screens were the site header and the clip: the name sat at the bottom of the second and the
+              price on the fourth. The name, the set and the FMV are now one head block. At 640 px and under
+              the info column dissolves (display: contents) and the head is ordered before the slab, so the
+              page answers "what is this and what is it worth" before anything else. Layout rules:
+              .rpc-edition-* in app/rpc-tokens.css. */}
+          <div className="rpc-edition-info">
+            <div className="rpc-edition-head">
             <h1 style={{ margin: 0, fontFamily: "var(--font-display)", fontWeight: 900, fontSize: 36, letterSpacing: "0.04em", color: "var(--rpc-text-primary)", lineHeight: 1.05, textTransform: "uppercase" }}>
               {playerHref ? (
                 <Link href={playerHref} style={{ color: "inherit", textDecoration: "none" }}>{editionTitle}</Link>
@@ -1065,6 +1073,16 @@ export default async function EditionPage(
                 ) : detail.set_name}
               </div>
             )}
+
+            {/* The same gate as the FMV sentence and the "Current FMV" tile below: a real FMV, on an open
+                market. The figure only; what it rests on is in the tile. */}
+            {fmvAvailable && !marketClosed && (
+              <div className="rpc-edition-price" data-testid="edition-hero-fmv">
+                <span style={{ fontFamily: "var(--font-display)", fontWeight: 900, fontSize: 30, lineHeight: 1, color: "var(--rpc-text-primary)" }}>{fmtUsd(fmv?.fmv_usd ?? null)}</span>
+                <span className="rpc-mono" style={{ fontSize: 11, letterSpacing: "0.12em", textTransform: "uppercase", color: "var(--rpc-text-muted)" }}>FMV</span>
+              </div>
+            )}
+            </div>
 
             {/* 2026-11-02: the Trade Block — listings offering a copy of this edition or wanting
                 it. Decorative, client-side; renders only on a successful read with ≥ 1 listing. */}

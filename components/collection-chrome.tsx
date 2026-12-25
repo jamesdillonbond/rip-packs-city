@@ -12,7 +12,7 @@ import { type Collection } from "@/lib/collections"
 import { CollectionTabBar } from "@/components/collection-tab-bar"
 import CollectionSwitcher from "@/components/CollectionSwitcher"
 import CollectionHeading from "@/components/CollectionHeading"
-import { tickerItems, tickerStatusLabel } from "@/lib/collection/closed-market-chrome"
+import { tickerItems, tickerStatusLabel, TICKER_STATUS_LIVE } from "@/lib/collection/closed-market-chrome"
 import { ownLookup } from "@/lib/safe-lookup"
 import { accentText } from "@/lib/accent-text"
 
@@ -104,7 +104,10 @@ export function CollectionTicker({ collection }: { collection: Collection }) {
   const statusLabel = tickerStatusLabel(collection.id)
   const doubled = [...items, ...items]
   return (
-    <div style={{ background: "var(--rpc-surface)", borderBottom: "1px solid rgba(224,58,47,0.2)", overflow: "hidden", height: 28, display: "flex", alignItems: "center" }}>
+    // 2026-12-25 (phone design pass): on a phone this bar is 28 px of feature blurbs above the page a
+    // visitor came for. A trading collection's bar is hidden at phone width (the rule is in
+    // app/(collections)/layout.tsx); a CLOSED market's bar stays, because there it states a fact.
+    <div className="rpc-coll-ticker" data-ticker-status={statusLabel === TICKER_STATUS_LIVE ? "live" : "notice"} style={{ background: "var(--rpc-surface)", borderBottom: "1px solid rgba(224,58,47,0.2)", overflow: "hidden", height: 28, display: "flex", alignItems: "center" }}>
       {/* brand-exception: white pill text on the red pill — theme-independent.
           ⛔ The label is DERIVED, never the literal "LIVE": on a closed market
           this pill was asserting a trading venue in brand red at the top of
@@ -142,13 +145,17 @@ export function CollectionBanner({ collection }: { collection: Collection }) {
   return (
     <div style={{ background: "var(--rpc-header-bg)", borderBottom: `1px solid ${collection.accent}33` }}>
       <div style={{ maxWidth: 1440, margin: "0 auto", padding: "0 24px" }}>
-        <div style={{ padding: "10px 0 0", display: "flex", alignItems: "center", gap: 6 }}>
+        {/* 2026-12-25: the breadcrumb and the title row repeat what the lit switcher pill below already
+            says. At phone width the breadcrumb is not drawn and the title row is kept for screen readers
+            and crawlers only (it carries the tab pages' <h1>), so the page's own content starts ~110 px
+            higher. Rules: app/(collections)/layout.tsx. */}
+        <div className="rpc-coll-crumb" style={{ padding: "10px 0 0", display: "flex", alignItems: "center", gap: 6 }}>
           <Link href="/" className="rpc-tap44" style={{ fontSize: 10, fontFamily: "var(--font-mono)", color: "var(--rpc-text-muted)", letterSpacing: "0.1em", textDecoration: "none" }}>RPC</Link>
           <span style={{ color: "var(--rpc-text-muted)", fontSize: 10 }}>›</span>
           <span style={{ fontSize: 10, fontFamily: "var(--font-mono)", color: "var(--rpc-text-secondary)", letterSpacing: "0.1em" }}>{collection.label}</span>
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0 0" }}>
+        <div className="rpc-coll-titlerow" style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0 0" }}>
           <span style={{ fontSize: 22 }}>{collection.icon}</span>
           {collection.badge && (
             <span

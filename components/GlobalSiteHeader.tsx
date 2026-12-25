@@ -4,6 +4,7 @@ import RpcLogo from "@/components/RpcLogo"
 import TopNav from "@/components/TopNav"
 import ThemeToggle from "@/components/ThemeToggle"
 import GlobalSearch from "@/components/search/GlobalSearch"
+import SiteMenu from "@/components/SiteMenu"
 
 // Site-wide sticky header (no collection dependency). Extracted from the
 // (collections) group layout so top-level routes OUTSIDE that group — e.g.
@@ -22,8 +23,12 @@ export default function GlobalSiteHeader() {
         <TopNav />
         <div style={{ flex: 1 }} />
         <GlobalSearch />
-        <ThemeToggle />
+        {/* 2026-12-25: under 768 px the theme switch moves into the menu sheet (and stays in the
+            footer), and the menu button takes its place at the end of the row: the whole site map,
+            which a phone could reach only from the footer (components/SiteMenu.tsx). */}
+        <span className="rpc-gsh-theme" style={{ display: "inline-flex" }}><ThemeToggle /></span>
         <SignOutButton />
+        <SiteMenu />
       </div>
       {/* 2026-11-09: the row was overflow:hidden (07-05), and the TopNav hover
           menus are absolutely positioned BELOW it (top:100%), so every menu
@@ -52,6 +57,9 @@ export default function GlobalSiteHeader() {
           compact row now holds to 640 px: 12 px gutters + logo 36 + search ≥ 110 + theme 30 + both
           account controls (~194) + 4 × 8 ≈ 436, inside 481. AccountCta drops "Sign in" up to 480. */}
       <style>{`
+        @media (max-width: 767.98px) {
+          .rpc-gsh-theme { display: none !important; }
+        }
         @media (max-width: 640px) {
           .rpc-gsh-row { gap: 8px !important; padding: 0 12px !important; }
           .rpc-gsh-label { display: none !important; }

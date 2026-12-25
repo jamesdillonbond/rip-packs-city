@@ -96,7 +96,7 @@ export default async function CollectionSegmentLayout(props: any) {
             inside the existing <main>), not chrome: no logo/nav/ticker, so §3's
             "layout owns the header" rule is not violated. See
             components/WalletSearchBand.tsx for the full rationale. */}
-        <WalletSearchBand scope="collection" collectionId={collection.id} />
+        <WalletSearchBand scope="collection" collectionId={collection.id} placement="top" />
         {/* 2026-12-24: MFL is three collections (Players, Clubs, Packs); one row moves between them on every
             MFL page. The fallback is the same row with nothing lit, so a cached page never lacks it. */}
         {collection.id === "mfl" ? (
@@ -108,6 +108,9 @@ export default async function CollectionSegmentLayout(props: any) {
             sections — renders only when a page has 3+ tagged sections. */}
         <SectionJumpNav />
         {props.children}
+        {/* 2026-12-25: on an entity page (edition, player, set, pack) the look-up follows the page's own
+            content; the mount above answers for the tab pages. One of the two renders, never both. */}
+        <WalletSearchBand scope="collection" collectionId={collection.id} placement="bottom" />
       </main>
     </div>
   )

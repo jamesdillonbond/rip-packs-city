@@ -13,7 +13,9 @@ import { describe, it, expect, afterEach, beforeEach, vi } from "vitest"
 import { render, cleanup, act, fireEvent, waitFor, screen } from "@testing-library/react"
 
 const pushMock = vi.fn()
-let mockPath = "/nba-top-shot/edition/223:7506::19"
+// 2026-12-25: a TAB page. This was an edition path until the band moved below the content on
+// entity pages (the last describe block pins that); the properties pinned here are the band's own.
+let mockPath = "/nba-top-shot/market"
 
 vi.mock("next/navigation", () => ({
   usePathname: () => mockPath,
@@ -71,7 +73,7 @@ beforeEach(() => {
   pushMock.mockReset()
   trackMock.mockReset()
   localStorage.clear()
-  mockPath = "/nba-top-shot/edition/223:7506::19"
+  mockPath = "/nba-top-shot/market"
   auth.user = null
   auth.rejects = false
   auth.throws = false
@@ -108,7 +110,7 @@ describe("WalletSearchBand — the rookie board's top slot is the weekly digest 
 describe("WalletSearchBand", () => {
   it("renders the lookup input on a collection tab that is not /overview", () => {
     const { container } = render(<WalletSearchBand scope="collection" collectionId="nba-top-shot" />)
-    // edition/* is 51% of collection_view — the placement exists for this case.
+    // The default path of this file is /nba-top-shot/market.
     expect(container.querySelector("input")).toBeTruthy()
     expect(container.querySelector("[data-rpc-wallet-band='collection']")).toBeTruthy()
   })
@@ -163,7 +165,7 @@ describe("WalletSearchBand", () => {
   })
 
   it("routes a Panini username to the PUBLIC Panini collection tab and logs the lookup", () => {
-    mockPath = "/panini-blockchain/edition/packcard-2420_538246_12857312_29"
+    mockPath = "/panini-blockchain/market"
     const { container } = render(<WalletSearchBand scope="collection" collectionId="panini-blockchain" />)
     const input = container.querySelector("[data-rpc-panini-band] input") as HTMLInputElement
     fireEvent.change(input, { target: { value: " Pallo " } })
@@ -367,5 +369,67 @@ describe("WalletSearchBand", () => {
     expect(hexes).toEqual([])
     expect(html).not.toContain("Barlow Condensed")
     expect(html).not.toContain("Share Tech Mono")
+  })
+})
+
+// 2026-12-25 (phone design pass). The collection layout mounts the band twice, "top" before the
+// page and "bottom" after it, and each mount answers for its own place. Read at 390 px that day the
+// band and the header filled the first screen of an edition page; the Moment's name and price
+// began on the second.
+describe("WalletSearchBand — where it sits on a collection page (2026-12-25)", () => {
+  const BAND = "[data-rpc-wallet-band], [data-rpc-panini-band]"
+  function mounts(path: string, id: string) {
+    mockPath = path
+    const top = render(<WalletSearchBand scope="collection" collectionId={id} placement="top" />)
+    const topCount = top.container.querySelectorAll(BAND).length
+    cleanup()
+    const bottom = render(<WalletSearchBand scope="collection" collectionId={id} placement="bottom" />)
+    const bottomCount = bottom.container.querySelectorAll(BAND).length
+    const placement = bottom.container.querySelector(BAND)?.getAttribute("data-placement") ?? null
+    cleanup()
+    return { topCount, bottomCount, placement }
+  }
+
+  it.each([
+    ["/nba-top-shot/overview", "nba-top-shot"],
+    ["/nba-top-shot/packs", "nba-top-shot"],
+    ["/nfl-all-day/market", "nfl-all-day"],
+    ["/panini-blockchain/market", "panini-blockchain"],
+  ])("a tab page %s carries it above the page and not below", (path, id) => {
+    expect(mounts(path, id)).toMatchObject({ topCount: 1, bottomCount: 0 })
+  })
+
+  it.each([
+    ["/nba-top-shot/player/lebron-james", "nba-top-shot"],
+    ["/nba-top-shot/set/base-set", "nba-top-shot"],
+    ["/nba-top-shot/pack/dist/1234", "nba-top-shot"],
+    ["/nfl-all-day/team/steelers", "nfl-all-day"],
+    ["/panini-blockchain/product/prizm-world-cup", "panini-blockchain"],
+  ])("an entity page %s carries it below the page's content and not above", (path, id) => {
+    expect(mounts(path, id)).toEqual({ topCount: 0, bottomCount: 1, placement: "bottom" })
+  })
+
+  it.each([
+    ["/nba-top-shot/edition/223:7506::19", "nba-top-shot"],
+    ["/nfl-all-day/edition/1234", "nfl-all-day"],
+    ["/panini-blockchain/edition/packcard-2420_538246_12857312_29", "panini-blockchain"],
+  ])("an edition page with its own look-up prompt %s carries no band at all", (path, id) => {
+    expect(mounts(path, id)).toMatchObject({ topCount: 0, bottomCount: 0 })
+  })
+
+  it("an edition page of a collection with NO prompt of its own keeps the band, below the content", () => {
+    // UFC Strike has no entry in lib/auth/anon-value-cta-copy.ts, so its edition page asks nothing itself.
+    expect(mounts("/ufc/edition/SOME-KEY", "ufc")).toEqual({ topCount: 0, bottomCount: 1, placement: "bottom" })
+  })
+
+  it("the two mounts never both render, on any of these paths", () => {
+    for (const [path, id] of [
+      ["/nba-top-shot/overview", "nba-top-shot"], ["/nba-top-shot/sniper", "nba-top-shot"], ["/nba-top-shot/player/x", "nba-top-shot"],
+      ["/nba-top-shot/edition/1:2", "nba-top-shot"], ["/ufc/edition/K", "ufc"], ["/panini-blockchain/line/prizm", "panini-blockchain"],
+      ["/nba-top-shot/collection", "nba-top-shot"], ["/disney-pinnacle/character/stitch", "disney-pinnacle"],
+    ] as const) {
+      const m = mounts(path, id)
+      expect(m.topCount + m.bottomCount, path).toBeLessThanOrEqual(1)
+    }
   })
 })

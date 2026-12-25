@@ -1,0 +1,228 @@
+"use client"
+
+// components/SiteMenu.tsx
+//
+// The whole site, one tap away on a phone (2026-12-25, phone design pass).
+//
+// WHY. Under 768 px the header's job menus (TopNav) are not drawn, and the phone bar has five
+// tabs: Home, My Binder, Market, Packs, Insights. Everything else — Sniper, Teams, Leagues and
+// brands, the challenge, the Trade Block and the trade-in tools, Alerts, Help — was reachable on
+// a phone only from the footer at the bottom of a page or from the home page's cards. Phones carry
+// much of the real traffic (Vercel Web Analytics, 30 days to 12-25: 421 phone visitors, beside 458
+// engaged browsers on every device by the demand read), and over the same 30 days the trade room,
+// the Trade Block and Compare had no engaged visitor on any device, Alerts 2 and Help 1.
+//
+// WHAT. A menu button in the site header, drawn under 768 px only, that opens a full-screen
+// sheet: the collections, then every job group from lib/ia.ts with its pages, then Help, the
+// theme switch and the account doors. It renders FROM the registry, like the header, the phone
+// bar and the footer, so a page added to a group is in this menu with no edit here.
+//
+// It is a dialog (useModalA11y: focus moves in, Tab stays in, Escape closes, focus returns to
+// the button). Choosing a link closes it; so does a route change.
+
+import Link from "next/link"
+import { usePathname } from "next/navigation"
+import { useCallback, useEffect, useId, useState, useSyncExternalStore } from "react"
+import { getSupabaseBrowser } from "@/lib/auth/supabase-client"
+import { getCollection, listedCollections } from "@/lib/collections"
+import { groupForPath, resolveHref, visibleGroups, visibleItems, DEFAULT_COLLECTION } from "@/lib/ia"
+import { accentText } from "@/lib/accent-text"
+import { readRecordedLastCollection, subscribeLastCollection } from "@/lib/active-collection"
+import { useModalA11y } from "@/lib/hooks/useModalA11y"
+import { signinHref, signupHref } from "@/components/auth/AccountCta"
+import ThemeToggle from "@/components/ThemeToggle"
+
+const noRecord = () => null
+
+const CSS = `
+.rpc-site-menu-btn{display:none;align-items:center;justify-content:center;flex-shrink:0;width:36px;height:36px;
+  border:1px solid var(--rpc-border);border-radius:8px;background:var(--rpc-surface);color:var(--rpc-text-primary);cursor:pointer;position:relative;}
+@media (max-width:767.98px){
+  .rpc-site-menu-btn{display:inline-flex;}
+}
+/* Above the concierge launcher (--z-chat 9000), under a toast (--z-toast 9999). */
+.rpc-site-menu{position:fixed;inset:0;z-index:9100;background:var(--rpc-black);color:var(--rpc-text-primary);
+  overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+  padding:0 16px calc(24px + env(safe-area-inset-bottom));}
+.rpc-site-menu-top{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;height:56px;
+  background:var(--rpc-black);border-bottom:1px solid var(--rpc-border);margin:0 -16px;padding:0 16px;}
+.rpc-site-menu-title{font-family:var(--font-display);font-weight:900;font-size:20px;letter-spacing:0.06em;text-transform:uppercase;}
+.rpc-site-menu-close{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;margin-right:-10px;
+  background:none;border:none;color:var(--rpc-text-primary);font-size:22px;cursor:pointer;}
+.rpc-site-menu-section{padding:16px 0;border-bottom:1px solid var(--rpc-border);}
+.rpc-site-menu-label{font-family:var(--font-mono);font-size:10px;letter-spacing:0.16em;text-transform:uppercase;color:var(--rpc-text-muted);margin-bottom:8px;}
+.rpc-site-menu-chips{display:flex;flex-wrap:wrap;gap:8px;}
+.rpc-site-menu-chip{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:999px;
+  border:1px solid var(--rpc-border);font-family:var(--font-display);font-weight:700;font-size:14px;letter-spacing:0.04em;
+  text-transform:uppercase;text-decoration:none;color:var(--rpc-text-secondary);}
+.rpc-site-menu-hub{display:flex;align-items:baseline;justify-content:space-between;gap:12px;min-height:44px;text-decoration:none;color:var(--rpc-text-primary);}
+.rpc-site-menu-hub-name{font-family:var(--font-display);font-weight:900;font-size:22px;letter-spacing:0.04em;text-transform:uppercase;}
+.rpc-site-menu-hub[aria-current="page"] .rpc-site-menu-hub-name{color:var(--rpc-red-text);}
+.rpc-site-menu-job{font-family:var(--font-mono);font-size:11px;letter-spacing:0.04em;color:var(--rpc-text-muted);text-align:right;}
+.rpc-site-menu-items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;list-style:none;margin:0;padding:0;}
+.rpc-site-menu-items a{display:flex;align-items:center;min-height:44px;font-family:var(--font-body);font-size:15px;line-height:1.25;
+  text-decoration:none;color:var(--rpc-text-secondary);}
+.rpc-site-menu-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:16px 0 0;}
+.rpc-site-menu-foot a{display:inline-flex;align-items:center;min-height:44px;font-family:var(--font-mono);font-size:12px;letter-spacing:0.08em;
+  text-transform:uppercase;text-decoration:none;color:var(--rpc-text-secondary);}
+.rpc-site-menu-foot a.rpc-site-menu-primary{padding:0 16px;border-radius:6px;background:var(--rpc-red-fill);font-weight:700;}
+`
+
+export default function SiteMenu() {
+  const pathname = usePathname() ?? "/"
+  // The sheet is open ON a page: the path it was opened on. A route change (a link inside it, the
+  // back button, a redirect) closes it, and it stays closed on the way back: the stored path is
+  // cleared during the render that sees the new one (React's "adjust state while rendering").
+  const [openOn, setOpenOn] = useState<string | null>(null)
+  if (openOn !== null && openOn !== pathname) setOpenOn(null)
+  const open = openOn !== null && openOn === pathname
+  const [signedIn, setSignedIn] = useState(false)
+  const sheetId = useId()
+  const close = useCallback(() => setOpenOn(null), [])
+  const sheetRef = useModalA11y<HTMLDivElement>(open, close)
+
+  // The same scope rule as the header chip (TopNav): the collection in the URL, else the one last
+  // visited, else Top Shot. A Pinnacle pin page lives outside the [collection] group.
+  const [firstSegment = "", secondSegment = ""] = pathname.split("/").filter(Boolean)
+  const urlCollection = getCollection(firstSegment === "pinnacle" && secondSegment === "moment" ? "disney-pinnacle" : firstSegment)?.id ?? null
+  const recorded = useSyncExternalStore(subscribeLastCollection, readRecordedLastCollection, noRecord)
+  const remembered = recorded && getCollection(recorded) ? recorded : null
+  const collectionId = urlCollection ?? remembered ?? DEFAULT_COLLECTION
+
+  useEffect(() => {
+    let active = true
+    let unsubscribe: (() => void) | undefined
+    try {
+      const supabase = getSupabaseBrowser()
+      supabase.auth
+        .getUser()
+        .then(({ data }: { data: { user: unknown } | null }) => {
+          if (active) setSignedIn(!!data?.user)
+        })
+        // A rejected read is not "signed out": leave the state alone (the anon menu is the default).
+        .catch(() => {})
+      const { data: sub } = supabase.auth.onAuthStateChange((_event: string, session: { user?: unknown } | null) => {
+        if (active) setSignedIn(!!session?.user)
+      })
+      unsubscribe = () => sub?.subscription?.unsubscribe()
+    } catch {
+      /* no browser client: the anon menu */
+    }
+    return () => {
+      active = false
+      unsubscribe?.()
+    }
+  }, [])
+
+  // The page behind the sheet must not scroll while it is open.
+  useEffect(() => {
+    if (!open) return
+    const previous = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+    return () => {
+      document.body.style.overflow = previous
+    }
+  }, [open])
+
+  const activeGroup = groupForPath(pathname)
+  const groups = visibleGroups(signedIn)
+
+  return (
+    <>
+      <style>{CSS}</style>
+      <button
+        type="button"
+        className="rpc-site-menu-btn rpc-tap44"
+        aria-label="Menu"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={open ? sheetId : undefined}
+        data-site-menu-button
+        onClick={() => setOpenOn(pathname)}
+      >
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+          <path d="M2 4.5h14M2 9h14M2 13.5h14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+        </svg>
+      </button>
+      {open ? (
+        <div id={sheetId} ref={sheetRef} role="dialog" aria-modal="true" aria-label="Site menu" className="rpc-site-menu" tabIndex={-1} data-site-menu>
+          <div className="rpc-site-menu-top">
+            <span className="rpc-site-menu-title">Menu</span>
+            <button type="button" className="rpc-site-menu-close" aria-label="Close menu" onClick={close}>
+              <span aria-hidden="true">✕</span>
+            </button>
+          </div>
+
+          <nav aria-label="Site menu">
+            <div className="rpc-site-menu-section" data-site-menu-section="collections">
+              <div className="rpc-site-menu-label">Collections</div>
+              <div className="rpc-site-menu-chips">
+                {listedCollections().map((c) => (
+                  <Link
+                    key={c.id}
+                    href={`/${c.id}/overview`}
+                    prefetch={false}
+                    onClick={close}
+                    className="rpc-site-menu-chip"
+                    aria-current={c.id === urlCollection ? "true" : undefined}
+                    style={c.id === urlCollection ? { borderColor: c.accent, color: accentText(c.accent) } : undefined}
+                  >
+                    <span aria-hidden="true">{c.icon}</span> {c.shortLabel}
+                  </Link>
+                ))}
+              </div>
+            </div>
+
+            {groups.map((g) => (
+              <div key={g.id} className="rpc-site-menu-section" data-site-menu-section={g.id}>
+                <Link
+                  href={resolveHref(g.href, collectionId, g.page)}
+                  prefetch={false}
+                  onClick={close}
+                  className="rpc-site-menu-hub"
+                  aria-current={activeGroup === g.id ? "page" : undefined}
+                >
+                  <span className="rpc-site-menu-hub-name">{g.label}</span>
+                  <span className="rpc-site-menu-job">{g.job}</span>
+                </Link>
+                <ul className="rpc-site-menu-items">
+                  {visibleItems(g, signedIn).map((i) => (
+                    <li key={i.href}>
+                      <Link href={resolveHref(i.href, collectionId, i.page)} prefetch={false} onClick={close} data-site-menu-item>
+                        {i.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </nav>
+
+          <div className="rpc-site-menu-foot">
+            {signedIn ? null : (
+              <>
+                {/* brand-exception: white label on the red button, both themes */}
+                <Link href={signupHref(pathname)} prefetch={false} onClick={close} className="rpc-site-menu-primary" style={{ color: "#fff" }}>
+                  Create free account
+                </Link>
+                <Link href={signinHref(pathname)} prefetch={false} onClick={close}>
+                  Sign in
+                </Link>
+              </>
+            )}
+            <Link href="/help/new-to-collecting" prefetch={false} onClick={close}>
+              New to collecting
+            </Link>
+            {/* Help is an item of the signed-in Me group; a signed-out visitor gets it here. */}
+            {signedIn ? null : (
+              <Link href="/help" prefetch={false} onClick={close}>
+                Help
+              </Link>
+            )}
+            <ThemeToggle />
+          </div>
+        </div>
+      ) : null}
+    </>
+  )
+}

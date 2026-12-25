@@ -9,6 +9,7 @@ import RpcLogo from "@/components/RpcLogo";
 import GlobalSearch from "@/components/search/GlobalSearch";
 import SiteFooter from "@/components/SiteFooter";
 import PinwheelDivider from "@/components/visual/PinwheelDivider";
+import SiteMenu from "@/components/SiteMenu";
 import HomeFmvPreview from "@/components/HomeFmvPreview";
 import LiveChallengeBanner from "@/components/challenges/LiveChallengeBanner";
 import { publishedCollections } from "@/lib/collections";
@@ -89,6 +90,9 @@ function HomeHeader() {
               not /dashboard: /dashboard is gated and bounced through proxy.ts. */}
           <AccountCta surface="home_header" size="md" />
         </nav>
+        {/* 2026-12-25: at phone width every link in the nav above is hidden; the menu button is the
+            way to the rest of the site (components/SiteMenu.tsx; drawn under 768 px only). */}
+        <SiteMenu />
       </div>
     </header>
   );
@@ -117,36 +121,10 @@ export function coveringSentence(labels: string[]): string {
   return `Covering ${labels.slice(0, -1).join(", ")}, and ${labels[labels.length - 1]}.`;
 }
 
-const STATS: Array<{ value: string; label: string }> = [
-  // Defensible, non-fabricated values. The collection count is the registry's
-  // published count; "4M+ sales
-  // indexed" is a safe floor (the sales table only grows — live row estimate
-  // ~4.7M on 2026-08-05, and reltuples under-counts between analyzes); "20 MIN"
-  // is the cron cadence; "24/7" reflects the always-on pipeline. Avoid absolute/
-  // stale claims like "100% Uptime" or a precise refresh count that drifts.
-  { value: String(publishedCollections().length), label: "Collections Tracked" },
-  { value: "4M+", label: "Sales Indexed" },
-  { value: "20 MIN", label: "Live Refresh" },
-  { value: "24/7", label: "Live Pipeline" },
-];
-
-const HOW_STEPS: Array<{ n: string; title: string; copy: string }> = [
-  {
-    n: "01",
-    title: "SEARCH",
-    copy: "Type any wallet, username, or moment. No signup, no API key.",
-  },
-  {
-    n: "02",
-    title: "ANALYZE",
-    copy: "We pull live FMV from sales data, real listings from Top Shot, badges, serials, and series labels.",
-  },
-  {
-    n: "03",
-    title: "ACT",
-    copy: "Find underpriced deals, track portfolio value over time, and complete sets faster.",
-  },
-];
+// 2026-12-25 (phone design pass): the stats band ("4M+ sales indexed", "20 MIN live refresh",
+// "24/7 live pipeline") and the three "How it works" cards (Search / Analyze / Act) are gone.
+// Neither told a visitor something they could use or check, and at phone width they were two
+// screens between the search box and the first thing to tap. The page was 11 screens at 390 px.
 
 const DEPTH_BULLETS: Array<{ icon: string; copy: string }> = [
   { icon: "◈", copy: "Outlier-filtered FMV with distributional shape (p10 / p50 / p90)." },
@@ -177,8 +155,6 @@ const DEPTH_BULLETS: Array<{ icon: string; copy: string }> = [
 // nothing about anyone else's prices.
 const TRUST: Array<{ copy: string; link?: { label: string; href: string } }> = [
   { copy: "Built in Portland, Oregon by an independent collector." },
-  { copy: "Live pipelines updated every 20 minutes." },
-  { copy: "Automated monitoring and alerting on every data pipeline." },
   {
     copy: "We publish how much of our pricing rests on recent sales, per collection.",
     link: { label: "See the figures", href: "/legal/fmv-methodology#accuracy" },
@@ -239,10 +215,8 @@ export default function HomePageMarketing() {
         [data-theme="light"] .rpc-home-root{--rpc-home-body:var(--rpc-text-secondary);}
         .rpc-home-sub{font-family:var(--font-mono);font-size:14px;line-height:1.65;color:var(--rpc-home-body);max-width:640px;margin-inline:auto;}
         .rpc-home-section{padding:96px 24px;}
-        .rpc-home-stats-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;}
-        .rpc-home-collection-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;}
-        .rpc-home-how-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;}
-        .rpc-home-depth-grid{display:grid;grid-template-columns:1.1fr 1fr;gap:48px;align-items:start;}
+                .rpc-home-collection-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;}
+                .rpc-home-depth-grid{display:grid;grid-template-columns:1.1fr 1fr;gap:48px;align-items:start;}
         .rpc-home-doors{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;}
         .rpc-home-door{background:var(--rpc-surface);border:1px solid var(--rpc-border);border-radius:12px;padding:18px 16px;display:flex;flex-direction:column;gap:8px;min-width:0;}
         .rpc-home-door-title{font-family:var(--font-display);font-weight:900;font-size:22px;letter-spacing:0.04em;text-transform:uppercase;color:var(--rpc-text-primary);text-decoration:none;}
@@ -256,26 +230,26 @@ export default function HomePageMarketing() {
         .rpc-home-door-list a:hover{color:var(--rpc-text-primary);text-decoration-color:currentColor;}
         .rpc-home-door-hint{color:var(--rpc-text-muted);font-size:12px;}
         .rpc-home-trophy-grid{display:grid;grid-template-columns:1fr 1.2fr;gap:48px;align-items:center;}
-        .rpc-home-trust-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;}
+        .rpc-home-trust-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;}
         .rpc-home-collection-tile{transition:transform var(--transition-fast),border-color var(--transition-fast),box-shadow var(--transition-fast);}
         .rpc-home-collection-tile:hover{transform:translateY(-4px);}
         @media (max-width:1024px){ .rpc-home-doors{grid-template-columns:repeat(2,minmax(0,1fr));} }
         @media (max-width:768px){
-          .rpc-home-section{padding:64px 16px;}
+          .rpc-home-section{padding:40px 16px;}
           .rpc-home-h1{font-size:36px;}
           .rpc-home-h2{font-size:28px;}
           .rpc-home-sub{font-size:13px;}
-          .rpc-home-stats-row{grid-template-columns:repeat(2,minmax(0,1fr));}
           .rpc-home-collection-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
-          .rpc-home-how-grid{grid-template-columns:1fr;}
           .rpc-home-depth-grid{grid-template-columns:1fr;gap:24px;}
           .rpc-home-doors{grid-template-columns:1fr;}
           .rpc-home-trophy-grid{grid-template-columns:1fr;gap:24px;}
           .rpc-home-trust-grid{grid-template-columns:1fr;gap:14px;}
           .rpc-home-nav a{display:none;}
+          /* This header hides its nav links at 768 px and under; the menu button's own rule starts
+             just below 768, so the one width in between (an iPad held upright) gets it here. */
+          .rpc-home-header-inner .rpc-site-menu-btn{display:inline-flex;}
           .rpc-home-header-inner{padding:0 14px;}
           .rpc-home-hero{min-height:auto !important;justify-content:flex-start !important;padding-top:40px;padding-bottom:48px;}
-          .rpc-home-stat-label{font-size:11px !important;}
         }
         @media (max-width:380px){
           .rpc-home-h1{font-size:32px;}
@@ -318,7 +292,7 @@ export default function HomePageMarketing() {
           What is your <span className="rpc-home-h1-accent">collection</span> worth?
         </h1>
         <p className="rpc-home-sub">
-          Paste a Top Shot username or a Flow or Solana wallet and see everything it holds priced at live FMV — free, no signup. {coveringSentence(collections.map((c) => c.label))}
+          Paste a Top Shot username or a Flow or Solana wallet and see everything it holds, priced.
         </p>
         <WalletSearch
             surface="home"
@@ -350,7 +324,7 @@ export default function HomePageMarketing() {
             Create free account →
           </Link>
           <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--rpc-text-muted)", letterSpacing: "0.04em", lineHeight: 1.6, maxWidth: 520 }}>
-            Email in, link back — no password, no invite. Then add what you collect (a Dapper username, a Panini username or a Solana wallet) and your binder, trophy case and FMV alerts are yours.
+            No password. An account keeps your binder, trophy case and price alerts.
           </div>
           {/* 2026-11-27: the beginner's guide, for a visitor who doesn't collect yet. */}
           <Link
@@ -363,90 +337,10 @@ export default function HomePageMarketing() {
         </div>
       </section>
 
-      {/* LIVE STATS BAND */}
-      <section
-        style={{
-          background: "var(--rpc-surface)",
-          borderTop: "1px solid var(--rpc-red-border)",
-          borderBottom: "1px solid var(--rpc-border)",
-          padding: "32px 16px",
-        }}
-      >
-        <div className="rpc-home-stats-row" style={{ maxWidth: 1100, margin: "0 auto" }}>
-          {STATS.map((s, i) => (
-            <div
-              key={s.label}
-              style={{
-                textAlign: "center",
-                padding: "8px 12px",
-                borderLeft: i === 0 ? "none" : "1px solid var(--rpc-border)",
-              }}
-            >
-              <div
-                style={{
-                  fontFamily: "var(--font-display)",
-                  fontWeight: 900,
-                  fontSize: 32,
-                  letterSpacing: "0.04em",
-                  color: "var(--rpc-text-primary)",
-                  lineHeight: 1,
-                }}
-              >
-                {s.value}
-              </div>
-              <div
-                className="rpc-home-stat-label"
-                style={{
-                  marginTop: 6,
-                  fontFamily: "var(--font-mono)",
-                  fontSize: 9,
-                  letterSpacing: "0.2em",
-                  textTransform: "uppercase",
-                  color: "var(--rpc-text-muted)",
-                }}
-              >
-                {s.label}
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* THE FIVE DOORS (IA Phase 3, 2026-11-06). The homepage pitches pillars,
-          not features: one card per job group from lib/ia.ts (the same groups
-          the header, mobile bar and footer use), each naming its hub and a few
-          of its pages. The sections these replaced ("Things Top Shot won't tell
-          you", the Fast Break promo, "Find your edge") each pitched ONE feature;
-          those features are items inside a door now.
-          docs/strategy/features/information-architecture-2026-11-06.md */}
-      <section className="rpc-home-section" aria-labelledby="home-doors-h2">
-        <div style={{ maxWidth: 1100, margin: "0 auto" }}>
-          <div style={{ textAlign: "center", marginBottom: 28 }}>
-            <div className="rpc-home-eyebrow">◈ WHERE TO START ◈</div>
-            <h2 id="home-doors-h2" className="rpc-home-h2" style={{ marginTop: 12 }}>FIVE JOBS. ONE PLACE EACH.</h2>
-          </div>
-          <div className="rpc-home-doors">
-            {visibleGroups(false).map((g) => (
-              <article key={g.id} className="rpc-home-door" data-home-door={g.id}>
-                <Link href={resolveHref(g.href, DEFAULT_COLLECTION, g.page)} className="rpc-home-door-title">
-                  {g.label} →
-                </Link>
-                <div className="rpc-home-door-job">{g.job}</div>
-                <ul className="rpc-home-door-list">
-                  {visibleItems(g, false).slice(0, 4).map((i) => (
-                    <li key={i.href}>
-                      <Link href={resolveHref(i.href, DEFAULT_COLLECTION, i.page)} prefetch={false}>{i.label}</Link>
-                      {i.hint ? <span className="rpc-home-door-hint"> — {i.hint}</span> : null}
-                    </li>
-                  ))}
-                </ul>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
-
+      {/* 2026-12-25: the collection tiles come straight after the search box. Over the 30 days to 12-25
+          a visitor's next page after this one was a wallet look-up (39), sign-in (14), the dashboard (9)
+          or a collection's Packs or Binder (11); the tiles are the shortest way to a collection, and at
+          phone width they sat three screens down. */}
       {/* COLLECTIONS */}
       <section id="collections" className="rpc-home-section">
         <div style={{ maxWidth: 1200, margin: "0 auto" }}>
@@ -461,7 +355,7 @@ export default function HomePageMarketing() {
                 color: "var(--rpc-text-muted)",
               }}
             >
-              Every published collection — Flow and Solana — in one analytics surface.
+              {coveringSentence(collections.map((c) => c.label))}
             </div>
             {/* 2026-11-26: Panini and Candy each cover many leagues and brands — the map of all of them. */}
             <Link
@@ -547,60 +441,42 @@ export default function HomePageMarketing() {
         </div>
       </section>
 
-      <PinwheelDivider />
-
-      {/* HOW IT WORKS */}
-      <section
-        id="how-it-works"
-        className="rpc-home-section"
-        style={{ background: "var(--rpc-surface)", borderTop: "1px solid var(--rpc-border)" }}
-      >
+      {/* THE FIVE DOORS (IA Phase 3, 2026-11-06). The homepage pitches pillars,
+          not features: one card per job group from lib/ia.ts (the same groups
+          the header, mobile bar and footer use), each naming its hub and a few
+          of its pages. The sections these replaced ("Things Top Shot won't tell
+          you", the Fast Break promo, "Find your edge") each pitched ONE feature;
+          those features are items inside a door now.
+          docs/strategy/features/information-architecture-2026-11-06.md */}
+      <section className="rpc-home-section" aria-labelledby="home-doors-h2">
         <div style={{ maxWidth: 1100, margin: "0 auto" }}>
-          <div style={{ textAlign: "center", marginBottom: 40 }}>
-            <div className="rpc-home-eyebrow">◈ HOW IT WORKS ◈</div>
-            <h2 className="rpc-home-h2" style={{ marginTop: 12 }}>
-              FROM SEARCH TO ACTION IN SECONDS
-            </h2>
+          <div style={{ textAlign: "center", marginBottom: 28 }}>
+            <div className="rpc-home-eyebrow">◈ WHERE TO START ◈</div>
+            <h2 id="home-doors-h2" className="rpc-home-h2" style={{ marginTop: 12 }}>FIVE JOBS. ONE PLACE EACH.</h2>
           </div>
-
-          <div className="rpc-home-how-grid">
-            {HOW_STEPS.map((step) => (
-              <div
-                key={step.n}
-                style={{
-                  background: "var(--rpc-surface-raised)",
-                  border: "1px solid var(--rpc-border)",
-                  borderLeft: "3px solid var(--rpc-red)",
-                  borderRadius: "var(--radius-md)",
-                  padding: "22px 22px 24px",
-                }}
-              >
-                <div
-                  style={{
-                    fontFamily: "var(--font-mono)",
-                    fontSize: 11,
-                    letterSpacing: "0.2em",
-                    color: "var(--rpc-red-text)",
-                  }}
-                >
-                  {step.n} / {step.title}
-                </div>
-                <div
-                  style={{
-                    marginTop: 14,
-                    fontFamily: "var(--font-mono)",
-                    fontSize: 13,
-                    lineHeight: 1.6,
-                    color: "var(--rpc-home-body)",
-                  }}
-                >
-                  {step.copy}
-                </div>
-              </div>
+          <div className="rpc-home-doors">
+            {visibleGroups(false).map((g) => (
+              <article key={g.id} className="rpc-home-door" data-home-door={g.id}>
+                <Link href={resolveHref(g.href, DEFAULT_COLLECTION, g.page)} className="rpc-home-door-title">
+                  {g.label} →
+                </Link>
+                <div className="rpc-home-door-job">{g.job}</div>
+                <ul className="rpc-home-door-list">
+                  {visibleItems(g, false).slice(0, 4).map((i) => (
+                    <li key={i.href}>
+                      <Link href={resolveHref(i.href, DEFAULT_COLLECTION, i.page)} prefetch={false}>{i.label}</Link>
+                      {i.hint ? <span className="rpc-home-door-hint"> — {i.hint}</span> : null}
+                    </li>
+                  ))}
+                </ul>
+              </article>
             ))}
           </div>
         </div>
       </section>
+
+
+      <PinwheelDivider />
 
       {/* DEPTH FOLD */}
       <section className="rpc-home-section">
@@ -792,7 +668,7 @@ export default function HomePageMarketing() {
           <div className="rpc-home-eyebrow">◈ FREE ◈</div>
           <h2 className="rpc-home-h2">FREE. NO INVITE NEEDED.</h2>
           <p className="rpc-home-sub">
-            Searching wallets and public insights are free with no signup. A free account — instant, no invite needed — adds saved wallets, FMV alerts, and portfolio tracking over time.
+            Look-ups and every Insights board need no account. A free account saves your wallet, your alerts and your history.
           </p>
           <Link
             href="/login?intent=signup"

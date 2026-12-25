@@ -1680,6 +1680,42 @@ tr[class*="rpc-holo-"]::after { content: none !important; }
   }
 }
 
+/* Edition page hero (2026-12-25, phone design pass). Desktop is unchanged: the slab
+   on the left, the info column on the right with the head block (name, set, FMV)
+   first. At phone width the info column dissolves and the head block is ordered
+   before the slab, so the name and the price are on the first screen; the slab is
+   narrower so the page's own sections start sooner. These are classes, not inline
+   styles, because an inline display or max-width cannot be overridden here. */
+.rpc-edition-info,
+.rpc-edition-head {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.rpc-edition-price {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.rpc-edition-slab {
+  width: 100%;
+  max-width: 320px;
+}
+@media (max-width: 640px) {
+  .rpc-edition-info {
+    display: contents;
+  }
+  .rpc-edition-head {
+    order: -1;
+    gap: 6px;
+  }
+  .rpc-edition-slab {
+    max-width: 250px;
+    margin-inline: auto;
+  }
+}
+
 /* Collection overview — KPI row + the side-by-side data panels (Sniper Deals |
    Pipeline, Recent Top Sales | Community). Inline styles can't carry a media
    query, so the layout lives here: desktop keeps the multi-column grid, phones

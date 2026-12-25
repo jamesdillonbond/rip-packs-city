@@ -4,6 +4,27 @@ import ThemeToggle from "@/components/ThemeToggle";
 import { publishedChainsBadge, listedCollections } from "@/lib/collections";
 import { CANDY_MLB_PUBLIC, PANINI_PUBLIC } from "@/lib/launch-flags";
 import { IA_GROUPS, resolveHref, visibleItems, DEFAULT_COLLECTION } from "@/lib/ia";
+import FooterLinkGroup from "@/components/FooterLinkGroup";
+
+// 2026-12-25: the link columns fold at phone width (components/FooterLinkGroup.tsx has the
+// measurement). The label and the open/closed rules live here, in a stylesheet a media query
+// can reach, never inline.
+const FOOTER_GROUP_CSS = `
+.rpc-footer-group-label{font-size:var(--text-xs);letter-spacing:0.15em;text-transform:uppercase;color:var(--rpc-text-muted);margin-bottom:8px;}
+.rpc-footer-group-toggle{display:none;}
+.rpc-footer-group-links{display:flex;flex-direction:column;}
+@media (max-width:640px){
+  .rpc-footer-nav{display:block!important;padding:4px 24px!important;}
+  .rpc-footer-group{border-bottom:1px solid var(--rpc-border);}
+  .rpc-footer-group:last-child{border-bottom:none;}
+  .rpc-footer-group-label{display:none;}
+  .rpc-footer-group-toggle{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;padding:0;
+    background:none;border:none;cursor:pointer;font-family:var(--font-mono);font-size:var(--text-xs);letter-spacing:0.15em;
+    text-transform:uppercase;color:var(--rpc-text-secondary);}
+  .rpc-footer-group[data-open="false"] .rpc-footer-group-links{display:none;}
+  .rpc-footer-group-links{padding-bottom:10px;}
+}
+`;
 
 // IA Phase 2 (2026-11-06): the footer renders the same job groups the header
 // does, from lib/ia.ts — public items only (the footer is anon-facing and a
@@ -134,8 +155,10 @@ export default function SiteFooter() {
       {/* Explore — internal links into the public Insights hubs + per-collection
           overviews. Renders on every footer-bearing page so the entity corpus
           and the insights surfaces are reachable by a crawler from anywhere. */}
+      <style>{FOOTER_GROUP_CSS}</style>
       <nav
         aria-label="Explore Rip Packs City"
+        className="rpc-footer-nav"
         style={{
           borderTop: "1px solid var(--rpc-border)",
           padding: "18px 24px",
@@ -149,70 +172,31 @@ export default function SiteFooter() {
         {FOOTER_GROUP_IDS.map((id) => {
           const g = IA_GROUPS.find((x) => x.id === id)!;
           return (
-            <div key={g.id} data-ia-footer-group={g.id}>
-              <div
-                style={{
-                  fontSize: "var(--text-xs)",
-                  letterSpacing: "0.15em",
-                  textTransform: "uppercase",
-                  color: "var(--rpc-text-muted)",
-                  marginBottom: 8,
-                }}
-              >
-                {g.label}
-              </div>
-              <div style={{ display: "flex", flexDirection: "column" }}>
-                {visibleItems(g, false).map((l) => (
-                  <Link key={l.href} href={resolveHref(l.href, DEFAULT_COLLECTION, l.page)} style={FOOTER_LINK_STYLE}>
-                    {l.label}
-                  </Link>
-                ))}
-              </div>
-            </div>
+            <FooterLinkGroup key={g.id} label={g.label} groupId={g.id}>
+              {visibleItems(g, false).map((l) => (
+                <Link key={l.href} href={resolveHref(l.href, DEFAULT_COLLECTION, l.page)} style={FOOTER_LINK_STYLE}>
+                  {l.label}
+                </Link>
+              ))}
+            </FooterLinkGroup>
           );
         })}
 
-        <div>
-          <div
-            style={{
-              fontSize: "var(--text-xs)",
-              letterSpacing: "0.15em",
-              textTransform: "uppercase",
-              color: "var(--rpc-text-muted)",
-              marginBottom: 8,
-            }}
-          >
-            Insights
-          </div>
-          <div style={{ display: "flex", flexDirection: "column" }}>
-            {INSIGHTS_LINKS.map((l) => (
-              <Link key={l.href} href={l.href} style={FOOTER_LINK_STYLE}>
-                {l.label}
-              </Link>
-            ))}
-          </div>
-        </div>
+        <FooterLinkGroup label="Insights">
+          {INSIGHTS_LINKS.map((l) => (
+            <Link key={l.href} href={l.href} style={FOOTER_LINK_STYLE}>
+              {l.label}
+            </Link>
+          ))}
+        </FooterLinkGroup>
 
-        <div>
-          <div
-            style={{
-              fontSize: "var(--text-xs)",
-              letterSpacing: "0.15em",
-              textTransform: "uppercase",
-              color: "var(--rpc-text-muted)",
-              marginBottom: 8,
-            }}
-          >
-            Collections
-          </div>
-          <div style={{ display: "flex", flexDirection: "column" }}>
-            {collectionLinks.map((l) => (
-              <Link key={l.href} href={l.href} style={FOOTER_LINK_STYLE}>
-                {l.label}
-              </Link>
-            ))}
-          </div>
-        </div>
+        <FooterLinkGroup label="Collections">
+          {collectionLinks.map((l) => (
+            <Link key={l.href} href={l.href} style={FOOTER_LINK_STYLE}>
+              {l.label}
+            </Link>
+          ))}
+        </FooterLinkGroup>
       </nav>
 
       {/* Bottom strip */}
