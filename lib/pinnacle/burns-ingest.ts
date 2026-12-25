@@ -7,7 +7,9 @@
 //
 // Each window is written with its cursor in one transaction (ingest_pinnacle_burns); any unread chunk throws, so the
 // cursor never passes blocks that were not read. After the write, sales whose pin was destroyed before anything named
-// it take their render_id from the burn's editionID (pinnacle_sales_fill_render_from_burns).
+// it take their render_id from the burn's editionID (pinnacle_sales_fill_render_from_burns), and burned pins leave the
+// wallet cache (purge_burned_pinnacle_wmc): a wallet is only re-read on its own schedule, so until 2026-12-24 a pin
+// burned by a collector stayed in their collection and its value for days.
 
 import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat"
 
@@ -22,6 +24,8 @@ const CONCURRENCY = 12
 export const BURN_BLOCKS_PER_TICK = 500_000
 /** Blocks per write, so one catch-up tick is several small transactions. */
 const WINDOW = 25_000
+/** Burned pins removed from the wallet cache per tick, at most. The largest wallet RPC tracks holds ~23,000 pins. */
+export const PURGE_CAP = 25_000
 
 interface FlowEventBlock {
   block_height: string
@@ -159,6 +163,11 @@ export async function runPinnacleBurns(db: any, sealedHeight: number, fetchImpl:
     const { data: named, error: nErr } = await db.rpc("pinnacle_sales_fill_render_from_burns")
     if (nErr) throw new Error(`name sales: ${nErr.message}`)
     out.extra.sales_named = named
+    const { data: purged, error: pErr } = await db.rpc("purge_burned_pinnacle_wmc", { p_max_rows: PURGE_CAP })
+    if (pErr) throw new Error(`purge wallet cache: ${pErr.message}`)
+    if (typeof purged?.deleted !== "number") throw new Error("purge wallet cache: returned no count")
+    if (purged.refused) throw new Error(`purge wallet cache: refused, ${purged.rows} rows is over ${PURGE_CAP}`)
+    out.extra.cache_rows_removed = purged.deleted
   } catch (e) {
     out.ok = false
     out.error = e instanceof Error ? e.message : String(e)

@@ -20,7 +20,7 @@ const flow = (over: (type: string, from: number) => Response | null = () => null
     const hit = from === 1
     return Response.json([{ block_height: "7", block_timestamp: "2026-12-23T21:54:12.972Z", events: hit ? [{ transaction_id: "tx1", payload: type === BURN_EVENT ? burnPayload : wdPayload }] : [] }])
   }) as unknown as typeof fetch
-const makeDb = (cursor: number | null, write: { data?: unknown; error?: { message: string } | null } = { data: 1 }) => {
+const makeDb = (cursor: number | null, write: { data?: unknown; error?: { message: string } | null } = { data: 1 }, purge: { data?: unknown; error?: { message: string } } = { data: { refused: false, rows: 2, deleted: 2, wallets: 1 } }) => {
   const calls: [string, Record<string, unknown>][] = []
   return {
     calls,
@@ -28,6 +28,7 @@ const makeDb = (cursor: number | null, write: { data?: unknown; error?: { messag
     rpc: async (fn: string, args: Record<string, unknown> = {}) => {
       calls.push([fn, args])
       if (fn === "ingest_pinnacle_burns") return { data: write.data ?? null, error: write.error ?? null }
+      if (fn === "purge_burned_pinnacle_wmc") return { data: purge.data ?? null, error: purge.error ?? null }
       return { data: 3, error: null }
     },
   }
@@ -56,12 +57,22 @@ describe("readBurns", () => {
 })
 
 describe("runPinnacleBurns", () => {
-  it("writes each window with its bounds, then names sales", async () => {
+  it("writes each window with its bounds, then names sales and clears burned pins from the wallet cache", async () => {
     const db = makeDb(0)
     const r = await runPinnacleBurns(db, 500, flow())
-    expect(r).toMatchObject({ ok: true, found: 1, written: 1, cursorBefore: 0, cursorAfter: 500, extra: { blocks_behind: 0, sales_named: 3 } })
-    expect(db.calls.map(([f]) => f)).toEqual(["ingest_pinnacle_burns", "pinnacle_sales_fill_render_from_burns"])
+    expect(r).toMatchObject({ ok: true, found: 1, written: 1, cursorBefore: 0, cursorAfter: 500, extra: { blocks_behind: 0, sales_named: 3, cache_rows_removed: 2 } })
+    expect(db.calls.map(([f]) => f)).toEqual(["ingest_pinnacle_burns", "pinnacle_sales_fill_render_from_burns", "purge_burned_pinnacle_wmc"])
     expect(db.calls[0][1]).toMatchObject({ p_from: 1, p_to: 500 })
+  })
+  it("a purge that errors, refuses or returns no count fails the run; the cursor keeps what was written", async () => {
+    for (const [purge, error] of [
+      [{ error: { message: "timeout" } }, /purge wallet cache: timeout/],
+      [{ data: { refused: true, rows: 30000, deleted: 0 } }, /refused, 30000 rows/],
+      [{ data: null }, /no count/],
+    ] as const) {
+      const r = await runPinnacleBurns(makeDb(0, { data: 1 }, purge), 500, flow())
+      expect(r).toMatchObject({ ok: false, error: expect.stringMatching(error), cursorAfter: 500 })
+    }
   })
   it("a missing cursor is a failure, never a start from the tip", async () => {
     const db = makeDb(null)

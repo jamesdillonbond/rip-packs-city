@@ -60,7 +60,7 @@ export default function PinnacleSpares() {
   }
 
   return (
-    <section id="your-spares" data-testid="pinnacle-spares" style={{ background: "var(--rpc-surface)", border: "1px solid var(--rpc-border-subtle)", borderRadius: 8, padding: 14, display: "flex", flexDirection: "column", gap: 12 }}>
+    <section id="your-spares" data-testid="pinnacle-spares" style={{ scrollMarginTop: 72, background: "var(--rpc-surface)", border: "1px solid var(--rpc-border-subtle)", borderRadius: 8, padding: 14, display: "flex", flexDirection: "column", gap: 12 }}>
       <h2 style={{ margin: 0, fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 18, textTransform: "uppercase", color: "var(--rpc-text-primary)" }}>Your spares</h2>
       <p style={text}>Thinking of using The Forge? See which pins you hold more than one of, and what each extra copy is worth.</p>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
