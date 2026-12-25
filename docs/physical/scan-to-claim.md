@@ -5,12 +5,12 @@ your cards to claim them into your profile' type of approach."
 
 > **Status, 2026-12-25 12 AM PT (thread closed).** Live for Trevor's account only (`PHYSICAL_SCAN=users`): scan one card, a
 > stack or a slab label; search by name; import and export; printings; set checklists; packs opened; sealed products;
-> an opt-in public section; slab disputes. Nobody has saved a card, a box or an opening yet.
-> **Waiting on Trevor:** ten real cards (Stack → Pick photos; 8 of 10 right is the pass), TCGplayer's say-so (draft in
-> the Project doc `claude/tcgplayer-permission-note-2026-12-24.md`, not sent), and `PSA_API_TOKEN` in Vercel. The first two
-> decide whether this opens to everyone (`PHYSICAL_SCAN=1`).
-> **Never tested for real:** a phone camera, a real PSA answer, a real TCGplayer or Collectr export file, and the
-> signed-in pages on the live site. The dated sections below are the record; the newest is last. A scheduled check on
+> an opt-in public section; slab disputes. **12-25 afternoon:** his first nine real cards saved from his phone, all right,
+> none typed, which passes the scan test. Cards that share a number now settle themselves (last section).
+> **Waiting on Trevor:** TCGplayer's say-so (draft in the Project doc `claude/tcgplayer-permission-note-2026-12-24.md`, not
+> sent), which decides whether this opens to everyone (`PHYSICAL_SCAN=1`), and `PSA_API_TOKEN` in Vercel.
+> **Never tested for real:** a real PSA answer, a real TCGplayer or Collectr export file, and the
+> signed-in pages on the live site other than the scanner. The dated sections below are the record; the newest is last. A scheduled check on
 > 12-28 reads all of this and reports.
 
 ## What is built (as first written, 12-22; the later sections win)
@@ -203,3 +203,25 @@ catalogue card; profile-page display for other collectors (nothing is public yet
   ours. It is separate so the cards file still goes back into the importer whole.
 - `/sealed` logged one slow read at 11:13 PM PT on 12-24 (over its 10 s limit) while refreshing the Pokémon view in the
   background. The page kept its last good copy. The database was busy that hour; seen twice since 12-21, so no change made.
+
+### 2026-12-25 — two cards, one number
+
+Trevor's first nine real cards saved, all nine right, none typed; a few had to be picked from a list ("we should get that dialed in so no confusion"). That passes the scan test (8 of 10 without typing), nine cards in.
+
+- **Why it asked.** Pokémon reuses numbers: 017/159 is Floragato (Journey Together) and Calyrex (Crown Zenith). 47 % of cards from 2023 on (2,817 of 5,959, 12-25) share a number with another set. The set code settles it, and the reader often had it, but the Pokédex text on the right landed between the code and the number ("JTG Ifitsenses… 052/159"), so the parser saw a bare number.
+- **Now** (`lib/physical/card-tie.ts`): with several cards for a number, look in everything that was read for one candidate's set code, then its name; the name costs one more read of the top of the picture, only when still tied. The copyright year narrows what is left. Two readings that disagree, or nothing found, still asks.
+- ⚠ **The year never decides alone**, though it was read right 257 times in 257. With one digit of the number misread, a wrong card from the right year fits it too (Purrloin became Sunkern).
+- **A stamped reprint** (Prize Pack, Trick or Trade, World Championship…) of the same card gives way to the card's own set. "Not this one?" on a stack line brings the list back.
+- **Two patterns of one card in one set** (Poké Ball, Master Ball) still ask. Only an eye can tell.
+- **One card at a time** now arrives picked when there is no doubt; it always needed a tap before.
+- Nothing more is sent: the name and the year are compared on the phone.
+
+Measured on simulated phone photos of cards that share a number, 26 sets from 2012 to 2026 (high-resolution card images, tilted, blurred, a third with glare):
+
+| | Picked by itself, before | after | Wrong picks | Still asks | No number read |
+|---|---|---|---|---|---|
+| Fresh cards, camera (154) | 25 | **120** | 0 | 16 (8 are patterns) | 18 |
+| Fresh cards, photo (154) | 21 | **129** | 0 | 10 (9 are patterns) | 15 |
+| Trevor's nine, 16 shots each (144) | 102 | **144** | 0 | 0 | 0 |
+
+Through the real component in Chrome: six cards by a pretend camera and nine as photos, all settled, none asked. Not covered: Safari's engine this time, and a real phone.

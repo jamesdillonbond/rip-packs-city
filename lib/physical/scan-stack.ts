@@ -15,6 +15,8 @@ export type StackCard = {
   image_url: string | null
   market_usd: number | null
   set_match: boolean
+  set_code?: string | null
+  released_on?: string | null
   fuzzy?: boolean
   printings?: string[] | null
 }
@@ -25,6 +27,8 @@ export type StackItem = {
   cards: StackCard[]
   /** The card it is; null until the collector says which. */
   picked: string | null
+  /** The card the scanner chose by itself, if it did. */
+  auto?: string | null
   printing: string | null
   quantity: number
   /** Copies already on the profile, so a second try saves only the rest. */
@@ -71,16 +75,15 @@ export function certain(cards: StackCard[]): string | null {
 }
 
 /**
- * Newest first. Another copy of a card that needed no asking raises its count. One that did need asking is a new line: the
+ * picked: the card the scanner settled on, null to ask. Newest first. Another copy of a card that needed no asking raises its count. One that did need asking is a new line: the
  * second Luffy with that number can be a different picture.
  */
-export function addToStack(items: StackItem[], line: string, cards: StackCard[], key: string): StackItem[] {
-  const picked = certain(cards)
+export function addToStack(items: StackItem[], line: string, cards: StackCard[], key: string, picked: string | null = certain(cards)): StackItem[] {
   const only = cards.find((c) => c.single_id === picked)?.printings
   const printing = only?.length === 1 ? only[0] : null
-  const have = picked ? items.find((i) => i.picked === picked && certain(i.cards) === picked && i.printing === printing) : undefined
+  const have = picked ? items.find((i) => i.picked === picked && i.auto === picked && i.printing === printing) : undefined
   if (have) return [{ ...have, quantity: Math.min(999, have.quantity + 1), error: undefined }, ...items.filter((i) => i !== have)]
-  return [{ key, line, cards, picked, printing, quantity: 1, saved: 0 }, ...items]
+  return [{ key, line, cards, picked, auto: picked, printing, quantity: 1, saved: 0 }, ...items]
 }
 
 export const leftToSave = (i: StackItem) => (i.picked ? Math.max(0, i.quantity - i.saved) : 0)

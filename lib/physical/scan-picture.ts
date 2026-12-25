@@ -31,13 +31,18 @@ export function frameUnderGuide(v: HTMLVideoElement, guide: Crop): HTMLCanvasEle
   return cut(v, v.videoWidth, v.videoHeight, underGuide({ w: v.videoWidth, h: v.videoHeight }, { w: v.clientWidth, h: v.clientHeight }, around(guide)))
 }
 
+/** The half of the frame above the guide, where the card's name is. All of the frame, not only the part the preview shows. */
+export const aboveGuide = (v: HTMLVideoElement): HTMLCanvasElement => cut(v, v.videoWidth, v.videoHeight, UPPER)
+const UPPER: Crop = { x: 0, y: 0, w: 1, h: 0.5 }
+
 /**
  * The looks to take at a photo, in order. Every covered game prints its line at the foot of the card, so the lower half
  * first. A close-up of the line, or a card high in the picture, is found by the second look at all of it.
+ * upper is only for the name, when several cards carry the number.
  */
-export function photoLooks(img: HTMLImageElement): { whole: () => HTMLCanvasElement; lower: () => HTMLCanvasElement } {
+export function photoLooks(img: HTMLImageElement): { whole: () => HTMLCanvasElement; lower: () => HTMLCanvasElement; upper: () => HTMLCanvasElement } {
   const at = (crop: Crop) => () => cut(img, img.naturalWidth, img.naturalHeight, crop)
-  return { whole: at({ x: 0, y: 0, w: 1, h: 1 }), lower: at({ x: 0, y: 0.5, w: 1, h: 0.5 }) }
+  return { whole: at({ x: 0, y: 0, w: 1, h: 1 }), lower: at({ x: 0, y: 0.5, w: 1, h: 0.5 }), upper: at(UPPER) }
 }
 
 /** Opens a photo for reading. The address it is read from is freed either way. */

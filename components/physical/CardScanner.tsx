@@ -14,6 +14,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { cardFound, cardLine, parseCardText, SCAN_GAMES, type ScanGame } from "@/lib/physical/card-scan"
+import { whichCard } from "@/lib/physical/card-tie"
 import { certCandidates } from "@/lib/physical/psa"
 import CertDispute from "@/components/physical/CertDispute"
 import ScanStack from "@/components/physical/ScanStack"
@@ -22,7 +23,7 @@ import { cardDay } from "@/lib/physical/profile-section"
 import { TCGPLAYER_CREDIT } from "@/lib/physical/price-credit"
 import { refusal } from "@/lib/physical/refusal"
 import { reloadIfAnotherPagesHeaders } from "@/lib/physical/scan-document"
-import { frameUnderGuide, GUIDE, GUIDE_SLAB, photoLooks, READER_LOADING, startReader, withPhoto } from "@/lib/physical/scan-picture"
+import { aboveGuide, frameUnderGuide, GUIDE, GUIDE_SLAB, photoLooks, READER_LOADING, startReader, withPhoto } from "@/lib/physical/scan-picture"
 import type { TextReader } from "@/lib/physical/text-reader"
 
 type Card = {
@@ -30,6 +31,7 @@ type Card = {
   game: string
   set_name: string
   set_code: string | null
+  released_on?: string | null
   name: string
   card_number: string | null
   rarity: string | null
@@ -57,7 +59,7 @@ type Slab =
 type Lookup =
   | { state: "idle" }
   | { state: "busy"; what: string }
-  | { state: "done"; read: string; cards: Card[]; byName?: boolean; more?: boolean; tooMany?: boolean }
+  | { state: "done"; read: string; cards: Card[]; byName?: boolean; more?: boolean; tooMany?: boolean; chosen?: string | null }
   | { state: "error"; message: string }
 
 const GAME_LABEL: Record<ScanGame, string> = { pokemon: "Pokémon", one_piece: "One Piece", lorcana: "Lorcana", riftbound: "Riftbound" }
@@ -106,7 +108,7 @@ export default function CardScanner() {
     setClaim({ state: "idle" })
   }, [])
 
-  const find = useCallback(async (text: string, from: "scan" | "typed" = "typed") => {
+  const find = useCallback(async (text: string, from: "scan" | "typed" = "typed", which?: (cards: Card[]) => Promise<string | null>) => {
     setPicked(null)
     setPrinting(null)
     setVia(from)
@@ -123,7 +125,14 @@ export default function CardScanner() {
       // A 2xx must carry ok:true and a cards array; anything else is a failed read (the catch below), never "no match".
       const body = (await res.json()) as { ok?: boolean; cards?: unknown; more?: unknown; too_many?: unknown }
       if (body?.ok !== true || !Array.isArray(body.cards)) throw new Error("unexpected scan-match body")
-      setLookup({ state: "done", read: text, cards: body.cards as Card[], byName, more: body.more === true, tooMany: body.too_many === true })
+      const cards = body.cards as Card[]
+      // A scan picks the card itself when what it read leaves only one, and puts it first. The others stay, to tap instead.
+      const chosen = which ? await which(cards) : null
+      if (chosen) {
+        cards.sort((a, b) => Number(b.single_id === chosen) - Number(a.single_id === chosen))
+        setPicked(chosen)
+      }
+      setLookup({ state: "done", read: text, cards, chosen, byName, more: body.more === true, tooMany: body.too_many === true })
     } catch {
       setLookup({ state: "error", message: "Card lookup failed — check your connection and try again." })
     }
@@ -151,7 +160,7 @@ export default function CardScanner() {
   }, [via, printing])
 
   /** Reads each picture in turn until one holds a card line; the later ones are wider looks at the same photo. */
-  const readText = useCallback(async (pictures: Array<() => HTMLCanvasElement>) => {
+  const readText = useCallback(async (pictures: Array<() => HTMLCanvasElement>, upper?: HTMLCanvasElement) => {
     try {
       if (!readerRef.current) {
         setLookup({ state: "busy", what: READER_LOADING })
@@ -187,7 +196,8 @@ export default function CardScanner() {
         return
       }
       setTyped(line)
-      await find(line, "scan")
+      const r = readerRef.current
+      await find(line, "scan", (cards) => whichCard(cards, text, async () => (upper ? r.read(upper) : "")))
     } catch {
       setLookup({ state: "error", message: "The card reader couldn't start on this device. You can type the line below instead." })
     }
@@ -219,15 +229,16 @@ export default function CardScanner() {
   const capture = useCallback(async () => {
     const v = videoRef.current
     if (!v || !v.videoWidth) return
-    await readText([() => frameUnderGuide(v, mode === "slab" ? GUIDE_SLAB : GUIDE)])
+    const upper = mode === "slab" ? undefined : aboveGuide(v)
+    await readText([() => frameUnderGuide(v, mode === "slab" ? GUIDE_SLAB : GUIDE)], upper)
   }, [readText, mode, videoRef])
 
   const fromPhoto = useCallback(async (file: File | undefined) => {
     if (!file) return
     try {
       await withPhoto(file, (img) => {
-        const { whole, lower } = photoLooks(img)
-        return readText(mode === "slab" ? [whole] : [lower, whole])
+        const { whole, lower, upper } = photoLooks(img)
+        return mode === "slab" ? readText([whole]) : readText([lower, whole], upper())
       })
     } catch {
       setLookup({ state: "error", message: "Couldn't open that photo. Try another, or type the line below." })
@@ -344,6 +355,7 @@ export default function CardScanner() {
             ) : (
               <p style={{ ...muted, marginBottom: 8 }}>
                 {lookup.cards.length === 1 ? "This card matches."
+                  : lookup.chosen ? `This is ${lookup.cards[0].name}, ${lookup.cards[0].set_name}. If yours is another card with that number, tap it.`
                   : lookup.tooMany ? "That matches a lot of cards. Here are some of them — add a word like the set name to find yours."
                   : lookup.byName ? (lookup.more ? `The top ${lookup.cards.length} matches — tap yours, or add a word like the set name.` : `${lookup.cards.length} cards match — tap yours.`)
                   : `${lookup.cards.length} cards carry that number — tap yours.`}

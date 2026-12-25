@@ -7,9 +7,10 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { cardFound, cardLine, type ScanGame } from "@/lib/physical/card-scan"
+import { whichCard } from "@/lib/physical/card-tie"
 import { refusal } from "@/lib/physical/refusal"
-import { frameUnderGuide, GUIDE, photoLooks, READER_LOADING, startReader, withPhoto } from "@/lib/physical/scan-picture"
-import { addToStack, certain, leftToSave, look, NOTHING_SEEN, readStack, toAsk, type Sight, type StackCard, type StackItem } from "@/lib/physical/scan-stack"
+import { aboveGuide, frameUnderGuide, GUIDE, photoLooks, READER_LOADING, startReader, withPhoto } from "@/lib/physical/scan-picture"
+import { addToStack, leftToSave, look, NOTHING_SEEN, readStack, sameCard, toAsk, type Sight, type StackCard, type StackItem } from "@/lib/physical/scan-stack"
 import type { TextReader } from "@/lib/physical/text-reader"
 import { useRearCamera } from "@/components/physical/use-rear-camera"
 
@@ -17,6 +18,8 @@ const KEEP = "rpc-card-stack"
 const SHOWN = 12
 /** Photos taken in one go; more than this is a job for the camera. */
 export const MOST_PHOTOS = 60
+/** Reads of the card's name, when its number alone fits several cards. */
+const NAME_LOOKS = 2
 /** The camera is let go after this long with no new card, to spare the battery. */
 const IDLE_MS = 90_000
 
@@ -93,12 +96,12 @@ export default function ScanStack({ game }: { game: ScanGame | null }) {
     }
   }, [])
 
-  const add = useCallback((line: string, cards: StackCard[]) => {
+  const add = useCallback((line: string, cards: StackCard[], picked: string | null) => {
     const key = crypto.randomUUID()
     setSavedNote(null)
-    setItems((now) => addToStack(now, line, cards, key))
-    const it = cards.find((c) => c.single_id === certain(cards))
-    setStatus(it ? `Got ${it.name}. Next card.` : `Got ${line}, but ${cards.length === 1 ? "check it's yours" : "more than one card fits"} below. Next card.`)
+    setItems((now) => addToStack(now, line, cards, key, picked))
+    const it = cards.find((c) => c.single_id === picked)
+    setStatus(it ? `Got ${it.name}, ${it.set_name}. Next card.` : `Got ${line}, but ${cards.length === 1 ? "check it's yours" : "more than one card fits"} below. Next card.`)
     try { navigator.vibrate?.(40) } catch { /* not on this device */ }
   }, [])
 
@@ -107,6 +110,8 @@ export default function ScanStack({ game }: { game: ScanGame | null }) {
     if (camera !== "on") return
     let going = true
     let sight: Sight = NOTHING_SEEN
+    /** Everything read off the card in view, over the reads that agreed on its number. */
+    let foot = ""
     let last = performance.now()
     void (async () => {
       try {
@@ -116,8 +121,11 @@ export default function ScanStack({ game }: { game: ScanGame | null }) {
         while (going) {
           const v = videoRef.current
           if (v && v.videoWidth && !document.hidden) {
-            const line = cardLine(await r.read(frameUnderGuide(v, GUIDE), cardFound(gameRef.current)), gameRef.current)
+            const top = aboveGuide(v)
+            const text = await r.read(frameUnderGuide(v, GUIDE), cardFound(gameRef.current))
+            const line = cardLine(text, gameRef.current)
             if (!going) return
+            foot = line && sight.seen && sameCard(sight.seen, line) ? `${foot} ${text}` : text
             const next = look(sight, line)
             sight = next.sight
             if (next.found) {
@@ -131,7 +139,16 @@ export default function ScanStack({ game }: { game: ScanGame | null }) {
                 setStatus(`${hit.message} Hold the card there to try again.`)
                 await new Promise((ok) => setTimeout(ok, 1500))
               } else if (hit.cards.length === 0) setStatus(`Read ${next.found}, but no card in our catalogue has that number. Try it again, or the next one.`)
-              else add(next.found, hit.cards)
+              else {
+                // The frame the number was read from first, then what the camera sees now.
+                let picked: string | null = null
+                for (let n = 0, upper = ""; n < NAME_LOOKS && going && !picked; n++) {
+                  picked = await whichCard(hit.cards, foot, async () => (upper += ` ${await r.read(n === 0 ? top : aboveGuide(v))}`))
+                }
+                if (!going) return
+                add(next.found, hit.cards, picked)
+                last = performance.now()
+              }
             }
           }
           if (performance.now() - last > IDLE_MS) {
@@ -163,11 +180,17 @@ export default function ScanStack({ game }: { game: ScanGame | null }) {
       if (!r) return
       for (const [i, file] of batch.entries()) {
         setStatus(`Reading photo ${i + 1} of ${batch.length}…`)
-        let line = ""
+        let line = "", foot = ""
+        let top: HTMLCanvasElement | null = null
         try {
-          line = await withPhoto(file, async (img) => {
-            const { lower, whole } = photoLooks(img)
-            return cardLine(await r.read(lower(), cardFound(gameRef.current)), gameRef.current) || cardLine(await r.read(whole(), cardFound(gameRef.current)), gameRef.current)
+          await withPhoto(file, async (img) => {
+            const { lower, whole, upper } = photoLooks(img)
+            for (const picture of [lower, whole]) {
+              foot = await r.read(picture(), cardFound(gameRef.current))
+              line = cardLine(foot, gameRef.current)
+              if (line) break
+            }
+            if (line) top = upper()
           })
         } catch { /* a file that will not open is one we could not read */ }
         if (!mountedRef.current) return
@@ -182,7 +205,11 @@ export default function ScanStack({ game }: { game: ScanGame | null }) {
             return
           }
           if (hit.cards.length === 0) unmatched.push(`${file.name} (read ${line})`)
-          else add(line, hit.cards)
+          else {
+            const picked = await whichCard(hit.cards, foot, async () => (top ? r.read(top) : ""))
+            if (!mountedRef.current) return
+            add(line, hit.cards, picked)
+          }
         }
         tell(i + 1)
       }
@@ -311,6 +338,9 @@ export default function ScanStack({ game }: { game: ScanGame | null }) {
                   </span>
                 )}
               </div>
+              {c && !done && it.saved === 0 && it.cards.length > 1 ? (
+                <button type="button" aria-label={`${name} is not my card`} disabled={saving} onClick={() => change(it.key, { picked: null, printing: null })} style={{ ...muted, fontSize: 11, minHeight: 44, padding: 0, border: 0, background: "none", cursor: "pointer", textDecoration: "underline" }}>Not this one?</button>
+              ) : null}
               {!it.picked ? (
                 <div role="group" aria-label={`Which card is ${it.line}`} style={{ display: "flex", gap: 8, overflowX: "auto", padding: "10px 0 4px" }}>
                   {it.cards.map((x) => (
