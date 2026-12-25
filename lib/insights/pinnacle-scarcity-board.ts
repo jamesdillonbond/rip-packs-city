@@ -37,6 +37,8 @@ export interface PinnacleScarcityBoardOptions {
   franchise?: string | null
   /** A key of PINNACLE_STUDIOS; the route answers 400 to any other. */
   studio?: string | null
+  /** Free words ("Merlin Ink and Paint"): every one must appear in the pin's name, finish or set. */
+  words?: string | null
   maxMint?: number | null
   chasersOnly?: boolean
   sort?: string
@@ -46,13 +48,19 @@ export interface PinnacleScarcityBoardOptions {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any
 
+/** The words that identify a pin. Letters, digits, ' and - only: anything else is PostgREST or() syntax. */
+export function searchWords(text: string | null | undefined): string[] {
+  const words = (text ?? "").toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) ?? []
+  return [...new Set(words.filter((w) => !["the", "pin", "pins", "disney", "pinnacle", "a", "of"].includes(w)))].slice(0, 8)
+}
+
 /** Returns supabase-js's `{ data, error }` untouched so each caller keeps its
  * own failure policy (503-without-leak for the route, `ok:false` for the page). */
 export async function fetchPinnacleScarcityBoard(
   opts: PinnacleScarcityBoardOptions,
   db: Db = supabaseAdmin,
 ): Promise<{ data: unknown[] | null; error: { message: string } | null }> {
-  const { variant = null, franchise = null, studio = null, maxMint = null, chasersOnly = false, sort = "scarcity", limit } = opts
+  const { variant = null, franchise = null, studio = null, words = null, maxMint = null, chasersOnly = false, sort = "scarcity", limit } = opts
 
   let q = db.from("pinnacle_scarcity_supply").select(PINNACLE_SCARCITY_COLS)
 
@@ -63,6 +71,7 @@ export async function fetchPinnacleScarcityBoard(
     if (!filter) return { data: null, error: { message: `unknown studio ${studio}` } }
     q = q.or(filter)
   }
+  for (const w of searchWords(words)) q = q.or(`character_name.ilike.*${w}*,variant_type.ilike.*${w}*,set_name.ilike.*${w}*`)
   if (maxMint != null && Number.isFinite(maxMint)) q = q.lte("mint_count", maxMint)
   if (chasersOnly) q = q.eq("is_chaser", true)
 

@@ -4412,7 +4412,7 @@ const PINS = [
     // Added 2026-12-24: a burned pin is held by nobody: burned copies count toward coverage and are never a holder.
     fn: "get_pinnacle_pin_top_owners",
     test: "supabase/tests/pinnacle_burned_pins_are_not_held.sql",
-    migration: "supabase/migrations/20261225020150_audit_20261224_pinnacle_burned_pins_are_not_held.sql",
+    migration: "supabase/migrations/20261225060815_audit_20261224_pinnacle_top_owners_old_burns.sql",
   },
   {
     // Added 2026-12-24: deletes cached rows of burned Pinnacle pins only, one wallet per statement (rpc_delete_guard armed), nothing past its cap.

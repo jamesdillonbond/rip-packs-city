@@ -3,7 +3,8 @@
 --
 -- THE PROPERTIES:
 --   1. The owner map files a burned copy under 'burned' (is_system), whoever held or last bought it: never a holder,
---      still counted in seen_copies so the pages' 95 % gate holds, and reported apart from system stock.
+--      still counted in seen_copies so the pages' 95 % gate holds, and reported apart from system stock;
+--      a burn older than RPC's own reading comes out of the system stock, never out of a collector.
 --   2. The purge deletes cached rows of burned Pinnacle pins only: not another collection's row with the same id, not a
 --      live pin; past p_max_rows it deletes nothing; it works with rpc_delete_guard ARMED (over 3 wallets).
 --   3. Spares = copies past the first, of the edition types The Forge's rules allow, burned copies out; an unindexed
@@ -16,6 +17,7 @@ CREATE TABLE public.pinnacle_mint_events (nft_id text, render_id text);
 CREATE TABLE public.pinnacle_ownership_snapshots (nft_id text, owner text, observed_at timestamptz);
 CREATE TABLE public.pinnacle_sales (nft_id text, buyer_address text, sold_at timestamptz, sale_price_usd numeric);
 CREATE TABLE public.pinnacle_burn_events (nft_id text PRIMARY KEY, burned_at timestamptz, burned_by text, edition_id text);
+CREATE TABLE public.atlas_edition_supply (product text, edition_id text, burned bigint, fetched_at timestamptz);
 CREATE TABLE public.flowty_excluded_addresses (address text);
 CREATE TABLE public.wallet_usernames (wallet_addr text, username text);
 CREATE TABLE public.pinnacle_catalog (edition_id text, render_id text, total_minted int, character_name text, set_name text, variant text, edition_type text, fmv_usd numeric, floor_ask numeric);
@@ -62,9 +64,20 @@ STABLE
 SET search_path = public
 AS $fn$
   WITH pin AS (
-    SELECT pc.render_id, pc.total_minted FROM public.pinnacle_catalog pc WHERE pc.render_id = p_render_id
+    SELECT pc.render_id, pc.edition_id, pc.total_minted FROM public.pinnacle_catalog pc WHERE pc.render_id = p_render_id
   ), o AS (
     SELECT m.owner, m.copies, m.is_system FROM public.mv_pinnacle_render_owners m WHERE m.render_id = p_render_id
+  ), n AS (
+    SELECT COALESCE(sum(copies) FILTER (WHERE is_system AND owner <> 'burned'), 0) AS system,
+           COALESCE(sum(copies) FILTER (WHERE owner = 'burned'), 0) AS burned FROM o
+  ), old AS (
+    -- Copies burned before RPC began reading burns (2026-12-10): the issuer's all-time count less every burn RPC has
+    -- read. The map still has them with Disney Pinnacle's own accounts, never with a collector: on all 1,517 pins that
+    -- rank owners they fit inside the system copies (2026-12-24).
+    SELECT LEAST(n.system, GREATEST(COALESCE((
+             SELECT s.burned - (SELECT count(*) FROM public.pinnacle_burn_events e WHERE e.edition_id = pin.edition_id AND e.burned_at <= s.fetched_at)
+               FROM pin JOIN public.atlas_edition_supply s ON s.product = 'disney' AND s.edition_id = pin.edition_id), 0), 0)) AS copies
+      FROM n
   ), top AS (
     SELECT o.owner, o.copies FROM o WHERE NOT o.is_system
      ORDER BY o.copies DESC, o.owner
@@ -74,8 +87,8 @@ AS $fn$
     'total_minted', (SELECT total_minted FROM pin),
     -- copies whose fate is known: held by a collector, held by a system account, or burned
     'seen_copies', COALESCE((SELECT sum(copies) FROM o), 0),
-    'system_copies', COALESCE((SELECT sum(copies) FROM o WHERE is_system AND owner <> 'burned'), 0),
-    'burned_copies', COALESCE((SELECT sum(copies) FROM o WHERE owner = 'burned'), 0),
+    'system_copies', (SELECT n.system - old.copies FROM n, old),
+    'burned_copies', (SELECT n.burned + old.copies FROM n, old),
     'holders', (SELECT count(*) FROM o WHERE NOT is_system),
     'owners', COALESCE((
       SELECT jsonb_agg(jsonb_build_object('wallet', t.owner, 'username', wu.username, 'copies', t.copies)
@@ -188,6 +201,14 @@ INSERT INTO public.pinnacle_burn_events VALUES ('4','2026-12-20'), ('5','2026-12
 REFRESH MATERIALIZED VIEW public.mv_pinnacle_render_owners;
 SELECT _assert_eq((SELECT string_agg(owner || ':' || copies || ':' || is_system, ' ' ORDER BY owner) FROM public.mv_pinnacle_render_owners), '0xaa:1:false 0xbb:1:false 0xsys:1:true burned:2:true', 'a burned copy belongs to nobody');
 SELECT _assert_eq((SELECT (j->>'seen_copies') || '/' || (j->>'system_copies') || '/' || (j->>'burned_copies') || '/' || (j->>'holders') || '/' || jsonb_array_length(j->'owners') FROM public.get_pinnacle_pin_top_owners('A') j), '5/1/2/2/2', 'coverage keeps burned copies; holders do not');
+-- The issuer counts 3 burned, RPC has read 2 of them: the third was the system account's copy. More than it holds is capped.
+UPDATE public.pinnacle_burn_events SET edition_id = '1';
+INSERT INTO public.atlas_edition_supply VALUES ('disney', '1', 3, '2026-12-24'), ('laliga', '1', 99, '2026-12-24');
+SELECT _assert_eq((SELECT (j->>'seen_copies') || '/' || (j->>'system_copies') || '/' || (j->>'burned_copies') || '/' || (j->>'holders') FROM public.get_pinnacle_pin_top_owners('A') j), '5/0/3/2', 'a burn before RPC read burns is not unsold stock');
+UPDATE public.atlas_edition_supply SET burned = 40;
+SELECT _assert_eq((SELECT (j->>'system_copies') || '/' || (j->>'burned_copies') || '/' || (j->>'holders') FROM public.get_pinnacle_pin_top_owners('A') j), '0/3/2', 'never below zero, never out of a collector');
+UPDATE public.atlas_edition_supply SET burned = 0;
+SELECT _assert_eq((SELECT (j->>'system_copies') || '/' || (j->>'burned_copies') FROM public.get_pinnacle_pin_top_owners('A') j), '1/2', 'an issuer count behind the chain changes nothing');
 
 -- 2: four wallets with a burned pin each, one live pin, one other collection's row with a burned id
 INSERT INTO public.pinnacle_burn_events SELECT 'b' || i, '2026-12-23' FROM generate_series(1, 4) i;

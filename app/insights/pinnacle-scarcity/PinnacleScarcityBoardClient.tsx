@@ -167,11 +167,9 @@ export default function PinnacleScarcityBoardClient({
 
       <section className="rpc-ps-callout" aria-label="Chasers status">
         <div className="rpc-ps-callout-line">
-          <strong>Now per-pin:</strong> the board is keyed by{" "}
-          <code>render_id</code> — every distinct character is its own row with its
-          own scarcity, FMV, and live floor, instead of one blended set-level
-          number. Chasers are in the ranking (tagged <strong>CHASER</strong>; use
-          the filter to isolate them), and each row links to its per-pin page.
+          Every pin has its own row, FMV and lowest ask, and links to its page.
+          Chase pins are tagged <strong>CHASER</strong>; tick the box to see only
+          those.
         </div>
       </section>
 

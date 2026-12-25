@@ -375,6 +375,12 @@ describe("fetchPinnacleScarcityBoard", () => {
     expect(bad).toMatchObject({ data: null, error: { message: "unknown studio Marvel" } })
   })
 
+  it("every word of a pin must match, and nothing in the text can add a filter of its own", async () => {
+    const { db, calls } = recordingDb()
+    await fetchPinnacleScarcityBoard({ limit: 10, words: "the Merlin pin, Ink),fmv_usd.gt.0" }, db)
+    expect(calls.filter((c) => c.fn === "or").map((c) => c.args[0])).toEqual(["merlin", "ink", "fmv", "usd", "gt", "0"].map((w) => `character_name.ilike.*${w}*,variant_type.ilike.*${w}*,set_name.ilike.*${w}*`))
+  })
+
   it("treats maxMint 0 as a real bound rather than dropping the filter", async () => {
     const { db, calls } = recordingDb()
     await fetchPinnacleScarcityBoard({ limit: 100, maxMint: 0 }, db)
