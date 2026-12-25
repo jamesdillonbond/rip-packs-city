@@ -266,7 +266,9 @@ export function metadataFieldsFor(
   /** The series NAME ("Summer 2021"); on Top Shot decoded from the on-chain
    *  number (2026-10-25: a bare 3 reached users as "Series 3"). */
   series: string | null;
-  series_number: number | null;
+  /** Absent on All Day: its official names are seasons ("2024 Season"), and the chain's 7 beside the name went out as
+   *  "Series 7" (2026-12-24). */
+  series_number?: number | null;
   parallel_name: string | null;
   supply: { circulation: number | null; burned: number | null; locked: number | null; effective: number | null; squeeze_pct: number | null } | null;
   rookie_flags: { has_rookie_mint: boolean | null; is_three_star_rookie: boolean | null } | null;
@@ -291,7 +293,7 @@ export function metadataFieldsFor(
     badges_status: tagsTracked || m.badges.length ? "ok" : "not_tracked",
     team: m.team,
     series: m.series_number == null ? null : seriesDisplay(m.series_number, tagsTracked ? "nba-top-shot" : collectionUuid === ALL_DAY_UUID ? "nfl-all-day" : null),
-    series_number: m.series_number,
+    ...(collectionUuid === ALL_DAY_UUID ? {} : { series_number: m.series_number }),
     parallel_name: m.parallel_name,
     supply: {
       circulation: m.circulation_count,

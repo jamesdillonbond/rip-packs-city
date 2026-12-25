@@ -28,6 +28,9 @@ export async function readAllDayPlayoffRaceForConcierge(db: RaceClient, input: {
       season: t.data[0]?.season ?? null,
       standings_at: t.data[0]?.standings_at ?? null,
       teams_alive: t.data.filter(isAlive).length,
+      // Both halves of the league: with only teams_alive the bot said "none has been eliminated" while 14 were out (12-24).
+      teams_out: t.data.filter((x) => !isAlive(x)).length,
+      rows_scope: named ? "the teams asked about" : "only teams still alive; the teams that are out are not listed",
       all_teams_market: market ? { ...market, change: market.change != null ? changeWords(market.change) : null } : null,
       ...(named && named.length === 0 ? { team_note: `No NFL team matches "${q}".` } : {}),
       rows: rows.map((x) => {
@@ -40,13 +43,14 @@ export async function readAllDayPlayoffRaceForConcierge(db: RaceClient, input: {
       }),
       past_runs: seasons
         ? {
-            champion_vs_teams_that_missed: priceTally(seasons, "champion", "missed"),
-            other_playoff_teams_vs_teams_that_missed: priceTally(seasons, "playoff", "missed"),
+            measures: "price, not sales",
+            champion_price_vs_teams_that_missed: priceTally(seasons, "champion", "missed"),
+            other_playoff_teams_price_vs_teams_that_missed: priceTally(seasons, "playoff", "missed"),
             seasons: seasons.map((s) => ({ super_bowl: s.super_bowl, ...s.groups })),
           }
         : null,
       ...(seasons ? {} : { past_runs_note: "The past seasons could not be read; say so, and draw no conclusion about them." }),
-      how_to_read: "Records, seeds and status are the league's; status 'hunt' = not decided, 'in' = a playoff place is clinched or still playing in January, 'out' = eliminated or beaten. A team's Moments are the ones showing that team, not its current roster. Compare a team's change with all_teams_market.change. past_runs: price_ratio is the median price change (1.14 = 14% higher) of Moments that already traded before the playoffs, from the 14 days before the Wild Card round to the 14 days after the Super Bowl; the tallies count seasons. These are past results with small samples and nobody knows the champion beforehand: NEVER present them as a reason to buy a team, and never predict a winner or a price.",
+      how_to_read: "Records, seeds and status are the league's; status 'hunt' = not decided, 'in' = a playoff place is clinched or still playing in January, 'out' = eliminated or beaten. A team's Moments are the ones showing that team, not its current roster. Compare a team's change with all_teams_market.change. past_runs: price_ratio is the median price change (1.14 = 14% higher) of Moments that already traded before the playoffs, from the 14 days before the Wild Card round to the 14 days after the Super Bowl; the tallies count seasons and are about price only. These are past results with small samples and nobody knows the champion beforehand: NEVER present them as a reason to buy a team, and never predict a winner or a price.",
     })
   } catch (err) {
     return JSON.stringify({ status: "error", message: safeApiError(err, "The playoff race could not be loaded").error })

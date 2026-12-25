@@ -235,7 +235,8 @@ describe("edition metadata — failed read ≠ no badges", () => {
     const client = makeInstrumentedSupabaseFixture({ badge_editions: { data: [{ external_id: "4525", play_tags: [], series_number: 9, circulation_count: 15, burned: 0, locked: 3 }], error: null } }).fixture as never
     const f = metadataFieldsFor(await fetchEditionMetadata(client, AD, ["4525"]), "4525", AD)
     expect(f.series).toBe("2025 Season")
-    expect(f.series_number).toBe(9)
+    // The number itself is not handed over: the bot printed "Series 7" beside "2024 Season" (12-24, live answer).
+    expect("series_number" in f).toBe(false)
   })
   it("skips collections without a badge index instead of returning an honest-looking empty", async () => {
     const client = makeInstrumentedSupabaseFixture({}).fixture as never

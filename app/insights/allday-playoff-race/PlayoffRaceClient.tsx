@@ -26,7 +26,7 @@ import {
 
 const SORT: Record<RaceSort, { label: string; blurb: string }> = {
   standings: { label: "Standings", blurb: "By conference and playoff seed. Seeds 1 to 7 in each conference make the playoffs." },
-  momentum: { label: "Gaining most", blurb: "Moment sales in the last 14 days against the 14 before, biggest rise first." },
+  momentum: { label: "Sales trend", blurb: "Moment sales in the last 14 days against the 14 before, best change first." },
   sold: { label: "Most sold", blurb: "Most Moments sold in the last 14 days." },
 }
 const th: CSSProperties = { padding: "8px 6px", fontWeight: 600 }

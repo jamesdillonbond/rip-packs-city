@@ -99,6 +99,10 @@ describe("the board", () => {
     expect(container.querySelectorAll("tr[data-team]")).toHaveLength(16)
     fireEvent.click(screen.getByText("Show all 32"))
     expect(container.querySelectorAll("tr[data-team]")).toHaveLength(32)
+    // Every team can be down at once (12-24: all 18 alive were), so the tab ranks a trend and never says "gaining".
+    fireEvent.click(screen.getByRole("tab", { name: "Sales trend" }))
+    expect(container.querySelector("tr[data-team]")?.getAttribute("data-team")).toBe("T31")
+    expect(container.textContent).not.toMatch(/gaining/i)
     fireEvent.click(screen.getByRole("tab", { name: "Most sold" }))
     expect(container.querySelector("tr[data-team]")?.getAttribute("data-team")).toBe("T31")
     expect(screen.getByTestId("race-market").textContent).toContain("42% fewer than the 14 before")
@@ -163,7 +167,9 @@ describe("the concierge", () => {
   it("gives the teams still alive, one team by name or code, and the warning", async () => {
     const all = await read()
     expect([all.status, all.teams_alive, all.rows.length]).toEqual(["ok", 16, 14])
-    expect(all.past_runs.champion_vs_teams_that_missed).toEqual({ seasons: 3, better: 2, level: 1, worse: 0 })
+    expect([all.teams_out, all.rows_scope]).toEqual([16, "only teams still alive; the teams that are out are not listed"])
+    expect(all.past_runs.measures).toBe("price, not sales")
+    expect(all.past_runs.champion_price_vs_teams_that_missed).toEqual({ seasons: 3, better: 2, level: 1, worse: 0 })
     expect(all.how_to_read).toContain("NEVER present them as a reason to buy a team")
     expect((await read({ team: "t9" })).rows.map((r: { team: string }) => r.team)).toEqual(["Team 9"])
     expect((await read({ team: "Lakers" })).team_note).toContain("No NFL team")
