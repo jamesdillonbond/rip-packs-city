@@ -93,6 +93,15 @@ Four commits: the 8:31 PM migration's file, two re-pinned SQL tests and the year
 - Pre-push: `npm run preflight` exit 0 on the final tree (9 steps, including the component coverage gate and 342 database test files); 0 statement-timeout kills since 5:13 PM; no other session had deployed since 8:16 PM.
 - CI on `581d7dab1` (read 9:25 PM): 26 checks passed, 3 skipped, 0 failed.
 
+## Verified after the 3:37 AM PT 12-25 push (`9bdb95cc8`, `b84bc9cdc`): one fix confirmed, one that did not work on its own deploy
+
+- **Deploy** READY 3:39 AM. **CI on `b84bc9cdc`: 27 passed, 3 skipped, 0 failed**, the unit-test shard that failed on the last push included. **Page check:** 250 passed, 5.4 minutes.
+- **The "As of" line, read live 3:46 AM at 1280 and 390 px:** All Day shows it under Pack EV and under the heatmap ("As of Dec 25, 3:42 AM"); Top Shot shows it under Pack EV, and under the heatmap once that read answered ("As of Dec 25, 3:46 AM"). One h1, no overflow at either width.
+- ⚠ **The last-answer change served nothing on its own deploy.** In the first 10 minutes the two routes answered an error 5 times: 3:42 AM, liquidity once and pack summary three times (the page check), and 3:46 AM, liquidity once (my own read of Top Shot at 390 px, which would have shown "Couldn't load the liquidity heatmap"). None had a kept answer to fall back on.
+- **Why, read from Next's source (`unstable-cache.js` line 54):** the kept copy's name starts with the compiled text of the function handed to `unstable_cache`. Editing `lib/analytics/kept-read.ts` changed that text, so this deployment began with no kept copies. Two things show it: the new deployment logged no `revalidating cache` line (Next logs that only when something is kept), where each of the five deploys before it did; and the pack summary's copy was under two hours old at 3:42 AM, so the new code would have served it had it been found.
+- **So "the kept copy survives a deploy" was true only while that file's compiled text did not change.** Any deploy that changes it empties both copies, with or without my change.
+- **Fix being built for the next slot (4:37 AM PT or later):** hand `unstable_cache` a bound function. Its text is `function () { [native code] }` in every build, so the name depends only on the reader's own key and the copy survives every deploy. That deploy empties the copies one last time.
+
 ## What the 2:36 to 3:05 AM PT 12-25 reads found, and the 3:36 AM PT push
 
 - **Two commits.** (1) The quiet-refresh hook stamps "last read" in the commit that shows the list: the cause of the red CI shard on `b4fd15682` (section below). No visible change. (2) The liquidity heatmap and the pack summary show their last answer, with its time, when a refresh fails.
