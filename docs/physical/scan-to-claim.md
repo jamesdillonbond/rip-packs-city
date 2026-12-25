@@ -169,3 +169,12 @@ catalogue card; profile-page display for other collectors (nothing is public yet
 - **Download my list** on `/cards` (`GET /api/physical/export`): every card and slab as a CSV with TCGplayer's product id, which our own import reads back exactly. No prices in it. A failed page fails the download; it is never a shorter file.
 - **Copy this list** on a set's missing cards: plain text, for a message or a card show.
 - Lookups per address went from 120 to 600 an hour, because a pile passes 120.
+
+### 2026-12-24, night — a long list you can use
+
+- **All of it loads.** `/cards` read the newest 500 and totalled only those. It now reads page after page by itself (`GET /api/physical/claims?offset=N`), each from where the list ends, and says how far it got. If a page fails, it says what is here and offers **Load the rest**; it never calls part of a list all of it.
+- **Search, sort, narrow** once a list passes 12 lines: any words in any order (name, set, number, printing, cert), five sort orders with unpriced cards last, one game at a time, **Extras** (more than one copy) and **Printing not said**. It happens on the page, with no server read. Rules: `lib/physical/claim-list.ts`.
+- **Extras** counts the copies past the first and prices those. **Copy my extras** makes a text list to offer in a trade, and appears only when the whole list is here.
+- **Remove asks once more**, and says how many copies go with it.
+- A change updates its own line after the server confirms it. The page used to read the whole list again after every tap.
+- Checked in Chrome with 5,000 pretend cards at 390 and 320 px: nothing runs off the side, and a search shows in about 30 ms.

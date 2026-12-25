@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 8:26 PM PT — ⚡ code — physical cards: a collection of thousands loads in full and can be searched (Cowork cloud, attended: Trevor "Keep going and doing what you can", 8:04 PM PT)
+
+- **What:** `/cards` reads every page of a collection, not the newest 500; search, sort, game, extras and unsaid-printing filters; Remove asks once more; a price answer that may be cut off is treated as no price. Preview accounts only.
+- **DB:** none.
+- **Checked:** typecheck, lint, guards, 70 related tests, the page in Chrome with 5,000 pretend cards at 390 and 320 px.
+- **Pacing:** goes out right behind the 8:25 PM Analytics push, to share its cache reset. One timeout kill since 11:06 AM, at 7:36 PM.
+- **Revert:** `git revert` the code commit that follows.
+
 ### 2026-12-24 · 8:26 PM PT — 🗄 DB live 8:09 PM PT, 🩹 CODE behind the 8:22 PM PT push — Pinnacle: a burned pin no longer counts as anyone's (Cowork cloud, attended: Trevor, 8:07 PM PT: "Yes do it all")
 
 - **Owner map swapped** (`20261225040837_audit_20261224_pinnacle_render_owners_swap`), after a refresh. 22,126 burned copies sit under `burned`, none under a collector. Read back: the Lady pin's top list no longer has the wallet that showed 141 copies; 1,043 of 1,043 copies accounted for, 167 of them burned. No anon grant.
