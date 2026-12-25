@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 11:05 PM PT — ✅ read back live + 🩹 one concierge sentence, right behind the 11:03 PM PT push — MFL price alerts (Claude cloud, MFL thread, Trevor 8:43 PM PT: "Yes do it all")
+
+- **Live since 9:36 PM PT, read back:** the form on the MFL Market, signed out and signed in, at 390 and 1280 px; both alert kinds on `/alerts`; Packs in the phone menu; the four short addresses; `alerts-dispatch` carrying `listing_*` and ok from 9:44 PM. CI green on `d062e8993`. One alert is on for Trevor's account (rated 70 or higher, up to $10; 53 listed matched when set). Its first check, after the 10:19 PM listings read, was rightly quiet: 22 new listings, none in range. To prove the message itself, `told_through` on that one row was then set back to before the 4:19 PM read (14 matches).
+- **The concierge** described the alert right but could not say how it is delivered. It now says: the channels linked on the Alerts page, after each of the two daily listings reads.
+- **Revert:** `git revert` the commit "Concierge: say how an MFL price alert is delivered".
+
 ### 2026-12-24 · 10:52 PM PT — ✅ read back + ⏳ CODE at 11:33 PM PT — Candy: OpenSea packs live, and two concierge faults (Claude Code cloud, Candy thread)
 
 - **`5b0cb4d4` is live** (10:34 PM PT), CI green. First lane run on it, 10:41 PM PT: `packs_matched` 131, `packs_written` 116, `packs_error` null, 5,306 cards as usual, 88 s. The Base Series pack shows four asks from $24.41 where it said none; All-Star Game 23 where it said 12; DC packs with an ask 54, up from 37.
