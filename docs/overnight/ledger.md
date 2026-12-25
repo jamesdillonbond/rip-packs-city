@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 8:14 PM PT — 📌 SLOT — Candy code push (what a DC Super Power Pack holds) at 9:25 PM PT, after the 8:22 PM PT Analytics push and the Panini Crafting push behind it (Claude Code cloud, Candy thread, Trevor 8:06 PM PT: "Keep going")
+
+- If another push is already going out then, this one goes right behind it.
+
 ### 2026-12-24 · 8:10 PM PT — 🗄 DB live 8:04 PM PT, ✨ CODE right behind the 8:22 PM PT push — Panini Crafting: what a burned card is worth, and which cards can still burn (Trevor, 8:03 PM PT: "Yes")
 - **DB (`20261225040425`):** table `panini_crafting_events` (RLS on, service_role only), column `panini_pack_drops.price_points`, reader `get_panini_crafting(text)` (anon EXECUTE false, drift 0). No existing row changed. Empty until the laptop reads the page, and the page says so.
 - **CODE:** a Crafting half on `/panini-blockchain/challenges`, `/api/panini-crafting`, one page load in the laptop scan (`scripts/panini-crafting.mjs`, about every two hours; `PANINI_CRAFTING=0` turns it off) and its half of the ingest. The scan never presses "start crafting". Points per card is measured from two reads, so the dollar value needs the second one.
