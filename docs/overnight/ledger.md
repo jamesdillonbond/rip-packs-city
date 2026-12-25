@@ -30,6 +30,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **DB, 8:54 PM PT:** one row in `pipeline_alert_suppression` for the cursor `ballerz-evm-logs`, until 2027-06-30: it moves once a day and paged high after 6 hours. The lane stays watched by `pipeline_cadence_watchlist`. Undo: `delete from pipeline_alert_suppression where pipeline = 'ballerz-evm-logs';`
 - **Decided:** the 15 sim ratings on ballerz.com stay out. The project's published dataset does not hold them and the site publishes no API, formula or terms. Nothing was sent to anyone.
 - **Checked:** `npm run preflight` green; the new parts at 320 and 390 px, nothing wider than the screen.
+- **Read live 10:08 PM PT:** Baller #1000 shows Tongue Out (11 Ballerz), its best Sneakerz and look-alikes; the face filter returns the 11; a 131-Baller binder names its best squad against the court at 64 %, and the matchup page gives the same 64 %. CI green.
 - **Revert:** `git revert` the commit "Ballerz: faces, best Sneakerz, the squad on the court". The database half can stay: the old code ignores it.
 
 ### 2026-12-24 · 9:50 PM PT — ✅ read back — UFC Strike's dealer wallet counts as a collector, live (Claude Code cloud, UFC thread, Trevor 8:42 PM "Yes")
