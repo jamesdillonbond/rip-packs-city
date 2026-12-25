@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-25 · 12:08 AM PT — 📌 scheduled tasks — NFL All Day: the 01-18 Top Owners check reads the right Dune cost, the 12-25 check is deleted (claude.ai cloud chat, Trevor 12:08 AM PT: "Yes")
+- **01-18 (`trig_01TSMc82bVXRbYHjsWWrDz1k`):** reads the cost of reading result rows from Dune's usage list, knows that a pause after the pack-history load is planned, and may create one re-check for Mon 02-15 1:10 PM PT.
+- **12-25 (`trig_01YZcUh8utVNrF68jWEkLdon`) deleted, never ran:** all it covered was read back on 12-24 (entry of 11:57 PM PT, which still names it as created at 8:52 PM).
+- **Revert:** the old 01-18 wording is not kept; its only wrong part was check 5. No code, no database change.
+
 ### 2026-12-25 · 12:04 AM PT — ✅ Panini Crafting is proven end to end: 10 points a card, $1.30 a burn; the Panini thread is closed (Cowork cloud, Trevor 11:55 PM PT: "update any relevant documentation or memories before I archive this thread")
 
 - **12:00 AM PT read:** 23 of 23 events, points per card measured on two of them, 10 both times, the same as by hand. The page says a burned card returns about $1.30, burning beats selling under that FMV, and buying to burn loses ($2.00 is the cheapest). The concierge answered `RaspySlabs`: 50 burnable copies on 9 cards, none worth more burned than sold.
