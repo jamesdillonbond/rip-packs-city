@@ -22,7 +22,7 @@ import { fetchChallengeFeed } from "@/lib/challenges/hub-fetchers";
 import { readPaniniChallengesForConcierge } from "@/lib/concierge/panini-challenges";
 import { fmtEndsPt, ladderLines, rewardNow, withKnownCostOnly } from "@/lib/challenges/board";
 import { fetchAuctionResults, nameKey, overAskSummary } from "@/lib/insights/trade-in-auction-results";
-import { fetchUpcomingAuctions } from "@/lib/insights/trade-in-upcoming-auctions";
+import { fetchAuctionSchedule, type UpcomingAuction } from "@/lib/insights/trade-in-upcoming-auctions";
 import { priceRuleNotes } from "@/lib/fmv-basis";
 import { capKind, capSaleSentence, pickCapSale, type CapSale } from "@/lib/concierge/cap-sale";
 import { isSolanaAddress, normalizeFlowAddress as normalizeFlowAddressForItems } from "@/lib/address";
@@ -902,7 +902,7 @@ const TOOLS: Anthropic.Tool[] = [
     input_schema: {
       type: "object" as const,
       properties: {
-        mode: { type: "string", enum: ["pack", "auction", "auction_upcoming", "auction_results"], description: "pack (default) = Top Shot This packs ($10 of ASP per pack); auction = trade-in AUCTION bid values (median rule, RPC estimate); auction_results = FINISHED trade-in auctions with the lowest bid that won each ('what did it take to win the last Origins auction'). auction_upcoming = auctions Top Shot has ANNOUNCED and not opened yet, with opening times ('what auctions are coming up', 'when is the next Trade Ticket auction'). player scopes auction_results and auction_upcoming by title." },
+        mode: { type: "string", enum: ["pack", "auction", "auction_upcoming", "auction_results"], description: "pack (default) = Top Shot This packs ($10 of ASP per pack); auction = trade-in AUCTION bid values (median rule, RPC estimate); auction_results = FINISHED trade-in auctions with the lowest bid that won each ('what did it take to win the last Origins auction'). auction_upcoming = auctions Top Shot has ANNOUNCED and not opened yet, with opening times ('what auctions are coming up', 'when is the next Trade Ticket auction'), plus the Trade Ticket auctions OPEN now and what past auctions of each kind took to win. player scopes auction_results and auction_upcoming by title." },
         wallet: { type: "string", description: "Flow wallet address (0x + 16 hex) or Top Shot username. Omit for the finder (per-edition board)." },
         player: { type: "string", description: "Finder only: scope the board to one player's editions (ilike, accent-blind). Omit for every player." },
         league: { type: "string", enum: ["nba", "wnba"], description: "Auction board only: WNBA (WNBA Vault Pack auctions take WNBA Moments) or NBA editions. Omit for both." },
@@ -6184,7 +6184,7 @@ async function executeToolInner(
         return JSON.stringify({
           status: "ok", total: rows.length, results: rows.slice(0, limit), over_ask: overAskSummary(rows),
           page: "/insights/trade-in-auctions",
-          note: "lowest_winning_usd is the lowest winning bid counted at Top Shot's value for the Moments traded in, NOT cash paid; lowest_winning_tickets is a count of Trade Tickets, never dollars. winners = how many won. prize_low_ask is that Moment's lowest ask TODAY, not when the auction closed; null = unknown or not a single Moment. RPC has recorded auctions since December 2026 only, so total 0 means none on record, not that none ran. State results; never predict what a coming auction will take.",
+          note: "lowest_winning_usd is the lowest winning bid counted at Top Shot's value for the Moments traded in, NOT cash paid; lowest_winning_tickets is a count of Trade Tickets, never dollars. winners = how many won. prize_low_ask is that Moment's lowest ask TODAY, not when the auction closed; null = unknown or not a single Moment. RPC has recorded auctions since late November 2026 only, so total 0 means none on record, not that none ran. State results; never predict what a coming auction will take.",
         });
       } catch (err: any) {
         return JSON.stringify({ status: "error", message: safeApiError(err, "auction results read failed").error });
@@ -6193,14 +6193,21 @@ async function executeToolInner(
     // 2026-12-24: announced auctions, the same read as "Coming up" on /insights/trade-in-auctions.
     if (String(toolInput.mode ?? "").toLowerCase() === "auction_upcoming") {
       try {
-        const all = await fetchUpcomingAuctions(supabase);
+        const schedule = await fetchAuctionSchedule(supabase);
         const want = nameKey(String(toolInput.player ?? "").trim().slice(0, 60));
-        const rows = want ? all.filter((r) => nameKey(r.title).includes(want)) : all;
+        const scoped = (all: UpcomingAuction[]) => (want ? all.filter((r) => nameKey(r.title).includes(want)) : all);
+        const shape = ({ auction_id: _id, opens_at, closes_at, past, ...r }: UpcomingAuction) => ({
+          ...r, opens_pt: fmtEndsPt(opens_at), closes_pt: fmtEndsPt(closes_at),
+          past: past ? { auctions: past.auctions, low: past.low, median: past.median, high: past.high, last: past.last } : null,
+        });
+        const rows = scoped(schedule.upcoming);
+        const tickets = scoped(schedule.openTickets);
         return JSON.stringify({
           status: "ok", total: rows.length,
-          upcoming: rows.slice(0, limit).map(({ auction_id: _id, opens_at, closes_at, ...r }) => ({ ...r, opens_pt: fmtEndsPt(opens_at), closes_pt: fmtEndsPt(closes_at) })),
+          upcoming: rows.slice(0, limit).map(shape),
+          open_ticket_auctions: tickets.slice(0, limit).map(shape),
           page: "/insights/trade-in-auctions",
-          note: "Auctions Top Shot lists as upcoming; it can change or cancel them, so say 'scheduled'. Times are Pacific. bid_with is Top Shot's wording; null = not stated. prize_low_ask is that Moment's lowest ask TODAY; null = unknown or not a single Moment. total 0 = none on RPC's list right now, not that Top Shot has none planned. Auctions already OPEN are not here (mode auction). Never predict a winning bid.",
+          note: "upcoming = auctions Top Shot lists as upcoming; it can change or cancel them, so say 'scheduled'. open_ticket_auctions = Trade Ticket auctions open NOW. Auctions open now that take MOMENTS are not here (mode auction). Times are Pacific. bid_with is Top Shot's wording; null = not stated. prize_low_ask is that Moment's lowest ask TODAY; null = unknown or not a single Moment. past = lowest winning bids of FINISHED auctions of the same kind on RPC's record: a count of Trade Tickets when pays_with is tickets, else dollars at Top Shot's value for the Moments, not cash; null = none on record. Quote past as history; never predict a winning bid. An empty list = none on RPC's list right now, not that Top Shot has none planned.",
         });
       } catch (err: any) {
         return JSON.stringify({ status: "error", message: safeApiError(err, "upcoming auctions read failed").error });

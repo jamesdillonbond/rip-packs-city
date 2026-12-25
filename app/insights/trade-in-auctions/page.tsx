@@ -9,7 +9,8 @@
 // official bid values). Its failure is announced by the degraded notice and never touches the board's rows.
 //
 // 2026-12-24: a third, independent read lists finished auctions with the lowest bid that won ("What winning took"), and a
-// fourth the auctions Top Shot has announced and not opened yet ("Coming up").
+// fourth the auctions Top Shot has announced and not opened yet ("Coming up"),
+// with the Trade Ticket auctions open now and what auctions like each one took.
 //
 // Metadata + JSON-LD live in layout.tsx.
 
@@ -21,7 +22,7 @@ import { DEFAULT_MIN_BID, fetchBidBoard, type BidRow } from "@/lib/insights/trad
 import OpenAuctionsPanel from "./OpenAuctionsPanel"
 import AuctionResultsPanel from "./AuctionResultsPanel"
 import UpcomingAuctionsPanel from "./UpcomingAuctionsPanel"
-import { fetchUpcomingAuctions, type UpcomingAuction } from "@/lib/insights/trade-in-upcoming-auctions"
+import { fetchAuctionSchedule, type AuctionSchedule } from "@/lib/insights/trade-in-upcoming-auctions"
 import { fetchAuctionResults, type AuctionResult } from "@/lib/insights/trade-in-auction-results"
 import { annotateOfficialValues, fetchOpenTradeInAuctions, openAuctionsToShow, type OpenAuctions } from "@/lib/insights/trade-in-open-auctions"
 
@@ -40,7 +41,7 @@ export default async function TradeInAuctionsPage() {
     },
   )
   const resultsRead = fetchBoardForPage<AuctionResult[]>("Finished Trade-In Auctions", [], (db) => fetchAuctionResults(db))
-  const upcomingRead = fetchBoardForPage<UpcomingAuction[]>("Coming Auctions", [], (db) => fetchUpcomingAuctions(db))
+  const upcomingRead = fetchBoardForPage<AuctionSchedule>("Coming Auctions", { upcoming: [], openTickets: [] }, (db) => fetchAuctionSchedule(db))
   const { data: rows, fetchedAt, ok } = await fetchBoardForPage<BidRow[]>(
     "Trade-In Auction Values",
     [],
@@ -66,7 +67,7 @@ export default async function TradeInAuctionsPage() {
         initialRows={rows}
         initialFetchedAt={ok ? fetchedAt : null}
         initialFailed={!ok}
-        openAuctionsSlot={<><OpenAuctionsPanel auctions={openNow} /><UpcomingAuctionsPanel auctions={upcoming.data} /><AuctionResultsPanel results={results.data} /></>}
+        openAuctionsSlot={<><OpenAuctionsPanel auctions={openNow} tickets={upcoming.data.openTickets} /><UpcomingAuctionsPanel auctions={upcoming.data.upcoming} /><AuctionResultsPanel results={results.data} /></>}
       />
     </>
   )

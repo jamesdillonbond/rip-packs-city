@@ -12,6 +12,8 @@ import type { CSSProperties } from "react"
 import HideAfter from "@/components/ui/HideAfter"
 import { bidEditionHref } from "@/lib/insights/trade-in-bid-board"
 import { fmtUsdCents, type OpenAuction } from "@/lib/insights/trade-in-open-auctions"
+import { auctionFacts, pastLine } from "@/lib/insights/trade-in-auction-lines"
+import type { UpcomingAuction } from "@/lib/insights/trade-in-upcoming-auctions"
 
 function fmtUsd(n: number | null): string {
   if (n == null) return "—"
@@ -30,12 +32,12 @@ function fmtPt(iso: string | null): string {
 const th: CSSProperties = { padding: "6px 10px", fontWeight: 600 }
 const td: CSSProperties = { padding: "8px 10px" }
 
-export default function OpenAuctionsPanel({ auctions }: { auctions: OpenAuction[] }) {
-  if (auctions.length === 0) return null
+export default function OpenAuctionsPanel({ auctions, tickets = [] }: { auctions: OpenAuction[]; tickets?: UpcomingAuction[] }) {
+  if (auctions.length === 0 && tickets.length === 0) return null
   // The page is cached (10 minutes, rebuilt on the next visit), so "open now" can be SERVED after an auction closed.
   // HideAfter takes each auction down on the reader's clock at its closing time, and the whole panel once the last
   // one has closed. An auction with no closing time listed is never hidden this way.
-  const ends = auctions.map((a) => (a.closes_at ? Date.parse(a.closes_at) : Number.NaN))
+  const ends = [...auctions, ...tickets].map((a) => (a.closes_at ? Date.parse(a.closes_at) : Number.NaN))
   const lastClose = ends.every((t) => Number.isFinite(t)) ? new Date(Math.max(...ends)).toISOString() : null
   return (
     <HideAfter until={lastClose}>
@@ -107,6 +109,19 @@ export default function OpenAuctionsPanel({ auctions }: { auctions: OpenAuction[
           </HideAfter>
         )
       })}
+      {tickets.map((a) => (
+        <HideAfter key={a.auction_id} until={a.closes_at}>
+          <div data-testid="open-ticket-auction" style={{ marginTop: 10, fontSize: 12, lineHeight: 1.5, color: "var(--rpc-text-secondary)" }}>
+            <div style={{ fontWeight: 700, color: "var(--rpc-text-primary)", fontSize: 15 }}>
+              {a.prize_external_id ? (
+                <Link href={bidEditionHref(a.prize_external_id)} prefetch={false} style={{ color: "inherit" }}>{a.title}</Link>
+              ) : a.title}
+            </div>
+            <div>Closes {fmtPt(a.closes_at)} · {auctionFacts(a)}</div>
+            {a.past ? <div style={{ color: "var(--rpc-text-muted)" }}>{pastLine(a.past, a.pays_with)}</div> : null}
+          </div>
+        </HideAfter>
+      ))}
     </section>
     </HideAfter>
   )

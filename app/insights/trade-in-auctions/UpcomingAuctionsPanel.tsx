@@ -9,14 +9,8 @@ import Link from "next/link"
 import HideAfter from "@/components/ui/HideAfter"
 import { fmtEndsPt } from "@/lib/challenges/board"
 import { bidEditionHref } from "@/lib/insights/trade-in-bid-board"
-import { fmtUsdCents } from "@/lib/insights/trade-in-open-auctions"
+import { auctionFacts, pastLine } from "@/lib/insights/trade-in-auction-lines"
 import { UPCOMING_SHOWN, type UpcomingAuction } from "@/lib/insights/trade-in-upcoming-auctions"
-
-function winnersLine(a: UpcomingAuction): string | null {
-  if (a.winners == null) return null
-  const n = `${a.winners.toLocaleString("en-US")} ${a.winners === 1 ? "winner" : "winners"}`
-  return a.per_winner != null && a.per_winner > 1 && a.winners > 1 ? `${n}, ${a.per_winner} each` : n
-}
 
 function Rows({ rows }: { rows: UpcomingAuction[] }) {
   return (
@@ -30,17 +24,14 @@ function Rows({ rows }: { rows: UpcomingAuction[] }) {
                 <Link href={bidEditionHref(a.prize_external_id)} prefetch={false} style={{ color: "inherit" }}>{a.title}</Link>
               ) : a.title}
             </span>
-            <span style={{ display: "block" }}>
-              <span style={{ whiteSpace: "nowrap" }}>Opens {fmtEndsPt(a.opens_at)}</span>
-              {a.closes_at ? <>{" · "}<span style={{ whiteSpace: "nowrap" }}>Closes {fmtEndsPt(a.closes_at)}</span></> : null}
+            <span style={{ display: "flex", flexWrap: "wrap", columnGap: 14 }}>
+              <span style={{ whiteSpace: "nowrap" }}>Opens {fmtEndsPt(a.opens_at)}</span>{" "}
+              {a.closes_at ? <span style={{ whiteSpace: "nowrap" }}>Closes {fmtEndsPt(a.closes_at)}</span> : null}
             </span>
             <span style={{ display: "block", color: "var(--rpc-text-muted)" }}>
-              {[
-                a.pays_with === "tickets" ? "Bid with Trade Tickets" : `Bid with ${a.bid_with ?? "Moments"}`,
-                winnersLine(a),
-                a.prize_low_ask != null ? `Prize's lowest ask now ${fmtUsdCents(a.prize_low_ask)}` : null,
-              ].filter(Boolean).join(" · ")}
+              {auctionFacts(a)}
             </span>
+            {a.past ? <span style={{ display: "block", color: "var(--rpc-text-muted)" }}>{pastLine(a.past, a.pays_with)}</span> : null}
           </li>
         </HideAfter>
       ))}
@@ -67,7 +58,7 @@ export default function UpcomingAuctionsPanel({ auctions }: { auctions: Upcoming
           </details>
         ) : null}
         <p style={{ color: "var(--rpc-text-muted)", fontSize: 11, lineHeight: 1.5, margin: "8px 0 0" }}>
-          Auctions Top Shot lists as upcoming. Top Shot can change or cancel them. Data from NBA Top Shot.
+          Auctions Top Shot lists as upcoming. Top Shot can change or cancel them. Past winning bids made with Moments are counted at Top Shot&apos;s value, not cash. Data from NBA Top Shot.
         </p>
       </section>
     </HideAfter>

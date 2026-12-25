@@ -82,7 +82,7 @@ export default function AuctionResultsPanel({ results }: { results: AuctionResul
       ) : null}
       <p style={{ color: "var(--rpc-text-muted)", fontSize: 11, lineHeight: 1.5, margin: "8px 0 0" }}>
         A Moment bid is counted at Top Shot&apos;s value for the Moments traded in, which is not cash. The ask is today&apos;s,
-        not the ask when the auction closed. Auctions RPC has recorded since December 2026. Data from NBA Top Shot.
+        not the ask when the auction closed. Auctions RPC has recorded since late November 2026. Data from NBA Top Shot.
       </p>
     </section>
   )
