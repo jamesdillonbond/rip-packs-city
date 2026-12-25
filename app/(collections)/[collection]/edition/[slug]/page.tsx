@@ -30,7 +30,8 @@ import { fetchAllDayScarcityRow, allDayInsightChips } from "@/lib/allday/edition
 import { fetchPaniniChipFacts, paniniInsightChips } from "@/lib/panini/edition-insight-chips"
 import { fetchPaniniPrintings } from "@/lib/panini/edition-printings"
 import { fetchCandyPrintings } from "@/lib/candy/edition-printings"
-import { fetchAllDayVersions } from "@/lib/allday/edition-versions"
+import { fetchAllDayVersions, type AllDayVersion } from "@/lib/allday/edition-versions"
+import { fetchUfcVersions } from "@/lib/ufc/edition-versions"
 import { fmtMult, isPremiumShown } from "@/lib/entity-parallel-tier-format"
 import { fetchCandyRarityLabel, nativeRarityChipText } from "@/lib/candy/edition-rarity-label"
 import { fetchCandyMarketHistory, fetchCandyScarcityRow } from "@/lib/candy/edition-market-history"
@@ -60,7 +61,8 @@ import { isExhibitionTeamSlug } from "@/lib/team-denylist"
 import { editionHref, momentSubjectHref, momentSubjectName } from "@/lib/entity-href"
 import IpfsThumb from "@/components/entity/IpfsThumb"
 import MarketCapTile from "@/components/entity/MarketCapTile"
-import { parallelFloorSubline, isTopShotFossilSlug, ASK_LABEL, notableTagLabel, fmvDayDelta, sortNotableSerials } from "@/lib/edition-detail-format"
+import { parallelFloorSubline, isTopShotFossilSlug, ASK_LABEL, notableTagLabel, sortNotableSerials } from "@/lib/edition-detail-format"
+import { marketDayDelta } from "@/lib/entity/market-day-delta"
 import { normalizeBadgeKey } from "@/lib/badges/normalize"
 import { AUTOGRAPH_BADGE_TITLE } from "@/lib/autographs"
 import { parallelLabelFromBadges } from "@/lib/edition-parallel"
@@ -865,8 +867,8 @@ export default async function EditionPage(
       ? `/${collection}/team/${encodeURIComponent(teamSlugCandidate)}`
       : null
 
-  // 24h delta from history (latest day vs day prior).
-  const dayDelta = fmvDayDelta(history.rows)
+  // 24h delta from history (latest day vs day prior); none on a day RPC corrected the price.
+  const dayDelta = await marketDayDelta(history.rows, { collectionSlug: coll.dbSlug, externalId: detail.external_id })
 
   const isAllDay = collection === "nfl-all-day"
   // Candy MLB joined 2026-09-25: its clips are arweave mp4 (media-src allows
@@ -1644,6 +1646,14 @@ export default async function EditionPage(
         </Suspense>
       )}
 
+      {/* UFC Strike (2026-12-24, parity pass): 35 Moments were minted twice, the Standard edition and a 1 of 1
+          ORIGIN (lib/ufc/edition-versions.ts). Self-hides with one version or a failed read. */}
+      {collection === "ufc" && (
+        <Suspense fallback={null}>
+          <UfcVersionsSection edition={{ id: detail.id, playerName: detail.player_name, setName: detail.set_name }} collection={collection} />
+        </Suspense>
+      )}
+
       {/* Panini (2026-11-23, parity pass): the same ladder from Panini's shape — one product + player + card
           number + parallel family (lib/panini/edition-printings.ts). Self-hides with < 2 printings or a failed read. */}
       {isPanini && detail.external_id && (
@@ -2366,12 +2376,31 @@ async function CandyMarketHistorySection({ editionId }: { editionId: string }) {
 async function AllDayVersionsSection({ editionId, collection }: { editionId: string; collection: string }) {
   const { versions } = await fetchAllDayVersions(editionId).catch(() => ({ ok: false, versions: [] }))
   if (versions.length < 2) return null
+  return (
+    <VersionLadder title="Other Versions of This Play" versions={versions} collection={collection}>
+      Same play, different versions — each is its own edition with its own mint, serials and market.{" "}
+      <Link href="/insights/allday-version-premiums" style={{ color: "var(--rpc-red-text)", textDecoration: "none" }}>What scarcer versions sell for →</Link>
+    </VersionLadder>
+  )
+}
+
+// UFC Strike (Top Shot parity, 2026-12-24): the Standard edition and its 1 of 1 ORIGIN, each linking to the other.
+async function UfcVersionsSection({ edition, collection }: { edition: { id: string; playerName: string | null; setName: string | null }; collection: string }) {
+  const { versions } = await fetchUfcVersions(edition).catch(() => ({ ok: false, versions: [] }))
+  if (versions.length < 2) return null
+  return (
+    <VersionLadder title="Other Versions of This Moment" versions={versions} collection={collection}>
+      Same Moment, minted twice: the Standard edition and a 1 of 1 Origin. Each has its own page, price and owner.
+    </VersionLadder>
+  )
+}
+
+function VersionLadder({ title, versions, collection, children }: { title: string; versions: AllDayVersion[]; collection: string; children: React.ReactNode }) {
   const widestMint = versions.reduce<number | null>((m, v) => (v.circulation != null && (m == null || v.circulation > m) ? v.circulation : m), null)
   return (
-    <Section title="Other Versions of This Play">
+    <Section title={title}>
       <div className="rpc-mono" style={{ marginTop: -6, marginBottom: 10, fontSize: 11, color: "var(--rpc-text-muted)", lineHeight: 1.6 }}>
-        Same play, different versions — each is its own edition with its own mint, serials and market.{" "}
-        <Link href="/insights/allday-version-premiums" style={{ color: "var(--rpc-red-text)", textDecoration: "none" }}>What scarcer versions sell for →</Link>
+        {children}
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(170px, 1fr))", gap: 10 }}>
         {versions.map((s) => (

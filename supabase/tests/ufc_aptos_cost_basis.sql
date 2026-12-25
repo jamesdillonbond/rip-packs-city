@@ -4,6 +4,8 @@
 --       Flow price; a listed Moment still counts as held;
 --   C2. no price once someone else bought it later (sold, then sent back), and none for a Moment no longer held;
 --   C3. one sale recorded twice minutes apart is still the collector's own purchase;
+--   C5. a Flow sale at $0.05 or less is a wallet transfer: no price paid, not the last sale of a special serial, and
+--       still a later move that ends an earlier purchase; the same price on Aptos is a purchase;
 --   C4. another collector's purchase is never returned, and an unlinked address gets an empty list;
 --   S1. UFC special serials name the Aptos holder first (a listed one its seller) and carry no nft_id for it;
 --   S2. a UFC serial not on Aptos, and every other collection, still answer from the wallet cache.
@@ -38,10 +40,11 @@ AS $function$
   acct AS (SELECT DISTINCT l.aptos_address FROM ufc_aptos_wallet_links l, k WHERE l.flow_address = k.flow),
   held AS MATERIALIZED (
     SELECT h.token_data_id, h.edition_id, h.serial_number FROM ufc_aptos_held_by(ARRAY(SELECT aptos_address FROM acct)) h),
+  -- 2026-12-24: a Flow sale at $0.05 or less moved the Moment between wallets; it is not what anyone paid for it
   bought AS MATERIALIZED (
     SELECT s.edition_id, s.serial_number, s.nft_id, s.price_usd, s.sold_at, s.source = 'aptos_indexer_v1' AS on_aptos
       FROM sales s, k
-     WHERE s.collection_id = k.ufc AND s.price_usd > 0 AND s.serial_number > 0
+     WHERE s.collection_id = k.ufc AND s.price_usd > CASE WHEN s.source = 'aptos_indexer_v1' THEN 0 ELSE 0.05 END AND s.serial_number > 0
        AND s.buyer_address IN (SELECT aptos_address FROM acct UNION ALL SELECT flow FROM k)),
   mine AS (
     SELECT DISTINCT ON (h.token_data_id) h.token_data_id, h.edition_id, h.serial_number, b.price_usd, b.sold_at, b.on_aptos
@@ -103,6 +106,8 @@ AS $function$
     WHERE s.edition_id = p_edition_id
       AND s.serial_number = n.serial
       AND s.price_usd > 0
+      -- 2026-12-24: a UFC Strike Flow sale at $0.05 or less is a wallet transfer (public.sales_market)
+      AND NOT (s.collection_id = '9b4824a8-736d-4a96-b450-8dcc0c46b023'::uuid AND s.source IS DISTINCT FROM 'aptos_indexer_v1' AND s.price_usd <= 0.05)
     ORDER BY s.sold_at DESC
     LIMIT 1
   ) ls ON true
@@ -170,6 +175,19 @@ SELECT _assert_eq((SELECT string_agg(serial || ':' || tag || ':' || coalesce(hol
 DELETE FROM ufc_aptos_census WHERE token_data_id = 't1';
 SELECT _assert_eq((SELECT holder_address || ':' || nft_id FROM get_edition_special_serials('00000000-0000-0000-0000-0000000000e1') WHERE serial = 1),
   '0x00000000000000a1:901', 'S2: a UFC serial still on Flow answers from the wallet cache');
+
+INSERT INTO ufc_aptos_census VALUES ('t7','0xc1','00000000-0000-0000-0000-0000000000e1','0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',7,now(),now()), ('t8','0xc1','00000000-0000-0000-0000-0000000000e1','0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',8,now(),now()), ('t9','0xc1','00000000-0000-0000-0000-0000000000e1','0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',9,now(),now());
+INSERT INTO sales VALUES
+  ('9b4824a8-736d-4a96-b450-8dcc0c46b023','dapper_chain_tx_v1','907','00000000-0000-0000-0000-0000000000e1',7,0.01,'2025-03-01','0x00000000000000a1'),
+  ('9b4824a8-736d-4a96-b450-8dcc0c46b023','aptos_indexer_v1','t8','00000000-0000-0000-0000-0000000000e1',8,0.03,'2026-03-01','0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'),
+  ('9b4824a8-736d-4a96-b450-8dcc0c46b023','flowty_chain_v1','909','00000000-0000-0000-0000-0000000000e1',9,20,'2024-06-01','0x00000000000000a1'),
+  ('9b4824a8-736d-4a96-b450-8dcc0c46b023','dapper_chain_tx_v1','909','00000000-0000-0000-0000-0000000000e1',9,0.01,'2025-06-01','0x00000000000000d1'),
+  ('9b4824a8-736d-4a96-b450-8dcc0c46b023','flowty_chain_v1','950','00000000-0000-0000-0000-0000000000e1',50,250,'2024-06-01','0x00000000000000d1'),
+  ('9b4824a8-736d-4a96-b450-8dcc0c46b023','dapper_chain_tx_v1','950','00000000-0000-0000-0000-0000000000e1',50,0.01,'2025-06-01','0x00000000000000d2');
+SELECT _assert_eq((SELECT string_agg((x->>'nft_id') || '=' || (x->>'buy_price'), ' ' ORDER BY x->>'nft_id')
+                     FROM jsonb_array_elements(get_ufc_aptos_cost_basis('0x00000000000000a1')) x WHERE x->>'nft_id' ~ 't[789]$'),
+  'aptos:t8=0.03', 'C5: a transfer is not a price paid, and ends an earlier one');
+SELECT _assert_eq((SELECT last_sale_usd::text FROM get_edition_special_serials('00000000-0000-0000-0000-0000000000e1') WHERE serial = 50), '250', 'C5: nor a last sale');
 
 SELECT '✓ ufc aptos cost basis + special serial invariants pass' AS result;
 ROLLBACK;

@@ -4,15 +4,19 @@
 // Returns the same shape as /api/sets so the existing sets page can render
 // UFC Strike without UI changes.
 //
-// UFC's RPC does NOT return missingPreview today — UFC editions still have
-// mostly empty thumbnail_url values until the edition resolver fills them.
-// So the mapped missing[] will be empty. The sets list itself works fine.
+// 2026-12-24: the RPC names every edition the collector lacks, cheapest live Aptos ask first
+// (`missing`), and says whether the listings book is fresh (`asksCurrent`). So a set's cost is the
+// sum of real asks, and:
+//   - a piece nobody is selling is UNPRICED: the cost is a lower bound and `unpricedMissingCount` says so;
+//   - a stale book prices nothing (cost null, tier "unpriced"), never an FMV sum passed off as a cost.
 
 import { NextRequest, NextResponse } from "next/server";
 import { resolveSetProgressWallet, notScannedResponse } from "@/lib/sets/set-progress-wallet";
 import { supabaseAdmin } from "@/lib/supabase";
 import { apiErrorResponse } from "@/lib/api-error";
 import { boundedRead } from "@/lib/api/bounded-read";
+import { editionHref } from "@/lib/entity-href";
+import { proxyIpfsImageUrl } from "@/lib/ipfs-media";
 import { isAptosAccountAddress, UFC_APTOS_NOT_INDEXED_COPY } from "@/lib/ufc-aptos";
 
 export const dynamic = "force-dynamic";
@@ -50,6 +54,8 @@ interface SetProgress {
   listedCount: number;
   completionPct: number;
   totalMissingCost: number | null;
+  /** Missing pieces with no live ask. Above 0, totalMissingCost is a lower bound. */
+  unpricedMissingCount: number;
   lowestSingleAsk: number | null;
   bottleneckPrice: number | null;
   bottleneckPlayerName: string | null;
@@ -70,10 +76,13 @@ interface SetsResponse {
   generatedAt: string;
 }
 
-interface RpcMissingPreview {
+interface RpcMissing {
+  editionKey?: string | null;
   playerName?: string | null;
   tier?: string | null;
   fmvUsd?: number | null;
+  /** The cheapest live single ask on Aptos, in dollars. Null: nobody is selling one. */
+  lowAskUsd?: number | null;
   thumbnailUrl?: string | null;
 }
 
@@ -85,8 +94,7 @@ interface RpcSet {
   totalPlays: number;
   missingPlays: number;
   completionPct: number;
-  estimatedCostToComplete?: number | null;
-  missingPreview?: RpcMissingPreview[] | null;
+  missing?: RpcMissing[] | null;
 }
 
 interface RpcResponse {
@@ -97,17 +105,9 @@ interface RpcResponse {
   inProgressSets?: number | null;
   notStartedSets?: number | null;
   sets?: RpcSet[] | null;
+  /** The Aptos listings book was checked within 48 hours. */
+  asksCurrent?: boolean | null;
   generatedAt?: string | null;
-}
-
-// Shares lib/set-completion-tier.ts. Behaviour is unchanged for this surface
-// (it already used the <= 3 threshold that is now canonical).
-function classifyTier(s: RpcSet): SetTier {
-  return classifySetTier({
-    completionPct: s.completionPct,
-    missingCount: s.missingPlays,
-    estimatedCost: s.estimatedCostToComplete ?? null,
-  });
 }
 
 export async function GET(req: NextRequest) {
@@ -156,20 +156,21 @@ export async function GET(req: NextRequest) {
       if (notScanned) return notScanned;
     }
 
+    const asksCurrent = rpc.asksCurrent === true;
     const sets: SetProgress[] = rpcSets.map((s) => {
-      const missing: MissingPiece[] = (s.missingPreview ?? []).map((m, i) => ({
-        playId: `${s.setId}:preview:${i}`,
+      const missing: MissingPiece[] = (s.missing ?? []).map((m, i) => ({
+        playId: m.editionKey ?? `${s.setId}:missing:${i}`,
         playerName: m.playerName ?? "—",
         tier: (m.tier ?? "FANDOM").toUpperCase(),
-        lowestAsk: null,
-        thumbnailUrl: m.thumbnailUrl ?? null,
-        topshotUrl: `https://ufcstrike.com/search?query=${encodeURIComponent(m.playerName ?? "")}`,
+        lowestAsk: asksCurrent && m.lowAskUsd != null && m.lowAskUsd > 0 ? m.lowAskUsd : null,
+        thumbnailUrl: proxyIpfsImageUrl(m.thumbnailUrl, 320),
+        topshotUrl: m.editionKey ? editionHref("ufc", m.editionKey, m.editionKey) : "",
         fmv: m.fmvUsd ?? null,
       }));
-
-      const tier = classifyTier(s);
-      // A set missing pieces never costs $0 (unpriced plays summed as 0) → unknown.
-      const cost = s.missingPlays > 0 && (s.estimatedCostToComplete ?? 0) <= 0 ? null : (s.estimatedCostToComplete ?? null);
+      const asks = missing.flatMap((m) => (m.lowestAsk != null ? [m.lowestAsk] : []));
+      const unpriced = Math.max(0, s.missingPlays - asks.length);
+      // Cents, so 12 asks never sum to $3.5999999.
+      const cost = asks.length ? Math.round(asks.reduce((sum, a) => sum + a, 0) * 100) / 100 : null;
 
       return {
         setId: s.setId,
@@ -178,16 +179,23 @@ export async function GET(req: NextRequest) {
         totalEditions: s.totalPlays,
         ownedCount: s.ownedPlays,
         missingCount: s.missingPlays,
-        listedCount: 0,
+        listedCount: asks.length,
         completionPct: completionPercent(s.ownedPlays, s.totalPlays),
         totalMissingCost: cost,
-        lowestSingleAsk: null,
+        unpricedMissingCount: unpriced,
+        lowestSingleAsk: asks.length ? Math.min(...asks) : null,
         bottleneckPrice: null,
         bottleneckPlayerName: null,
-        tier,
+        tier: classifySetTier({
+          completionPct: s.completionPct,
+          missingCount: s.missingPlays,
+          estimatedCost: cost,
+          allPriced: s.missingPlays > 0 && unpriced === 0,
+          asksEnriched: asksCurrent,
+        }),
         owned: [],
         missing,
-        asksEnriched: false,
+        asksEnriched: asksCurrent,
       };
     });
 

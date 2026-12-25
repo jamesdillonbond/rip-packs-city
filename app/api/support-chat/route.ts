@@ -462,7 +462,7 @@ const TOOLS: Anthropic.Tool[] = [
   },
   {
     name: "get_ufc_aptos_market",
-    description: "UFC Strike on Aptos, its only market. With no editionKey: the latest sales, bundles and new listings, plus 30-day sales, dollars and buyers, and how many Moments moved over from Flow this week. Call it for 'what sold on UFC lately', 'is anyone buying UFC Moments', 'what was just listed'. With editionKey: how many collectors hold that UFC Strike Moment on Aptos and who holds the most. Call it for 'who owns the most of this UFC Moment'. status 'error' means the read failed: say you could not check, never that nothing sold or nobody owns it.",
+    description: "UFC Strike on Aptos, its only market. With no editionKey: the latest sales, bundles and new listings, plus 30-day sales, dollars and buyers, how many Moments moved over from Flow this week, and the best-value bundles for sale. Call it for 'what sold on UFC lately', 'is anyone buying UFC Moments', 'what was just listed', 'any UFC bundles worth buying'. With editionKey: how many collectors hold that UFC Strike Moment on Aptos and who holds the most. Call it for 'who owns the most of this UFC Moment'. status 'error' means the read failed: say you could not check, never that nothing sold or nobody owns it.",
     input_schema: {
       type: "object" as const,
       properties: {

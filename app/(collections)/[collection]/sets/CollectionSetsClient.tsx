@@ -55,6 +55,8 @@ interface SetProgress {
   listedCount: number;
   completionPct: number;
   totalMissingCost: number | null;
+  /** Missing pieces nobody is selling: above 0, totalMissingCost is a lower bound (UFC Strike, 2026-12-24). */
+  unpricedMissingCount?: number;
   lowestSingleAsk: number | null;
   bottleneckPrice: number | null;
   bottleneckPlayerName: string | null;
@@ -1006,7 +1008,9 @@ function SetCard({
             {set.ownedCount} / {set.totalEditions} OWNED
           </span>
           <span style={{ fontFamily: displayFont, fontWeight: 700, fontSize: 14, color: c.text }}>
-            {fmt$(set.totalMissingCost)}
+            {set.totalMissingCost != null && (set.unpricedMissingCount ?? 0) > 0 ? (
+              <span title={`${set.unpricedMissingCount} missing with no live ask, so the full cost is higher`}>≥ {fmt$(set.totalMissingCost)}</span>
+            ) : fmt$(set.totalMissingCost)}
           </span>
         </div>
 

@@ -35,6 +35,7 @@ import PlayerResolvedNote from "@/components/filters/PlayerResolvedNote";
 import SniperStatsBar from "@/components/sniper/SniperStatsBar";
 import { MarketplaceStatusBanner } from "@/components/marketplace-status";
 import ChainTag from "@/components/collection/ChainTag";
+import UfcAptosBundles from "@/components/ufc/UfcAptosBundles";
 import UfcCardFilterChip, { useUfcCardFilter } from "@/components/ufc/UfcCardFilterChip";
 import { sniperSubtitle } from "@/lib/sniper/header-copy";
 import { trackOutboundClick } from "@/lib/track-click";
@@ -1197,6 +1198,7 @@ function SniperMomentsBody() {
             <MarketplaceStatusBanner collectionSlug={collectionSlug} />
           </div>
 
+          {isUfc && <UfcAptosBundles accent={accent} />}
           {isUfc && <UfcCardFilterChip f={ufcCard} accent={accent} />}
 
           <SniperAlertNudge alertHref={sniperAlert} changes={filterChanges} />

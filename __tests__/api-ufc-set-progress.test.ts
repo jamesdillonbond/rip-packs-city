@@ -51,42 +51,40 @@ describe("GET /api/ufc-set-progress", () => {
     expect((await res.json()).error).toBe("wallet param required")
   })
 
-  it("maps missingPreview rows with tier/player fallbacks and passes cost through", async () => {
-    rpc.data = {
-      wallet: "0xRPC",
-      resolvedAddress: "0xRESOLVED",
-      generatedAt: "2026-01-01T00:00:00Z",
-      sets: [
-        {
-          setId: "s1",
-          setName: "Set 1",
-          setTier: "CHAMPION",
-          ownedPlays: 1,
-          totalPlays: 3,
-          missingPlays: 2,
-          completionPct: 33.6,
-          estimatedCostToComplete: 250,
-          missingPreview: [
-            { playerName: "Fighter A", tier: "contender", fmvUsd: 12, thumbnailUrl: "http://img/a.png" },
-            { playerName: null, tier: null, fmvUsd: null, thumbnailUrl: null }, // fallbacks
-          ],
-        },
-      ],
-    }
-    const res = await GET(req("https://t/api/ufc-set-progress?wallet=0x0000000000000abc"))
-    expect(res.status).toBe(200)
-    const body = await res.json()
-    // passthrough of RPC-provided identity + timestamp
-    expect(body.wallet).toBe("0xRPC")
-    expect(body.resolvedAddress).toBe("0xRESOLVED")
-    expect(body.generatedAt).toBe("2026-01-01T00:00:00Z")
+  // 2026-12-24: re-pinned. The cost used to be a sum of FMV passed through from the RPC; it is now the live Aptos asks.
+  const lacking = (missing: unknown[], over: Record<string, unknown> = {}) => ({
+    wallet: "0xRPC", resolvedAddress: "0xRESOLVED", generatedAt: "2026-01-01T00:00:00Z", asksCurrent: true,
+    sets: [{ setId: "s1", setName: "Set 1", setTier: "CHAMPION", ownedPlays: 3, totalPlays: 3 + missing.length, missingPlays: missing.length, completionPct: 60, estimatedCostToComplete: 250, missing }],
+    ...over,
+  })
+  const A = { editionKey: "FIGHTER A/1", playerName: "Fighter A", tier: "contender", fmvUsd: 12, lowAskUsd: 1.1, thumbnailUrl: "https://ipfs.io/ipfs/QmYwAPJzv5CZsnA625s3Xf2nemtYgPpHdWEz79ojWnPbdG" }
+  const B = { ...A, editionKey: "B", playerName: "Fighter B", lowAskUsd: 2.2 }
+  const NOBODY = { editionKey: null, playerName: null, tier: null, fmvUsd: 90, lowAskUsd: null, thumbnailUrl: null }
+  const setFor = async (data: unknown) => { rpc.data = data; return (await (await GET(req("https://t/api/ufc-set-progress?wallet=0x0000000000000abc"))).json()) }
+
+  it("names each missing Moment, links to its page, and costs the set from live asks", async () => {
+    const body = await setFor(lacking([A, B]))
+    expect(body).toMatchObject({ wallet: "0xRPC", resolvedAddress: "0xRESOLVED", generatedAt: "2026-01-01T00:00:00Z" })
     const s = body.sets[0]
-    expect(s.completionPct).toBe(33) // 1 of 3 owned — from the counts, not the RPC's rounded figure (2026-12-04)
-    expect(s.totalMissingCost).toBe(250)
-    expect(s.missing).toHaveLength(2)
-    expect(s.missing[0]).toMatchObject({ playId: "s1:preview:0", playerName: "Fighter A", tier: "CONTENDER", fmv: 12 })
-    // second preview takes the "—" / FANDOM / null fallbacks
-    expect(s.missing[1]).toMatchObject({ playerName: "—", tier: "FANDOM", fmv: null, thumbnailUrl: null })
+    expect(s).toMatchObject({ totalMissingCost: 3.3, unpricedMissingCount: 0, listedCount: 2, lowestSingleAsk: 1.1, tier: "almost_there", asksEnriched: true })
+    expect(s.missing[0]).toMatchObject({ playId: "FIGHTER A/1", playerName: "Fighter A", tier: "CONTENDER", fmv: 12, lowestAsk: 1.1, topshotUrl: "/ufc/edition/FIGHTER%20A%2F1" })
+    expect(s.missing[0].thumbnailUrl).toMatch(/^\/api\/public\/ipfs-thumb\//)
+  })
+
+  it("a Moment nobody is selling is counted as unpriced, never priced at its FMV or $0", async () => {
+    const s = (await setFor(lacking([A, NOBODY]))).sets[0]
+    expect(s).toMatchObject({ totalMissingCost: 1.1, unpricedMissingCount: 1, listedCount: 1 })
+    expect(s.tier).not.toBe("almost_there")
+    expect(s.missing[1]).toMatchObject({ playerName: "—", tier: "FANDOM", lowestAsk: null, thumbnailUrl: null, topshotUrl: "" })
+    expect((await setFor(lacking([NOBODY]))).sets[0]).toMatchObject({ totalMissingCost: null, unpricedMissingCount: 1, tier: "unpriced" })
+  })
+
+  it("a stale listings book prices nothing", async () => {
+    for (const asksCurrent of [false, undefined]) {
+      const s = (await setFor(lacking([A, B], { asksCurrent }))).sets[0]
+      expect(s).toMatchObject({ totalMissingCost: null, lowestSingleAsk: null, tier: "unpriced", asksEnriched: false })
+      expect(s.missing[0].lowestAsk).toBeNull()
+    }
   })
 
   it("classifies complete / in-progress / not-started sets across the summary counts", async () => {

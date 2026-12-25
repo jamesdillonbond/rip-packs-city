@@ -61,6 +61,7 @@ import { resolveSeriesParam } from "@/lib/collection/series-param"
 import { ASK_STALE_HOURS, fmtAskAge } from "@/lib/market/ask-freshness"
 import { shareWalletCard } from "@/lib/share-link"
 import { loadPinnacleCalloutSets } from "@/lib/collection/pinnacle-sets-callout"
+import { loadUfcCalloutSets } from "@/lib/collection/ufc-sets-callout"
 import {
   buildPlayerOptions,
   buildSetOptions,
@@ -992,6 +993,8 @@ function WalletMomentsBody() {
       setWalletSummaryLoading(false)
       setHasSearched(true)
       setLoading(false)
+      setSetsData(null)
+      void loadUfcCalloutSets(trimmed).then(function(d) { if (lastSearchedRef.current === trimmed) setSetsData(d) })
       return
     }
     try {
@@ -1243,6 +1246,11 @@ function WalletMomentsBody() {
         setSetsData(null)
         // Guarded like the fetch above: a previous wallet's slower answer must not overwrite this one's (2026-10-27).
         void loadPinnacleCalloutSets(trimmed).then(function(d) { if (lastSearchedRef.current === trimmed) setSetsData(d) })
+      } else if (collectionSlug === "ufc") {
+        // 2026-12-24 (Top Shot parity): UFC Strike's own tracker, priced from live Aptos asks; Moments held on
+        // the linked Aptos accounts count.
+        setSetsData(null)
+        void loadUfcCalloutSets(trimmed).then(function(d) { if (lastSearchedRef.current === trimmed) setSetsData(d) })
       } else {
         setSetsData(null)
       }

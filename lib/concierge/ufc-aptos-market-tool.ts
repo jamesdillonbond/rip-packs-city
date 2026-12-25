@@ -9,6 +9,7 @@
 // The activity answer carries no wallet. Owners are the shortened addresses the edition page already shows.
 
 import { parseUfcAptosActivity, ufcAptosActivitySummary, ufcAptosEventLabel } from "@/lib/ufc-aptos-activity"
+import { bundleSavingPct, parseUfcBundles } from "@/lib/ufc-aptos-bundles"
 import { truncateAddressForDisplay } from "@/lib/address"
 
 const UFC_COLLECTION_ID = "9b4824a8-736d-4a96-b450-8dcc0c46b023"
@@ -25,6 +26,29 @@ export const UFC_APTOS_MARKET_METHOD =
 export const UFC_TOP_OWNERS_METHOD =
   "Every Moment of this edition on Aptos, counted by owner. UFC Strike's own unsold stock is left out and a listed Moment counts for its seller. Moments still on Flow are not counted, so say 'on Aptos'."
 
+export const UFC_BUNDLES_METHOD =
+  "Bundles for sale now, best value first: several Moments for one price. one_at_a_time_usd is the cheapest single listing of each Moment added up, null when some are not listed singly (then no comparison can be made). What is inside each: /ufc/sniper."
+
+/** The three best-value bundles, or why there are none to name. A failed read is said, never "no bundles". */
+async function bundlesForSale(deps: UfcAptosMarketToolDeps): Promise<Record<string, unknown>> {
+  const failed = { bundles_error: "The bundles could not be read just now. Say you could not check them, never that there are none." }
+  try {
+    const { data, error } = await deps.supabase.rpc("get_ufc_aptos_bundles")
+    const p = error ? ({ ok: false } as const) : parseUfcBundles(data)
+    if (!p.ok || !p.data.current) return failed
+    return {
+      bundles_for_sale: p.data.bundles.length,
+      best_value_bundles: p.data.bundles.slice(0, 3).map((b) => ({
+        moments: b.moments, price_usd: b.priceUsd, price_apt: b.priceApt, one_at_a_time_usd: b.singlesUsd, percent_less: bundleSavingPct(b),
+        seller_is_ufc_strike_store: b.fromStore, fighters: [...new Set(b.items.flatMap((i) => (i.player ? [i.player] : [])))].slice(0, 8),
+      })),
+      bundles_method: UFC_BUNDLES_METHOD,
+    }
+  } catch {
+    return failed
+  }
+}
+
 const editionHref = (key: string | null) => (key ? `/ufc/edition/${encodeURIComponent(key)}` : null)
 
 export async function runUfcAptosMarketTool(input: { editionKey?: unknown; limit?: unknown }, deps: UfcAptosMarketToolDeps): Promise<Record<string, unknown>> {
@@ -33,7 +57,7 @@ export async function runUfcAptosMarketTool(input: { editionKey?: unknown; limit
   const editionKey = typeof input.editionKey === "string" ? input.editionKey.trim() : ""
   try {
     if (editionKey) return await topOwners(editionKey, limit, deps)
-    const { data, error } = await deps.supabase.rpc("get_ufc_aptos_activity", { p_limit: limit })
+    const [{ data, error }, bundles] = await Promise.all([deps.supabase.rpc("get_ufc_aptos_activity", { p_limit: limit }), bundlesForSale(deps)])
     const parsed = error ? ({ ok: false } as const) : parseUfcAptosActivity(data)
     if (!parsed.ok) return { status: "error", message: "UFC Strike's Aptos activity could not be read just now. Say you could not check, never that nothing sold." }
     const a = parsed.activity
@@ -53,6 +77,7 @@ export async function runUfcAptosMarketTool(input: { editionKey?: unknown; limit
           at: e.at, seller_is_ufc_strike_store: e.fromStore, edition: editionHref(e.editionKey),
         }
       }),
+      ...bundles,
       method: UFC_APTOS_MARKET_METHOD,
     }
   } catch {

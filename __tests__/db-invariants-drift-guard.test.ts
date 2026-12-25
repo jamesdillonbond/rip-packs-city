@@ -2940,6 +2940,18 @@ const PINS = [
     migration: "supabase/migrations/20261224171705_audit_20261224_ufc_aptos_reads_from_the_feed.sql",
   },
   {
+    // 2026-12-24: UFC sets name what a collector lacks at its live ask; a stale book prices nothing.
+    fn: "get_ufc_set_progress",
+    test: "supabase/tests/ufc_sets_and_bundles.sql",
+    migration: "supabase/migrations/20261225015721_audit_20261224_ufc_set_missing_pieces_and_bundles.sql",
+  },
+  {
+    // 2026-12-24: UFC bundles for sale, what is inside and what it costs one at a time.
+    fn: "get_ufc_aptos_bundles",
+    test: "supabase/tests/ufc_sets_and_bundles.sql",
+    migration: "supabase/migrations/20261225015721_audit_20261224_ufc_set_missing_pieces_and_bundles.sql",
+  },
+  {
     // 2026-12-24: UFC Strike's daily lowest ask on Aptos, APT and dollars; a stale book records nothing.
     fn: "record_ufc_aptos_edition_ask_daily",
     test: "supabase/tests/record_ufc_aptos_edition_ask_daily.sql",
@@ -2949,12 +2961,12 @@ const PINS = [
     // 2026-12-24 (Trevor, "Keep going"): what a UFC collector paid follows the Moment to Aptos; never past a later sale.
     fn: "get_ufc_aptos_cost_basis",
     test: "supabase/tests/ufc_aptos_cost_basis.sql",
-    migration: "supabase/migrations/20261224213116_audit_20261224_ufc_aptos_cost_basis_and_special_serial_holders.sql",
+    migration: "supabase/migrations/20261225021054_audit_20261224_ufc_paid_and_last_sale_skip_wallet_transfers.sql",
   },
   {
     fn: "get_edition_special_serials",
     test: "supabase/tests/ufc_aptos_cost_basis.sql",
-    migration: "supabase/migrations/20261224213116_audit_20261224_ufc_aptos_cost_basis_and_special_serial_holders.sql",
+    migration: "supabase/migrations/20261225021054_audit_20261224_ufc_paid_and_last_sale_skip_wallet_transfers.sql",
   },
   {
     // 2026-12-24 (Trevor, "Do it all"): UFC reads over the Aptos change feed. A listed Moment counts for its seller.

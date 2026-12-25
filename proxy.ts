@@ -1421,6 +1421,9 @@ export function isPublicPath(pathname: string, method: string): boolean {
     // 2026-12-24: the UFC overview's Aptos activity (components/ufc/UfcAptosActivity.tsx). Same anon-public page.
     // GET-only, no session; public sales and listing prices and counts, no wallet address.
     "/api/ufc/activity",
+    // 2026-12-24: UFC Strike's bundles for sale (components/ufc/UfcAptosBundles.tsx, on the anon-public /ufc/sniper).
+    // GET-only, no session; public listings and prices, no seller address.
+    "/api/ufc/bundles",
   ])
   if ((method === "GET" || method === "HEAD") && PUBLIC_READ_APIS.has(pathname)) {
     return true
