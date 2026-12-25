@@ -2,6 +2,31 @@
 
 > Dated snapshot; every number is a dated sample — re-derive before quoting. Canonical plan: [roadmap-2026-10-17.md](../roadmap-2026-10-17.md). Defects: [known-issues.md](../../reference/known-issues.md) (item text wins over this file).
 
+## ⭐ 2026-12-24 evening — do playoff runs move All Day prices? (research, read before building anything for January)
+
+Trevor, 5:54 PM PT: "Keep going." Dated samples, 12-24 PT.
+
+**The question.** The playoffs start Jan 16. A "Road to the Super Bowl" board is only worth building if a run shows in the market.
+
+**Method.** Moments that already sold in the two weeks before Wild Card weekend (when nobody knew the winner), against the two weeks after the Super Bowl. Median price change over editions with 2+ sales on each side; sales = after ÷ before. Buy-backs out. Finals and playoff teams: 2025 from the site's own Super Bowl LX sets, 2024 from ESPN's scoreboard, 2023 and 2022 from general knowledge (the parked feed would confirm them).
+
+| season | champion: price · sales | losing finalist | other 12 playoff teams | 18 teams that missed |
+|---|---|---|---|---|
+| 2025 (SEA over NE) | **1.14** · 1.40× (n 40) | 1.07 · 0.99× (42) | 1.00 · 0.97× (425) | 1.03 · 1.42× (548) |
+| 2024 (PHI over KC) | **1.00** · 0.86× (21) | 1.00 · 0.64× (26) | 1.00 · 0.27× (255) | 1.00 · 0.42× (387) |
+| 2023 (KC over SF) | **0.96** · 0.61× (37) | 0.65 · 0.43× (26) | 0.75 · 0.25× (301) | 0.79 · 0.34× (399) |
+| 2022 (KC over PHI) | **1.16** · 1.14× (6) | 0.88 · 0.97× (4) | 0.78 · 0.46× (100) | 0.86 · 0.47× (125) |
+
+**What it says.**
+- **Winning it all is what the market pays for.** The champion's Moments held price better than the teams that missed in three seasons of four (level in 2024), and kept more of their sales in three of four (level in 2025).
+- **Making the playoffs is worth nothing.** The other 12 playoff teams did no better than the teams that missed in any season, on price or on sales.
+- **It is not a buying signal:** the edge belongs to a team nobody can name beforehand, and the samples are small (6 to 40 editions; 2022 is 6).
+- ⚠ A first cut, which let editions minted during the playoffs into "sales after", showed the champion ahead on price AND sales every season. That was the new editions. Count only what already traded.
+
+**Shipped the same evening** (ledger 6:35 PM PT): official season names on the checklist filters and in the concierge ("2025 Season", never "Series 9"); a P90 ask on the Order Book Depth card for All Day, Golazos, Pinnacle and Candy; no "Top bid 0% of floor" chip; the overview strip says "so far · N games" while a week is being played.
+
+**Next, needs Trevor's yes:** the playoff feed (`docs/pending-sql/20261224-nfl-season-feed.sql`: records, seeds, who is out, round winners; 18 teams were still alive on 12-24). On it: a board with the 32 teams, still in or out, their Moments' sales this fortnight against the last, the cheapest live ask, and the table above. Falsifier: the same as Big Weeks.
+
 ## ⭐ 2026-12-24 morning — the season is the news: Big Weeks, your players, Founding Collector (read first)
 
 Trevor, 12-24 7:46 AM PT: "continuing to build out features, roadmaps, research, and feature parity for NFL All Day." Cowork cloud, attended. Dated samples, 12-24 PT.
