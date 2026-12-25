@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 9:50 PM PT — ✅ read back + 🗄 DB live 9:37 PM PT + 📌 SLOT, CODE at 11:27 PM PT — Candy: DC packs live; sealed packs listed on OpenSea (Claude Code cloud, Candy thread, Trevor 8:06 PM PT: "Keep going")
+
+- **The 9:26 PM push (`59bc7028`) is live**, read on seven pages at 390 and 1280, light and dark: 75 DC packs with a figure, 64 without enough prices, no console errors, no sideways scroll. One fault of mine: the new column squeezed the Binder's sealed-pack list on a phone. Fixed in the next push.
+- **Found while checking:** the 2026 Base Series pack read "none" for asks on a day two sold on OpenSea. Pack asks came from Magic Eden only. Read from the chain: 131 sealed packs in OpenSea's book, 116 unexpired, 115 held by their listing's own account, 55 products; the Base pack had four, from about $24.
+- **DB** (`20261225053742`): OpenSea rows in `candy_product_pack_listings` (new `expiry`), a Magic Eden sweep retires Magic Eden asks only, `candy_sealed_packs_by_mint`, `candy_sync_opensea_pack_asks`, view `candy_base_pack_asks`, both venues in `candy_product_pack_asks`. All 361 products read the same before and after (md5). The Base pack shows a dash, not "none", in a wallet until the lane has run.
+- **Code (to follow):** the hourly OpenSea chain lane files packs after cards, failing on its own (`packs_error`); asks name their venue and link to the listing.
+- **Slot:** 11:27 PM PT, 30 minutes after the 10:57 PM Top Shot slot. If that one slips, this goes 30 minutes behind it.
+- **Revert:** in the header of `20261225053742`; `git revert` the code commit first.
+
 ### 2026-12-24 · 9:29 PM PT — 🗄 DB live + ⚡ code — physical cards: sealed products you own (Cowork cloud, attended: Trevor "Yes" at 9:28 PM PT)
 
 - **DB:** migration `20261225052838_audit_20261224_physical_sealed_holdings`, applied 9:28 PM PT. One new empty table `physical_sealed_holdings` (own rows readable, writes by the server only) and one reader `get_sealed_latest_prices(uuid[])` (service_role only). Read back: row security on, signed-out and signed-in roles cannot call the reader, real prices for six Black Bolt products, no anon-execute violations.
