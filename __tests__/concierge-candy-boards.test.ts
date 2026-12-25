@@ -94,6 +94,24 @@ describe("readCandyPackMarketForConcierge", () => {
     expect(r.rip_verdict).toBe("positive_on_mean_only")
     expect(r.market.confirmed_floor_ask_usd).toBe(12)
   })
+  it("names where the cheapest ask is, and never calls Candy's wallet unsold: opened packs go back there", async () => {
+    const asks = [{ priceUsd: 12, confirmed: true, venue: "OpenSea", url: "https://opensea.io/item/solana/x" }, { priceUsd: 9, confirmed: false, venue: "Magic Eden", url: "https://m" }]
+    const raw = await readCandyPackMarketForConcierge(BASE, jsonFetch({ ...body(5, 15), asks }).f)
+    const r = JSON.parse(raw)
+    expect(r.market).toMatchObject({ cheapest_ask_marketplace: "OpenSea", cheapest_ask_url: "https://opensea.io/item/solana/x" })
+    expect(JSON.parse(await readCandyPackMarketForConcierge(BASE, jsonFetch(body(5, 15)).f)).market.cheapest_ask_marketplace).toBeNull()
+    expect(r.supply.in_candys_wallet_opened_and_unsold_together).toBe(1600)
+    expect(raw).not.toContain("unsold_in_candy")
+    expect(r.supply.note).toContain("Never say how many packs are unsold")
+  })
+  it("which DC packs are listed below what they hold is answered over all of them, not the first 25", async () => {
+    const row = (i: number, ask: number | null, typicalUsd: number) => ({ setSlug: `s${i}`, name: `P${i}`, comics: 1, typicalUsd, averageUsd: null, asks: ask === null ? 0 : 1, lowestAskUsd: ask, lowestAskUrl: ask === null ? null : "u" })
+    const rows = [...Array.from({ length: 30 }, (_, i) => row(i, 20 + i, 5)), row(30, 60, 74.71), row(31, null, 90)]
+    const dc = JSON.parse(await readCandyPackMarketForConcierge(BASE, jsonFetch({ ...body(5, 15), dc_packs: { waiting: 0, rows } }).f)).dc_comic_packs
+    expect(dc.packs).toHaveLength(25)
+    expect(dc.packs_listed_now).toBe(31)
+    expect(dc.listed_at_or_below_their_typical_figure).toEqual([{ pack: "P30", lowest_confirmed_ask_usd: 60, typical_pack_usd: 74.71, lowest_ask_url: "u" }])
+  })
   it("typical pull at or above the floor is the only 'usually pays' verdict", async () => {
     expect(JSON.parse(await readCandyPackMarketForConcierge(BASE, jsonFetch(body(13, 15)).f)).rip_verdict).toBe("typical_pack_beats_cost")
   })
@@ -107,7 +125,7 @@ describe("readCandyPackMarketForConcierge", () => {
     const prod = { name: "Batman (1940-2011) #181", brandSlug: "dc", salesAll: 12, sales30d: 3, median30dUsd: 19.54, lastSaleAt: "2026-12-05T02:25:37Z", lastSaleUsd: 19.54 }
     it("carries each other product's recorded sales", async () => {
       const r = JSON.parse(await readCandyPackMarketForConcierge(BASE, jsonFetch({ ...body(5, 15), other_products: [prod], other_products_error: false, other_products_pending: 0 }).f))
-      expect(r.other_sealed_packs.products).toEqual([{ pack: "Batman (1940-2011) #181", brand: "dc", last_sale_usd: 19.54, last_sale_at: "2026-12-05T02:25:37Z", sales_30d: 3, median_30d_usd: 19.54, sales_recorded: 12, confirmed_asks: null, lowest_confirmed_ask_usd: null, asks_checked_at: null }])
+      expect(r.other_sealed_packs.products).toEqual([{ pack: "Batman (1940-2011) #181", brand: "dc", last_sale_usd: 19.54, last_sale_at: "2026-12-05T02:25:37Z", sales_30d: 3, median_30d_usd: 19.54, sales_recorded: 12, confirmed_asks: null, lowest_confirmed_ask_usd: null, lowest_ask_url: null, asks_checked_at: null }])
       expect(r.other_sealed_packs.asks_read_failed).toBe(false)
       expect(r.other_sealed_packs.sales_not_yet_matched_to_a_product).toBe(0)
       expect(r.other_sealed_packs.note).toMatch(/never say Candy has only one pack product/)

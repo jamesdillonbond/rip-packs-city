@@ -285,7 +285,7 @@ export default function CandyPackMarket() {
       <Section title="Supply">
         <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 8 }}>
           <Tile label="Held by collectors" value={count(supply.collectorHeld)} sub={`${count(supply.collectorWallets)} wallets`} />
-          <Tile label="In Candy's treasury wallet" value={count(supply.treasuryHeld)} />
+          <Tile label="In Candy's treasury wallet" value={count(supply.treasuryHeld)} sub="opened packs go back there too" />
           <Tile label="Pack assets indexed" value={count(supply.indexed)} sub={`${count(product.declaredSupply)} declared`} />
         </div>
         <Note>

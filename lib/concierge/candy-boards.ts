@@ -147,6 +147,8 @@ export async function readCandyPackMarketForConcierge(base: string, fetchImpl: t
     const cost = num(ev?.packCostUsd) ?? num(b.product?.retailUsd)
     const floor = num(m.confirmedFloorUsd)
     const typical = num(ev?.typicalPullUsd)
+    // The route lists confirmed asks first, cheapest first.
+    const floorAsk = Array.isArray(b.asks) ? (b.asks as Array<Record<string, unknown>>).find((a) => a?.confirmed === true && num(a.priceUsd) === floor) : undefined
     const mean = num(ev?.actualEvUsd)
     // Same verdict ladder as Panini's: a mean edge carried by the Rainbow chase is not a pack
     // that usually pays. Candy publishes no pull odds beyond the model's rainbow chance.
@@ -165,15 +167,20 @@ export async function readCandyPackMarketForConcierge(base: string, fetchImpl: t
       declared_supply: num(b.product?.declaredSupply),
       supply: {
         indexed: num(b.supply?.indexed),
-        unsold_in_candy_treasury: num(b.supply?.treasuryHeld),
+        // 2026-12-24: NOT "unsold". An opened pack's token goes back to Candy, so this holds both; the old name made the
+        // live concierge say "2,347 of the 2,500 packs are still unsold" while collectors held 21,254 of the 25,375 cards.
+        in_candys_wallet_opened_and_unsold_together: num(b.supply?.treasuryHeld),
         held_by_collectors: num(b.supply?.collectorHeld),
         collector_wallets: num(b.supply?.collectorWallets),
         opened_burnt: num(b.supply?.burnt),
+        note: "An opened Candy pack's token goes back to Candy's wallet, so in_candys_wallet_opened_and_unsold_together cannot tell opened from unsold. Never say how many packs are unsold or how many were opened. held_by_collectors is the number still sealed in collectors' hands.",
       },
       market: b.asks_error
         ? { asks_read_failed: true }
         : {
             confirmed_floor_ask_usd: floor,
+            cheapest_ask_marketplace: floorAsk?.venue ?? null,
+            cheapest_ask_url: floorAsk?.url ?? null,
             confirmed_asks: num(m.confirmedAsks),
             confirmed_within_hours: num(m.confirmedWithinHours),
             sales_7d: num(m.sales7d),
@@ -208,6 +215,7 @@ export async function readCandyPackMarketForConcierge(base: string, fetchImpl: t
               // null = this pack's asks have not been checked; 0 = checked, none confirmed.
               confirmed_asks: num(p.asks),
               lowest_confirmed_ask_usd: num(p.lowestAskUsd),
+              lowest_ask_url: p.lowestAskUrl ?? null,
               asks_checked_at: p.asksCheckedAt ?? null,
             })),
             asks_read_failed: b.other_products_asks_error === true,
@@ -236,10 +244,13 @@ export async function readCandyPackMarketForConcierge(base: string, fetchImpl: t
         : {
             packs_with_a_figure: (b.dc_packs as DcPackList).rows.length,
             packs_without_enough_prices: (b.dc_packs as DcPackList).waiting,
-            packs: (b.dc_packs as DcPackList).rows.slice(0, 25).map((p) => ({ pack: p.name, comics_per_pack: p.comics, typical_pack_usd: p.typicalUsd, average_pack_usd: p.averageUsd, confirmed_asks: p.asks, lowest_confirmed_ask_usd: p.lowestAskUsd, set_url: `${base}/${CANDY_URL_SLUG}/set/${p.setSlug}` })),
+            packs: (b.dc_packs as DcPackList).rows.slice(0, 25).map((p) => ({ pack: p.name, comics_per_pack: p.comics, typical_pack_usd: p.typicalUsd, average_pack_usd: p.averageUsd, confirmed_asks: p.asks, lowest_confirmed_ask_usd: p.lowestAskUsd, lowest_ask_url: p.lowestAskUrl ?? null, set_url: `${base}/${CANDY_URL_SLUG}/set/${p.setSlug}` })),
+            // Over EVERY pack with a figure, not the 25 above, so "which are listed below" has a whole answer.
+            packs_listed_now: (b.dc_packs as DcPackList).rows.filter((p) => p.asks).length,
+            listed_at_or_below_their_typical_figure: (b.dc_packs as DcPackList).rows.filter((p) => p.asks && p.lowestAskUsd !== null && p.lowestAskUsd <= p.typicalUsd).slice(0, 25).map((p) => ({ pack: p.name, lowest_confirmed_ask_usd: p.lowestAskUsd, typical_pack_usd: p.typicalUsd, lowest_ask_url: p.lowestAskUrl ?? null })),
           },
       how_to_read:
-        "rip_verdict compares the pack's value to the cheapest confirmed ask (retail when nothing is listed). Only typical_pack_beats_cost may be described as a pack that usually pays; positive_on_mean_only means the average is carried by rare Rainbow pulls and a typical pack is worth less than it costs. These figures and rip_verdict are the 2026 Base Series pack ONLY. modelled_other_packs has the pull value of the All-Star Game and Postseason packs (typical = the median pack, average = lifted by rare cards; quote both, never advise buying; status waiting = its cards are not priced yet, so there is no value to quote). dc_comic_packs has DC packs: a single-issue pack holds one comic of random rarity, a Super Power Pack three (typical_pack_usd = half of packs hold at least that; average null = one of its comics has no price; these comics seldom sell and many of their prices rest on a sale from months ago, say so). Every other sealed pack is in other_sealed_packs (sales and confirmed asks, no pull value). None of them is in the Flow pack tables.",
+        "rip_verdict compares the pack's value to the cheapest confirmed ask (retail when nothing is listed). Only typical_pack_beats_cost may be described as a pack that usually pays; positive_on_mean_only means the average is carried by rare Rainbow pulls and a typical pack is worth less than it costs. These figures and rip_verdict are the 2026 Base Series pack ONLY. modelled_other_packs has the pull value of the All-Star Game and Postseason packs (typical = the median pack, average = lifted by rare cards; quote both, never advise buying; status waiting = its cards are not priced yet, so there is no value to quote). dc_comic_packs has DC packs: a single-issue pack holds one comic of random rarity, a Super Power Pack three; listed_at_or_below_their_typical_figure covers every pack, the packs list only the first 25 (typical_pack_usd = half of packs hold at least that; average null = one of its comics has no price; these comics seldom sell and many of their prices rest on a sale from months ago, say so). Every other sealed pack is in other_sealed_packs (sales and confirmed asks, no pull value). None of them is in the Flow pack tables.",
       packs_tab_url: `${base}/${CANDY_URL_SLUG}/packs`,
       note: "RPC is read-only — link the Packs tab; never offer to buy.",
     })
