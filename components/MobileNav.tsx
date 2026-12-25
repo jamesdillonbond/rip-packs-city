@@ -6,7 +6,7 @@ import { useMemo, useSyncExternalStore } from "react";
 import { readRecordedLastCollection, subscribeLastCollection } from "@/lib/active-collection";
 import { getCollection, type CollectionPage } from "@/lib/collections";
 import { accentText } from "@/lib/accent-text";
-import { IA_GROUPS, MOBILE_GROUP_IDS, type IaGroupId } from "@/lib/ia";
+import { IA_GROUPS, MOBILE_GROUP_IDS, collectionPageAddress, type IaGroupId } from "@/lib/ia";
 
 const NAV_HEIGHT = 60;
 const ICON_SIZE = 22;
@@ -164,7 +164,7 @@ export default function MobileNav() {
       return {
         key: id as MobileGroupTab,
         label: g.label.toUpperCase(),
-        href: g.href.replace("{collection}", collection),
+        href: collectionPageAddress(collection, g.page) ?? g.href.replace("{collection}", collection),
         ...(g.href.includes("{collection}") && g.page ? { page: g.page } : {}),
       };
     }),
@@ -236,7 +236,7 @@ export default function MobileNav() {
         // exist — a tap that silently redirects reads as a broken app. It never
         // substitutes another collection's page: that would answer with the
         // wrong subject.
-        if (tab.page && activeCollection && !activeCollection.pages.includes(tab.page)) {
+        if (tab.page && activeCollection && !activeCollection.pages.includes(tab.page) && !collectionPageAddress(collection, tab.page)) {
           return (
             <span
               key={tab.key}

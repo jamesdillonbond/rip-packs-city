@@ -16,6 +16,7 @@
 
 import { supabaseAdmin as supabase } from "@/lib/supabase";
 import type { MflItemChanges } from "@/lib/flow-items/mfl-changes";
+import type { MflListingCriteria } from "@/lib/alerts/mfl-listing";
 
 export type Channel = "email" | "telegram" | "discord";
 export const CHANNELS: Channel[] = ["email", "telegram", "discord"];
@@ -232,6 +233,23 @@ export async function dispatchMflSquadAlerts(max = 50) {
   };
 }
 
+// MFL price alerts (2026-12-24). Over the listings MFL's API gave the twice-daily read; one 'mfl_listing' delivery
+// per verified channel. See supabase/migrations/*_audit_20261224_mfl_listing_alerts.sql.
+export async function dispatchMflListingAlerts(max = 100) {
+  const { data, error } = await (supabase as any).rpc("dispatch_mfl_listing_alerts", { p_max: max });
+  if (error) return { error: error.message };
+  return data as {
+    scanned: number;
+    eligible?: number;
+    quiet?: number;
+    fired?: number;
+    enqueued: number;
+    no_channel?: number;
+    stopped_early?: boolean;
+    skipped?: string;
+  };
+}
+
 // Atomically claim a batch of pending deliveries for one channel (status ->
 // 'sending'). A per-channel sender drains this, then marks each row.
 export async function claimPendingDeliveries(channel: Channel, max = 50) {
@@ -375,15 +393,32 @@ export interface MflSquadPayload extends MflItemChanges {
   clubs_held: number;
 }
 
+// 'mfl_listing' payload (dispatch_mfl_listing_alerts): the ten cheapest, with the full count.
+export interface MflListingPayload extends MflListingCriteria {
+  alert_id: string;
+  count: number;
+  read_at: string | null;
+  listings: Array<{
+    listing_id: number;
+    player_id: number;
+    name: string | null;
+    positions: string[] | null;
+    overall: number;
+    age: number | null;
+    price_usd: number;
+    listed_at: string | null;
+  }>;
+}
+
 export interface Delivery {
   id: string;
   owner_key: string;
   channel: Channel;
   channel_user_id: string;
-  alert_kind: "deal" | "fmv" | "pack_digest" | "wallet_move" | "mfl_squad";
+  alert_kind: "deal" | "fmv" | "pack_digest" | "wallet_move" | "mfl_squad" | "mfl_listing";
   subject_key: string | null;
   dedup_bucket: string | null;
-  payload: DealPayload | FmvPayload | WalletMovePayload | MflSquadPayload | Record<string, unknown>;
+  payload: DealPayload | FmvPayload | WalletMovePayload | MflSquadPayload | MflListingPayload | Record<string, unknown>;
   status: string;
   attempts: number;
 }

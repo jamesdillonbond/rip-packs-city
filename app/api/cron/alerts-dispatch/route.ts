@@ -17,7 +17,7 @@ import { bearerMatches } from "@/lib/auth/bearer-secret"
 import { NextRequest, NextResponse, after } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat";
-import { dispatchDueDealAlerts, dispatchTriggeredFmvAlerts, dispatchWalletMoveAlerts, dispatchMflSquadAlerts, getOwnerChannelTargets } from "@/lib/alerts";
+import { dispatchDueDealAlerts, dispatchTriggeredFmvAlerts, dispatchWalletMoveAlerts, dispatchMflSquadAlerts, dispatchMflListingAlerts, getOwnerChannelTargets } from "@/lib/alerts";
 import { runPackChaseDispatch, type PackChaseRunResult } from "@/lib/packs/chase-alerts";
 
 const supabaseAdmin = createClient(
@@ -197,14 +197,38 @@ async function run(req: NextRequest) {
       errMsg = `${errMsg ? errMsg + "; " : ""}squad threw: ${e instanceof Error ? e.message : String(e)}`;
     }
 
+    // MFL price alerts (2026-12-24). Same rule again.
+    let enqueuedListing = 0;
+    let listingVerdict: Record<string, number | boolean | string> | null = null;
+    try {
+      const li = await dispatchMflListingAlerts(100);
+      if ("error" in li) {
+        ok = false;
+        errMsg = `${errMsg ? errMsg + "; " : ""}listing: ${li.error}`;
+      } else {
+        enqueuedListing = li.enqueued ?? 0;
+        listingVerdict = {};
+        for (const k of ["scanned", "eligible", "quiet", "fired", "no_channel"] as const) {
+          const v = (li as Record<string, unknown>)[k];
+          if (typeof v === "number" && Number.isFinite(v)) listingVerdict[`listing_${k}`] = v;
+        }
+        if (typeof li.stopped_early === "boolean") listingVerdict.listing_stopped_early = li.stopped_early;
+        // "stale_listings": the last complete read of MFL's listings is over 30 hours old.
+        if (typeof li.skipped === "string") listingVerdict.listing_skipped = li.skipped;
+      }
+    } catch (e) {
+      ok = false;
+      errMsg = `${errMsg ? errMsg + "; " : ""}listing threw: ${e instanceof Error ? e.message : String(e)}`;
+    }
+
     try {
       // supabase-js RESOLVES with { error } rather than throwing, so an
       // un-destructured await dropped a failed log write without a trace.
       const { error: logError } = await supabaseAdmin.rpc("log_pipeline_run", {
         p_pipeline: PIPELINE_NAME,
         p_started_at: startedAt,
-        p_rows_found: enqueuedDeal + enqueuedFmv + enqueuedChase + enqueuedWallet + enqueuedSquad,
-        p_rows_written: enqueuedDeal + enqueuedFmv + enqueuedChase + enqueuedWallet + enqueuedSquad,
+        p_rows_found: enqueuedDeal + enqueuedFmv + enqueuedChase + enqueuedWallet + enqueuedSquad + enqueuedListing,
+        p_rows_written: enqueuedDeal + enqueuedFmv + enqueuedChase + enqueuedWallet + enqueuedSquad + enqueuedListing,
         p_rows_skipped: 0,
         p_ok: ok,
         p_error: errMsg,
@@ -227,6 +251,7 @@ async function run(req: NextRequest) {
             : {}),
           ...(walletVerdict ? { enqueued_wallet: enqueuedWallet, ...walletVerdict } : {}),
           ...(squadVerdict ? { enqueued_squad: enqueuedSquad, ...squadVerdict } : {}),
+          ...(listingVerdict ? { enqueued_listing: enqueuedListing, ...listingVerdict } : {}),
           duration_ms: Date.now() - startedMs,
         },
       });

@@ -11,6 +11,7 @@
 import PackChaseWatches from "@/components/alerts/PackChaseWatches";
 import WalletMoveAlerts from "@/components/alerts/WalletMoveAlerts";
 import MflSquadAlerts from "@/components/alerts/MflSquadAlerts";
+import MflListingAlerts from "@/components/alerts/MflListingAlerts";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { readAlertPrefill } from "@/lib/sniper/saved-filters";
@@ -731,6 +732,9 @@ export default function AlertsClient() {
 
         {/* ── MFL squad alerts (only for a saved wallet that holds MFL, 2026-12-24) ── */}
         <MflSquadAlerts />
+
+        {/* ── MFL price alerts (only for someone who set one on the MFL Market, 2026-12-24) ── */}
+        <MflListingAlerts page="alerts" />
       </main>
       <SupportChatConnected />
     </div>

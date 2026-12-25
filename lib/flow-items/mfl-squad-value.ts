@@ -78,3 +78,21 @@ export async function readSquadValueDays(address: string, limit = 90): Promise<R
     return { ok: false, error: e instanceof Error ? e.message : String(e) }
   }
 }
+
+export interface SquadWeek { from_day: string; to_day: string; change_usd: number; players_from: number; players_to: number }
+
+/**
+ * Pure: the squad estimate's move over a week, stored day against stored day (2026-12-24, the dashboard tile).
+ * Null until a recorded day sits 7 to 9 days before the newest one, and null when the newest is itself over
+ * three days old: a stopped recorder must not read as "no change this week".
+ */
+export function squadWeek(days: SquadValueDay[], now: number = Date.now()): SquadWeek | null {
+  const at = (d: string) => Date.parse(`${d}T12:00:00Z`)
+  const sorted = [...days].filter((d) => Number.isFinite(at(d.day)) && Number.isFinite(d.value_usd)).sort((a, b) => at(b.day) - at(a.day))
+  const last = sorted[0]
+  if (!last || now - at(last.day) > 3 * 86_400_000) return null
+  const gap = (d: SquadValueDay) => Math.round((at(last.day) - at(d.day)) / 86_400_000)
+  const then = sorted.find((d) => gap(d) >= 7 && gap(d) <= 9)
+  if (!then) return null
+  return { from_day: then.day, to_day: last.day, change_usd: Math.round((last.value_usd - then.value_usd) * 100) / 100, players_from: then.players, players_to: last.players }
+}

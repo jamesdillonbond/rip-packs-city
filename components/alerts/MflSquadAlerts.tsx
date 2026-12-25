@@ -108,12 +108,13 @@ function Controls({ api, wallet, name, alert }: { api: Api; wallet: string; name
     return <button type="button" className="rpc-chip" disabled={busy} aria-label={`Turn on squad alerts for ${name}`} onClick={() => api.turnOn(wallet, "daily")}>{busy ? "Turning on…" : "Turn on"}</button>
   }
   return (
+    // The picker sits last, where "Turn on" was: a second tap there must never land on Delete.
     <span style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+      <button type="button" className="rpc-chip" disabled={busy} onClick={() => api.remove(alert)}>Delete</button>
+      <button type="button" className="rpc-chip" disabled={busy} onClick={() => api.setActive(alert, !alert.active)}>{alert.active ? "Pause" : "Resume"}</button>
       <select aria-label={`How often to send squad alerts for ${name}`} value={alert.cadence} disabled={busy} onChange={(e) => api.turnOn(wallet, e.target.value as SquadCadence)} style={{ minHeight: 36, padding: "6px 10px", background: "var(--rpc-surface)", border: "1px solid var(--rpc-border)", borderRadius: 6, color: "var(--rpc-text-primary)" }}>
         {SQUAD_CADENCES.map((c) => <option key={c} value={c}>{SQUAD_CADENCE_LABEL[c]}</option>)}
       </select>
-      <button type="button" className="rpc-chip" disabled={busy} onClick={() => api.setActive(alert, !alert.active)}>{alert.active ? "Pause" : "Resume"}</button>
-      <button type="button" className="rpc-chip" disabled={busy} onClick={() => api.remove(alert)}>Delete</button>
     </span>
   )
 }

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { apiErrorResponse } from "@/lib/api-error"
 import { normalizeFlowAddress } from "@/lib/address"
 import { readHoldings } from "@/lib/flow-items/holdings"
-import { MFL_SQUAD_VALUE_SINCE, readSquadValueDays, type SquadValueDay } from "@/lib/flow-items/mfl-squad-value"
+import { MFL_SQUAD_VALUE_SINCE, readSquadValueDays, type SquadValueDay, squadWeek, type SquadWeek } from "@/lib/flow-items/mfl-squad-value"
 import { readMflItemChanges, type MflItemChanges } from "@/lib/flow-items/mfl-changes"
 import { combineLines, hasPlayed, readStreetballRecord, readStreetballSummary, type StreetballLine } from "@/lib/flow-items/streetball"
 import { bestPickupSquad, DEFAULT_SALARY_CAP, squadCandidates, type Squad } from "@/lib/flow-items/streetball-squad"
@@ -118,8 +118,14 @@ export async function GET(req: NextRequest) {
   }
 
   if (req.nextUrl.searchParams.get("summary") === "1") {
+    // The squad estimate's week (2026-12-24): null = not enough days yet, or the read failed. The tile then shows no change.
+    let week: SquadWeek | null = null
+    if (collection === "mfl" && playersHeld > 0) {
+      const sv = await readSquadValueDays(wallet, 12)
+      if (sv.ok) week = squadWeek(sv.value)
+    }
     return NextResponse.json(
-      { wallet: holdings.wallet, counts: holdings.counts, capped: holdings.capped, unread: holdings.unread, priced, ladder_error: ladderError },
+      { wallet: holdings.wallet, counts: holdings.counts, capped: holdings.capped, unread: holdings.unread, priced, ladder_error: ladderError, squad_week: week },
       { headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300" } },
     )
   }

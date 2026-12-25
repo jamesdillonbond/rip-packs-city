@@ -25,11 +25,13 @@ const dealMock = vi.hoisted(() => vi.fn())
 const fmvMock = vi.hoisted(() => vi.fn())
 const walletMock = vi.hoisted(() => vi.fn())
 const squadMock = vi.hoisted(() => vi.fn())
+const listingMock = vi.hoisted(() => vi.fn())
 vi.mock("@/lib/alerts", () => ({
   dispatchDueDealAlerts: dealMock,
   dispatchTriggeredFmvAlerts: fmvMock,
   dispatchWalletMoveAlerts: walletMock,
   dispatchMflSquadAlerts: squadMock,
+  dispatchMflListingAlerts: listingMock,
   getOwnerChannelTargets: async () => [],
 }))
 
@@ -66,6 +68,8 @@ beforeEach(() => {
   walletMock.mockResolvedValue({ scanned: 0, eligible: 0, enqueued: 0, stopped_early: false })
   squadMock.mockReset()
   squadMock.mockResolvedValue({ scanned: 0, eligible: 0, enqueued: 0 })
+  listingMock.mockReset()
+  listingMock.mockResolvedValue({ scanned: 0, eligible: 0, enqueued: 0 })
   rpcMock.mockReset()
   rpcMock.mockResolvedValue({ data: null, error: null })
 })
@@ -339,6 +343,24 @@ describe("/api/cron/alerts-dispatch — deferred dispatch body", () => {
     squadMock.mockResolvedValue({ scanned: 0, eligible: 0, enqueued: 0, skipped: "settling" })
     rpcMock.mockClear()
     expect((await drive()).p_extra).toMatchObject({ squad_skipped: "settling" })
+  })
+
+  it("listing leg: counts, verdict under listing_*, a stale read is named, a failure fails the run", async () => {
+    dealMock.mockResolvedValue({ enqueued: 0 })
+    fmvMock.mockResolvedValue({ enqueued: 0 })
+    listingMock.mockResolvedValue({ scanned: 2, eligible: 2, quiet: 1, fired: 1, enqueued: 3, no_channel: 0, stopped_early: false })
+    const p = await drive()
+    expect(p.p_rows_written).toBe(3)
+    expect(p.p_extra).toMatchObject({ enqueued_listing: 3, listing_scanned: 2, listing_fired: 1 })
+    rpcMock.mockClear()
+    listingMock.mockResolvedValue({ scanned: 0, eligible: 0, enqueued: 0, skipped: "stale_listings" })
+    expect((await drive()).p_extra).toMatchObject({ listing_skipped: "stale_listings" })
+    rpcMock.mockClear()
+    listingMock.mockResolvedValue({ error: "timeout" })
+    const f = await drive()
+    expect(f.p_ok).toBe(false)
+    expect(f.p_error).toContain("listing: timeout")
+    expect(f.p_extra).not.toHaveProperty("enqueued_listing")
   })
 
   it("squad leg failing (returned or thrown) fails the run and carries no squad key", async () => {

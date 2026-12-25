@@ -32,6 +32,14 @@ const tab = (c: HTMLElement, label: string) =>
   ) as HTMLElement
 
 describe("MobileNav", () => {
+  // 2026-12-24: MFL keeps its Packs as a section of its Market, so the bar read "MFL does not have a packs page yet".
+  it("inside MFL, PACKS opens MFL's own Packs and nothing is inert", () => {
+    nav.pathname = "/mfl/market"
+    const { container } = render(<MobileNav />)
+    expect(tab(container, "PACKS").getAttribute("href")).toBe("/mfl/market?view=packs")
+    expect(bar(container).querySelector("[aria-disabled='true']")).toBeNull()
+  })
+
   // ⭐ RE-SLOTTED 2026-11-07 (Trevor): HOME · MY BINDER · MARKET · PACKS · INSIGHTS.
   // Before that, 2026-11-06 (IA Phase 2, Trevor): HOME · MARKET · PACKS ·
   // INSIGHTS · MY BINDER — the header's groups in the header's order (lib/ia.ts

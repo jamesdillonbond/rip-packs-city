@@ -88,6 +88,10 @@ const nextConfig: NextConfig = {
         destination: "/:collection/packs",
         permanent: true,
       },
+      // 2026-12-24: MFL's sections live on its Market. The short forms people type fell to the auth gate and
+      // answered a signed-out visitor with /login.
+      { source: "/mfl/players", destination: "/mfl/market", permanent: false },
+      { source: "/mfl/:view(clubs|packs|sales)", destination: "/mfl/market?view=:view", permanent: false },
       { source: "/wallet",  destination: "/nba-top-shot/collection", permanent: false },
       { source: "/packs",   destination: "/nba-top-shot/packs",      permanent: false },
       { source: "/sets",    destination: "/nba-top-shot/sets",       permanent: false },

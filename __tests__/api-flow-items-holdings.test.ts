@@ -20,7 +20,7 @@ let freshRows: unknown[] = []
 let freshByAge: unknown[] = []
 
 const readSquadValueDays = vi.fn(async (..._a: unknown[]): Promise<unknown> => ({ ok: true, value: [] }))
-vi.mock("@/lib/flow-items/mfl-squad-value", () => ({ MFL_SQUAD_VALUE_SINCE: "2026-12-24", readSquadValueDays: (...a: unknown[]) => readSquadValueDays(...a) }))
+vi.mock("@/lib/flow-items/mfl-squad-value", async (orig) => ({ ...(await orig<typeof import("@/lib/flow-items/mfl-squad-value")>()), readSquadValueDays: (...a: unknown[]) => readSquadValueDays(...a) }))
 const readMflItemChanges = vi.fn(async (..._a: unknown[]): Promise<unknown> => ({ ok: true, value: { players_changed: 0 } }))
 vi.mock("@/lib/flow-items/mfl-changes", () => ({ readMflItemChanges: (...a: unknown[]) => readMflItemChanges(...a) }))
 vi.mock("@/lib/flow-items/holdings", () => ({ readHoldings: (...a: unknown[]) => readHoldings(...a) }))
@@ -223,6 +223,14 @@ describe("GET /api/flow-items/holdings", () => {
     expect(body.values).toBeUndefined()
     expect(body.counts).toEqual({ player: 1, club: 2 })
     expect(body.priced).toEqual({ value_usd: 31, priced: 1, players: 1 })
+    // 2026-12-24: the tile's week. Null with one recorded day or a failed read; a change once a day a week back exists.
+    expect(body.squad_week).toBeNull()
+    const day = (ago: number, value_usd: number) => ({ day: new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10), value_usd, players: 1, priced: 1 })
+    const week = async () => (await (await GET(makeReq({ url: `${url}?collection=mfl&wallet=${W}&summary=1`, method: "GET" }))).json()).squad_week
+    readSquadValueDays.mockResolvedValueOnce({ ok: true, value: [day(0, 40), day(7, 30)] })
+    expect(await week()).toMatchObject({ change_usd: 10 })
+    readSquadValueDays.mockResolvedValueOnce({ ok: false, error: "x" })
+    expect(await week()).toBeNull()
   })
 
   it("prices Clubs by division (typical at ≥ 20 sales), reads the club ladder only when a Club is held, and a failed read prices none", async () => {

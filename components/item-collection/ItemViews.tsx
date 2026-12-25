@@ -4,6 +4,8 @@
 // "item"`). Every panel renders one of three states: the read failed (says so), the read
 // succeeded and is empty (says what that means), or rows. No panel fabricates a number.
 
+import MflListingAlerts from "@/components/alerts/MflListingAlerts"
+import { MFL_POSITIONS } from "@/lib/alerts/mfl-listing"
 import Link from "next/link"
 import { proxyIpfsImageUrl } from "@/lib/ipfs-media"
 import { formatCount, formatCurrency } from "@/lib/format"
@@ -360,7 +362,6 @@ function catalogHolder(h: CatalogPlayer["holder"]) {
   return <Link href={`/mfl/collection?wallet=${encodeURIComponent(h.address)}`} prefetch={false}>{h.username ? `@${h.username}` : shortAddress(h.address)}</Link>
 }
 
-const MFL_POSITIONS = ["GK", "CB", "LB", "RB", "LWB", "RWB", "CDM", "CM", "CAM", "LM", "RM", "LW", "RW", "CF", "ST"] as const
 
 /** Every Player, highest rated first. `comps` null = comparable sales unavailable: the column says so, never "$0". */
 function PlayerCatalog({ rows, comps, fresh }: { rows: CatalogPlayer[]; comps: PlayerComps | null; fresh: Set<number> | null }) {
@@ -1162,6 +1163,7 @@ async function MflPlayers({ cid, searchParams }: { cid: string; searchParams: SP
         {lageRaw ? <input type="hidden" name="lage" value={lageRaw} /> : null}
         <button type="submit" className="rpc-chip">Apply</button>
       </form>
+      <MflListingAlerts page="market" />
       <ListingBoard status={listStatus} board={board} maxAge={lage} hrefFor={(p) => `${href(p)}#listings`} />
     </section>
     </>

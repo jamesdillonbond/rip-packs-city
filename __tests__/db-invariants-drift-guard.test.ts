@@ -15,6 +15,18 @@ const root = process.cwd()
 
 const PINS = [
   {
+    // Added 2026-12-24 (new). Which open MFL listings answer a price alert: the page's count and the dispatcher share it.
+    fn: "get_mfl_listing_matches",
+    test: "supabase/tests/dispatch_mfl_listing_alerts.sql",
+    migration: "supabase/migrations/20261225045250_audit_20261224_mfl_listing_alerts.sql",
+  },
+  {
+    // Added 2026-12-24 (new). Tells each new listing once; the marker is the newest listing the cache shows.
+    fn: "dispatch_mfl_listing_alerts",
+    test: "supabase/tests/dispatch_mfl_listing_alerts.sql",
+    migration: "supabase/migrations/20261225045250_audit_20261224_mfl_listing_alerts.sql",
+  },
+  {
     // Added 2026-12-24 (new). An MFL squad's rating and division changes in a window: alerts and the Binder both read it.
     fn: "get_mfl_item_changes",
     test: "supabase/tests/dispatch_mfl_squad_alerts.sql",

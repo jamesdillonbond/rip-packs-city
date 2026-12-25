@@ -18,11 +18,14 @@ import { useEffect, useState } from "react"
 import { fetchJson } from "@/lib/analytics/fetch-json"
 import { listedCollections, type Collection } from "@/lib/collections"
 import { accentText } from "@/lib/accent-text"
+import type { SquadWeek } from "@/lib/flow-items/mfl-squad-value"
 
 interface Summary {
   counts: Partial<Record<"player" | "club" | "pack" | "baller", number>>
   capped: boolean
   priced: { value_usd: number; priced: number; players: number } | null
+  /** MFL: the recorded estimate against the one a week before it (2026-12-24); null or absent until there are two such days. */
+  squad_week?: SquadWeek | null
 }
 
 type State = { status: "loading" } | { status: "failed" } | { status: "ok"; summary: Summary }
@@ -30,6 +33,14 @@ type State = { status: "loading" } | { status: "failed" } | { status: "ok"; summ
 const label = { fontFamily: "var(--font-mono)", fontSize: 9, color: "var(--rpc-text-muted)", letterSpacing: "0.1em", textTransform: "uppercase" as const }
 const big = { fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 14, color: "var(--rpc-text-primary)" }
 const usd = (n: number) => n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: n >= 1000 ? 0 : 2 })
+
+const dayLabel = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })
+
+/** "+$12.40 since Dec 24"; says so when the squad itself changed size. Exported for tests. */
+export function squadWeekLine(w: SquadWeek): string {
+  const move = Math.abs(w.change_usd) < 0.01 ? "No change" : `${w.change_usd > 0 ? "+" : "-"}${usd(Math.abs(w.change_usd))}`
+  return `${move} since ${dayLabel(w.from_day)}${w.players_from !== w.players_to ? ` (${w.players_from.toLocaleString("en-US")} → ${w.players_to.toLocaleString("en-US")} Players)` : ""}`
+}
 
 function Tile({ col, wallet }: { col: Collection; wallet: string }) {
   const [state, setState] = useState<State>({ status: "loading" })
@@ -45,7 +56,7 @@ function Tile({ col, wallet }: { col: Collection; wallet: string }) {
   }, [col.id, wallet])
 
   if (state.status !== "ok") return null
-  const { counts, capped, priced } = state.summary
+  const { counts, capped, priced, squad_week: week } = state.summary
   const main = col.id === "mfl" ? counts.player ?? 0 : counts.baller ?? 0
   const others = col.id === "mfl" ? (counts.club ?? 0) + (counts.pack ?? 0) : 0
   if (main + others === 0) return null
@@ -80,6 +91,7 @@ function Tile({ col, wallet }: { col: Collection; wallet: string }) {
           )}
         </div>
       </div>
+      {col.id === "mfl" && week ? <div style={{ ...label, marginTop: 4, textTransform: "none", letterSpacing: 0 }} data-fact="squad-week">{squadWeekLine(week)}</div> : null}
       {extra ? <div style={{ ...label, marginTop: 4, textTransform: "none", letterSpacing: 0 }}>{extra}</div> : null}
     </Link>
   )

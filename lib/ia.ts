@@ -170,6 +170,18 @@ export const IA_GROUPS: readonly IaGroup[] = [
 export const MOBILE_GROUP_IDS: readonly IaGroupId[] = ["market", "packs", "insights"]
 
 /**
+ * A page a collection keeps at another address (2026-12-24). MFL's Packs are a section of its Market, so the menu's
+ * and the phone bar's Packs must open that, not read as "MFL has no packs page".
+ */
+const COLLECTION_PAGE_ADDRESS: Partial<Record<string, Partial<Record<CollectionPage, string>>>> = {
+  mfl: { packs: "/mfl/market?view=packs" },
+}
+
+export function collectionPageAddress(collectionId: string | null | undefined, page: CollectionPage | undefined): string | null {
+  return (collectionId && page && COLLECTION_PAGE_ADDRESS[collectionId]?.[page]) || null
+}
+
+/**
  * Resolve a registry href for a collection. A `{collection}` href lands on the
  * current collection when it has that page, else on the default collection —
  * never on a page that would soft-404 (the MobileNav "inert tab" rule is the
@@ -178,6 +190,8 @@ export const MOBILE_GROUP_IDS: readonly IaGroupId[] = ["market", "packs", "insig
  */
 export function resolveHref(href: string, collectionId: string | null | undefined, page?: CollectionPage): string {
   if (!href.includes("{collection}")) return href
+  const kept = collectionPageAddress(collectionId, page)
+  if (kept) return kept
   const wanted = collectionId && getCollection(collectionId) ? collectionId : DEFAULT_COLLECTION
   const ok = page ? collectionHasPage(wanted, page) : true
   return href.replace("{collection}", ok ? wanted : DEFAULT_COLLECTION)
