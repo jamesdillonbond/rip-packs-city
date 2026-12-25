@@ -45,6 +45,7 @@ Trevor, 12-24 7:44 AM PT: keep building Candy (features, roadmap, research, pari
 - **Checked and dropped: 2022 Hall of Fame.** 1,500 ten-card and 5,000 four-card packs hold 35,000 cards; the regular printings are 36,000. No odds.
 
 **Next — in order**
+00. **Small copy fix, with the next Candy push:** the odds tile on a one-of-one says "1 copies" (`edition/[slug]/page.tsx`, "copies across").
 0. **"Held sealed" per pack product** appears on the Packs tab by itself on 12-27 (~2:05 PM PT). Check then that the All-Star Game reads near 472. Steer in `docs/overnight/focus.md`.
 1. **Postseason drop day** (Candy: "in the new year"; trigger `collector_held > 0`): check the pack panel turned on and agrees with the market, that the listing lanes picked up the Magic Eden symbol, and the completer board. Steer in `docs/overnight/focus.md`.
 2. **Hot Floors, on or after 2027-01-06:** 13 sweeps by 9 buyers in 30 days today, unchanged from 12-06. Same steer.

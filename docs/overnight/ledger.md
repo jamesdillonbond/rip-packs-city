@@ -54,6 +54,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 - **`20261225020321_audit_20261224_candy_sealed_pack_supply_collectors_only`** (applied 6:03 PM PT): the view leaves `candy_house_wallets` out. An opened Candy pack is not burnt, its token goes back to Candy: all 2,414 All-Star tokens exist and Candy holds 1,937. The view was behind its three-day gate, so no wrong count was ever shown. `security_invoker=on` and no anon grant read back.
 - **CODE:** the column says "Held sealed" with a line on what it counts; `lib/candy/pack-odds.ts` gains the Gold Series (theme proven by mint time on chain) and 17 DC3 Super Power Packs (three comics a pack, per Candy's blog); the concierge says how many pack products a wallet holds, not only the 25 it lists.
+- **Live 6:30 PM PT (`8ef8e81`), read back:** a Gold Judge Epic reads 1 in 3.6 packs, a Gold Skenes Legendary 1 in 36, an Aquaman Legendary comic 1 in 6.7; the sixth Titans: Beast World comic shows no odds, as intended; the drops page still lists both Candy posts. Left for the next Candy push: a one-of-one reads "1 copies across 36 packs".
 - **Not sent:** a permission note to Candy, drafted in the Project (`claude/candy-permission-note-2026-12-24.md`). The blog feed is now read four times a day instead of up to every 15 minutes.
 - **Revert:** `git revert` "Candy: Gold Series and DC pack odds"; the view body in `20261224220511`.
 
