@@ -30,7 +30,7 @@ function db() {
 vi.mock("@/lib/supabase", () => ({ supabaseAdmin: db(), supabase: {} }))
 
 import WeekTopLinesStrip, { WeekTopLinesView } from "@/components/allday/WeekTopLinesStrip"
-import { fetchWeekTopLines, matchesWeekQuery } from "@/lib/insights/nfl-weeks-board"
+import { fetchWeekTopLines, matchesWeekQuery, nflWeekName, weekGamesSoFar } from "@/lib/insights/nfl-weeks-board"
 import { bigWeeksTeamHref } from "@/lib/allday/big-weeks-href"
 
 const WEEK = { week_start: "2026-12-15", season: 2026, season_type: 2, first_game: "2026-12-17", last_game: "2026-12-21", players: 1046, games: 16, after_complete: true }
@@ -74,6 +74,27 @@ describe("fetchWeekTopLines", () => {
     expect(await fetchWeekTopLines(db() as never, DEC24)).toEqual({ data: null, error: { message: "timeout" } })
     state.dates = { data: null, error: { message: "down" } }
     expect((await fetchWeekTopLines(db() as never, DEC24)).error).toEqual({ message: "down" })
+  })
+})
+
+describe("a week still being played", () => {
+  const W16 = { ...WEEK, week_start: "2026-12-22", first_game: "2026-12-24", last_game: "2026-12-24", games: 1, after_complete: false }
+  it("says so far and how many games, from Thursday night until Tuesday morning", async () => {
+    state.dates = { data: [W16, WEEK], error: null }
+    vi.setSystemTime(Date.UTC(2026, 11, 25, 5))
+    render(await WeekTopLinesStrip())
+    const text = screen.getByTestId("allday-week-top-lines").textContent ?? ""
+    expect(text).toContain("NFL Week 16: top lines so far")
+    expect(text).toContain("Dec 24 · 1 game")
+    expect(weekGamesSoFar(W16, Date.UTC(2026, 11, 29, 5))).toBe(1) // Monday 9 PM PT: the last game may still be on
+    expect(weekGamesSoFar(W16, Date.UTC(2026, 11, 29, 13))).toBeNull()
+  })
+  it("a finished week, and the one-game Super Bowl, never say so far", async () => {
+    render(await WeekTopLinesStrip())
+    expect(screen.getByTestId("allday-week-top-lines").textContent).not.toContain("so far")
+    const sb = { ...W16, week_start: "2027-02-09", season_type: 3, first_game: "2027-02-14", last_game: "2027-02-14" }
+    expect(nflWeekName(sb)).toBe("Super Bowl")
+    expect(weekGamesSoFar(sb, Date.UTC(2027, 1, 15, 5))).toBeNull()
   })
 })
 

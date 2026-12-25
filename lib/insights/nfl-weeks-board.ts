@@ -176,6 +176,15 @@ export function weekSpan(w: Pick<WeekDate, "first_game" | "last_game" | "week_st
 }
 
 /**
+ * How many games are in, while the week (Tuesday to Monday) is still being played; null once it is over. The Monday game
+ * ends after midnight Eastern, so the week closes Tuesday morning. The Super Bowl is one game: never "so far".
+ */
+export function weekGamesSoFar(w: WeekDate, now: number): number | null {
+  if (nflWeekName(w) === "Super Bowl") return null
+  return now < utc(w.week_start) + 7 * DAY + DAY / 2 ? w.games : null
+}
+
+/**
  * The fewest sales in the week before that make a multiple worth printing. All Day is thin: on 12-24 the top line of the
  * board read "7×" for a player whose Moments went from one sale to two.
  */
@@ -370,7 +379,8 @@ export async function fetchBigWeeks(
 /** How long after its last game a week is still "the last game week" on the overview (the Super Bowl bye is two weeks). */
 export const TOP_LINES_MAX_AGE_DAYS = 16
 
-export type WeekTopLines = { week: WeekDate; offense: WeekRow[]; defense: WeekRow[] }
+/** `gamesSoFar` is set while the week is still being played: one Thursday game must not read as the week's best. */
+export type WeekTopLines = { week: WeekDate; offense: WeekRow[]; defense: WeekRow[]; gamesSoFar: number | null }
 
 /**
  * The best lines of the latest game week among players who HAVE All Day Moments, for the overview strip. data null with no
@@ -399,7 +409,7 @@ export async function fetchWeekTopLines(
   const rows = (x: Array<Record<string, unknown>>) => x.map(normalizeWeekRow).filter((r): r is WeekRow => r !== null)
   const offense = rows(off.data).filter((r) => (r.fp_half_ppr ?? 0) > 0)
   const defense = rows(def.data).filter((r) => r.def_big_plays > 0)
-  return { data: offense.length + defense.length > 0 ? { week, offense, defense } : null, error: null }
+  return { data: offense.length + defense.length > 0 ? { week, offense, defense, gamesSoFar: weekGamesSoFar(week, now) } : null, error: null }
 }
 
 /** The player's All Day page, by the name All Day uses; null when he has no Moment (no page to link). */

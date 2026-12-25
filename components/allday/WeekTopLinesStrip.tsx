@@ -55,8 +55,11 @@ export function WeekTopLinesView({ data }: { data: WeekTopLines | null }) {
     <section className="rpc-card" data-testid="allday-week-top-lines" style={{ padding: "16px 20px" }}>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 10 }}>
         <h2 style={{ margin: 0, fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 18, color: "var(--rpc-text-primary)" }}>
-          {name ? `NFL ${name}` : "Last game week"}: top lines
-          <span className="rpc-mono" style={{ marginLeft: 8, fontSize: 11, fontWeight: 400, color: "var(--rpc-text-muted)" }}>{weekSpan(data.week)}</span>
+          {name ? `NFL ${name}` : "Last game week"}: top lines{data.gamesSoFar != null ? " so far" : ""}
+          <span className="rpc-mono" style={{ marginLeft: 8, fontSize: 11, fontWeight: 400, color: "var(--rpc-text-muted)" }}>
+            {weekSpan(data.week)}
+            {data.gamesSoFar != null ? ` · ${data.gamesSoFar} ${data.gamesSoFar === 1 ? "game" : "games"}` : ""}
+          </span>
         </h2>
         <Link prefetch={false} href="/insights/allday-big-weeks" className="rpc-mono" style={{ fontSize: 12, color: "var(--rpc-red-text)" }}>
           Every player, and yours →
