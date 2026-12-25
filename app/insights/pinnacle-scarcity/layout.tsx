@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   // so baking the brand in here rendered it twice. (deep-audit D24)
   title: "Disney Pinnacle Scarcity Board",
   description:
-    "Pinnacle doesn't show you the supply story. We do. Editions ranked by how far below their variant family's average mint they sit. Chasers, low-mint Standards, premium variants. Free. No signup.",
+    "Pinnacle doesn't show you the supply story. We do. Pins ranked by how far below their finish's average mint they sit, with how many copies are left after burns. Free. No signup.",
   keywords: [
     "Disney Pinnacle scarcity",
     "Pinnacle low mint",

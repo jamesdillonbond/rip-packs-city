@@ -1,7 +1,7 @@
 // app/insights/pinnacle-scarcity/page.tsx
 //
 // Public Pinnacle Scarcity Board — SERVER component. Fetches the default-view
-// rows (scarcity desc) directly from the public pinnacle_scarcity_board view
+// rows (scarcity desc) directly from the pinnacle_scarcity_supply view
 // via supabaseAdmin (exactly as /api/public/insights/pinnacle-scarcity does)
 // and hands them to the client interactivity layer as `initialRows`. This puts
 // the ranked table AND the per-row /pinnacle/moment/<id> drill-down links into

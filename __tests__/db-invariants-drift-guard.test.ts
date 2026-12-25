@@ -4417,7 +4417,7 @@ const PINS = [
     // Added 2026-12-24: spares are copies past the first, burned ones out; an unread wallet is unknown, a pin with no FMV is unpriced, never $0.
     fn: "get_pinnacle_spares",
     test: "supabase/tests/pinnacle_burned_pins_are_not_held.sql",
-    migration: "supabase/migrations/20261225020150_audit_20261224_pinnacle_burned_pins_are_not_held.sql",
+    migration: "supabase/migrations/20261225053216_audit_20261224_pinnacle_copies_left_and_wallet_burns.sql",
   },
 ]/**
  * Find the first `CREATE OR REPLACE FUNCTION public.<name>` occurrence that is

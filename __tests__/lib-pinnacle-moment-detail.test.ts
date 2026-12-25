@@ -85,7 +85,7 @@ function quietTail() {
   return {
     pinnacle_sales: { data: [] },
     wallet_moments_cache: { count: 3 },
-    pinnacle_scarcity_board: { data: null },
+    pinnacle_scarcity_supply: { data: null },
     pinnacle_fmv_history: { data: [] },
     pinnacle_serial_fmv_multipliers: { data: [] },
     wallet_usernames: { data: [] },
@@ -245,7 +245,7 @@ describe("load — the six tail reads", () => {
       ...quietTail(),
       pinnacle_sales: { error: { message: "boom" } },
       pinnacle_fmv_history: { error: { message: "boom" } },
-      pinnacle_scarcity_board: { error: { message: "boom" } },
+      pinnacle_scarcity_supply: { error: { message: "boom" } },
     })
     const r = await load(RENDER, db)
     expect(r.ok).toBe(true)
@@ -255,6 +255,8 @@ describe("load — the six tail reads", () => {
       fmvHistory: [],
       variant_avg_mint: null,
       scarcity_pct: null,
+      burned_count: null,
+      copies_left: null,
     })
   })
 

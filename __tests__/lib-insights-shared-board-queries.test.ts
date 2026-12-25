@@ -345,7 +345,7 @@ describe("fetchPinnacleScarcityBoard", () => {
   it("reads the Pinnacle view with the shared column list", async () => {
     const { db, calls } = recordingDb()
     await fetchPinnacleScarcityBoard({ limit: 100 }, db)
-    expect(has(calls, "from", "pinnacle_scarcity_board")).toBe(true)
+    expect(has(calls, "from", "pinnacle_scarcity_supply")).toBe(true)
     expect(has(calls, "select", PINNACLE_SCARCITY_COLS)).toBe(true)
     expect(orderCols(calls)).toEqual(["scarcity_vs_variant_pct"])
   })
@@ -353,10 +353,26 @@ describe("fetchPinnacleScarcityBoard", () => {
   it.each([
     ["mint", "mint_count"],
     ["fmv", "fmv_usd"],
+    ["left", "copies_left"],
   ])("sort=%s orders by %s", async (sort, col) => {
     const { db, calls } = recordingDb()
     await fetchPinnacleScarcityBoard({ limit: 100, sort }, db)
     expect(orderCols(calls)).toEqual([col])
+  })
+
+  it("most burned puts pins with no issuer count last, and breaks ties the same way every time", async () => {
+    const { db, calls } = recordingDb()
+    await fetchPinnacleScarcityBoard({ limit: 100, sort: "burned" }, db)
+    expect(orderCols(calls)).toEqual(["pct_burned", "mint_count", "render_id"])
+    expect(calls.find((c) => c.fn === "order")?.args[1]).toEqual({ ascending: false, nullsFirst: false })
+  })
+
+  it("a studio is matched on the studio, and an unknown one is an error, never every pin", async () => {
+    const { db, calls } = recordingDb()
+    await fetchPinnacleScarcityBoard({ limit: 100, studio: "Pixar" }, db)
+    expect(calls.find((c) => c.fn === "or")?.args).toEqual(["studio.ilike.*Pixar*"])
+    const bad = await fetchPinnacleScarcityBoard({ limit: 100, studio: "Marvel" }, recordingDb().db)
+    expect(bad).toMatchObject({ data: null, error: { message: "unknown studio Marvel" } })
   })
 
   it("treats maxMint 0 as a real bound rather than dropping the filter", async () => {

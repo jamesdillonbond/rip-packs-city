@@ -68,6 +68,9 @@ const pinRows: PinnacleRow[] = [
     set_name: "Soul",
     variant_type: "Standard",
     mint_count: 333,
+    burned_count: 242,
+    copies_left: 91,
+    pct_burned: 72.7,
     is_chaser: true, // → CHASER chip
     floor_ask: 12000, // fmtUsd >= 10000 band ($12k, .toFixed(0))
     variant_avg_mint: 1133.7, // Math.round path
@@ -107,10 +110,11 @@ describe("PinnacleScarcityBoardClient — interaction + per-row branches", () =>
     expect(text).toContain("$250") // >= 100
     expect(text).toContain("$12.50") // < 100
     expect(text).toContain("70.4%") // fmtPct
+    expect(text).toContain("9173% burned") // copies left, then the share of the mint gone
     expect(text).toContain("—") // null cells
   })
 
-  it("refetches with franchise= when a franchise pill is clicked", async () => {
+  it("refetches with studio= when a studio pill is clicked", async () => {
     const { getByText } = render(
       <PinnacleScarcityBoardClient initialRows={pinRows} initialFetchedAt={FETCHED} />
     )
@@ -118,7 +122,7 @@ describe("PinnacleScarcityBoardClient — interaction + per-row branches", () =>
     fireEvent.click(getByText("Pixar"))
     await waitFor(() => {
       const calls = (globalThis.fetch as any).mock.calls.map((c: any[]) => String(c[0]))
-      expect(calls.some((u: string) => u.includes("franchise=Pixar"))).toBe(true)
+      expect(calls.some((u: string) => u.includes("studio=Pixar"))).toBe(true)
     })
   })
 
@@ -151,7 +155,7 @@ describe("PinnacleScarcityBoardClient — interaction + per-row branches", () =>
       <PinnacleScarcityBoardClient initialRows={pinRows} initialFetchedAt={FETCHED} />
     )
     boardResponse = { ok: false, status: 503 }
-    fireEvent.click(getByText("Marvel"))
+    fireEvent.click(getByText("20th Century"))
     await waitFor(() => {
       expect((container.textContent ?? "")).toContain("HTTP 503")
     })

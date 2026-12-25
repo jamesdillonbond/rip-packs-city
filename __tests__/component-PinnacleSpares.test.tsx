@@ -6,7 +6,7 @@ import { render, cleanup, screen, fireEvent, waitFor } from "@testing-library/re
 // "no spares"; the pins with no price and the pins RPC cannot name are said, not dropped.
 const session = { loading: false, degraded: false, walletAddr: null as string | null }
 vi.mock("@/lib/hooks/useSessionOwner", () => ({ useSessionOwner: () => session }))
-import PinnacleSpares from "@/components/pinnacle/PinnacleSpares"
+import PinnacleSpares, { burnedLine } from "@/components/pinnacle/PinnacleSpares"
 import type { PinnacleSpares as Spares, SparePin } from "@/lib/pinnacle/spares"
 
 const W = "0x0123456789abcdef"
@@ -15,7 +15,7 @@ const goofy = pin({})
 const stitch = pin({ render_id: "B", character_name: "Stitch", spares: 1, fmv_usd: 40, ask_usd: null })
 const data = (o: Partial<Spares> = {}): Spares => ({
   wallet: W, wallet_indexed: true, pins_held: 1200, pins_unnamed: 1, pins_allowed: 900, spares: 3, spare_designs: 2, spares_fmv_usd: 43,
-  spares_unpriced: 0, spares_at_2_or_less: 2, cheapest: [goofy, stitch], most_valuable: [stitch, goofy], ...o,
+  spares_unpriced: 0, spares_at_2_or_less: 2, burned: null, cheapest: [goofy, stitch], most_valuable: [stitch, goofy], ...o,
 })
 let answer: () => Response
 let urls: string[]
@@ -74,6 +74,15 @@ describe("PinnacleSpares", () => {
     render(<PinnacleSpares />)
     check(W)
     await waitFor(() => expect(body()).toMatch(/No spares: of the 39 pins RPC has indexed here, 9 can be recast/))
+  })
+  it("what the wallet burned is said even when RPC has not indexed it", async () => {
+    const burned = { pins: 1014, designs: 52, first_at: "2026-12-18T22:06:16Z", last_at: "2026-12-25T05:09:37Z", fmv_usd: 1061, unpriced: 0, bought: 32, spent_usd: 32 }
+    answer = () => Response.json(data({ wallet_indexed: false, spares: 0, cheapest: [], most_valuable: [], burned }))
+    render(<PinnacleSpares />)
+    check(W)
+    await waitFor(() => expect(screen.getByTestId("wallet-burns").textContent).toBe("This wallet has burned 1,014 pins since Dec 18, worth about $1,061 at today’s FMV. RPC has a purchase by this wallet for 32 of them: $32.00 in all."))
+    expect(burnedLine({ ...burned, pins: 1, unpriced: 1, fmv_usd: 0, bought: 0, spent_usd: 0 })).toBe("This wallet has burned 1 pin since Dec 18.")
+    expect(burnedLine({ ...burned, pins: 1, bought: 1, spent_usd: 2 })).toMatch(/purchase by this wallet for it: \$2\.00 in all/)
   })
   it("a failed check says so and can be retried", async () => {
     answer = () => new Response("{}", { status: 503 })

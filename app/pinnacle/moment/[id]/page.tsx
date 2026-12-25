@@ -193,7 +193,7 @@ export default async function PinnacleMomentPage({
 
   if (data.kind === "legacy") return <PinnacleShell><LegacyDisambiguation data={data} /></PinnacleShell>
 
-  const { ed, sales, holders, copies, variant_avg_mint, scarcity_pct, siblings, fmvHistory, askHistory, nameByAddr, serialLadder, listings, packPulls, topOwners } = data
+  const { ed, sales, holders, copies, variant_avg_mint, scarcity_pct, burned_count, copies_left, siblings, fmvHistory, askHistory, nameByAddr, serialLadder, listings, packPulls, topOwners } = data
   // The cheapest listing in the latest sweep, linked to Disney Pinnacle's own page for that pin.
   const cheapest = listings && listings.rows.length > 0 ? listings.rows[0] : null
   const pinBadges = pinnacleBadgesFor({
@@ -367,6 +367,11 @@ export default async function PinnacleMomentPage({
         <div className="rpc-pm-card">
           <div className="rpc-pm-card-label">Mint count</div>
           <div className="rpc-pm-card-val">{fmtInt(ed.total_minted)}</div>
+          {burned_count != null && burned_count > 0 && copies_left != null ? (
+            <div className="rpc-pm-card-sub" data-testid="pin-copies-left">
+              <Link href="/insights/pinnacle-scarcity" prefetch={false} style={{ color: "inherit" }}>{fmtInt(copies_left)} left · {fmtInt(burned_count)} burned</Link>
+            </div>
+          ) : null}
           {variant_avg_mint != null ? (
             <div className="rpc-pm-card-sub">variant avg {fmtInt(Math.round(variant_avg_mint))}</div>
           ) : null}

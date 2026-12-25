@@ -278,6 +278,9 @@ export type RenderData = {
   copies: number | null
   variant_avg_mint: number | null
   scarcity_pct: number | null
+  /** Copies burned so far and copies left (issuer count + chain burns since); null = unknown or a failed read. */
+  burned_count: number | null
+  copies_left: number | null
   siblings: SiblingRow[]
   fmvHistory: PinnacleFmvPoint[]
   /**
@@ -502,8 +505,8 @@ export async function load(
       .eq("render_id", renderId)
       .limit(1000),
     supa
-      .from("pinnacle_scarcity_board")
-      .select("variant_avg_mint, scarcity_vs_variant_pct")
+      .from("pinnacle_scarcity_supply")
+      .select("variant_avg_mint, scarcity_vs_variant_pct, burned_count, copies_left")
       .eq("render_id", renderId)
       .maybeSingle(),
     // Other printings of THIS pin (same shape_render_id) — the parallel ladder.
@@ -686,6 +689,8 @@ export async function load(
       holders: holdersRes.error ? null : distinctHolders(holdersRes),
       copies: holdersRes.error ? null : Number(holdersRes.count ?? 0),
       variant_avg_mint: boardRes.data?.variant_avg_mint != null ? Number(boardRes.data.variant_avg_mint) : null,
+      burned_count: boardRes.data?.burned_count != null ? Number(boardRes.data.burned_count) : null,
+      copies_left: boardRes.data?.copies_left != null ? Number(boardRes.data.copies_left) : null,
       scarcity_pct: boardRes.data?.scarcity_vs_variant_pct != null ? Number(boardRes.data.scarcity_vs_variant_pct) : null,
       siblings,
       fmvHistory: newestHistoryAscending((fmvHistRes.data ?? []) as PinnacleFmvPoint[]),

@@ -446,7 +446,7 @@ export const INSIGHTS_BOARDS: readonly InsightsBoard[] = [
     kind: "dataset",
     name: "Disney Pinnacle Scarcity Board",
     description:
-      "Disney Pinnacle editions ranked by how far below their variant family's average mint they sit — chasers, low-mint Standards and premium variants.",
+      "Disney Pinnacle pins ranked by how far their mint sits below the average for their finish, with copies burned, copies left and the share of each mint that is gone.",
     publicApi: true,
   },
   {

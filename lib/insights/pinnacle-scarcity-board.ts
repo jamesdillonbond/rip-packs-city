@@ -15,11 +15,28 @@ import { supabaseAdmin } from "@/lib/supabase"
 
 /** Columns both consumers select. Duplicating this list was the drift risk. */
 export const PINNACLE_SCARCITY_COLS =
-  "render_id, edition_id, character_name, franchise, set_name, variant_type, mint_count, is_chaser, floor_ask, variant_avg_mint, scarcity_vs_variant_pct, fmv_usd, fmv_confidence, image_url"
+  "render_id, edition_id, character_name, franchise, studio, set_name, variant_type, mint_count, burned_count, copies_left, pct_burned, is_chaser, floor_ask, variant_avg_mint, scarcity_vs_variant_pct, fmv_usd, fmv_confidence, image_url"
+
+/**
+ * The board's studio buttons, as PostgREST or() filters. Until 2026-12-24 the buttons matched `franchise`, which holds
+ * "Toy Story" or "Zootopia", not the studio: "Pixar" found 86 of 832 pins, "Walt Disney" 12 of 1,430, "Marvel" none
+ * (it has never been minted on Pinnacle). A pin two studios made ("Walt Disney & Pixar") is under both.
+ */
+export const PINNACLE_STUDIOS: Record<string, string> = {
+  "Walt Disney": "studio.ilike.*Walt Disney*",
+  Pixar: "studio.ilike.*Pixar*",
+  "Star Wars": "studio.ilike.*Lucasfilm*,franchise.ilike.*Star Wars*",
+  "20th Century": "studio.ilike.20th Century*",
+  "Other Disney": "studio.eq.Disney,studio.like.D23*",
+}
+
+export const PINNACLE_SCARCITY_SORTS = ["scarcity", "mint", "left", "burned", "fmv"] as const
 
 export interface PinnacleScarcityBoardOptions {
   variant?: string | null
   franchise?: string | null
+  /** A key of PINNACLE_STUDIOS; the route answers 400 to any other. */
+  studio?: string | null
   maxMint?: number | null
   chasersOnly?: boolean
   sort?: string
@@ -35,12 +52,17 @@ export async function fetchPinnacleScarcityBoard(
   opts: PinnacleScarcityBoardOptions,
   db: Db = supabaseAdmin,
 ): Promise<{ data: unknown[] | null; error: { message: string } | null }> {
-  const { variant = null, franchise = null, maxMint = null, chasersOnly = false, sort = "scarcity", limit } = opts
+  const { variant = null, franchise = null, studio = null, maxMint = null, chasersOnly = false, sort = "scarcity", limit } = opts
 
-  let q = db.from("pinnacle_scarcity_board").select(PINNACLE_SCARCITY_COLS)
+  let q = db.from("pinnacle_scarcity_supply").select(PINNACLE_SCARCITY_COLS)
 
   if (variant) q = q.ilike("variant_type", `%${variant}%`)
   if (franchise) q = q.ilike("franchise", `%${franchise}%`)
+  if (studio) {
+    const filter = PINNACLE_STUDIOS[studio]
+    if (!filter) return { data: null, error: { message: `unknown studio ${studio}` } }
+    q = q.or(filter)
+  }
   if (maxMint != null && Number.isFinite(maxMint)) q = q.lte("mint_count", maxMint)
   if (chasersOnly) q = q.eq("is_chaser", true)
 
@@ -48,6 +70,11 @@ export async function fetchPinnacleScarcityBoard(
     q = q.order("scarcity_vs_variant_pct", { ascending: false, nullsFirst: false })
   } else if (sort === "mint") {
     q = q.order("mint_count", { ascending: true })
+  } else if (sort === "left") {
+    q = q.order("copies_left", { ascending: true, nullsFirst: false })
+  } else if (sort === "burned") {
+    // Ties (every fully comparable set burned alike) fall to the bigger mint, then the key, so pages are stable.
+    q = q.order("pct_burned", { ascending: false, nullsFirst: false }).order("mint_count", { ascending: false }).order("render_id", { ascending: true })
   } else if (sort === "fmv") {
     q = q.order("fmv_usd", { ascending: false, nullsFirst: false })
   }

@@ -31,6 +31,13 @@ describe("GET /api/public/insights/pinnacle-spares", () => {
     expect((await get(q)).status).toBe(400)
     expect(h.rpc).not.toHaveBeenCalled()
   })
+  it("passes on what the wallet burned, and an unreadable part of it is null, never 0", async () => {
+    const burned = { pins: 2, designs: 1, first_at: "x", last_at: "y", fmv_usd: 2, unpriced: 0, bought: 0, spent_usd: 0 }
+    h.rpc.mockResolvedValue({ data: { ...DATA, burned }, error: null })
+    expect((await (await get(`?wallet=${W}`)).json()).burned).toEqual(burned)
+    h.rpc.mockResolvedValue({ data: { ...DATA, burned: { pins: 2 } }, error: null })
+    expect((await (await get(`?wallet=${W}`)).json()).burned).toBeNull()
+  })
   it("a failed read, no payload, or one missing a count is not a 200", async () => {
     for (const answer of [{ data: null, error: { message: "timeout" } }, { data: null, error: null }, { data: { ...DATA, spares: undefined }, error: null }]) {
       h.rpc.mockResolvedValue(answer)

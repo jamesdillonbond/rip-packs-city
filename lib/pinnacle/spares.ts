@@ -19,6 +19,18 @@ export interface SparePin {
   ask_usd: number | null
 }
 
+export interface WalletBurns {
+  pins: number
+  designs: number
+  first_at: string | null
+  last_at: string | null
+  fmv_usd: number
+  unpriced: number
+  /** Of those pins, how many this wallet bought (its own purchase was the pin's last sale), and what it paid. */
+  bought: number
+  spent_usd: number
+}
+
 export interface PinnacleSpares {
   wallet: string
   /** false = RPC has no Pinnacle holdings for this wallet: unknown, never "holds none". */
@@ -33,6 +45,8 @@ export interface PinnacleSpares {
   spares_unpriced: number
   /** By lowest ask, or FMV for a pin nobody lists. */
   spares_at_2_or_less: number
+  /** What this wallet has burned since 12-10, read from the chain, so known for any wallet; null when not supplied. */
+  burned: WalletBurns | null
   cheapest: SparePin[]
   most_valuable: SparePin[]
 }
@@ -45,7 +59,9 @@ export function shapeSpares(raw: unknown): PinnacleSpares {
   if (!d || typeof d.wallet_indexed !== "boolean" || !Array.isArray(d.cheapest) || !Array.isArray(d.most_valuable) || COUNTS.some((k) => typeof d[k] !== "number")) {
     throw new Error("get_pinnacle_spares returned an unreadable payload")
   }
-  return d as unknown as PinnacleSpares
+  const b = d.burned as Record<string, unknown> | null | undefined
+  const burned = b && ["pins", "designs", "fmv_usd", "unpriced", "bought", "spent_usd"].every((k) => typeof b[k] === "number") ? b : null
+  return { ...d, burned } as unknown as PinnacleSpares
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

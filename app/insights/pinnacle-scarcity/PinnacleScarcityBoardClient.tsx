@@ -4,10 +4,10 @@
 //
 // Client interactivity layer for the public Pinnacle Scarcity Board. The
 // server component (page.tsx) fetches the default-view rows (scarcity desc)
-// from pinnacle_scarcity_board server-side and passes them in as `initialRows`,
+// from pinnacle_scarcity_supply server-side and passes them in as `initialRows`,
 // so the ranked table + per-row /pinnacle/moment/<id> drill-down links render
 // in the raw server HTML (crawlable) instead of only after JS. This component
-// layers on franchise / chasers / sort filters as progressive enhancement and
+// layers on studio / chasers / sort filters as progressive enhancement and
 // only refetches when those change.
 
 import ShowMoreRows from "@/components/ui/ShowMoreRows"
@@ -29,6 +29,10 @@ export type Row = {
   set_name: string | null
   variant_type: string | null
   mint_count: number | null
+  /** Burned so far, copies left and the share of the mint gone; null = no issuer count for this pin. */
+  burned_count?: number | null
+  copies_left?: number | null
+  pct_burned?: number | null
   is_chaser: boolean | null
   floor_ask: number | null
   variant_avg_mint: number | null
@@ -43,8 +47,10 @@ type ApiResponse = {
   rows: Row[]
 }
 
-type SortKey = "scarcity" | "mint" | "fmv"
-type FranchiseFilter = "ALL" | "Pixar" | "Star Wars" | "Marvel" | "Walt Disney"
+type SortKey = "scarcity" | "mint" | "left" | "burned" | "fmv"
+// The keys of PINNACLE_STUDIOS (lib/insights/pinnacle-scarcity-board.ts, which imports the server client).
+const STUDIO_FILTERS = ["ALL", "Walt Disney", "Pixar", "Star Wars", "20th Century", "Other Disney"] as const
+type StudioFilter = (typeof STUDIO_FILTERS)[number]
 
 function fmtInt(n: number | null | undefined): string {
   if (n == null) return "—"
@@ -85,7 +91,7 @@ export default function PinnacleScarcityBoardClient({
   const [fetchedAt, setFetchedAt] = useState<string | null>(initialFetchedAt)
 
   const [sort, setSort] = useState<SortKey>("scarcity")
-  const [franchise, setFranchise] = useState<FranchiseFilter>("ALL")
+  const [studio, setStudio] = useState<StudioFilter>("ALL")
   const [chasersOnly, setChasersOnly] = useState(false)
 
   // Skip the very first fetch when params match the server-fetched default.
@@ -97,7 +103,7 @@ export default function PinnacleScarcityBoardClient({
   useEffect(() => {
     if (isFirstRun.current) {
       isFirstRun.current = false
-      if (seedFailedOnArrival.current) { /* refetch: the seed failed */ } else if (sort === "scarcity" && franchise === "ALL" && !chasersOnly) return
+      if (seedFailedOnArrival.current) { /* refetch: the seed failed */ } else if (sort === "scarcity" && studio === "ALL" && !chasersOnly) return
     }
     const ctrl = new AbortController()
     async function run() {
@@ -105,7 +111,7 @@ export default function PinnacleScarcityBoardClient({
       setError(null)
       try {
         const params = new URLSearchParams({ sort, limit: "100" })
-        if (franchise !== "ALL") params.set("franchise", franchise)
+        if (studio !== "ALL") params.set("studio", studio)
         if (chasersOnly) params.set("chasers_only", "true")
         const r = await fetch(`/api/public/insights/pinnacle-scarcity?${params.toString()}`, {
           signal: ctrl.signal,
@@ -125,7 +131,7 @@ export default function PinnacleScarcityBoardClient({
     }
     run()
     return () => ctrl.abort()
-  }, [sort, franchise, chasersOnly])
+  }, [sort, studio, chasersOnly])
 
   const tweetIntent = useMemo(() => {
     const text = `Pinnacle doesn't show you the supply story. We do.\n\nEditions ranked by how rare they actually are vs their variant family:`
@@ -141,10 +147,10 @@ export default function PinnacleScarcityBoardClient({
         <div className="rpc-ps-eyebrow">RPC Insights · Public</div>
         <h1 className="rpc-ps-h1">Pinnacle Scarcity Board</h1>
         <p className="rpc-ps-lede">
-          This board does not count locked or burned pins. Its scarcity comes from <strong>low mint counts</strong>{" "}
-          within a variant family, <strong>chaser status</strong>, and
-          premium variants. This board ranks editions by how far below their
-          variant family&apos;s average mint they sit.
+          Pins ranked by how far their mint sits below the average for their
+          finish, with how many copies are <strong>left</strong> once burned
+          pins are taken out. Some pins have lost more than half their mint:
+          sort by <strong>most burned</strong> to see them.
         </p>
         <div className="rpc-ps-meta-row">
           <span className="rpc-ps-meta">
@@ -171,13 +177,13 @@ export default function PinnacleScarcityBoardClient({
 
       <section className="rpc-ps-controls" aria-label="Filters">
         <div className="rpc-ps-pill-group">
-          <span className="rpc-ps-pill-label">FRANCHISE</span>
-          {(["ALL", "Pixar", "Star Wars", "Marvel", "Walt Disney"] as FranchiseFilter[]).map((f) => (
+          <span className="rpc-ps-pill-label">STUDIO</span>
+          {STUDIO_FILTERS.map((f) => (
             <button
-              aria-pressed={franchise === f}
+              aria-pressed={studio === f}
               key={f}
-              className={`rpc-ps-pill ${franchise === f ? "rpc-ps-pill-active" : ""}`}
-              onClick={() => setFranchise(f)}
+              className={`rpc-ps-pill ${studio === f ? "rpc-ps-pill-active" : ""}`}
+              onClick={() => setStudio(f)}
             >
               {f}
             </button>
@@ -201,6 +207,8 @@ export default function PinnacleScarcityBoardClient({
             className="rpc-ps-select"
           >
             <option value="scarcity">Scarcity vs variant (desc)</option>
+            <option value="burned">Most burned (% of mint)</option>
+            <option value="left">Fewest copies left</option>
             <option value="mint">Mint count (asc)</option>
             <option value="fmv">FMV (desc)</option>
           </select>
@@ -221,6 +229,7 @@ export default function PinnacleScarcityBoardClient({
                 <th scope="col">Character / Set</th>
                 <th scope="col" className="rpc-ps-th-num">Variant</th>
                 <th scope="col" className="rpc-ps-th-num">Mint</th>
+                <th scope="col" className="rpc-ps-th-num">Left</th>
                 <th scope="col" className="rpc-ps-th-num">Var avg</th>
                 <th scope="col" className="rpc-ps-th-num rpc-ps-th-emph">Scarcity</th>
                 <th scope="col" className="rpc-ps-th-num">FMV</th>
@@ -246,6 +255,12 @@ export default function PinnacleScarcityBoardClient({
                   <td className="rpc-ps-td-num">{r.variant_type ?? "—"}</td>
                   <td className="rpc-ps-td-num">{fmtInt(r.mint_count)}</td>
                   <td className="rpc-ps-td-num">
+                    {fmtInt(r.copies_left)}
+                    {r.burned_count != null && r.burned_count > 0 && r.pct_burned != null ? (
+                      <div className="rpc-ps-edition-set">{r.pct_burned < 1 ? "<1" : Math.round(r.pct_burned)}% burned</div>
+                    ) : null}
+                  </td>
+                  <td className="rpc-ps-td-num">
                     {r.variant_avg_mint ? fmtInt(Math.round(Number(r.variant_avg_mint))) : "—"}
                   </td>
                   <td className="rpc-ps-td-num rpc-ps-td-emph">{fmtPct(r.scarcity_vs_variant_pct)}</td>
@@ -268,6 +283,12 @@ export default function PinnacleScarcityBoardClient({
             pin&apos;s count sits about 67% below it. A Digital Display at the
             same mint sits closer to its average because Digital Display itself
             is rare.
+          </p>
+          <p>
+            <strong>Left</strong> = copies minted minus copies burned: Disney
+            Pinnacle&apos;s own count, read daily, plus burns read from the
+            blockchain since. It includes copies that are locked or not released
+            yet, so fewer can be bought.
           </p>
           <p>
             <strong>Chaser</strong> = a pin Disney Pinnacle itself designates

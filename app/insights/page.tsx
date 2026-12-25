@@ -224,7 +224,7 @@ const CARDS: Card[] = [
     eyebrow: "Live",
     title: "Disney Pinnacle Scarcity Board",
     blurb:
-      "Pinnacle scarcity read from mint count + variant family + chaser status, not lock + burn. Editions ranked by how far below their variant family's average mint they sit.",
+      "Pins ranked by how far their mint sits below the average for their finish, with how many copies are left after burns. Some have lost more than half their mint.",
     cta: "Open Pinnacle board",
     available: true,
   },

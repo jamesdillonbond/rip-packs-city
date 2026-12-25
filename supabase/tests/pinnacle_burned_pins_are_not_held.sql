@@ -8,15 +8,17 @@
 --      live pin; past p_max_rows it deletes nothing; it works with rpc_delete_guard ARMED (over 3 wallets).
 --   3. Spares = copies past the first, of the edition types The Forge's rules allow, burned copies out; an unindexed
 --      wallet says so; a pin with no FMV is counted unpriced, never $0.
+--   4. What a wallet burned is known even when RPC has not indexed it; `spent` counts only its own last purchase of a
+--      pin before the burn, never what somebody else paid, never a sale after it.
 -- Runs inside a rolled-back transaction.
 BEGIN;
 CREATE TABLE public.pinnacle_mint_events (nft_id text, render_id text);
 CREATE TABLE public.pinnacle_ownership_snapshots (nft_id text, owner text, observed_at timestamptz);
-CREATE TABLE public.pinnacle_sales (nft_id text, buyer_address text, sold_at timestamptz);
-CREATE TABLE public.pinnacle_burn_events (nft_id text PRIMARY KEY, burned_at timestamptz);
+CREATE TABLE public.pinnacle_sales (nft_id text, buyer_address text, sold_at timestamptz, sale_price_usd numeric);
+CREATE TABLE public.pinnacle_burn_events (nft_id text PRIMARY KEY, burned_at timestamptz, burned_by text, edition_id text);
 CREATE TABLE public.flowty_excluded_addresses (address text);
 CREATE TABLE public.wallet_usernames (wallet_addr text, username text);
-CREATE TABLE public.pinnacle_catalog (render_id text, total_minted int, character_name text, set_name text, variant text, edition_type text, fmv_usd numeric, floor_ask numeric);
+CREATE TABLE public.pinnacle_catalog (edition_id text, render_id text, total_minted int, character_name text, set_name text, variant text, edition_type text, fmv_usd numeric, floor_ask numeric);
 CREATE TABLE public.wallet_moments_cache (wallet_address text, collection_id uuid, moment_id text, render_id text);
 
 -- The guard's rule, as live: a DELETE statement over more than 3 wallets is refused.
@@ -139,6 +141,18 @@ AS $fn$
      WHERE c.edition_type NOT IN ('Starter Edition', 'Legendary Edition', 'Genesis Edition')
   ), sp AS (
     SELECT *, COALESCE(ask_usd, fmv_usd) AS price FROM pins WHERE spares > 0
+  ), burns AS (
+    -- What this wallet has burned. `paid` is its own last purchase of that pin before the burn; NULL when the pin came
+    -- from a pack or a trade.
+    SELECT b.edition_id, b.burned_at, CASE WHEN c.fmv_usd > 0 THEN c.fmv_usd END AS fmv_usd,
+           CASE WHEN s.buyer_address = b.burned_by THEN s.sale_price_usd END AS paid
+      FROM pinnacle_burn_events b
+      LEFT JOIN pinnacle_catalog c ON c.edition_id = b.edition_id
+      LEFT JOIN LATERAL (
+        SELECT ps.buyer_address, ps.sale_price_usd FROM pinnacle_sales ps
+         WHERE ps.nft_id = b.nft_id AND ps.sale_price_usd > 0 AND ps.sold_at <= b.burned_at
+         ORDER BY ps.sold_at DESC LIMIT 1) s ON true
+     WHERE b.burned_by = lower(btrim(p_wallet))
   ), n AS (SELECT LEAST(GREATEST(COALESCE(p_limit, 40), 1), 100) AS k)
   SELECT jsonb_build_object(
     'wallet', lower(btrim(p_wallet)),
@@ -151,6 +165,9 @@ AS $fn$
     'spares_fmv_usd', round(COALESCE((SELECT sum(spares * fmv_usd) FROM sp), 0), 2),
     'spares_unpriced', COALESCE((SELECT sum(spares) FROM sp WHERE fmv_usd IS NULL), 0),
     'spares_at_2_or_less', COALESCE((SELECT sum(spares) FROM sp WHERE price <= 2), 0),
+    'burned', (SELECT jsonb_build_object('pins', count(*), 'designs', count(DISTINCT edition_id), 'first_at', min(burned_at), 'last_at', max(burned_at),
+        'fmv_usd', round(COALESCE(sum(fmv_usd), 0), 2), 'unpriced', count(*) FILTER (WHERE fmv_usd IS NULL),
+        'bought', count(paid), 'spent_usd', round(COALESCE(sum(paid), 0), 2)) FROM burns),
     'cheapest', COALESCE((SELECT jsonb_agg(to_jsonb(x) - 'price' ORDER BY x.price NULLS LAST, x.spares DESC, x.render_id)
         FROM (SELECT * FROM sp ORDER BY price NULLS LAST, spares DESC, render_id LIMIT (SELECT k FROM n)) x), '[]'::jsonb),
     'most_valuable', COALESCE((SELECT jsonb_agg(to_jsonb(x) - 'price' ORDER BY x.fmv_usd DESC, x.spares DESC, x.render_id)
@@ -160,8 +177,8 @@ $fn$;
 
 \set PIN '''7dd9dd11-e8b6-45c4-ac99-71331f959714'''
 INSERT INTO public.pinnacle_catalog VALUES
-  ('A', 5, 'Goofy', ' Set ', 'Standard', 'Open Edition', 1, 2), ('B', 10, 'Minnie', 'Set', 'Golden', 'Open Edition', 5, NULL),
-  ('C', 9, 'Pluto', 'Set', 'Standard', 'Limited Edition', NULL, NULL), ('S', 9, 'Donald', 'Set', 'Standard', 'Starter Edition', 9, 9);
+  ('1', 'A', 5, 'Goofy', ' Set ', 'Standard', 'Open Edition', 1, 2), ('2', 'B', 10, 'Minnie', 'Set', 'Golden', 'Open Edition', 5, NULL),
+  ('3', 'C', 9, 'Pluto', 'Set', 'Standard', 'Limited Edition', NULL, NULL), ('4', 'S', 9, 'Donald', 'Set', 'Standard', 'Starter Edition', 9, 9);
 -- 1: five copies of A: one held, one held by a system account, one sold later than its snapshot, two burned (one never snapshotted)
 INSERT INTO public.pinnacle_mint_events SELECT i::text, 'A' FROM generate_series(1, 5) i;
 INSERT INTO public.pinnacle_ownership_snapshots VALUES ('1','0xAA','2026-12-01'), ('2','0xSYS','2026-12-01'), ('3','0xAA','2026-12-01'), ('4','0xAA','2026-12-01');
@@ -192,4 +209,11 @@ SELECT _assert_eq((SELECT (j->>'pins_held') || '/' || (j->>'pins_unnamed') || '/
 SELECT _assert_eq((SELECT string_agg((x->>'render_id') || (x->>'spares'), ' ') FROM r, jsonb_array_elements(j->'cheapest') x), 'A2 B1 C1', 'cheapest first, unpriced last');
 SELECT _assert_eq((SELECT string_agg(x->>'render_id', ' ') FROM r, jsonb_array_elements(j->'most_valuable') x), 'B A', 'most valuable first, unpriced absent');
 SELECT _assert_eq((public.get_pinnacle_spares('0xnobody')->>'wallet_indexed'), 'false', 'an unread wallet is unknown, not empty');
+
+-- 4: 0xburn burned five: bought ($3), bought by another (0xzz, $50) then traded over, never sold, sold again after (bad clock), no FMV
+INSERT INTO public.pinnacle_burn_events VALUES ('x1','2026-12-20','0xburn','1'), ('x2','2026-12-21','0xburn','1'), ('x3','2026-12-22','0xburn','2'), ('x4','2026-12-22','0xburn','2'), ('x5','2026-12-23','0xburn','3');
+INSERT INTO public.pinnacle_sales VALUES ('x1','0xzz','2026-12-01',9), ('x1','0xburn','2026-12-02',3), ('x2','0xburn','2026-12-01',7), ('x2','0xzz','2026-12-02',50), ('x4','0xburn','2026-12-23',8);
+SELECT _assert_eq((SELECT (j->>'wallet_indexed') || '/' || (b->>'pins') || '/' || (b->>'designs') || '/' || (b->>'fmv_usd') || '/' || (b->>'unpriced') || '/' || (b->>'bought') || '/' || (b->>'spent_usd') || '/' || left(b->>'last_at', 10)
+  FROM public.get_pinnacle_spares('0xBurn') j, LATERAL (SELECT j->'burned' AS b) x), 'false/5/3/12.00/1/1/3.00/2026-12-23', 'burned pins, what they are worth, what this wallet paid');
+SELECT _assert_eq((public.get_pinnacle_spares('0xme')->'burned'->>'pins'), '0', 'nobody else burned them');
 ROLLBACK;

@@ -14,8 +14,8 @@ import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import { readSavedWallet, subscribeWallet, writeSavedWallet } from "@/components/pinnacle/PinnacleCharacterChecklist"
 import { useSessionOwner } from "@/lib/hooks/useSessionOwner"
 import { parseChecklistWallet } from "@/lib/entity/checklist-wallet"
-import { fmtBoardUsd } from "@/lib/insights/pinnacle-board-format"
-import type { PinnacleSpares as Spares } from "@/lib/pinnacle/spares"
+import { fmtBoardDay, fmtBoardUsd } from "@/lib/insights/pinnacle-board-format"
+import type { PinnacleSpares as Spares, WalletBurns } from "@/lib/pinnacle/spares"
 
 const mono: React.CSSProperties = { fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--rpc-text-secondary)", lineHeight: 1.6 }
 const text: React.CSSProperties = { ...mono, fontSize: 13, margin: 0, maxWidth: 760 }
@@ -89,10 +89,20 @@ export default function PinnacleSpares() {
           <button type="button" className="rpc-btn-ghost" style={{ fontSize: 12 }} onClick={() => setNonce((x) => x + 1)}>Retry</button>
         </div>
       ) : null}
+      {d?.burned && d.burned.pins > 0 ? <p data-testid="wallet-burns" style={text}>{burnedLine(d.burned)}</p> : null}
       {d && !d.wallet_indexed ? <div style={mono}>RPC hasn&rsquo;t indexed any Pinnacle pins for this wallet yet, so it can&rsquo;t say what it holds.</div> : null}
       {d?.wallet_indexed ? <Answer d={d} order={order} setOrder={setOrder} /> : null}
     </section>
   )
+}
+
+/** What this wallet has already burned. The purchase part appears only when RPC has one: a pulled or traded pin has no price paid. */
+export function burnedLine(b: WalletBurns): string {
+  const one = b.pins === 1
+  const since = b.first_at ? ` since ${fmtBoardDay(b.first_at).replace(/, \d{4}$/, "")}` : ""
+  const worth = b.unpriced < b.pins ? `, worth about ${fmtBoardUsd(b.fmv_usd)} at today’s FMV` : ""
+  const paid = b.bought > 0 ? ` RPC has a purchase by this wallet for ${b.bought === b.pins ? (one ? "it" : "all of them") : `${n(b.bought)} of them`}: ${fmtBoardUsd(b.spent_usd)} in all.` : ""
+  return `This wallet has burned ${pins(b.pins)}${since}${worth}.${paid}`
 }
 
 function Answer({ d, order, setOrder }: { d: Spares; order: "cheapest" | "most_valuable"; setOrder: (o: "cheapest" | "most_valuable") => void }) {
