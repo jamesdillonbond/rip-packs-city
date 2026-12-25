@@ -12,6 +12,17 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 6:35 PM PT — 🗄 DB live, 🩹 CODE — NFL All Day: official season names on the checklists and in the concierge, a P90 ask for four collections, and no more "Top bid 0% of floor" (Cowork cloud, attended: Trevor "Keep going", 5:54 PM PT)
+
+- **How it was found:** every All Day page type walked at 390 px (27 pages) and read as text. No page error, no failed request, no overflow. Four wrong or empty things:
+- **"Series 9" is not a season.** The checklist filter on every All Day player and team page said Series 9 / 8 / 7 beside cards that said 2025 Season / Historical (2025 Release) / 2024 Season. It now uses `seriesDisplay`, like the cards. The test that pinned "Series 9" is re-pinned to "2025 Season". Same fix in the concierge: edition lookups said `Series 9`, and `get_team_checklist` handed the model bare numbers with no key.
+- **P90 ask** on the Order Book Depth card has printed a dash for every collection but Top Shot since the card shipped: `analytics_listings_summary` never computed it for them (`20261225020253`, applied 6:02 PM PT; live body matches the file by md5, ACL unchanged). First read: All Day $6 (33,133 asks), Golazos $40, Pinnacle $65, Candy $612.50.
+- **"Top bid 0% of floor →"** on All Day edition 4070: a lone $1,000,000 ask over a $385 bid. Under 1% the chip is not shown.
+- **Parked, needs Trevor's yes:** migration `nfl_season_feed` (NFL standings and playoff results from ESPN). The approval prompt timed out 6:21 PM PT; nothing was applied.
+- **Checks:** types, lint ratchet, 580 related tests, the listings DB test on a scratch Postgres. The full preflight was stopped at the component-coverage step (two CPU cores, over 15 minutes); its one failure before that was this migration's header wording, fixed. One read of mine hit the statement timeout (6:23 PM PT, a four-season sales query).
+- **Pacing:** goes out behind the 6:22 and 6:27 PM code pushes, inside their build window.
+- **Revert:** revert the commit "All Day: official season names…"; DB: re-run `20261218235138`.
+
 ### 2026-12-24 · 6:33 PM PT — ✨ DB live 6:00 PM PT + CODE — MFL squad alerts: a message when a Player's rating or a Club's division changes, and "Changed this week" in the MFL Binder (Claude cloud, attended: Trevor "Yes do it all", 5:54 PM PT)
 
 - **What:** one alert per saved wallet, daily or weekly, on `/alerts` and in the collector's own MFL Binder, sent to their linked channels. The Binder shows every squad's changes of the last 7 days, signed in or not. The concierge says where to turn it on.
