@@ -43,7 +43,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 - **Task `trig_01JKAM3DCcPsvCdeqwJX7zYf`, 12-28 10:17 AM PT:** it still planned to rewrite the Flow EVM read, which shipped 12-24. It is now a read-only check that the holder census (with its three stored boards) and the EVM read ran by themselves every morning since 12-25. Same time, own session. No scheduled task is tied to the thread.
 - **Corrected:** Ballerz sale history from Dune is mid-February work, not January. January's credits went to the old pack-history load (Trevor, 12-18).
-- **Records:** `docs/strategy/collections/ballerz.md`, inbox INDEX (the EVM cursor filing is resolved), `docs/overnight/focus.md`. The unsent message to the BALLERZ team is now in the Project handoff `claude/handoff-2026-12-24-ballerz-stats-and-traits.md`, not only in the chat.
+- **Records:** `docs/strategy/collections/ballerz.md`, inbox INDEX (the EVM cursor filing is resolved), `docs/overnight/focus.md`. The unsent message to the BALLERZ team was deleted at Trevor's request, 12-25 12:08 AM PT; nobody was messaged.
 
 ### 2026-12-24 · 11:55 PM PT — 📋 DOCS ONLY — Pinnacle thread closed; the 12-30 check is its own scheduled task (Cowork cloud, attended: Trevor "Work through anything still unresolved … before I archive this thread", 12-24 11:54 PM PT)
 

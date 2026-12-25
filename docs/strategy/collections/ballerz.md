@@ -114,7 +114,7 @@ DB: migration `20261224155321` (`get_ballerz_trait_board`, `get_similar_ballerz`
 18. **Holder boards stored** (`20261225061124`, 10:11 PM PT): the Ballerz and Sneakerz holder boards took 6.6 s and 10.1 s on average and timed the concierge out on a plain question about one Baller. The daily census stores both now; 16 ms to read. ⚠ An answer built from several reads is as slow as its slowest one, asked for or not: every BALLERZ question reads the holder board.
 
 **Next candidates (12-24):**
-- **Sim ratings: decided, not without the BALLERZ team.** The project's own published dataset (MIT) does not hold them, and ballerz.com publishes no API, formula or terms (GitHub's list of their other repositories could not be read on 12-24). A draft message is in the 12-24 handoff. Baller pages link to theirs.
+- **Sim ratings: decided, not without the BALLERZ team.** The project's own published dataset (MIT) does not hold them, and ballerz.com publishes no API, formula or terms (GitHub's list of their other repositories could not be read on 12-24). Baller pages link to theirs.
 - Count the face in the rarity score? It would move every rank, so only with a note on the page and a reason someone wants it.
 - Sale history back to the 2021 drop: Dune only, and **not before the mid-February credit cycle (~Feb 13)**. January's credits go to the every-wallet pack history (Trevor, 12-18: about 3,300 of 4,000, other Dune work waits until February). Size it with a one-day probe first; #264 (02-14) needs about 50 of that cycle.
 - Follow a team or a look: tell a collector when one is listed on OpenSea. Worth building only if asks grow past two.
