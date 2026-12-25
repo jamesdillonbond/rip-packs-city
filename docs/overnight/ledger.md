@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-25 · 12:42 AM PT — ✅ read back, UFC Strike thread closed (Claude Code cloud, UFC thread)
+
+- `4379a984d` pushed 12:13 AM PT right behind the page-check push; CI green. Its own E2E DOM Smoke failed because the runner could not download a browser; Smoke and E2E DOM Smoke pass on the next deploy (`44177717`), which contains it.
+- **Holder audit on the new wait:** 2 of 3 editions trusted, 63 pages, against 0 of 3 and 2 pages at 12:05 AM.
+- **Correction to the 12:12 AM entry:** the run that wrote data on tonight's scripts was the regular scheduled one (12:01 AM), not the one started by hand; runs started by hand default to a dry run.
+- The hand-started 12:13 AM dry run also stopped in identity links and listings on the keyless limit, minutes after another run. Both passed on every live run of 12-24 and 12-25. The Aptos key's monthly credit is spent and refreshes Jan 1. Nothing changed for it.
+- **Concierge asked live** (3 questions, `probe-` sessions): bundles, top holders and recent sales all match the database, and no seller is called UFC Strike's store.
+
 ### 2026-12-25 · 12:31 AM PT — 🗄 DB live 12:08 AM PT — a new Panini product takes its pack's name; Combat Anthology reads right on the site (Cowork cloud, Panini thread, Trevor 12:07 AM PT: "Yes")
 
 - **Migration `20261225080801`:** one function, `panini_name_products_from_asset_path()`. Read back: body md5 equals the file, anon EXECUTE false, drift 0. Run once by hand at 12:16 AM PT: named 2459 from 317 of its 338 cards, 0 products left unnamed. It runs by itself every 3 hours (next 1:15 AM PT).
