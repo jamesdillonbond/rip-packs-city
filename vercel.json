@@ -48,7 +48,7 @@
     },
     {
       "path": "/api/cron/allday-lock-refresh-batch",
-      "schedule": "23 * * * *"
+      "schedule": "55 * * * *"
     },
     {
       "path": "/api/admin/backfill-pinnacle-catalog?floors_only=1",

@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest"
 import { NextRequest } from "next/server"
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
 import { makeInstrumentedSupabaseFixture, type RecordedRpcCall } from "./helpers/route-harness"
 
 // Drive of GET/POST /api/cron/allday-lock-refresh-batch — the scheduled All Day
@@ -290,5 +292,112 @@ describe("allday-lock-refresh-batch — remaining branches", () => {
     const log = terminalLog(spy.rpcCalls)
     expect(log).toMatchObject({ p_ok: true, p_rows_found: 0, p_rows_written: 0 })
     expect(state.refresh).not.toHaveBeenCalled()
+  })
+})
+
+// 2026-12-25: 3 of 72 ticks in 72 hours ended at the wallet list after a 30 s statement
+// timeout and walked nothing. The list is read once more after that one error, and no other.
+describe("allday-lock-refresh-batch — the wallet list after a statement timeout", () => {
+  const TIMEOUT = { code: "57014", message: "canceling statement due to statement timeout" }
+
+  /** Answers the wallet-list read from `answers`, in order; the last one repeats. */
+  function listAnswers(spy: ReturnType<typeof install>, answers: Array<{ data: unknown; error: unknown }>) {
+    const fixture = spy.fixture as { rpc: (n: string, a?: unknown) => Promise<unknown> }
+    const baseRpc = fixture.rpc.bind(fixture)
+    let reads = 0
+    fixture.rpc = async (name: string, args?: unknown) => {
+      if (name !== "get_allday_lock_refresh_wallets") return baseRpc(name, args)
+      const answer = answers[Math.min(reads, answers.length - 1)]
+      reads += 1
+      return answer
+    }
+    return () => reads
+  }
+
+  it("a timed-out list is read once more, and the tick walks the wallets the second read returned", async () => {
+    const spy = install({})
+    const reads = listAnswers(spy, [
+      { data: null, error: TIMEOUT },
+      { data: [{ wallet_address: "0xaaa" }, { wallet_address: "0xbbb" }], error: null },
+    ])
+    await POST(req())
+    await runDeferred()
+    expect(reads()).toBe(2)
+    expect(state.refresh.mock.calls.map((c) => (c as unknown[])[0])).toEqual(["0xaaa", "0xbbb"])
+    const log = terminalLog(spy.rpcCalls)
+    expect(log).toMatchObject({ p_ok: true, p_rows_found: 2, p_error: null })
+    // the second read is on the record: a tick that needed it is not told apart by ok alone
+    expect(log.p_extra.wallet_fetch_attempts).toBe(2)
+    expect(spy.rpcCalls.filter((c) => c.name === "log_pipeline_run")).toHaveLength(1)
+  })
+
+  it("two timeouts end the tick as a failed wallet fetch: no third read, nothing walked", async () => {
+    const spy = install({})
+    const reads = listAnswers(spy, [{ data: null, error: TIMEOUT }])
+    await POST(req())
+    await runDeferred()
+    expect(reads()).toBe(2)
+    expect(state.refresh).not.toHaveBeenCalled()
+    const log = terminalLog(spy.rpcCalls)
+    expect(log.p_ok).toBe(false)
+    expect(String(log.p_error)).toContain("statement timeout")
+    expect(log.p_extra).toMatchObject({ stage: "wallet_fetch", wallet_fetch_attempts: 2 })
+  })
+
+  it("the timeout is recognised by its message when the error carries no code", async () => {
+    const spy = install({})
+    const reads = listAnswers(spy, [
+      { data: null, error: { message: "canceling statement due to statement timeout" } },
+      { data: [{ wallet_address: "0xaaa" }], error: null },
+    ])
+    await POST(req())
+    await runDeferred()
+    expect(reads()).toBe(2)
+    expect(terminalLog(spy.rpcCalls)).toMatchObject({ p_ok: true, p_rows_found: 1 })
+  })
+
+  it("any other error is not read again: a permission or syntax failure fails the same way twice", async () => {
+    const spy = install({})
+    const reads = listAnswers(spy, [
+      { data: null, error: { code: "42501", message: "permission denied for function get_allday_lock_refresh_wallets" } },
+      { data: [{ wallet_address: "0xaaa" }], error: null },
+    ])
+    await POST(req())
+    await runDeferred()
+    expect(reads()).toBe(1)
+    expect(state.refresh).not.toHaveBeenCalled()
+    const log = terminalLog(spy.rpcCalls)
+    expect(log.p_ok).toBe(false)
+    expect(log.p_extra).toMatchObject({ stage: "wallet_fetch", wallet_fetch_attempts: 1 })
+  })
+
+  it("a list that answers the first time is read once", async () => {
+    const spy = install({})
+    const reads = listAnswers(spy, [{ data: [{ wallet_address: "0xaaa" }], error: null }])
+    await POST(req())
+    await runDeferred()
+    expect(reads()).toBe(1)
+    expect(terminalLog(spy.rpcCalls).p_extra.wallet_fetch_attempts).toBe(1)
+  })
+})
+
+describe("allday-lock-refresh-batch — when it is scheduled", () => {
+  // vercel.json cannot hold a comment, so the reason lives here and in the route: minute 23 is one of
+  // the busiest pg_cron minutes of the hour (four heavy jobs start on its first second), every tick
+  // started at :23:06, and 3 of 72 ticks timed out on their first read (12-25). The property is "hourly,
+  // and not in that minute"; the minute itself (55 on 12-25) may move if the per-minute job time does.
+  const crons: { path: string; schedule: string }[] = JSON.parse(
+    readFileSync(join(process.cwd(), "vercel.json"), "utf8"),
+  ).crons
+  const mine = crons.filter((c) => c.path === "/api/cron/allday-lock-refresh-batch")
+
+  it("has exactly one schedule, and it is hourly", () => {
+    expect(mine).toHaveLength(1)
+    expect(mine[0].schedule).toMatch(/^\d{1,2} \* \* \* \*$/)
+  })
+
+  it("does not start in minute 23, beside the four heavy pg_cron jobs", () => {
+    expect(mine).toHaveLength(1)
+    expect(Number(mine[0].schedule.split(" ")[0])).not.toBe(23)
   })
 })

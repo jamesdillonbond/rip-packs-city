@@ -42,6 +42,34 @@ const REVERIFY_AFTER_MS = 24 * 3600_000
 // so a wallet started at 270 s could still be writing at the 300 s wall. The
 // same value bounds the walk itself (no window starts past it).
 const SOFT_DEADLINE_MS = 200_000
+// 2026-12-25: the wallet list is read at most twice, and only a statement timeout earns the
+// second read. In the 72 hours to 5:15 AM PT 12-25, 3 of 72 ticks ended at this read after 30 s
+// (12-24 2:23 AM, 11:23 PM; 12-25 2:23 AM) and walked nothing, so those hours had no lock
+// refresh. The read is small but cold: 5,067 blocks a call, 1,616 of them from disk
+// (pg_stat_statements, 3,149 calls: mean 2.3 s, max 29.9 s), because lock stamps rewrite the
+// index it walks all day. A cancelled read leaves the pages it reached in memory, which is the
+// reason a second one can finish; a second timeout ends the tick as before. Worst case 60 s
+// before the first walk, inside SOFT_DEADLINE_MS. Not yet seen in production: the proof is a row
+// with `wallet_fetch_attempts: 2` and ok = true.
+//
+// Same day, the other half: the tick moved from minute 23 to minute 55 (vercel.json). Every tick
+// started at :23:06, and minute 23 is the second busiest minute of the hour for pg_cron: 353
+// seconds of job time start in it each hour (read from cron.job_run_details over 24 hours; the
+// median minute is about 120), with four heavy jobs on the same second: the pack-grail refresh
+// (hourly, 42 to 46 s), the fresh-pack identity retry (hourly, 22 to 33 s), the heavy-wallet pack
+// history cache (even hours UTC, 107 to 117 s) and the Pinnacle trade backfill (every third hour,
+// 57 s). All three lost ticks fell on an hour the Pinnacle backfill runs. Minute 55 starts 43
+// seconds of job time an hour, none of it in a job over 39 s, and the three minutes before it are
+// quiet too. A tick runs 51 s on average (90 % under 85 s), so it ends in minute 56. That the
+// crowd caused the timeouts is an inference from the timing, not a measurement; the retry above
+// stays as the backstop. To pick another minute, read the per-minute job time first.
+const WALLET_FETCH_ATTEMPTS = 2
+
+type WalletFetchError = { code?: string; message?: string } | null
+
+function isStatementTimeout(err: WalletFetchError): boolean {
+  return !!err && (err.code === "57014" || /statement timeout/i.test(String(err.message ?? "")))
+}
 
 function authed(req: NextRequest): boolean {
   // constant-time compares via the shared helper (CISO 2026-11-04); same accepted secrets as before
@@ -121,17 +149,26 @@ function handle(req: NextRequest) {
 async function runBatch(startedAtIso: string): Promise<void> {
   const started = Date.parse(startedAtIso)
 
-  const { data: wallets, error: walletErr } = await (supabaseAdmin as any).rpc(
-    "get_allday_lock_refresh_wallets",
-    { p_limit: WALLET_FETCH }
-  )
+  let wallets: Array<{ wallet_address: string; oldest_check?: string | null }> | null = null
+  let walletErr: WalletFetchError = null
+  let walletFetchAttempts = 0
+  while (walletFetchAttempts < WALLET_FETCH_ATTEMPTS) {
+    walletFetchAttempts += 1
+    const res = await (supabaseAdmin as any).rpc(
+      "get_allday_lock_refresh_wallets",
+      { p_limit: WALLET_FETCH }
+    )
+    wallets = res.data
+    walletErr = res.error
+    if (!isStatementTimeout(walletErr)) break
+  }
   if (walletErr) {
     await (supabaseAdmin as any).rpc("log_pipeline_run", {
       p_pipeline: PIPELINE_NAME,
       p_started_at: startedAtIso,
       p_rows_found: 0, p_rows_written: 0, p_rows_skipped: 0,
       p_ok: false, p_error: `wallet fetch: ${String(walletErr.message).slice(0, 300)}`,
-      p_extra: { stage: "wallet_fetch" },
+      p_extra: { stage: "wallet_fetch", wallet_fetch_attempts: walletFetchAttempts },
     })
     return
   }
@@ -218,6 +255,7 @@ async function runBatch(startedAtIso: string): Promise<void> {
       wallets_deferred: walletsDeferred,
       wallets_candidate: candidates.length,
       wallets_fresh: walletsFresh,
+      wallet_fetch_attempts: walletFetchAttempts,
       rows_examined: rowsExamined,
       write_errors: writeErrors,
       max_wallet_ms: maxWalletMs,
