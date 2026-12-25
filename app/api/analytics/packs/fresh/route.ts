@@ -14,6 +14,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
 import { parseCollections } from "@/lib/analytics/window"
+import { refuseUnknownCollections } from "@/lib/analytics/refuse-unknown-collections"
 import { rpcWithRetry } from "@/lib/analytics/rpc-with-retry"
 
 export const dynamic = 'force-dynamic'
@@ -45,6 +46,8 @@ export async function GET(req: NextRequest) {
   try {
     const url = new URL(req.url)
     const collections = parseCollections(url.searchParams.get("collections"))
+    const refused = refuseUnknownCollections(collections)
+    if (refused) return refused
     const hours = parseHours(url.searchParams.get("hours"))
     const minPrice = parseNumeric(url.searchParams.get("min_price"), 1)
     const maxPrice = parseNumeric(url.searchParams.get("max_price"), 5000)

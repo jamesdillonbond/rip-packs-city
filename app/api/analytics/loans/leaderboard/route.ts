@@ -13,6 +13,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
 import { parseWindow, windowRange, parseCollections } from "@/lib/analytics/window"
+import { refuseUnknownCollections, FLOWTY_UNATTRIBUTED, refuseUnknownWindow } from "@/lib/analytics/refuse-unknown-collections"
 import { rpcWithRetry } from "@/lib/analytics/rpc-with-retry"
 import { resolveUsernames, displayName } from "@/lib/flowty-username"
 import type { AnalyticsLeaderboardRow } from "@/lib/analytics-types"
@@ -44,8 +45,12 @@ export async function GET(req: NextRequest) {
     if (role !== "lender" && role !== "borrower") {
       return NextResponse.json({ error: "invalid_role" }, { status: 400 })
     }
+    const refusedWindow = refuseUnknownWindow(url.searchParams.get("window"))
+    if (refusedWindow) return refusedWindow
     const window = parseWindow(url.searchParams.get("window"))
     const collections = parseCollections(url.searchParams.get("collections"))
+    const refused = refuseUnknownCollections(collections, { alsoKnown: [FLOWTY_UNATTRIBUTED] })
+    if (refused) return refused
     const limit = parseLimit(url.searchParams.get("limit"))
     const minVolume = parseMinVolume(url.searchParams.get("min_volume"))
     const range = windowRange(window)

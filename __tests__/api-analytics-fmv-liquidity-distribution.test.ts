@@ -134,14 +134,38 @@ describe("GET /api/analytics/fmv/liquidity-distribution", () => {
     expect(keptKeyFor(["all"])).toBeNull()
   })
 
-  it("reads any other request directly, without looking at the kept copy", async () => {
+  it("reads a request for several collections directly, without looking at the kept copy", async () => {
     kept.value = answer(1, 111)
     rpc.data = answer(0, 3)
-    for (const qs of ["?collections=topshoot", "?collections=topshot,allday", "?collections=all"]) {
-      const body = await (await GET(req(qs))).json()
-      expect(body.rows[0].l5).toBe(3)
+    const body = await (await GET(req("?collections=topshot,allday"))).json()
+    expect(body.rows[0].l5).toBe(3)
+    expect(kept.asked).toEqual([])
+    expect(rpc.calls.map((c) => c.args.p_collections)).toEqual([["topshot", "allday"]])
+  })
+
+  // 2026-12-24: these two were read directly, matched no row and answered an empty
+  // panel ("all" typed as a key is not the all-collections request).
+  it("refuses a key no collection has: no read, no kept copy, no rows", async () => {
+    kept.value = answer(1, 111)
+    rpc.data = answer(0, 3)
+    for (const qs of ["?collections=topshoot", "?collections=all"]) {
+      const res = await GET(req(qs))
+      expect(res.status, qs).toBe(400)
+      const body = await res.json()
+      expect(body.error).toBe("invalid_collection")
+      expect(body.rows).toBeUndefined()
     }
     expect(kept.asked).toEqual([])
-    expect(rpc.calls.map((c) => c.args.p_collections)).toEqual([["topshoot"], ["topshot", "allday"], ["all"]])
+    expect(rpc.calls).toEqual([])
+  })
+
+  it("answers the long spelling of a collection from the same kept copy as the short one", async () => {
+    kept.value = answer(1, 111)
+    rpc.data = answer(0, 3)
+    const body = await (await GET(req("?collections=nba_top_shot"))).json()
+    expect(body.rows[0].l5).toBe(111)
+    expect(kept.asked).toEqual(["topshot"])
+    // The mock re-reads behind the request, as the real one does; that read asks for the short key.
+    expect(rpc.calls.map((c) => c.args.p_collections)).toEqual([["topshot"]])
   })
 })

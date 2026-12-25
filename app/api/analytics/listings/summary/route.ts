@@ -16,6 +16,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
 import { parseCollections } from "@/lib/analytics/window"
+import { refuseUnknownCollections, FLOWTY_UNATTRIBUTED } from "@/lib/analytics/refuse-unknown-collections"
 import { rpcWithRetry } from "@/lib/analytics/rpc-with-retry"
 import type { ListingsSummaryResponse } from "@/lib/analytics-types"
 import { computeUfcAptosSniperFeed } from "@/lib/sniper/ufc-aptos"
@@ -34,6 +35,8 @@ export async function GET(req: NextRequest) {
   try {
     const url = new URL(req.url)
     const collections = parseCollections(url.searchParams.get("collections"))
+    const refused = refuseUnknownCollections(collections, { alsoKnown: [FLOWTY_UNATTRIBUTED] })
+    if (refused) return refused
 
     console.log(
       `[analytics/listings/summary] start collections=${collections?.join(",") ?? "all"}`

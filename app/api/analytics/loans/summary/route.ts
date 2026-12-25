@@ -11,6 +11,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
 import { parseWindow, windowRange, parseCollections } from "@/lib/analytics/window"
+import { refuseUnknownCollections, FLOWTY_UNATTRIBUTED, refuseUnknownWindow } from "@/lib/analytics/refuse-unknown-collections"
 import { rpcWithRetry } from "@/lib/analytics/rpc-with-retry"
 import type { AnalyticsSummaryResponse } from "@/lib/analytics-types"
 
@@ -21,8 +22,12 @@ export async function GET(req: NextRequest) {
   const t0 = Date.now()
   try {
     const url = new URL(req.url)
+    const refusedWindow = refuseUnknownWindow(url.searchParams.get("window"))
+    if (refusedWindow) return refusedWindow
     const window = parseWindow(url.searchParams.get("window"))
     const collections = parseCollections(url.searchParams.get("collections"))
+    const refused = refuseUnknownCollections(collections, { alsoKnown: [FLOWTY_UNATTRIBUTED] })
+    if (refused) return refused
     const range = windowRange(window)
 
     console.log(

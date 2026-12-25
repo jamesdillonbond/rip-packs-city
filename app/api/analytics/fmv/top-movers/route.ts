@@ -13,6 +13,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
 import { parseCollections } from "@/lib/analytics/window"
+import { refuseUnknownCollections } from "@/lib/analytics/refuse-unknown-collections"
 import { rpcWithRetry } from "@/lib/analytics/rpc-with-retry"
 import type { FmvTopMoverRow } from "@/lib/analytics-types"
 
@@ -50,6 +51,8 @@ export async function GET(req: NextRequest) {
   try {
     const url = new URL(req.url)
     const collections = parseCollections(url.searchParams.get("collections"))
+    const refused = refuseUnknownCollections(collections)
+    if (refused) return refused
     const windowDays = parseWindowDays(url.searchParams.get("window_days"))
     const direction = parseDirection(url.searchParams.get("direction"))
     const minFmv = parseMinFmv(url.searchParams.get("min_fmv"))

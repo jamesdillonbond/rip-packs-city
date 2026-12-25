@@ -12,6 +12,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
 import { parseCollections } from "@/lib/analytics/window"
+import { refuseUnknownCollections, FLOWTY_UNATTRIBUTED } from "@/lib/analytics/refuse-unknown-collections"
 import { rpcWithRetry } from "@/lib/analytics/rpc-with-retry"
 import type { LenderPerformanceRow } from "@/lib/analytics-types"
 
@@ -30,6 +31,8 @@ export async function GET(req: NextRequest) {
   try {
     const url = new URL(req.url)
     const collections = parseCollections(url.searchParams.get("collections"))
+    const refused = refuseUnknownCollections(collections, { alsoKnown: [FLOWTY_UNATTRIBUTED] })
+    if (refused) return refused
     const minLoans = parseInt32(url.searchParams.get("min_loans"), 5, 1, 50)
     const limit = parseInt32(url.searchParams.get("limit"), 25, 1, 100)
 

@@ -53,6 +53,17 @@ export function parseWindow(raw: string | null | undefined): LoanWindow {
   return ownLookup(ALIASES, lower) ?? "all"
 }
 
+/**
+ * True when `raw` is absent (the route's default applies) or names a window.
+ * `parseWindow` turns anything else into "all", the widest and most expensive read,
+ * under whatever label the caller typed; a route that answers a person refuses it
+ * first (lib/analytics/refuse-unknown-collections.ts → refuseUnknownWindow).
+ */
+export function isKnownWindow(raw: string | null | undefined): boolean {
+  if (!raw) return true
+  return ownLookup(ALIASES, raw.toLowerCase()) != null
+}
+
 export interface WindowRange {
   startISO: string | null
   endISO: string | null
@@ -123,11 +134,31 @@ export function priorPeriodPredatesSalesFloor(startISO: string | null, endISO: s
 
 export function parseCollections(raw: string | null | undefined): string[] | null {
   if (!raw) return null
-  const list = raw
-    .split(",")
-    .map((s) => s.trim().toLowerCase())
-    .filter(Boolean)
-  return list.length > 0 ? list : null
+  const seen = new Set<string>()
+  for (const part of raw.split(",")) {
+    const key = part.trim().toLowerCase()
+    if (key) seen.add(shortKeyForDbSlug(key) ?? key)
+  }
+  return seen.size > 0 ? [...seen] : null
+}
+
+/**
+ * 2026-12-24: a registry collection's DATABASE slug ("nba_top_shot") folded to its
+ * short key ("topshot"); null for anything else. DERIVED from lib/collections.
+ *
+ * Why: the analytics_* RPCs do not agree on the long spelling. Read on production
+ * 12-24: `analytics_sales_leaderboard` passes it through and matches;
+ * `analytics_sales_summary` maps it to NULL and matches nothing; the pack, FMV, sets,
+ * pulse and liquidity functions compare a short-key column and match nothing. Every
+ * one of them matches the short key, which is what each dashboard sends. So the
+ * parser hands every RPC the one spelling all of them read, and
+ * `?collections=nba_top_shot` stops answering "no data" on most routes.
+ */
+export function shortKeyForDbSlug(key: string): string | null {
+  for (const c of COLLECTIONS) {
+    if (toDbSlug(c.id) === key) return shortSlug(c.id)
+  }
+  return null
 }
 
 /**

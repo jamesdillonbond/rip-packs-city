@@ -103,16 +103,34 @@ describe("GET /api/analytics/packs/summary", () => {
     expect(Object.keys(every.collections).sort()).toEqual(["allday", "pinnacle", "topshot"])
   })
 
-  it("matches keys the way the database does: case folded by the parser, no long-form or unknown key", async () => {
+  it("folds case and the long spelling to the key the summary is filed under", async () => {
     rpc.data = all()
-    const upper = await (await GET(req("?collections=TopShot"))).json()
-    expect(Object.keys(upper.collections)).toEqual(["topshot"])
-    // The function answers `{}` for these (read on production 2026-12-24); so does the pick.
-    for (const k of ["nba_top_shot", "ufc", "top", "topshot2"]) {
-      const res = await GET(req(`?collections=${k}`))
-      expect(res.status).toBe(200)
-      expect((await res.json()).collections).toEqual({})
+    for (const k of ["TopShot", "nba_top_shot", "NBA_TOP_SHOT", "topshot,nba_top_shot"]) {
+      const body = await (await GET(req(`?collections=${k}`))).json()
+      expect(Object.keys(body.collections), k).toEqual(["topshot"])
     }
+  })
+
+  // 2026-12-24 (evening): a typo answered 200 with `collections: {}`, which the
+  // dashboard draws as a collection with no packs.
+  it("refuses a key no collection has, and reads nothing for it", async () => {
+    rpc.data = all()
+    for (const k of ["top", "topshot2", "topshot,nope"]) {
+      rpc.calls = []
+      const res = await GET(req(`?collections=${k}`))
+      expect(res.status, k).toBe(400)
+      const body = await res.json()
+      expect(body.error).toBe("invalid_collection")
+      expect(body.collections).toBeUndefined()
+      expect(rpc.calls, k).toEqual([])
+    }
+  })
+
+  it("answers a real collection that has no tracked packs with no entry, not a refusal", async () => {
+    rpc.data = all()
+    const res = await GET(req("?collections=ufc"))
+    expect(res.status).toBe(200)
+    expect((await res.json()).collections).toEqual({})
   })
 
   it("derives minutes_since_refresh when the answer is served, not when it was read", async () => {

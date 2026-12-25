@@ -1,9 +1,22 @@
 import { describe, it, expect } from "vitest"
-import { parseWindow, windowRange, parseCollections, priorPeriodPredatesSalesFloor, SALES_SUMMARY_FLOOR_ISO } from "@/lib/analytics/window"
+import { parseWindow, isKnownWindow, windowRange, parseCollections, shortKeyForDbSlug, priorPeriodPredatesSalesFloor, SALES_SUMMARY_FLOOR_ISO } from "@/lib/analytics/window"
+import { COLLECTIONS, toDbSlug } from "@/lib/collections"
+import { shortSlug } from "@/lib/analytics/format"
 
 // Shared time-window parser for the analytics loan + sales RPCs. Untrusted
 // query params → validated windows; windowRange takes an injectable `now` so
 // it's deterministic. Pin the aliases + the range math.
+
+describe("isKnownWindow", () => {
+  it("is true for no value and for every window and alias, false for anything else", () => {
+    for (const ok of [null, undefined, "", "l7", "L30", "l90", "ytd", "y2026", "y2025", "all", "2026", "2025"]) {
+      expect(isKnownWindow(ok), String(ok)).toBe(true)
+    }
+    for (const bad of ["l31", "30d", "garbage", "constructor", "__proto__", "toString", " l30"]) {
+      expect(isKnownWindow(bad), bad).toBe(false)
+    }
+  })
+})
 
 describe("parseWindow", () => {
   it("accepts canonical + legacy aliases, defaults unknown to 'all'", () => {
@@ -65,6 +78,32 @@ describe("parseCollections", () => {
     expect(parseCollections(null)).toBeNull()
     expect(parseCollections("   ")).toBeNull()
     expect(parseCollections(", ,")).toBeNull()
+  })
+  // 2026-12-24: the analytics_* RPCs agree only on the short spelling (sales summary
+  // maps the long one to NULL; the pack, FMV, sets and pulse functions compare a
+  // short-key column), so a long key answered "no data" on most routes.
+  it("hands every RPC the short key: a registry database slug is folded to it", () => {
+    let folded = 0
+    for (const c of COLLECTIONS) {
+      const db = toDbSlug(c.id)
+      if (!db) continue
+      expect(parseCollections(db), c.id).toEqual([shortSlug(c.id)])
+      expect(parseCollections(db.toUpperCase()), c.id).toEqual([shortSlug(c.id)])
+      if (db !== shortSlug(c.id)) folded += 1
+    }
+    // The property is only exercised by a collection whose two spellings differ.
+    expect(folded).toBeGreaterThanOrEqual(5)
+    expect(parseCollections("nba_top_shot")).toEqual(["topshot"])
+    expect(shortKeyForDbSlug("ufc_strike")).toBe("ufc")
+  })
+  it("asks for a collection once when both of its spellings are sent", () => {
+    expect(parseCollections("topshot,nba_top_shot,allday")).toEqual(["topshot", "allday"])
+    expect(parseCollections("allday,allday")).toEqual(["allday"])
+  })
+  it("leaves a key no collection has exactly as typed, for the route to refuse", () => {
+    expect(parseCollections("topshoot,nba_top_shots")).toEqual(["topshoot", "nba_top_shots"])
+    expect(shortKeyForDbSlug("topshot")).toBeNull()
+    expect(shortKeyForDbSlug("constructor")).toBeNull()
   })
 })
 

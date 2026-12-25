@@ -11,6 +11,7 @@
 
 import { NextRequest, NextResponse } from "next/server"
 import { parseCollections } from "@/lib/analytics/window"
+import { refuseUnknownCollections } from "@/lib/analytics/refuse-unknown-collections"
 import { readLiquidityDistribution } from "@/lib/analytics/liquidity-distribution"
 
 export const dynamic = 'force-dynamic'
@@ -21,6 +22,8 @@ export async function GET(req: NextRequest) {
   try {
     const url = new URL(req.url)
     const collections = parseCollections(url.searchParams.get("collections"))
+    const refused = refuseUnknownCollections(collections)
+    if (refused) return refused
 
     const payload = await readLiquidityDistribution(collections)
 

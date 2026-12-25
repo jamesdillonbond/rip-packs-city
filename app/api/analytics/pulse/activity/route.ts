@@ -14,6 +14,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
 import { parseCollections } from "@/lib/analytics/window"
+import { refuseUnknownCollections, FLOWTY_UNATTRIBUTED } from "@/lib/analytics/refuse-unknown-collections"
 import { rpcWithRetry } from "@/lib/analytics/rpc-with-retry"
 import type { PulseActivityRow } from "@/lib/analytics-types"
 
@@ -49,6 +50,8 @@ export async function GET(req: NextRequest) {
   try {
     const url = new URL(req.url)
     const collections = parseCollections(url.searchParams.get("collections"))
+    const refused = refuseUnknownCollections(collections, { alsoKnown: [FLOWTY_UNATTRIBUTED] })
+    if (refused) return refused
     const kinds = parseKinds(url.searchParams.get("kinds"))
     const since = parseSince(url.searchParams.get("since"))
     const limit = parseLimit(url.searchParams.get("limit"))

@@ -9,6 +9,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
 import { parseCollections } from "@/lib/analytics/window"
+import { refuseUnknownCollections } from "@/lib/analytics/refuse-unknown-collections"
 import { rpcWithRetry } from "@/lib/analytics/rpc-with-retry"
 import type { SetsSummaryResponse } from "@/lib/analytics-types"
 
@@ -20,6 +21,8 @@ export async function GET(req: NextRequest) {
   try {
     const url = new URL(req.url)
     const collections = parseCollections(url.searchParams.get("collections"))
+    const refused = refuseUnknownCollections(collections)
+    if (refused) return refused
 
     console.log(
       `[analytics/sets/summary] start collections=${collections?.join(",") ?? "all"}`

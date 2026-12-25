@@ -19,7 +19,8 @@
 
 import { NextRequest, NextResponse } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
-import { parseWindow, windowRange, parseCollections, unknownAnalyticsCollections } from "@/lib/analytics/window"
+import { parseWindow, windowRange, parseCollections } from "@/lib/analytics/window"
+import { refuseUnknownCollections, refuseUnknownWindow } from "@/lib/analytics/refuse-unknown-collections"
 import { apiErrorResponse } from "@/lib/api-error"
 import { rpcWithRetry } from "@/lib/analytics/rpc-with-retry"
 import { resolveUsernames, displayName } from "@/lib/flowty-username"
@@ -49,13 +50,13 @@ export async function GET(req: NextRequest) {
     if (role !== "buyer" && role !== "seller") {
       return NextResponse.json({ error: "invalid_role" }, { status: 400 })
     }
+    const refusedWindow = refuseUnknownWindow(url.searchParams.get("window"))
+    if (refusedWindow) return refusedWindow
     const window = parseWindow(url.searchParams.get("window"))
     const collections = parseCollections(url.searchParams.get("collections"))
     // 2026-11-14: an unknown key matched nothing and answered an empty board.
-    const unknown = unknownAnalyticsCollections(collections)
-    if (unknown.length > 0) {
-      return NextResponse.json({ error: "invalid_collection", code: "bad_request", retryable: false, unknown }, { status: 400 })
-    }
+    const refused = refuseUnknownCollections(collections)
+    if (refused) return refused
     const limit = parseLimit(url.searchParams.get("limit"))
     const minVolume = parseMinVolume(url.searchParams.get("min_volume"))
     const range = windowRange(window)
