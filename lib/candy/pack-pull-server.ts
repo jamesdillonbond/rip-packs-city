@@ -8,7 +8,9 @@
 import { unstable_cache } from "next/cache"
 import { supabaseAdmin } from "@/lib/supabase"
 import { boundedRead } from "@/lib/api/bounded-read"
-import { CANDY_PACK_SPECS, candyPackPull, type CandyPackCard, type CandyPackPull, type CandyPackPullView } from "@/lib/candy/pack-pull-model"
+import { issuePackValue, type IssuePack } from "@/lib/candy/issue-packs"
+import { readIssuePacks } from "@/lib/candy/issue-packs-server"
+import { CANDY_BASE_PACK_SLUG, CANDY_PACK_SPECS, candyPackPull, type CandyPackCard, type CandyPackPull, type CandyPackPullView } from "@/lib/candy/pack-pull-model"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any
@@ -58,7 +60,7 @@ export async function computeCandyPackPulls(db: Db): Promise<Record<string, Cand
   return out
 }
 
-const cachedPulls = unstable_cache(() => computeCandyPackPulls(supabaseAdmin), ["candy-pack-pulls-v1"], { revalidate: 1800, tags: ["candy-pack-pulls"] })
+const cachedPulls = unstable_cache(() => computeCandyPackPulls(supabaseAdmin), ["candy-pack-pulls-v2"], { revalidate: 1800, tags: ["candy-pack-pulls"] })
 
 export async function readCandyPackPulls(opts: { setSlug?: string; db?: Db; pulls?: () => Promise<Record<string, CandyPackPull>> } = {}): Promise<CandyPackPullsRead> {
   const db: Db = opts.db ?? supabaseAdmin
@@ -76,8 +78,9 @@ export async function readCandyPackPulls(opts: { setSlug?: string; db?: Db; pull
     const asks = new Map(((asksRes.error ? [] : asksRes.data ?? []) as Record<string, unknown>[]).map((r) => [String(r.pack_collection), r]))
     return {
       ok: true,
-      packs: specs.map((s) => ({
-        setSlug: s.setSlug, name: s.name, address: s.address, packs: s.packs, priceUsd: s.priceUsd, slots: s.slots, sourceUrl: s.sourceUrl,
+      // A pack added to the list after the cached answer was made has no pull yet: left out until the next one.
+      packs: specs.filter((s) => pulls[s.setSlug]).map((s) => ({
+        line: s.line, setSlug: s.setSlug, name: s.name, address: s.address, packs: s.packs, priceUsd: s.priceUsd, slots: s.slots, sourceUrl: s.sourceUrl,
         pull: pulls[s.setSlug],
         asks: num(asks.get(s.address)?.asks),
         lowestAskUsd: num(asks.get(s.address)?.lowest_ask_usd),
@@ -88,4 +91,50 @@ export async function readCandyPackPulls(opts: { setSlug?: string; db?: Db; pull
     console.error("[candy] pack pulls", e instanceof Error ? e.message : e)
     return { ok: false, packs: null }
   }
+}
+
+/** What half of a product's packs hold, by set page slug: the modelled packs, the DC single-comic packs, and the 2026
+ *  Base Series pack, which has a model of its own (candy_pack_ev_model). null = no read answered. */
+export async function readCandyPackValues(opts: { db?: Db; pulls?: () => Promise<Record<string, CandyPackPull>>; issues?: () => Promise<IssuePack[] | null> } = {}): Promise<Record<string, { typicalUsd: number }> | null> {
+  const db: Db = opts.db ?? supabaseAdmin
+  const fail = (e: unknown) => {
+    console.error("[candy] pack values", e instanceof Error ? e.message : e)
+    return null
+  }
+  const base = async () => {
+    const { data, error } = await boundedRead(db.from("candy_pack_ev_model").select("typical_pull_ev_usd").limit(1), "candy/base-pack-value")
+    if (error) throw new Error(String((error as { message?: string }).message ?? error))
+    return num(((data ?? []) as Record<string, unknown>[])[0]?.typical_pull_ev_usd)
+  }
+  const [pulls, baseUsd, issues] = await Promise.all([(opts.pulls ?? cachedPulls)().catch(fail), base().catch(fail), (opts.issues ?? readIssuePacks)()])
+  if (!pulls && baseUsd === null && !issues) return null
+  const out: Record<string, { typicalUsd: number }> = {}
+  for (const [slug, p] of Object.entries(pulls ?? {})) if (p.status === "ok") out[slug] = { typicalUsd: p.typicalUsd }
+  for (const p of issues ?? []) {
+    const { typicalUsd } = issuePackValue(p)
+    if (typicalUsd !== null) out[p.setSlug] = { typicalUsd }
+  }
+  if (baseUsd !== null && baseUsd > 0) out[CANDY_BASE_PACK_SLUG] = { typicalUsd: baseUsd }
+  return out
+}
+
+/** One pack product's confirmed asks. asks null = not checked yet, or `failed`. */
+export async function readPackAsk(address: string, db: Db = supabaseAdmin): Promise<{ asks: number | null; lowestAskUsd: number | null; failed: boolean }> {
+  try {
+    const { data, error } = await boundedRead(db.from("candy_product_pack_asks").select("asks, lowest_ask_usd").eq("pack_collection", address).limit(1), "candy/pack-ask")
+    if (error) throw new Error(String((error as { message?: string }).message ?? error))
+    const r = ((data ?? []) as Record<string, unknown>[])[0]
+    return { asks: num(r?.asks), lowestAskUsd: num(r?.lowest_ask_usd), failed: false }
+  } catch (e) {
+    console.error("[candy] pack ask", e instanceof Error ? e.message : e)
+    return { asks: null, lowestAskUsd: null, failed: true }
+  }
+}
+
+/** The sealed pack a Candy set page describes: a single-comic DC pack, a modelled pack, or neither. */
+export async function readSetSealedPack(slug: string): Promise<{ issue: ({ pack: IssuePack } & Awaited<ReturnType<typeof readPackAsk>>) | null; pack: CandyPackPullView | null }> {
+  const pack = (await readIssuePacks())?.find((p) => p.setSlug === slug)
+  if (pack) return { issue: { pack, ...(await readPackAsk(pack.address)) }, pack: null }
+  const res = await readCandyPackPulls({ setSlug: slug })
+  return { issue: null, pack: res.packs?.[0] ?? null }
 }

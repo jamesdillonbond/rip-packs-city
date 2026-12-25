@@ -9,13 +9,14 @@
 //     mint. Read on chain 12-24: one Rare of each of the 36 players carries one of six "Created" times, six players to
 //     each, and five themes' packs carry the same time to the second as their six players (5 Tool is the one left over).
 //     Every player has 25 + 10 + 1 = 36 copies, one for each pack of the theme.
-//   · DC3 Super Power Packs: Candy says three comics a pack (blog.candy.io, "Intro to DC Collectible Comics & Super
-//     Power Packs"), so packs = comics ÷ 3. The packs seen on chain say "/5000", and 15,000 comics ÷ 3 agrees.
+//   · DC3 Super Power Packs: three comics a pack (lib/candy/dc3-packs.ts).
 //
 // NOT here: older MLB packs (no published contents; 2022 Hall of Fame was checked and its cards do not add up to its two
-// pack sizes), and "Series Superman" (11,690 comics do not divide by three).
+// pack sizes).
 
-import { CANDY_PACK_SPECS } from "@/lib/candy/pack-pull-model"
+import type { IssuePack } from "@/lib/candy/issue-packs"
+import { DC3_PACKS, DC3_SLOTS, DC3_SLUG_PREFIX } from "@/lib/candy/dc3-packs"
+import { CANDY_BASE_PACK_SLUG, CANDY_PACK_SPECS } from "@/lib/candy/pack-pull-model"
 
 export interface CandyCardPack {
   name: string
@@ -31,7 +32,7 @@ export interface CandyCardPack {
 interface Spec { name: string; setSlug: string; packs: number; slots: number; priceUsd: number | null }
 
 /** 2,500 packs of ten made the set's 25,000 regular cards; the 375 Rainbows are the 15 % bonus card (candy_pack_ev_model). */
-const BASE_2026: Spec = { setSlug: "2026-mlb-base-series-icons", name: "2026 MLB Base Series ICONs", packs: 2500, slots: 10, priceUsd: 10 }
+const BASE_2026: Spec = { setSlug: CANDY_BASE_PACK_SLUG, name: "2026 MLB Base Series ICONs", packs: 2500, slots: 10, priceUsd: 10 }
 
 const GOLD_SET = "2026-mlb-gold-series-icons"
 /** Theme → its six players, as the player part of the card's key (`gold26:<player>-<printing>`). */
@@ -44,28 +45,6 @@ export const GOLD_THEMES: Readonly<Record<string, readonly string[]>> = {
   "Award Winners": ["aaron-judge", "bryce-harper", "julio-rodrguez", "mookie-betts", "ronald-acua-jr", "yordan-lvarez"],
 }
 
-const DC3_PREFIX = "dc3-super-power-packs-"
-/** Slug after the prefix → packs made (comics ÷ 3). `not` = a sixth comic the packs do not account for. */
-const DC3: Readonly<Record<string, { title: string; packs: number; not?: number }>> = {
-  "nightwing-legacy-300": { title: "Nightwing Legacy #300", packs: 5000 },
-  "series-1-crisis-on-infinite-earths": { title: "Series 1 Crisis on Infinite Earths", packs: 5000 },
-  "series-2-crisis-on-infinite-earths": { title: "Series 2 Crisis on Infinite Earths", packs: 5000 },
-  "series-3-crisis-on-infinite-earths": { title: "Series 3 Crisis on Infinite Earths", packs: 5000 },
-  "series-absolute-power": { title: "Series Absolute Power", packs: 5000 },
-  "series-aquaman": { title: "Series Aquaman", packs: 5000 },
-  "series-batman-year-two": { title: "Series Batman: Year Two", packs: 5000 },
-  "series-gotham-city-sirens": { title: "Series Gotham City Sirens", packs: 5000 },
-  "series-jla-the-nail": { title: "Series JLA: The Nail", packs: 5000 },
-  "series-justice-league-vs-suicide-squad": { title: "Series Justice League vs. Suicide Squad", packs: 5000, not: 181 },
-  "series-sweater-weather": { title: "Series Sweater Weather", packs: 5000 },
-  "series-titans-beast-world": { title: "Series Titans: Beast World", packs: 5000, not: 152 },
-  "series-batman": { title: "Series Batman", packs: 2329 },
-  "series-dawn-of-dc": { title: "Series Dawn of DC", packs: 2389 },
-  "series-dawn-of-dc-2": { title: "Series Dawn of DC 2", packs: 1054 },
-  "series-knight-terrors": { title: "Series Knight Terrors", packs: 9684 },
-  "series-villains": { title: "Series Villains", packs: 1479 },
-}
-
 /** An insert set with its own page that ships only inside another set's pack. */
 const INSERT_SET_PACK: Readonly<Record<string, string>> = { "2026-mlb-award-winners": "2026-mlb-postseason-icons" }
 
@@ -75,9 +54,9 @@ function specFor(setSlug: string, supply: number, cardKey: string | null): Spec 
     const theme = key ? Object.keys(GOLD_THEMES).find((t) => GOLD_THEMES[t].some((p) => key.startsWith(`${p}-`))) : undefined
     return theme ? { name: `2026 MLB Gold Series: ${theme}`, setSlug, packs: 36, slots: 6, priceUsd: null } : null
   }
-  if (setSlug.startsWith(DC3_PREFIX)) {
-    const p = DC3[setSlug.slice(DC3_PREFIX.length)]
-    return p && p.not !== supply ? { name: `DC3 Super Power Packs: ${p.title}`, setSlug, packs: p.packs, slots: 3, priceUsd: null } : null
+  if (setSlug.startsWith(DC3_SLUG_PREFIX)) {
+    const p = DC3_PACKS.find((d) => DC3_SLUG_PREFIX + d.slug === setSlug)
+    return p && p.not !== supply ? { name: `DC3 Super Power Packs: ${p.title}`, setSlug, packs: p.packs, slots: DC3_SLOTS, priceUsd: null } : null
   }
   const slug = INSERT_SET_PACK[setSlug] ?? setSlug
   return [BASE_2026, ...CANDY_PACK_SPECS].find((s) => s.setSlug === slug) ?? null
@@ -89,4 +68,12 @@ export function candyCardPack(setSlug: string | null, supply: number | null, car
   const spec = specFor(setSlug, supply, cardKey)
   if (!spec || supply >= spec.packs * spec.slots) return null
   return { name: spec.name, setSlug: spec.setSlug, packs: spec.packs, slots: spec.slots, priceUsd: spec.priceUsd, perPack: supply / spec.packs }
+}
+
+/** The same for a DC pack that holds one comic; those are read from the chain's counts, not listed here. */
+export function issueCardPack(packs: readonly IssuePack[] | null, setSlug: string | null, cardKey: string | null): CandyCardPack | null {
+  const pack = setSlug ? packs?.find((p) => p.setSlug === setSlug) : undefined
+  const comic = pack?.comics.find((c) => c.key === cardKey)
+  if (!pack || !comic || comic.supply >= pack.packs) return null
+  return { name: pack.name, setSlug: pack.setSlug, packs: pack.packs, slots: 1, priceUsd: null, perPack: comic.supply / pack.packs }
 }

@@ -131,6 +131,9 @@ describe("readCandyPackMarketForConcierge", () => {
       const r = JSON.parse(await readCandyPackMarketForConcierge(BASE, jsonFetch({ ...body(5, 15), pack_pulls: [{ ...p, pull: { status: "ok", averageUsd: 23.41, typicalUsd: 14.87, groups: [], unpricedCopies: 0, unpricedCards: 0, quantiles } }, { ...p, name: "Postseason", pull: { status: "waiting", priced: 0, needed: 90, groups: [] } }, { ...p, name: "Broken", pull: { status: "mismatch", regular: 1, expected: 2 } }] }).f))
       expect(r.modelled_other_packs.map((x: { pack: string }) => x.pack)).toEqual(["All-Star", "Postseason"])
       expect(r.modelled_other_packs[0]).toMatchObject({ typical_pack_usd: 14.87, average_pack_usd: 23.41, percent_of_packs_worth_the_ask: 50 })
+      expect(r.dc_comic_packs).toEqual({ read_failed: true })
+      const dc = JSON.parse(await readCandyPackMarketForConcierge(BASE, jsonFetch({ ...body(5, 15), dc_packs: { waiting: 3, rows: [{ setSlug: "batman-1", name: "Batman #1", comics: 1, typicalUsd: 4, averageUsd: null, asks: 1, lowestAskUsd: 9 }] } }).f)).dc_comic_packs
+      expect(dc).toMatchObject({ packs_with_a_figure: 1, packs_without_enough_prices: 3, packs: [{ pack: "Batman #1", comics_per_pack: 1, typical_pack_usd: 4, average_pack_usd: null, lowest_confirmed_ask_usd: 9 }] })
       expect(r.modelled_other_packs[1]).toMatchObject({ status: "waiting", average_pack_usd: null, regular_cards_priced: "0 of 90" })
       expect(JSON.parse(await readCandyPackMarketForConcierge(BASE, jsonFetch(body(5, 15)).f)).modelled_other_packs).toEqual({ read_failed: true })
     })

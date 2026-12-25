@@ -5,6 +5,7 @@
 // history is past results and names no team to buy.
 
 import { safeApiError } from "@/lib/api-error"
+import { textIncludes } from "@/lib/filter-match"
 import {
   changeWords, fetchPlayoffRuns, fetchRaceTeams, isAlive, marketTotals, parseRaceSort, priceTally, recordLine, runSeasons, salesChange, sortTeams,
   statusLine, teamHref, type RaceClient,
@@ -16,7 +17,7 @@ export async function readAllDayPlayoffRaceForConcierge(db: RaceClient, input: {
     if (!t.data) throw new Error(t.error?.message ?? "playoff race read failed")
     const q = typeof input.team === "string" ? input.team.trim().toLowerCase() : ""
     const abbr = q === "was" ? "wsh" : q
-    const named = q ? t.data.filter((x) => x.team_abbr.toLowerCase() === abbr || x.team_name.toLowerCase().includes(q)) : null
+    const named = q ? t.data.filter((x) => x.team_abbr.toLowerCase() === abbr || textIncludes(x.team_name, q)) : null
     const rows = named ?? sortTeams(t.data.filter(isAlive), parseRaceSort(input.list)).slice(0, Math.max(input.limit, 14))
     const seasons = r.data ? runSeasons(r.data) : null
     const market = marketTotals(t.data)

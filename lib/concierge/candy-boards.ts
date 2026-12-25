@@ -25,7 +25,9 @@
 //     routes return is dropped here before it reaches the model.
 //   · RPC is read-only: links to the tabs and to Magic Eden; never an offer to buy.
 
-import { toWalletSealedPacks } from "@/lib/candy/wallet-sealed-packs"
+import type { DcPackList } from "@/lib/candy/dc-pack-rows"
+import { readCandyPackValues } from "@/lib/candy/pack-pull-server"
+import { toWalletSealedPacks, withPackValues } from "@/lib/candy/wallet-sealed-packs"
 import { isSolanaAddress } from "@/lib/address"
 import { parseSnsName, resolveSnsName } from "@/lib/chains/solana/sns"
 import { resolvePlayerName, singleRetryLabel } from "@/lib/concierge/player-identity"
@@ -210,7 +212,7 @@ export async function readCandyPackMarketForConcierge(base: string, fetchImpl: t
             })),
             asks_read_failed: b.other_products_asks_error === true,
             sales_not_yet_matched_to_a_product: num(b.other_products_pending),
-            note: "RPC has sales and confirmed Magic Eden asks for these packs — no supply, and a pull value only for those in modelled_other_packs. confirmed_asks null means that pack's asks have not been checked (say so; never say it has no asks); 0 means checked with none confirmed. If products is empty while sales_not_yet_matched_to_a_product is above 0, say other Candy pack sales are recorded but not yet matched to their product; never say Candy has only one pack product, and never say no other pack has sold.",
+            note: "RPC has sales and confirmed Magic Eden asks for these packs — no supply, and a pull value only for those in modelled_other_packs or dc_comic_packs. confirmed_asks null means that pack's asks have not been checked (say so; never say it has no asks); 0 means checked with none confirmed. If products is empty while sales_not_yet_matched_to_a_product is above 0, say other Candy pack sales are recorded but not yet matched to their product; never say Candy has only one pack product, and never say no other pack has sold.",
           },
       // 2026-12-24: packs of other sets whose contents Candy published. "ok" carries a value; "waiting" = its cards
       // have too few prices yet; a pack absent from this list has no pull value at all.
@@ -228,8 +230,16 @@ export async function readCandyPackMarketForConcierge(base: string, fetchImpl: t
             regular_cards_priced: p.pull.status === "waiting" ? `${p.pull.priced} of ${p.pull.needed}` : null,
             set_url: `${base}/${CANDY_URL_SLUG}/set/${p.setSlug}`,
           })),
+      // 2026-12-24: DC packs with a figure, those on sale first. 25 rows; the rest are on the Packs tab.
+      dc_comic_packs: b.dc_packs == null
+        ? { read_failed: true }
+        : {
+            packs_with_a_figure: (b.dc_packs as DcPackList).rows.length,
+            packs_without_enough_prices: (b.dc_packs as DcPackList).waiting,
+            packs: (b.dc_packs as DcPackList).rows.slice(0, 25).map((p) => ({ pack: p.name, comics_per_pack: p.comics, typical_pack_usd: p.typicalUsd, average_pack_usd: p.averageUsd, confirmed_asks: p.asks, lowest_confirmed_ask_usd: p.lowestAskUsd, set_url: `${base}/${CANDY_URL_SLUG}/set/${p.setSlug}` })),
+          },
       how_to_read:
-        "rip_verdict compares the pack's value to the cheapest confirmed ask (retail when nothing is listed). Only typical_pack_beats_cost may be described as a pack that usually pays; positive_on_mean_only means the average is carried by rare Rainbow pulls and a typical pack is worth less than it costs. These figures and rip_verdict are the 2026 Base Series pack ONLY. modelled_other_packs has the pull value of the All-Star Game and Postseason packs (typical = the median pack, average = lifted by rare cards; quote both, never advise buying; status waiting = its cards are not priced yet, so there is no value to quote). Every other sealed pack is in other_sealed_packs (sales and confirmed asks, no pull value). None of them is in the Flow pack tables.",
+        "rip_verdict compares the pack's value to the cheapest confirmed ask (retail when nothing is listed). Only typical_pack_beats_cost may be described as a pack that usually pays; positive_on_mean_only means the average is carried by rare Rainbow pulls and a typical pack is worth less than it costs. These figures and rip_verdict are the 2026 Base Series pack ONLY. modelled_other_packs has the pull value of the All-Star Game and Postseason packs (typical = the median pack, average = lifted by rare cards; quote both, never advise buying; status waiting = its cards are not priced yet, so there is no value to quote). dc_comic_packs has DC packs: a single-issue pack holds one comic of random rarity, a Super Power Pack three (typical_pack_usd = half of packs hold at least that; average null = one of its comics has no price; these comics seldom sell and many of their prices rest on a sale from months ago, say so). Every other sealed pack is in other_sealed_packs (sales and confirmed asks, no pull value). None of them is in the Flow pack tables.",
       packs_tab_url: `${base}/${CANDY_URL_SLUG}/packs`,
       note: "RPC is read-only — link the Packs tab; never offer to buy.",
     })
@@ -244,15 +254,16 @@ export async function readCandyPackMarketForConcierge(base: string, fetchImpl: t
 export async function readCandySealedPacksForConcierge(db: Db, wallet: string): Promise<Record<string, unknown>> {
   const failed = { status: "error", message: "The sealed-pack read failed. Say the check failed; never say this wallet has no sealed packs." }
   try {
-    const { data, error } = await db.rpc("get_candy_wallet_sealed_packs", { p_wallet: wallet })
-    const packs = error ? null : toWalletSealedPacks(data)
-    if (!packs) return failed
+    const [{ data, error }, values] = await Promise.all([db.rpc("get_candy_wallet_sealed_packs", { p_wallet: wallet }), readCandyPackValues()])
+    const read = error ? null : toWalletSealedPacks(data)
+    if (!read) return failed
+    const packs = withPackValues(read, values)
     return {
       status: "ok",
       packs: packs.packs,
       products_total: packs.products.length,
-      products: packs.products.slice(0, 25).map((p) => ({ pack: p.name, held: p.packs, listed_for_sale: p.listed, lowest_confirmed_ask_usd: p.lowestAskUsd, last_sale_usd: p.lastSaleUsd })),
-      note: "Sealed Candy packs RPC has seen in this wallet, separate from its card count and value. products lists the 25 most held of products_total. 0 means RPC has seen none, not that none exist: a pack that arrived in the last day or two may not show until the wallet is opened on the Binder.",
+      products: packs.products.slice(0, 25).map((p) => ({ pack: p.name, held: p.packs, listed_for_sale: p.listed, lowest_confirmed_ask_usd: p.lowestAskUsd, last_sale_usd: p.lastSaleUsd, typical_pack_usd: p.typicalUsd })),
+      note: "half of that product's packs hold at least typical_pack_usd at RPC's prices (null = no figure); it is not a sale price and never a total for the wallet. Sealed Candy packs RPC has seen in this wallet, separate from its card count and value. products lists the 25 most held of products_total. 0 means RPC has seen none, not that none exist: a pack that arrived in the last day or two may not show until the wallet is opened on the Binder.",
     }
   } catch {
     return failed

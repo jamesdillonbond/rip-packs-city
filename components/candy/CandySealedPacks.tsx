@@ -58,6 +58,7 @@ export default function CandySealedPacks({ wallet, quiet = false }: { wallet: st
       </p>
     )
   }
+  const showTypical = products.some((p) => p.typicalUsd !== null)
   const shown = all ? products : products.slice(0, FIRST_ROWS)
   const table = (
     <>
@@ -70,6 +71,7 @@ export default function CandySealedPacks({ wallet, quiet = false }: { wallet: st
             <tr>
               <th scope="col">Pack</th>
               <th scope="col">Held</th>
+              {showTypical ? <th scope="col">Typical pack</th> : null}
               <th scope="col">Lowest ask</th>
               <th scope="col">Last sale</th>
             </tr>
@@ -93,6 +95,7 @@ export default function CandySealedPacks({ wallet, quiet = false }: { wallet: st
                     {n(p.packs)}
                     {p.listed > 0 ? <span className="rpc-cp-sub" style={{ display: "block", whiteSpace: "nowrap" }}>{p.listed === p.packs ? "all listed" : `${n(p.listed)} listed`}</span> : null}
                   </td>
+                  {showTypical ? <td>{p.typicalUsd === null ? "—" : usd(p.typicalUsd)}</td> : null}
                   <td>{p.asks === null ? "—" : p.asks === 0 ? "none" : p.lowestAskUsd === null ? `${n(p.asks)} listed` : usd(p.lowestAskUsd)}</td>
                   <td>{p.lastSaleUsd === null ? "—" : usd(p.lastSaleUsd)}</td>
                 </tr>
@@ -106,7 +109,7 @@ export default function CandySealedPacks({ wallet, quiet = false }: { wallet: st
           {all ? "Show fewer" : `Show all ${n(products.length)}`}
         </button>
       ) : null}
-      <p className="rpc-cp-note">Sealed packs are not counted in this wallet&rsquo;s card total or value. A dash means RPC has no figure yet.</p>
+      <p className="rpc-cp-note">Sealed packs are not counted in this wallet&rsquo;s card total or value. A dash means RPC has no figure yet.{showTypical ? " Half of those packs hold at least the typical figure, at RPC’s prices." : ""}</p>
     </>
   )
   if (!quiet) return <div data-testid="candy-sealed-packs">{table}</div>

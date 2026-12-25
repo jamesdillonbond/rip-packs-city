@@ -10,7 +10,8 @@ import { supabaseAdmin } from "@/lib/supabase"
 import { apiErrorResponse } from "@/lib/api-error"
 import { boundedRead } from "@/lib/api/bounded-read"
 import { isValidAddressForChain } from "@/lib/address"
-import { toWalletSealedPacks } from "@/lib/candy/wallet-sealed-packs"
+import { readCandyPackValues } from "@/lib/candy/pack-pull-server"
+import { toWalletSealedPacks, withPackValues } from "@/lib/candy/wallet-sealed-packs"
 
 export const dynamic = "force-dynamic"
 
@@ -24,12 +25,12 @@ export async function GET(req: NextRequest) {
   }
   try {
     const db = supabaseAdmin as unknown as { rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<unknown> }
-    const res = await boundedRead(db.rpc("get_candy_wallet_sealed_packs", { p_wallet: wallet }), TAG)
+    const [res, values] = await Promise.all([boundedRead(db.rpc("get_candy_wallet_sealed_packs", { p_wallet: wallet }), TAG), readCandyPackValues()])
     if (res.error) return apiErrorResponse(res.error, TAG, FAIL)
     const packs = toWalletSealedPacks(res.data)
     if (!packs) return apiErrorResponse(new Error("sealed packs returned an unexpected shape"), TAG, FAIL)
     // Short: the Binder reads this right after its live Solana read of the same wallet.
-    return NextResponse.json(packs, { headers: { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=60" } })
+    return NextResponse.json(withPackValues(packs, values), { headers: { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=60" } })
   } catch (e) {
     return apiErrorResponse(e, TAG, FAIL)
   }

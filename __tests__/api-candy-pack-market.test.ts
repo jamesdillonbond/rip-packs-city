@@ -50,6 +50,8 @@ vi.mock("@/lib/supabase", () => {
 // 2026-12-24: the modelled packs have their own read (and test, candy-pack-pull.test.tsx).
 const pulls = vi.hoisted(() => ({ res: { ok: true, packs: [] } as { ok: boolean; packs: unknown[] | null } }))
 vi.mock("@/lib/candy/pack-pull-server", () => ({ readCandyPackPulls: async () => pulls.res }))
+const issues = vi.hoisted(() => ({ res: [] as unknown[] | null }))
+vi.mock("@/lib/candy/issue-packs-server", () => ({ readIssuePacks: async () => issues.res }))
 
 import { GET, CANDY_PACK_ASK_CONFIRMED_HOURS } from "@/app/api/candy-pack-market/route"
 
@@ -144,6 +146,16 @@ describe("GET /api/candy-pack-market", () => {
     pulls.res = { ok: true, packs: [] }
     expect((await res.json()).pack_pulls).toBeNull()
     expect(res.headers.get("Cache-Control")).toMatch(/no-store/)
+  })
+  it("DC packs: a list with the ask joined by address; one failed half makes the whole list unknown, never short", async () => {
+    issues.res = [{ setSlug: "batman-1", name: "Batman #1", address: "NOASK", packs: 10, comics: [{ key: "k", tier: "COMMON", supply: 10, price: 4 }], left: null }]
+    const ok = await (await GET(req(""))).json()
+    expect(ok.dc_packs).toEqual({ waiting: 0, rows: [{ setSlug: "batman-1", name: "Batman #1", comics: 1, typicalUsd: 4, averageUsd: 4, asks: null, lowestAskUsd: null }] })
+    issues.res = null
+    const bad = await GET(req(""))
+    expect((await bad.json()).dc_packs).toBeNull()
+    expect(bad.headers.get("Cache-Control")).toBe("private, no-store")
+    issues.res = []
   })
   it("a failed panel is served no-store; a healthy anonymous answer stays CDN-cacheable", async () => {
     const healthy = await GET(req(""))

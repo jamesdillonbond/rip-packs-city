@@ -122,7 +122,7 @@ describe("the server read", () => {
 })
 
 const view = (over: Partial<CandyPackPullView> = {}): CandyPackPullView => ({
-  setSlug: ASG.setSlug, name: ASG.name, address: ASG.address, packs: ASG.packs, priceUsd: ASG.priceUsd, slots: ASG.slots, sourceUrl: ASG.sourceUrl,
+  line: "mlb", setSlug: ASG.setSlug, name: ASG.name, address: ASG.address, packs: ASG.packs, priceUsd: ASG.priceUsd, slots: ASG.slots, sourceUrl: ASG.sourceUrl,
   pull: candyPackPull(ASG, allStar()), asks: 12, lowestAskUsd: 23.18, asksFailed: false, ...over,
 })
 

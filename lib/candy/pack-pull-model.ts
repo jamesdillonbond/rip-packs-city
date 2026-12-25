@@ -16,7 +16,13 @@
 //     packs never hold. Seeded, so the same prices always give the same answer.
 //   · RPC's FMV confidence is internal (10-18): it is neither read nor carried here.
 
+import { DC3_PACKS, DC3_SLOTS, DC3_SLUG_PREFIX, DC3_SOURCE } from "@/lib/candy/dc3-packs"
+
+/** "mlb" gets a panel of its own on the Packs tab; the "dc" packs share one table. */
+export type CandyPackLine = "mlb" | "dc"
+
 export interface CandyPackSpec {
+  line: CandyPackLine
   /** The set page the pack belongs to. */
   setSlug: string
   name: string
@@ -25,11 +31,17 @@ export interface CandyPackSpec {
   /** sets.id of every set the pack draws from: its own, plus an insert set that ships only in this pack. */
   setIds: readonly string[]
   packs: number
-  /** Candy's own price. */
-  priceUsd: number
+  /** Candy's own price; null when RPC has no record of it. */
+  priceUsd: number | null
   slots: number
   /** Regular cards Candy guarantees per pack, by tier; empty when Candy states none. */
   guaranteed: Readonly<Partial<Record<string, number>>>
+  /** One slot is always drawn from these tiers together ("at least one Rare or better"). */
+  oneOf?: readonly string[]
+  /** Mint count of a card in the set that the packs do not hold. */
+  notInPack?: number
+  /** A set of five cards has no everyday majority to wait for: every card needs a price before the pack has one. */
+  needsEveryPrice?: boolean
   /** Tiers that arrive only as the bonus card (inserts always do). */
   bonusTiers: readonly string[]
   sourceUrl: string
@@ -38,8 +50,12 @@ export interface CandyPackSpec {
 }
 
 /** Every fact is from Candy's own post, checked against the minted supply (test: the pool identity). */
+/** The 2026 Base Series pack is modelled elsewhere (candy_pack_ev_model); this is its set page. */
+export const CANDY_BASE_PACK_SLUG = "2026-mlb-base-series-icons"
+
 export const CANDY_PACK_SPECS: readonly CandyPackSpec[] = [
   {
+    line: "mlb",
     setSlug: "2026-mlb-postseason-icons",
     name: "2026 MLB Postseason ICONs",
     address: "3KQDEBqDnrnhXWHG4JMvX8XfNTHsqUB69pTs4x71Az94",
@@ -53,6 +69,7 @@ export const CANDY_PACK_SPECS: readonly CandyPackSpec[] = [
     readOn: "2026-12-24",
   },
   {
+    line: "mlb",
     setSlug: "2026-mlb-all-star-game-icons",
     name: "2026 MLB All-Star Game ICONs",
     address: "YTAPbbkLY6cqskMCtBfQXtN1x1a8smiKiM99svzQAvX",
@@ -65,6 +82,23 @@ export const CANDY_PACK_SPECS: readonly CandyPackSpec[] = [
     sourceUrl: "https://blog.candy.io/back-to-the-packs-introducing-2026-mlb-all-star-game-icons/",
     readOn: "2026-12-24",
   },
+  ...DC3_PACKS.map((d): CandyPackSpec => ({
+    line: "dc",
+    setSlug: DC3_SLUG_PREFIX + d.slug,
+    name: `DC3 Super Power Packs: ${d.title}`,
+    address: d.address,
+    setIds: [d.setId],
+    packs: d.packs,
+    priceUsd: null,
+    slots: DC3_SLOTS,
+    guaranteed: {},
+    oneOf: ["RARE", "EPIC", "LEGENDARY"],
+    notInPack: d.not,
+    needsEveryPrice: true,
+    bonusTiers: [],
+    sourceUrl: DC3_SOURCE,
+    readOn: "2026-12-24",
+  })),
 ]
 
 /** One catalogued card (an edition) as get_candy_pack_pull_inputs returns it. */
@@ -155,7 +189,9 @@ function drawer(cards: readonly { w: number; price: number }[], rnd: () => numbe
 const round2 = (n: number) => Math.round(n * 100) / 100
 
 export function candyPackPull(spec: CandyPackSpec, cards: readonly CandyPackCard[]): CandyPackPull {
-  const rows = cards.map((c) => {
+  // A row with no mint count is the pack's own catalogue row in the DC sets ("Sealed Item"), not a card in it.
+  const pool = spec.line === "dc" ? cards.filter((c) => c.supply !== null && c.supply !== spec.notInPack) : cards
+  const rows = pool.map((c) => {
     const insert = insertLabel(c.badges)
     const bonus = insert !== null || c.setId !== spec.setIds[0] || spec.bonusTiers.includes(c.tier ?? "")
     return { ...c, supply: c.supply ?? 0, bonus, label: insert ?? TIER_LABEL[c.tier ?? ""] ?? "Other" }
@@ -184,7 +220,8 @@ export function candyPackPull(spec: CandyPackSpec, cards: readonly CandyPackCard
     const s = g.reduce((n, r) => n + r.supply, 0)
     return g.filter((r) => r.price !== null).reduce((n, r) => n + r.supply, 0) >= MIN_PRICED_SHARE * s
   })
-  if (staple.length === 0 || !enough) return { status: "waiting", priced: staple.filter((r) => r.price !== null).length, needed: staple.length, groups }
+  const waitFor = spec.needsEveryPrice ? rows : staple
+  if (waitFor.length === 0 || (spec.needsEveryPrice ? rows.some((r) => r.price === null) : !enough)) return { status: "waiting", priced: waitFor.filter((r) => r.price !== null).length, needed: waitFor.length, groups }
 
   const rnd = mulberry32(20261224)
   const w = (r: (typeof rows)[number], share = 1) => ({ w: r.supply * share, price: r.price ?? 0 })
@@ -199,6 +236,16 @@ export function candyPackPull(spec: CandyPackSpec, cards: readonly CandyPackCard
     const draw = drawer(rs.map((r) => w(r)), rnd)
     for (let i = 0; i < n; i++) guaranteed.push(draw)
     if (left > 0) leftover.push(...rs.map((r) => w(r, left)))
+  }
+  if (spec.oneOf) {
+    // One slot comes from these tiers together; what is left of them joins the free slots.
+    const rs = rows.filter((r) => !r.bonus && spec.oneOf?.includes(r.tier ?? ""))
+    const supply = rs.reduce((s, r) => s + r.supply, 0)
+    const left = (supply - spec.packs) / supply
+    if (!(left >= 0)) return { status: "mismatch", regular, expected }
+    guaranteed.push(drawer(rs.map((r) => w(r)), rnd))
+    leftover.length = 0
+    leftover.push(...rows.filter((r) => !r.bonus).map((r) => w(r, spec.oneOf?.includes(r.tier ?? "") ? left : 1)))
   }
   const free = spec.slots - guaranteed.length
   const drawFree = leftover.length > 0 ? drawer(leftover, rnd) : () => 0
@@ -239,16 +286,17 @@ export function perPackLabel(perPack: number): string {
   if (!(perPack > 0)) return "—"
   if (perPack >= 1) return `${perPack.toFixed(1)} a pack`
   const n = 1 / perPack
-  return `1 in ${n >= 10 ? Math.round(n).toLocaleString("en-US") : n.toFixed(1)} packs`
+  return `1 in ${n >= 9.95 ? Math.round(n).toLocaleString("en-US") : n.toFixed(1)} packs`
 }
 
 /** One pack's pull value with its market, as the Packs tab, the set page and the concierge read it. */
 export interface CandyPackPullView {
+  line: CandyPackLine
   setSlug: string
   name: string
   address: string
   packs: number
-  priceUsd: number
+  priceUsd: number | null
   slots: number
   sourceUrl: string
   pull: CandyPackPull

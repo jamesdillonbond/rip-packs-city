@@ -18,6 +18,8 @@ import { getOwnerKeyForChain, ownerKeyMatchesChain } from "@/lib/owner-key"
 import MomentMedia from "@/components/MomentMedia"
 import CandyPackSniper from "@/components/packs/CandyPackSniper"
 import CandySealedPacks from "@/components/candy/CandySealedPacks"
+import CandyDcPackValues from "@/components/candy/CandyDcPackValues"
+import type { DcPackList } from "@/lib/candy/dc-pack-rows"
 import CandyPackPull from "@/components/candy/CandyPackPull"
 import type { CandyPackPullView } from "@/lib/candy/pack-pull-model"
 import { GOLD_AUCTIONS_READ_ON, GOLD_AUCTIONS_SOURCE, GOLD_LAUNCH_FINAL, GOLD_PACK_AUCTIONS } from "@/lib/candy/gold-pack-auctions"
@@ -70,6 +72,8 @@ interface PackMarketResponse {
   other_products_pending?: number | null
   /** Packs of other sets whose contents Candy published (2026-12-24); null = the read failed. */
   pack_pulls?: CandyPackPullView[] | null
+  /** null = the read failed. */
+  dc_packs?: DcPackList | null
   sales_error: boolean
   owned: { wallet: string; count: number; listed?: number; serials: number[] } | null
   owned_error: string | null
@@ -219,7 +223,7 @@ export default function CandyPackMarket() {
               NASCAR collector does not read a missing filter as missing data. */}
           <div data-testid="candy-pack-brand">
             <Note>
-              League: <Link prefetch={false} href="/candy-mlb/property/mlb" style={{ color: "var(--rpc-text-primary)" }}>MLB</Link>. The figures up here are the 2026 Base Series pack&apos;s. Pull values for the All-Star Game and Postseason packs, and recorded sales of Candy&apos;s other sealed packs, are further down.
+              League: <Link prefetch={false} href="/candy-mlb/property/mlb" style={{ color: "var(--rpc-text-primary)" }}>MLB</Link>. The figures up here are the 2026 Base Series pack&apos;s. Pull values for the All-Star Game, Postseason and DC packs, and recorded sales of Candy&apos;s other sealed packs, are further down.
             </Note>
           </div>
         </div>
@@ -402,6 +406,16 @@ export default function CandyPackMarket() {
               </div>
             </Section>
           ))
+      )}
+      {/* 2026-12-24: DC packs, three comics or one, from the copies minted. */}
+      {data.dc_packs === undefined ? null : (
+        <Section title="DC comic packs">
+          {data.dc_packs === null ? (
+            <Note>What a DC pack holds couldn&apos;t load right now.</Note>
+          ) : (
+            <CandyDcPackValues list={data.dc_packs} asksFailed={data.other_products_asks_error === true} />
+          )}
+        </Section>
       )}
 
       {/* 2026-12-06: Candy sells sealed packs for many products (DC comics, All-Star Game, older MLB sets).

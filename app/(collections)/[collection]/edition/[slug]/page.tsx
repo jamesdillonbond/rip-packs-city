@@ -36,7 +36,8 @@ import { fmtMult, isPremiumShown } from "@/lib/entity-parallel-tier-format"
 import { fetchCandyRarityLabel, nativeRarityChipText } from "@/lib/candy/edition-rarity-label"
 import { fetchCandyMarketHistory, fetchCandyScarcityRow } from "@/lib/candy/edition-market-history"
 import CandyMarketHistory from "@/components/entity/CandyMarketHistory"
-import { candyCardPack } from "@/lib/candy/pack-odds"
+import { readIssuePacks } from "@/lib/candy/issue-packs-server"
+import { candyCardPack, issueCardPack } from "@/lib/candy/pack-odds"
 import { perPackLabel } from "@/lib/candy/pack-pull-model"
 import { readEditionOfficialValue, readEditionTradeInBid, tradeInSectionShows } from "@/lib/insights/trade-in-bid-edition"
 import TradeInOfficialValue from "@/components/entity/TradeInOfficialValue"
@@ -1878,7 +1879,10 @@ async function EditionBottomSections({
   // H5: only render pack tiles that resolved a real title. Some All Day dist_ids
   // have no matching pack_distributions row, so get_edition_in_packs returns
   // pack_title=NULL and the card would render a bare "Pack" placeholder.
-  const candyPack = collection === "candy-mlb" ? candyCardPack(detail.set_slug, detail.circulation_count, detail.external_id) : null
+  const candyPack =
+    collection !== "candy-mlb"
+      ? null
+      : candyCardPack(detail.set_slug, detail.circulation_count, detail.external_id) ?? issueCardPack(await readIssuePacks(), detail.set_slug, detail.external_id)
   const namedPacks = packs.filter(p => typeof p.pack_title === "string" && p.pack_title.trim().length > 0)
 
   return (
@@ -2031,7 +2035,7 @@ async function EditionBottomSections({
               <div className="rpc-cp-label">Odds</div>
               <div className="rpc-cp-value">{perPackLabel(candyPack.perPack)}</div>
               <div className="rpc-cp-sub">
-                {fmtCount(detail.circulation_count)} copies across {fmtCount(candyPack.packs)} packs
+                {fmtCount(detail.circulation_count)} {detail.circulation_count === 1 ? "copy" : "copies"} across {fmtCount(candyPack.packs)} packs
               </div>
             </div>
             <div className="rpc-cp-tile">
@@ -2042,7 +2046,7 @@ async function EditionBottomSections({
                 </Link>
               </div>
               <div className="rpc-cp-sub">
-                {candyPack.slots} cards{candyPack.priceUsd === null ? "" : `, ${fmtUsd(candyPack.priceUsd)} from Candy`}
+                {candyPack.slots === 1 ? "one comic" : `${candyPack.slots} ${candyPack.setSlug.startsWith("dc3-") ? "comics" : "cards"}`}{candyPack.priceUsd === null ? "" : `, ${fmtUsd(candyPack.priceUsd)} from Candy`}
               </div>
             </div>
           </div>

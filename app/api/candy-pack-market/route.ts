@@ -46,6 +46,8 @@ import { apiErrorResponse } from "@/lib/api-error"
 import { boundedRead } from "@/lib/api/bounded-read"
 import { isSolanaAddress } from "@/lib/address"
 import { marketplaceMomentUrl } from "@/lib/collections"
+import { dcPackRows } from "@/lib/candy/dc-pack-rows"
+import { readIssuePacks } from "@/lib/candy/issue-packs-server"
 import { readCandyPackPulls } from "@/lib/candy/pack-pull-server"
 
 export const dynamic = "force-dynamic"
@@ -134,7 +136,7 @@ export async function GET(req: NextRequest) {
   const rawWallet = req.nextUrl.searchParams.get("wallet")?.trim() ?? ""
 
   try {
-    const [marketRes, evRes, asksRes, salesRes, imageRes, productsRes, pendingRes, productAsksRes, pullsRes, sealedRes] = await Promise.all([
+    const [marketRes, evRes, asksRes, salesRes, imageRes, productsRes, pendingRes, productAsksRes, pullsRes, sealedRes, issuePacks] = await Promise.all([
       boundedRead((supabaseAdmin as any).from("candy_pack_market").select("*").limit(1), "candy-pack-market/market"),
       boundedRead(
         (supabaseAdmin as any)
@@ -204,6 +206,8 @@ export async function GET(req: NextRequest) {
         (supabaseAdmin as any).from("candy_sealed_pack_supply").select("pack_collection, sealed").order("pack_collection", { ascending: true }).limit(1000),
         "candy-pack-market/sealed-supply",
       ),
+      // DC packs that hold one comic (2026-12-24), from the copies minted.
+      readIssuePacks(),
     ])
 
     if (marketRes.error) throw marketRes.error
@@ -329,6 +333,11 @@ export async function GET(req: NextRequest) {
             sealed: sealedByProduct.get(r.pack_collection) ?? null,
             }
           })
+    // Either half missing would read as "RPC has no figure for those packs", so both or neither.
+    const dcPacks =
+      pullsRes.packs && issuePacks
+        ? dcPackRows(pullsRes.packs, issuePacks, new Map([...asksByProduct].map(([k, r]) => [k, { asks: num(r.asks), lowestAskUsd: num(r.lowest_ask_usd) }])))
+        : null
     // null when the count itself could not be read — never a 0 that says "all attributed".
     const otherProductsPending = pendingRes.error || typeof pendingRes.count !== "number" ? null : pendingRes.count
 
@@ -424,14 +433,15 @@ export async function GET(req: NextRequest) {
         other_products_pending: otherProductsPending,
         other_products_asks_error: otherAsksFailed,
         // null = the read failed; each pack says itself whether it has a value yet.
-        pack_pulls: pullsRes.packs,
+        pack_pulls: pullsRes.packs?.filter((p) => p.line !== "dc") ?? null,
+        dc_packs: dcPacks,
         owned,
         owned_error: ownedError,
         generatedAt: new Date(now).toISOString(),
       },
       // 2026-11-14 (packs review): a PARTIAL failure (asks / sales / EV) is not shared at the CDN —
       // the page says "couldn't load" honestly, but served to everyone for minutes after recovery.
-      { headers: { "Cache-Control": rawWallet || asksFailed || !!salesRes.error || !!evRes.error || otherAsksFailed || !pullsRes.ok || pullsRes.packs.some((x) => x.asksFailed) ? "private, no-store" : "public, s-maxage=120, stale-while-revalidate=300" } },
+      { headers: { "Cache-Control": rawWallet || asksFailed || !!salesRes.error || !!evRes.error || otherAsksFailed || !dcPacks || !pullsRes.ok || pullsRes.packs.some((x) => x.asksFailed) ? "private, no-store" : "public, s-maxage=120, stale-while-revalidate=300" } },
     )
   } catch (err) {
     return apiErrorResponse(err, "api/candy-pack-market", "Pack market is unavailable right now.")

@@ -13,6 +13,8 @@ export interface WalletSealedProduct {
   lowestAskUsd: number | null
   lastSaleUsd: number | null
   lastSaleAt: string | null
+  /** What half of this product's packs hold in cards, at RPC's prices; null = no such figure. */
+  typicalUsd: number | null
 }
 
 export interface WalletSealedPacks {
@@ -42,7 +44,13 @@ export function toWalletSealedPacks(json: unknown): WalletSealedPacks | null {
       lowestAskUsd: num(raw.lowest_ask_usd ?? raw.lowestAskUsd),
       lastSaleUsd: num(raw.last_sale_usd ?? raw.lastSaleUsd),
       lastSaleAt: str(raw.last_sale_at ?? raw.lastSaleAt),
+      typicalUsd: num(raw.typicalUsd),
     })
   }
   return { packs: products.reduce((s, p) => s + p.packs, 0), products }
+}
+
+/** The value figures are an extra: a failed read (null) leaves every one blank. */
+export function withPackValues(p: WalletSealedPacks, values: Record<string, { typicalUsd: number }> | null): WalletSealedPacks {
+  return { ...p, products: p.products.map((r) => ({ ...r, typicalUsd: (r.setSlug && values?.[r.setSlug]?.typicalUsd) || null })) }
 }
