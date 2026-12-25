@@ -1,6 +1,6 @@
 # Panini: name a brand-new product from its pack
 
-**State:** written and tested on a local Postgres 16, 2026-12-24 9:36 PM PT. Not applied: the auto-mode check blocked `apply_migration`. Needs Trevor's yes.
+**State:** written and tested on a local Postgres 16, 2026-12-24 9:34 PM PT. Not applied: the auto-mode check blocked `apply_migration`. Needs Trevor's yes.
 
 - **What it does:** replaces one function, `panini_name_products_from_asset_path()`, which already runs every 3 hours. A product with no name takes the name of the pack at least 80 % of its cards came from. It fills an empty name only and never overwrites one.
 - **Why:** 2026 Combat Anthology (338 cards, $28,700 of sales) reads "Panini product 2459" on the site.

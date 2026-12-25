@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 10:29 PM PT — ✅ Panini Crafting's first read landed, 23 of 23; ✨ CODE one wording fix; ⏳ a one-function migration needs Trevor's go (Cowork cloud, Panini thread)
+
+- **10:00 PM PT laptop run:** 23 crafting events offered, 23 written, 23 with points, 0 rejected; the pack write kept working with the new column, and four packs carry a price of 100 points. The page lists all 23 products, burns left and the cheapest card; `RaspySlabs` shows 50 burnable copies on 9 cards. The value of a burn waits for the midnight read, as designed.
+- **Fix:** the concierge called a one-minute-old read "about 8 hours" old: it was handed "10:00 PM PT" and compared that with UTC. Panini challenges and crafting now hand it an age ("3 min ago").
+- **Combat Anthology:** 338 cards, 335 priced, $28,700 of sales in 30 days, live under Combat sports, but named "Panini product 2459". The fix is written and tested: `docs/pending-sql/20261224-panini-name-new-product-from-pack.*`. The auto-mode check blocked applying it, so it was not applied.
+- **Revert:** revert the commit titled "Concierge: say how old a Panini challenge or crafting read is, not the clock time".
+
 ### 2026-12-24 · 10:11 PM PT — 🗄 DB live — Ballerz: the two holder boards are stored, not built on every question (found by the 10:09 PM PT concierge check; Trevor, 8:03 PM PT: "Figure it all out yourself")
 
 - **What broke:** asked about one Baller, the concierge said its lookup timed out. `get_ballerz_holder_board` averaged 6.6 s (worst 29.9 s) and `get_sneakerz_summary` 10.1 s (worst 29.1 s), against the concierge's 6 s and the overview's 8 s. Older than tonight's push: 133 and 56 calls since early December. The overview will have shown "couldn't load" for them on a cold read.
