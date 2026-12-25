@@ -42,10 +42,10 @@ const PAGES: PageCheck[] = [
   { path: "/disney-pinnacle/sniper", name: "pinnacle · sniper" },
   { path: "/disney-pinnacle/analytics", name: "pinnacle · analytics" },
 
-  { path: "/ufc-strike/overview", name: "ufc · overview" },
-  { path: "/ufc-strike/sniper", name: "ufc · sniper" },
-  { path: "/ufc-strike/sets", name: "ufc · sets" },
-  { path: "/ufc-strike/analytics", name: "ufc · analytics" },
+  { path: "/ufc/overview", name: "ufc · overview" },
+  { path: "/ufc/sniper", name: "ufc · sniper" },
+  { path: "/ufc/sets", name: "ufc · sets" },
+  { path: "/ufc/analytics", name: "ufc · analytics" },
 
   // 2026-12-25: the four collections added after this block was written had no tab
   // row at all, and that is where the heading count (12-25) found its first live
@@ -65,6 +65,53 @@ const PAGES: PageCheck[] = [
   { path: "/ballerz/market", name: "ballerz · market" },
   { path: "/ballerz/teams", name: "ballerz · teams" },
   { path: "/ballerz/traits", name: "ballerz · traits" },
+
+  // 2026-12-25: the rest of the registry. A tab count showed 30 signed-out tabs no row
+  // opened (Packs on every collection, the Binder everywhere but Top Shot, most of
+  // Panini). All 30 were read at 1280 and 390 px before being listed: one <h1> each,
+  // no overflow, no failure copy. From here the list is checked against the registry
+  // by __tests__/e2e-smoke-covers-every-collection-tab.test.ts, so a tab added to
+  // lib/collections.ts without a row here fails CI.
+  { path: "/nba-top-shot/packs", name: "top shot · packs" },
+  { path: "/nba-top-shot/pack-sniper", name: "top shot · pack sniper" },
+  { path: "/nba-top-shot/play", name: "top shot · play" },
+  { path: "/nba-top-shot/challenges", name: "top shot · challenges" },
+  { path: "/nba-top-shot/hot-floors", name: "top shot · hot floors" },
+
+  { path: "/nfl-all-day/collection", name: "all day · collection" },
+  { path: "/nfl-all-day/packs", name: "all day · packs" },
+  { path: "/nfl-all-day/pack-sniper", name: "all day · pack sniper" },
+  { path: "/nfl-all-day/sets", name: "all day · sets" },
+  { path: "/nfl-all-day/hot-floors", name: "all day · hot floors" },
+
+  { path: "/laliga-golazos/collection", name: "golazos · collection" },
+  { path: "/laliga-golazos/packs", name: "golazos · packs" },
+  { path: "/laliga-golazos/sets", name: "golazos · sets" },
+
+  { path: "/disney-pinnacle/collection", name: "pinnacle · collection" },
+  { path: "/disney-pinnacle/packs", name: "pinnacle · packs" },
+  { path: "/disney-pinnacle/sets", name: "pinnacle · sets" },
+  { path: "/disney-pinnacle/hot-floors", name: "pinnacle · hot floors" },
+
+  { path: "/ufc/collection", name: "ufc · collection" },
+
+  { path: "/panini-blockchain/collection", name: "panini · collection" },
+  { path: "/panini-blockchain/packs", name: "panini · packs" },
+  { path: "/panini-blockchain/sets", name: "panini · sets" },
+  { path: "/panini-blockchain/sniper", name: "panini · sniper" },
+  { path: "/panini-blockchain/analytics", name: "panini · analytics" },
+  { path: "/panini-blockchain/hot-floors", name: "panini · hot floors" },
+
+  { path: "/candy-mlb/collection", name: "candy · collection" },
+  { path: "/candy-mlb/packs", name: "candy · packs" },
+  { path: "/candy-mlb/sets", name: "candy · sets" },
+  { path: "/candy-mlb/analytics", name: "candy · analytics" },
+
+  // The item Binder before a lookup is one sentence and a wallet form: 105 chars of
+  // <main> on MFL and 92 on Ballerz (measured 12-25), under the 120 floor. The page is
+  // whole, so the floor is lowered and the sentence itself is required instead.
+  { path: "/mfl/collection", name: "mfl · collection", mainMinChars: 60, expectText: /Enter a Flow wallet/i },
+  { path: "/ballerz/collection", name: "ballerz · collection", mainMinChars: 60, expectText: /Enter a Flow wallet/i },
 
   // Public /insights boards — the set is DERIVED, not curated: proxy.ts opens
   // `/insights/*` to anon, minus `panini-*` / `candy-*` while their launch flags
