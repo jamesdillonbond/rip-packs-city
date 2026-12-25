@@ -93,6 +93,48 @@ Four commits: the 8:31 PM migration's file, two re-pinned SQL tests and the year
 - Pre-push: `npm run preflight` exit 0 on the final tree (9 steps, including the component coverage gate and 342 database test files); 0 statement-timeout kills since 5:13 PM; no other session had deployed since 8:16 PM.
 - CI on `581d7dab1` (read 9:25 PM): 26 checks passed, 3 skipped, 0 failed.
 
+## 12:40 to 1:40 PM PT 12-25: both fixes pushed at 1:07 PM and read live; the last two timed reads are in
+
+**Push at 1:07:52 PM PT** (`86181e374` ledger and docs, `ce34ac439` sales summary, `18b71c655` Panini Market). Deployment `dpl_7xWjJh972ZBoc3huyqX1zqt9eghR` READY by 1:14 PM. CI on `18b71c655`: 28 passed, 3 skipped, 0 failed. No other production deploy in the 30 minutes before; kills 8 against 9 and 10.
+
+- **The pre-push check stopped the push twice, rightly.** (1) The client failure-collapse ratchet counted my first body read (`.json().catch(() => null)`, 59 against 58). Rewritten as a yes/no check. (2) The monolith guard found `MarketClient.tsx` at 1,512 lines. The new code moved to `market/unknown-product.tsx`; the client is at 1,483. The first of the three runs was also cut off by my own 10-minute limit on the command; the third ran to the end and passed.
+- **Before the push, one more planted defect went uncaught** (keeping the previous product's rows in memory). It changes nothing on screen because the card replaces the list, so the comment that claimed otherwise was reworded and a test now pins what a reader sees: nothing of the product shown before.
+- **The hub Sales card goes by the route's flag, not by age.** My first version refused any answer older than an hour. The hub caches its own fetch for 30 minutes on top of the route's hour, so that version would have hidden good figures for up to half of every 90 minutes. Caught on re-reading before the pre-push check; the route now marks a last answer `last_answer: true` and a test holds an ordinary 90-minute-old answer on screen.
+
+**Timed reads (closes the "Still to read" list of the 11:10 AM section).**
+
+| read | result |
+|---|---|
+| 12:40:00 PM `rpc-allday-pull-sales-naming` at its new minute | succeeded, 11.9 s (26.5 s on 12-24). Named 0, 2,801 left: the job names a pull only once that NFT is sold, and none of the 2,801 has been in four days |
+| 1:17:00 PM `sold-pack-opener-names` on the work list | ok, 14.0 s (62.4 and 72.7 s at 4:17 and 7:17 AM). `packs_examined` 6,000, `lane_in_flight` false, `packs_still_due` 41,532, 1 opener name asked for |
+| Rip pricing, 12:15 to 12:35 PM | 169, 305 and 282 ms a run (25.2 s before the index; 1.9 to 4.8 s in its first half hour) |
+| Pack summary store, 12:25 and 12:40 PM | ok, 10.3 and 13.6 s, 1 row each |
+| Sales summary on the new deployment | first read 1:13:17 PM: `read ok window=l30 collections=all elapsed=9687ms`, then kept. No failed read has happened yet, so the last-answer path is proven by tests only |
+
+**Both fixes read live, 1:24 to 1:31 PM PT** (rendered page text, one page about a minute apart; Vercel's bot check had answered my first read at 1:14 PM, so I waited ten minutes and made one probe).
+
+| read | result |
+|---|---|
+| `/panini-blockchain/market?product=zzzz-not-a-product` (390 px) | "NO SUCH PRODUCT", "RPC has no product at this address. The link may be mistyped or out of date.", "Show every product". No error copy, no "Showing one product" strip |
+| `/panini-blockchain/market?product=2021-22-panini-nft-donruss-optic-basketball` (control) | "Showing one product: 2021-22 Panini NFT Donruss Optic Basketball", "50 OF 500+ EDITIONS", rows listed |
+| `/analytics/sales` (1280 px) | "Sales figures as of 12/25/2026, 1:13:17 PM"; the route answered 200 once |
+| `/api/analytics/sales/summary?window=l30` | 200 in 220 ms, `as_of` 1:13:17 PM PT, no `last_answer` key, cache HIT |
+| `/analytics` Sales card | "L30 VOLUME $620.1k", "L30 SALES 142.4k" (the route's `total_sales` is 142,371) |
+
+- **My first control was wrong, not the page.** I took a slug from `panini_product_rollup` without its `computed_at`: `1632-2021-22-panini-nft-select-basketball` is one of 41 rows left from the 10-25 run, from the day before slugs became name-based. `get_panini_product_by_slug` answers only rows of the newest run, so that address has no product and the card is the right answer. The table holds 131 rows: 78 from the 12:28 PM run today and 53 older ones that no reader serves (the sitemap filters to the newest run the same way). Harmless; nothing retires them.
+
+**Errors in the two hours to 1:18 PM (Vercel, error level): 10 events on 7 paths.** None on `/api/analytics/packs/summary` (66 in the 23 hours before), none on `/sealed` (13), none on the sales summary (6). What is left: image proxy 4 (known), liquidity panel 1 (a logged refresh behind a kept answer), Sniper feed 1 (`get_topshot_sniper_deals` past 8 s at 11:56 AM, seven minutes after a deploy), and four on the wallet pack tools (below).
+
+- **For whoever owns the 12-22 wallet pack watch.** `/api/wallet/pack-history` logged `read exceeded 3000ms` at 12:37:40 PM and 1:01:25 PM, `/api/wallet/pack-summary` at 12:37:40 PM, and `/api/wallet-packs` logged "wallet packs no response" at 1:07:19 PM. The 12-22 ledger entry's watch says pack-history should show none outside an IO spell. I did not judge whether those minutes were quiet. `pg_stat_statements` has the four PostgREST statements for the two functions at 2.2 to 4.4 s mean and 44,700 to 83,100 blocks a call, and someone has been profiling `get_wallet_pack_history` as `postgres` (a `pg_temp.gwph_sql` helper, 4 calls), so I left it alone.
+
+**Two of the overnight pass's watches, read at about 1:25 PM (read-only).**
+
+- **Watch 11, `public_board_slow_count` 5.** The 6:28 AM and 12:28 PM sweeps today had 0 of 48 boards over 5 s (slowest 4,305 and 4,132 ms, `v_topshot_parallel_premiums` both times). The 10:28 PM sweep on 12-24 was one sweep under load. That board is the slowest in 15 of the last 16 sweeps, but it is snapshot-backed, has a warming job, and its arm was recalibrated to 25 s on 12-14. Nothing to do; the watch can close.
+- **Watch 5, the wmc prune backlog, and its question ("did the 12-23 wave change widen the candidate set?").** No. The candidate set is the wallets whose cached rows were last seen more than 14 days ago, so it grows by whatever was walked 14 days earlier, and 12-10 was a big day: 198 unsaved, unseeded wallets still in the set (362,721 rows) were last seen on 12-10 and became candidates on 12-24 (404 to 566 between the two runs that day). The 12-09 cohort was 53 wallets. Read now: 500 candidate wallets, 978,232 rows, no Candy rows among them. Runs delete 52,000 to 166,000 rows in their 120 s (six runs, 695,000 rows, about 116,000 a run, two runs a day). What is still to arrive: 134 wallets and 217,507 rows on 12-26, then 95,000, 91,000, 47,000, 28,000 and 61,000 rows a day. So the backlog holds at about 960,000 rows through 12-26 and then falls by 140,000 to 200,000 a day: about a week to zero if no new wave lands. Expect the candidate count to rise past 600 tomorrow morning before it falls; that is the 12-12 cohort, not a fault.
+- **One thing about the order.** The run takes wallets in address order and stops at its budget, so the far end waits longest: addresses starting `0xc` to `0xf` hold 357 of the 500 candidates and their oldest rows were last seen 11-22 and 11-23 (33 days), while `0x0` to `0x4` hold none. These are rows for wallets nobody saved or seeded, so no page reads them wrongly; the cost is table size only. If it matters, taking the wallet with the oldest stale row first would bound the wait. It needs a change to a pinned function, so it is not queued; say if you want it.
+
+**Sentinel 1:04 PM:** WARN, Panini Ingest only, 0 critical. **Kills at 1:32 PM:** 8 tonight against 9 and 11.
+
 ## 11:30 AM to 12:40 PM PT 12-25: the four changes read back in production, and two fixes for the next push
 
 **The four database changes, read after the 11:49 AM deploy (`bc52384ec`).**
