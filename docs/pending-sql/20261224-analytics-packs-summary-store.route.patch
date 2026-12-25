@@ -1,0 +1,93 @@
+diff --git a/__tests__/api-analytics-packs-summary.test.ts b/__tests__/api-analytics-packs-summary.test.ts
+index 60d96161a..8d4e5a193 100644
+--- a/__tests__/api-analytics-packs-summary.test.ts
++++ b/__tests__/api-analytics-packs-summary.test.ts
+@@ -79,11 +79,21 @@ describe("GET /api/analytics/packs/summary", () => {
+     await GET(req())
+     expect(rpc.calls.length).toBe(3)
+     for (const c of rpc.calls) {
+-      expect(c.name).toBe("analytics_packs_summary")
+-      expect(c.args).toEqual({ p_collections: null })
++      // The stored copy, never the walk: analytics_packs_summary_stored decides
++      // in the database whether its row is young enough.
++      expect(c.name).toBe("analytics_packs_summary_stored")
++      expect(c.args).toEqual({})
+     }
+   })
+ 
++  it("passes on which source answered: the stored copy or the walk", async () => {
++    rpc.data = { ...all(), source: "stored" }
++    expect((await (await GET(req("?collections=topshot"))).json()).source).toBe("stored")
++    kept.value = undefined
++    rpc.data = { ...all(), source: "walk" }
++    expect((await (await GET(req())).json()).source).toBe("walk")
++  })
++
+   it("answers one named collection with that collection only", async () => {
+     rpc.data = all()
+     const res = await GET(req("?collections=topshot"))
+diff --git a/lib/analytics/packs-summary.ts b/lib/analytics/packs-summary.ts
+index 91d0c4598..095eaa7c1 100644
+--- a/lib/analytics/packs-summary.ts
++++ b/lib/analytics/packs-summary.ts
+@@ -9,9 +9,19 @@
+ // and after a deploy each of them was a cold one (6.6 s, 11,284 blocks from
+ // disk; 13 timeouts in 5.5 hours on 12-24).
+ //
+-// So the route asks for ALL collections, keeps that answer ten minutes, and
++// So the route asks for ALL collections, keeps that answer two minutes, and
+ // picks the requested collections out of it.
+ //
++// SINCE THE STORED COPY: the route no longer starts that walk. It calls
++// analytics_packs_summary_stored(), which answers from a one-row table that
++// pg_cron refreshes every 15 minutes (minutes 10, 25, 40, 55), and falls back
++// to the walk only when that row is more than 30 minutes old. Why: the keep
++// below is per server instance, and after a deploy the five collection
++// Analytics pages landed on five instances that each started the walk within
++// seconds of each other (22 walks killed at 30 s between noon and 9 PM PT on
++// 2026-12-24). The answer carries `source`: "stored" or "walk". `as_of` is when
++// the WALK ran, so the age checks below still measure the data's own age.
++//
+ // EQUIVALENCE, proven on production 11:50 AM PT 2026-12-24, not assumed: for
+ // every key in the all-collections answer (allday, golazos, pinnacle, topshot)
+ // the single-collection call equalled the picked entry; a two-key call equalled
+@@ -40,9 +50,13 @@ export interface PacksSummaryPayload {
+   collections: Record<string, PacksSummaryStats>
+   as_of?: string
+   note?: string
++  /** "stored": the 15-minute stored copy answered. "walk": it was too old and the full walk ran. */
++  source?: string
+ }
+ 
+-export const PACKS_SUMMARY_KEEP_SECONDS = 600
++// Two minutes, down from ten: the read is one row now, and the stored copy is
++// already up to 15 minutes behind the pack-EV writers.
++export const PACKS_SUMMARY_KEEP_SECONDS = 120
+ export const MAX_KEPT_AGE_MS = 60 * 60 * 1000
+ 
+ function isPayload(v: unknown): v is PacksSummaryPayload {
+@@ -59,18 +73,18 @@ function readAtMs(v: PacksSummaryPayload): number | null {
+ 
+ async function readAllCollections(): Promise<PacksSummaryPayload> {
+   const t0 = Date.now()
+-  const { data, error } = await rpcWithRetry<unknown>(supabaseAdmin, "analytics_packs_summary", {
+-    p_collections: null,
+-  })
++  const { data, error } = await rpcWithRetry<unknown>(supabaseAdmin, "analytics_packs_summary_stored", {})
+   if (error) {
+     const code = (error as { code?: string }).code
+-    throw new Error(`analytics_packs_summary failed${code ? ` (${code})` : ""}: ${error.message}`)
++    throw new Error(`analytics_packs_summary_stored failed${code ? ` (${code})` : ""}: ${error.message}`)
+   }
+   if (!isPayload(data)) {
+-    throw new Error("analytics_packs_summary answered without a collections object")
++    throw new Error("analytics_packs_summary_stored answered without a collections object")
+   }
++  // `source=walk` in this line means the stored copy was over 30 minutes old: the
++  // refresher (pg_cron rpc-analytics-packs-summary-store) has missed two ticks.
+   console.log(
+-    `[analytics/packs/summary] shared read ok elapsed=${Date.now() - t0}ms keys=${Object.keys(data.collections).join(",")}`
++    `[analytics/packs/summary] shared read ok elapsed=${Date.now() - t0}ms source=${data.source ?? "unstated"} keys=${Object.keys(data.collections).join(",")}`
+   )
+   return data
+ }
