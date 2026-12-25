@@ -93,6 +93,26 @@ Four commits: the 8:31 PM migration's file, two re-pinned SQL tests and the year
 - Pre-push: `npm run preflight` exit 0 on the final tree (9 steps, including the component coverage gate and 342 database test files); 0 statement-timeout kills since 5:13 PM; no other session had deployed since 8:16 PM.
 - CI on `581d7dab1` (read 9:25 PM): 26 checks passed, 3 skipped, 0 failed.
 
+## 6:10 to 7:10 AM PT 12-25: three changes built and waiting for one push, Trust Health cleared, and the pacing stop extended to 8:05 AM
+
+**No code was pushed in this hour and none can be before 8:05 AM.** Timeout kills at 7:05 AM PT: 8 tonight (since 5:13 PM 12-24) against 2 and 2 on the two nights before at the same clock time; none since 4:43 AM. The rule's line is 3 above the highest, so the stop runs a third hour. The two nights before each gained kills between 7:17 and 8:43 AM, so the count is expected under the line at the 9:05 AM read if tonight stays quiet. Last code push: 4:38 AM.
+
+**Sentinel 7:04 AM: WARN on Panini Ingest only, 0 critical.** Trust Health left the warn list after the 6:28 AM board timing sweep (50 boards timed, 0 errored, 1 over 5 s: `v_insights_trophies` 9.3 s; 4 over 2 s). Panini Ingest is item 21 (Trevor's call).
+
+**Site errors, 5:50 to 7:05 AM: 4 events in 3 groups** (one All Day edition page read that failed with an empty message and failed open; one team-page section timeout on a background refresh; one Panini set-progress read over its 8 s bound). No image-proxy error in the window.
+
+**Built, tested and waiting in this container for the one push the pacing rule will allow (13 files, not on `main` yet).** Full pre-push check on the exact tree: 7 steps, 0 failed, ended 7:02 AM.
+
+1. **All Day lock refresh** (`vercel.json`, the cron route, its test). The hourly run started at :23:06, in the database's second-busiest minute (353 s of pg_cron job time start there each hour against a median near 120; four heavy jobs start on its first second). 3 of 72 hourly runs in 72 hours were lost to a timeout on the first read, all three on an hour when the Pinnacle trade backfill also starts at :23. Moved to :55 (43 s of job time, nothing over 39 s), and the first read is tried once more after a statement timeout. The move is an inference from the timing, not a measurement; the retry is the backstop.
+2. **Image proxy record** (the route, its test). Log fields that say how each losing gateway was stopped, so the next "another gateway answered first" errors name their cause. No fix: two reproduction attempts found nothing (previous section).
+3. **Paged lists** (`MarketClient`, four item-collection files, three test files). A page number past the end of a list showed the copy written for an empty list. Read live at 7:06 AM: `/disney-pinnacle/market?page=999` shows "0 OF 2,902+ PINS" directly above "No Disney Pinnacle pins are listed at the moment", and `/nba-top-shot/market?page=9999` shows "No listings match these filters." with no filter set and no way back. The same shape, read in code only: Ballerz and Sneakerz catalogs (`?number=5&page=2` says no item has that number), MFL Every Player, MFL sales. Now each says "Nothing on page N" with a link or button back to page 1; page 1 keeps its empty state. 10 new tests, 10 planted defects caught.
+
+⚠ **If this thread ends before that push**, the 13 files exist only in this container, which is reclaimed when idle. In that case the last docs push carries them as a patch file under `docs/` and says so in its first line.
+
+**The site answered this container with Vercel's security checkpoint from 6:32 AM until about 7:05 AM** (`403`, `x-vercel-mitigated: challenge`, on every path including `robots.txt`). Nothing was done to get around it; the page reads waited. Visitors were being served throughout (usage events kept arriving, 26 in the 20 minutes to 6:35 AM; page requests in the runtime log). The project's firewall settings are not readable through this session's Vercel connector (the call answers "not found"), so whether the checkpoint was the automatic kind aimed at one address or a setting is not known from here. ⚠ **For Trevor:** if you did not turn a challenge on, the firewall page of the Vercel project shows whether one is active. GitHub's scheduled availability check last passed at 5:49 AM and had not run again by 7:05 AM.
+
+**UFC Strike Aptos ingest:** the 5:37 AM scheduled slot had not started by 7:05 AM (GitHub delay). It is expected to fail in the same two keyless steps until the turn of the month (known, spend declined 12-16).
+
 ## 5:37 to 6:10 AM PT 12-25: the 12-hour error groups, the image-proxy error traced (no reproduction, a record built), and the pacing stop extended to 7:05 AM
 
 - **Pacing: the stop continues.** Read 6:05 AM: no kill in the hour I stopped, but the count is still over the line. Cumulative since 5:13 PM PT 12-23: 17 against 13. Counted as one night (since 5:13 PM PT 12-24): 8, against 2 and 2 in the same hours of the two nights before (`pipeline_runs` keeps about 73 hours, so the third night cannot be read). No code push and no page sweep before the next read at 7:05 AM PT. The earlier nights' windows gain four kills between 7:17 and 8:43 AM, so if tonight stays quiet the count falls under the line at about 8:45 AM.
