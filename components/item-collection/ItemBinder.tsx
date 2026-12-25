@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { formatCount, formatCurrency } from "@/lib/format"
 import { FLOW_ITEM_UNITS, type FlowItemKind } from "@/lib/flow-items/registry"
+import { pickupHref } from "@/lib/flow-items/ballerz-versus"
 import type { Squad } from "@/lib/flow-items/streetball-squad"
 import { traitHref, type TraitProgress } from "@/lib/flow-items/ballerz-traits"
 import { ballerHref, itemHref, itemSubtitle, mergePulledPackTypes, sneakerHref, timeAgo } from "@/lib/flow-items/format"
@@ -222,6 +223,9 @@ export function PickupSquad({ squad, partial }: { squad: Squad; partial: boolean
           </li>
         ))}
       </ul>
+      {squad.picks.every((p) => p.baller.templateId !== null) ? (
+        <p style={{ ...muted, marginTop: 8 }}><Link href={pickupHref(squad.picks.map((p) => ({ baller: p.baller.templateId as number, sneaker: p.sneaker?.templateId ?? null })))} prefetch={false}>This squad&apos;s odds →</Link></p>
+      ) : null}
       <p style={{ ...muted, fontSize: 12, marginTop: 8 }}>
         {`The three with the most skill points that fit under Streetball's salary cap (a game rule, not a price), then the Sneakerz here that add most to them.${squad.sameTeam ? ` All three are ${squad.sameTeam}, worth +1 to every skill.` : ""}${squad.captains > 0 ? " A Captain gives the other two +1 playmaking and +1 defense." : ""} The game rolls every possession, so more skill is an edge, not a win.${partial ? " Counts only what RPC read this time." : ""}`}
       </p>

@@ -14,7 +14,7 @@ async function readBoardUncached(): Promise<TraitBoard> {
   if (error) throw new Error(String((error as { message?: string }).message ?? error))
   return parseTraitBoard(data)
 }
-// An hour: traits never change and the holder census runs once a day. A failed read throws, so it is never cached.
+// One stored row, rebuilt by the daily holder census (20261225020022). A failed read throws, so it is never cached.
 const cachedBoard = unstable_cache(readBoardUncached, ["ballerz-trait-board-v1"], { revalidate: 3600, tags: ["ballerz-traits"] })
 
 export async function readBallerzTraitBoard(): Promise<Read<TraitBoard>> {

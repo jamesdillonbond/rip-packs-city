@@ -25,6 +25,7 @@ import type { Holdings } from "@/lib/flow-items/holdings"
 import type { FlowItemKind } from "@/lib/flow-items/registry"
 import type { SneakerProfile, SneakerRow, SneakerzQuery, SneakerzSummary } from "@/lib/flow-items/sneakerz-read"
 import { boostLine, gearBoost, shootoutExpected } from "@/lib/flow-items/streetball-gear"
+import { horseOdds, pctLabel, rumbleOdds, versusHref } from "@/lib/flow-items/ballerz-versus"
 import { ballerzTeamHref, teamRanking, traitHref, traitLines, type TraitBoard, type TraitLine } from "@/lib/flow-items/ballerz-traits"
 import { textIncludes } from "@/lib/filter-match"
 import { seasonLinesForTeam, type StreetballRead } from "@/lib/flow-items/streetball"
@@ -596,6 +597,33 @@ export async function runItemCollectionTool(input: Record<string, unknown>, acti
           }
     }
     // 6 · Stats, traits and teams (2026-12-24), from the same board as the Teams and Traits tabs.
+    // Two Ballerz head to head (2026-12-24): the odds the /ballerz/market?kind=versus page shows, barefoot.
+    if (Array.isArray(input.compareBallerNumbers) && deps.readBallerz) {
+      const nums = input.compareBallerNumbers.map(Number)
+      if (nums.length !== 2 || nums.some((n) => !Number.isInteger(n) || n < 0) || nums[0] === nums[1]) {
+        out.head_to_head = { status: "error", message: "compareBallerNumbers needs two different whole Baller numbers." }
+      } else {
+        const reads = await Promise.all(nums.map((n) => deps.readBallerz!({ number: n, limit: 12 })))
+        // The main set (Gaia set 2) first, as the page does: 127 numbers belong to more than one Baller.
+        const picks = reads.map((r) => (r.ok ? [...r.value.rows].sort((x, y) => Number(y.set_id === 2) - Number(x.set_id === 2) || x.template_id - y.template_id)[0] ?? null : null))
+        const missing = nums.filter((_, i) => reads[i].ok && picks[i] === null)
+        if (reads.some((r) => !r.ok)) out.head_to_head = { status: "unavailable", message: "The BALLERZ catalog read failed — say you could not compare them right now." }
+        else if (missing.length > 0) out.head_to_head = { status: "no_such_baller", message: `No minted Baller has the number ${missing.join(" or ")}.` }
+        else {
+          const [a, b] = picks as [BallerRow, BallerRow]
+          const horse = horseOdds(a, b), rumble = rumbleOdds(a, b)
+          const side = (x: BallerRow) => ({ name: `Baller #${x.baller_number}`, team: x.team, overall: x.overall, shooting: x.shooting, playmaking: x.playmaking, defense: x.defense, dunks: x.dunks, rarity_rank: x.rarity_rank, page: `${deps.siteBase}/ballerz/item/baller/t${x.template_id}` })
+          const won = (p: number) => ({ [`baller_${nums[0]}_wins`]: pctLabel(p), [`baller_${nums[1]}_wins`]: pctLabel(1 - p) })
+          out.head_to_head = {
+            status: "ok", ballerz: [side(a), side(b)],
+            horse: horse ? { ...won(horse.chanceA), best_shots: { [`baller_${nums[0]}`]: horse.callA, [`baller_${nums[1]}`]: horse.callB } } : "unavailable",
+            rumble: rumble !== null ? won(rumble) : "unavailable",
+            page: `${deps.siteBase}${versusHref(a.template_id, b.template_id)}`,
+            rule: "Chances from the Streetball contracts' own rules, no Sneakerz. An edge, not a forecast of one game, and not a price.",
+          }
+        }
+      }
+    }
     const traitRaw = typeof input.ballerzTrait === "string" ? input.ballerzTrait.trim() : ""
     const teamRaw = typeof input.ballerzTeam === "string" ? input.ballerzTeam.trim() : ""
     if ((input.ballerzTraits === true || traitRaw !== "" || teamRaw !== "") && deps.readBallerzTraitBoard) {
@@ -633,7 +661,7 @@ export async function runItemCollectionTool(input: Record<string, unknown>, acti
             const found = hits.length > 0 ? hits : teams.filter((t) => textIncludes(t.value, teamRaw)).slice(0, 4)
             out.team = found.length === 0
               ? { status: "no_such_team", message: `No BALLERZ team matches "${teamRaw}".` }
-              : { status: "ok", teams: found.map((t) => ({ ...line(t), streetball_seasons: season ? seasonLinesForTeam(season, t.value).map((l) => ({ season: l.season + 1, wins: l.wins, losses: l.losses, points: l.points, champions: season.champions.some((c) => c.season === l.season && c.team === t.value) })) : "unavailable" })), note: "A Streetball win or loss is counted once per Baller that played, three a side." }
+              : { status: "ok", teams: found.map((t) => ({ ...line(t), streetball_seasons: season ? seasonLinesForTeam(season, t.value).map((l) => ({ season: l.season + 1, wins: l.wins, losses: l.losses, points: l.points, season_over: l.season < season.current, champions: season.champions.some((c) => c.season === l.season && c.team === t.value) })) : "unavailable" })), note: "A Streetball win or loss is counted once per Baller that played, three a side." }
           }
         }
       }

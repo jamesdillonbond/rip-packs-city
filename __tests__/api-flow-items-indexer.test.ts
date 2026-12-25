@@ -24,7 +24,8 @@ vi.mock("next/server", async (importOriginal) => {
 vi.mock("@/lib/supabase", () => ({
   supabaseAdmin: {
     from: () => ({}),
-    rpc: async (_fn: string, args: Record<string, unknown>) => {
+    rpc: async (fn: string, args: Record<string, unknown>) => {
+      if (fn === "refresh_ballerz_trait_board") return board()
       logged.push(args)
       return { data: null, error: null }
     },
@@ -41,11 +42,15 @@ vi.mock("@/lib/flow-items/openings", () => ({
   writeOpenings: (...a: unknown[]) => openWrite(...a),
 }))
 vi.mock("@/lib/flow-items/catalog", () => ({ readPackTemplates: async () => [], readBallerzTemplates: async () => [] }))
-vi.mock("@/lib/flow-items/chain", () => ({ getSealedHeight: async () => 100, runScript: async () => ({}) }))
+vi.mock("@/lib/flow-items/chain", () => ({ getSealedHeight: async () => 100, runScript: async () => ({}), readFromHolders: async () => new Map() }))
 const clubWalk = vi.fn()
 vi.mock("@/lib/flow-items/mfl-clubs", () => ({ runMflClubWalk: (...a: unknown[]) => clubWalk(...a) }))
 const trophies = vi.fn()
 vi.mock("@/lib/trophy/mfl-trophy", () => ({ refreshMflTrophies: (...a: unknown[]) => trophies(...a) }))
+
+const census = vi.fn()
+const board = vi.fn()
+vi.mock("@/lib/flow-items/census", () => ({ runBallerzCensus: (...a: unknown[]) => census(...a), scanGaiaDeposits: vi.fn(), applyGaiaDeposits: vi.fn() }))
 
 const url = "https://t/api/flow-items-indexer"
 const TOKEN = "flow-items-token"
@@ -66,6 +71,20 @@ describe("POST /api/flow-items-indexer", () => {
     write.mockReset().mockResolvedValue({ written: 1, itemsWritten: 0 })
   openScan.mockReset().mockResolvedValue(okOpenings)
   openWrite.mockReset().mockResolvedValue({ opens: 0, deliveries: 0, items: 0 })
+  })
+
+  it("mode=census rebuilds the stored trait board; a failed rebuild fails the run and says so, and keeps a census error", async () => {
+    const run = () => POST(makeReq({ url: `${url}?mode=census`, auth: `Bearer ${TOKEN}` }))
+    census.mockImplementation(async () => ({ ok: true, error: null, counts: { ballerz_read: 9793, ballerz_written: 9793 } }))
+    board.mockResolvedValue({ data: { total: 9902, traits: 142 }, error: null })
+    expect((await run()).status).toBe(200)
+    expect(logged.at(-1)).toMatchObject({ p_ok: true, p_extra: { trait_board_values: 142 } })
+    board.mockResolvedValue({ data: null, error: { message: "canceling statement" } })
+    expect((await run()).status).toBe(500)
+    expect(logged.at(-1)).toMatchObject({ p_ok: false, p_extra: { trait_board_values: null, ballerz_read: 9793 } })
+    expect(String(logged.at(-1)!.p_error)).toContain("refresh_ballerz_trait_board: canceling statement")
+    census.mockImplementation(async () => ({ ok: false, error: "2 batches failed", counts: {} }))
+    expect(((await (await run()).json()) as { error: string }).error).toContain("2 batches failed; refresh_ballerz_trait_board")
   })
 
   it("mode=mfl-clubs refreshes the pinned trophies after the walk; a failure there fails the run and says so", async () => {

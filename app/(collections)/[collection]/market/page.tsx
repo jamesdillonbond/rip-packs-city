@@ -33,6 +33,13 @@ export async function generateMetadata(props: {
       alternates: { canonical: "/ballerz/market?kind=versus" },
     };
   }
+  if (registry?.id === "ballerz" && (await props.searchParams).kind === "pickup") {
+    return {
+      title: "BALLERZ 3-on-3 Odds — Who Wins a Streetball Pickup Game",
+      description: "Pick three Ballerz a side, lace their Sneakerz, and see who wins a Streetball Pickup game by the contract's own rules, with the salary cap and squad lifts counted.",
+      alternates: { canonical: "/ballerz/market?kind=pickup" },
+    };
+  }
   if (registry?.id !== "mfl") return {};
   const view = mflViewFrom(await props.searchParams);
   if (view === "players") return {};

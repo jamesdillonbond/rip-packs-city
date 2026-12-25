@@ -363,7 +363,16 @@ export async function POST(req: NextRequest) {
   if (mode === "census") {
     await writeInvocationHeartbeat({ pipeline: CENSUS_PIPELINE, startedAtMs: start })
     const r = await runBallerzCensus(db, { runScript, readFromHolders }, new Date().toISOString())
-    const extra = { ...r.counts, elapsed_ms: Date.now() - start }
+    const extra: Record<string, unknown> = { ...r.counts }
+    // The Traits and Teams boards count located Ballerz and their collectors, which only this run changes:
+    // rebuild the stored board now (2026-12-24). A failed rebuild keeps the last one and fails the run.
+    const { data: tb, error: tbErr } = await db.rpc("refresh_ballerz_trait_board")
+    extra.trait_board_values = tbErr ? null : ((tb as { traits?: number } | null)?.traits ?? null)
+    if (tbErr) {
+      r.ok = false
+      r.error = [r.error, `refresh_ballerz_trait_board: ${tbErr.message}`].filter(Boolean).join("; ")
+    }
+    extra.elapsed_ms = Date.now() - start
     await logRun(CENSUS_PIPELINE, startedAt, {
       found: Number(r.counts.ballerz_read ?? 0),
       written: Number(r.counts.ballerz_written ?? 0),

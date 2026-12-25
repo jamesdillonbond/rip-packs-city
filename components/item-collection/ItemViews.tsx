@@ -80,6 +80,7 @@ import { FLOW_ITEM_UNITS, type FlowItemKind } from "@/lib/flow-items/registry"
 import { itemHref, itemSubtitle, shortAddress, shortDatePt, timeAgo } from "@/lib/flow-items/format"
 import { card, field, grid, h2, muted, Pager, SalesTable, Stat, Unavailable } from "@/components/item-collection/ItemParts"
 import { BallerzCatalog } from "@/components/item-collection/BallerzCatalog"
+import { BallerzPickup } from "@/components/item-collection/BallerzPickup"
 import { BallerzVersus } from "@/components/item-collection/BallerzVersus"
 import { BallerzOverviewPanels, readBallerzOverviewExtras } from "@/components/item-collection/BallerViews"
 import { SneakerzMarket, SneakerzOverviewPanel } from "@/components/item-collection/SneakerViews"
@@ -1062,6 +1063,7 @@ export async function ItemMarket({ collection, searchParams }: { collection: Col
 
   // Two Ballerz head to head (2026-12-24): ?kind=versus&a=…&b=….
   if (collection.id === "ballerz" && one(searchParams.kind) === "versus") return await BallerzVersus({ searchParams })
+  if (collection.id === "ballerz" && one(searchParams.kind) === "pickup") return await BallerzPickup({ searchParams })
   if (collection.id === "ballerz") return await BallerzCatalog({ searchParams, page })
 
   const view = mflViewFrom(searchParams)

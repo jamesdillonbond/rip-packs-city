@@ -545,10 +545,23 @@ describe("get_item_collection — BALLERZ stats, traits and teams", () => {
   })
   it("a team: rank, best Baller and Streetball season; an unknown team is said, a failed read is not 'no such team'", async () => {
     const out = await runItemCollectionTool({ ballerzTeam: "Portland Bats" }, "ballerz", tdeps())
-    expect((out.team as { teams: unknown[] }).teams).toEqual([expect.objectContaining({ rank_by_average_overall: 2, of_teams: 2, best_baller: { number: 518, overall: 94 }, streetball_seasons: [{ season: 1, wins: 8, losses: 4, points: 42, champions: true }] })])
+    expect((out.team as { teams: unknown[] }).teams).toEqual([expect.objectContaining({ rank_by_average_overall: 2, of_teams: 2, best_baller: { number: 518, overall: 94 }, streetball_seasons: [{ season: 1, wins: 8, losses: 4, points: 42, season_over: true, champions: true }] })])
     expect((await runItemCollectionTool({ ballerzTeam: "Lakers" }, "ballerz", tdeps())).team).toMatchObject({ status: "no_such_team" })
     expect((await runItemCollectionTool({ ballerzTeam: "Lakers" }, "ballerz", tdeps({ readBallerzTraitBoard: async () => ({ ok: false, error: "x" }) }))).team).toMatchObject({ status: "unavailable" })
     const noChain = await runItemCollectionTool({ ballerzTeam: "Portland Bats" }, "ballerz", tdeps({ readStreetballSummary: async () => ({ ok: false, error: "x" }) }))
     expect((noChain.team as { teams: Array<{ streetball_seasons: unknown }> }).teams[0].streetball_seasons).toBe("unavailable")
+  })
+  it("two Ballerz head to head: the page's odds and link; a missing number, a failed read and a bad ask are told apart", async () => {
+    const r = (template_id: number, baller_number: number, set_id: number, x: [number, number, number, number]) => ({ template_id, baller_number, set_id, team: "T", overall: 80, shooting: x[0], playmaking: x[1], defense: x[2], dunks: x[3], rarity_rank: 1 })
+    // #422 is shared: the main-set Baller answers, not Gaia set 1's.
+    const all = [r(68, 422, 1, [60, 60, 60, 60]), r(518, 422, 2, [92, 67, 76, 89]), r(614, 518, 2, [98, 86, 98, 84])]
+    const readBallerz = (async ({ number }: { number: number }) => ({ ok: true, value: { rows: all.filter((x) => x.baller_number === number), total: 1 } })) as never
+    const ask = async (n: unknown, over: Partial<ItemCollectionToolDeps> = {}) => (await runItemCollectionTool({ compareBallerNumbers: n } as never, "ballerz", tdeps({ readBallerz, ...over }))).head_to_head as Record<string, unknown>
+    const out = await ask([422, 518])
+    expect(out).toMatchObject({ status: "ok", horse: { baller_422_wins: "54%", baller_518_wins: "46%", best_shots: { baller_422: "dunk", baller_518: "midrange" } }, rumble: { baller_422_wins: "40%" } })
+    expect(String(out.page)).toContain("/ballerz/market?kind=versus&a=t518&b=t614")
+    expect(await ask([422, 99999])).toMatchObject({ status: "no_such_baller", message: "No minted Baller has the number 99999." })
+    expect(await ask([422, 422])).toMatchObject({ status: "error" })
+    expect(await ask([422, 518], { readBallerz: (async () => ({ ok: false, error: "x" })) as never })).toMatchObject({ status: "unavailable" })
   })
 })

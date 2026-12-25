@@ -102,10 +102,21 @@ export function parseBallerRef(raw: string | null | undefined): { template: numb
   return null
 }
 
-/** The head-to-head address of two Ballerz (template ids); one side may still be open. */
-export function versusHref(a: number | null, b: number | null = null): string {
+/** The head-to-head address of two Ballerz (template ids); a side, or its Sneaker, may still be open. */
+export function versusHref(a: number | null, b: number | null = null, sa: number | null = null, sb: number | null = null): string {
   const u = new URLSearchParams({ kind: "versus" })
-  if (a !== null) u.set("a", `t${a}`)
-  if (b !== null) u.set("b", `t${b}`)
+  for (const [k, v] of [["a", a], ["sa", sa], ["b", b], ["sb", sb]] as const) if (v !== null) u.set(k, `t${v}`)
+  return `/ballerz/market?${u.toString()}`
+}
+
+export interface SquadRef { baller: number; sneaker: number | null }
+
+/** The 3-on-3 address of one or two squads (template ids), each Baller with the Sneaker it laces. */
+export function pickupHref(a: SquadRef[], b: SquadRef[] = []): string {
+  const u = new URLSearchParams({ kind: "pickup" })
+  for (const [side, squad] of [["a", a], ["b", b]] as const) squad.slice(0, 3).forEach((x, i) => {
+    u.set(`${side}${i + 1}`, `t${x.baller}`)
+    if (x.sneaker !== null) u.set(`s${side}${i + 1}`, `t${x.sneaker}`)
+  })
   return `/ballerz/market?${u.toString()}`
 }
