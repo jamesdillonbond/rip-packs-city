@@ -220,6 +220,8 @@ Decided 12-04 ~11:00 AM PT on Trevor's instruction ("make decisions on these you
 
 **Falsifier.** If a night that kept these rules still shows a kill count 3 or more above the three nights before, the rules are not the lever: file it with the per-hour table and look at what else ran (the 12-04 handoff's "Failed / blocked" section has the six-night table to compare against).
 
+**Two limits of rule 5, measured 12-25 (a note, not a change to the rule).** `pipeline_runs` keeps about 73 hours, so the same window on the third night before cannot be read, and on the second night only if the session is short. And a session longer than one night should count each night by itself as well: a cumulative count since the start (17 against 13 at 6:05 AM PT 12-25) never returns under the line by waiting, while the night's own count (8 against 2 and 2) shows when it does. That night three of eight kills sat within 15 minutes of a code push, at seven pushes in nine hours.
+
 ## The two tasks, in one line each (moved verbatim from CLAUDE.md, 2026-09-19)
 
 - **`rpc-daytime-monitor`** — READ-ONLY, ~3-hourly. Sweeps health, files candidates to `docs/overnight/inbox/`. Ships nothing.
