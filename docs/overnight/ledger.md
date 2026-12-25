@@ -20,6 +20,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **"Top bid 0% of floor →"** on All Day edition 4070: a lone $1,000,000 ask over a $385 bid. Under 1% the chip is not shown.
 - **Parked, needs Trevor's yes:** migration `nfl_season_feed` (NFL standings and playoff results from ESPN). The approval prompt timed out 6:21 PM PT; nothing was applied.
 - **Checks:** types, lint ratchet, 580 related tests, the listings DB test on a scratch Postgres. The full preflight was stopped at the component-coverage step (two CPU cores, over 15 minutes); its one failure before that was this migration's header wording, fixed. One read of mine hit the statement timeout (6:23 PM PT, a four-season sales query).
+- **A half-played week says so (same build, pushed ~6:42 PM PT):** Week 16 opened tonight with one game (HOU at PHI). From the final whistle until Sunday the overview strip would have called that one game "NFL Week 16: top lines", and again every Thursday. It now reads "top lines so far · 1 game" until Tuesday morning (`weekGamesSoFar`); never for the Super Bowl. Two new test cases.
 - **Pacing:** goes out behind the 6:22 and 6:27 PM code pushes, inside their build window.
 - **Revert:** revert the commit "All Day: official season names…"; DB: re-run `20261218235138`.
 
