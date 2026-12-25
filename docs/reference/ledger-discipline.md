@@ -377,3 +377,11 @@ The CI `Ledger no-clobber guard` compares the `^### ` headings of `HEAD~1` and `
 - **And the command shape that caused it:** a here-document ends the `&&` chain it sits in. Commands on the lines after its closing `EOF` run whether or not the chain before it succeeded. Put the splice in the same chain as the edit that prepares it, or check the placeholder count first.
 
 **A pushed heading is final (2026-12-24).** The no-clobber guard reads a reworded heading as a deleted entry, so turning a pushed "⏳ CODE waiting" heading into "shipped" reds that push (nothing is lost, and the next push is green). Leave the waiting entry's heading alone and write the outcome in its body, or add a new entry.
+
+## A code change that rides inside a docs commit (2026-12-24)
+
+`96ced2e0` is titled "docs: …" and holds the whole Road to the Super Bowl board. Code was staged, stashed for a rebase and popped back; the next `git commit` for the docs took everything staged. The site was fine, but the revert target has a misleading name and the red unit test looked like it came from a docs push.
+
+- **Before a docs commit, read `git diff --cached --stat`, not `git status`.** After it, read `git show --stat`. If code is in it and it is not pushed, reset and split.
+- **A new file under `lib/` meets tree-walking guards that no related-tests grep finds.** Run the whole suite (about 12 minutes on two cores) or `npm run preflight` before the first push of a new surface. The missed one was `a-search-box-matches-accented-names`: `main`'s unit shard stayed red for about an hour, and three other sessions spent time on it.
+- **When you promise other sessions a fix, give a time and keep it, or tell them to take it.** The promised one-line fix missed its slot; two others then carried it, and the merge doubled an import.

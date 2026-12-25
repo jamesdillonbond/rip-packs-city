@@ -316,3 +316,13 @@ Panini burns: "should I burn my commons?", "what are Block Points worth?", "whic
 - **A burn is compared with a card's FMV, never its ask.** The value is the best points pack's last sale divided by the cards it takes, before fees. No measured rate = no value and no verdict.
 - Kept apart: read failed, never read yet, old read, name never seen (never "holds none"), name seen only on listings (a floor).
 - Every answer carries that burning is permanent. The tool reads; it never burns.
+
+## Hand over both halves of a split (2026-12-24)
+
+Asked live which NFL teams were still alive, the bot had every number right and three claims wrong. Each came from what the tool gave it (`lib/concierge/allday-playoff-race.ts`, `edition-metadata.ts`):
+
+- **Only `teams_alive` was sent, so it said "none has been eliminated"** with 14 teams out. A tool that lists part of a set must send the size of the rest and say what the list leaves out (`teams_out`, `rows_scope`).
+- **A tally with no unit in its name was read as the nearest metric.** `champion_vs_teams_that_missed` counts price and was reported as sales. Put the measure in the key.
+- **An internal number beside its public name gets printed.** All Day's `series_number` 7 went out next to "2024 Season", so All Day rows no longer carry it.
+
+A test question uses a session id that starts `qa-`, `smoke-` or `cowork-`; those are filed as internal tests without the smoke token.

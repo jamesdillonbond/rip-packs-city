@@ -81,6 +81,8 @@ How it decides an owner: the latest `<C>.Deposit` or Cadence-1 `NonFungibleToken
 
 **All Day editions (2026-12-24, `20261224210431`).** `CensusConfig.editionTopN` (All Day only, 5) adds kind `edition` to the same query: the five biggest holders of each edition by count, ties by lowest serial (`low_serial`, NULL on team and player rows), keyed by `editions.external_id`. `get_allday_edition_top_owners` reads it for the edition page's Top Owners section, which shows nothing until a census has returned editions. 36 editions with neither player nor team are not in the map, so they get no section. At most 29,160 extra rows, ~58 credits a cycle (estimate). The other three queries are unchanged.
 
+**Will January's credits cover it? (worked out 12-24 from Dune's own usage list.)** A census is billed twice: the query (12-14: Top Shot 112, All Day 73, Golazos 57, Pinnacle 41 = 283) and reading its rows (about 2 credits per 1,000: about 96,000 rows, 190). With the new edition rows that is **about 530 for all four**. ⚠ The Top Owners cost is almost all reading, so `executionCostCredits` does not show it: read `getUsage` grouped by query and product. Trevor gave January's credits to the old pack-history load first (12-18), which needs about 3,335 of 4,000 from Jan 14. Both fit with roughly 130 to spare. If the load runs out, the Jan 17 task pauses Dune, the Monday censuses log `budget_stopped` (planned, not a defect), and the next chance is Mon 02-15, after the cycle resets on 02-13 at 4 PM PT.
+
 The page needs nothing else: `get_entity_top_fans.census_complete` flips to true when a collection's run source is `dune_census`, and the server stops sending a partial ranking before that (`rankingIsCensus`).
 
 ## First run after the 12/14 reset — the controlled order

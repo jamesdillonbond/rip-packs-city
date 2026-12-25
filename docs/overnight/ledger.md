@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 11:57 PM PT — ✅ read back + 📌 DOCS — the NFL All Day thread closes: every automatic run worked, one more check scheduled (claude.ai cloud chat, Trevor 11:54 PM PT: "Work through anything still unresolved … before I archive this thread")
+- **Read back:** `nfl-season-feed` 10:01 and 10:05 PM, `allday-playoff-race` 9:11 and 11:11 PM, all ok; the board holds tonight's HOU at PHI result; the overview says "NFL Week 16: top lines so far"; CI is green on `main`.
+- **Scheduled, its own session:** Wed 03-03 10:40 AM PT, the season close (`trig_01QtNSRBp1odTMrz78N5AucN`, read-only). Revert: delete that task.
+- **Docs:** jobids 1072, 1073, 1080 and 1081 in the schedule reference; the NFL feed in `player-identity.md`; "hand over both halves" in `concierge.md`; the mistitled commit and the red shard in `ledger-discipline.md`; January's Dune credit sum in `top-fans.md` (pack history about 3,335 plus the four censuses about 530, of 4,000).
+- No code, no database change.
+
 ### 2026-12-24 · 11:59 PM PT — 📚 docs + one scheduled task rewritten — Ballerz stats-and-traits thread closed (Trevor, 11:54 PM PT: finish what is open, scheduled tasks outside the thread, docs and memory, then archive)
 
 - **Task `trig_01JKAM3DCcPsvCdeqwJX7zYf`, 12-28 10:17 AM PT:** it still planned to rewrite the Flow EVM read, which shipped 12-24. It is now a read-only check that the holder census (with its three stored boards) and the EVM read ran by themselves every morning since 12-25. Same time, own session. No scheduled task is tied to the thread.

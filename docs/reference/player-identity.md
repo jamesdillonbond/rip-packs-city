@@ -67,6 +67,13 @@ Trevor asked whether player performance can be tied to moments, cards and market
   - **ESPN search queries by the NAME** (`231056`, `rpc_urlencode`): the slug split "J.T." / "O'Neill" / "Ke'Bryan" into fragments ESPN returns 0 for. The link rule is still exact slug equality.
   - ⭐ **Cross-checks:** ID-verified LALIGA vs linked ESPN DOB agreed 105 / 105. And the reverse caught ESPN errors: five Golazos ESPN links whose namesake passed the era test contradicted LALIGA (Pepe → a Brazilian b. 1997 while the chain says Portugal; Claudio Bravo → an Argentine b. 1997 while the chain says Chile; Rodri; Jordi Masip; Javi Sánchez). `refresh_golazos_espn_crosswalk` now fails an ESPN candidate whose DOB contradicts a LALIGA DOB identified without ESPN, and runs `refresh_laliga_official_bio()` after itself. **An age-at-match era test cannot separate two namesakes of plausible age — a second, independent identity source can.**
 
+## NFL standings and playoff results (ESPN, database lane, 2026-12-24)
+
+- **Tables:** `nfl_team_standings` (record, conference seed, clinched or eliminated), `nfl_postseason_games` (round 1 Wild Card, 2 Divisional, 3 Conference Championship, 4 Super Bowl; seasons 2022 on), `nfl_season_feed_requests` (the request log). Writer `sync_nfl_season_feed(p_history integer[])`, pg_net, no key. `season` is the year the season starts: the February 2027 Super Bowl is season 2026.
+- ⚠ **ESPN writes Washington `WSH`** and people type `WAS`; the readers accept both.
+- **An unfinished game keeps `winner_abbr` and both scores NULL.** A pairing ESPN has not named yet is not a team.
+- Readers: `v_insights_allday_playoff_race` (status champion, in, hunt, out) and `lib/insights/allday-playoff-race.ts`. The Pro Bowl is not a playoff game and is never stored.
+
 ## Maintenance — what a future pass adds by hand
 
 - **A new father/son, an unrelated same-name pair, or a rename** → a `player_relations` row (and an alias for the other spelling of a rename). The same-base-name query is in the header of migration `20260926011020`; the resolver reports an unrecorded pair as "kinship NOT recorded", never guesses.
