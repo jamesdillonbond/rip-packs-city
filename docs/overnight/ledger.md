@@ -12,6 +12,16 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 11:33 PM PT — 🗄 DB live 10:08 PM PT, 🩹 CODE right behind Candy's 11:33 PM PT push — Pinnacle: old burns are not unsold stock, and the concierge knows how many copies are left (Cowork cloud, attended: Trevor "Keep going", 9:28 PM PT)
+
+- **Read back 10:06 PM PT** (`017267029`, live 10:04): all five studio buttons answer with the right studio, `studio=Marvel` is a 400, Merlin leads "Most burned" (73 %, 91 left), a wallet's burns show.
+- **Correction to the 10 PM entry and to the header of `20261225053216`:** they imply no RPC page showed all-time burns. The pin page's Market Cap box already did. The board, its ranking and the Mint card did not.
+- **Fault found on that page and fixed** (`20261225060815`, a function body): Top Owners said "263 copies sit with Disney Pinnacle's own accounts (unsold stock or locked pins)" of a pin with 242 burned. A copy burned before RPC began reading burns is still with the issuer's account in the owner map. `get_pinnacle_pin_top_owners` takes those out by the issuer's count: Merlin reads 21. Measured on all 1,517 pins that rank owners: 9,145 such copies on 152 pins, never more than the issuer's own copies, so no collector's count moves; what is left (111,011) matches the issuer's unreleased + locked (110,140).
+- **Concierge** (asked live 10:10 PM PT): "which pins had most of their mint burned" answered Goofy, 18 %, from the burns board that starts 12-10; "how many Merlin pins are left" could not be answered. New reader `lib/concierge/pinnacle-scarcity.ts`: board `pinnacle_scarcity` takes a pin, `most_burned` or `fewest_left`.
+- **Copy:** the scarcity board's note no longer says "keyed by render_id".
+- **Tests:** three new cases in `pinnacle_burned_pins_are_not_held.sql`; `__tests__/concierge-pinnacle-scarcity.test.ts`; a pasted `),fmv_usd.gt.0` cannot add a filter.
+- **Revert:** `git revert` "Pinnacle concierge: copies left"; the function from `20261225020150`.
+
 ### 2026-12-24 · 11:32 PM PT — ⏳ CODE at about 12:25 AM PT — the post-deploy page check will count main headings (Claude Code cloud, evening-audit thread, Trevor "Keep going" 5:53 PM)
 
 - **What is coming.** `e2e/healthy-page.ts`, the check `E2E DOM Smoke` runs on 109 pages after every deploy, will fail a page that renders more than one `<h1>`. Its header has listed "double-h1" as one of the shapes it exists for and nothing in it counted a heading, which is how the two Ballerz views in the 10:33 PM entry got out. Two files under `e2e/`, no page or route changes.
