@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-25 · 12:31 AM PT — 🗄 DB live 12:08 AM PT — a new Panini product takes its pack's name; Combat Anthology reads right on the site (Cowork cloud, Panini thread, Trevor 12:07 AM PT: "Yes")
+
+- **Migration `20261225080801`:** one function, `panini_name_products_from_asset_path()`. Read back: body md5 equals the file, anon EXECUTE false, drift 0. Run once by hand at 12:16 AM PT: named 2459 from 317 of its 338 cards, 0 products left unnamed. It runs by itself every 3 hours (next 1:15 AM PT).
+- **Live 12:31 AM PT:** `/panini-blockchain/product/2026-panini-nft-combat-anthology-fight` answers 200 with the name in its title. The old address, `product/panini-product-2459`, is a 404; it existed for about six hours.
+- **Revert:** in the migration's header.
+
 ### 2026-12-25 · 12:29 AM PT — ⚡ code + 📌 scheduled task — physical cards: take an opened box off your sealed list, download the sealed list; thread closed (Cowork cloud, Trevor 12-24 11:54 PM PT: "Work through anything still unresolved … before I archive this thread")
 
 - **Code:** after packs are logged, sealed products from that set are offered with "Take one off"; `GET /api/physical/export?what=sealed`. Preview accounts only. No database change.

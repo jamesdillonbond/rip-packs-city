@@ -4,11 +4,11 @@
 
 **Rewrite rule for whoever edits this next: a focus file STEERS the next night, it is not an archive.** If a section is describing something that shipped more than ~a week ago and is not still a live trap, move it to the ledger and delete it here. A stale steer is worse than no steer.
 
-## STEER — added 2026-12-25 12:04 AM PT (Panini thread, archived after this) — three Panini reads; none has a task of its own
+## STEER — added 2026-12-25 12:04 AM PT (Panini thread, archived after this) — two dated Panini reads; none has a task of its own
 
 Record: top block of `docs/strategy/collections/panini.md`. The pass that finds one done removes it here.
 
-1. **Needs Trevor's yes in an attended session:** `docs/pending-sql/20261224-panini-name-new-product-from-pack.*` names 2026 Combat Anthology, which reads "Panini product 2459" on the site. It can also fix itself: `select name from panini_products where set_id = 2459`. If that has a name, delete the two files; the rule is still worth having for the next drop.
+1. ✅ Done 12-25 (`20261225080801`): a new product takes its pack's name.
 2. **On or after 2026-12-31: 2026 Flawless World Cup Soccer** (a Dutch auction from $1,000, about 12-30). Its `panini_products` rows should have `walk_cards`, a `property_slug` and a name within a day of the drop: `select set_id, name, walk_cards, property_slug, last_grid_items from panini_products where first_seen_at > '2026-12-25'`.
 3. **On or after 2027-02-01: crafting.** Its events close Jan 31, 7 AM PT. `/panini-blockchain/challenges#crafting` should say none is running, or list the next ones, and never keep showing the old ones as open.
 
