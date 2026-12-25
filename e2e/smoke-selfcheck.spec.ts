@@ -33,6 +33,26 @@ const HEALTHY = `<!doctype html><html><head><title>RPC</title></head><body>
   <main>${CONTENT}</main>
 </body></html>`
 
+// Two main headings on one page: the collection banner's and a mounted view's
+// own. 200, a full <main>, no error sign, nothing in the console. Only the
+// heading count can see it. The control below is the same page with the view's
+// title as an <h2>.
+const DOUBLE_H1 = `<!doctype html><html><head><title>RPC</title></head><body>
+  <h1>Ballerz Market</h1>
+  <main><h1>Head to head</h1>${CONTENT}</main>
+</body></html>`
+
+const BANNER_H1_VIEW_H2 = `<!doctype html><html><head><title>RPC</title></head><body>
+  <h1>Ballerz Market</h1>
+  <main><h2>Head to head</h2>${CONTENT}</main>
+</body></html>`
+
+// A page that titles itself without an <h1>. The heading count does not claim
+// this is broken, and this fixture keeps it from starting to.
+const NO_H1 = `<!doctype html><html><head><title>RPC</title></head><body>
+  <main><h2>Insights</h2>${CONTENT}</main>
+</body></html>`
+
 const ERROR_BOUNDARY = `<!doctype html><html><body>
   <h2>Application error: a client-side exception has occurred</h2>
 </body></html>`
@@ -356,6 +376,9 @@ test.beforeAll(async () => {
       res.end(body)
     }
     if (url.startsWith("/healthy")) html(HEALTHY)
+    else if (url.startsWith("/double-h1")) html(DOUBLE_H1)
+    else if (url.startsWith("/banner-h1-view-h2")) html(BANNER_H1_VIEW_H2)
+    else if (url.startsWith("/no-h1")) html(NO_H1)
     else if (url.startsWith("/error-boundary")) html(ERROR_BOUNDARY)
     else if (url.startsWith("/server-exception")) html(SERVER_EXCEPTION)
     else if (url.startsWith("/not-found-boundary")) html(NOT_FOUND_BOUNDARY)
@@ -516,6 +539,21 @@ test("PASSES a page with ambient console noise (does not cry wolf)", async ({ pa
   // helper the monitor would be permanently red and would stop being read —
   // strictly worse than not having it. Measured production noise, reproduced.
   await assertHealthyPage(page, { path: `${base}/ambient-noise`, name: "ambient noise" })
+})
+
+test("FAILS a page with two <h1>: the banner's and a mounted view's own", async ({ page }) => {
+  // Every other assertion passes here: 200, a full <main>, no error sign.
+  await expect(
+    assertHealthyPage(page, { path: `${base}/double-h1`, name: "double h1 fixture" }),
+  ).rejects.toThrow(/rendered 2 <h1> elements \("Ballerz Market", "Head to head"\)/)
+})
+
+test("PASSES the same page when the view titles itself with an <h2> — the control", async ({ page }) => {
+  await assertHealthyPage(page, { path: `${base}/banner-h1-view-h2`, name: "banner h1, view h2" })
+})
+
+test("PASSES a page with no <h1> — the heading count bans two, it does not demand one", async ({ page }) => {
+  await assertHealthyPage(page, { path: `${base}/no-h1`, name: "no h1 fixture" })
 })
 
 test("FAILS a page rendering a client-side error boundary", async ({ page }) => {

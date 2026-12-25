@@ -179,6 +179,33 @@ export async function assertHealthyPage(page: Page, check: PageCheck): Promise<v
     ).toBe(true)
   }
 
+  // ── ONE MAIN HEADING, NOT TWO ─────────────────────────────────────────────
+  //
+  // The header of this file has listed "double-h1" among the shapes this check
+  // exists for since it was written, and until 2026-12-24 nothing in the body
+  // counted an <h1>: the claim was untested. Two Ballerz Market views shipped
+  // that day with two (the collection banner's and the view's own title) and
+  // were found by hand. A collection tab gets its <h1> from the banner
+  // (components/CollectionHeading.tsx) unless the tab is listed there as owning
+  // one, so a view that brings its own title as an <h1> doubles it, and the
+  // page still returns 200, fills its <main> and logs nothing.
+  //
+  // Read after the settle above, when streamed segments have been swapped in:
+  // counted earlier, a fallback and its replacement can both be in the DOM.
+  //
+  // ⚠ WHAT THIS DOES NOT CLAIM. A page with NO <h1> passes. That is a separate
+  // question (some pages title themselves another way), and it was not measured
+  // as broken, so it is not asserted.
+  const h1Texts = await page
+    .locator("h1")
+    .evaluateAll((els) => els.map((el) => (el.textContent || "").replace(/\s+/g, " ").trim().slice(0, 60)))
+    .catch(() => [] as string[])
+  expect(
+    h1Texts.length,
+    `${check.path} rendered ${h1Texts.length} <h1> elements (${h1Texts.map((t) => JSON.stringify(t)).join(", ")}) — ` +
+      `a page has one main heading; a view mounted under the collection banner titles itself with an <h2>`,
+  ).toBeLessThanOrEqual(1)
+
   // ── DID THE IMAGES ACTUALLY PAINT? ────────────────────────────────────────
   //
   // 🚨 THE CLASS THIS CATCHES, AND WHY NOTHING ELSE COULD. Until 2026-09-04 this
