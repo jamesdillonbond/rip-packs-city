@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 6:00 PM PT — 🗄 DB — Ballerz: the trait board is stored once a day instead of built on every read
+
+- **Why:** the daytime monitor filed it at 5:33 PM PT. `get_ballerz_trait_board()` (shipped this morning) averaged 5.5 s and peaked at 16 s over 20 calls, past the reader's 8 s limit on the binder, search and Baller pages.
+- **DB, live 6:00 PM PT:** `20261225020022` (`ballerz_trait_board_store`, one row; `build_` and `refresh_ballerz_trait_board()`; the reader keeps its name). 2.2 s and 12,562 blocks before, 2 ms and 266 after, content identical. anon has no access to any of it.
+- **Rebuild:** by the daily holder census, in the code push that follows at 6:53 PM PT. Until then the stored board is this evening's, which is current: holders change only when the census runs.
+- **A twin, removed:** the evening-audit thread queued the same fix in `docs/pending-sql` at 6:04 PM. Those files are deleted so nobody applies both.
+- **Revert:** in the migration's header.
+
 ### 2026-12-24 · 6:15 PM PT — 🗄 DB live, ⏳ CODE next — Candy: "still sealed" counted opened packs, corrected before it first showed; Gold Series and DC pack odds (Cowork cloud, attended: Trevor "Do all you can yourself from here, don't send anything", 5:53 PM PT)
 
 - **`20261225020321_audit_20261224_candy_sealed_pack_supply_collectors_only`** (applied 6:03 PM PT): the view leaves `candy_house_wallets` out. An opened Candy pack is not burnt, its token goes back to Candy: all 2,414 All-Star tokens exist and Candy holds 1,937. The view was behind its three-day gate, so no wrong count was ever shown. `security_invoker=on` and no anon grant read back.

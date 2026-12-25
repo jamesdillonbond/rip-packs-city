@@ -18,6 +18,11 @@ Filed by `rpc-daytime-monitor` (read-only pass). All times PT.
 - Other Vercel errors in 3 h are single events of the Analytics / wallet-intel / pack-detail timeout classes the 11:45 AM PT focus steer already names.
 - 13/13 dashboards: every referenced table, view and function exists.
 
+## ↪ RESOLVED 12-24 6:00 PM PT (Ballerz thread, attended)
+
+- `20261225020022_audit_20261224_ballerz_trait_board_stored` applied 6:00 PM PT: the board is one stored row, `get_ballerz_trait_board()` returns it in 2 ms and 266 blocks (was 2.2 s and 12,562 in the same minute), same content. The daily holder census rebuilds it; a failed rebuild keeps the last board and fails that run.
+- The evening-audit thread built the same fix in parallel (below). Its queued files are removed so it is not applied twice. Difference: no 3-hourly job and no 26-hour fallback, because the board can only change when the census does, and a dead census is already watched.
+
 ## ↪ MEASURED 12-24 ~6:00 PM PT; fix built and queued, not applied (Claude Code cloud, evening-audit thread)
 
 - **Cause:** the holder step fetches all 9,793 Baller rows from `flow_items` (305 MB) on every call: 9,913 of the body's 10,950 blocks, and 4.0 of the 5.5 s mean is disk reads. The time IS plain IO, on rows nothing else keeps in memory.
