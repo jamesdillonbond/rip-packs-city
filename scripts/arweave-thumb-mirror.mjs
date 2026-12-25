@@ -23,7 +23,12 @@
 // day hides the day a gateway really is down. They are now "cannot be mirrored": listed by id and reason, left out
 // of the failure share, and bounded by their own share so a mass of them (the source or this rule changed) is
 // still a red run. The route serves both by its usual fail-open to the original. Only what is KNOWN to be
-// permanent goes there: a 200 text/html, a timeout or one gateway's video beside another's error stays a failure.
+// permanent goes there: a 200 text/html, a timeout or a 404 on every gateway stays a failure.
+//
+// ONE GATEWAY'S "VIDEO" IS ENOUGH (corrected the same afternoon). The first version asked EVERY gateway to say so.
+// Its first real run was red again: arweave.net timed out for the video's id while Candy's gateway answered
+// 200 video/mp4. A transaction id names fixed bytes with a fixed type, so one gateway's answer describes the id
+// on all of them; asking for both made the job red whenever either gateway was slow for that one id.
 
 import sharp from "sharp"
 import { pathToFileURL } from "node:url"
@@ -114,8 +119,8 @@ async function mirroredWidths({ url, headers }, id) {
 }
 
 /**
- * The original's bytes, or `buf: null` with what each gateway answered. `video: true` only when EVERY gateway
- * answered 200 with a video type: then there is no image to resize, today or on any later run.
+ * The original's bytes, or `buf: null` with what each gateway answered. `video: true` when no gateway served an
+ * image and at least one answered 200 with a video type: the id is a video on every gateway, on every later run.
  */
 export async function download(id) {
   const attempts = []
@@ -138,7 +143,7 @@ export async function download(id) {
       attempts.push(`${host}:${err?.name === "TimeoutError" ? "timeout" : "error"}`)
     }
   }
-  return { buf: null, attempts, video: videos === GATEWAYS.length }
+  return { buf: null, attempts, video: videos > 0 }
 }
 
 async function upload({ url, headers }, id, width, bytes) {

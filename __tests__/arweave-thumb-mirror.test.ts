@@ -141,23 +141,33 @@ describe("the backfill job and the route agree", () => {
 // were 2 of 10 tried (2 of 2 on a quiet day), so the job would have been red daily and a dead gateway would have
 // looked like any other day. Pinned: those two are "cannot be mirrored", a real failure is still a red run, and
 // only what is known to be permanent is ever moved out of the failures.
+//
+// INVERTED the same afternoon: the first version (and this file) required EVERY gateway to say "video". The job's
+// first real run on it was red again, because arweave.net timed out for that id while Candy's gateway answered
+// 200 video/mp4. A transaction id names fixed bytes, so one gateway's answer is the answer.
 describe("the backfill job has three outcomes", () => {
   const video: Handler = () => new Response("x", { status: 200, headers: { "content-type": "video/mp4" } })
   const html: Handler = () => new Response("<html>", { status: 200, headers: { "content-type": "text/html" } })
   const dead: Handler = () => { throw new Error("ECONNRESET") }
   const load = () => import("../scripts/arweave-thumb-mirror.mjs")
 
-  it("art that EVERY gateway serves as a video is named a video", async () => {
+  it("art a gateway serves as a video is named a video, whatever the other gateway did (12-25: arweave.net timed out, Candy's said video)", async () => {
     const s = await load()
     routes({ [MAIN]: video, [CANDY]: video })
-    const got = await s.download(ID)
-    expect([got.buf, got.video]).toEqual([null, true])
-    expect(got.attempts).toEqual(["arweave.net:200:video/mp4", "candy.permaweb.services:200:video/mp4"])
+    const both = await s.download(ID)
+    expect([both.buf, both.video]).toEqual([null, true])
+    expect(both.attempts).toEqual(["arweave.net:200:video/mp4", "candy.permaweb.services:200:video/mp4"])
+    const cases: [Handler, Handler][] = [[dead, video], [video, dead], [gone, video], [video, gone], [video, html], [html, video]]
+    for (const [a, b] of cases) {
+      routes({ [MAIN]: a, [CANDY]: b })
+      const got = await s.download(ID)
+      expect([got.buf, got.video]).toEqual([null, true])
+    }
   })
 
-  it("anything short of that is NOT called a video: one gateway down, a 404, or a 200 that is a web page", async () => {
+  it("with NO gateway saying video, nothing is called one: gateways down, a 404, or a 200 that is a web page", async () => {
     const s = await load()
-    const cases: [Handler, Handler][] = [[video, gone], [gone, video], [video, dead], [dead, video], [html, html], [video, html], [gone, gone]]
+    const cases: [Handler, Handler][] = [[html, html], [gone, gone], [dead, dead], [dead, gone], [html, dead], [gone, html]]
     for (const [a, b] of cases) {
       routes({ [MAIN]: a, [CANDY]: b })
       const got = await s.download(ID)
@@ -213,15 +223,16 @@ describe("the backfill job has three outcomes", () => {
       b.writeUInt32BE(zlib.crc32(b.subarray(12, 29)), 29)
       return b
     }
-    async function run(videoSecondGateway: Handler, uploadStatus = 200) {
+    async function run({ videoFirstGateway = video, imageGateway, uploadStatus = 200 }: { videoFirstGateway?: Handler; imageGateway?: Handler; uploadStatus?: number } = {}) {
       const s = await load()
       const small = await png()
       const huge = await overLimitPng()
       const uploads: string[] = []
       const gateways: Record<string, Handler> = {
-        [`${ARWEAVE_GATEWAYS[0]}${IMG}`]: ok(small),
-        [`${ARWEAVE_GATEWAYS[0]}${VID}`]: video,
-        [`${ARWEAVE_GATEWAYS[1]}${VID}`]: videoSecondGateway,
+        [`${ARWEAVE_GATEWAYS[0]}${IMG}`]: imageGateway ?? ok(small),
+        [`${ARWEAVE_GATEWAYS[1]}${IMG}`]: imageGateway ?? ok(small),
+        [`${ARWEAVE_GATEWAYS[0]}${VID}`]: videoFirstGateway,
+        [`${ARWEAVE_GATEWAYS[1]}${VID}`]: video,
         [`${ARWEAVE_GATEWAYS[0]}${HUGE}`]: ok(huge),
       }
       fetchMock.mockImplementation(async (u: unknown, init?: RequestInit) => {
@@ -248,7 +259,7 @@ describe("the backfill job has three outcomes", () => {
     }
 
     it("one image, one video, one over-limit image among 100 already mirrored: mirrors the one, names the other two, and is green", async () => {
-      const r = await run(video)
+      const r = await run()
       expect(r.code).toBe(0)
       expect(r.summary).toMatchObject({ attempted: 103, already_complete: 100, mirrored: 1, failed: 0, cannot_mirror: { video: 1, over_pixel_limit: 1 }, not_attempted: 0 })
       expect(r.uploads).toEqual(s_keys(IMG))
@@ -257,15 +268,24 @@ describe("the backfill job has three outcomes", () => {
       expect(r.lines.some((l) => l.includes("✗"))).toBe(false)
     })
 
-    it("the same run with the second gateway down for that art is a FAILURE and a red run", async () => {
-      const r = await run(dead)
-      expect(r.summary).toMatchObject({ mirrored: 1, failed: 1, cannot_mirror: { video: 0, over_pixel_limit: 1 } })
-      expect(r.lines.some((l) => l.includes("✗") && l.includes(VID))).toBe(true)
-      expect(r.code).toBe(1)
+    it("the 12-25 afternoon run: the first gateway times out for the video and the second says video, and the run is still green", async () => {
+      const r = await run({ videoFirstGateway: dead })
+      expect(r.summary).toMatchObject({ mirrored: 1, failed: 0, cannot_mirror: { video: 1, over_pixel_limit: 1 } })
+      expect(r.lines.some((l) => l.includes("✗"))).toBe(false)
+      expect(r.code).toBe(0)
+    })
+
+    it("an image no gateway will serve is a FAILURE and a red run", async () => {
+      for (const down of [dead, gone, html]) {
+        const r = await run({ imageGateway: down })
+        expect(r.summary).toMatchObject({ mirrored: 0, failed: 1, cannot_mirror: { video: 1, over_pixel_limit: 1 } })
+        expect(r.lines.some((l) => l.includes("✗") && l.includes(IMG))).toBe(true)
+        expect(r.code).toBe(1)
+      }
     })
 
     it("an upload the mirror refuses is a FAILURE too, never 'cannot be mirrored'", async () => {
-      const r = await run(video, 500)
+      const r = await run({ uploadStatus: 500 })
       expect(r.summary).toMatchObject({ mirrored: 0, failed: 1, cannot_mirror: { video: 1, over_pixel_limit: 1 } })
       expect(r.code).toBe(1)
     })
