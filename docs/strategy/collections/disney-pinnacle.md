@@ -110,7 +110,7 @@ Read from the registry (`lib/collections.ts`), the shared `[collection]` routes,
 | Burns board: what happened to $1 pins, cheapest ask per finish | — | ✓ (12-24) | `/insights/pinnacle-burns`; the ask side of the Forge tool, ready for Prism values |
 | Pin page: copies burned | ✓ (burned count) | ✓ (12-24) | chip at 25+ copies or 5 % of the mint, linking the burns board |
 | Burns board: a wallet's extra copies, cheapest to give up first | — | ✓ (12-24) | `/insights/pinnacle-burns#your-spares`, `get_pinnacle_spares`; takes a Prism column once values are public |
-| Scarcity board and pin page: copies left after burns | — | ✓ (12-24) | `pinnacle_scarcity_supply` (issuer's all-time burned, daily, plus chain burns since); sorts `left`, `burned`; studio buttons fixed |
+| Scarcity board and pin page: copies left after burns | — | ✓ (12-24) | `pinnacle_scarcity_supply` (issuer's all-time burned, daily, plus chain burns since); sorts `left`, `burned`; studio buttons fixed; concierge board `pinnacle_scarcity` takes a pin or `most_burned` / `fewest_left` |
 | Insights: lock-event helper | ✗ | ✓ (12-24) | `/insights/pinnacle-set-locks`; add the next event to `LOCK_EVENTS` (`lib/pinnacle/set-locks-view.ts`) from its official rules |
 | Concierge: capsule odds | — | ✓ (12-06) | `get_insight_board` board `pinnacle_capsules`; never estimates odds for a pin outside a capsule release |
 | Top Sales board | ✓ | ✓ (new) | `v_pinnacle_top_sales` merged server-side; was an accepted filter that always read 0 rows |
