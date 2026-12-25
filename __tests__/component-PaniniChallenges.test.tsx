@@ -37,6 +37,14 @@ describe("Panini Challenges", () => {
     expect(groupSteps(read().challenges).map((g) => g.map((c) => c.id))).toEqual([[1, 2], [3]])
     expect(document.body.textContent).toContain("7:00 AM PT")
   })
+  it("keeps a series together when Panini folds the parallel into the subject, and two series of one product apart", () => {
+    // The Rolling Stones titles as read 2026-12-24: they showed as four boxes, in the order 1, 4, 2, 3.
+    const stones = (id: number, step: number, p: string) => ({ ...ch(id, `2026 Panini NFT Prizm The Rolling Stones - Rainbow - Ronnie Wood #8 Vertical ${p}`, step, []), steps: 4 })
+    const list = [stones(1, 1, "Disco"), stones(4, 4, "Orange Wave"), stones(2, 2, "Red Mojo"), stones(3, 3, "Yellow Scope")]
+    expect(groupSteps(list).map((g) => g.map((c) => c.id))).toEqual([[1, 2, 3, 4]])
+    const two = ["Jaquez", "Clark"].flatMap((who, i) => [1, 2].map((step) => ch(10 * (i + 1) + step, `2026 Panini NFT Prizm WNBA - Rainbow - P${step} - ${who}`, step, [])))
+    expect(groupSteps(two).map((g) => g.map((c) => c.id))).toEqual([[11, 12], [21, 22]])
+  })
   it("failed, never read, old and none are four different messages", () => {
     show(null)
     expect(document.body.textContent).toMatch(/Couldn.t load/)

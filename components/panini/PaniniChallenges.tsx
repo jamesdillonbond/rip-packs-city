@@ -118,15 +118,21 @@ export default function PaniniChallenges({ collection, initial, stale }: { colle
   )
 }
 
-/** Steps of one Rainbow series sit together, first step first: same product, same player, same end, same length. */
+/**
+ * Steps of one series sit together, first step first: same product, same number of steps, same end. Panini does not
+ * always repeat the subject on its own ("Ronnie Wood #8 Vertical Disco", "… Red Mojo"), so the subject only splits a
+ * product that runs two series at once, which shows as the same step number twice.
+ */
 export function groupSteps(list: PaniniChallenge[]): PaniniChallenge[][] {
-  const groups = new Map<string, PaniniChallenge[]>()
-  for (const c of list) {
-    const parts = c.title.split(" - ")
-    const k = c.steps ? [parts[0], parts[parts.length - 1], c.steps, c.ends_at].join("|") : `one|${c.id}`
-    groups.set(k, [...(groups.get(k) ?? []), c])
+  const by = (cs: PaniniChallenge[], key: (c: PaniniChallenge) => string) => {
+    const m = new Map<string, PaniniChallenge[]>()
+    for (const c of cs) m.set(key(c), [...(m.get(key(c)) ?? []), c])
+    return [...m.values()]
   }
-  return [...groups.values()].map((g) => g.sort((a, b) => (a.step ?? 0) - (b.step ?? 0)))
+  const parts = (c: PaniniChallenge) => c.title.split(" - ")
+  return by(list, (c) => (c.steps ? [parts(c)[0], c.steps, c.ends_at].join("|") : `one|${c.id}`))
+    .flatMap((g) => (new Set(g.map((c) => c.step)).size === g.length ? [g] : by(g, (c) => parts(c)[parts(c).length - 1])))
+    .map((g) => g.sort((a, b) => (a.step ?? 0) - (b.step ?? 0)))
 }
 
 function ChallengeGroup({ collection, steps }: { collection: string; steps: PaniniChallenge[] }) {
