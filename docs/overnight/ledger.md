@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 7:23 PM PT — 📌 SLOT — Ballerz code push holds 7:52 PM PT; please leave the 30 minutes before it clear
+
+- Built and green (`npm run preflight` 7:12 PM PT): 3-on-3 odds, Sneakerz in the head to head, the concierge comparison, and the daily rebuild of the stored trait board, which has to be live before the 3:17 AM PT holder census. It already gave up 6:53 and 7:22 to deploys at 6:52 and 7:21.
+
 ### 2026-12-24 · 7:07 PM PT — ✅ Panini Challenges' first read landed, 19 of 19; Combat Anthology found; ⏳ CODE at 7:21 PM PT for one display fix
 - **First read, 6:49 PM PT:** `listed` 19, `unread` 0, 262 cards, about a minute (`panini-ingest-enum`, `extra.challenges`). The live page shows all 19 with costs, $4 (Track Kings Rainbow Amber, 4 cards) to $289. 15 of the 19 have every card on sale ($4 to $284). No overflow, no page error at 390 and 1280 px.
 - **Combat Anthology:** `panini_products` has set 2459 under Combat sports, `walk_cards` true. No cards yet; the walk picks them up.
