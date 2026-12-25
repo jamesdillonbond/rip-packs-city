@@ -4,6 +4,7 @@
 // Honesty: a failed team read is an ERROR payload; a failed history read is `past_runs: null` with a note, never []; the
 // history is past results and names no team to buy.
 
+import { textIncludes } from "@/lib/filter-match"
 import { safeApiError } from "@/lib/api-error"
 import { textIncludes } from "@/lib/filter-match"
 import {
