@@ -29,7 +29,9 @@ Trevor, 5:54 PM PT: "Keep going." Dated samples, 12-24 PT.
 - **Feed:** `sync_nfl_season_feed()` (jobid 1080, 1 and 5 past even hours UTC) reads records and seeds all season and the four playoff rounds in January and February. **Market:** `refresh_allday_playoff_race()` (jobid 1081, 11 past odd hours UTC, about 5 s).
 - **It runs itself:** a beaten team turns "Lost in the Divisional round", the field closes when all six Wild Card pairings are known, and the 2026 season records its own history row 16 days after the Super Bowl (Feb 14, 2027).
 - **Cheapest ask is not a signal here:** every team has a Moment near $0.10. Sales change against all 32 teams together is the column to read.
+- **Concierge read back live, 8:47 PM PT:** right on every number; three wording causes fixed the same night (teams out, price vs sales, no chain series number on All Day).
 - **Check on Jan 17:** the first Wild Card results flip a team to out; the board names round and opponent for the winners.
+- **Scheduled, each in its own session (Trevor, 8:42 PM PT: "make sure it lives outside of this thread"):** Fri 12-25 10:40 AM PT first automatic runs and Week 16 (`trig_01YZcUh8utVNrF68jWEkLdon`); Sat 12-26 supply line per edition; Thu 01-14 lowest-ask line; **Sun 01-17 9:40 AM PT first beaten teams (`trig_01KYatRQs6831y8sd16QwTEH`)**; Mon 01-18 1:10 PM PT Top Owners. Each writes its result back into this file.
 
 ## ⭐ 2026-12-24 morning — the season is the news: Big Weeks, your players, Founding Collector (read first)
 

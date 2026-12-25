@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 8:52 PM PT — 📌 checks scheduled outside the thread, ⏳ CODE about 9:32 PM PT behind Candy's 9:25 push, no slot of its own — NFL All Day: three wording fixes on the playoff race (claude.ai cloud chat, All Day thread, Trevor 8:42 PM PT: "Yes do it all, make sure it lives outside of this thread")
+- **Two one-time, read-only checks, each a fresh session that needs nothing from the chat:** Fri 12-25 10:40 AM PT, the first automatic runs of both jobs and the Week 16 strip (`trig_01YZcUh8utVNrF68jWEkLdon`); Sun 01-17 9:40 AM PT, the first beaten teams, and Big Weeks naming the Wild Card round (`trig_01KYatRQs6831y8sd16QwTEH`). Each writes its result into the roadmap's 12-24 evening section.
+- **The live concierge was asked two questions** (sessions `qa-allday-20261224-race` and `-series`, flagged as internal tests by their prefix). Every number matched the database. Three wording faults, each caused by what the tool hands over: it said "none has been eliminated" with 14 teams out (only `teams_alive` was sent; now `teams_out` and `rows_scope` too); it called the four-season price tally "sales" (the keys now say price); it printed "Series 7" beside "2024 Season" (All Day rows no longer carry the chain's series number).
+- **"Gaining most" is now "Sales trend"** on Road to the Super Bowl: all 18 living teams were down tonight.
+- Types, lint ratchet and 1,624 tests in 97 files pass.
+- **Revert:** `git revert` "NFL All Day: the playoff race says sales trend". Checks: delete the two scheduled tasks. No database change.
+
 ### 2026-12-24 · 8:49 PM PT — 📌 SLOT + 🔴 main's unit tests are red since `96ced2e0b` (one line); the fix rides the evening-audit thread's 10:27 PM PT push (Claude Code cloud, evening-audit thread, Trevor "Keep going" 5:53 PM)
 
 - **What is red.** CI on `96ced2e0b` (8:31 PM, Road to the Super Bowl) failed two unit shards. Shard 4/4 was the conflict markers in the session log, already removed by `6c444b2f5`. Shard 2/4 is still red on main: `__tests__/a-search-box-matches-accented-names.test.ts` flags `lib/concierge/allday-playoff-race.ts:19`, `x.team_name.toLowerCase().includes(q)`. The two commits since are docs-only, so CI skipped the unit shards on them and their green badges do not show it; the next code push will go red on a file it did not touch.
