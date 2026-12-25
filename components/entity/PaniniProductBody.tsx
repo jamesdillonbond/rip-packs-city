@@ -28,6 +28,7 @@ import { PaniniCardTile, PaniniProductTile } from "@/components/panini/PaniniTil
 import Shelf from "@/components/ui/Shelf"
 import { productTabHref, type ProductNeighbours } from "@/lib/panini/catalogue"
 import { paniniProductHref } from "@/lib/panini/product-url"
+import { paniniLineHref } from "@/lib/panini/lines"
 
 /** "Players" -> "player"; anything not a plain -s plural reads "player". */
 function singular(plural: string | null | undefined): string {
@@ -116,6 +117,9 @@ export default function PaniniProductBody({
           <Link prefetch={false} href={productTabHref(collection, "packs", p.slug)} className="rpc-pill">Packs</Link>
           {p.product_set_ids.length > 0 ? (
             <Link prefetch={false} href={`/${collection}/sets?product=${p.product_set_ids[0]}`} className="rpc-pill">Track its sets</Link>
+          ) : null}
+          {neighbours?.line ? (
+            <Link prefetch={false} href={paniniLineHref(collection, neighbours.line.name)} data-testid="panini-product-line" className="rpc-pill">All {neighbours.line.name} · {neighbours.line.products}</Link>
           ) : null}
         </nav>
       </header>

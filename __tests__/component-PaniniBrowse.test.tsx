@@ -50,7 +50,18 @@ describe("PaniniBrowse", () => {
     expect(sheet.textContent).toContain("Leagues")
     expect(sheet.textContent).toContain("Entertainment")
     expect(screen.getByTestId("panini-browse-all").textContent).toContain("3 products")
+    // 2026-12-24: a line with two or more products has its own page, in the sheet and in what you type.
+    const lines = () => [...screen.getByTestId("panini-browse-lines").querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")])
+    expect(lines()).toEqual([["Prizm · 3", "/panini-blockchain/line/prizm"]])
+    fireEvent.change(screen.getByTestId("panini-browse-search"), { target: { value: "priz" } })
+    expect(lines()).toHaveLength(1)
     expect(sheet.textContent).not.toMatch(/propert/i)
+  })
+
+  it("on a line page the bar names the line", async () => {
+    nav.path = "/panini-blockchain/line/prizm"
+    render(<PaniniBrowse collection="panini-blockchain" />)
+    await waitFor(() => expect(bar().textContent).toContain("Prizm · every league"))
   })
 
   it("a product no league places yet is listed under Other, not left out", async () => {

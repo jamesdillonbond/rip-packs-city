@@ -14,6 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import Shelf from "@/components/ui/Shelf"
 import { scrollRegion } from "@/lib/a11y/scroll-region"
 import { PaniniProductTile } from "@/components/panini/PaniniTiles"
+import { LINE_MIN_PRODUCTS, paniniLineHref } from "@/lib/panini/lines"
 import {
   CATALOGUE_SORTS,
   NO_FILTER,
@@ -150,6 +151,11 @@ export default function PaniniProductGallery({ collection, catalogue, groups, ch
             {filter.league ? (
               <Link prefetch={false} href={`/${collection}/property/${encodeURIComponent(filter.league)}`} className="rpc-mono rpc-tap44" style={{ fontSize: 12, color: "var(--rpc-text-secondary)" }}>
                 Open the {leagueName.get(filter.league)} page →
+              </Link>
+            ) : null}
+            {filter.line && catalogue.products.filter((p) => p.line === filter.line).length >= LINE_MIN_PRODUCTS ? (
+              <Link prefetch={false} href={paniniLineHref(collection, filter.line)} data-testid="panini-gallery-line-link" className="rpc-mono rpc-tap44" style={{ fontSize: 12, color: "var(--rpc-text-secondary)" }}>
+                Open the {filter.line} page →
               </Link>
             ) : null}
             <button type="button" className="rpc-pill" onClick={() => set(NO_FILTER)}>Clear</button>

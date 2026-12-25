@@ -227,7 +227,9 @@ describe("PaniniProductBody — sideways links and card art (2026-12-24)", () =>
   const property = { name: "FIFA World Cup", href: "/panini-blockchain/property/fifa-world-cup", subjects: "Players" }
   it("links the line's other seasons with this one marked, and the league's other products", () => {
     const c = render(<PaniniProductBody collection="panini-blockchain" collectionLabel="Panini" product={P} packs={PACKS} property={property}
-      neighbours={{ seasons: [mate("wc-22", "2022"), mate(P.slug, "2026")], league: [mate("wc-22", "2022")] }} />).container
+      neighbours={{ seasons: [mate("wc-22", "2022"), mate(P.slug, "2026")], league: [mate("wc-22", "2022")], line: { name: "Prizm", products: 24 } }} />).container
+    const line = c.querySelector('[data-testid="panini-product-line"]')!
+    expect([line.textContent, line.getAttribute("href")]).toEqual(["All Prizm · 24", "/panini-blockchain/line/prizm"])
     const seasons = [...c.querySelectorAll('[data-testid="panini-product-seasons"] a')]
     expect(seasons.map((a) => a.textContent)).toEqual(["2022", "2026"])
     expect(seasons.map((a) => a.getAttribute("aria-current"))).toEqual([null, "page"])

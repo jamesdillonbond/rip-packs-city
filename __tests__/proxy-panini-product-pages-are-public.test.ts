@@ -30,6 +30,11 @@ describe("Panini product pages are anon-public", () => {
     }
     expect(isPublicPath("/panini-blockchain/property/wnba", "POST")).toBe(false)
     expect(isPublicPath("/panini-blockchain/propertyx/wnba", "GET")).toBe(false)
+    // 2026-12-24: a line across leagues (every Prizm), the same shape.
+    expect(isPublicPath("/panini-blockchain/line/prizm", "GET")).toBe(true)
+    expect(isPublicPath("/panini-blockchain/line/prizm", "POST")).toBe(false)
+    expect(isPublicPath("/panini-blockchain/lines/prizm", "GET")).toBe(false)
+    expect(isRateLimitedPageRoute("/panini-blockchain/line/prizm")).toBe(true)
     // There is no index at the bare segment (the products index is the list), so it stays closed.
     expect(isPublicPath("/panini-blockchain/property", "GET")).toBe(false)
   })

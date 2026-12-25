@@ -11,6 +11,7 @@
 // so the bar can name it, otherwise when the sheet is opened. HONESTY: a failed list says so and links the products
 // page; it never reads as "no products". ⛔ The word "property" never renders.
 
+import { findPaniniLine, paniniLineHref, paniniLines, type PaniniLine } from "@/lib/panini/lines"
 import Link from "next/link"
 import { usePathname, useSearchParams } from "next/navigation"
 import { Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react"
@@ -57,7 +58,7 @@ function AddressWatcher() {
   return null
 }
 
-const LOCATED = /^\/[^/]+\/(product|property|edition|set)\/./
+const LOCATED = /^\/[^/]+\/(product|property|line|edition|set)\/./
 
 export default function PaniniBrowse({ collection }: { collection: string }) {
   const pathname = usePathname() ?? ""
@@ -83,7 +84,9 @@ export default function PaniniBrowse({ collection }: { collection: string }) {
 
   const league = catalogue?.leagues.find((l) => l.slug === here.league) ?? null
   const product = catalogue?.products.find((p) => p.slug === here.product) ?? null
-  const place = [league?.name, product ? [product.season, product.short].filter(Boolean).join(" ") : null].filter(Boolean).join(" › ")
+  const lineSeg = /^\/[^/]+\/line\/([^/]+)/.exec(pathname)?.[1]
+  const line = catalogue && lineSeg ? findPaniniLine(catalogue, lineSeg.toLowerCase()) : null
+  const place = line ? `${line.name} · every league` : [league?.name, product ? [product.season, product.short].filter(Boolean).join(" ") : null].filter(Boolean).join(" › ")
 
   return (
     <>
@@ -113,6 +116,19 @@ export default function PaniniBrowse({ collection }: { collection: string }) {
   )
 }
 
+/** One pill per line with a page: every Prizm, whatever the league. */
+function LineLinks({ collection, lines, onNavigate }: { collection: string; lines: PaniniLine[]; onNavigate: () => void }) {
+  return (
+    <div className="rpc-pillrow rpc-pillrow--wrap" data-testid="panini-browse-lines">
+      {lines.map((l) => (
+        <Link key={l.slug} prefetch={false} href={paniniLineHref(collection, l.name)} onClick={onNavigate} className="rpc-pill">
+          {l.name} · {l.products.length}
+        </Link>
+      ))}
+    </div>
+  )
+}
+
 function BrowseSheet({ collection, catalogue, failed, league, product, onClose }: { collection: string; catalogue: PaniniCatalogue | null; failed: boolean; league: string | null; product: string | null; onClose: () => void }) {
   const ref = useModalA11y<HTMLDivElement>(true, onClose)
   const [q, setQ] = useState("")
@@ -136,6 +152,8 @@ function BrowseSheet({ collection, catalogue, failed, league, product, onClose }
   const leagueOf = useMemo(() => new Map((catalogue?.leagues ?? []).map((l) => [l.slug, l])), [catalogue])
   const hits = useMemo(() => (catalogue && typed ? filterProducts(catalogue, { ...NO_FILTER, q: typed }) : []), [catalogue, typed])
   const leagueHits = typed ? (catalogue?.leagues ?? []).filter((l) => leagueMatches(l, typed)) : []
+  const lines = useMemo(() => (catalogue ? paniniLines(catalogue) : []), [catalogue])
+  const lineHits = typed ? lines.filter((l) => l.name.toLowerCase().startsWith(typed.toLowerCase())) : []
   const current = leagueOf.get(view) ?? null
   const unplaced = sortProducts((catalogue?.products ?? []).filter((p) => !p.league), "newest")
 
@@ -167,6 +185,7 @@ function BrowseSheet({ collection, catalogue, failed, league, product, onClose }
           ) : typed ? (
             <>
               {leagueHits.length > 0 ? <LeagueGrid leagues={leagueHits} onPick={(s) => { setPicked(s); setQ("") }} /> : null}
+              {lineHits.length > 0 ? <LineLinks collection={collection} lines={lineHits} onNavigate={onClose} /> : null}
               {hits.length > 0 ? (
                 <ProductRows collection={collection} products={hits} here={product} leagueOf={leagueOf} onNavigate={onClose} />
               ) : leagueHits.length === 0 ? (
@@ -197,6 +216,12 @@ function BrowseSheet({ collection, catalogue, failed, league, product, onClose }
                   </div>
                 ) : null
               })}
+              {lines.length > 0 ? (
+                <div>
+                  <div className="rpc-label" style={{ margin: "4px 0 8px" }}>Lines</div>
+                  <LineLinks collection={collection} lines={lines} onNavigate={onClose} />
+                </div>
+              ) : null}
               {/* A new drop can arrive before its league has a row: listed here, never left out or guessed at. */}
               {unplaced.length > 0 ? (
                 <div>
@@ -208,7 +233,7 @@ function BrowseSheet({ collection, catalogue, failed, league, product, onClose }
                 All {catalogue.products.length} products with card art →
               </Link>
               <Link prefetch={false} href={`/${collection}/challenges`} onClick={onClose} className="rpc-pill" data-testid="panini-browse-challenges" style={{ alignSelf: "flex-start" }}>
-                Challenges and what they cost →
+                Challenges, crafting and what they cost →
               </Link>
             </>
           )}

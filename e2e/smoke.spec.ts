@@ -223,6 +223,8 @@ const PAGES: PageCheck[] = [
   { path: "/panini-blockchain/property/nba", name: "Panini league page", expectText: /Panini NBA cards/i },
   // 2026-12-24: the products gallery. "Prizm Basketball" is a tile title, so it shows only when the list was read.
   { path: "/panini-blockchain/product", name: "Panini products gallery", expectText: /Prizm Basketball/i },
+  // 2026-12-24: one line across leagues. The heading shows only when the catalogue was read.
+  { path: "/panini-blockchain/line/prizm", name: "Panini line page", expectText: /Panini Prizm cards/i },
   { path: "/candy-mlb/property/dc", name: "Candy brand page", expectText: /Candy DC cards/i },
   // 2026-10-22: a player hub (not in the sitemap — reached from search and the
   // per-collection player pages). Lillard is the case it was built for: Top

@@ -70,6 +70,7 @@
 import { ballerzTeamHref } from '@/lib/flow-items/ballerz-traits'
 import type { MetadataRoute } from 'next'
 import { paniniSubjectIsPlayer } from '@/lib/panini/subjects'
+import { paniniLineSlugsOf } from '@/lib/panini/lines'
 import { createClient } from '@supabase/supabase-js'
 import { listedCollections } from '@/lib/collections'
 import { getCollectionByDbSlug, getCollectionByUuid } from '@/lib/collection-slug'
@@ -774,13 +775,13 @@ async function getPaniniProductPaths(): Promise<string[]> {
   const sb: any = createClient(url, key)
   const { data, error } = await sb
     .from('panini_product_rollup')
-    .select('slug,editions,computed_at')
+    .select('slug,name,editions,computed_at')
     .order('product_set_id', { ascending: true })
     .range(0, 999)
   if (error) throw new SitemapReadIncomplete('panini_product_rollup read failed: ' + error.message)
   if (!Array.isArray(data)) throw new SitemapReadIncomplete('panini_product_rollup returned no list')
   if (data.length >= 1000) throw new SitemapReadIncomplete('panini_product_rollup reached the 1,000-row clamp; page this read')
-  const rows = data as Array<{ slug?: unknown; editions?: unknown; computed_at?: unknown }>
+  const rows = data as Array<{ slug?: unknown; name?: unknown; editions?: unknown; computed_at?: unknown }>
   const newest = rows.reduce<string>((m, r) => (typeof r.computed_at === 'string' && r.computed_at > m ? r.computed_at : m), '')
   const paths = rows
     .filter((r) => r.computed_at === newest && typeof r.slug === 'string' && r.slug && Number(r.editions) >= 2)
@@ -795,8 +796,10 @@ async function getPaniniProductPaths(): Promise<string[]> {
   const propertyPaths = (props as Array<{ slug?: unknown }>)
     .filter((r) => typeof r.slug === 'string' && r.slug)
     .map((r) => `/panini-blockchain/property/${encodeURIComponent(r.slug as string)}`)
+  // 2026-12-24: one page per LINE with two or more products (every Prizm), by the page's own rule.
+  const linePaths = paniniLineSlugsOf(rows.filter((r) => r.computed_at === newest)).map((slug) => `/panini-blockchain/line/${slug}`)
   // The products index rides along whenever there is a product to index.
-  return ['/panini-blockchain/product', ...propertyPaths, ...paths]
+  return ['/panini-blockchain/product', ...propertyPaths, ...linePaths, ...paths]
 }
 
 /**

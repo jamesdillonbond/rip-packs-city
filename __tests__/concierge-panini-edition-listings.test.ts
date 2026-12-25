@@ -249,6 +249,46 @@ describe("get_challenges on a Panini page answers from Panini's own challenges",
   })
 })
 
+describe("get_panini_crafting answers from the Crafting page's own read (2026-12-24)", () => {
+  const card = (id: string, fmv: number | null) => ({ external_id: id, player_name: id, set_name: "Base", parallel: "Base", mint_cap: 500, thumbnail_url: null, product_name: "X", fmv_usd: fmv, low_ask_usd: 3, room: 9, owned: 1 })
+  const read = (over: Record<string, unknown> = {}) => ({
+    read_at: new Date().toISOString(), username: "joe", source: "seen", username_seen: true, points_per_card: 10,
+    packs: [{ pack_id: "783", name: "WC Saga Stickers", price_points: 100, remaining: 40, last_sale_usd: 13, low_ask_usd: 15 }],
+    events: [{ cid: 1, name: "2024 Prizm WNBA", rarity: "Common", burned: 5, remaining: 800, ends_at: "2099-01-31T15:00:00Z", cards_known: 2, low_ask_usd: 2, cards: [] }],
+    mine: { copies: 3, cards: [card("cheap", 0.5), card("dear", 4), card("unpriced", null)] }, ...over,
+  })
+  const ask = async (input: Record<string, unknown>, answer: { data: unknown; error: unknown }) => {
+    const inst = makeInstrumentedSupabaseFixture({ "rpc:get_panini_crafting": answer as never })
+    A.sb = inst.fixture
+    A.state.script = [{ tools: [{ name: "get_panini_crafting", input }] }, { text: "done" }]
+    A.state.cursor = 0
+    await POST(post())
+    return toolResult()
+  }
+  it("values a burn at the pack's last sale and compares it with each card's FMV, never its ask", async () => {
+    const r = await ask({ username: "@joe" }, { data: read(), error: null })
+    expect(r).toMatchObject({ status: "ok", points_per_burned_card: 10, burned_card_value_usd: 1.3, cheapest_burnable_card_ask_usd: 2, my_burnable_copies: 3, my_cards_better_burned: 1 })
+    expect(r.my_burnable_cards.map((c: any) => c.burn_pays_more_than_fmv)).toEqual([true, false, null])
+    expect(r.products_with_burns_left[0]).toMatchObject({ product: "2024 Prizm WNBA", burns_left: 800 })
+    expect(r.username_note).toContain("may hold more")
+    expect(r.note).toContain("permanent")
+  })
+  it("no measured rate: no value and no verdict", async () => {
+    const r = await ask({ username: "joe" }, { data: read({ points_per_card: null }), error: null })
+    expect([r.burned_card_value_usd, r.value_basis, r.my_cards_better_burned]).toEqual([null, null, null])
+    expect(r.my_burnable_cards.every((c: any) => c.burn_pays_more_than_fmv === null)).toBe(true)
+    expect(r.note).toContain("give no value and no verdict")
+  })
+  it("a failed read, a page never read, a bad name and an unknown one never say nothing can burn", async () => {
+    expect((await ask({}, { data: null, error: { message: "boom" } })).status).toBe("error")
+    expect((await ask({}, { data: read({ read_at: null, events: [], packs: [], mine: null }), error: null })).status).toBe("not_read_yet")
+    expect((await ask({ username: "not a name!!" }, { data: read(), error: null })).status).toBe("bad_username")
+    const ghost = await ask({ username: "ghost" }, { data: read({ username_seen: false, source: null, mine: { copies: 0, cards: [] } }), error: null })
+    expect(ghost).not.toHaveProperty("my_burnable_copies")
+    expect(ghost.username_note).toContain("Never say they hold none")
+  })
+})
+
 describe("find_quirky_serials on a Panini page scans the Panini USERNAME (2026-10-26)", () => {
   const row = (sku: string, serial: number, over: Record<string, unknown> = {}) => ({
     sku, edition_key: "packcard-1_2_3_4", player: "Caitlin Clark", set: "Base", sport: "WNBA", serial, mint_cap: 99,

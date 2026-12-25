@@ -1307,6 +1307,22 @@ describe("buildSitemapSegment — defensive catch arms", () => {
   })
 })
 
+describe("Panini line pages (2026-12-24)", () => {
+  it("lists a line with two or more products, by the page's own rule, and never one with a single product", async () => {
+    const at = "2026-12-24T00:00:00Z"
+    h.t.panini_product_rollup = ok([
+      { slug: "a", name: "2024 Panini NFT Prizm WNBA", editions: 5, computed_at: at },
+      { slug: "b", name: "2025 Panini NFT Prizm WNBA", editions: 5, computed_at: at },
+      { slug: "c", name: "2023 Panini NFT Spectra Football", editions: 5, computed_at: at },
+    ])
+    h.r.get_panini_property_board = { data: { properties: [{ slug: "wnba" }] }, error: null }
+    const urls = (await buildSitemapSegment(3)).map((e) => e.url)
+    expect(urls.filter((u) => u.includes("/line/"))).toEqual([`${BASE}/panini-blockchain/line/prizm`])
+    expect(urls).toContain(`${BASE}/panini-blockchain/product/a`)
+    delete h.r.get_panini_property_board
+  })
+})
+
 describe("Candy league / brand pages (2026-11-26)", () => {
   it("lists one /candy-mlb/property/<slug> per brand with a collection, and a failed read fails the segment", async () => {
     h.r.get_candy_property_board = { data: { properties: [{ slug: "dc", collections: 281 }, { slug: "mlb", collections: 88 }, { slug: "empty", collections: 0 }] }, error: null }

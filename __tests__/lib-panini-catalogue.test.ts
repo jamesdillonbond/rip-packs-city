@@ -101,9 +101,10 @@ describe("neighbours and location", () => {
     const n = productNeighbours(cat.products, "nba-24")
     expect(slugs(n.seasons)).toEqual(["nba-21", "nba-24"])
     expect(slugs(n.league)).toEqual(["nba-hoops", "nba-21"])
-    expect(productNeighbours(cat.products, "wnba-24")).toEqual({ seasons: [], league: [] })
-    expect(productNeighbours(cat.products, "ghost")).toEqual({ seasons: [], league: [] })
-    expect(productNeighbours(cat.products, "nope")).toEqual({ seasons: [], league: [] })
+    expect(productNeighbours(cat.products, "wnba-24")).toEqual({ seasons: [], league: [], line: { name: "Prizm", products: 3 } })
+    expect(productNeighbours(cat.products, "ghost")).toEqual({ seasons: [], league: [], line: null })
+    expect(productNeighbours(cat.products, "nope")).toEqual({ seasons: [], league: [], line: null })
+    expect(productNeighbours(cat.products, "nba-hoops").line).toBeNull() // the only Hoops product: no line page
   })
   it("names where a page sits, and says nothing for one that spans products", () => {
     const at = (p: string, s = "") => locateInCatalogue(p, s, cat)

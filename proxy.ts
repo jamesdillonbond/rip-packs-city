@@ -214,6 +214,7 @@ const RATE_LIMITED_COLLECTION_PAGES = new Set([
   "moment",
   "product",
   "property",
+  "line",
   "browse",
 ])
 
@@ -420,7 +421,7 @@ function hasValidBypassToken(request: NextRequest): boolean {
 // segments, so a case-sensitive Solana address is never touched.
 // Loop-safe: the target has no uppercase letter, so it cannot match again.
 const CASE_FOLD_ROOTS = new Set(["nba-top-shot", "nfl-all-day", "laliga-golazos", "disney-pinnacle", "ufc", "candy-mlb", "panini-blockchain", "players", "teams"])
-const CASE_FOLD_ENTITY_TABS = new Set(["player", "team", "set", "character", "series", "product", "property", "pack"])
+const CASE_FOLD_ENTITY_TABS = new Set(["player", "team", "set", "character", "series", "product", "property", "line", "pack"])
 export function caseFoldedPath(pathname: string): string | null {
   if (!/[A-Z]/.test(pathname)) return null
   const seg = pathname.split("/")
@@ -965,7 +966,7 @@ export function isPublicPath(pathname: string, method: string): boolean {
   // data it wasn't already serving; it just stops the bounce.
   if (
     (method === "GET" || method === "HEAD") &&
-    /^\/[^/]+\/(?:edition|set|player|character|team|series|pack|moment|product|property)\//.test(pathname)
+    /^\/[^/]+\/(?:edition|set|player|character|team|series|pack|moment|product|property|line)\//.test(pathname)
   ) {
     return true
   }
@@ -981,6 +982,8 @@ export function isPublicPath(pathname: string, method: string): boolean {
   ) {
     return true
   }
+  // `line` added 2026-12-24: one Panini line across leagues (/panini-blockchain/line/<slug>), the same read-only,
+  // sitemap-advertised shape; any collection without `productPages` 404s there.
   // `property` added 2026-11-26: a page per league / brand a Panini product is made under
   // (/panini-blockchain/property/<slug>) — read-only, sitemap-advertised, linked from the anon-public overview
   // and products index. The first deploy shipped it behind the sign-in wall (307 → /login, read live ~11:50 AM

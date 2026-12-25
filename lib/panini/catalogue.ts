@@ -196,15 +196,20 @@ export interface ProductNeighbours {
   seasons: CatalogueProduct[]
   /** The league's other products, newest first. */
   league: CatalogueProduct[]
+  /** This product's line and how many products it has in every league; null when it is the only one. */
+  line: { name: string; products: number } | null
 }
 export function productNeighbours(products: readonly CatalogueProduct[], slug: string): ProductNeighbours {
   const me = products.find((p) => p.slug === slug)
-  if (!me || !me.league) return { seasons: [], league: [] }
+  const inLine = me?.line ? products.filter((p) => p.line === me.line).length : 0
+  const line = me?.line && inLine >= 2 ? { name: me.line, products: inLine } : null
+  if (!me || !me.league) return { seasons: [], league: [], line }
   const mates = products.filter((p) => p.league === me.league)
   const run = me.line ? mates.filter((p) => p.line === me.line && p.season) : []
   return {
     seasons: run.length >= 2 && me.season ? sortProducts(run, "newest").reverse() : [],
     league: sortProducts(mates.filter((p) => p.slug !== slug), "newest"),
+    line,
   }
 }
 
