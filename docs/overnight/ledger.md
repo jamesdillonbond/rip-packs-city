@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 11:15 PM PT — ✅ READ BACK LIVE — Top Shot rewards store: board, wallet fix and recorder (claude.ai cloud chat, Top Shot thread)
+
+- **Code live 11:06 PM PT** (`66ded41b7`, carried by the 11:05 PM push's build; CI, Smoke and E2E DOM Smoke green). `/insights/topshot-rewards-store` checked signed out at phone width; API, OG card and sitemap entry answer.
+- **Wallet fix after the 10:41 PM PT run:** 641 purchases moved over all 32 wallets, $1,181.04 of ticket cost, every row checked at the 9:41 run equal to tickets x $0.19. The rest move at 11:41. Wallet rebuilds run 4 to 6 an hour inside the lane's 75 s budget: 28 waited at 10:43, so one-Moment openings (716 → 487 so far) should be down to about 30 by early morning.
+- **Recorder:** 109 runs, 0 failed, 0.35 s average; 711 of 716 arrivals and 141 editions read, already 2,093 ticket sales by 391 collectors in 7 days. Its few 403s are attributed (info) and asked again.
+- **Check on 12-25:** `chain_arrival_rebuild_queue` has 0 waiting; `store_purchase` rows are about 686 plus new ones; `chain-arrival-pack-pulls` runs are back under a second.
+- **Board revert:** revert `66ded41b7`, then `DROP VIEW public.v_insights_topshot_store_summary, public.v_insights_topshot_store;`.
+
 ### 2026-12-24 · 11:05 PM PT — ✅ read back live + 🩹 one concierge sentence, right behind the 11:03 PM PT push — MFL price alerts (Claude cloud, MFL thread, Trevor 8:43 PM PT: "Yes do it all")
 
 - **Live since 9:36 PM PT, read back:** the form on the MFL Market, signed out and signed in, at 390 and 1280 px; both alert kinds on `/alerts`; Packs in the phone menu; the four short addresses; `alerts-dispatch` carrying `listing_*` and ok from 9:44 PM. CI green on `d062e8993`. One alert is on for Trevor's account (rated 70 or higher, up to $10; 53 listed matched when set). Its first check, after the 10:19 PM listings read, was rightly quiet: 22 new listings, none in range. To prove the message itself, `told_through` on that one row was then set back to before the 4:19 PM read (14 matches).
