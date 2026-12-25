@@ -114,9 +114,11 @@ describe("single-comic packs", () => {
     expect(issueShareWorthAtLeast(one(B181), null)).toBeNull()
   })
   it("the set page shows the odds even with no figure, says which comic was left out, and prints no advice", () => {
-    const { container } = render(<CandyIssuePack pack={one(SUMMER)} asks={1} lowestAskUsd={26.11} asksFailed={false} />)
+    const { container } = render(<CandyIssuePack pack={one(SUMMER)} asks={1} lowestAskUsd={26.11} asksFailed={false} askVenue="OpenSea" askUrl="https://opensea.io/item/solana/x" />)
     const t = container.textContent!
     for (const s of ["$12.28", "Packs made1,938one comic each", "1 in 2.5 packs", "1 in 10 packs", "about 20% of packs hold a comic worth $26.11 or more", "the Core version (154 copies) is left out"]) expect(t).toContain(s)
+    expect(t).toContain("$26.11 ↗1 confirmed on OpenSea")
+    expect(container.querySelector('a[href="https://opensea.io/item/solana/x"]')).not.toBeNull()
     expect(t).not.toMatch(/confidence|good buy|undervalued/i)
     cleanup()
     const none = render(<CandyIssuePack pack={one(raw("Y", 3, [card("COMMON", 2, null), card("LEGENDARY", 1, null)]))} asks={null} lowestAskUsd={null} asksFailed />).container.textContent!
@@ -140,7 +142,7 @@ describe("single-comic packs", () => {
 
   it("one list: on sale first and cheapest first, then the richest; packs without a figure are counted", () => {
     const more = Array.from({ length: 6 }, (_, i) => one(raw(`M${i}`, 10, [card("COMMON", 10, i + 1)])))
-    const list = dcPackRows([view(), waiting("w1")], [one(SUMMER), one(raw("NP", 3, [card("COMMON", 3, null)])), ...more], new Map([["A-SUMMER", { asks: 1, lowestAskUsd: 26.11 }], ["A-M1", { asks: 2, lowestAskUsd: 9 }], ["A-M2", { asks: 0, lowestAskUsd: null }]]))
+    const list = dcPackRows([view(), waiting("w1")], [one(SUMMER), one(raw("NP", 3, [card("COMMON", 3, null)])), ...more], new Map([["A-SUMMER", { asks: 1, lowestAskUsd: 26.11 }], ["A-M1", { asks: 2, lowestAskUsd: 9, lowestAskUrl: "https://magiceden.io/item-details/m" }], ["A-M2", { asks: 0, lowestAskUsd: null }]]))
     expect(list.waiting).toBe(2)
     expect(list.rows.map((r) => r.name)).toEqual(["M1", "SUMMER", CRISIS2.name, "M5", "M4", "M3", "M2", "M0"])
     const { container } = render(<CandyDcPackValues list={list} />)
@@ -149,6 +151,7 @@ describe("single-comic packs", () => {
     const cells = [...container.querySelectorAll("tbody tr")].map((r) => [r.querySelector("th")!.textContent, r.lastElementChild!.textContent])
     expect(cells).toHaveLength(8)
     expect(cells).toContainEqual(["M1", "$9.00"])
+    expect([...container.querySelectorAll("tbody td a")].map((a) => a.getAttribute("href"))).toEqual(["https://magiceden.io/item-details/m"])
     expect(cells).toContainEqual(["M2", "none"])
     expect(cells).toContainEqual(["M0", "—"])
     expect(cells).toContainEqual(["Super Power Pack: Series 2 Crisis on Infinite Earths", "—"])

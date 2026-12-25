@@ -3,7 +3,7 @@
 // CandyPackMarket — the Candy MLB Packs body (standalone /candy-mlb/packs and
 // the Market tab's Packs sub-section, via PackMarketView). Reads
 // /api/candy-pack-market, which serves Candy's native pack plane — one sealed
-// product on Magic Eden, none of it in the Flow `pack_distributions` board.
+// product on Magic Eden and OpenSea, none of it in the Flow `pack_distributions` board.
 //
 // Honesty rules this component keeps (see the route header for the why):
 //   · the headline floor is the CONFIRMED floor; unconfirmed asks are counted and
@@ -62,11 +62,11 @@ interface PackMarketResponse {
     note: string | null
   } | null
   ev_error: boolean
-  asks: { priceUsd: number | null; priceSol: number | null; lastSeenAt: string | null; confirmed: boolean; url?: string | null }[] | null
+  asks: { priceUsd: number | null; priceSol: number | null; lastSeenAt: string | null; confirmed: boolean; url?: string | null; venue?: string | null }[] | null
   asks_error: boolean
   sales: { serial: number | null; priceUsd: number | null; priceSol: number | null; marketplace: string | null; soldAt: string | null }[] | null
   /** Sealed packs of Candy's other products with recorded sales (2026-12-06). null = the read failed. */
-  other_products?: { name: string; brandSlug: string | null; salesAll: number | null; sales30d: number | null; median30dUsd: number | null; lastSaleAt: string | null; lastSaleUsd: number | null; asks?: number | null; lowestAskUsd?: number | null; asksCheckedAt?: string | null; /** Sealed packs outside Candy's own wallets (an opened pack's token goes back there); null = not counted (yet). */ sealed?: number | null }[] | null
+  other_products?: { name: string; brandSlug: string | null; salesAll: number | null; sales30d: number | null; median30dUsd: number | null; lastSaleAt: string | null; lastSaleUsd: number | null; asks?: number | null; lowestAskUsd?: number | null; lowestAskUrl?: string | null; asksCheckedAt?: string | null; /** Sealed packs outside Candy's own wallets (an opened pack's token goes back there); null = not counted (yet). */ sealed?: number | null }[] | null
   other_products_asks_error?: boolean
   /** Recorded pack sales not matched to a product yet; null = that count could not be read. */
   other_products_pending?: number | null
@@ -329,7 +329,7 @@ export default function CandyPackMarket() {
                       <td style={td}>
                         {a.url ? (
                           <a href={a.url} target="_blank" rel="noopener noreferrer" style={{ color: "var(--rpc-text-secondary)" }}>
-                            Magic Eden ↗
+                            {a.venue ?? "Listing"} ↗
                           </a>
                         ) : "—"}
                       </td>
@@ -419,7 +419,7 @@ export default function CandyPackMarket() {
       )}
 
       {/* 2026-12-06: Candy sells sealed packs for many products (DC comics, All-Star Game, older MLB sets).
-          RPC records their sales and their confirmed Magic Eden asks but models only the Base pack above — no EV. */}
+          RPC records their sales and their confirmed asks but models only the Base pack above — no EV. */}
       <Section title="Other sealed Candy packs">
         {data.other_products === undefined ? null : data.other_products === null ? (
           <Note>Sales of other Candy packs couldn&apos;t load right now.</Note>
@@ -465,7 +465,14 @@ export default function CandyPackMarket() {
                             ? "none confirmed"
                             : p.lowestAskUsd == null
                               ? `${count(p.asks)} listed`
-                              : `${usd(p.lowestAskUsd)} · ${count(p.asks)} listed`}
+                              : (
+                                  <>
+                                    {p.lowestAskUrl ? (
+                                      <a href={p.lowestAskUrl} target="_blank" rel="noopener noreferrer" style={{ color: "var(--rpc-text-secondary)" }}>{usd(p.lowestAskUsd)}</a>
+                                    ) : usd(p.lowestAskUsd)}
+                                    {` · ${count(p.asks)} listed`}
+                                  </>
+                                )}
                       </td>
                       <td style={td}>{usd(p.lastSaleUsd)} · {ptDate(p.lastSaleAt)}</td>
                       <td style={td}>{p.sales30d ? `${usd(p.median30dUsd)} · ${count(p.sales30d)} sale${p.sales30d === 1 ? "" : "s"}` : "no sale in 30 days"}</td>
@@ -482,7 +489,7 @@ export default function CandyPackMarket() {
                 Sales RPC has recorded on Magic Eden and OpenSea, newest first. Most have no pull value because Candy has not published what is in them; the ones that do are above.
                 {data.other_products_asks_error
                   ? " Asks couldn't load right now."
-                  : " An ask counts only while Magic Eden holds the pack for sale, checked a few times a day; a dash means that pack hasn't been checked yet."}
+                  : " An ask counts only while Magic Eden or OpenSea holds the pack for sale, checked through the day; a dash means that pack hasn't been checked yet."}
                 {data.other_products_pending ? ` ${count(data.other_products_pending)} more recorded pack sales are still being matched to their product.` : ""}
               </Note>
             </div>

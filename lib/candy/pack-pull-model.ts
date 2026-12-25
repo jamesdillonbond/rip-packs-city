@@ -304,4 +304,7 @@ export interface CandyPackPullView {
   asks: number | null
   lowestAskUsd: number | null
   asksFailed: boolean
+  /** Where the lowest ask is, and that pack\'s page there. */
+  askVenue?: string | null
+  askUrl?: string | null
 }

@@ -132,7 +132,7 @@ describe("CandyPackMarket", () => {
       const c = await mount()
       const cells = [...c.querySelectorAll('[data-testid="candy-other-pack-ask"]')].map((n) => n.textContent)
       expect(cells).toEqual(["$58.10 · 2 listed", "none confirmed", "—"])
-      expect(c.textContent).toContain("An ask counts only while Magic Eden holds the pack for sale")
+      expect(c.textContent).toContain("An ask counts only while Magic Eden or OpenSea holds the pack for sale")
     })
 
     it("a failed asks read says asks couldn't load and shows no 'none confirmed'", async () => {

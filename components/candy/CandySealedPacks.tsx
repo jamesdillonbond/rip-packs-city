@@ -18,13 +18,15 @@ const plural = (v: number, one: string) => `${n(v)} ${one}${v === 1 ? "" : "s"}`
 
 /** A long list must not bury what is under it. */
 const FIRST_ROWS = 6
+/** The name column is narrow on a phone: eight numbers made one pack a third of a screen (12-24). */
+const FIRST_SERIALS = 3
 
 type State = { wallet: string; data: WalletSealedPacks | null }
 
 function serialText(p: WalletSealedProduct): string | null {
   if (p.serials.length === 0) return null
-  const shown = p.serials.slice(0, 8).map((s) => `#${n(s)}`).join(", ")
-  return p.packs > 8 ? `${shown} and ${n(p.packs - Math.min(8, p.serials.length))} more` : shown
+  const shown = p.serials.slice(0, FIRST_SERIALS).map((s) => `#${n(s)}`).join(", ")
+  return p.packs > FIRST_SERIALS ? `${shown} and ${n(p.packs - Math.min(FIRST_SERIALS, p.serials.length))} more` : shown
 }
 
 export default function CandySealedPacks({ wallet, quiet = false }: { wallet: string; quiet?: boolean }) {
@@ -70,7 +72,6 @@ export default function CandySealedPacks({ wallet, quiet = false }: { wallet: st
           <thead>
             <tr>
               <th scope="col">Pack</th>
-              <th scope="col">Held</th>
               {showTypical ? <th scope="col">Typical pack</th> : null}
               <th scope="col">Lowest ask</th>
               <th scope="col">Last sale</th>
@@ -89,12 +90,11 @@ export default function CandySealedPacks({ wallet, quiet = false }: { wallet: st
                     ) : (
                       p.name
                     )}
-                    {serials ? <span className="rpc-cp-sub" style={{ display: "block" }}>{serials}</span> : null}
+                    <span className="rpc-cp-sub" style={{ display: "block" }}>
+                      {n(p.packs)} held{p.listed > 0 ? `, ${p.listed === p.packs ? (p.packs === 1 ? "listed" : "all listed") : `${n(p.listed)} listed`}` : ""}
+                      {serials ? ` · ${serials}` : ""}
+                    </span>
                   </th>
-                  <td>
-                    {n(p.packs)}
-                    {p.listed > 0 ? <span className="rpc-cp-sub" style={{ display: "block", whiteSpace: "nowrap" }}>{p.listed === p.packs ? "all listed" : `${n(p.listed)} listed`}</span> : null}
-                  </td>
                   {showTypical ? <td>{p.typicalUsd === null ? "—" : usd(p.typicalUsd)}</td> : null}
                   <td>{p.asks === null ? "—" : p.asks === 0 ? "none" : p.lowestAskUsd === null ? `${n(p.asks)} listed` : usd(p.lowestAskUsd)}</td>
                   <td>{p.lastSaleUsd === null ? "—" : usd(p.lastSaleUsd)}</td>

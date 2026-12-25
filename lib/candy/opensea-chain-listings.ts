@@ -42,6 +42,10 @@
 //    ~1 Candy fill a week. Recorded as a gap, not hidden.
 //  - The key-based route app/api/candy-opensea-listings-indexer (OpenSea API, 10-10) writes the same venue and is NOT
 //    scheduled (no OPENSEA_API_KEY). This lane retires every OpenSea row it did not confirm, so never schedule both.
+//  - SEALED PACKS (2026-12-24): the same book holds them (131 on 12-24, 115 live, 55 products), and until then no pack ask
+//    on OpenSea was known: the 2026 Base Series pack read "none" on a day two sold there. A pack is an asset the census
+//    filed in candy_sealed_packs; the escrow test, the skips and the retirement rule are the cards'. They are written last
+//    and fail on their own (packs_error): a pack problem never costs the card run. → candy_product_pack_listings.
 //  - venue_url = OpenSea's item page for the card, https://opensea.io/item/solana/<asset id> (2026-12-06). Until then no
 //    URL was stored ("RPC never builds a Solana OpenSea URL") because no URL shape had been confirmed, so 3,157 live
 //    asks — 63 % of the Candy book, the cheapest ask on 1,324 editions — showed with no buy link. Measured 12-06: that
@@ -275,6 +279,72 @@ export interface OpenSeaChainListingsReport {
   retire_skipped: string | null
   previous_accounts: number | null
   sol_usd: number | null
+  /** Sealed packs in the book, and the live asks written / retired for them. null = that part did not run. */
+  packs_matched: number | null
+  packs_written: number | null
+  packs_retired: number | null
+  packs_error: string | null
+}
+
+/** The live, public, SOL-priced listings among `ds`, by the escrow test; `skip` hears why each other one is not. */
+export type ListingSkip = "not_sol" | "private" | "expired" | "asset_unreadable" | "not_escrowed"
+export function liveListings(ds: readonly DecodedListState[], owners: ReadonlyMap<string, string>, nowSec: number, skip: (why: ListingSkip) => void = () => {}): DecodedListState[] {
+  return ds.filter((d) => {
+    const owner = owners.get(d.asset)
+    const why: ListingSkip | null = !d.sol
+      ? "not_sol"
+      : d.privateTaker
+        ? "private"
+        : d.expirySec !== null && d.expirySec <= nowSec
+          ? "expired"
+          : !owner
+            ? "asset_unreadable"
+            : owner !== d.pda
+              ? "not_escrowed"
+              : null
+    if (why) skip(why)
+    return why === null
+  })
+}
+
+async function syncPacks(
+  db: Db,
+  rep: OpenSeaChainListingsReport,
+  a: { others: DecodedListState[]; owners: (assets: string[]) => Promise<Map<string, string>>; solRate: number | null; nowSec: number; seenAt: string; retire: boolean },
+): Promise<void> {
+  try {
+    const { data, error } = await db.rpc("candy_sealed_packs_by_mint", { p_mints: [...new Set(a.others.map((d) => d.asset))] })
+    if (error) throw new Error(`sealed packs read: ${error.message}`)
+    if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("sealed packs read: unexpected shape")
+    const product = data as Record<string, string>
+    const packs = a.others.filter((d) => Object.hasOwn(product, d.asset))
+    rep.packs_matched = packs.length
+    const live = liveListings(packs, packs.length ? await a.owners([...new Set(packs.map((d) => d.asset))]) : new Map(), a.nowSec)
+    const { data: res, error: wErr } = await db.rpc("candy_sync_opensea_pack_asks", {
+      p_rows: live.map((d) => {
+        const priceSol = Number(d.lamports) / 1e9
+        return {
+          pda_address: d.pda,
+          token_mint: d.asset,
+          pack_collection: product[d.asset],
+          seller: d.owner,
+          price_sol: priceSol,
+          price_usd: a.solRate != null ? Number((priceSol * a.solRate).toFixed(2)) : null,
+          expiry: d.expirySec !== null ? new Date(d.expirySec * 1000).toISOString() : null,
+        }
+      }),
+      p_seen_at: a.seenAt,
+      p_retire: a.retire,
+    })
+    if (wErr) throw new Error(`pack asks write: ${wErr.message}`)
+    const r = res as { written?: unknown; retired?: unknown } | null
+    if (typeof r?.written !== "number") throw new Error("pack asks write: no count returned")
+    rep.packs_written = r.written
+    rep.packs_retired = typeof r.retired === "number" ? r.retired : null
+  } catch (e) {
+    rep.packs_error = (e instanceof Error ? e.message : String(e)).slice(0, 300)
+    console.error("[candy-opensea-chain-listings] packs", rep.packs_error)
+  }
 }
 
 export async function runOpenSeaChainListings(
@@ -288,6 +358,7 @@ export async function runOpenSeaChainListings(
     ok: false, error: null, rpc: null, accounts: 0, decode_failed: 0, candy_matched: 0, written: 0,
     skipped_not_sol: 0, skipped_private: 0, skipped_expired: 0, skipped_not_escrowed: 0, skipped_asset_unreadable: 0, skipped_no_edition: 0,
     retired: null, retire_skipped: null, previous_accounts: opts.previousAccounts ?? null, sol_usd: null,
+    packs_matched: null, packs_written: null, packs_retired: null, packs_error: null,
   }
 
   // 1. The census.
@@ -346,14 +417,8 @@ export async function runOpenSeaChainListings(
   rep.sol_usd = solRate
   const nowSec = Math.floor(now() / 1000)
   const rows: Record<string, unknown>[] = []
-  for (const d of candy) {
+  for (const d of liveListings(candy, owners, nowSec, (why) => { rep[`skipped_${why}`]++ })) {
     const c = census.get(d.asset)!
-    if (!d.sol) { rep.skipped_not_sol++; continue }
-    if (d.privateTaker) { rep.skipped_private++; continue }
-    if (d.expirySec !== null && d.expirySec <= nowSec) { rep.skipped_expired++; continue }
-    const chainOwner = owners.get(d.asset)
-    if (!chainOwner) { rep.skipped_asset_unreadable++; continue }
-    if (chainOwner !== d.pda) { rep.skipped_not_escrowed++; continue }
     const editionId = c.edition_key ? idByKey.get(c.edition_key) ?? null : null
     if (!editionId) { rep.skipped_no_edition++; continue }
     const priceSol = Number(d.lamports) / 1e9
@@ -397,6 +462,13 @@ export async function runOpenSeaChainListings(
     if (typeof count !== "number") throw new Error("opensea retire: no count returned")
     rep.retired = count
   }
+
+  // 6. Sealed packs, last (see the header): the rest of the book, less the cards.
+  await syncPacks(db, rep, {
+    others: decoded.filter((d) => !census.has(d.asset)),
+    owners: (ids) => fetchAssetOwners(doFetch, ids, rpcOrder, { sleep: opts.sleep }),
+    solRate, nowSec, seenAt: sweepStartIso, retire: rep.retire_skipped === null,
+  })
 
   rep.ok = true
   return rep

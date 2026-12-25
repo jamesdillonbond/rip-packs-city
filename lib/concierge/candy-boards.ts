@@ -212,7 +212,7 @@ export async function readCandyPackMarketForConcierge(base: string, fetchImpl: t
             })),
             asks_read_failed: b.other_products_asks_error === true,
             sales_not_yet_matched_to_a_product: num(b.other_products_pending),
-            note: "RPC has sales and confirmed Magic Eden asks for these packs — no supply, and a pull value only for those in modelled_other_packs or dc_comic_packs. confirmed_asks null means that pack's asks have not been checked (say so; never say it has no asks); 0 means checked with none confirmed. If products is empty while sales_not_yet_matched_to_a_product is above 0, say other Candy pack sales are recorded but not yet matched to their product; never say Candy has only one pack product, and never say no other pack has sold.",
+            note: "RPC has sales and confirmed asks (Magic Eden and OpenSea) for these packs — no supply, and a pull value only for those in modelled_other_packs or dc_comic_packs. confirmed_asks null means that pack's asks have not been checked (say so; never say it has no asks); 0 means checked with none confirmed. If products is empty while sales_not_yet_matched_to_a_product is above 0, say other Candy pack sales are recorded but not yet matched to their product; never say Candy has only one pack product, and never say no other pack has sold.",
           },
       // 2026-12-24: packs of other sets whose contents Candy published. "ok" carries a value; "waiting" = its cards
       // have too few prices yet; a pack absent from this list has no pull value at all.

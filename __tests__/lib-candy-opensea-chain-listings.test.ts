@@ -64,11 +64,19 @@ function fakeRpc(accounts: Array<{ pda: number; data: Uint8Array }>, assetOwners
 }
 
 // A fake supabase-js: the four reads/writes the lane makes.
-function fakeDb(opts: { wmc: Array<{ moment_id: string; edition_key: string | null }>; editions: Array<{ id: string; external_id: string }>; active?: Array<{ pda_address: string; last_seen_at: string }> }) {
+function fakeDb(opts: { wmc: Array<{ moment_id: string; edition_key: string | null }>; editions: Array<{ id: string; external_id: string }>; active?: Array<{ pda_address: string; last_seen_at: string }>; packs?: Record<string, string>; rpcError?: string }) {
+  const packSyncs: Array<{ p_rows: Record<string, unknown>[]; p_seen_at: string; p_retire: boolean }> = []
   const upserts: Record<string, unknown>[] = []
   const active = new Map((opts.active ?? []).map((r) => [r.pda_address, r.last_seen_at]))
   let retireFilter: { lt?: string; venue?: string } | null = null
   const db = {
+    // 2026-12-24: sealed packs — which assets are packs, and the one write of their asks.
+    async rpc(fn: string, args: any) {
+      if (opts.rpcError === fn) return { data: null, error: { message: "boom" } }
+      if (fn === "candy_sealed_packs_by_mint") return { data: Object.fromEntries(Object.entries(opts.packs ?? {}).filter(([m]) => args.p_mints.includes(m))), error: null }
+      if (fn === "candy_sync_opensea_pack_asks") { packSyncs.push(args); return { data: { written: args.p_rows.length, retired: args.p_retire ? 3 : null }, error: null } }
+      throw new Error(`unexpected rpc ${fn}`)
+    },
     from(table: string) {
       const state: Record<string, unknown> = { table }
       const q: any = {
@@ -103,7 +111,7 @@ function fakeDb(opts: { wmc: Array<{ moment_id: string; edition_key: string | nu
       return q
     },
   }
-  return { db, upserts, active, retireFilter: () => retireFilter }
+  return { db, upserts, active, packSyncs, retireFilter: () => retireFilter }
 }
 
 // Enough filler ListStates (non-Candy assets) to clear the plausibility floor.
@@ -143,6 +151,40 @@ describe("decodeListState", () => {
 
 describe("runOpenSeaChainListings", () => {
   const editions = [{ id: "ed-1", external_id: "key-1" }]
+
+  it("files sealed packs under the cards' rules: escrowed, public, SOL and unexpired only; cards never go there", async () => {
+    const accounts = [
+      { pda: 51, data: listState({ owner: 1, asset: 11, lamports: BigInt(2_000_000_000) }) }, // a card
+      { pda: 61, data: listState({ owner: 3, asset: 21, lamports: BigInt(400_000_000), expiry: BigInt(1_900_000_000) }) }, // a live pack
+      { pda: 62, data: listState({ owner: 3, asset: 22, lamports: BigInt(1) }) }, // a pack back in a wallet
+      { pda: 63, data: listState({ owner: 3, asset: 23, lamports: BigInt(1), expiry: BigInt(1_000) }) }, // expired
+      { pda: 64, data: listState({ owner: 3, asset: 24, lamports: BigInt(1), privateTaker: true }) },
+      ...filler(MIN_PLAUSIBLE_ACCOUNTS),
+    ]
+    const owners = new Map<string, number | null>([[b58(11), 51], [b58(21), 61], [b58(22), 3], [b58(23), 63], [b58(24), 64]])
+    const packs = Object.fromEntries([21, 22, 23, 24].map((n) => [b58(n), "ASG"]))
+    const cards = [{ moment_id: b58(11), edition_key: "key-1" }]
+    const run = (over: { rpcError?: string } = {}, n = accounts) => {
+      const d = fakeDb({ wmc: cards, editions, packs, ...over })
+      return runOpenSeaChainListings(d.db, { fetchImpl: fakeRpc(n, owners).f, now: () => NOW, solUsd: async () => 60 }).then((rep) => ({ rep, ...d }))
+    }
+    const { rep, packSyncs, upserts } = await run()
+    expect(upserts.map((r) => r.pda_address)).toEqual([b58(51)])
+    expect(packSyncs).toHaveLength(1)
+    expect(packSyncs[0].p_rows).toEqual([{ pda_address: b58(61), token_mint: b58(21), pack_collection: "ASG", seller: b58(3), price_sol: 0.4, price_usd: 24, expiry: new Date(1_900_000_000_000).toISOString() }])
+    expect(packSyncs[0].p_retire).toBe(true)
+    expect(rep).toMatchObject({ ok: true, packs_matched: 4, packs_written: 1, packs_retired: 3, packs_error: null, skipped_expired: 0 })
+    // An implausible census writes what it saw and retires nothing.
+    const short = await run({}, accounts.slice(0, 5))
+    expect(short.packSyncs[0].p_retire).toBe(false)
+    expect(short.rep).toMatchObject({ packs_written: 1, packs_retired: null })
+    // A pack problem never costs the card run.
+    for (const rpcError of ["candy_sealed_packs_by_mint", "candy_sync_opensea_pack_asks"]) {
+      const bad = await run({ rpcError })
+      expect(bad.rep).toMatchObject({ ok: true, written: 1, packs_written: null })
+      expect(bad.rep.packs_error).toContain("boom")
+    }
+  })
   const wmc = [1, 2, 3, 4, 5, 6].map((n) => ({ moment_id: b58(10 + n), edition_key: "key-1" }))
 
   it("writes only asks whose asset sits in its own ListState's escrow, and retires every OpenSea ask it did not confirm", async () => {

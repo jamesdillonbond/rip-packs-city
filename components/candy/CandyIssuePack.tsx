@@ -3,24 +3,20 @@
 // What a sealed single-comic DC pack holds (2026-12-24): the versions, the odds of each, and what a pack is worth when
 // the prices allow it. On the issue's set page. Pure props (lib/candy/issue-packs.ts). No advice, no FMV tier.
 
+import PackAskTile, { type PackAsk } from "@/components/candy/PackAskTile"
 import { perPackLabel } from "@/lib/candy/pack-pull-model"
 import { ISSUE_ODDS_SOURCE, issuePackValue, issueShareWorthAtLeast, issueTierLabel, type IssuePack } from "@/lib/candy/issue-packs"
 
 const usd = (n: number) => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const count = (n: number) => n.toLocaleString("en-US")
 
-export default function CandyIssuePack({ pack, asks, lowestAskUsd, asksFailed }: { pack: IssuePack; asks: number | null; lowestAskUsd: number | null; asksFailed: boolean }) {
+export default function CandyIssuePack({ pack, ...ask }: { pack: IssuePack } & PackAsk) {
   const v = issuePackValue(pack)
-  const share = issueShareWorthAtLeast(pack, lowestAskUsd)
+  const share = issueShareWorthAtLeast(pack, ask.lowestAskUsd)
   const missing = `${count(v.unpriced)} of ${count(pack.comics.length)} versions ${v.unpriced === 1 ? "has" : "have"} no price`
   const tiles = [
     { label: "Typical pack", value: v.typicalUsd === null ? "—" : usd(v.typicalUsd), sub: v.typicalUsd === null ? missing : "half of packs hold this or more" },
     { label: "Average pack", value: v.averageUsd === null ? "—" : usd(v.averageUsd), sub: v.averageUsd === null ? missing : "across every pack made" },
-    {
-      label: "Lowest ask",
-      value: lowestAskUsd === null ? "—" : usd(lowestAskUsd),
-      sub: asksFailed ? "asks couldn’t load" : asks === null ? "asks not checked yet" : asks === 0 ? "none confirmed" : `${count(asks)} confirmed on Magic Eden`,
-    },
     { label: "Packs made", value: count(pack.packs), sub: "one comic each" },
   ]
   return (
@@ -33,10 +29,11 @@ export default function CandyIssuePack({ pack, asks, lowestAskUsd, asksFailed }:
             <div className="rpc-cp-sub">{t.sub}</div>
           </div>
         ))}
+        <PackAskTile {...ask} />
       </div>
       {share !== null ? (
         <p className="rpc-cp-note" data-testid="candy-issue-pack-share">
-          At RPC&rsquo;s prices {v.unpriced > 0 ? "at least" : "about"} {share}% of packs hold a comic worth {usd(lowestAskUsd!)} or more, before selling fees.
+          At RPC&rsquo;s prices {v.unpriced > 0 ? "at least" : "about"} {share}% of packs hold a comic worth {usd(ask.lowestAskUsd!)} or more, before selling fees.
         </p>
       ) : null}
       <div className="rpc-cp-scroll">

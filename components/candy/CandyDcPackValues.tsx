@@ -26,7 +26,7 @@ export default function CandyDcPackValues({ list, asksFailed = false }: { list: 
   return (
     <div data-testid="candy-dc-pack-values">
       <p className="rpc-cp-note" style={{ marginTop: 0 }}>
-        A comic pack holds one comic, its rarity left to chance. A Super Power Pack holds three. Packs on sale come first.
+        A comic pack holds one comic, its rarity left to chance. A Super Power Pack holds three. Packs on sale come first; the ask links to the listing.
       </p>
       <div className="rpc-cp-scroll" {...scrollRegion("DC pack values")}>
         <table className="rpc-cp-table">
@@ -48,7 +48,15 @@ export default function CandyDcPackValues({ list, asksFailed = false }: { list: 
                 </th>
                 <td>{usd(p.typicalUsd)}</td>
                 <td>{p.averageUsd === null ? "—" : usd(p.averageUsd)}</td>
-                <td>{askText(p)}</td>
+                <td>
+                  {p.lowestAskUrl && p.asks ? (
+                    <a href={p.lowestAskUrl} target="_blank" rel="noopener noreferrer" style={{ color: "var(--rpc-red-text)" }}>
+                      {askText(p)}
+                    </a>
+                  ) : (
+                    askText(p)
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>

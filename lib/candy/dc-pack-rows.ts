@@ -16,6 +16,8 @@ export interface DcPackRow {
   /** null = that pack's asks have not been checked (or could not be read); 0 = checked, none stands. */
   asks: number | null
   lowestAskUsd: number | null
+  /** That pack's page on the venue that has it. */
+  lowestAskUrl: string | null
 }
 
 export interface DcPackList {
@@ -24,7 +26,7 @@ export interface DcPackList {
   waiting: number
 }
 
-export function dcPackRows(series: readonly CandyPackPullView[], issues: readonly IssuePack[], asks: ReadonlyMap<string, { asks: number | null; lowestAskUsd: number | null }>): DcPackList {
+export function dcPackRows(series: readonly CandyPackPullView[], issues: readonly IssuePack[], asks: ReadonlyMap<string, { asks: number | null; lowestAskUsd: number | null; lowestAskUrl?: string | null }>): DcPackList {
   const rows: DcPackRow[] = []
   let waiting = 0
   const add = (p: { setSlug: string; name: string; address: string }, comics: number, typicalUsd: number | null, averageUsd: number | null) => {
@@ -33,7 +35,7 @@ export function dcPackRows(series: readonly CandyPackPullView[], issues: readonl
       return
     }
     const a = asks.get(p.address)
-    rows.push({ setSlug: p.setSlug, name: p.name, comics, typicalUsd, averageUsd, asks: a?.asks ?? null, lowestAskUsd: a?.lowestAskUsd ?? null })
+    rows.push({ setSlug: p.setSlug, name: p.name, comics, typicalUsd, averageUsd, asks: a?.asks ?? null, lowestAskUsd: a?.lowestAskUsd ?? null, lowestAskUrl: a?.lowestAskUrl ?? null })
   }
   for (const s of series) {
     if (s.line !== "dc" || s.pull.status === "mismatch") continue

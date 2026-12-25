@@ -564,7 +564,7 @@ async function CandyPackPullSection({ slug }: { slug: string }) {
   if (issue) {
     return (
       <Section title="What a Sealed Pack Holds" collapse={false}>
-        <CandyIssuePack pack={issue.pack} asks={issue.asks} lowestAskUsd={issue.lowestAskUsd} asksFailed={issue.failed} />
+        <CandyIssuePack pack={issue.pack} asks={issue.asks} lowestAskUsd={issue.lowestAskUsd} asksFailed={issue.failed} askVenue={issue.askVenue} askUrl={issue.askUrl} />
       </Section>
     )
   }

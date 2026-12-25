@@ -194,7 +194,7 @@ describe("dbChain registry invariant", () => {
     expect(view).toContain("<CandyPackMarket />")
     const route = read("app/api/candy-pack-market/route.ts")
     expect(route).toContain('from("candy_pack_market")')
-    expect(route).toContain('from("candy_pack_listings")')
+    expect(route).toContain('from("candy_base_pack_asks")')
     expect(route).toContain("isSolanaAddress(rawWallet)")
     expect(route).not.toMatch(/rawWallet\.toLowerCase\(\)/)
   })

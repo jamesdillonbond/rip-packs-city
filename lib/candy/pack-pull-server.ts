@@ -8,6 +8,7 @@
 import { unstable_cache } from "next/cache"
 import { supabaseAdmin } from "@/lib/supabase"
 import { boundedRead } from "@/lib/api/bounded-read"
+import { packAskUrl, packVenueLabel } from "@/lib/candy/pack-ask"
 import { issuePackValue, type IssuePack } from "@/lib/candy/issue-packs"
 import { readIssuePacks } from "@/lib/candy/issue-packs-server"
 import { CANDY_BASE_PACK_SLUG, CANDY_PACK_SPECS, candyPackPull, type CandyPackCard, type CandyPackPull, type CandyPackPullView } from "@/lib/candy/pack-pull-model"
@@ -70,7 +71,7 @@ export async function readCandyPackPulls(opts: { setSlug?: string; db?: Db; pull
     const [pulls, asksRes] = await Promise.all([
       (opts.pulls ?? cachedPulls)(),
       boundedRead(
-        db.from("candy_product_pack_asks").select("pack_collection, asks, lowest_ask_usd").in("pack_collection", specs.map((s) => s.address)).limit(50),
+        db.from("candy_product_pack_asks").select("pack_collection, asks, lowest_ask_usd, lowest_ask_venue, lowest_ask_mint").in("pack_collection", specs.map((s) => s.address)).limit(50),
         "candy/pack-pull-asks",
       ),
     ])
@@ -85,6 +86,7 @@ export async function readCandyPackPulls(opts: { setSlug?: string; db?: Db; pull
         asks: num(asks.get(s.address)?.asks),
         lowestAskUsd: num(asks.get(s.address)?.lowest_ask_usd),
         asksFailed: !!asksRes.error,
+        ...askPlace(asks.get(s.address)),
       })),
     }
   } catch (e) {
@@ -118,16 +120,25 @@ export async function readCandyPackValues(opts: { db?: Db; pulls?: () => Promise
   return out
 }
 
+export interface PackAskPlace {
+  askVenue: string | null
+  askUrl: string | null
+}
+function askPlace(r: Record<string, unknown> | undefined): PackAskPlace {
+  const venue = typeof r?.lowest_ask_venue === "string" ? r.lowest_ask_venue : null
+  return { askVenue: packVenueLabel(venue), askUrl: packAskUrl(venue, typeof r?.lowest_ask_mint === "string" ? r.lowest_ask_mint : null) }
+}
+
 /** One pack product's confirmed asks. asks null = not checked yet, or `failed`. */
-export async function readPackAsk(address: string, db: Db = supabaseAdmin): Promise<{ asks: number | null; lowestAskUsd: number | null; failed: boolean }> {
+export async function readPackAsk(address: string, db: Db = supabaseAdmin): Promise<{ asks: number | null; lowestAskUsd: number | null; failed: boolean } & PackAskPlace> {
   try {
-    const { data, error } = await boundedRead(db.from("candy_product_pack_asks").select("asks, lowest_ask_usd").eq("pack_collection", address).limit(1), "candy/pack-ask")
+    const { data, error } = await boundedRead(db.from("candy_product_pack_asks").select("asks, lowest_ask_usd, lowest_ask_venue, lowest_ask_mint").eq("pack_collection", address).limit(1), "candy/pack-ask")
     if (error) throw new Error(String((error as { message?: string }).message ?? error))
     const r = ((data ?? []) as Record<string, unknown>[])[0]
-    return { asks: num(r?.asks), lowestAskUsd: num(r?.lowest_ask_usd), failed: false }
+    return { asks: num(r?.asks), lowestAskUsd: num(r?.lowest_ask_usd), failed: false, ...askPlace(r) }
   } catch (e) {
     console.error("[candy] pack ask", e instanceof Error ? e.message : e)
-    return { asks: null, lowestAskUsd: null, failed: true }
+    return { asks: null, lowestAskUsd: null, failed: true, askVenue: null, askUrl: null }
   }
 }
 

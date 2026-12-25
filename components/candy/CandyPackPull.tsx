@@ -4,6 +4,7 @@
 // Packs tab and on each set's page, and a DC3 Super Power Pack on its set's page. Pure props (lib/candy/pack-pull-model.ts), usable from server and client.
 // Typical beside average, always: the average is lifted by cards most packs never hold. No advice, no FMV tier.
 
+import PackAskTile from "@/components/candy/PackAskTile"
 import { perPackLabel, shareWorthAtLeast, type CandyPackPullView } from "@/lib/candy/pack-pull-model"
 
 const usd = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? "—" : "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
@@ -39,11 +40,7 @@ export default function CandyPackPull({ pack }: { pack: CandyPackPullView }) {
       <div className="rpc-cp-tiles">
         <Tile label="Typical pack" value={usd(pull.typicalUsd)} sub="half of packs hold more, half less" />
         <Tile label="Average pack" value={usd(pull.averageUsd)} sub={pull.averageUsd > pull.typicalUsd ? `lifted by the rare ${cards}` : "across every pack made"} />
-        <Tile
-          label="Lowest ask"
-          value={usd(pack.lowestAskUsd)}
-          sub={pack.asksFailed ? "asks couldn’t load" : pack.asks === null ? "asks not checked yet" : pack.asks === 0 ? "none confirmed" : `${count(pack.asks)} confirmed on Magic Eden`}
-        />
+        <PackAskTile asks={pack.asks} lowestAskUsd={pack.lowestAskUsd} asksFailed={pack.asksFailed} askVenue={pack.askVenue} askUrl={pack.askUrl} />
         {pack.priceUsd === null ? (
           <Tile label="Packs made" value={count(pack.packs)} sub={`${pack.slots} ${cards} each`} />
         ) : (

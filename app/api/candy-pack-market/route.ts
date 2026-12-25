@@ -45,7 +45,7 @@ import { supabaseAdmin } from "@/lib/supabase"
 import { apiErrorResponse } from "@/lib/api-error"
 import { boundedRead } from "@/lib/api/bounded-read"
 import { isSolanaAddress } from "@/lib/address"
-import { marketplaceMomentUrl } from "@/lib/collections"
+import { packAskUrl, packVenueLabel } from "@/lib/candy/pack-ask"
 import { dcPackRows } from "@/lib/candy/dc-pack-rows"
 import { readIssuePacks } from "@/lib/candy/issue-packs-server"
 import { readCandyPackPulls } from "@/lib/candy/pack-pull-server"
@@ -71,6 +71,7 @@ interface AskRow {
   price_sol: number | string | null
   last_seen_at: string | null
   expiry: string | null
+  venue: string | null
 }
 
 function num(v: unknown): number | null {
@@ -105,11 +106,11 @@ async function readPackHolders(mints: string[]): Promise<{ byMint: Map<string, P
   return { byMint, treasury }
 }
 
-/** Packs the wallet has ACTIVELY listed (held by Magic Eden's escrow, not the treasury). null = read failed. */
+/** Packs the wallet has ACTIVELY listed (held by the venue's escrow, not the treasury). null = read failed. */
 async function readListedPacks(wallet: string): Promise<{ mint: string; serial: number | null }[] | null> {
   const { data, error } = await boundedRead(
     (supabaseAdmin as any)
-      .from("candy_pack_listings")
+      .from("candy_base_pack_asks")
       .select("token_mint, expiry")
       .eq("seller", wallet)
       .eq("is_active", true)
@@ -147,8 +148,9 @@ export async function GET(req: NextRequest) {
       ),
       boundedRead(
         (supabaseAdmin as any)
-          .from("candy_pack_listings")
-          .select("token_mint, price_usd, price_sol, last_seen_at, expiry")
+          // Both venues (2026-12-24): Magic Eden's book plus the OpenSea asks the chain lane files.
+          .from("candy_base_pack_asks")
+          .select("token_mint, price_usd, price_sol, last_seen_at, expiry, venue")
           .eq("is_active", true)
           .order("price_usd", { ascending: true })
           .order("pda_address", { ascending: true })
@@ -188,12 +190,13 @@ export async function GET(req: NextRequest) {
         (supabaseAdmin as any).from("candy_pack_sales").select("token_mint", { count: "exact", head: true }).is("pack_collection", null),
         "candy-pack-market/other-products-pending",
       ),
-      // Confirmed asks on those products (2026-12-06): one row per product a complete Magic Eden sweep has
-      // judged — a pack counts only while the chain shows it in Magic Eden's escrow. No row = not judged yet.
+      // Confirmed asks on those products (2026-12-06; both venues since 12-24): a pack counts only while the chain shows
+      // it in the venue's escrow. One row per product a complete Magic Eden sweep has judged, or that has a live ask.
+      // No row = unknown.
       boundedRead(
         (supabaseAdmin as any)
           .from("candy_product_pack_asks")
-          .select("pack_collection, checked_at, asks, lowest_ask_usd")
+          .select("pack_collection, checked_at, asks, lowest_ask_usd, lowest_ask_venue, lowest_ask_mint")
           .order("pack_collection", { ascending: true })
           .limit(1000),
         "candy-pack-market/other-product-asks",
@@ -229,9 +232,10 @@ export async function GET(req: NextRequest) {
       priceSol: number | null
       lastSeenAt: string | null
       confirmed: boolean
-      /** The pack's Magic Eden page (2026-10-19) — the outbound link Top Shot /
-       *  All Day pack rows carry; null unless the mint is a valid Solana address. */
+      /** The pack's page on its venue — the outbound link Top Shot / All Day pack rows carry; null unless the mint is a
+       *  valid Solana address. */
       url: string | null
+      venue: string | null
     }[] = []
     let confirmedFloorUsd: number | null = null
     let confirmedFloorSol: number | null = null
@@ -270,8 +274,7 @@ export async function GET(req: NextRequest) {
         } else {
           unconfirmedCount++
         }
-        const url = isSolanaAddress(r.token_mint) ? marketplaceMomentUrl("candy-mlb", r.token_mint) : null
-        asks.push({ priceUsd: usd, priceSol: sol, lastSeenAt: r.last_seen_at, confirmed, url })
+        asks.push({ priceUsd: usd, priceSol: sol, lastSeenAt: r.last_seen_at, confirmed, url: packAskUrl(r.venue, r.token_mint), venue: packVenueLabel(r.venue) })
       }
       // Confirmed first (cheapest first within each group) — an unconfirmed ask
       // must never be the top row a reader takes as "the price".
@@ -329,6 +332,7 @@ export async function GET(req: NextRequest) {
             // asks: null = this product's asks have not been judged (or the read failed); 0 = judged, none stand.
             asks: judged ? num(judged.asks) : null,
             lowestAskUsd: judged ? num(judged.lowest_ask_usd) : null,
+            lowestAskUrl: judged ? packAskUrl(judged.lowest_ask_venue as string | null, judged.lowest_ask_mint as string | null) : null,
             asksCheckedAt: judged && typeof judged.checked_at === "string" ? judged.checked_at : null,
             sealed: sealedByProduct.get(r.pack_collection) ?? null,
             }
@@ -336,7 +340,7 @@ export async function GET(req: NextRequest) {
     // Either half missing would read as "RPC has no figure for those packs", so both or neither.
     const dcPacks =
       pullsRes.packs && issuePacks
-        ? dcPackRows(pullsRes.packs, issuePacks, new Map([...asksByProduct].map(([k, r]) => [k, { asks: num(r.asks), lowestAskUsd: num(r.lowest_ask_usd) }])))
+        ? dcPackRows(pullsRes.packs, issuePacks, new Map([...asksByProduct].map(([k, r]) => [k, { asks: num(r.asks), lowestAskUsd: num(r.lowest_ask_usd), lowestAskUrl: packAskUrl(r.lowest_ask_venue as string | null, r.lowest_ask_mint as string | null) }])))
         : null
     // null when the count itself could not be read — never a 0 that says "all attributed".
     const otherProductsPending = pendingRes.error || typeof pendingRes.count !== "number" ? null : pendingRes.count

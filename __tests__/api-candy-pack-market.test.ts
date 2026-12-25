@@ -25,7 +25,7 @@ vi.mock("@/lib/supabase", () => {
           ownedFilters.push([c, v])
           if (c === "owner") byOwner = true
         }
-        if (table === "candy_pack_listings" && c === "seller") bySeller = true
+        if (table === "candy_base_pack_asks" && c === "seller") bySeller = true
         return b
       },
       in: () => ((usedIn = true), b),
@@ -37,7 +37,7 @@ vi.mock("@/lib/supabase", () => {
         const key =
           table === "candy_packs" && byOwner ? "candy_packs:owned"
           : table === "candy_packs" && usedIn ? "candy_packs:holders"
-          : table === "candy_pack_listings" && bySeller ? "candy_pack_listings:listed"
+          : table === "candy_base_pack_asks" && bySeller ? "candy_base_pack_asks:listed"
           : table
         return resolve(state[key] ?? { data: [], error: null })
       },
@@ -75,7 +75,7 @@ beforeEach(() => {
   ownedFilters.length = 0
   state.candy_pack_market = { data: [MARKET], error: null }
   state.candy_pack_ev_model = { data: [{ icon_slots: 10, rainbow_chance: 0.15, pack_cost_usd: 10, typical_pull_ev_usd: 11.6, actual_ev_usd: 44.83 }], error: null }
-  state.candy_pack_listings = {
+  state.candy_base_pack_asks = {
     data: [
       { token_mint: "a", price_usd: 30.02, price_sol: 0.25, last_seen_at: STALE, expiry: null },
       { token_mint: "b", price_usd: 36.44, price_sol: 0.3, last_seen_at: FRESH, expiry: null },
@@ -150,7 +150,7 @@ describe("GET /api/candy-pack-market", () => {
   it("DC packs: a list with the ask joined by address; one failed half makes the whole list unknown, never short", async () => {
     issues.res = [{ setSlug: "batman-1", name: "Batman #1", address: "NOASK", packs: 10, comics: [{ key: "k", tier: "COMMON", supply: 10, price: 4 }], left: null }]
     const ok = await (await GET(req(""))).json()
-    expect(ok.dc_packs).toEqual({ waiting: 0, rows: [{ setSlug: "batman-1", name: "Batman #1", comics: 1, typicalUsd: 4, averageUsd: 4, asks: null, lowestAskUsd: null }] })
+    expect(ok.dc_packs).toEqual({ waiting: 0, rows: [{ setSlug: "batman-1", name: "Batman #1", comics: 1, typicalUsd: 4, averageUsd: 4, asks: null, lowestAskUsd: null, lowestAskUrl: null }] })
     issues.res = null
     const bad = await GET(req(""))
     expect((await bad.json()).dc_packs).toBeNull()
@@ -174,14 +174,14 @@ describe("GET /api/candy-pack-market", () => {
   })
 
   it("no confirmed ask → no floor, not the stale one", async () => {
-    state.candy_pack_listings = { data: [{ token_mint: "a", price_usd: 30.02, price_sol: 0.25, last_seen_at: STALE, expiry: null }], error: null }
+    state.candy_base_pack_asks = { data: [{ token_mint: "a", price_usd: 30.02, price_sol: 0.25, last_seen_at: STALE, expiry: null }], error: null }
     const { json } = await body()
     expect(json.market.confirmedFloorUsd).toBeNull()
     expect(json.market.confirmedAsks).toBe(0)
   })
 
   it("a failed asks read is flagged, never 'no asks'", async () => {
-    state.candy_pack_listings = { data: null, error: { message: "boom" } }
+    state.candy_base_pack_asks = { data: null, error: { message: "boom" } }
     const { status, json } = await body()
     expect(status).toBe(200)
     expect(json.asks).toBeNull()
@@ -219,7 +219,7 @@ describe("GET /api/candy-pack-market", () => {
 
   it("a pack the wallet has LISTED (held in escrow) is still its sealed pack", async () => {
     state["candy_packs:owned"] = { data: [{ serial_number: 99 }], error: null, count: 1 }
-    state["candy_pack_listings:listed"] = { data: [{ token_mint: "m1", expiry: null }, { token_mint: "m2", expiry: null }], error: null }
+    state["candy_base_pack_asks:listed"] = { data: [{ token_mint: "m1", expiry: null }, { token_mint: "m2", expiry: null }], error: null }
     state["candy_packs:holders"] = {
       data: [
         { token_mint: "m1", owner: ESCROW, is_burnt: false, serial_number: 12 },
@@ -234,7 +234,7 @@ describe("GET /api/candy-pack-market", () => {
 
   it("a failed listed-packs read fails the panel, never an undercount", async () => {
     state["candy_packs:owned"] = { data: [{ serial_number: 99 }], error: null, count: 1 }
-    state["candy_pack_listings:listed"] = { data: null, error: { message: "boom" } }
+    state["candy_base_pack_asks:listed"] = { data: null, error: { message: "boom" } }
     const { json } = await body("?wallet=" + WALLET)
     expect(json.owned).toBeNull()
     expect(json.owned_error).toMatch(/Could not read/)
@@ -258,12 +258,18 @@ describe("GET /api/candy-pack-market", () => {
 // 2026-10-19: each ask links to the pack's Magic Eden page (the outbound link Top
 // Shot / All Day pack rows carry), built from the mint only when it is a real
 // Solana address — a mangled key is no link, never a link to the wrong asset.
-describe("GET /api/candy-pack-market — Magic Eden links", () => {
+describe("GET /api/candy-pack-market — marketplace links", () => {
   const MINT = "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU"
   it("a valid mint links to magiceden.io/item-details/<mint>, verbatim", async () => {
-    state.candy_pack_listings = { data: [{ token_mint: MINT, price_usd: 36.44, price_sol: 0.3, last_seen_at: FRESH, expiry: null }], error: null }
+    state.candy_base_pack_asks = { data: [{ token_mint: MINT, price_usd: 36.44, price_sol: 0.3, last_seen_at: FRESH, expiry: null, venue: "magic_eden" }], error: null }
     const { json } = await body()
-    expect(json.asks[0].url).toBe(`https://magiceden.io/item-details/${MINT}`)
+    expect(json.asks[0]).toMatchObject({ url: `https://magiceden.io/item-details/${MINT}`, venue: "Magic Eden" })
+  })
+  it("an OpenSea ask links to OpenSea and can be the floor; an unknown venue has no link", async () => {
+    state.candy_base_pack_asks = { data: [{ token_mint: MINT, price_usd: 24.26, price_sol: 0.4, last_seen_at: FRESH, expiry: null, venue: "opensea" }, { token_mint: MINT, price_usd: 30, price_sol: 0.5, last_seen_at: FRESH, expiry: null, venue: "elsewhere" }], error: null }
+    const { json } = await body()
+    expect(json.market.confirmedFloorUsd).toBe(24.26)
+    expect(json.asks.map((a: { url: string | null; venue: string | null }) => [a.url, a.venue])).toEqual([[`https://opensea.io/item/solana/${MINT}`, "OpenSea"], [null, null]])
   })
   it("a mint that is not a Solana address gets no link", async () => {
     const { json } = await body()
@@ -278,7 +284,7 @@ describe("GET /api/candy-pack-market — Magic Eden links", () => {
       state.candy_pack_sales_by_product = { data: [row({}), row({ pack_collection: "base", product_name: "2026 MLB Base Series ICONs", registry_key: "base26", property_slug: "mlb" }), row({ pack_collection: "c3", product_name: null })], error: null }
       state.candy_pack_sales = { data: null, error: null, count: 40 }
       const { json } = await body()
-      expect(json.other_products).toEqual([{ name: "Batman (1940-2011) #181", brandSlug: "dc", salesAll: 12, sales30d: 3, median30dUsd: 19.54, lastSaleAt: "2026-12-05T02:25:37Z", lastSaleUsd: 19.54, asks: null, lowestAskUsd: null, asksCheckedAt: null, sealed: null }])
+      expect(json.other_products).toEqual([{ name: "Batman (1940-2011) #181", brandSlug: "dc", salesAll: 12, sales30d: 3, median30dUsd: 19.54, lastSaleAt: "2026-12-05T02:25:37Z", lastSaleUsd: 19.54, asks: null, lowestAskUsd: null, lowestAskUrl: null, asksCheckedAt: null, sealed: null }])
       expect(json.other_products_error).toBe(false)
       expect(json.other_products_pending).toBe(40)
     })
