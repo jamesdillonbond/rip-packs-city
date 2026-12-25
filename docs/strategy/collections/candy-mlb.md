@@ -44,12 +44,18 @@ Trevor, 12-24 7:44 AM PT: keep building Candy (features, roadmap, research, pari
 - **DC3 Super Power Packs odds, 17 series.** Candy says three comics a pack ([Intro to DC Collectible Comics](https://blog.candy.io/p/aa9c9ae6-b76d-4f09-921c-5712522f784a)); comics ÷ 3 is a whole number in 17 of 18 series and equals the "/5000" on the packs. A Legendary is 1 in 6.7. "Series Superman" (11,690) does not divide and gets none; nor does the sixth comic in Titans: Beast World and Justice League vs. Suicide Squad.
 - **Checked and dropped: 2022 Hall of Fame.** 1,500 ten-card and 5,000 four-card packs hold 35,000 cards; the regular printings are 36,000. No odds.
 
+**Fifth batch, 12-24 evening — what a sealed DC pack holds**
+- **Single-comic packs, 122 of 128 DC products** (`lib/candy/issue-packs.ts`, `get_candy_issue_packs()`). A pack token says how many packs were made; the comics of that issue, by rarity, add up to exactly that number (52 products), or do once one comic is left out (70; 69 times the Common). So a pack holds one comic. Candy's drop page for [Summer of Superman Special #1](https://candy.io/dc/drops/3e60d85d-a874-4a0a-b987-5004d019c99e) agrees: 1,938 packs, Uncommon 40 %, Rare 30 %, Epic 20 %, Legendary 10 %, no Common. The six that do not add up (Penguin #1, Justice League Unlimited #4, Teen Titans #12, three Epic Artist Editions) get nothing.
+- **Super Power Packs, 17 series:** the All-Star Game model with one new rule, "one slot is always Rare or better", and every comic must have a price (8 of 17 do).
+- **Typical figure with a price missing:** shown only when the missing price could not change it (the same answer at $0 and at infinity). 67 of 122 issue packs have one; 39 also have an average.
+- **Where:** the set page ("What a Sealed Pack Holds": odds, copies, prices), the comic's page (odds), one "DC comic packs" list on the Packs tab (on sale first), a typical value per pack in a wallet's sealed packs, the concierge.
+- **Limit, said on the page:** half of the DC3 comics last sold over 80 days ago. Packs that trade (Batman #181 $24.94, Action Comics #23 $24.26) sell between the typical and the average figure.
+
 **Next — in order**
-00. **Small copy fix, with the next Candy push:** the odds tile on a one-of-one says "1 copies" (`edition/[slug]/page.tsx`, "copies across").
 0. **"Held sealed" per pack product** appears on the Packs tab by itself on 12-27 (~2:05 PM PT). Check then that the All-Star Game reads near 472. Steer in `docs/overnight/focus.md`.
 1. **Postseason drop day** (Candy: "in the new year"; trigger `collector_held > 0`): check the pack panel turned on and agrees with the market, that the listing lanes picked up the Magic Eden symbol, and the completer board. Steer in `docs/overnight/focus.md`.
 2. **Hot Floors, on or after 2027-01-06:** 13 sweeps by 9 buyers in 30 days today, unchanged from 12-06. Same steer.
-3. **Older packs with published contents** (2022 Leadoff; 2022 Hall of Fame was checked 12-24 and does not add up): the same count model fits any product whose pack count and size Candy or MLB published and whose minted cards add up. Check the identity first; two pack sizes in one set break it.
+3. **Older MLB packs** (2022 Leadoff; the DC ones are done, 12-24; 2022 Hall of Fame was checked 12-24 and does not add up): the same count model fits any product whose pack count and size Candy or MLB published and whose minted cards add up. Check the identity first; two pack sizes in one set break it.
 
 ## ⭐ 2026-12-11 — the December ICON buyback, Candy's news, and what to build next
 

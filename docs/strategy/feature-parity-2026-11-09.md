@@ -9,7 +9,7 @@
 > **2026-12-24, night:** NFL All Day gained Road to the Super Bowl (`/insights/allday-playoff-race`: teams still alive, their Moment sales, what past playoff runs did to prices). Top Shot has no twin; the same method would work for the NBA playoffs in April.
 >
 > **2026-12-24:** NFL All Day gained Big Weeks (`/insights/allday-big-weeks`, the Big Nights twin, with a "your players" lookup Top Shot's lacks) and a proven Founding Collector chip on profiles. Its team and player Top Collector boards have run on a full-holder census since 12-14; edition Top Owners fills with the 01-18 census (collections/nfl-all-day.md, 12-24 section).
-> **2026-12-24, noon:** Candy's pack value covers a second pack (All-Star Game) and a third that waits for prices (Postseason).
+> **2026-12-24, noon:** Candy's pack value covers a second pack (All-Star Game) and a third that waits for prices (Postseason). Evening: 122 single-comic DC packs and 17 Super Power Pack series too.
 > **2026-12-24:** Candy gained a collection browser (`/candy-mlb/browse`), previous / next and issue / season hops on set pages, and mirrored card art. It is the counterpart of the series pages and of Panini's `/product` index.
 > **2026-12-24:** Panini gained a browse bar on every page and a card-art products gallery (search, league, line, season, sort), and one product narrows Market, Sniper and Packs.
 > **2026-12-11 evening:** Panini also gained New Collectors (`/insights/panini-new-collectors`, the Top Shot New Collectors twin, by month), a per-username "one card away" card on the Sets tab, Set Completion on product pages and a Newest products card on the product index.

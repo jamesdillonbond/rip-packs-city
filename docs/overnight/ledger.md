@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 9:08 PM PT — ✨ CODE at 9:25 PM PT — Candy: what a sealed DC pack holds (the code half of the 8:32 PM PT entry) (Claude Code cloud, Candy thread)
+
+- Odds, a typical and an average value for 122 single-comic DC packs and the Super Power Pack series: set page, comic page, Packs tab, a wallet's sealed packs, concierge. "1 copies" reads "1 copy".
+- **Checks:** preflight clean but for one guard (a bare `Promise.all` in the set page), fixed by one reader and re-run; build 0; 661 renders, no 5xx; lint baseline unchanged; 923 tests again on today's `main`.
+- **Revert:** `git revert` the commit "Candy: what a sealed DC comic pack holds"; the reader can stay.
+
 ### 2026-12-24 · 8:56 PM PT — 📋 MEASURED, NOTHING APPLIED — Top Shot rewards store: 686 Trade Ticket purchases are filed as $0 pack pulls (claude.ai cloud chat, Top Shot thread, Trevor 8:06 PM PT)
 
 - **Finding.** `apply_chain_arrival_pack_pulls()` files every arrival from `0xe1f2a091f7bb5245` as a pack pull. Since the rewards store opened (12-11) that account also hands over store purchases: 686 of 716 rows, 32 wallets, 6,904 tickets, matched one by one to Top Shot's own store sales (same buyer, same minute). Each also shows as a one-Moment pack opening.
