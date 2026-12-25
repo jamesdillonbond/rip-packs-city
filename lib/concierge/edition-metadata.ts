@@ -290,7 +290,7 @@ export function metadataFieldsFor(
     badges: tagsTracked ? m.badges : m.badges.length ? m.badges : null,
     badges_status: tagsTracked || m.badges.length ? "ok" : "not_tracked",
     team: m.team,
-    series: m.series_number == null ? null : tagsTracked ? seriesDisplay(m.series_number, "nba-top-shot") : `Series ${m.series_number}`,
+    series: m.series_number == null ? null : seriesDisplay(m.series_number, tagsTracked ? "nba-top-shot" : collectionUuid === ALL_DAY_UUID ? "nfl-all-day" : null),
     series_number: m.series_number,
     parallel_name: m.parallel_name,
     supply: {

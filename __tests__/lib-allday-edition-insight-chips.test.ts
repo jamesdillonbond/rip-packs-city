@@ -23,6 +23,8 @@ describe("allDayInsightChips", () => {
     expect(c.href).toBe("/insights/offer-spread?collection=nfl-all-day&player=Saquon+Barkley")
     expect(allDayInsightChips({ scarcity: null, bid: 0, floor: 260, playerName: null })).toEqual([])
     expect(allDayInsightChips({ scarcity: null, bid: 5, floor: null, playerName: null })).toEqual([])
+    // A lone troll ask makes the ratio round to 0: no chip, never "Top bid 0% of floor" (edition 4070, 2026-12-24).
+    expect(allDayInsightChips({ scarcity: null, bid: 385, floor: 1_000_000, playerName: null })).toEqual([])
   })
 })
 

@@ -229,6 +229,14 @@ describe("edition metadata — failed read ≠ no badges", () => {
     expect(f.series).not.toBe("Series 3")
     expect(f.series_number).toBe(3)
   })
+  // 2026-12-24: All Day's on-chain 9 went out as "Series 9", a season that does not exist.
+  it("an All Day row carries All Day's own series name", async () => {
+    const AD = "dee28451-5d62-409e-a1ad-a83f763ac070"
+    const client = makeInstrumentedSupabaseFixture({ badge_editions: { data: [{ external_id: "4525", play_tags: [], series_number: 9, circulation_count: 15, burned: 0, locked: 3 }], error: null } }).fixture as never
+    const f = metadataFieldsFor(await fetchEditionMetadata(client, AD, ["4525"]), "4525", AD)
+    expect(f.series).toBe("2025 Season")
+    expect(f.series_number).toBe(9)
+  })
   it("skips collections without a badge index instead of returning an honest-looking empty", async () => {
     const client = makeInstrumentedSupabaseFixture({}).fixture as never
     const r = await fetchEditionMetadata(client, "7dd9dd11-e8b6-45c4-ac99-71331f959714", ["abc"])

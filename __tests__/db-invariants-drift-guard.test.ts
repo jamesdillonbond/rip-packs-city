@@ -1142,8 +1142,9 @@ const PINS = [
     // 2026-09-28: Pinnacle Order Book Depth reads pinnacle_live_listings.
     // 2026-10-18: All Day + Golazos read cached_listings_v2 (their v1 rows are Flowty's alone).
     // 2026-12-18: that arm's dead-listing FMV is one join on edition_fmv_current, not a snapshot probe per edition.
+    // 2026-12-24: every entry carries p90_ask_usd (only Top Shot's block had it; the card printed a dash).
     migration:
-      "supabase/migrations/20261218235138_audit_20261218_analytics_listings_summary_reads_fmv_from_the_edition_cache.sql",
+      "supabase/migrations/20261225020253_audit_20261224_order_book_depth_p90_for_every_collection.sql",
   },
   {
     fn: "pinnacle_period_comparison",

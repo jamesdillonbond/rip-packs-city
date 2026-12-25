@@ -15,9 +15,10 @@
 --   4. (2026-12-18) that arm's dead-listing FMV comes from edition_fmv_current in
 --      one join, never a snapshot-history probe per edition; an edition the cache
 --      does not hold, or holds with no price, takes the absolute $100K rule.
+--   5. (2026-12-24) every entry carries p90_ask_usd, over the asks the dead-listing filter KEEPS.
 --
 -- The function DDL below is VERBATIM from the committed migration
--- (supabase/migrations/20261218235138_audit_20261218_analytics_listings_summary_reads_fmv_from_the_edition_cache.sql).
+-- (supabase/migrations/20261225020253_audit_20261224_order_book_depth_p90_for_every_collection.sql).
 -- __tests__/db-invariants-drift-guard.test.ts fails CI on drift.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
@@ -116,7 +117,8 @@ BEGIN
       ROUND(MIN(cl.ask_price)::numeric, 2)                      AS mn,
       ROUND(MAX(cl.ask_price)::numeric, 2)                      AS mx,
       ROUND(AVG(cl.ask_price)::numeric, 2)                      AS avg_v,
-      ROUND(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY cl.ask_price)::numeric, 2) AS med
+      ROUND(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY cl.ask_price)::numeric, 2) AS med,
+      ROUND(PERCENTILE_CONT(0.9) WITHIN GROUP (ORDER BY cl.ask_price)::numeric, 2) AS p90
     FROM cached_listings cl
     JOIN collections c ON c.id = cl.collection_id
     WHERE cl.ask_price > 0
@@ -145,7 +147,8 @@ BEGIN
       ROUND(MIN(l.price_usd)::numeric, 2)                       AS mn,
       ROUND(MAX(l.price_usd)::numeric, 2)                       AS mx,
       ROUND(AVG(l.price_usd)::numeric, 2)                       AS avg_v,
-      ROUND(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY l.price_usd)::numeric, 2) AS med
+      ROUND(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY l.price_usd)::numeric, 2) AS med,
+      ROUND(PERCENTILE_CONT(0.9) WITHIN GROUP (ORDER BY l.price_usd)::numeric, 2) AS p90
     FROM candy_listings l
     LEFT JOIN candy_fmv_current fc ON fc.edition_id = l.edition_id
     WHERE l.is_active
@@ -193,7 +196,8 @@ BEGIN
       ROUND(MIN(ol.price_usd)::numeric, 2)                      AS mn,
       ROUND(MAX(ol.price_usd)::numeric, 2)                      AS mx,
       ROUND(AVG(ol.price_usd)::numeric, 2)                      AS avg_v,
-      ROUND(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY ol.price_usd)::numeric, 2) AS med
+      ROUND(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY ol.price_usd)::numeric, 2) AS med,
+      ROUND(PERCENTILE_CONT(0.9) WITHIN GROUP (ORDER BY ol.price_usd)::numeric, 2) AS p90
     FROM onchain_l ol
     LEFT JOIN edition_fmv_current ef ON ef.edition_id = ol.edition_id
     WHERE (ef.fmv_usd IS NOT NULL AND ol.price_usd <= ef.fmv_usd * 50)
@@ -211,7 +215,8 @@ BEGIN
       ROUND(MIN(l.price_usd)::numeric, 2)                       AS mn,
       ROUND(MAX(l.price_usd)::numeric, 2)                       AS mx,
       ROUND(AVG(l.price_usd)::numeric, 2)                       AS avg_v,
-      ROUND(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY l.price_usd)::numeric, 2) AS med
+      ROUND(PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY l.price_usd)::numeric, 2) AS med,
+      ROUND(PERCENTILE_CONT(0.9) WITHIN GROUP (ORDER BY l.price_usd)::numeric, 2) AS p90
     FROM pinnacle_live_listings l
     LEFT JOIN pinnacle_catalog pc ON pc.render_id = l.render_id
     WHERE l.price_usd IS NOT NULL
@@ -224,7 +229,7 @@ BEGIN
     HAVING COUNT(*) > 0
   )
   SELECT jsonb_agg(jsonb_build_object(
-    'collection', coll, 'count', n, 'min_ask_usd', mn, 'max_ask_usd', mx, 'avg_ask_usd', avg_v, 'median_ask_usd', med
+    'collection', coll, 'count', n, 'min_ask_usd', mn, 'max_ask_usd', mx, 'avg_ask_usd', avg_v, 'median_ask_usd', med, 'p90_ask_usd', p90
   ) ORDER BY coll)
   INTO marketplace_listings
   FROM (SELECT * FROM shared UNION ALL SELECT * FROM onchain UNION ALL SELECT * FROM candy UNION ALL SELECT * FROM pinnacle) m;
@@ -257,6 +262,7 @@ INSERT INTO public.pinnacle_live_listings VALUES
 
 SELECT _assert_eq((SELECT m->>'count' FROM jsonb_array_elements(public.analytics_listings_summary(ARRAY['pinnacle'])->'marketplace_listings') m WHERE m->>'collection' = 'pinnacle'), '3', 'three live asks survive the dead-listing filter');
 SELECT _assert_eq((SELECT (m->>'min_ask_usd') || '-' || (m->>'max_ask_usd') FROM jsonb_array_elements(public.analytics_listings_summary(ARRAY['pinnacle'])->'marketplace_listings') m WHERE m->>'collection' = 'pinnacle'), '5.00-40.00', 'min/max over the kept asks');
+SELECT _assert_eq((SELECT m->>'p90_ask_usd' FROM jsonb_array_elements(public.analytics_listings_summary(ARRAY['pinnacle'])->'marketplace_listings') m WHERE m->>'collection' = 'pinnacle'), '35.00', 'Pinnacle p90 over the three kept asks (5, 15, 40), not the dropped 600');
 SELECT _assert_eq((SELECT count(*)::text FROM jsonb_array_elements(public.analytics_listings_summary(ARRAY['topshot'])->'marketplace_listings') m WHERE m->>'collection' = 'pinnacle'), '0', 'the filter excludes Pinnacle');
 DELETE FROM public.pinnacle_live_listings;
 SELECT _assert_eq((SELECT count(*)::text FROM jsonb_array_elements(public.analytics_listings_summary(ARRAY['pinnacle'])->'marketplace_listings') m WHERE m->>'collection' = 'pinnacle'), '0', 'no asks -> no entry, never a zero row');
@@ -287,6 +293,8 @@ INSERT INTO public.allday_listings_sold_after_listing VALUES (7, 'direct_v2');
 
 SELECT _assert_eq((SELECT m->>'count' FROM jsonb_array_elements(public.analytics_listings_summary(ARRAY['allday'])->'marketplace_listings') m WHERE m->>'collection' = 'allday'), '2', 'All Day: only open, unexpired, non-Flowty, non-ghost asks within 50x the latest FMV');
 SELECT _assert_eq((SELECT (m->>'min_ask_usd') || '-' || (m->>'max_ask_usd') FROM jsonb_array_elements(public.analytics_listings_summary(ARRAY['allday'])->'marketplace_listings') m WHERE m->>'collection' = 'allday'), '8.00-20.00', 'All Day min/max from the on-chain book, not the $1 v1 row');
+SELECT _assert_eq((SELECT m->>'p90_ask_usd' FROM jsonb_array_elements(public.analytics_listings_summary(ARRAY['allday'])->'marketplace_listings') m WHERE m->>'collection' = 'allday'), '18.80', 'All Day carries a p90 (8 and 20)');
+SELECT _assert_eq((SELECT count(*)::text FROM jsonb_array_elements(public.analytics_listings_summary(NULL)->'marketplace_listings') m WHERE m->>'p90_ask_usd' IS NULL), '0', 'no entry is missing its p90');
 SELECT _assert_eq((SELECT m->>'count' FROM jsonb_array_elements(public.analytics_listings_summary(ARRAY['golazos'])->'marketplace_listings') m WHERE m->>'collection' = 'golazos'), '3', 'Golazos counted from cached_listings_v2: an uncached edition, a cached edition with no price, and a listing with no edition are each kept under $100K');
 SELECT _assert_eq((SELECT count(*)::text FROM jsonb_array_elements(public.analytics_listings_summary(ARRAY['golazos'])->'marketplace_listings') m WHERE m->>'collection' = 'allday'), '0', 'the filter excludes All Day');
 SELECT _assert_eq((SELECT count(*)::text FROM jsonb_array_elements(public.analytics_listings_summary(NULL)->'marketplace_listings') m WHERE m->>'collection' IN ('allday','golazos')), '2', 'one entry each — the v1 rows add no second row');

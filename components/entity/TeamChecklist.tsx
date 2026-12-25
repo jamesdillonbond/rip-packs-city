@@ -53,7 +53,7 @@ import Link from "next/link"
 import { EM_DASH, TierBadge, fmtCount, fmtUsd, tileSubject } from "./_shared"
 import type { EditionTile } from "./EditionsGridPaginated"
 import { topshotSeriesLabel, TOPSHOT_SERIES_ORDER } from "@/lib/analytics/series-labels"
-import { tileSeriesLabel } from "@/lib/series-label"
+import { seriesDisplay, tileSeriesLabel } from "@/lib/series-label"
 import { proxyIpfsImageUrl } from "@/lib/ipfs-media"
 import { getCollection, collectionHasLocking } from "@/lib/collections"
 import { checklistWalletStorageKey, isSolanaChecklist, parseChecklistWallet } from "@/lib/entity/checklist-wallet"
@@ -155,7 +155,8 @@ type Scope = string // "all_time" | "contemporary" | "series_<n>"
 
 function seriesChipLabel(collectionUrlSlug: string, n: number): string {
   if (collectionUrlSlug === "nba-top-shot") return topshotSeriesLabel(n)
-  return `Series ${n}`
+  // 2026-12-24: All Day's own names ("2025 Season", "Historical 2"), as the cards below print them.
+  return seriesDisplay(n, collectionUrlSlug)
 }
 
 export default function TeamChecklist({ collectionUrlSlug, teamSlug, seriesOptions: seriesProp, entity = "team", teamLabel }: Props) {

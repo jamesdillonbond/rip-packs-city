@@ -76,6 +76,9 @@ export function allDayInsightChips(input: {
   const floor = num(input.floor)
   if (bid != null && bid > 0 && floor != null && floor > 0) {
     const pct = Math.round((bid / floor) * 100)
+    // 2026-12-24: a lone $1,000,000 ask over a $385 bid read "Top bid 0% of floor". That is a fact
+    // about the ask, not the bid: under 1% there is no comparison worth a chip.
+    if (pct < 1) return out
     const q = new URLSearchParams({ collection: "nfl-all-day" })
     if (input.playerName) q.set("player", input.playerName)
     out.push({ key: "bid", href: `/insights/offer-spread?${q.toString()}`, label: `Top bid ${pct}% of floor →` })

@@ -83,7 +83,7 @@ import { resolveLiveAsks } from "@/lib/asks/edition-live-ask";
 import { scrubConfidence } from "@/lib/concierge/scrub-confidence";
 import { DEDUPE_WINDOW_MS, isSameReport } from "@/lib/concierge/feedback-dedupe";
 import { volunteeredContactEmail } from "@/lib/concierge/contact-email";
-import { CURRENT_TOP_SHOT_SERIES, CURRENT_TOP_SHOT_SERIES_LABEL, SERIES_DISPLAY, seriesDisplay, tileSeriesLabel } from "@/lib/series-label";
+import { ALLDAY_SERIES_DISPLAY, CURRENT_TOP_SHOT_SERIES, CURRENT_TOP_SHOT_SERIES_LABEL, SERIES_DISPLAY, seriesDisplay, tileSeriesLabel } from "@/lib/series-label";
 import { closedMarket } from "@/lib/market-closed";
 import { searchEditionFloorsByName, candyFloorReader, paniniFloorReader, ufcAptosFloorReader } from "@/lib/concierge/search-edition-floors";
 import { fetchUfcAptosEditionFloor } from "@/lib/ufc-aptos-floor";
@@ -7414,7 +7414,9 @@ async function executeToolInner(
         by_series: bySeries,
         series_note: slug === "nba-top-shot"
           ? "Top Shot series_num is on-chain: 0 = Series 1, 2 = Series 2, 3 = Summer 2021, 4 = Series 3, 5 = Series 4, 6 = 2023-24, 7 = 2024-25, 8 = 2025-26, 9 = 2026-27 (the current season). There is no series 1."
-          : "series_num is the collection's own series number.",
+          : slug === "nfl-all-day"
+            ? `NFL All Day series_num is on-chain; say the name, never the number: ${Object.entries(ALLDAY_SERIES_DISPLAY).map(([n, name]) => `${n} = ${name}`).join(", ")}. The catalogue is final.`
+            : "series_num is the collection's own series number.",
         ...(walletUnwalked ? { most_valuable_in_catalog: missing } : { most_valuable_missing: missing }),
         message: walletUnwalked
           ? "This wallet has not been indexed for this collection yet, so what it owns is UNKNOWN — not zero. Do not say the user owns none, is missing everything, or what it costs them to finish; give catalog counts and the most valuable editions, and say ownership will show once the wallet is indexed."
