@@ -12,6 +12,16 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-25 · 12:29 AM PT — ⚡ code + 📌 scheduled task — physical cards: take an opened box off your sealed list, download the sealed list; thread closed (Cowork cloud, Trevor 12-24 11:54 PM PT: "Work through anything still unresolved … before I archive this thread")
+
+- **Code:** after packs are logged, sealed products from that set are offered with "Take one off"; `GET /api/physical/export?what=sealed`. Preview accounts only. No database change.
+- **Scheduled task:** none was bound to this thread. The standalone "RPC: card scanner catalogue + first PSA slab check (12-28)" was rewritten to cover everything shipped on 12-24.
+- **Read back:** all of the 12-24 physical-card pushes are in the page check that passed on `07d2c2d2` (11:36 PM PT). Nothing has been saved by anyone yet.
+- **Docs:** status note at the top of `docs/physical/scan-to-claim.md`; stale decisions closed there and in `docs/physical/README.md`; the `set -e` trap in `docs/reference/tooling-gotchas.md`.
+- **Checked:** typecheck, lint ratchet, guards, 2,979 tree-walking tests, 385 physical-card tests.
+- **Pacing:** 16 minutes behind the 12:13 AM PT push, inside its window. My last code push: 9:31 PM PT. One timeout kill in 90 minutes.
+- **Revert:** `git revert` the code commit that follows.
+
 ### 2026-12-25 · 12:12 AM PT — 🧪 CHECK — The post-deploy page check counts main headings; its header had claimed that and nothing counted (Claude Code cloud, evening-audit thread, Trevor "Keep going" 5:53 PM 12-24)
 
 - **What changed.** `e2e/healthy-page.ts` (the check `E2E DOM Smoke` runs on every page of `e2e/smoke.spec.ts` and `e2e/entity-smoke.spec.ts` after each production deploy) now fails a page that renders more than one `<h1>` and names each heading in the message. `e2e/smoke-selfcheck.spec.ts` gains three fixtures: two headings fail, the same page with the view's title as an `<h2>` passes, a page with no `<h1>` passes. No page, route or database change.

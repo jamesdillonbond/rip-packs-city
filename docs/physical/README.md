@@ -15,13 +15,14 @@ Start here before touching anything under `lib/physical/`, `app/api/physical/`, 
 - **2026-11-22 8:07 PM PT:** "Are we able to start drawing comparisons of FMV and sale price across digital and physical Panini products?" — the answer is no, not until a licensed paper sold-price feed is in place. The matching was built so the comparison can start the day it is.
 - **Standing that day:** "Don't send anything to anyone." No vendor has been contacted. Drafts sit in the Project doc `claude/physical-cards-outreach-drafts-2026-11-22.md`.
 
-**Trevor's decisions, all still open:**
+**Trevor's decisions (1 to 3 still open on 12-25):**
 1. HobbyCardIndex (HCI) free setup month: internal testing only. Public display needs Commercial Lite, ~$99/mo.
 2. eBay Partner Network application, then Buy API production access. This is a revenue decision.
-3. Apply `physical-holdings-draft.sql` and `panini-physical-crosswalk-draft.sql` as migrations.
-4. Where physical cards appear on the site relative to the digital portfolio.
+3. Apply `panini-physical-crosswalk-draft.sql` as a migration. (`physical-holdings-draft.sql` is superseded: scan-to-claim
+   shipped its own tables on 12-22 and 12-24.)
+4. ~~Where physical cards appear on the site.~~ Settled: `/cards`, plus an opt-in section on the public profile.
 
-## Everything is OFF
+## Everything in THIS prototype is OFF (scan-to-claim is not; see the note above)
 
 | Part | Off because |
 |---|---|

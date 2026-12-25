@@ -3,7 +3,17 @@
 Trevor, 6:47 PM PT: "Keep looking at how we can build physical cards into the product. Also, I really like the 'scan
 your cards to claim them into your profile' type of approach."
 
-## What is built (all OFF unless `PHYSICAL_SCAN=1`)
+> **Status, 2026-12-25 12 AM PT (thread closed).** Live for Trevor's account only (`PHYSICAL_SCAN=users`): scan one card, a
+> stack or a slab label; search by name; import and export; printings; set checklists; packs opened; sealed products;
+> an opt-in public section; slab disputes. Nobody has saved a card, a box or an opening yet.
+> **Waiting on Trevor:** ten real cards (Stack → Pick photos; 8 of 10 right is the pass), TCGplayer's say-so (draft in
+> the Project doc `claude/tcgplayer-permission-note-2026-12-24.md`, not sent), and `PSA_API_TOKEN` in Vercel. The first two
+> decide whether this opens to everyone (`PHYSICAL_SCAN=1`).
+> **Never tested for real:** a phone camera, a real PSA answer, a real TCGplayer or Collectr export file, and the
+> signed-in pages on the live site. The dated sections below are the record; the newest is last. A scheduled check on
+> 12-28 reads all of this and reports.
+
+## What is built (as first written, 12-22; the later sections win)
 
 - **`/cards/scan`** (signed-in only): the camera or "use a photo" reads the identity line printed on the card with
   on-device OCR (PP-OCRv3 since 12-24, self-hosted under `/ocr/`, ~7 MB once per phone; last section). **The photo never leaves the phone**; only
@@ -45,14 +55,10 @@ Rules proposed for the slab registry (the PSA Set Registry works the same way):
 - Sports cards: PSA covers sports slabs, so **graded** sports cards can be claimed with no catalogue of our own. **Raw**
   sports cards need a catalogue (TCGplayer does not carry them) — the HCI/eBay decision in `README.md`.
 
-## Open decisions (Trevor)
+## The first decisions (all four settled 12-22)
 
-1. **Turn on saving:** apply the holdings table (`physical-holdings-draft.sql`, decision 3 in `README.md`) with claim
-   fields (kind raw/graded, how added, verified-by), so "Add to my profile" works.
-2. **PSA cert lookups:** a free PSA account and API token (Trevor registers on psacard.com; the token goes into Vercel
-   as an env var — he enters it, Claude never sees it).
-3. **Where it shows:** a Physical tab on the profile, separate from the digital binder.
-4. **Preview:** turn `PHYSICAL_SCAN=1` on so Trevor can try the scanner on his phone before anyone else sees it.
+Saving is on for his account; he creates the PSA token himself (not in Vercel yet as of 12-25); the cards live on `/cards`,
+with an opt-in section on the public profile; the preview is his account only.
 
 ## 2026-12-22 evening — claims are live (preview: Trevor's account only)
 
@@ -187,3 +193,13 @@ catalogue card; profile-page display for other collectors (nothing is public yet
 - **Paid** is the collector's own number and optional; 0 is a gift. The up or down figure covers only the boxes that have both numbers, and says how many. It is before selling fees. It never touches RPC cost basis or Portfolio FMV.
 - Private. The public profile section does not include it, and `/cards` and the privacy page say so. The CSV download is still cards and slabs only.
 - Up to 500 different products a profile. Route `GET / PUT / DELETE /api/physical/sealed`; rules in `lib/physical/sealed-holdings.ts`.
+
+### 2026-12-25, 12 AM PT — the opened box, the sealed file, and close-out
+
+- **Opened a box you listed?** After packs are logged, `components/physical/OpenedSealed.tsx` lists the sealed products you
+  have from that set and offers **Take one off**. It is offered, never done for you: the packs may have come from elsewhere.
+  It matches on TCGplayer's set id, which both catalogues carry.
+- **Download my sealed list** (`GET /api/physical/export?what=sealed`): a file of its own, with what you paid and no price of
+  ours. It is separate so the cards file still goes back into the importer whole.
+- `/sealed` logged one slow read at 11:13 PM PT on 12-24 (over its 10 s limit) while refreshing the Pokémon view in the
+  background. The page kept its last good copy. The database was busy that hour; seen twice since 12-21, so no change made.
