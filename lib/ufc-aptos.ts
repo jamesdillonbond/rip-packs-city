@@ -72,6 +72,14 @@ export function aptosWalletDisplay(
   }
 }
 
+/** Hover text for a UFC Strike Flow row that moved a Moment between wallets. */
+export const UFC_TRANSFER_TITLE = "Listed at the lowest price Flow allowed to move it between wallets. Not counted as a sale or in FMV."
+
+/** The rule of public.sales_market (20261225020157): on Flow, $0.05 or less is a wallet transfer. On Aptos it can be a real price. */
+export function isUfcWalletTransfer(sale: { price_usd: number | null; source: string | null }): boolean {
+  return sale.source !== "aptos_indexer_v1" && sale.price_usd != null && Number(sale.price_usd) <= 0.05
+}
+
 /**
  * Which chain a UFC Strike sale happened on (2026-11-26: every UFC sale row carries a Flow or Aptos tag).
  * Aptos sales come from aptos_indexer_v1 on Rarible / Tradeport and carry 64-hex Aptos accounts; every

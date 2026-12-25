@@ -1052,7 +1052,7 @@ function SetCard({
       </div>
 
       {expanded && (
-        <div style={{ borderTop: "1px solid " + c.cardBorder, padding: "12px 14px 16px", background: "rgba(0,0,0,0.25)" }}>
+        <div style={{ borderTop: "1px solid " + c.cardBorder, padding: "12px 14px 16px", background: "var(--rpc-surface-raised)" }}>
           {loadingDetail && !detail && (
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
               {[1, 2, 3, 4, 5, 6].map((i) => (

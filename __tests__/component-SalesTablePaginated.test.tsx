@@ -96,6 +96,19 @@ describe("SalesTablePaginated", () => {
   // 2026-10-25: the stats above the table (30d sales, last-sale age, FMV) read
   // sales_market, which excludes buyback purchases. A buyback row listed with no
   // mark read as "the page says 0 sales in 30 days and shows one from last week".
+  // 2026-12-24: UFC Strike's one-cent Flow rows are wallet transfers (sales_market leaves them out).
+  it("tags a UFC Strike wallet transfer on Flow, never a cheap Aptos sale or another collection's", () => {
+    const rows = [sale({ price_usd: 0.01, source: "dapper_chain_tx_v1" }), sale({ price_usd: 0.03, source: "aptos_indexer_v1", transaction_hash: "0xh2" }), sale({ price_usd: 4, source: "flowty_chain_v1", transaction_hash: "0xh3" })]
+    const tagged = (slug: string) => {
+      const { container, unmount } = render(<SalesTablePaginated {...base(rows)} collectionUrlSlug={slug} />)
+      const out = [...container.querySelectorAll("tbody tr")].map((r) => /transfer/i.test(r.textContent ?? ""))
+      unmount()
+      return out
+    }
+    expect(tagged("ufc")).toEqual([true, false, false])
+    expect(tagged("nba-top-shot")).toEqual([false, false, false])
+  })
+
   it("tags a buyback purchase, and only that row, with the reason it is not counted", () => {
     const { container } = render(
       <SalesTablePaginated {...base([sale({ buyback: true }), sale({ buyback: false, transaction_hash: "0xhash2" }), sale({ transaction_hash: "0xhash3" })])} />

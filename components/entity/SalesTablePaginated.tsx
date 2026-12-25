@@ -4,7 +4,7 @@
 // Phase 1B. Recent-sales table with "Load 30 more" client-side pagination.
 
 import { useMemo, useState } from "react"
-import { aptosWalletDisplay, aptosVenueName, isUfcAptosBinder, ufcSaleChain } from "@/lib/ufc-aptos"
+import { aptosWalletDisplay, aptosVenueName, isUfcAptosBinder, isUfcWalletTransfer, ufcSaleChain, UFC_TRANSFER_TITLE } from "@/lib/ufc-aptos"
 import ChainTag from "@/components/collection/ChainTag"
 import { sectionEmptyCopy, sectionUnavailableCopy } from "@/lib/entity/section-empty-copy"
 import Link from "next/link"
@@ -193,6 +193,9 @@ export default function SalesTablePaginated({ collectionUrlSlug, routeSlug, init
           </thead>
           <tbody>
             {rows.map((s, i) => {
+              // Why this row is not a market sale, when it is not one (sales_market leaves both kinds out).
+              const notASale = s.buyback === true ? { label: "buyback", title: BUYBACK_TITLE }
+                : isUfcAptosBinder(collectionUrlSlug) && isUfcWalletTransfer(s) ? { label: "transfer", title: UFC_TRANSFER_TITLE } : null
               const serialCell = isAllDay && (s.serial_number === 0 || s.serial_number === null) ? (
                 <span style={{
                   display: "inline-block",
@@ -216,8 +219,8 @@ export default function SalesTablePaginated({ collectionUrlSlug, routeSlug, init
                   )}
                   <td style={TD}>
                     {fmtUsd(s.price_usd)}
-                    {s.buyback === true && (
-                      <span title={BUYBACK_TITLE} style={{
+                    {notASale && (
+                      <span title={notASale.title} style={{
                         display: "inline-block",
                         marginLeft: 6,
                         padding: "1px 6px",
@@ -228,7 +231,7 @@ export default function SalesTablePaginated({ collectionUrlSlug, routeSlug, init
                         letterSpacing: "0.10em",
                         textTransform: "uppercase",
                         verticalAlign: "middle",
-                      }}>buyback</span>
+                      }}>{notASale.label}</span>
                     )}
                     {/* 2026-11-26: every UFC sale says which chain it happened on (Flow or Aptos · venue). */}
                     {(function() {
