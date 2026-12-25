@@ -93,6 +93,28 @@ Four commits: the 8:31 PM migration's file, two re-pinned SQL tests and the year
 - Pre-push: `npm run preflight` exit 0 on the final tree (9 steps, including the component coverage gate and 342 database test files); 0 statement-timeout kills since 5:13 PM; no other session had deployed since 8:16 PM.
 - CI on `581d7dab1` (read 9:25 PM): 26 checks passed, 3 skipped, 0 failed.
 
+## 11:10 to 11:30 AM PT 12-25: Trevor said "Apply it"; the four queued database changes are in
+
+Trevor's message, about 11:10 AM PT: "Apply it and keep going on all that makes sense". Read as the go-ahead for the four changes that sat in `docs/pending-sql/` (the list he was answering named them). Auto mode let every call through this time. Each file's guards were read against the live database first (both body md5s and the job's schedule matched; none of the new objects existed), and no other session had applied a migration since 12:11 AM PT.
+
+| queue item | applied (PT) | migration | read back |
+|---|---|---|---|
+| 36 Sealed board reads a tenth of the pages | 11:14 AM | `20261225191416` | body md5 equals the file's; grants unchanged; Pokémon board 200 rows, Magic "Moved this week" 90 |
+| 35 Pack summary stored copy | 11:15 AM | `20261225191513` | both bodies equal the file's; `anon` and `authenticated` shut out; first tick 11:25:00 AM ok in 7.75 s; reader answers `source: stored` |
+| 30 + 20 Opener names read the work list; All Day naming to minute 40 | 11:16 AM | `20261225191607` | body md5 equals the file's; 47,527 packs due once; job on `40 20 * * *` |
+| 32 Rip-pricing index | built 11:20 AM, recorded 11:21 AM | `20261225192137` | valid, 12 MB, built in 45.2 s; job 599 took 1.9 s at 11:26 AM against 25.2 s at 11:16 |
+
+- **The index needed the role's time limit raised** (806 MB table, 120 s login limit). Raised to 900 s at 11:17:38 AM, reset at 11:20:27 AM once the build had logged in. A reset job was scheduled first as a net and both helper jobs are gone. `postgres` role settings read back unchanged. 0 failed cron runs and 0 failed pipeline runs around it.
+- **Files.** The four `.sql` files are under `supabase/migrations/` at the recorded versions, the two tests under `supabase/tests/`, and the queue's README and patch files are removed. `docs/pending-sql/` holds only the 11-02 mint-probes file, which is not this thread's.
+- **Route change for item 35** rides the code push that follows (ledger 11:15 AM entry). The queued patch no longer applied, so the same edits were made by hand.
+- **Drift guard** now reads a plain `CREATE FUNCTION`, so the two new functions are registered (`docs/reference/testing-and-ci.md`, end).
+
+**Still to read, with times.**
+- 1:17 PM PT: first run of the new `run_sold_pack_opener_names` (`extra.packs_examined` 6,000, well under 30 s).
+- 12:40 PM PT: `rpc-allday-pull-sales-naming` at its new minute.
+- After the next deploy's page check: `[analytics/packs/summary] shared read ok … source=stored`, and no new pack-summary statement timeouts.
+- Over 24 hours: the `sealed_board` 10 s bound events against 31 the day before.
+
 ## 10:05 to 10:20 AM PT 12-25: the reader fix is live and read back; what the image-proxy record says
 
 **The push.** 10:09 AM PT, tip `aa9d38b34` (ledger entry stamped 10:07 AM, written two minutes before the push landed). Deploy READY 10:10 AM. CI on the tip: 27 passed, 3 skipped, 0 failed. `Smoke Tests` and `E2E DOM Smoke` passed after the deploy. Before it: Sentinel 10:04 AM WARN on Panini Ingest only, 0 critical; kills 8 against 6 and 2; no other session had deployed since 9:07.
