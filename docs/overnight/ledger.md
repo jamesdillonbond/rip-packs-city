@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-25 · 12:12 AM PT — 🗄 DB live 11:57 PM PT, 🧹 CODE (one script) right behind the 12:25 AM PT push — UFC Strike thread closed: our own price corrections are not "top movers", and the holder audit waits out the free limit (Claude Code cloud, UFC thread, Trevor 11:54 PM: work through what is unresolved before archiving)
+
+- **DB, `20261225075723`:** `analytics_fmv_top_movers` and `get_top_movers` leave out an edition listed in `fmv_restatements` inside the window. Nothing false was showing: 0 UFC rows on the board, 0 members exposed. Six wallets answered byte for byte the same before and after; a planted correction (rolled back) dropped off both. **Revert:** the bodies in `20261224043143` and `20261120161120`.
+- **`scripts/ufc-aptos-census.mjs`:** a keyless read waits up to 5 minutes before giving up; it gave up after 22 seconds, and one refused page throws the whole edition away. Holders were not wrong, the 5-minute feed keeps them. **Revert:** `git revert` the script commit.
+- **Read back:** the first UFC workflow run on tonight's scripts (started by hand 11:56 PM) passed sales, links, listings, traits and supply; the audit step failed as above. Market cap $1,590,540 at 10:41 PM ($1,586,250 before the dealer counted). The $0.01 on Max Holloway UFC 300 /10 was withdrawn at 10:45 PM.
+- **Scheduled outside the thread:** Fri 01-08 12:47 PM PT, `trig_01VsYKxeNPXJ6oHfsp4qhhdU`: the lowest-ask line on UFC charts, plus a two-week check of the feed, new editions and sweeps.
+
 ### 2026-12-25 · 12:08 AM PT — 📌 scheduled tasks — NFL All Day: the 01-18 Top Owners check reads the right Dune cost, the 12-25 check is deleted (claude.ai cloud chat, Trevor 12:08 AM PT: "Yes")
 - **01-18 (`trig_01TSMc82bVXRbYHjsWWrDz1k`):** reads the cost of reading result rows from Dune's usage list, knows that a pause after the pack-history load is planned, and may create one re-check for Mon 02-15 1:10 PM PT.
 - **12-25 (`trig_01YZcUh8utVNrF68jWEkLdon`) deleted, never ran:** all it covered was read back on 12-24 (entry of 11:57 PM PT, which still names it as created at 8:52 PM).

@@ -11,6 +11,8 @@
 - **The sales script lost sales.** A sale on the still-open UTC day has no APT/USD close, was skipped, and the cursor moved past it: 14 single purchases or accepted offers, 12-13 → 12-17 (Topuria UFC 282, McGregor, Usman, Pimblett, Peña and Evans at 100 APT each).
 - **It swapped buyer and seller** on every accepted Rarible offer (5 of 5 rows).
 
+**Thread closed 12-25 (about 12:30 AM PT).** Read then: market cap $1,590,540 (552 editions priced, UFC Strike's own account 401), the false $0.01 on Max Holloway UFC 300 /10 withdrawn 10:45 PM, feed current with 0 errors.
+
 **Shipped, scripts:** the sales script reads the buyer from where the Moment ended up, holds the cursor at a sale that cannot be priced yet, and never reads past the indexer's own progress marker (also in the listings lane) — `scripts/lib/ufc-aptos-sale.mjs`.
 
 **Shipped, database (Trevor: "Do it all", 8:57 AM PT; applied 8:59 AM PT, migration `20261224165949`):** a change feed. pg_cron `rpc-ufc-aptos-feed`, every 5 minutes, reads only what CHANGED (all of 12-14 → 12-24 took 29 keyless requests in the replay; one census pass takes about 5,300) and keeps holders, binders, set progress, listings and sales current from it. The GitHub workflow stays as the slower second reader; its census step is now a 3-edition audit walk and its per-wallet holdings step is retired. The 5 swapped sales rows are repaired (`20261224170132`).
@@ -33,15 +35,17 @@
 10. ✅ **Sorting an Aptos binder works** (12-24). FMV, Serial, Acquired and Paid did nothing to Aptos rows, and on an Aptos-only binder the click answered with a Top Shot username error.
 11. ✅ **Concierge: `get_ufc_aptos_market`** (12-24): what sold or was listed lately, and who holds the most of an edition.
 12. ✅ **UFC Strike on the Special Serial Owners board** (12-24, `ufc_special_serial_owners`, sign-in only): 834 #1s and last mints with 258 holders. No jersey tag. The concierge's `get_special_serial_owners` answers UFC too; it refused before.
-13. ⏳ **Ask history has started** (12-24, `ufc_aptos_edition_ask_daily`, 8:17 PM PT daily): the lowest ask per edition per day, in APT and dollars. First day: 426 editions. **Next:** draw it on the edition page once there are two weeks of it (01-07); it cannot be back-filled.
+13. ⏳ **Ask history has started** (12-24, `ufc_aptos_edition_ask_daily`, 8:17 PM PT daily): the lowest ask per edition per day, in APT and dollars. First day: 426 editions. **Next:** draw it on the edition page once there are two weeks of it; it cannot be back-filled. Its own scheduled task does this Fri 01-08 12:47 PM PT, and checks items 6 and 7 and the feed.
 
 14. ✅ **A one-cent wallet transfer is not a sale** (12-24 evening, `20261225020157`). Late 2024 to Jan 2026, collectors moved Moments between their wallets by listing them for a cent on Flow: 6,637 rows on 567 editions, 84 % between two wallets that also traded the other way. FMV took them as prices (Belal Muhammad UFC 304 /50: $0.01 against a last real sale of $3,075). Backtest on each edition's first Aptos sale: price / next sale 0.15× → 1.07× on the 303 editions affected, within 2× 98 → 185. 388 editions re-priced. Paid and a special serial's last sale skip them too (`20261225021054`).
 15. ✅ **The Set Tracker names what is missing and what it costs** (12-24 evening, `get_ufc_set_progress`): each missing Moment with its cheapest live ask and a link. The cost used to be a sum of FMV. The binder's "Close to completing" works on UFC, cheapest first; 8 of 9 saved linked wallets were one Moment away from a set (116 sets between them).
 16. ✅ **Bundles on the Sniper** (12-24 evening, `/api/ufc/bundles`): what is inside, and the price of the same Moments one at a time. FMV is held to the cheapest single ask, so a single listing never shows as a discount; bundles are the only place one appears. 2 of 8 were cheaper that day, both from the same private dealer.
 17. ✅ **The "UFC Strike store" is a private dealer** (12-24 9 PM, `20261225044551`): `0x8a94…8e7f` got its Moments by migrating from Flow, never signed a call to UFC Strike's contract, and 672 of 708 traceable Moments came from one Flow wallet that also sold All Day and Top Shot. It counts as a collector everywhere now. Only the issuer `0x80f6…6cdb` is UFC Strike.
-17. ✅ **Origin 1 of 1s link to their Standard edition** (12-24 evening, `lib/ufc/edition-versions.ts`): 35 pairs.
-18. ✅ **Transfers are named where they are listed** (12-24 evening): the edition sale chart leaves them out (`20261225030227`), and Recent Sales tags them TRANSFER.
-19. **Next, small:** a Fight Card fighter's cheapest ask could say when that Moment also finishes one of your sets (signed in only).
+18. ✅ **Origin 1 of 1s link to their Standard edition** (12-24 evening, `lib/ufc/edition-versions.ts`): 35 pairs.
+19. ✅ **Transfers are named where they are listed** (12-24 evening): the edition sale chart leaves them out (`20261225030227`), and Recent Sales tags them TRANSFER.
+20. **Next, small:** a Fight Card fighter's cheapest ask could say when that Moment also finishes one of your sets (signed in only).
+21. ✅ **RPC's own price corrections are not "top movers"** (12-25, `20261225075723`): the FMV movers board and the wallet card skip an edition re-priced by rule inside the window. Every collection.
+22. ✅ **The holder audit waits out the free limit** (12-25): the 12:05 AM run trusted 0 of 3 editions because it gave up after 22 seconds of a 5-minute refusal. Holders were never wrong: the change feed keeps them, and this walk only checks it.
 
 ## 2026-12-11 — Fight Card on the overview, fight-day results, the migration woke up (Cowork cloud)
 

@@ -549,7 +549,8 @@ used to carry — `edition_offers.updated_at` going confirmed→changed on 2026-
 
 **Seen missed 2026-12-24:** the UFC re-price skipped this insert for six minutes and an edition page read "24h Change +30,749,900 %".
 Since then the edition page's 24h Change reads this table (`lib/entity/market-day-delta.ts`) and shows nothing on a day RPC corrected a
-price. `analytics_fmv_top_movers` still does not read it.
+price. `analytics_fmv_top_movers` and `get_top_movers` read it since 2026-12-25 (`20261225075723`). `get_fmv_movers` does not: signed-out
+visitors can call it and cannot read this table, and it lists Top Shot only.
 
 ⚠ **A data-quality class keyed on ONE identifier is blind to rows where that identifier is NULL.** #232's "seller kept the moment" class keyed on `moment_id`; 754 more fake sales had NULL `moment_id` and surfaced only as 7 of the top 8 survivors, then matched on `nft_id`. Read the join key's NULL rate before calling a class complete.
 
