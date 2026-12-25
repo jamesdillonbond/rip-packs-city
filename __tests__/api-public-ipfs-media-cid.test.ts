@@ -131,6 +131,98 @@ describe("GET /api/public/ipfs-media/[cid]", () => {
     expect(aborted.sort()).toEqual(Array.from({ length: n - 1 }, (_, k) => k + 1))
   })
 
+  // 2026-12-25: the record that names the cause of the "another gateway answered first" Error group.
+  // The route's note says how to read it; these pin that the three numbers are true.
+  describe("the loser record (aborted / cancelled / answered before its abort)", () => {
+    const captureLogs = () => {
+      const logs: string[] = []
+      vi.spyOn(console, "log").mockImplementation((m?: unknown) => void logs.push(String(m)))
+      return logs
+    }
+    const okLineOf = (logs: string[]) => logs.find((l) => l.includes("[ipfs-media] ok ")) ?? ""
+    const lateLines = (logs: string[]) => logs.filter((l) => l.includes("loser answered before its abort"))
+
+    it("losers still in flight are counted as aborted, and none is reported as having answered", async () => {
+      const logs = captureLogs()
+      let n = 0
+      vi.stubGlobal(
+        "fetch",
+        vi.fn((_url: string, init?: { signal?: AbortSignal }) => {
+          const i = n++
+          if (i === 0) return Promise.resolve({ ok: true, status: 200, body: streamOf("binarydata"), headers: { get: () => "image/png" } })
+          return new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener("abort", () => reject(init.signal?.reason))
+          })
+        }),
+      )
+      const res = await GET(req, ctx(GOOD_CID))
+      expect(res.status).toBe(200)
+      await new Promise((r) => setTimeout(r, 0))
+      expect(n).toBeGreaterThan(1)
+      expect(okLineOf(logs)).toContain(`aborted=${n - 1} cancelled=0`)
+      expect(lateLines(logs)).toEqual([])
+    })
+
+    it("losers that had answered are counted as cancelled, not aborted", async () => {
+      const logs = captureLogs()
+      let n = 0
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => {
+          n += 1
+          return { ok: true, status: 200, body: streamOf("binarydata"), headers: { get: () => "image/png" } }
+        }),
+      )
+      const res = await GET(req, ctx(GOOD_CID))
+      expect(res.status).toBe(200)
+      await new Promise((r) => setTimeout(r, 0))
+      expect(n).toBeGreaterThan(1)
+      expect(okLineOf(logs)).toContain(`aborted=0 cancelled=${n - 1}`)
+      expect(lateLines(logs)).toEqual([])
+    })
+
+    it("an ABORTED loser that still fulfils is logged once, by gateway, and its body is released", async () => {
+      // The runtime already held this loser's response when the abort reached it: the fetch promise had
+      // resolved, the attempt's continuation had not run. Modelled by a fetch that answers ON the abort.
+      const logs = captureLogs()
+      const cancelled: number[] = []
+      const urls: string[] = []
+      let n = 0
+      vi.stubGlobal(
+        "fetch",
+        vi.fn((url: string, init?: { signal?: AbortSignal }) => {
+          const i = n++
+          urls.push(url)
+          if (i === 0) return Promise.resolve({ ok: true, status: 200, body: streamOf("binarydata"), headers: { get: () => "image/png" } })
+          return new Promise((resolve) => {
+            init?.signal?.addEventListener("abort", () => {
+              const body = streamOf("loser")
+              const orig = body.cancel.bind(body)
+              body.cancel = (reason?: unknown) => {
+                cancelled.push(i)
+                return orig(reason)
+              }
+              resolve({ ok: true, status: 200, body, headers: { get: () => "image/png" } })
+            })
+          })
+        }),
+      )
+      const res = await GET(req, ctx(GOOD_CID))
+      expect(res.status).toBe(200)
+      await new Promise((r) => setTimeout(r, 0))
+      expect(n).toBeGreaterThan(1)
+      expect(okLineOf(logs)).toContain(`aborted=${n - 1} cancelled=0`)
+      const late = lateLines(logs)
+      expect(late).toHaveLength(n - 1)
+      for (let i = 1; i < n; i += 1) {
+        const host = new URL(urls[i]).host
+        expect(late.filter((l) => l.includes(`loser=${host} `)), `loser ${i} (${host})`).toHaveLength(1)
+        expect(late.find((l) => l.includes(`loser=${host} `))).toContain(`winner=${new URL(urls[0]).host} `)
+      }
+      expect(cancelled.sort()).toEqual(Array.from({ length: n - 1 }, (_, k) => k + 1))
+    })
+  })
+
   it("passes through a non-ok upstream status", async () => {
     vi.stubGlobal(
       "fetch",

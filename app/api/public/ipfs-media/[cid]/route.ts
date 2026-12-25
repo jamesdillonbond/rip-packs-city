@@ -365,6 +365,8 @@ export async function GET(
   }
 
   // Won. Stop the losers before they stream anything to us.
+  let losersAborted = 0;
+  let losersCancelled = 0;
   // ⚠ A LOSER THAT ALREADY ANSWERED 2xx HOLDS AN UNREAD BODY. Aborting its
   // controller then ERRORS that stream with the abort reason, and an errored
   // stream nobody reads is what surfaced as the Vercel runtime Error group
@@ -394,18 +396,47 @@ export async function GET(
   // Next 16.4.5 under `next start` (30+ race combinations, redirects, aborts mid-TLS-handshake). The
   // emitter is in the Vercel / Node 24 runtime and is UNIDENTIFIED. Benign (~1.4/day, the client gets its
   // response). Do not ship another fix for it without a reproduction on Node 24.
+  //
+  // ⭐ 2026-12-25: THE RECORD THAT NAMES THE CAUSE (a record, not a fix; the rule above stands).
+  // Three things read that day. (1) Production runs this "edge" route on Node: every log line of it carries
+  // `runtime=nodejs24.x`. (2) The Error lines arrive in BURSTS under concurrency: 12 inside 100 ms at 4:44 AM PT
+  // for two CIDs, about 40 requests in flight in one instance, every winner filebase in 8 to 140 ms. The group
+  // was 23 in 12 hours that morning, not 1.4 a day. (3) This loop, copied into a standalone script on
+  // Node 24.24 against local servers, ran 12,000 races (12 concurrent, four timing modes: a fast winner, ties,
+  // slow bodies, no keep-alive) with 0 unhandled rejections. And this route itself, built with this repo's
+  // Next and served by `next start` on Node 24.24 against four local gateways, answered 3,600 requests 40 at a
+  // time in three timing shapes with 0 Error lines (every request `aborted=3`). So neither Node's fetch nor
+  // Next's edge layer prints it there. NOT covered by either: Vercel's own runtime, HTTPS, a gateway that
+  // redirects. That is still not a reproduction, so still no fix.
+  // Two mechanisms are left, and the logs could not tell them apart: (a) aborting a fetch that is truly still
+  // in flight, or (b) aborting one whose response the runtime already holds but whose continuation has not run,
+  // so `settledBodies[i]` is still empty here. In (b) the aborted attempt FULFILS afterwards instead of
+  // rejecting, and that is observable: it is logged below, and `aborted=` / `cancelled=` ride the `ok` line.
+  // HOW TO READ IT: pair the Error lines with these by request id. Errors only on requests that logged
+  // "loser answered before its abort" => (b); the fix is to run this loop one macrotask later, when every
+  // answered loser has recorded its body and is cancelled, not aborted. Errors on requests with `aborted>0`
+  // and no such line => (a); the abort itself is the emitter and the candidates are aborting with no reason
+  // or not aborting at all. Errors with `aborted=0` => neither, and this note is wrong.
   for (let i = 0; i < controllers.length; i += 1) {
     if (i === winner.index) continue;
     const settled = settledBodies[i];
     if (settled) {
       settled.cancel().catch(() => {});
+      losersCancelled += 1;
       continue;
     }
+    const loserHost = new URL(GATEWAYS[i]).host;
     attempts[i].then(
-      (loser) => loser.body.cancel().catch(() => {}),
+      (loser) => {
+        console.log(
+          `[ipfs-media] loser answered before its abort cid=${cid} loser=${loserHost} winner=${new URL(winner.base).host} elapsedMs=${Date.now() - startedMs}`,
+        );
+        return loser.body.cancel().catch(() => {});
+      },
       () => {},
     );
     controllers[i].abort(new Error("ipfs-media: another gateway answered first"));
+    losersAborted += 1;
   }
 
   const upstream = winner.res;
@@ -477,7 +508,7 @@ export async function GET(
   // file's SIZE CEILING note was written for. It was previously indistinguishable
   // from a small cached image.
   console.log(
-    `[ipfs-media] ok cid=${cid} gateway=${gateway} type=${contentType} hasLength=${rawLength != null} bytes=${rawLength ?? "unknown"} elapsedMs=${Date.now() - startedMs}`,
+    `[ipfs-media] ok cid=${cid} gateway=${gateway} type=${contentType} hasLength=${rawLength != null} bytes=${rawLength ?? "unknown"} elapsedMs=${Date.now() - startedMs} aborted=${losersAborted} cancelled=${losersCancelled}`,
   );
 
   // ⚠ THE `ok` LINE ABOVE RECORDS A DECISION, NOT AN OUTCOME — it is written
