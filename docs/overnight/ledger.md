@@ -12,6 +12,16 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 10:01 PM PT — ✨ CODE — Ballerz: faces, the best Sneakerz for any Baller, and your best squad against the one on the court (Trevor, 8:03 PM PT: "Figure it all out yourself")
+
+- **Faces** on the Baller page, Traits tab, catalog filter, look-alikes, binder checklist, head to head, header search and concierge. Data and checks: the 8:18 PM PT entry and `docs/reference/ballerz-faces/README.md`. Not in the rarity score, and both pages that explain the score say so.
+- **Best Sneakerz for this Baller:** of all 20,735, and the best in its team's colors (`lib/flow-items/sneakerz-best.ts`). The same best and the same ties as a straight SQL count over every Sneaker, for four Ballerz.
+- **Against the squad on the court:** `/ballerz/market?kind=pickup&b=court`, linked from the overview, and one line in the binder naming the wallet's best squad against them. A 1,500-Baller wallet takes 0.16 s to work out. An unread Sneaker on the court is a failed read, never a barefoot one.
+- **DB, 8:54 PM PT:** one row in `pipeline_alert_suppression` for the cursor `ballerz-evm-logs`, until 2027-06-30: it moves once a day and paged high after 6 hours. The lane stays watched by `pipeline_cadence_watchlist`. Undo: `delete from pipeline_alert_suppression where pipeline = 'ballerz-evm-logs';`
+- **Decided:** the 15 sim ratings on ballerz.com stay out. The project's published dataset does not hold them and the site publishes no API, formula or terms. Nothing was sent to anyone.
+- **Checked:** `npm run preflight` green; the new parts at 320 and 390 px, nothing wider than the screen.
+- **Revert:** `git revert` the commit "Ballerz: faces, best Sneakerz, the squad on the court". The database half can stay: the old code ignores it.
+
 ### 2026-12-24 · 9:50 PM PT — ✅ read back — UFC Strike's dealer wallet counts as a collector, live (Claude Code cloud, UFC thread, Trevor 8:42 PM "Yes")
 
 - Code `055923aae` went out 9:27 PM PT. Vercel cancelled its own build for newer pushes; it is live inside `52899e74b` (READY). CI green on `055923aae`.

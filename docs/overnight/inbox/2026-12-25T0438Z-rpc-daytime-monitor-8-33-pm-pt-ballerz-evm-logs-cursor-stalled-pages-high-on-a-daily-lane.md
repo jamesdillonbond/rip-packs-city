@@ -1,5 +1,7 @@
 # Daytime monitor 12-24 8:33 PM PT — `cursor_stalled · high · ballerz-evm-logs` pages on a lane that runs once a day
 
+> ✅ **RESOLVED 2026-12-24 8:54 PM PT** (Ballerz thread): muted for this cursor id only, until 2027-06-30, because the lane is already watched at its own cadence (`pipeline_cadence_watchlist`, 27 h / 51 h) and a run that does not advance the cursor ends `ok = false`. The row states what to re-check. Not a new threshold: that lives in one shared function read by a view and the alert reader, and this is the only daily cursor in the table.
+
 ## 1. LOW — a new high alert that a once-a-day lane will raise most of every day
 
 - **Source:** `rpc_ops_snapshot().pipeline_alerts` at 8:34 PM PT: `cursor_stalled`, severity high, pipeline `ballerz-evm-logs`, "Cursor updated 06:05:16 ago at block 89452214".

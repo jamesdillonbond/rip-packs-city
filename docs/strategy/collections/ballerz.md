@@ -19,7 +19,7 @@ It costs nothing extra (same lane, same pages, same tables as MFL), it is a bask
 Overview → Catalog (Market tab) → Teams → Traits → a Baller's page → Binder. Listed in navigation with a BETA badge; never named under FMV / pack-EV copy.
 
 - **Overview:** 30-day tiles, top-rated Ballerz, "Who holds Ballerz", recorded sales as dated history, all 55 teams, recent sales.
-- **Catalog:** search by Baller #; filter by team, body, role, hair, accessory, kit and minimum ratings (12-24); sort by number, overall, rarity, Shootout or any of the four ratings. Every card links to its Baller.
+- **Catalog:** search by Baller #; filter by team, body, role, hair, face, accessory, kit and minimum ratings (12-24); sort by number, overall, rarity, Shootout or any of the four ratings. Every card links to its Baller.
 - **Teams** and **Traits** tabs and a page per team (12-24).
 - **A Baller's page** (`/ballerz/item/baller/t<template>`, 12-06): overall and its rank among all 9,902, the four ratings with ranks, how many Ballerz share each trait, rank on its team, holder, sales, top teammates. Keyed by Gaia **template**, because every minted Baller has one and RPC knows the NFT id only for Ballerz it has located. `/ballerz/item/baller/<nft id>` resolves to the same page (canonical = the template URL).
 - **Binder:** a wallet's Ballerz read live from Gaia (non-Ballerz Gaia sets filtered out), each with team, overall and ratings.
@@ -106,10 +106,15 @@ DB: migration `20261224155321` (`get_ballerz_trait_board`, `get_similar_ballerz`
 13. **Concierge** `compareBallerNumbers`: two numbers, both sets of ratings, H-O-R-S-E and Rumble chances, and the page.
 14. **Trait board stored** (`20261225020022`): it took 5.5 s a read and passed the reader's 8 s limit within hours of shipping. It is one row now, rebuilt by the holder census. ⚠ The morning check timed it on a warm cache; time a new aggregate cold before putting it on a visitor's request.
 
+**Fourth push, 10:01 PM PT ("Figure it all out yourself"):**
+15. **Faces.** A trait the chain does not hold: Gold Grillz, Tongue Out (11 Ballerz, the rarest), four lipsticks, beards and more, 17 values with None. From the BALLERZ project's own MIT-licensed dataset (github.com/Ballerz-NFT/ballerz-data), used only after two checks: its team, role, body, hair, jersey, accessories and ratings agree with the chain on all 9,769 Ballerz it could be matched to, and its face labels agree with the art on 9,495 of the 9,498 Ballerz that share a mouth with another. 23 left empty (22 hand-drawn, and #290, one half of a twice-minted number). On the Baller page, the Traits tab, the catalog filter, look-alikes, the binder's looks checklist, head to head, header search and the concierge. Not in the rarity score. Record: `docs/reference/ballerz-faces/README.md`.
+16. **Best Sneakerz for any Baller,** of all 20,735, on its page (`lib/flow-items/sneakerz-best.ts`), with the best in its team's colors. Points past 99 are not counted. Checked against a straight count over every Sneaker for four Ballerz: same best, same number of ties. Two Iconic Sneakerz (#19843, #19982) lead for 9,290 of 9,902 Ballerz, which is why the team list is there.
+17. **Against the squad on the court.** `/ballerz/market?kind=pickup&b=court` fills Squad 2 with whoever waits on the Pickup court, Sneakerz in. The overview links to it, and the binder names the wallet's best squad against them: its 60 strongest squads are each played and the likeliest winner kept (`lib/flow-items/streetball-court.ts`), because the most skill points is not always the best odds.
+
 **Next candidates (12-24):**
-- **Ask the BALLERZ community** (Trevor's to send) whether RPC may show the sim ratings, positions and boosts, with a link back. It would add 15 stats per Baller.
+- **Sim ratings: decided, not without the BALLERZ team.** The project's own published dataset (MIT) does not hold them, and ballerz.com publishes no API, formula or terms (GitHub's list of their other repositories could not be read on 12-24). A draft message is in the 12-24 handoff. Baller pages link to theirs.
+- Count the face in the rarity score? It would move every rank, so only with a note on the page and a reason someone wants it.
 - Sale history back to the 2021 drop: Dune only; its credits are spent until Jan 13, 4 PM PT, and the pre-2024 wallet history has first call on them.
-- Best Sneaker for a Baller among all minted, not only its holder's; best squad against the one waiting on the court (`pickupWaiting` is already read).
 - Follow a team or a look: tell a collector when one is listed on OpenSea. Worth building only if asks grow past two.
 - MFL on Flow EVM can reuse `evm-node.ts` if that lane is ever built.
 
