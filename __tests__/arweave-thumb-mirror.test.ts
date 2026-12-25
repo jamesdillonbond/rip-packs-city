@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import fs from "node:fs"
 import path from "node:path"
 import sharp from "sharp"
+import zlib from "node:zlib"
 import { NextRequest } from "next/server"
 import {
   ARWEAVE_GATEWAYS,
@@ -134,3 +135,142 @@ describe("the backfill job and the route agree", () => {
     expect(fs.readFileSync(path.join(dir, files[0]), "utf8")).toContain(`values ('${ARWEAVE_THUMB_MIRROR_BUCKET}', '${ARWEAVE_THUMB_MIRROR_BUCKET}', true`)
   })
 })
+
+// 2026-12-25 — the first scheduled run of the backfill went red on two ids that fail the same way on every run: a
+// collection cover that is a video, and one over the pixel limit the route decodes with. Counted as failures they
+// were 2 of 10 tried (2 of 2 on a quiet day), so the job would have been red daily and a dead gateway would have
+// looked like any other day. Pinned: those two are "cannot be mirrored", a real failure is still a red run, and
+// only what is known to be permanent is ever moved out of the failures.
+describe("the backfill job has three outcomes", () => {
+  const video: Handler = () => new Response("x", { status: 200, headers: { "content-type": "video/mp4" } })
+  const html: Handler = () => new Response("<html>", { status: 200, headers: { "content-type": "text/html" } })
+  const dead: Handler = () => { throw new Error("ECONNRESET") }
+  const load = () => import("../scripts/arweave-thumb-mirror.mjs")
+
+  it("art that EVERY gateway serves as a video is named a video", async () => {
+    const s = await load()
+    routes({ [MAIN]: video, [CANDY]: video })
+    const got = await s.download(ID)
+    expect([got.buf, got.video]).toEqual([null, true])
+    expect(got.attempts).toEqual(["arweave.net:200:video/mp4", "candy.permaweb.services:200:video/mp4"])
+  })
+
+  it("anything short of that is NOT called a video: one gateway down, a 404, or a 200 that is a web page", async () => {
+    const s = await load()
+    const cases: [Handler, Handler][] = [[video, gone], [gone, video], [video, dead], [dead, video], [html, html], [video, html], [gone, gone]]
+    for (const [a, b] of cases) {
+      routes({ [MAIN]: a, [CANDY]: b })
+      const got = await s.download(ID)
+      expect([got.buf, got.video]).toEqual([null, false])
+    }
+  })
+
+  it("an image on the second gateway is still fetched when the first answers a video", async () => {
+    const s = await load()
+    routes({ [MAIN]: video, [CANDY]: ok(await png()) })
+    const got = await s.download(ID)
+    expect(got.buf).not.toBeNull()
+    expect(got.host).toBe("candy.permaweb.services")
+  })
+
+  it("sharp's own pixel-limit refusal is recognised, and no other error is", async () => {
+    const s = await load()
+    const refused = await sharp(await png(), { limitInputPixels: 100 }).resize({ width: 320 }).webp().toBuffer().then(() => null, (e: unknown) => e)
+    expect(refused).toBeInstanceOf(Error)
+    expect(s.isOverPixelLimit(refused)).toBe(true)
+    for (const other of [new Error("upload failed x/320.webp: HTTP 500 no"), new Error("mirror list failed id=x: HTTP 503"), new Error("Input buffer contains unsupported image format"), "timeout", null, undefined]) {
+      expect(s.isOverPixelLimit(other)).toBe(false)
+    }
+  })
+
+  it("the exit code: the two ids alone are a green run, a real failure is a red one, and a mass of 'cannot' is refused", async () => {
+    const { exitCode } = await load()
+    // The 12-25 run as it is now counted, then a quiet day with nothing new, then a run that looked at nothing.
+    expect(exitCode({ attempted: 3933, mirrored: 8, failed: 0, cannot: 2 })).toBe(0)
+    expect(exitCode({ attempted: 3933, mirrored: 0, failed: 0, cannot: 2 })).toBe(0)
+    expect(exitCode({ attempted: 0, mirrored: 0, failed: 0, cannot: 0 })).toBe(0)
+    expect(exitCode({ attempted: 389, mirrored: 0, failed: 0, cannot: 2 })).toBe(0)
+    // A failure is counted against what was tried, never diluted by what was already complete or cannot be done.
+    expect(exitCode({ attempted: 3933, mirrored: 8, failed: 2, cannot: 0 })).toBe(1)
+    expect(exitCode({ attempted: 3933, mirrored: 0, failed: 1, cannot: 2 })).toBe(1)
+    expect(exitCode({ attempted: 3933, mirrored: 100, failed: 5, cannot: 0 })).toBe(0)
+    expect(exitCode({ attempted: 3933, mirrored: 100, failed: 6, cannot: 0 })).toBe(1)
+    // 78 of 3,933 is 1.98 %, 79 is 2.01 %.
+    expect(exitCode({ attempted: 3933, mirrored: 8, failed: 0, cannot: 78 })).toBe(0)
+    expect(exitCode({ attempted: 3933, mirrored: 8, failed: 0, cannot: 79 })).toBe(1)
+  })
+
+  describe("a whole run", () => {
+    const id = (tag: string) => tag.padEnd(43, "x")
+    const [IMG, VID, HUGE] = [id("img"), id("vid"), id("huge")]
+    const done = Array.from({ length: 100 }, (_, i) => id(`done${i}`))
+    const covers = [...done.slice(0, 50), IMG, VID, HUGE, ...done.slice(50)]
+    /** A real PNG whose header claims 10,000 x 10,000: sharp refuses it at the limit without decoding anything. */
+    const overLimitPng = async () => {
+      const b = Buffer.from(await sharp({ create: { width: 8, height: 8, channels: 3, background: { r: 1, g: 2, b: 3 } } }).png().toBuffer())
+      b.writeUInt32BE(10_000, 16)
+      b.writeUInt32BE(10_000, 20)
+      b.writeUInt32BE(zlib.crc32(b.subarray(12, 29)), 29)
+      return b
+    }
+    async function run(videoSecondGateway: Handler, uploadStatus = 200) {
+      const s = await load()
+      const small = await png()
+      const huge = await overLimitPng()
+      const uploads: string[] = []
+      const gateways: Record<string, Handler> = {
+        [`${ARWEAVE_GATEWAYS[0]}${IMG}`]: ok(small),
+        [`${ARWEAVE_GATEWAYS[0]}${VID}`]: video,
+        [`${ARWEAVE_GATEWAYS[1]}${VID}`]: videoSecondGateway,
+        [`${ARWEAVE_GATEWAYS[0]}${HUGE}`]: ok(huge),
+      }
+      fetchMock.mockImplementation(async (u: unknown, init?: RequestInit) => {
+        const url = String(u)
+        if (url === `${SB}/rest/v1/rpc/get_candy_collection_index`) return Response.json({ collections: covers.map((c) => ({ cover: `https://arweave.net/${c}` })) })
+        if (url === `${SB}/storage/v1/object/list/${ARWEAVE_THUMB_MIRROR_BUCKET}`) {
+          const prefix = String(JSON.parse(String(init?.body)).prefix).replace("/", "")
+          return Response.json(done.includes(prefix) ? s.WIDTHS.map((w: number) => ({ name: `${w}.webp` })) : [])
+        }
+        if (url.startsWith(`${SB}/storage/v1/object/${ARWEAVE_THUMB_MIRROR_BUCKET}/`)) { uploads.push(url.slice(url.indexOf(ARWEAVE_THUMB_MIRROR_BUCKET))); return new Response("{}", { status: uploadStatus }) }
+        const h = gateways[url]
+        if (!h) throw new Error(`unexpected fetch ${url}`)
+        return h(init)
+      })
+      const lines: string[] = []
+      const log = vi.spyOn(console, "log").mockImplementation((m?: unknown) => { lines.push(String(m)) })
+      try {
+        const code = await s.main(["--covers-only"])
+        const summary = JSON.parse(lines.find((l) => l.trimStart().startsWith("{"))!)
+        return { code, summary, uploads: uploads.sort(), lines }
+      } finally {
+        log.mockRestore()
+      }
+    }
+
+    it("one image, one video, one over-limit image among 100 already mirrored: mirrors the one, names the other two, and is green", async () => {
+      const r = await run(video)
+      expect(r.code).toBe(0)
+      expect(r.summary).toMatchObject({ attempted: 103, already_complete: 100, mirrored: 1, failed: 0, cannot_mirror: { video: 1, over_pixel_limit: 1 }, not_attempted: 0 })
+      expect(r.uploads).toEqual(s_keys(IMG))
+      expect(r.lines.some((l) => l.includes(VID) && l.includes("cannot be mirrored: a video"))).toBe(true)
+      expect(r.lines.some((l) => l.includes(HUGE) && l.includes("cannot be mirrored: over the pixel limit"))).toBe(true)
+      expect(r.lines.some((l) => l.includes("✗"))).toBe(false)
+    })
+
+    it("the same run with the second gateway down for that art is a FAILURE and a red run", async () => {
+      const r = await run(dead)
+      expect(r.summary).toMatchObject({ mirrored: 1, failed: 1, cannot_mirror: { video: 0, over_pixel_limit: 1 } })
+      expect(r.lines.some((l) => l.includes("✗") && l.includes(VID))).toBe(true)
+      expect(r.code).toBe(1)
+    })
+
+    it("an upload the mirror refuses is a FAILURE too, never 'cannot be mirrored'", async () => {
+      const r = await run(video, 500)
+      expect(r.summary).toMatchObject({ mirrored: 0, failed: 1, cannot_mirror: { video: 1, over_pixel_limit: 1 } })
+      expect(r.code).toBe(1)
+    })
+
+    const s_keys = (i: string) => [320, 640].map((w) => `${ARWEAVE_THUMB_MIRROR_BUCKET}/${i}/${w}.webp`)
+  })
+})
+

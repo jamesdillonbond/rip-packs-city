@@ -14,7 +14,16 @@
 //
 // Env: NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY.
 // Flags: --covers-only, --limit <n>, --dry-run, --budget-min <n> (stop STARTING new ids; default 150).
-// Exit: 1 when the list could not be read, or when no gateway served more than 5 % of what was tried; else 0.
+// Exit: 1 when the list could not be read, when no gateway served more than 5 % of what was tried, or when more
+// than 2 % of what was looked at "cannot be mirrored" (below); else 0.
+//
+// THREE OUTCOMES, NOT TWO (2026-12-25). The first scheduled run went red on two ids that will fail the same way on
+// every run: one is a video (both gateways answer 200 video/mp4), one is over the pixel limit the route itself
+// decodes with. Counted as failures they were 2 of 10 tried, and on a quiet day 2 of 2: a job that is red every
+// day hides the day a gateway really is down. They are now "cannot be mirrored": listed by id and reason, left out
+// of the failure share, and bounded by their own share so a mass of them (the source or this rule changed) is
+// still a red run. The route serves both by its usual fail-open to the original. Only what is KNOWN to be
+// permanent goes there: a 200 text/html, a timeout or one gateway's video beside another's error stays a failure.
 
 import sharp from "sharp"
 import { pathToFileURL } from "node:url"
@@ -33,6 +42,22 @@ const GATEWAY_TIMEOUT_MS = 60_000
 const CONCURRENCY = 3
 const MAX_INPUT_BYTES = 40 * 1024 * 1024
 export const FAIL_SHARE = 0.05
+/** Of the ids a run LOOKED AT, the share that may be "cannot be mirrored" before the run is refused. */
+export const CANNOT_SHARE = 0.02
+
+/** sharp's refusal to decode past `limitInputPixels`: permanent for that art at the route's own limit. */
+export const isOverPixelLimit = (err) => /exceeds pixel limit/i.test(err instanceof Error ? err.message : String(err ?? ""))
+
+/**
+ * The run's exit code from its counts. `attempted` = ids looked at (already complete included), `failed` = retryable
+ * failures only, `cannot` = ids that can never be mirrored. Both shares are tested; either one over its bound is 1.
+ */
+export function exitCode({ attempted, mirrored, failed, cannot }) {
+  const tried = mirrored + failed
+  if (tried > 0 && failed / tried > FAIL_SHARE) return 1
+  if (attempted > 0 && cannot / attempted > CANNOT_SHARE) return 1
+  return 0
+}
 
 export const artId = (url) => String(url ?? "").match(ART_RE)?.[1] ?? null
 
@@ -88,8 +113,13 @@ async function mirroredWidths({ url, headers }, id) {
   return new Set((await res.json()).map((o) => Number(String(o.name ?? "").match(/^(\d+)\.webp$/)?.[1])).filter(Boolean))
 }
 
+/**
+ * The original's bytes, or `buf: null` with what each gateway answered. `video: true` only when EVERY gateway
+ * answered 200 with a video type: then there is no image to resize, today or on any later run.
+ */
 export async function download(id) {
   const attempts = []
+  let videos = 0
   for (const base of GATEWAYS) {
     const host = new URL(base).host
     try {
@@ -97,6 +127,7 @@ export async function download(id) {
       const type = res.headers.get("content-type") ?? ""
       if (!res.ok || !type.startsWith("image/")) {
         res.body?.cancel().catch(() => {})
+        if (res.ok && type.startsWith("video/")) videos += 1
         attempts.push(`${host}:${res.status}${res.ok ? `:${type || "notype"}` : ""}`)
         continue
       }
@@ -107,7 +138,7 @@ export async function download(id) {
       attempts.push(`${host}:${err?.name === "TimeoutError" ? "timeout" : "error"}`)
     }
   }
-  return { buf: null, attempts }
+  return { buf: null, attempts, video: videos === GATEWAYS.length }
 }
 
 async function upload({ url, headers }, id, width, bytes) {
@@ -119,8 +150,7 @@ async function upload({ url, headers }, id, width, bytes) {
   if (!res.ok) throw new Error(`upload failed ${mirrorKey(id, width)}: HTTP ${res.status} ${(await res.text()).slice(0, 200)}`)
 }
 
-async function main() {
-  const args = process.argv.slice(2)
+export async function main(args = process.argv.slice(2)) {
   const flag = (n) => { const i = args.indexOf(n); return i === -1 ? undefined : args[i + 1] }
   const dryRun = args.includes("--dry-run")
   const limit = flag("--limit") ? Number(flag("--limit")) : Infinity
@@ -133,6 +163,7 @@ async function main() {
   const queue = ids.slice(0, limit)
   let next = 0, complete = 0, mirrored = 0, objects = 0, outOfBudget = false
   const failed = []
+  const cannot = { video: [], over_pixel_limit: [] }
   const wins = {}
   async function worker() {
     while (next < queue.length) {
@@ -144,20 +175,22 @@ async function main() {
         if (!missing.length) { complete += 1; continue }
         if (dryRun) { mirrored += 1; continue }
         const got = await download(id)
+        if (!got.buf && got.video) { cannot.video.push(id); console.log(`  – ${id} cannot be mirrored: a video (${got.attempts.join(" ")})`); continue }
         if (!got.buf) { failed.push(id); console.log(`  ✗ ${id} ${got.attempts.join(" ")}`); continue }
         for (const w of missing) { await upload(e, id, w, await resizeToWebp(got.buf, w)); objects += 1 }
         mirrored += 1
         wins[got.host] = (wins[got.host] ?? 0) + 1
       } catch (err) {
+        if (isOverPixelLimit(err)) { cannot.over_pixel_limit.push(id); console.log(`  – ${id} cannot be mirrored: over the pixel limit`); continue }
         failed.push(id)
         console.log(`  ✗ ${id} ${err instanceof Error ? err.message : String(err)}`)
       }
     }
   }
   await Promise.all(Array.from({ length: CONCURRENCY }, worker))
-  const tried = mirrored + failed.length
-  console.log(JSON.stringify({ inspected: ids.length, queued: queue.length, attempted: next, already_complete: complete, [dryRun ? "would_mirror" : "mirrored"]: mirrored, objects_written: objects, failed: failed.length, out_of_budget: outOfBudget, not_attempted: queue.length - next, gateway_wins: wins }, null, 1))
-  return tried > 0 && failed.length / tried > FAIL_SHARE ? 1 : 0
+  const cannotCount = cannot.video.length + cannot.over_pixel_limit.length
+  console.log(JSON.stringify({ inspected: ids.length, queued: queue.length, attempted: next, already_complete: complete, [dryRun ? "would_mirror" : "mirrored"]: mirrored, objects_written: objects, failed: failed.length, cannot_mirror: { video: cannot.video.length, over_pixel_limit: cannot.over_pixel_limit.length }, out_of_budget: outOfBudget, not_attempted: queue.length - next, gateway_wins: wins }, null, 1))
+  return exitCode({ attempted: next, mirrored, failed: failed.length, cannot: cannotCount })
 }
 
 // Windows-safe main-module check (see __tests__/scripts-main-module-guard-works-on-windows.test.ts).
