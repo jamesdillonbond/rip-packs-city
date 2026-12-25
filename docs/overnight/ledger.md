@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 8:10 PM PT — 🗄 DB live 8:04 PM PT, ✨ CODE right behind the 8:22 PM PT push — Panini Crafting: what a burned card is worth, and which cards can still burn (Trevor, 8:03 PM PT: "Yes")
+- **DB (`20261225040425`):** table `panini_crafting_events` (RLS on, service_role only), column `panini_pack_drops.price_points`, reader `get_panini_crafting(text)` (anon EXECUTE false, drift 0). No existing row changed. Empty until the laptop reads the page, and the page says so.
+- **CODE:** a Crafting half on `/panini-blockchain/challenges`, `/api/panini-crafting`, one page load in the laptop scan (`scripts/panini-crafting.mjs`, about every two hours; `PANINI_CRAFTING=0` turns it off) and its half of the ingest. The scan never presses "start crafting". Points per card is measured from two reads, so the dollar value needs the second one.
+- **Watch:** a `panini-ingest-enum` row with `extra.crafting` after the 10 PM PT run: `offered` about 23, `with_points` about 23; `measured` above 0 after the next. Falsifier: `no crafting event read`.
+- **Revert:** the code FIRST (commit by message "Panini Crafting: what a burned card is worth", `git revert`), because the ingest writes `price_points`; then the three statements in the migration's header.
+
 ### 2026-12-24 · 7:52 PM PT — ✨ CODE — Ballerz: three-on-three odds, Sneakerz in the head to head, and the concierge can compare two Ballerz
 
 - **What (Trevor, 5:58 PM PT: "Keep going"):** `/ballerz/market?kind=pickup` gives the odds of a Streetball Pickup game between two squads, or one squad against three average Ballerz, with Sneakerz, squad lifts and the salary cap counted. The binder's best squad links to its own odds. The head to head takes a Sneaker for each side. The concierge takes `compareBallerNumbers`.
