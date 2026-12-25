@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 9:50 PM PT — ✅ read back — UFC Strike's dealer wallet counts as a collector, live (Claude Code cloud, UFC thread, Trevor 8:42 PM "Yes")
+
+- Code `055923aae` went out 9:27 PM PT. Vercel cancelled its own build for newer pushes; it is live inside `52899e74b` (READY). CI green on `055923aae`.
+- Checked on phone (light) and desktop (dark): `/ufc/overview`, `/ufc/sniper` and two edition pages. No "UFC Strike store" and no "Still Held by UFC Strike" anywhere; the dealer shows as `0x8a94…8e7f`; the overview says UFC Strike's own account holds 401; no sideways scroll. The concierge was not checked live (it needs sign-in); its tests pass.
+- The entry headed 8:59 PM was written 8:53 PM PT.
+- **Exact revert files** for the DB half: `20261224171705` (activity, Top Owners, Moment chain), `20261225015721` (bundles), `20261224165949` (change feed), `20261224184522` (market cap). For the leaderboard function and the special serials view, use the newest migration before `20261225044551` that defines each.
+- Still to come: market cap refreshes 10:41 PM PT ($1,586,250 before).
+
 ### 2026-12-24 · 9:50 PM PT — ✅ read back + 🗄 DB live 9:37 PM PT + 📌 SLOT, CODE at 11:27 PM PT — Candy: DC packs live; sealed packs listed on OpenSea (Claude Code cloud, Candy thread, Trevor 8:06 PM PT: "Keep going")
 
 - **The 9:26 PM push (`59bc7028`) is live**, read on seven pages at 390 and 1280, light and dark: 75 DC packs with a figure, 64 without enough prices, no console errors, no sideways scroll. One fault of mine: the new column squeezed the Binder's sealed-pack list on a phone. Fixed in the next push.
