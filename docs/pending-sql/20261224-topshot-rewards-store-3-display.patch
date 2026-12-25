@@ -1,0 +1,216 @@
+diff --git a/__tests__/collection-server-moment.test.ts b/__tests__/collection-server-moment.test.ts
+index 0d535a8ea..6dac71729 100644
+--- a/__tests__/collection-server-moment.test.ts
++++ b/__tests__/collection-server-moment.test.ts
+@@ -1,4 +1,5 @@
+ import { describe, it, expect } from "vitest"
++import { resolveMomentPnlBasis } from "@/lib/collection-moment-cells"
+ import { serverMomentToRow, type ServerMoment } from "@/lib/collection/server-moment"
+ 
+ function sm(over: Partial<ServerMoment> = {}): ServerMoment {
+@@ -75,6 +76,15 @@ describe("serverMomentToRow", () => {
+     }
+   })
+ 
++  it("a rewards store purchase costs its tickets' value, and is labelled as tickets", () => {
++    const row = serverMomentToRow(sm({ acquisition_method: "store_purchase", buy_price: 11.97 }))
++    expect(row.costBasis).toBe(11.97)
++    expect(row.costBasisLabel).toBe("Tickets")
++    expect(resolveMomentPnlBasis(row.costBasisLabel, row.costBasis, null)).toBe(11.97)
++    // points have no dollar value: no cost, no P&L
++    expect(serverMomentToRow(sm({ acquisition_method: "store_purchase", buy_price: null })).costBasis).toBeNull()
++  })
++
+   it("derives cost basis only for marketplace(buy_price) and loan_default(principal)", () => {
+     expect(serverMomentToRow(sm({ acquisition_method: "marketplace", buy_price: 20 })).costBasis).toBe(20)
+     expect(serverMomentToRow(sm({ acquisition_method: "marketplace", buy_price: null })).costBasis).toBeNull()
+diff --git a/__tests__/dashboard-store-price.test.ts b/__tests__/dashboard-store-price.test.ts
+new file mode 100644
+index 000000000..6a7add414
+--- /dev/null
++++ b/__tests__/dashboard-store-price.test.ts
+@@ -0,0 +1,15 @@
++import { describe, expect, it } from "vitest"
++import { storePriceText } from "@/lib/dashboard/store-price"
++
++describe("what a rewards store purchase was paid with", () => {
++  it("is a count of tickets or points, never dollars", () => {
++    expect(storePriceText({ method: "store_purchase", store_price: 63, store_currency: "tickets" })).toBe("63 tickets")
++    expect(storePriceText({ method: "store_purchase", store_price: "1", store_currency: "tickets" })).toBe("1 ticket")
++    expect(storePriceText({ method: "store_purchase", store_price: 3700, store_currency: "points" })).toBe("3,700 points")
++  })
++  it("says nothing it does not know, and nothing about other rows", () => {
++    expect(storePriceText({ method: "store_purchase", store_price: null, store_currency: "tickets" })).toBeNull()
++    expect(storePriceText({ method: "store_purchase", store_price: 5, store_currency: "gold" })).toBeNull()
++    expect(storePriceText({ method: "marketplace", store_price: 5, store_currency: "tickets" })).toBeNull()
++  })
++})
+diff --git a/__tests__/lib-analytics-shape.test.ts b/__tests__/lib-analytics-shape.test.ts
+index 908c42973..291e95a25 100644
+--- a/__tests__/lib-analytics-shape.test.ts
++++ b/__tests__/lib-analytics-shape.test.ts
+@@ -315,6 +315,7 @@ describe("bucketAcquisitionCounts", () => {
+     expect(
+       bucketAcquisitionCounts([
+         { method: "loan_default", count: 9 },
++        { method: "store_purchase", count: 3 },
+         { method: "airdrop", count: 9 },
+         { method: "unknown", count: 9 },
+       ]),
+@@ -357,6 +358,7 @@ describe("acquisitionMethodLabel", () => {
+     expect(acquisitionMethodLabel("marketplace")).toBe("Bought")
+     expect(acquisitionMethodLabel("pack_pull")).toBe("Pack")
+     expect(acquisitionMethodLabel("loan_default")).toBe("Loan")
++    expect(acquisitionMethodLabel("store_purchase")).toBe("Tickets")
+     expect(acquisitionMethodLabel("gift")).toBe("Gift")
+     expect(acquisitionMethodLabel("challenge_reward")).toBe("Reward")
+     expect(acquisitionMethodLabel("airdrop")).toBe("Airdrop")
+diff --git a/app/api/wallet-search/route.ts b/app/api/wallet-search/route.ts
+index ab334d210..618c7af25 100644
+--- a/app/api/wallet-search/route.ts
++++ b/app/api/wallet-search/route.ts
+@@ -1085,7 +1085,7 @@ async function enrichWithAcquisitionData(rows: WalletRow[], wallet: string): Pro
+       const acq = acqMap.get(row.momentId)
+       if (!acq) return row
+       const method = acq.acquisition_method
+-      const costBasis = method === "marketplace" ? (acq.buy_price != null ? Number(acq.buy_price) : null)
++      const costBasis = method === "marketplace" || method === "store_purchase" ? (acq.buy_price != null ? Number(acq.buy_price) : null)
+         : method === "loan_default" ? (acq.loan_principal != null ? Number(acq.loan_principal) : null)
+         : null
+       return {
+diff --git a/app/dashboard/history/TransactionHistoryClient.tsx b/app/dashboard/history/TransactionHistoryClient.tsx
+index 1201f99e6..2cd7ac94e 100644
+--- a/app/dashboard/history/TransactionHistoryClient.tsx
++++ b/app/dashboard/history/TransactionHistoryClient.tsx
+@@ -18,6 +18,7 @@ import DashboardTabs from "@/components/dashboard/DashboardTabs"
+ import { useQuietRefresh } from "@/lib/hooks/use-quiet-refresh"
+ import { fmtUsd, relativeTime, truncAddr } from "@/lib/dashboard/format"
+ import { currencySuffix } from "@/lib/usd-format"
++import { storePriceText } from "@/lib/dashboard/store-price"
+ import Link from "next/link"
+ import { DB_SLUG_TO_SLUG } from "@/lib/collections"
+ import { proxyIpfsImageUrl } from "@/lib/ipfs-media"
+@@ -49,6 +50,9 @@ interface TxEvent {
+   currency: string | null
+   counterparty: string | null
+   method: string | null
++  /** A rewards store purchase: how many Trade Tickets or points it took. */
++  store_price?: number | string | null
++  store_currency?: string | null
+   moments_pulled: number | null
+   serial_number: number | null
+   nft_id: string | null
+@@ -100,6 +104,7 @@ const METHOD_LABEL: Record<string, string> = {
+   gift: "Gift",
+   challenge_reward: "Challenge reward",
+   loan_default: "Loan default",
++  store_purchase: "Rewards store",
+   // 2026-12-14: on-chain ledger rows — a transfer in, and a buy settled in a currency other than USD/DUC
+   // (no dollar amount is claimed for it).
+   transfer: "Received",
+@@ -408,7 +413,7 @@ function TimelineRow({ e }: { e: TxEvent }) {
+   // Amount tint: sells are proceeds (green); everything else neutral.
+   const amountTint = e.kind === "moment_sell" || e.kind === "pack_sell" ? accentText("#34D399") : "var(--rpc-text-primary)"
+   // 2026-09-25: a dollar-pegged unit (USD, Dapper's DUC) shows no ticker — "$35.00", never "$35.00 DUC".
+-  const amountText = e.amount_usd != null ? fmtUsd(e.amount_usd) + currencySuffix(e.currency) : "—"
++  const amountText = storePriceText(e) ?? (e.amount_usd != null ? fmtUsd(e.amount_usd) + currencySuffix(e.currency) : "—")
+ 
+   const counterpartyLabel =
+     (e.kind === "moment_sell" || e.kind === "pack_sell" || e.kind === "moment_send") && e.counterparty
+diff --git a/components/collection/CollectionMomentTable.tsx b/components/collection/CollectionMomentTable.tsx
+index 2dd24ef4c..9a17ab4f2 100644
+--- a/components/collection/CollectionMomentTable.tsx
++++ b/components/collection/CollectionMomentTable.tsx
+@@ -535,7 +535,7 @@ export default function CollectionMomentTable(props: {
+                         if (label === "Airdrop") return <span className="inline-block rounded border border-green-900 bg-green-900 px-1.5 py-0.5 font-mono text-[10px] text-green-400">AIRDROP</span>
+                         // Desktop splits these across TWO columns: a Cost cell that shows any
+                         // positive buyPrice, and a P&L cell whose basis comes from
+-                        // resolveMomentPnlBasis (only "Bought"/"Loan" are trusted as a purchase
++                        // resolveMomentPnlBasis ("Bought"/"Loan"/"Tickets" are trusted as a purchase
+                         // price, else lastPurchasePrice). The card renders both in one cell, so it
+                         // derives each the same way — deriving one from the other is what once made
+                         // the two layouts disagree (component-CollectionMomentTable-pnl-parity).
+@@ -767,6 +767,7 @@ export default function CollectionMomentTable(props: {
+                                   challenge_reward: { label: "REWARD", icon: "M12 15l-2 5h4l-2-5zm-4-3a4 4 0 0 1 8 0H8zm-2-2h12l1-2H5l1 2zm3-4h6V3H9v3z", color: "245,158,11" },
+                                   gift: { label: "GIFT", icon: "", prefix: "🎁 ", color: "168,85,247" },
+                                   loan_default: { label: "LOAN DEFAULT", icon: "M14 11l7-7M9 7l7 7M3 21l4-4M9 11l4 4M14 4l6 6M3 13l8 8", color: "239,68,68", title: "Acquired via loan default. The displayed price is the principal that was lent against this moment in USDCF (1:1 USD)." },
++                                  store_purchase: { label: "TICKETS", icon: "", color: "245,158,11", title: "Bought in Top Shot's rewards store with Trade Tickets. The cost counts each ticket at the lowest price any Top Shot Moment is listed at." },
+                                   airdrop: { label: "AIRDROP", icon: "", color: "52,211,153" },
+                                   unknown: { label: "? UNVERIFIED", icon: "", color: "113,113,122" },
+                                 }
+@@ -973,6 +974,7 @@ export default function CollectionMomentTable(props: {
+                             challenge_reward: { label: "REWARD",       cls: "bg-amber-950 text-amber-300 border border-amber-800" },
+                             gift:             { label: "🎁 GIFT",      cls: "bg-purple-950 text-purple-300 border border-purple-700" },
+                             loan_default:     { label: "LOAN DEFAULT", cls: "bg-red-950 text-red-300 border border-red-800", title: "Acquired via loan default. The displayed price is the principal that was lent against this moment in USDCF (1:1 USD)." },
++                            store_purchase:   { label: "TICKETS",      cls: "bg-amber-950 text-amber-300 border border-amber-800", title: "Bought in Top Shot's rewards store with Trade Tickets. The cost counts each ticket at the lowest price any Top Shot Moment is listed at." },
+                             airdrop:          { label: "AIRDROP",      cls: "bg-emerald-950 text-emerald-300 border border-emerald-800" },
+                           }
+                           const cfg = row.acquisitionMethod ? acqPillMap[row.acquisitionMethod] : null
+diff --git a/lib/analytics/shape.ts b/lib/analytics/shape.ts
+index 741120c66..fb1a3f8b5 100644
+--- a/lib/analytics/shape.ts
++++ b/lib/analytics/shape.ts
+@@ -32,7 +32,7 @@ import { ownLookup } from "@/lib/safe-lookup"
+ //     in would inflate "Marketplace Buys" with acquisitions nobody paid for, and
+ //     folding it into `gift` would claim the collector received it for nothing
+ //     when they in fact gave up Pins for it. Neither is true, so it is neither.
+-// `loan_default` / `airdrop` / `unknown` have no honest home among the buckets
++// `loan_default` / `airdrop` / `store_purchase` / `unknown` have no honest home among the buckets
+ // and are deliberately left uncategorized (counted in total_tracked, shown in
+ // none of the cards).
+ type AcquisitionBucket = "pack_pull" | "marketplace" | "challenge_reward" | "gift" | "trade"
+@@ -83,6 +83,9 @@ const ACQUISITION_METHOD_LABEL: Record<string, string | null> = {
+   pack_pull: "Pack",
+   mint: "Pack",
+   loan_default: "Loan",
++  // 2026-12-24: bought in Top Shot's rewards store with Trade Tickets. buy_price is the tickets at the lowest price any
++  // Top Shot Moment is listed at (Trevor's ticket value, 11-14), so it counts as a cost like "Bought" does.
++  store_purchase: "Tickets",
+   gift: "Gift",
+   // ⚠ NOT "Bought". resolveMomentPnlBasis() trusts only "Bought"/"Loan" as a
+   // cost basis, so labelling a trade "Bought" against its absent buy_price would
+diff --git a/lib/collection-moment-cells.ts b/lib/collection-moment-cells.ts
+index 9715414fd..0e9e1bf7f 100644
+--- a/lib/collection-moment-cells.ts
++++ b/lib/collection-moment-cells.ts
+@@ -106,7 +106,7 @@ export function resolveMomentPnlBasis(
+   lastPurchasePrice: number | null | undefined,
+ ): number {
+   const cbBasis =
+-    costBasisLabel === "Bought" || costBasisLabel === "Loan" ? buyPrice ?? 0 : 0
++    costBasisLabel === "Bought" || costBasisLabel === "Loan" || costBasisLabel === "Tickets" ? buyPrice ?? 0 : 0
+   if (cbBasis > 0) return cbBasis
+   if (lastPurchasePrice != null && lastPurchasePrice > 0) return lastPurchasePrice
+   return 0
+diff --git a/lib/collection/server-moment.ts b/lib/collection/server-moment.ts
+index 8ba1ff8e9..87f6f5b27 100644
+--- a/lib/collection/server-moment.ts
++++ b/lib/collection/server-moment.ts
+@@ -72,7 +72,7 @@ export function serverMomentToRow(m: ServerMoment, sport?: string | null): Momen
+   const acqMethod = m.acquisition_method ?? null
+   const label = acquisitionMethodLabel(acqMethod)
+   let basis: number | null = null
+-  if (acqMethod === "marketplace" && m.buy_price != null) basis = Number(m.buy_price)
++  if ((acqMethod === "marketplace" || acqMethod === "store_purchase") && m.buy_price != null) basis = Number(m.buy_price)
+   else if (acqMethod === "loan_default" && m.loan_principal != null) basis = Number(m.loan_principal)
+ 
+   // Map confidence to FMV method label.
+diff --git a/lib/dashboard/store-price.ts b/lib/dashboard/store-price.ts
+new file mode 100644
+index 000000000..0f2d368d3
+--- /dev/null
++++ b/lib/dashboard/store-price.ts
+@@ -0,0 +1,13 @@
++// lib/dashboard/store-price.ts
++//
++// What a Top Shot rewards store purchase was paid with (get_wallet_transaction_history: store_price, store_currency).
++// A count of Trade Tickets or points. Neither can be sold, so the count is what the timeline shows.
++
++/** "63 tickets" for a rewards store purchase: what was paid, not the dollar estimate behind the cost basis. */
++export function storePriceText(e: { method?: string | null; store_price?: number | string | null; store_currency?: string | null }): string | null {
++  if (e.method !== "store_purchase" || e.store_price == null) return null
++  const n = Number(e.store_price)
++  const unit = e.store_currency === "tickets" ? "ticket" : e.store_currency === "points" ? "point" : null
++  if (!Number.isFinite(n) || n <= 0 || !unit) return null
++  return `${n.toLocaleString("en-US")} ${unit}${n === 1 ? "" : "s"}`
++}

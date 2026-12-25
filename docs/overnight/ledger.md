@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-24 · 8:56 PM PT — 📋 MEASURED, NOTHING APPLIED — Top Shot rewards store: 686 Trade Ticket purchases are filed as $0 pack pulls (claude.ai cloud chat, Top Shot thread, Trevor 8:06 PM PT)
+
+- **Finding.** `apply_chain_arrival_pack_pulls()` files every arrival from `0xe1f2a091f7bb5245` as a pack pull. Since the rewards store opened (12-11) that account also hands over store purchases: 686 of 716 rows, 32 wallets, 6,904 tickets, matched one by one to Top Shot's own store sales (same buyer, same minute). Each also shows as a one-Moment pack opening.
+- **Built, tested, waiting for Trevor's yes:** `docs/pending-sql/20261224-topshot-rewards-store*` (a recorder, the correction, the labels; its README has the order and the reverts). Auto mode refused the recorder at 8:35 PM PT.
+- **Revert:** nothing to revert.
+
 ### 2026-12-24 · 8:59 PM PT — 🗄️ DB live 8:45 PM PT, ✨ CODE goes right behind the 9:25 PM PT Candy push — UFC Strike: the "UFC Strike store" is a private dealer, and now counts as a collector (Claude Code cloud, UFC thread, Trevor 8:05 PM "Which ufc strike store?", 8:42 PM "Yes")
 
 - **What was wrong:** since 11-25 the account `0x8a94…8e7f` was named "UFC Strike store" and left out of rankings, Top Owners, special serials and market cap. The only support was its size (424 of 464 single asks). On chain: its Moments came by migration like any collector's, it never signed a call to UFC Strike's contract, and 672 of 708 traceable Moments came from one Flow wallet that also sold All Day and Top Shot Moments.
