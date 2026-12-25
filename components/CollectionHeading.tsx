@@ -60,8 +60,13 @@ const TABS_WITH_OWN_H1 = new Set<string>([
 // shared Top Shot packs page owns an h1; their bespoke packs views do not).
 // Re-measure the served HTML before adding to either list, as above.
 // (Both lists are pinned per route in __tests__/component-CollectionHeading.test.tsx.)
+//
+// 2026-12-25: Candy's Browse tab (shipped 12-24) joined the first list. Its page titles itself
+// "Every Candy collection" in an <h1>, so the live page had two. Found by running the
+// post-deploy page check (e2e/healthy-page.ts) on tabs that have no row in it.
 const COLLECTION_TABS_WITH_OWN_H1: Record<string, ReadonlySet<string>> = {
   "panini-blockchain": new Set(["collection", "analytics", "product"]),
+  "candy-mlb": new Set(["browse"]),
 }
 const COLLECTION_TABS_WITHOUT_OWN_H1: Record<string, ReadonlySet<string>> = {
   "panini-blockchain": new Set(["packs"]),

@@ -133,6 +133,18 @@ describe("CollectionHeading — per-collection departures from the tab rule", ()
     expect(headingIn(container)).toBeNull()
   })
 
+  // 2026-12-25: the Browse page (12-24) titles itself "Every Candy collection" in an <h1>.
+  it("leaves Candy /browse to the page's own h1, and no other Candy tab", () => {
+    state.pathname = "/candy-mlb/browse"
+    expect(headingIn(render(<CollectionHeading collection={CANDY} />).container)).toBeNull()
+    cleanup()
+    for (const tab of ["overview", "market", "collection"]) {
+      state.pathname = `/candy-mlb/${tab}`
+      expect(headingIn(render(<CollectionHeading collection={CANDY} />).container)).not.toBeNull()
+      cleanup()
+    }
+  })
+
   it("gives the Packs tab of Panini and Candy the h1 their views lack", () => {
     for (const c of [PANINI, CANDY]) {
       state.pathname = `/${c.id}/packs`

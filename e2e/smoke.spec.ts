@@ -47,6 +47,25 @@ const PAGES: PageCheck[] = [
   { path: "/ufc-strike/sets", name: "ufc · sets" },
   { path: "/ufc-strike/analytics", name: "ufc · analytics" },
 
+  // 2026-12-25: the four collections added after this block was written had no tab
+  // row at all, and that is where the heading count (12-25) found its first live
+  // fault: /candy-mlb/browse shipped 12-24 with two <h1>. Signed-out tabs only.
+  { path: "/panini-blockchain/overview", name: "panini · overview" },
+  { path: "/panini-blockchain/market", name: "panini · market" },
+  { path: "/panini-blockchain/challenges", name: "panini · challenges and crafting", expectText: /Panini Challenges/i },
+
+  { path: "/candy-mlb/overview", name: "candy · overview" },
+  { path: "/candy-mlb/market", name: "candy · market" },
+  { path: "/candy-mlb/browse", name: "candy · browse", expectText: /Every Candy collection/i },
+
+  { path: "/mfl/overview", name: "mfl · overview" },
+  { path: "/mfl/market", name: "mfl · market" },
+
+  { path: "/ballerz/overview", name: "ballerz · overview" },
+  { path: "/ballerz/market", name: "ballerz · market" },
+  { path: "/ballerz/teams", name: "ballerz · teams" },
+  { path: "/ballerz/traits", name: "ballerz · traits" },
+
   // Public /insights boards — the set is DERIVED, not curated: proxy.ts opens
   // `/insights/*` to anon, minus `panini-*` / `candy-*` while their launch flags
   // are off. ⚠ BOTH FLAGS ARE `true` IN lib/launch-flags.ts (checked 2026-08-17),
