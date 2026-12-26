@@ -1,6 +1,6 @@
 # Handoff — 2026-12-25 design pass (Cowork cloud)
 
-**Design pass, first day: SHIPPED in one code push; the post-deploy read is in section 4.** Trevor, 2:15 PM PT 12-25, from his phone: "You are our designer. Work on improving the site's graphics, UI, UX, new user onboarding flow, optimization for mobile, cleaning up clutter and extra wording and explanations … improve the scrolling and navigation, how users can find all of our features … Dig into how actual users have navigated the website over the past month."
+**Design pass, first day: SHIPPED in two code pushes (the second fixed two defects of the first, found on the live site); the post-deploy read is in section 4.** Trevor, 2:15 PM PT 12-25, from his phone: "You are our designer. Work on improving the site's graphics, UI, UX, new user onboarding flow, optimization for mobile, cleaning up clutter and extra wording and explanations … improve the scrolling and navigation, how users can find all of our features … Dig into how actual users have navigated the website over the past month."
 
 > This session pushed to `main` directly (`add_repo`, push access confirmed by dry run). Nothing in this document is blocked on an environment limit. **Commit and push as usual.**
 
@@ -21,7 +21,7 @@ The full table is in `docs/strategy/features/information-architecture-2026-11-06
 
 ## 2. What a phone showed
 
-390 × 844 against production, signed out, read by eye from screenshots.
+390 px wide against production (iPhone 13 profile, 664 px visible), signed out, read by eye from screenshots. "Screens" below are 844 px units.
 
 | Page | Screens | Words | First screen |
 |---|---|---|---|
@@ -36,7 +36,7 @@ The full table is in `docs/strategy/features/information-architecture-2026-11-06
 
 Under every page: about 2,800 px of footer links in one column.
 
-## 3. What shipped (one code push)
+## 3. What shipped
 
 Ledger entry 2026-12-25, "Phone design pass". In order of how many readers it touches:
 
@@ -53,7 +53,22 @@ Rules for whoever builds the next page: `RPC_DESIGN_SYSTEM.md` §9 ("A page's ow
 
 ## 4. After the deploy
 
-Not yet read when this file was first committed. Layout can only be measured on the deployed site; this section is replaced by the measured figures in the follow-up docs commit of the same day.
+Read at 390 × 844 on production after the first deploy (`c1f2f07d1`, READY 3:38 PM PT), signed out. Before figures are the same pages at 2:25 PM.
+
+| Page | Height before | Height after | What moved |
+|---|---|---|---|
+| Home | 9,302 px (11.0 screens) | 5,768 (6.8) | Hero 120 → 71 words; collection tiles follow the search box |
+| Edition | 9,178 | 6,704 | Name at 328 px (was about 1,100), Moment at 453, FMV in the head; no wallet band |
+| Collection overview | 8,859 | 6,491 | Header ends at 152 px (was 250) |
+| Insights hub | 9,116 | 5,712 | A board row is 110 px (was about 300) |
+| Market hub | 4,601 | 2,369 | Footer only |
+| Sign-in | 967 | 904 | One line of how |
+
+- Footer: 808 px, was about 2,800. Menu: 62 links signed out; holds focus, locks the page behind it, closes on Escape.
+- Accessibility gate (`e2e/a11y.spec.ts`) on `/`, `/insights`, `/nba-top-shot/overview`, `/login`, both themes: 0 gated.
+- `e2e/mobile-layout.spec.ts` against production: 40 of 41 passed. The one failure was mine: the home page scrolled sideways at 320 px with the menu button in its header.
+- **Two defects of the first deploy, both fixed in the second push of the day** (ledger, 12-25, "read on the live site"): the open menu was painted under the phone bar and the concierge launcher (the sheet was inside the sticky header's stacking context; it is now portaled to `<body>`), and the 320 px overflow above. `E2E DOM Smoke` was red on `main` between the two deploys for that one test.
+- Not read: signed-in pages on a phone; the light theme beyond the edition page, the home page and the menu.
 
 ## 5. Design backlog, in the order I would take it
 

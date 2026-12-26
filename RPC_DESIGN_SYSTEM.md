@@ -479,9 +479,9 @@ The Phase 1 surface is read-plane only. Agent execution / writes / on-chain tran
   - Check a change at 390×844 in Playwright against production; page height before/after is the
     measure. jsdom has no layout, so unit tests cannot see this class.
 - **A page's own subject goes on the first phone screen (2026-12-25 design pass).** Measured that
-  day at 390×844: the collection chrome ended at 250px and the wallet band at ~360, so an edition
-  page (the largest search landing) showed nothing of its Moment on the first screen and its price
-  on the fourth. The rules now:
+  day at 390px wide: the collection chrome ended at 250px and the wallet band at ~360, so an edition
+  page (the largest search landing) showed neither its name nor its price on the first screen; the
+  name was at about 1,100px. The rules now:
   - At ≤640px the collection header is the switcher and the tabs. The feature ticker of a trading
     collection (`.rpc-coll-ticker[data-ticker-status="live"]`) and the breadcrumb (`.rpc-coll-crumb`)
     are not drawn; the title row (`.rpc-coll-titlerow`) is clipped, never `display:none` — it is the
@@ -496,6 +496,12 @@ The Phase 1 surface is read-plane only. Agent execution / writes / on-chain tran
     under every page. The links stay in the HTML, closed or open.
   - Layout that changes at a breakpoint is a class in a stylesheet, never an inline style (an
     inline `display` or `max-width` cannot be overridden by a media query).
+  - An overlay opened from the site header is portaled to `<body>`. The header is `position: sticky`
+    with a z-index, so anything rendered inside it is stacked as the header: the first menu sheet
+    sat under the phone bar and the concierge launcher. Preview an overlay where it will mount, not
+    appended to `<body>`.
+  - Every control added to a header row is measured at 320px on the live site (`e2e/mobile-layout.spec.ts`
+    holds the home page and 13 others to no sideways scroll at 320).
   - On the Insights hub a board is a row at ≤640px (stat, title, two lines of description, a
     chevron): five to a screen, was one and a half.
   - The sign-in page says how it works in one line above its one field, not three numbered steps.
