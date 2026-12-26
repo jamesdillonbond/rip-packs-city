@@ -43,8 +43,6 @@ const TH: React.CSSProperties = {
   textTransform: "uppercase",
   color: "var(--rpc-text-muted)",
   textAlign: "left",
-  padding: "8px 10px 6px 0",
-  borderBottom: "1px solid var(--rpc-border)",
   whiteSpace: "nowrap",
 }
 
@@ -52,8 +50,6 @@ const TD: React.CSSProperties = {
   fontFamily: "var(--font-mono)",
   fontSize: 12,
   color: "var(--rpc-text-primary)",
-  padding: "8px 10px 8px 0",
-  borderBottom: "1px solid var(--rpc-border)",
   verticalAlign: "top",
 }
 
@@ -95,25 +91,31 @@ export default function FieldRecap({
         Finished {modeName} nights: lineups entered, and how many met the night&apos;s target.
       </p>
       <div style={{ overflowX: "auto", marginTop: 10 }}>
-        {/* rpc-fb-recap-table (app/rpc-tokens.css): at phone width the four columns were crushed to
-            their narrowest (a row ran ~180px, the section 1,626px at 390px). There the table keeps
-            a 420px minimum and scrolls sideways in this wrapper, like the site's other tables. */}
-        <table className="rpc-fb-recap-table" style={{ width: "100%", borderCollapse: "collapse" }}>
+        {/* rpc-fb-recap-table (app/rpc-tokens.css) owns the cell padding and the line under each
+            row, so a phone can stack the row: night, lineups and cleared on one line and the
+            target under them, full width. At phone width the four columns were crushed to their
+            narrowest (a row ran ~180px, the section 1,626px at 390px), and a first fix that let
+            the table scroll sideways left Cleared off the screen. The table and its rows are
+            grids there, so the table, each row and each header carry their role explicitly: a
+            `display` change must not cost a screen reader the table. (A `td` keeps its own
+            `display` and its implicit role; the lint ratchet refuses `role="cell"` on one and
+            `role="rowgroup"` on thead / tbody.) `data-col` is what the phone rules place. */}
+        <table role="table" className="rpc-fb-recap-table" style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead>
-            <tr>
-              <th scope="col" style={TH}>Night</th>
-              <th scope="col" style={TH}>Target</th>
-              <th scope="col" style={{ ...TH, textAlign: "right" }}>Lineups</th>
-              <th scope="col" style={{ ...TH, textAlign: "right", paddingRight: 0 }}>Cleared</th>
+            <tr role="row">
+              <th role="columnheader" scope="col" data-col="night" style={TH}>Night</th>
+              <th role="columnheader" scope="col" data-col="target" style={TH}>Target</th>
+              <th role="columnheader" scope="col" data-col="lineups" style={{ ...TH, textAlign: "right" }}>Lineups</th>
+              <th role="columnheader" scope="col" data-col="cleared" style={{ ...TH, textAlign: "right" }}>Cleared</th>
             </tr>
           </thead>
           <tbody>
             {nights.map((n) => (
-              <tr key={n.gameDate} data-night={n.gameDate}>
-                <th scope="row" style={{ ...TD, fontWeight: 700, textAlign: "left", whiteSpace: "nowrap" }}>
+              <tr role="row" key={n.gameDate} data-night={n.gameDate}>
+                <th role="rowheader" scope="row" data-col="night" style={{ ...TD, fontWeight: 700, textAlign: "left", whiteSpace: "nowrap" }}>
                   {nightLabel(n.gameDate)}
                 </th>
-                <td style={TD}>
+                <td data-col="target" style={TD}>
                   {n.objective ?? <span style={{ color: "var(--rpc-text-muted)" }}>Target not read</span>}
                   {n.requirement && (
                     <div style={{ color: "var(--rpc-text-secondary)", marginTop: 2 }}>{n.requirement}</div>
@@ -124,8 +126,8 @@ export default function FieldRecap({
                     </div>
                   )}
                 </td>
-                <td style={{ ...TD, textAlign: "right", whiteSpace: "nowrap" }}>{n.entries.toLocaleString("en-US")}</td>
-                <td style={{ ...TD, textAlign: "right", whiteSpace: "nowrap", paddingRight: 0 }}>
+                <td data-col="lineups" style={{ ...TD, textAlign: "right", whiteSpace: "nowrap" }}>{n.entries.toLocaleString("en-US")}</td>
+                <td data-col="cleared" style={{ ...TD, textAlign: "right", whiteSpace: "nowrap" }}>
                   {n.clearedPct === null || n.cleared === null || n.scored === null ? (
                     <span style={{ color: "var(--rpc-text-muted)" }} title="Top Shot gave no cleared count for this night">
                       —
@@ -133,8 +135,8 @@ export default function FieldRecap({
                   ) : (
                     <>
                       <strong>{n.clearedPct}%</strong>
-                      {/* Under the percentage on a phone (app/rpc-tokens.css): beside it, this
-                          nowrap column took the width the Target column needs. */}
+                      {/* Under the percentage on a phone (app/rpc-tokens.css), so the first line of a
+                          stacked row fits a 320px screen. */}
                       <span className="rpc-fb-cleared-count" style={{ color: "var(--rpc-text-secondary)" }}>
                         {" "}
                         ({n.cleared.toLocaleString("en-US")} of {n.scored.toLocaleString("en-US")})

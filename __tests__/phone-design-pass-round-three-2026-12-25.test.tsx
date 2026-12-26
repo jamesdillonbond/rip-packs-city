@@ -226,12 +226,14 @@ describe("ClampOnPhone: a long intro is three lines and a More button on a phone
     expect(tokens).not.toMatch(/\.rpc-clamp(\[|>)[^{]*\{[^}]*display:none/)
   })
 
-  it("three descriptive intros use it, and each wraps exactly its paragraph", () => {
+  it("the descriptive intros use it, and each wraps exactly its paragraph", () => {
     const read = (f: string) => stripComments(readFileSync(f, "utf8"))
     for (const [file, firstWords] of [
       ["app/insights/autographs/AutographsBoardClient.tsx", "Every signed NBA Top Shot and NFL All Day edition"],
       ["app/insights/market/MarketIndexClient.tsx", "is a sub-$1 number because"],
       ["app/insights/trade-in-or-sell/page.tsx", "Some NBA Top Shot Moments count for more"],
+      ["app/insights/trade-in-auctions/TradeInAuctionsClient.tsx", "In a Top Shot trade-in auction your bid"],
+      ["app/insights/trade-in/TradeInBoardClient.tsx", "program counts every"],
     ] as const) {
       const src = read(file)
       const open = src.indexOf("<ClampOnPhone")
@@ -250,29 +252,107 @@ describe("ClampOnPhone: a long intro is three lines and a More button on a phone
     // Courtyard: its description is short enough on a phone (a clamp saved 25px), and its
     // past-results line (not odds, not advice) is a disclosure: neither is behind a button.
     expect(read("app/insights/gacha/GachaClient.tsx")).not.toContain("ClampOnPhone")
-    // The trade-in boards and the deals board carry their caution in the intro itself
-    // ("confirm eligibility in the Top Shot app", what the board excludes), so they are not
-    // clamped at all. If one of these starts using the clamp, its caution has to move out first.
-    for (const dir of ["app/insights/trade-in", "app/insights/trade-in-auctions", "app/insights/deals"]) {
-      const files = readdirSync(dir).filter((f) => /\.tsx$/.test(f))
-      expect(files.length, dir).toBeGreaterThan(0)
-      for (const f of files) expect(read(`${dir}/${f}`), `${dir}/${f}`).not.toContain("ClampOnPhone")
+    // The two trade-in boards (2026-12-26): the description is clamped, and the caution is its
+    // own paragraph AFTER the clamp closes. The caution's words are nowhere inside the clamp.
+    for (const [file, cautionId, words] of [
+      ["app/insights/trade-in-auctions/TradeInAuctionsClient.tsx", "trade-in-auctions-caution", /Check it in the Top Shot app before you commit/],
+      ["app/insights/trade-in/TradeInBoardClient.tsx", "trade-in-caution", /Confirm eligibility in the Top Shot app before you trade in/],
+    ] as const) {
+      const src = read(file)
+      const open = src.indexOf("<ClampOnPhone")
+      const shut = src.indexOf("</ClampOnPhone>")
+      const caution = src.indexOf(`data-testid="${cautionId}"`)
+      expect(open, file).toBeGreaterThan(-1)
+      expect((src.match(/<ClampOnPhone/g) ?? []).length, file).toBe(1)
+      expect(caution, file).toBeGreaterThan(shut)
+      expect(src.slice(open, shut), file).not.toMatch(/Top Shot app|before you|eligib/i)
+      expect(src.slice(caution, caution + 400), file).toMatch(words)
+      // The caution is drawn like the intro, not as fine print.
+      expect(src.slice(caution, caution + 200), file).toMatch(/color: "var\(--rpc-text-secondary\)"[^}]*fontSize: 15/)
     }
+    // Below FMV says what it leaves out and what a big gap can mean in one short paragraph;
+    // there is no description apart from the caution, so it is not clamped at all.
+    for (const f of readdirSync("app/insights/deals").filter((n) => /\.tsx$/.test(n))) {
+      expect(read(`app/insights/deals/${f}`), f).not.toContain("ClampOnPhone")
+    }
+    const deals = read("app/insights/deals/DealsBoardClient.tsx")
+    const lede = deals.slice(deals.indexOf('<p className="rpc-dl-lede">'), deals.indexOf("</p>", deals.indexOf('<p className="rpc-dl-lede">')))
+    expect(lede).toMatch(/thin\s+or stale evidence is left out/)
+    expect(lede).toMatch(/low-serial or stale listing/)
+    expect(lede.replace(/<[^>]+>|\{" "\}/g, " ").trim().split(/\s+/).length).toBeLessThanOrEqual(60)
   })
 })
 
-describe("Fast Break recap: readable rows on a phone", () => {
-  it("the count is a class the phone rule turns into a block", () => {
-    const src = stripComments(readFileSync("components/fast-break/FieldRecap.tsx", "utf8"))
-    expect(src).toMatch(/<span className="rpc-fb-cleared-count" style=\{\{ color: "var\(--rpc-text-secondary\)" \}\}>\s*\{" "\}\s*\(\{n\.cleared\.toLocaleString/)
-    expect(phone).toContain(".rpc-fb-cleared-count{display:block;}")
+describe("Fast Break recap: a phone stacks each night (night, lineups, cleared; target under)", () => {
+  const src = stripComments(readFileSync("components/fast-break/FieldRecap.tsx", "utf8"))
+
+  it("every cell says which column it is and keeps its table role", () => {
+    for (const col of ["night", "target", "lineups", "cleared"]) {
+      expect((src.match(new RegExp(`data-col="${col}"`, "g")) ?? []).length, col).toBe(2)
+    }
+    // The table and its rows become grids on a phone; explicit roles on exactly those keep the
+    // table a table for a screen reader.
+    expect(src).toMatch(/<table role="table" className="rpc-fb-recap-table"/)
+    expect((src.match(/<tr role="row"/g) ?? []).length).toBe(2)
+    expect((src.match(/role="columnheader" scope="col"/g) ?? []).length).toBe(4)
+    expect(src).toMatch(/<th role="rowheader" scope="row" data-col="night"/)
+    // A td is not regridded (only the table and its rows are), so it keeps its implicit role;
+    // the lint ratchet refuses an explicit one. Three data cells a night, each a real td.
+    expect((src.match(/<td data-col="(target|lineups|cleared)"/g) ?? []).length).toBe(3)
+    expect(src).not.toMatch(/role="(cell|rowgroup)"/)
+    expect(src).toMatch(/<span className="rpc-fb-cleared-count"/)
+  })
+
+  it("padding and the row line are the stylesheet's, so the phone rules can restack them", () => {
+    const cells = src.slice(src.indexOf("const TH"), src.indexOf("export function nightLabel"))
+    expect(cells).not.toMatch(/padding|borderBottom/)
+    expect(src).not.toMatch(/paddingRight: 0/)
+    expect(rest).toContain(".rpc-fb-recap-tabletr{border-bottom:1pxsolidvar(--rpc-border);}")
+    expect(rest).toContain(".rpc-fb-recap-tableth,.rpc-fb-recap-tabletd{padding:8px10px8px0;}")
+    expect(rest).toContain('.rpc-fb-recap-table[data-col="cleared"]{padding-right:0;}')
     expect(rest).toContain(".rpc-fb-cleared-count{display:inline;}")
-    // …and the table keeps a minimum width there, scrolling inside its own wrapper.
-    expect(phone).toContain(".rpc-fb-recap-table{min-width:420px;}")
-    expect(rest).not.toContain("rpc-fb-recap-table")
-    const wrap = src.indexOf('<div style={{ overflowX: "auto", marginTop: 10 }}>')
-    expect(wrap).toBeGreaterThan(-1)
-    expect(src.slice(wrap, wrap + 500).replace(/\s+/g, " ")).toContain('<table className="rpc-fb-recap-table"')
+  })
+
+  it("phone: one grid for the table, rows on its columns, the target on a second line", () => {
+    expect(phone).toContain(".rpc-fb-recap-table{display:grid;grid-template-columns:minmax(0,1fr)autoauto;}")
+    expect(phone).toContain(".rpc-fb-recap-tablethead,.rpc-fb-recap-tabletbody{display:contents;}")
+    expect(phone).toContain(".rpc-fb-recap-tabletr{display:grid;grid-template-columns:subgrid;grid-column:1/-1;}")
+    expect(phone).toMatch(/\.rpc-fb-recap-tabletbody\[data-col="target"\]\{grid-column:1\/-1;grid-row:2;/)
+    for (const [col, n] of [["night", 1], ["lineups", 2], ["cleared", 3]] as const) {
+      expect(phone).toContain(`.rpc-fb-recap-table[data-col="${col}"]{grid-column:${n};grid-row:1;}`)
+    }
+    expect(phone).toContain(".rpc-fb-cleared-count{display:block;}")
+    // The Target heading is clipped for sight only; no sideways-scroll minimum is left behind.
+    expect(phone).toMatch(/\.rpc-fb-recap-tablethead\[data-col="target"\]\{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset\(50%\);\}/)
+    expect(tokens).not.toMatch(/\.rpc-fb-recap-table[^{]*\{[^}]*display:none/)
+    expect(tokens).not.toMatch(/\.rpc-fb-recap-table\{min-width/)
+    // No grid rule leaks to a desktop, where it is an ordinary table.
+    expect(rest).not.toMatch(/\.rpc-fb-recap-table[^{]*\{[^}]*(display:grid|subgrid|display:contents)/)
+  })
+
+  it("the 320px e2e list measures the Fast Break page", () => {
+    const e2e = readFileSync("e2e/mobile-layout.spec.ts", "utf8")
+    const routes = e2e.slice(e2e.indexOf("const ROUTES = ["), e2e.indexOf("\n]\n", e2e.indexOf("const ROUTES = [")))
+    expect(stripComments(routes)).toMatch(/"\/nba-top-shot\/fast-break",/)
+  })
+})
+
+describe("Sniper tab: the four actions fit one phone line, and nothing loses its name", () => {
+  const src = stripComments(readFileSync("app/(collections)/[collection]/sniper/SniperClient.tsx", "utf8"))
+
+  it("the words a phone does not draw are clipped, not removed", () => {
+    expect(src).toContain('<span className="rpc-sr-on-phone">Listing</span>{" "}Suggestions')
+    expect(src).toContain('<>↻{" "}<span className="rpc-sr-on-phone">REFRESH</span></>')
+    expect(src).toMatch(/<span className="rpc-sr-on-phone" style=\{\{[^}]*\}\}>\s*Every listed Moment with that serial, across all editions\.\s*<\/span>/)
+    expect(phone).toMatch(/\.rpc-sr-on-phone\{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset\(50%\);white-space:nowrap;\}/)
+    expect(tokens).not.toMatch(/\.rpc-sr-on-phone\{[^}]*display:none/)
+    expect(rest).not.toContain("rpc-sr-on-phone")
+  })
+
+  it("the action row is tighter on a phone only (333px of chips in a 326px row at 390px)", () => {
+    expect(src).toContain('<div className="rpc-sn-actions flex flex-wrap items-center gap-3">')
+    expect(phone).toContain(".rpc-sn-actions{gap:8px;}.rpc-sn-actions.rpc-chip{padding-left:8px;padding-right:8px;}.rpc-sn-actions.rpc-btn-ghost{padding-left:10px;padding-right:10px;min-width:40px;text-align:center;}")
+    expect(rest).not.toContain("rpc-sn-actions")
   })
 })
 
@@ -337,3 +417,14 @@ describe("a folded control and the e2e that waits for it stay in step", () => {
     expect(test).toMatch(/expect\(result\.under[^)]*\)\.toEqual\(\[\]\)/)
   })
 })
+
+describe("league chips stay inside their column on a 320px phone", () => {
+  it("the group wraps and cannot be wider than its container", () => {
+    const src = stripComments(readFileSync("components/filters/LeagueFilter.tsx", "utf8"))
+    const wrap = src.slice(src.indexOf("const wrapStyle"), src.indexOf("};", src.indexOf("const wrapStyle")))
+    expect(wrap).toMatch(/flexWrap: "wrap"/)
+    expect(wrap).toMatch(/maxWidth: "100%"/)
+    expect(wrap).toMatch(/boxSizing: "border-box"/)
+  })
+})
+

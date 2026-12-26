@@ -30,6 +30,7 @@ import {
 import { fetchJson } from "@/lib/analytics/fetch-json"
 import { shortSeriesLabel } from "@/lib/series-label"
 import { onTablistKeyDown } from "@/lib/a11y/tablist-keys"
+import ClampOnPhone from "@/components/ui/ClampOnPhone"
 
 function fmtUsd(n: number | null): string {
   if (n == null) return "—"
@@ -195,11 +196,17 @@ export default function TradeInBoardClient({
         <h1 style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: "clamp(28px, 5vw, 44px)", letterSpacing: "0.5px", textTransform: "uppercase", margin: "6px 0 10px", lineHeight: 1.02 }}>
           Top Shot This Trade-In Finder
         </h1>
-        <p style={{ color: "var(--rpc-text-secondary)", maxWidth: 760, fontSize: 15, lineHeight: 1.5 }}>
-          Top Shot&apos;s Series 2026-27 program counts every ${ASP_PER_PACK_USD} of a player&apos;s Moments, at Top Shot&apos;s own average sale
-          price, as one Top Shot This pack of that player. A Moment can count for far more than it costs to buy. This ranks every
-          edition by how many Moments reach ${ASP_PER_PACK_USD} of average sale price and what buying them at the lowest ask would
-          cost. Confirm eligibility in the Top Shot app before you trade in.
+        {/* 2026-12-26 (phone design pass): 75 words, 203px on a phone. The description is shorter
+            and folds to three lines there; the caution is its own line OUTSIDE the fold. */}
+        <ClampOnPhone testId="trade-in-intro">
+          <p style={{ color: "var(--rpc-text-secondary)", maxWidth: 760, fontSize: 15, lineHeight: 1.5 }}>
+            Top Shot&apos;s Series 2026-27 program counts every ${ASP_PER_PACK_USD} of a player&apos;s Moments, at Top Shot&apos;s own average sale
+            price, as one Top Shot This pack of that player, so a Moment can count for more than it costs to buy. This ranks every
+            edition by how many Moments reach ${ASP_PER_PACK_USD} and what they cost at the lowest ask.
+          </p>
+        </ClampOnPhone>
+        <p data-testid="trade-in-caution" style={{ color: "var(--rpc-text-secondary)", maxWidth: 760, fontSize: 15, lineHeight: 1.5, margin: "8px 0 0" }}>
+          Confirm eligibility in the Top Shot app before you trade in.
         </p>
         {/* The floor, stated plainly (2026-12-20, after the Rare Candy intel). From the SERVER read of the
             cheapest-first board, so it never moves with a player search; withheld when that read failed. */}

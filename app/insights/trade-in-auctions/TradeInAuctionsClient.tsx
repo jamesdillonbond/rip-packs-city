@@ -30,6 +30,7 @@ import { fetchJson } from "@/lib/analytics/fetch-json"
 import HideAfter from "@/components/ui/HideAfter"
 import { shortSeriesLabel } from "@/lib/series-label"
 import { onTablistKeyDown } from "@/lib/a11y/tablist-keys"
+import ClampOnPhone from "@/components/ui/ClampOnPhone"
 
 function fmtUsd(n: number | null): string {
   if (n == null) return "—"
@@ -200,14 +201,21 @@ export default function TradeInAuctionsClient({
         <h1 style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: "clamp(28px, 5vw, 44px)", letterSpacing: "0.5px", textTransform: "uppercase", margin: "6px 0 10px", lineHeight: 1.02 }}>
           Top Shot Trade-In Auction Values
         </h1>
-        <p style={{ color: "var(--rpc-text-secondary)", maxWidth: 760, fontSize: 15, lineHeight: 1.5 }}>
-          In a Top Shot trade-in auction your bid is the total bid value of the Moments you commit. Since December 2026 Top Shot
-          sets an edition&apos;s bid value as the median of its recent sales, so a Moment can add far more to a bid than it costs to
-          buy. RPC rebuilds that number for every edition from its own sales record and ranks it against the lowest ask. Each
-          auction lists which Moments it accepts &mdash; check the auction in the Top Shot app before you commit.
+        {/* 2026-12-26 (phone design pass): the intro was 115 words in two paragraphs, 279px on a
+            phone. The description is shorter and folds to three lines there; the caution is its
+            own line OUTSIDE the fold, so it is never behind a button (RPC_DESIGN_SYSTEM.md §9). */}
+        <ClampOnPhone testId="trade-in-auctions-intro">
+          <p style={{ color: "var(--rpc-text-secondary)", maxWidth: 760, fontSize: 15, lineHeight: 1.5 }}>
+            In a Top Shot trade-in auction your bid is the total bid value of the Moments you commit. Top Shot now sets an
+            edition&apos;s bid value as the median of its recent sales, so a Moment can add more to a bid than it costs to buy. This
+            ranks each edition&apos;s bid value, rebuilt from RPC&apos;s own sales record, against its lowest ask.
+          </p>
+        </ClampOnPhone>
+        <p data-testid="trade-in-auctions-caution" style={{ color: "var(--rpc-text-secondary)", maxWidth: 760, fontSize: 15, lineHeight: 1.5, margin: "8px 0 0" }}>
+          Each auction lists which Moments it accepts. Check it in the Top Shot app before you commit.
         </p>
         <p style={{ color: "var(--rpc-text-muted)", maxWidth: 760, fontSize: 12, lineHeight: 1.5, margin: "8px 0 0" }}>
-          Looking for Top Shot This packs ($10 of average sale price per pack)? That program uses a different number &mdash; see the{" "}
+          Top Shot This packs use a different number: see the{" "}
           <Link href="/insights/trade-in">Top Shot This trade-in finder</Link>.
         </p>
       </header>

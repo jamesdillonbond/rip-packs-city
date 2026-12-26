@@ -422,10 +422,10 @@ export default function DealsBoardClient({
         <p className="rpc-dl-lede">
           <strong>Top Shot, NFL All Day, Disney Pinnacle, Candy MLB + Panini</strong> editions
           listed{" "}
-          <strong>below a fair value we can stand behind</strong> — editions
-          whose FMV rests on thin or stale evidence are excluded. A big gap can
-          be a real <em>steal</em> — or a low-serial / stale listing. We show
-          the FMV and the floor ask side by side so you can judge.
+          <strong>below a fair value we can stand behind</strong>; an FMV on thin
+          or stale evidence is left out. A big gap can be a real <em>steal</em>,
+          or a low-serial or stale listing, so the FMV and the floor ask sit
+          side by side.
         </p>
         {marketNotices.map((n) => (
           <p key={n.notes} role="status" className="rpc-dl-meta rpc-dl-meta-warn" style={{ margin: "8px 0", lineHeight: 1.6 }}>

@@ -1698,9 +1698,14 @@ tr[class*="rpc-holo-"]::after { content: none !important; }
 /* A long intro paragraph, three lines and a "More" button on a phone
    (components/ui/ClampOnPhone.tsx). Desktop: no clamp, no button. */
 .rpc-clamp-toggle { display: none; }
-/* Fast Break "How the field did" (components/fast-break/FieldRecap.tsx): on a phone the
-   "(322 of 2,078)" count sits under the percentage and the table keeps a minimum width, so the
-   Target column is readable; the table scrolls sideways inside its wrapper. */
+/* Fast Break "How the field did" (components/fast-break/FieldRecap.tsx). The cell padding and
+   the line under a row live here, not inline, so the phone rules below can stack a row: night,
+   lineups and cleared on one line, the target under them. */
+.rpc-fb-recap-table tr { border-bottom: 1px solid var(--rpc-border); }
+.rpc-fb-recap-table th,
+.rpc-fb-recap-table td { padding: 8px 10px 8px 0; }
+.rpc-fb-recap-table thead th { padding-bottom: 6px; }
+.rpc-fb-recap-table [data-col="cleared"] { padding-right: 0; }
 .rpc-fb-cleared-count { display: inline; }
 /* "Explore the <collection> catalog" links (components/entity/PopularOnCollection.tsx). */
 .rpc-popular-grid {
@@ -1745,8 +1750,40 @@ tr[class*="rpc-holo-"]::after { content: none !important; }
     text-transform: uppercase;
     cursor: pointer;
   }
+  /* Words a phone has no room to draw but a screen reader should still read (a button's
+     second word, a helper line). Clipped, never display: none. */
+  .rpc-sr-on-phone {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  /* Sniper header actions: tighter on a phone, so the four fit one line at 375px and up
+     (333px of chips in a 326px row at 390px before; 309px now). */
+  .rpc-sn-actions { gap: 8px; }
+  .rpc-sn-actions .rpc-chip { padding-left: 8px; padding-right: 8px; }
+  .rpc-sn-actions .rpc-btn-ghost { padding-left: 10px; padding-right: 10px; min-width: 40px; text-align: center; }
   .rpc-fb-cleared-count { display: block; }
-  .rpc-fb-recap-table { min-width: 420px; }
+  /* One grid for the whole table, so the header and every night share its three columns. */
+  .rpc-fb-recap-table { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; }
+  .rpc-fb-recap-table thead,
+  .rpc-fb-recap-table tbody { display: contents; }
+  .rpc-fb-recap-table tr { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; }
+  .rpc-fb-recap-table [data-col="night"] { grid-column: 1; grid-row: 1; }
+  .rpc-fb-recap-table [data-col="lineups"] { grid-column: 2; grid-row: 1; }
+  .rpc-fb-recap-table [data-col="cleared"] { grid-column: 3; grid-row: 1; }
+  .rpc-fb-recap-table tbody [data-col="target"] { grid-column: 1 / -1; grid-row: 2; padding-top: 0; padding-right: 0; }
+  /* The Target heading labels nothing a phone draws as a column; kept for screen readers. */
+  .rpc-fb-recap-table thead [data-col="target"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
   .rpc-pack-art { margin-inline: auto; max-width: 100%; }
   /* Breadcrumb: one line, and the current page (the heading beneath it) is not drawn. */
   .rpc-crumbs { flex-wrap: nowrap; overflow: hidden; }

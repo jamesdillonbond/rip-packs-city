@@ -1115,7 +1115,7 @@ function SniperMomentsBody() {
                 {headerSubtitle}
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="rpc-sn-actions flex flex-wrap items-center gap-3">
               {/* Front door to the omni-channel alerts hub — turn a deal you're
                   eyeing into a standing alert. Auth-gated; anon bounces to login. */}
               <Link
@@ -1178,7 +1178,10 @@ function SniperMomentsBody() {
                 }}
                 className="rpc-chip"
               >
-                Listing Suggestions
+                {/* 2026-12-26: at phone width the four actions took two lines (73px). "Listing" and
+                    "REFRESH" are kept for screen readers and not drawn there (.rpc-sr-on-phone),
+                    so the row is one line; the buttons keep their names. */}
+                <span className="rpc-sr-on-phone">Listing</span>{" "}Suggestions
               </button>
               <button
                 onClick={() => { refresh(); setCountdown(REFRESH_INTERVAL); }}
@@ -1186,7 +1189,7 @@ function SniperMomentsBody() {
                 className="rpc-btn-ghost"
                 style={{ opacity: loading ? 0.5 : 1, borderColor: `${accent}40`, color: accentText(accent) }}
               >
-                {loading ? "↻" : "↻ REFRESH"}
+                {loading ? "↻" : <>↻{" "}<span className="rpc-sr-on-phone">REFRESH</span></>}
               </button>
             </div>
           </div>
@@ -1282,7 +1285,8 @@ function SniperMomentsBody() {
                   Clear
                 </button>
               )}
-              <span style={{ color: "var(--rpc-text-muted)", textTransform: "none", letterSpacing: 0 }}>
+              {/* Not drawn on a phone (the label and the button say it); read by screen readers. */}
+              <span className="rpc-sr-on-phone" style={{ color: "var(--rpc-text-muted)", textTransform: "none", letterSpacing: 0 }}>
                 Every listed Moment with that serial, across all editions.
               </span>
             </form>

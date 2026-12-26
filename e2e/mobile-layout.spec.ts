@@ -82,6 +82,10 @@ const ROUTES = [
   // column `display: contents`, head ordered before the 260px art), which is the same change
   // that made an edition page scroll sideways earlier that day. Pinned with the change.
   "/nba-top-shot/pack/dist/6194",
+  // 2026-12-26: the Fast Break recap table is a grid at phone width (each night's row stacked,
+  // subgrid columns). A grid whose tracks cannot shrink is how the edition page scrolled sideways
+  // on 12-25, so the page is measured with the change.
+  "/nba-top-shot/fast-break",
 ]
 
 test.describe("mobile layout", () => {

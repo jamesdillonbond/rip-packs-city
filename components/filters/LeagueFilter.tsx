@@ -27,8 +27,14 @@ const OPTIONS: { key: LeagueValue; label: string }[] = [
   { key: "WNBA", label: "WNBA" },
 ];
 
+// flexWrap + maxWidth (2026-12-26): on a 320px phone the binder gives this group a 140px grid
+// column, and the three chips are ~165px on one line, so "WNBA" ran past the group's own border.
+// It wraps inside its column now; where there is room nothing changes.
 const wrapStyle: CSSProperties = {
   display: "inline-flex",
+  flexWrap: "wrap",
+  maxWidth: "100%",
+  boxSizing: "border-box",
   gap: 4,
   padding: 3,
   borderRadius: 6,
