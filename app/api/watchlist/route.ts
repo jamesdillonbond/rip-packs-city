@@ -11,6 +11,7 @@ import { createClient } from "@supabase/supabase-js";
 import { requireOwnedKey } from "@/lib/auth/owner-key-guard";
 import { awardPoints } from "@/lib/rewards";
 import { selectInChunks } from "@/lib/supabase/chunked-in";
+import { errorKeepingCode } from "@/lib/error-keeping-code";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const supabase: any = createClient(
@@ -45,7 +46,7 @@ export async function GET(req: NextRequest) {
       .eq("owner_key", rowKey)
       .order("added_at", { ascending: false });
 
-    if (error) throw new Error(error.message);
+    if (error) throw errorKeepingCode(error);
     if (!rows || rows.length === 0) return NextResponse.json([]);
 
     // Gather unique edition_keys for batch lookups
@@ -164,7 +165,7 @@ export async function POST(req: NextRequest) {
       .select()
       .single();
 
-    if (error) throw new Error(error.message);
+    if (error) throw errorKeepingCode(error);
 
     // Rewards: a logged-in user tracking a Moment earns add_watchlist_item
     // (daily_cap 5). Best-effort — never block the save, and never trust the
@@ -205,7 +206,7 @@ export async function DELETE(req: NextRequest) {
       .eq("owner_key", gate.user.id)
       .eq("edition_key", edition_key);
 
-    if (error) throw new Error(error.message);
+    if (error) throw errorKeepingCode(error);
 
     return NextResponse.json({ success: true });
   } catch (err: any) {

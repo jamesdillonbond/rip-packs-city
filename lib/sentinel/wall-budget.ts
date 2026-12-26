@@ -46,6 +46,8 @@
 // WAITING; it does not reduce the load the probe placed. Cheap probes are the
 // other half (see the coverage / FMV-confidence rewrites of 2026-09-13).
 
+import { errorKeepingCode } from "@/lib/error-keeping-code";
+
 export const WALL_BUDGET_EXHAUSTED = "aborted: sentinel wall budget spent";
 
 export type WallBudgetPhase = "checks" | "terminal";
@@ -127,7 +129,7 @@ export function createWallBudgetFetch(opts: WallBudgetOptions): typeof fetch {
   const now = opts.now ?? Date.now;
   return async (input, init) => {
     const d = queryDeadline(opts, opts.clock(), now());
-    if (d.kind === "refuse") throw new Error(d.message);
+    if (d.kind === "refuse") throw errorKeepingCode(d);
     const timeout = AbortSignal.timeout(d.timeoutMs);
     const signal = init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
     return base(input, { ...init, signal });

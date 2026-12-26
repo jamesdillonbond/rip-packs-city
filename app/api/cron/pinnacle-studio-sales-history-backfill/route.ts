@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
 import { isStudioTwinOf, normFlowAddr } from "@/lib/pinnacle/studio-twin"
 import { tokenMatches } from "@/lib/auth/bearer-secret"
+import { errorKeepingCode } from "@/lib/error-keeping-code"
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Disney Pinnacle sales-history backfill via the Dapper studio-platform GQL.
@@ -433,7 +434,7 @@ async function run(req: NextRequest): Promise<NextResponse> {
     // exists to detect. Routed into the existing catch so both failure shapes
     // share one path; a plain `throw throttleErr` would log "[object Object]",
     // because a PostgREST error is not an Error instance.
-    if (throttleErr) throw new Error(throttleErr.message || "throttle count read failed")
+    if (throttleErr) throw errorKeepingCode(throttleErr, "throttle count read failed")
     if ((count ?? 0) > SATURATION_FAIL_THRESHOLD) {
       await logRun(startedAt, startedMs, true, 0, 0, 0, null, { skipped: "saturation", recent_fails: count })
       return NextResponse.json({ ok: true, skipped: "saturation", recent_fails: count, pipeline: PIPELINE_NAME }, { status: 200 })

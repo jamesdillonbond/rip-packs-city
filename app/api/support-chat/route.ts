@@ -183,6 +183,7 @@ import { readAllDayBigWeeksForConcierge } from "@/lib/concierge/allday-big-weeks
 import { readAllDayPlayoffRaceForConcierge } from "@/lib/concierge/allday-playoff-race";
 import { readTopShotRewardsStoreForConcierge } from "@/lib/concierge/topshot-rewards-store";
 import { readSealedForConcierge } from "@/lib/concierge/sealed-board";
+import { errorKeepingCode } from "@/lib/error-keeping-code";
 
 const supabase: any = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -6067,7 +6068,7 @@ async function executeToolInner(
       if (rawDate && !date) return JSON.stringify({ status: "error", message: "date must be YYYY-MM-DD." });
       try {
         const r = await fetchBigNights(supabase as never, date);
-        if (!r.data) throw new Error(r.error?.message ?? "big nights read failed");
+        if (!r.data) throw errorKeepingCode(r.error, "big nights read failed");
         const q = typeof toolInput.player === "string" ? toolInput.player.trim() : "";
         const matched = q ? r.data.rows.filter((x) => textIncludes(x.player_name, q) || textIncludes(x.topshot_name ?? "", q)) : r.data.rows;
         return JSON.stringify({

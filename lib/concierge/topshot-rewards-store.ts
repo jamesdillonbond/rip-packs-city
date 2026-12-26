@@ -5,6 +5,7 @@
 
 import { safeApiError } from "@/lib/api-error"
 import { coverageText, fetchStoreRows, fetchStoreSummary, storeEditionHref, type StoreClient, type StoreSort } from "@/lib/insights/topshot-rewards-store"
+import { errorKeepingCode } from "@/lib/error-keeping-code"
 
 /** The board tool's shared `list` vocabulary → this board's sorts. */
 function sortFor(list: unknown): StoreSort {
@@ -15,7 +16,7 @@ export async function readTopShotRewardsStoreForConcierge(db: StoreClient, input
   try {
     const sort = sortFor(input.list)
     const [rows, totals] = await Promise.all([fetchStoreRows(db, sort, input.limit), fetchStoreSummary(db)])
-    if (!rows.data) throw new Error(rows.error?.message ?? "rewards store read failed")
+    if (!rows.data) throw errorKeepingCode(rows.error, "rewards store read failed")
     return JSON.stringify({
       status: "ok",
       board: "topshot_rewards_store",

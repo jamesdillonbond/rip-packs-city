@@ -9,6 +9,7 @@ import DegradedDataNotice from "@/components/insights/DegradedDataNotice"
 import { boardStatus, summarizeDegraded } from "@/lib/insights/board-status"
 import { fetchBoardForPage } from "@/lib/insights/board-page-fetch"
 import { fetchPlayoffRuns, fetchRaceTeams, type RunRow, type TeamRow } from "@/lib/insights/allday-playoff-race"
+import { errorKeepingCode } from "@/lib/error-keeping-code"
 
 // Standings are read every two hours and the market an hour later.
 export const revalidate = 900
@@ -17,12 +18,12 @@ export default async function AllDayPlayoffRacePage() {
   const [teams, runs] = await Promise.all([
     fetchBoardForPage<TeamRow[]>("NFL playoff race", [], async (db) => {
       const r = await fetchRaceTeams(db as never)
-      if (!r.data) throw new Error(r.error?.message ?? "playoff race read failed")
+      if (!r.data) throw errorKeepingCode(r.error, "playoff race read failed")
       return r.data
     }),
     fetchBoardForPage<RunRow[]>("Past playoff runs", [], async (db) => {
       const r = await fetchPlayoffRuns(db as never)
-      if (!r.data) throw new Error(r.error?.message ?? "playoff runs read failed")
+      if (!r.data) throw errorKeepingCode(r.error, "playoff runs read failed")
       return r.data
     }),
   ])

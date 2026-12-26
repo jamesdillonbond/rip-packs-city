@@ -23,6 +23,7 @@ import { requireUser } from "@/lib/auth/supabase-server";
 import { COLLECTION_UUID_BY_SLUG } from "@/lib/collections";
 import { pinnacleAlertAsk } from "@/lib/alerts/pinnacle-ask";
 import { resolveLiveAsks } from "@/lib/asks/edition-live-ask";
+import { errorKeepingCode } from "@/lib/error-keeping-code";
 
 const ALERT_TYPES = ["price_below", "fmv_below", "fmv_above", "discount_above"] as const;
 type AlertType = (typeof ALERT_TYPES)[number];
@@ -202,7 +203,7 @@ export async function GET(req: NextRequest) {
       q = q.eq("active", true);
     }
     const { data: alerts, error } = await q;
-    if (error) throw new Error(error.message);
+    if (error) throw errorKeepingCode(error);
     if (!alerts || alerts.length === 0) return NextResponse.json([]);
 
     const { fmvByKey, askByKey, fmvFailedFor, askFailedFor } = await fetchMarketData(alerts);
@@ -317,7 +318,7 @@ export async function POST(req: NextRequest) {
       )
       .select()
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw errorKeepingCode(error);
     return NextResponse.json(data, { status: 201 });
   } catch (err: any) {
     console.error("[alerts POST]", err?.message);

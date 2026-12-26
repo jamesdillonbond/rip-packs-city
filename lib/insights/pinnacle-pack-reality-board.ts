@@ -9,6 +9,7 @@
 // price in pinnacle_fmv_history at the open either, has no "at open" value; a pack with an unpriced pin has no "today" value). `num` never turns null into 0.
 
 import { supabaseAdmin } from "@/lib/supabase"
+import { errorKeepingCode } from "@/lib/error-keeping-code"
 
 export interface PinnacleDropReality {
   drop_name: string
@@ -133,6 +134,6 @@ type Db = any
 /** Throws on a failed read so each caller keeps its own failure policy. */
 export async function fetchPinnacleReality(db: Db = supabaseAdmin): Promise<PinnacleRealityPayload> {
   const { data, error } = await db.rpc("get_pinnacle_pack_reality", {})
-  if (error) throw new Error(error.message ?? "get_pinnacle_pack_reality failed")
+  if (error) throw errorKeepingCode(error, "get_pinnacle_pack_reality failed")
   return shapePinnacleReality(data)
 }

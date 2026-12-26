@@ -14,6 +14,7 @@
 
 import { boundedRead } from "@/lib/api/bounded-read"
 import { fmtUsdCents } from "@/lib/usd-format"
+import { errorKeepingCode } from "@/lib/error-keeping-code"
 
 export type LiveBid = {
   auction_id: string
@@ -71,7 +72,7 @@ export async function readLiveBids(db: BidsDb, waitMs: number = BIDS_WAIT_MS): P
   const call = async (ask: boolean): Promise<LiveBids> => {
     const { data, error } = await boundedRead(db.rpc("topshot_auction_bids", { p_ask: ask }), "topshot_auction_bids", CALL_MS)
     const n = error ? null : normalizeLiveBids(data)
-    if (!n) throw new Error(error?.message ?? "unexpected auction-bids shape")
+    if (!n) throw errorKeepingCode(error, "unexpected auction-bids shape")
     return n
   }
   let now = await call(true)

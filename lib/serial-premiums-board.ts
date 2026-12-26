@@ -18,6 +18,8 @@
 // select list and normaliser are shared. All Day's thresholds differ from Top Shot's
 // in the views themselves (see migration 20261029030012).
 
+import { errorKeepingCode } from "@/lib/error-keeping-code"
+
 export type HeadlineMode = "no1" | "perfect"
 
 export const SERIAL_PREMIUM_COLLECTIONS = ["nba-top-shot", "nfl-all-day"] as const
@@ -181,6 +183,6 @@ export async function fetchSerialPremiums(supabase: any, opts: FetchOpts): Promi
   q = q.limit(opts.limit)
 
   const { data, error } = await q
-  if (error) throw new Error(error.message)
+  if (error) throw errorKeepingCode(error)
   return ((data ?? []) as Array<Record<string, unknown>>).map((r) => normalizeRow(opts.mode, r))
 }

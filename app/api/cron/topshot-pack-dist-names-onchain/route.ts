@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabase"
 import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat"
 import { logTerminalRun } from "@/lib/pipeline/terminal-run"
 import { fillMissingDistImages, type DistImagePassResult } from "@/lib/packs/topshot-dist-images"
+import { errorKeepingCode } from "@/lib/error-keeping-code"
 
 // Top Shot pack distributions that have NO NAME get one from the chain.
 //
@@ -199,7 +200,7 @@ async function run(request: NextRequest) {
       const { data, error } = await (supabaseAdmin as any).rpc("discover_missing_topshot_pack_distributions", {
         p_days: DISCOVERY_DAYS,
       })
-      if (error) throw new Error(error.message)
+      if (error) throw errorKeepingCode(error)
       // null is not 0 — an absent count must not become a measured zero.
       if (data == null) throw new Error("no count returned")
       discovered = typeof data === "number" ? data : Number(data)
@@ -275,7 +276,7 @@ async function run(request: NextRequest) {
     // Counter checks last, after discovery added any new dist.
     try {
       const { data, error } = await (supabaseAdmin as any).rpc("refresh_pack_supply_counter_checks")
-      if (error) throw new Error(error.message)
+      if (error) throw errorKeepingCode(error)
       if (!data || typeof data !== "object" || (data as { ok?: unknown }).ok !== true) {
         throw new Error(`unexpected result ${JSON.stringify(data)}`)
       }

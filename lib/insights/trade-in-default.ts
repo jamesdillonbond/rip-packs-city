@@ -18,6 +18,7 @@
 import { supabaseAdmin } from "@/lib/supabase"
 import { fetchTradeInBoard, type TradeInRow } from "@/lib/insights/trade-in-board"
 import type { BoardLiveResult } from "@/lib/insights/board-cache"
+import { errorKeepingCode } from "@/lib/error-keeping-code"
 
 export type TradeInPayload = { rows: TradeInRow[]; fetchedAt: string | null }
 
@@ -30,7 +31,7 @@ export async function fetchTradeInDefault(): Promise<BoardLiveResult<TradeInPayl
   try {
     const r = await fetchTradeInBoard(supabaseAdmin as never, TRADE_IN_DEFAULT_QUERY)
     // A returned error is a failed read, never "no editions count".
-    if (r.error || !r.data) throw new Error(r.error?.message ?? "trade-in board read failed")
+    if (r.error || !r.data) throw errorKeepingCode(r.error, "trade-in board read failed")
     return { payload: { rows: r.data, fetchedAt: askedAt }, ok: true, rowCount: r.data.length }
   } catch (e) {
     // ok:false is never cached and sends the reader to the last-good snapshot.

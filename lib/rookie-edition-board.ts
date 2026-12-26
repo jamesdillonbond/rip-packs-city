@@ -26,6 +26,8 @@
 // the OG card, the rpc-insights-qa gate, and external consumers, and supports
 // server-side filtering for the burn-rankings mode + drill-down filters.
 
+import { errorKeepingCode } from "@/lib/error-keeping-code"
+
 export type RookieBoardMode = "board" | "burn"
 export type RookieSortKey =
   | "fmv"
@@ -192,6 +194,6 @@ export async function fetchRookieEditionBoard(
   q = q.limit(opts.limit)
 
   const { data, error } = await q
-  if (error) throw new Error(error.message)
+  if (error) throw errorKeepingCode(error)
   return ((data ?? []) as Array<Record<string, unknown>>).map(normalizeRow)
 }

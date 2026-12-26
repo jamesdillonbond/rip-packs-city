@@ -14,6 +14,7 @@ import { supabaseAdmin } from "@/lib/supabase"
 // `{ ok: false }` and their callers do not log it (lib/api/logged-bounded-read.ts).
 import { loggedBoundedRead as boundedRead } from "@/lib/api/logged-bounded-read"
 import { compValueForPlayer, readPlayerComps, type PlayerComps, type Read } from "@/lib/flow-items/read"
+import { errorKeepingCode } from "@/lib/error-keeping-code"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any
@@ -57,7 +58,7 @@ export async function recordSquadValues(db: Db, nowIso: string): Promise<SquadVa
   if (Object.keys(prices).length === 0) throw new Error("no comparable price")
   const day = pacificDay(nowIso)
   const { data, error } = await db.rpc("mfl_squad_values_apply", { p_prices: prices, p_day: day, p_now: nowIso })
-  if (error) throw new Error(error.message)
+  if (error) throw errorKeepingCode(error)
   const d = (data ?? {}) as Record<string, unknown>
   const [squads, players, priced] = [Number(d.squads), Number(d.players), Number(d.priced)]
   if (!Number.isInteger(squads) || squads <= 0 || !Number.isInteger(priced) || priced <= 0) throw new Error(`wrote ${String(d.squads)} squads, ${String(d.priced)} priced Players`)

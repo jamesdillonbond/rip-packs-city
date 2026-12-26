@@ -9,6 +9,7 @@ import Link from "next/link"
 import { fmtUsd } from "@/components/entity/_shared"
 import { fetchBoardForPage } from "@/lib/insights/board-page-fetch"
 import { fetchWeekTopLines, nflWeekName, weekLine, weekPlayerHref, weekSpan, type WeekRow, type WeekTopLines } from "@/lib/insights/nfl-weeks-board"
+import { errorKeepingCode } from "@/lib/error-keeping-code"
 
 function Lines({ title, rows }: { title: string; rows: WeekRow[] }) {
   if (rows.length === 0) return null
@@ -81,7 +82,7 @@ export function WeekTopLinesView({ data }: { data: WeekTopLines | null }) {
 export default async function WeekTopLinesStrip() {
   const { data } = await fetchBoardForPage<WeekTopLines | null>("All Day week top lines", null, async (db) => {
     const r = await fetchWeekTopLines(db)
-    if (r.error) throw new Error(r.error.message ?? "week top lines read failed")
+    if (r.error) throw errorKeepingCode(r.error, "week top lines read failed")
     return r.data
   })
   return <WeekTopLinesView data={data} />

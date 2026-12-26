@@ -26,6 +26,7 @@ import { slugifyName, slugifyPlayerName } from "@/lib/entity-labels"
 import { analyticsSeriesLabel } from "@/lib/series-label"
 import { isExhibitionTeamSlug } from "@/lib/team-denylist"
 import { collectionDisplayName } from "./market-cap-format"
+import { errorKeepingCode } from "@/lib/error-keeping-code"
 
 export { fmtCount, fmtUsdCompact } from "@/lib/insights/market-cap-format"
 
@@ -173,7 +174,7 @@ export async function fetchMarketCapBoard(
     p_collection: collection,
     p_limit: Math.min(Math.max(Math.trunc(limit) || DEFAULT_LIMIT, 1), MAX_LIMIT),
   })
-  if (error) throw new Error(error.message)
+  if (error) throw errorKeepingCode(error)
   if (!Array.isArray(data)) throw new Error("market-cap: RPC returned no row set")
   return { group, collection, rows: (data as Record<string, unknown>[]).map(shapeRow) }
 }
@@ -266,7 +267,7 @@ export async function fetchMarketCapEntity(
     p_collection: collectionDbSlug,
     p_match: match,
   })
-  if (error) throw new Error(error.message)
+  if (error) throw errorKeepingCode(error)
   if (!Array.isArray(data)) throw new Error("market-cap: entity RPC returned no row set")
   const r = data[0] as Record<string, unknown> | undefined
   if (!r) return null

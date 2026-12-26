@@ -13,6 +13,7 @@
 
 import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat"
 import { PINNACLE_COLLECTION_ID } from "@/lib/pinnacle/pinnacleTypes"
+import { errorKeepingCode } from "@/lib/error-keeping-code"
 
 export const BURNS_PIPELINE = "pinnacle-burns"
 const FLOW_REST = "https://rest-mainnet.onflow.org/v1"
@@ -187,7 +188,7 @@ export async function owedPurge(db: any, cursorBefore: number, pick: () => numbe
       .select("nft_id", { count: "exact", head: true })
       .gt("block_height", cleanAt)
       .lte("block_height", cursorBefore)
-    if (cErr) throw new Error(cErr.message)
+    if (cErr) throw errorKeepingCode(cErr)
     if (typeof count !== "number") throw new Error("no count returned")
     const parts = Math.max(1, Math.ceil(count / OWED_IDS_PER_TICK))
     const part = Math.min(parts - 1, Math.max(0, Math.floor(pick() * parts)))
@@ -202,7 +203,7 @@ export async function owedPurge(db: any, cursorBefore: number, pick: () => numbe
         .lte("block_height", cursorBefore)
         .order("nft_id", { ascending: true })
         .range(at, to)
-      if (error) throw new Error(error.message)
+      if (error) throw errorKeepingCode(error)
       if (!Array.isArray(data)) throw new Error("no rows returned")
       for (const r of data as { nft_id?: unknown }[]) {
         if (r?.nft_id == null || String(r.nft_id) === "") throw new Error("a burn without its id")

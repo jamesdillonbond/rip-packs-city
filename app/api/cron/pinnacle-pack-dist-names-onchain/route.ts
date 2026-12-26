@@ -4,6 +4,7 @@ import { bearerMatches } from "@/lib/auth/bearer-secret"
 import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat"
 import { logTerminalRun } from "@/lib/pipeline/terminal-run"
 import { readPdsDistFacts, mergePinnacleDistMetadata, type PdsDistFacts } from "@/lib/packs/pds-dist-info"
+import { errorKeepingCode } from "@/lib/error-keeping-code"
 
 // Disney Pinnacle pack distributions a collector opened get a row, and the row
 // gets a name, from the chain.
@@ -89,7 +90,7 @@ async function run(request: NextRequest) {
       const { data, error } = await (supabaseAdmin as any).rpc("discover_missing_pinnacle_pack_distributions", {
         p_days: DISCOVERY_DAYS,
       })
-      if (error) throw new Error(error.message)
+      if (error) throw errorKeepingCode(error)
       // null is not 0 — an absent count must not become a measured zero.
       if (data == null) throw new Error("no count returned")
       discovered = typeof data === "number" ? data : Number(data)

@@ -20,6 +20,7 @@
 
 import { attachPrizes, int, parseAuction, prizeOf, type PrizeRow } from "@/lib/insights/trade-in-auction-results"
 import { OPEN_AUCTION_LIST_MAX_AGE_MS } from "@/lib/insights/trade-in-open-auctions"
+import { errorKeepingCode } from "@/lib/error-keeping-code"
 
 export type UpcomingAuction = {
   auction_id: string
@@ -153,7 +154,7 @@ export async function fetchAuctionSchedule(db: any, nowMs: number = Date.now()):
     .order("opens_at", { ascending: false })
     .order("auction_id")
     .limit(READ_LIMIT)) as { data: Raw[] | null; error: { message?: string } | null }
-  if (list.error || !Array.isArray(list.data)) throw new Error(list.error?.message ?? "upcoming auctions read failed")
+  if (list.error || !Array.isArray(list.data)) throw errorKeepingCode(list.error, "upcoming auctions read failed")
   const pick = (parse: (a: Raw, nowMs: number) => Parsed | null) => list.data!.map((a) => parse(a, nowMs)).filter((r): r is Parsed => r !== null)
   const by = (x: string, y: string) => (x < y ? -1 : x > y ? 1 : 0)
   const upcoming = pick(parseUpcoming).sort((x, y) => by(x.opens_at, y.opens_at) || x.title.localeCompare(y.title) || by(x.auction_id, y.auction_id))

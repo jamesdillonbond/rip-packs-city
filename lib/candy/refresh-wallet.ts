@@ -37,6 +37,7 @@ import { isCandySetAsset, CANDY_COLLECTION_AUTHORITIES } from "@/lib/chains/sola
 import { loadCandyCollections } from "@/lib/candy/collections"
 import { purgeCandyGhostsFor } from "@/lib/candy/ghost-purge"
 import { noteSealedPacks, sealedPackRows, type SealedPackRow } from "@/lib/candy/sealed-packs"
+import { errorKeepingCode } from "@/lib/error-keeping-code"
 
 // 2026-12-09: a 500-row upsert of held cards measured 2.3 s warm and 11.2 s cold (EXPLAIN ANALYZE, rolled
 // back): ~2,000-2,800 random index-page READS per chunk — 22 indexes, 3.5 % HOT updates — so the walk is
@@ -382,7 +383,7 @@ export async function refreshCandyWallet(
           .select("external_id")
           .eq("collection_id", CANDY_MLB_UUID)
           .in("external_id", keys.slice(i, i + IN_URL_CHUNK))
-        if (error) throw new Error(error.message)
+        if (error) throw errorKeepingCode(error)
         for (const row of (data ?? []) as Array<{ external_id: string }>) known.add(row.external_id)
       }
       const missing = keys.filter((k) => !known.has(k)).map((k) => editionsByKey.get(k)!)
@@ -392,7 +393,7 @@ export async function refreshCandyWallet(
           .from("editions")
           .upsert(chunk, { onConflict: "external_id,collection_id", ignoreDuplicates: true })
           .select("external_id")
-        if (error) throw new Error(error.message)
+        if (error) throw errorKeepingCode(error)
         r.editions_inserted += data?.length ?? 0
       }
     } catch (e) {

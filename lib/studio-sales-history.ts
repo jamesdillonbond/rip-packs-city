@@ -33,6 +33,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
 import { bearerMatches } from "@/lib/auth/bearer-secret"
 import crypto from "crypto"
+import { errorKeepingCode } from "@/lib/error-keeping-code"
 
 const GQL = "https://api.production.studio-platform.dapperlabs.com/graphql"
 
@@ -420,7 +421,7 @@ export async function runStudioHistoryDrain(req: NextRequest, cfg: StudioHistory
     // entirely — was outside the ban BY CONSTRUCTION. Those two routes carry no
     // inline throttle of their own, so their breaker was the broken one. The
     // guard now walks `lib/` too.
-    if (throttleErr) throw new Error(throttleErr.message || "throttle count read failed")
+    if (throttleErr) throw errorKeepingCode(throttleErr, "throttle count read failed")
     if ((count ?? 0) > SATURATION_FAIL_THRESHOLD) {
       await logRun(cfg, startedAt, startedMs, true, 0, 0, 0, null, { skipped: "saturation", recent_fails: count })
       return NextResponse.json({ ok: true, skipped: "saturation", recent_fails: count, pipeline: cfg.pipelineName }, { status: 200 })

@@ -4,6 +4,7 @@ import { bearerMatches } from "@/lib/auth/bearer-secret"
 import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat"
 import { logTerminalRun } from "@/lib/pipeline/terminal-run"
 import { parsePinnacleReleases, PINNACLE_RELEASES_URL, type PinnacleRelease } from "@/lib/pinnacle/releases-page"
+import { errorKeepingCode } from "@/lib/error-keeping-code"
 
 // Disney Pinnacle's official release book → pinnacle_releases / pinnacle_release_capsule_odds /
 // pinnacle_release_purchase_counts (2026-12-06, migration 20261206182532).
@@ -71,7 +72,7 @@ async function run(request: NextRequest) {
       try {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const { data, error } = await (supabaseAdmin as any).rpc("ingest_pinnacle_releases", { p_releases: releases })
-        if (error) throw new Error(error.message)
+        if (error) throw errorKeepingCode(error)
         const n = (k: string) => Number((data as Record<string, unknown> | null)?.[k])
         if (!data || !Number.isFinite(n("releases")) || !Number.isFinite(n("odds_rows"))) {
           throw new Error(`unexpected result ${JSON.stringify(data)}`)

@@ -25,6 +25,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { isBuyableNow, type VaultopolisSaleState } from "@/lib/pack-drops-sale-state"
+import { errorKeepingCode } from "@/lib/error-keeping-code"
 export { isBuyableNow, type VaultopolisSaleState }
 
 const VAULTOPOLIS_BASE = "https://data.vaultopolis.com/api/drops"
@@ -340,7 +341,7 @@ export async function scoreDrop(
   let priced: PricingRpcRow[]
   try {
     const { data, error } = await sb.rpc("get_pack_drop_pricing", { p_eds: pEds })
-    if (error) throw new Error(error.message)
+    if (error) throw errorKeepingCode(error)
     priced = (data ?? []) as PricingRpcRow[]
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)

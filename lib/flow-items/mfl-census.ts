@@ -19,6 +19,7 @@
 
 import { MFL_ADDRESS } from "@/lib/flow-items/registry"
 import { readCandidates, SCAN_BATCH, type CensusChain, type CensusReport } from "@/lib/flow-items/census"
+import { errorKeepingCode } from "@/lib/error-keeping-code"
 
 export const MFL_HOLDINGS_SCRIPT = `import MFLPlayer from ${MFL_ADDRESS}
 import MFLClub from ${MFL_ADDRESS}
@@ -213,7 +214,7 @@ export async function runMflSquadCensus(db: Db, chain: Pick<CensusChain, "runScr
     let statsError: string | null = null
     try {
       const { data, error } = await db.rpc("mfl_refresh_squad_stats")
-      if (error) throw new Error(error.message)
+      if (error) throw errorKeepingCode(error)
       const d = (data ?? {}) as Record<string, unknown>
       counts.squads_rated = Number.isInteger(Number(d.squads_rated)) ? Number(d.squads_rated) : null
       counts.pool_players = Number.isInteger(Number(d.pool_players)) ? Number(d.pool_players) : null

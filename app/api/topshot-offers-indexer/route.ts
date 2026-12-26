@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabase"
 import { parseOfferCompletedFill, buildOfferFillSales, insertOfferFillSales, type OfferFillEvent } from "@/lib/chains/flow/topshot-offer-fill"
 import { unwrapCdc, parseOfferAvailable as parseAvailable, resolveOfferTargets, type AvailOffer } from "@/lib/chains/flow/topshot-offer-available"
 import { tokenMatches } from "@/lib/auth/bearer-secret"
+import { errorKeepingCode } from "@/lib/error-keeping-code"
 
 // ── On-chain Top Shot offers indexer ─────────────────────────────────────────
 //
@@ -382,7 +383,7 @@ export async function POST(req: NextRequest) {
   let bidAgeError: string | null = null
   try {
     const { data, error } = await (supabaseAdmin as any).rpc("sync_edition_offers_best_offer_at")
-    if (error) throw new Error(error.message)
+    if (error) throw errorKeepingCode(error)
     bidAgeRowsWritten = typeof data === "number" ? data : null
   } catch (e) {
     bidAgeError = e instanceof Error ? e.message : String(e)

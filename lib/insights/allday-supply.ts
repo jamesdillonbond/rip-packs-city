@@ -12,6 +12,7 @@
 // otherwise the rows.
 
 import { supabaseAdmin } from "@/lib/supabase"
+import { errorKeepingCode } from "@/lib/error-keeping-code"
 
 export interface AllDaySupplyRow {
   tier: string
@@ -77,7 +78,7 @@ export async function fetchAllDaySupply(
   days = 30,
 ): Promise<AllDaySupply | null> {
   const { data, error } = await supabase.rpc("get_allday_supply_summary", { p_days: days })
-  if (error) throw new Error(error.message)
+  if (error) throw errorKeepingCode(error)
   return shapeAllDaySupply(data)
 }
 

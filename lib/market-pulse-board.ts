@@ -6,6 +6,8 @@
 // from `pinnacle_sales`). Cross-collection is a Dapper/Top Shot gap (their
 // insights are single-league).
 
+import { errorKeepingCode } from "@/lib/error-keeping-code"
+
 export type MarketPulseRow = {
   slug: string
   collection_name: string
@@ -29,6 +31,6 @@ export type MarketPulseRow = {
 
 export async function fetchMarketPulse(supabase: any): Promise<MarketPulseRow[]> {
   const { data, error } = await supabase.rpc("get_market_pulse_windows")
-  if (error) throw new Error(error.message)
+  if (error) throw errorKeepingCode(error)
   return (Array.isArray(data) ? data : []) as MarketPulseRow[]
 }

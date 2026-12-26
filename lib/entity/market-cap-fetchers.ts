@@ -15,6 +15,7 @@ import {
 } from "@/lib/insights/market-cap-board"
 import { fetchTopShotIssuerSplitEdition } from "@/lib/insights/topshot-issuer-split"
 import type { IssuerSplitEditionRow } from "@/lib/insights/topshot-issuer-split-format"
+import { errorKeepingCode } from "@/lib/error-keeping-code"
 
 // Re-exported so the tile (and any other server component) can take its types
 // from THIS bounded module instead of importing from the one that holds the reads.
@@ -56,7 +57,7 @@ export async function fetchCollectionMarketCapTile(
           .eq("grain", "collection")
           .eq("is_primary", true)
           .limit(50)
-        if (error) throw new Error(error.message)
+        if (error) throw errorKeepingCode(error)
         return (data ?? []) as Array<{ collection_slug: string; mcap_usd: number | string | null }>
       })(),
     ]),

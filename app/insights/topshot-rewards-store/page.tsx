@@ -8,6 +8,7 @@ import DegradedDataNotice from "@/components/insights/DegradedDataNotice"
 import { boardStatus, summarizeDegraded } from "@/lib/insights/board-status"
 import { fetchBoardForPage } from "@/lib/insights/board-page-fetch"
 import { STORE_SORTS, fetchStoreRows, fetchStoreSummary, type StoreRow, type StoreSort, type StoreSummary } from "@/lib/insights/topshot-rewards-store"
+import { errorKeepingCode } from "@/lib/error-keeping-code"
 
 export const revalidate = 600
 
@@ -17,13 +18,13 @@ export default async function TopShotRewardsStorePage() {
   const [summary, ...lists] = await Promise.all([
     fetchBoardForPage<StoreSummary | null>("Rewards store totals", null, async (db) => {
       const r = await fetchStoreSummary(db as never)
-      if (!r.data) throw new Error(r.error?.message ?? "rewards store totals read failed")
+      if (!r.data) throw errorKeepingCode(r.error, "rewards store totals read failed")
       return r.data
     }),
     ...STORE_SORTS.map((sort) =>
       fetchBoardForPage<StoreRow[]>(NAMES[sort], [], async (db) => {
         const r = await fetchStoreRows(db as never, sort)
-        if (!r.data) throw new Error(r.error?.message ?? "rewards store read failed")
+        if (!r.data) throw errorKeepingCode(r.error, "rewards store read failed")
         return r.data
       }),
     ),

@@ -20,6 +20,8 @@
 // coverage; new_debiased strips wallets seen selling before their first observed
 // buy. Self-corrects as the deep buyer backfill lands.
 
+import { errorKeepingCode } from "@/lib/error-keeping-code"
+
 export type NCWindow = "7d" | "30d" | "90d"
 
 export interface NCSummaryRow {
@@ -128,7 +130,7 @@ export async function fetchNewCollectorsBoard(supabase: any): Promise<NewCollect
   ])
 
   const err = summary.error || spend.error || gateway.error || cohorts.error
-  if (err) throw new Error(err.message)
+  if (err) throw errorKeepingCode(err)
 
   const summaryRows: NCSummaryRow[] = ((summary.data ?? []) as any[])
     .map((r) => ({

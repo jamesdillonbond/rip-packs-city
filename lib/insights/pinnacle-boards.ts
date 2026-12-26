@@ -10,6 +10,7 @@
 // NULLs stay null (`num`), so an unknown premium is never 1.0× and an unknown ask never $0.
 
 import { supabaseAdmin } from "@/lib/supabase"
+import { errorKeepingCode } from "@/lib/error-keeping-code"
 
 export const num = (v: unknown): number | null =>
   v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v)
@@ -80,7 +81,7 @@ export function shapeSerialPremiums(raw: unknown): PinnacleSerialPayload {
 
 export async function fetchPinnacleSerialPremiums(db: Db = supabaseAdmin, limit = 200): Promise<PinnacleSerialPayload> {
   const { data, error } = await db.rpc("get_pinnacle_serial_premiums", { p_limit: limit })
-  if (error) throw new Error(error.message ?? "get_pinnacle_serial_premiums failed")
+  if (error) throw errorKeepingCode(error, "get_pinnacle_serial_premiums failed")
   return shapeSerialPremiums(data)
 }
 
@@ -144,6 +145,6 @@ export function shapeSqueeze(raw: unknown): PinnacleSqueezePayload {
 
 export async function fetchPinnacleSqueeze(db: Db = supabaseAdmin, opts: { minHeld?: number; limit?: number } = {}): Promise<PinnacleSqueezePayload> {
   const { data, error } = await db.rpc("get_pinnacle_listed_squeeze", { p_min_held: opts.minHeld ?? 25, p_limit: opts.limit ?? 100 })
-  if (error) throw new Error(error.message ?? "get_pinnacle_listed_squeeze failed")
+  if (error) throw errorKeepingCode(error, "get_pinnacle_listed_squeeze failed")
   return shapeSqueeze(data)
 }

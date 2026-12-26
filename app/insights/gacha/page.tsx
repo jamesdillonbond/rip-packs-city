@@ -9,6 +9,7 @@ import DegradedDataNotice from "@/components/insights/DegradedDataNotice"
 import { boardStatus, summarizeDegraded } from "@/lib/insights/board-status"
 import { fetchBoardForPage } from "@/lib/insights/board-page-fetch"
 import { buildGachaBoard, fetchGachaWeekly, type GachaBoard } from "@/lib/insights/gacha-onchain-board"
+import { errorKeepingCode } from "@/lib/error-keeping-code"
 
 // The writer runs once a day.
 export const revalidate = 3600
@@ -18,7 +19,7 @@ const EMPTY: GachaBoard = { weeks: [], latestComplete: null, prices: [], priceOt
 export default async function GachaPage() {
   const { data: board, ok } = await fetchBoardForPage<GachaBoard>("Courtyard pull returns", EMPTY, async (db) => {
     const r = await fetchGachaWeekly(db, { platform: "courtyard" })
-    if (r.error || !r.data) throw new Error(r.error?.message ?? "gacha weekly read failed")
+    if (r.error || !r.data) throw errorKeepingCode(r.error, "gacha weekly read failed")
     return buildGachaBoard(r.data)
   })
   return (

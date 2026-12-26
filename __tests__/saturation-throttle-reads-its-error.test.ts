@@ -147,9 +147,16 @@ describe("saturation self-throttle reads its own error", () => {
     // PostgREST error is a plain object, so `throw throttleErr` would log
     // "throttle_read: [object Object]" — the failure would be visible but
     // undiagnosable, which is its own small version of this class.
+    //
+    // 2026-12-26 re-pin: the routes throw errorKeepingCode(throttleErr, "…") now, which
+    // returns a real Error carrying the message AND the code (its own test,
+    // error-keeping-code.test.ts, proves `instanceof Error` and the message). Either
+    // spelling keeps the property; a bare `throw throttleErr` keeps neither.
     for (const { file, src } of throttledRoutes()) {
       expect(src, `${file}: wrap the throttle error in an Error so its message survives`)
-        .toMatch(/throw new Error\(\s*\w*throttleErr\w*\.message/)
+        .toMatch(/throw (?:new Error\(\s*\w*throttleErr\w*\.message|errorKeepingCode\(\s*\w*throttleErr\w*\s*[,)])/)
+      expect(src, `${file}: the throttle error must not be thrown as the plain object`)
+        .not.toMatch(/throw\s+\w*throttleErr\w*\s*(?:;|$)/m)
     }
   })
 

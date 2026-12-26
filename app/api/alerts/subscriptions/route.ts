@@ -27,6 +27,7 @@ import { notifyModeOr } from "@/lib/alerts/notify-mode";
 import { canonicalPlayerNames } from "@/lib/search/player-search-retry";
 import { COLLECTION_UUID_BY_SLUG } from "@/lib/collections";
 import { canDeliver, noLinkedChannelMessage, verifiedChannelSet } from "@/lib/alerts/channel-link-status";
+import { errorKeepingCode } from "@/lib/error-keeping-code";
 
 // ⚠ `cadence` (instant / daily / weekly) is NOT read by the dispatcher and is no
 // longer accepted from the body: "Daily digest" and "Weekly digest" were never
@@ -193,7 +194,7 @@ export async function POST(req: NextRequest) {
         .eq("owner_key", user.id)
         .select()
         .maybeSingle();
-      if (error) throw new Error(error.message);
+      if (error) throw errorKeepingCode(error);
       if (!data) return NextResponse.json({ error: "Subscription not found" }, { status: 404 });
       const preview = await buildDealAlertsForSubscription(data.id);
       return NextResponse.json({ subscription: { ...data, preview_count: preview?.deals_count ?? null }, ...resolvedField });
@@ -204,7 +205,7 @@ export async function POST(req: NextRequest) {
       .insert({ ...row, owner_key: user.id })
       .select()
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw errorKeepingCode(error);
     const preview = await buildDealAlertsForSubscription(data.id);
     return NextResponse.json(
       { subscription: { ...data, preview_count: preview?.deals_count ?? null }, ...resolvedField },

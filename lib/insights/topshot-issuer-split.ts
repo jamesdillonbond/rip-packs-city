@@ -15,6 +15,7 @@
 // Every nullable numeric stays null through `numOrNull`; nothing defaults to 0.
 
 import type { IssuerSplitEditionRow, IssuerSplitRow } from "@/lib/insights/topshot-issuer-split-format"
+import { errorKeepingCode } from "@/lib/error-keeping-code"
 
 export type { IssuerSplitEditionRow, IssuerSplitRow }
 export { isSplitKnown, splitStatusCopy, splitStatusShort, tierLabel } from "@/lib/insights/topshot-issuer-split-format"
@@ -61,7 +62,7 @@ export async function fetchTopShotIssuerSplit(
   supabase: any, // eslint-disable-line @typescript-eslint/no-explicit-any
 ): Promise<IssuerSplitRow[]> {
   const { data, error } = await supabase.rpc("get_topshot_issuer_held_split")
-  if (error) throw new Error(error.message)
+  if (error) throw errorKeepingCode(error)
   if (!Array.isArray(data)) throw new Error("issuer-split: RPC returned no row set")
   const rows = (data as Record<string, unknown>[]).map(shapeIssuerSplitRow)
   if (!rows.some((r) => r.tier === null)) throw new Error("issuer-split: no collection-total row")
@@ -77,7 +78,7 @@ export async function fetchTopShotIssuerSplitEdition(
   externalId: string,
 ): Promise<IssuerSplitEditionRow | null> {
   const { data, error } = await supabase.rpc("get_topshot_issuer_held_split_edition", { p_external_id: externalId })
-  if (error) throw new Error(error.message)
+  if (error) throw errorKeepingCode(error)
   if (!Array.isArray(data)) throw new Error("issuer-split: edition RPC returned no row set")
   const r = data[0] as Record<string, unknown> | undefined
   if (!r) return null

@@ -11,6 +11,7 @@ import DegradedDataNotice from "@/components/insights/DegradedDataNotice"
 import { boardStatus, summarizeDegraded } from "@/lib/insights/board-status"
 import { fetchBoardForPage } from "@/lib/insights/board-page-fetch"
 import { fetchBigNights, type BigNights } from "@/lib/insights/nba-nights-board"
+import { errorKeepingCode } from "@/lib/error-keeping-code"
 
 // The writer runs hourly; box scores land through the night.
 export const revalidate = 600
@@ -21,7 +22,7 @@ export default async function BigNightsPage() {
   const { data, fetchedAt, ok } = await fetchBoardForPage<BigNights>("Big Nights", EMPTY, async (db) => {
     const r = await fetchBigNights(db, null)
     // A failed read must reach the degraded branch, never render as "no players".
-    if (r.error || !r.data) throw new Error(r.error?.message ?? "big nights read failed")
+    if (r.error || !r.data) throw errorKeepingCode(r.error, "big nights read failed")
     return r.data
   })
   return (

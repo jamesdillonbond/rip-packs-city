@@ -11,6 +11,8 @@
 // counts. Both the server page (initialBoard) and the /api/public route call this
 // so the page HTML and the JSON API never diverge.
 
+import { errorKeepingCode } from "@/lib/error-keeping-code"
+
 export interface SetCompleterRow {
   set_id_onchain: number
   set_name: string
@@ -39,7 +41,7 @@ function num(v: unknown): number {
 // API routes / server components).
 export async function fetchSetCompletersBoard(supabase: any): Promise<SetCompletersBoard> {
   const { data, error } = await supabase.rpc("get_topshot_set_completers")
-  if (error) throw new Error(error.message)
+  if (error) throw errorKeepingCode(error)
   const rows: SetCompleterRow[] = ((data ?? []) as any[])
     .map((r) => {
       const completers = num(r.completers)

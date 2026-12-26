@@ -43,6 +43,7 @@
 import { slugifyName } from "@/lib/entity-labels"
 import { COLLECTION_UUID_BY_SLUG } from "@/lib/collections"
 import { applyDropCorrections, buildManualDrops, DROP_CORRECTIONS, MANUAL_DROPS, releaseBookCorrections, releaseBookDrops, type DropCorrection, type ManualDrop, type ReleaseBookRow, type ReleaseStockRow } from "@/lib/insights/manual-drops"
+import { errorKeepingCode } from "@/lib/error-keeping-code"
 
 export type PackCalendarProduct = "nba" | "nfl" | "laliga" | "disney"
 
@@ -753,7 +754,7 @@ export async function readReleaseBookCorrections(
   try {
     const since = new Date(now.getTime() - 60 * DAY_MS).toISOString()
     const { data, error } = await sb.rpc("get_pinnacle_release_book", { p_since: since })
-    if (error) throw new Error(error.message)
+    if (error) throw errorKeepingCode(error)
     const rows = (data ?? []) as ReleaseBookRow[]
     const corrections = releaseBookCorrections(rows)
     // Stock decides only which UNLISTED releases are added (releaseBookDrops). Unread → none are added.

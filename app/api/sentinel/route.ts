@@ -29,6 +29,7 @@ import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat";
 import { createWallBudgetFetch, type WallBudgetClock } from "@/lib/sentinel/wall-budget";
 import { currentSentinelClock, withSentinelClock } from "@/lib/sentinel/clock-store";
 import { REPLY_TO } from "@/lib/emails/sender-identity";
+import { errorKeepingCode } from "@/lib/error-keeping-code";
 
 // Named once: the arm pushes it, the threshold/ack rows key on it, and the
 // migration that seeds those rows quotes it verbatim. A typo here is a silently
@@ -955,7 +956,7 @@ async function runSentinelWithin(clock: WallBudgetClock) {
   let ingestErr: string | null = null;
   try {
     const { data, error } = await supabase.rpc("sentinel_sales_ingest_health");
-    if (error) throw new Error(error.message);
+    if (error) throw errorKeepingCode(error);
     ingestRows = Array.isArray(data) ? data : [];
   } catch (e: any) {
     ingestErr = e?.message || "unknown";

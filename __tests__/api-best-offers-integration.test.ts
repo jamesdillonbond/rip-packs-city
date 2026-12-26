@@ -85,6 +85,31 @@ describe("POST /api/best-offers — integration", () => {
     expect(body.results[0].bestOfferSource).toBe("Top Shot Edition")
   })
 
+  // 2026-12-26: the harvest rethrew `new Error(error.message)`, which drops the
+  // error's code, and the route answered a fixed 500. A database that is restarting
+  // says so only in its CODE (57P03: the text is "the database system is starting
+  // up", which no message check knows), so the visitor got a hard 500 "internal"
+  // for a failure that is over in a minute. The code now travels with the error
+  // and the status follows the classification.
+  it("answers a retryable 503 when the failure is one only its code identifies", async () => {
+    for (const [code, message, expected] of [
+      ["57P03", "the database system is starting up", "timeout"],
+      ["57P01", "terminating connection due to administrator command", "timeout"],
+      ["42P01", "relation does not exist", "unavailable"],
+    ] as const) {
+      fx.tables = { edition_offers: { error: { message, code } } }
+      const res = await POST(post({ momentIds: ["m1"], editionKeys: ["1:2"], collectionId: "c1" }))
+      expect(res.status, code).toBe(503)
+      expect(res.headers.get("retry-after"), code).toBe("30")
+      const body = await res.json()
+      expect(body.code, code).toBe(expected)
+      expect(body.retryable, code).toBe(true)
+      expect(body.error, code).not.toContain(message)
+      // The shape the caller reads is kept on the failure answer.
+      expect(body.results[0].bestOffer, code).toBeNull()
+    }
+  })
+
   it("500s with emptyResults when the offers query errors", async () => {
     fx.tables = { edition_offers: { error: { message: "db down" } } }
     const res = await POST(post({ momentIds: ["m1"], editionKeys: ["1:2"], collectionId: "c1" }))

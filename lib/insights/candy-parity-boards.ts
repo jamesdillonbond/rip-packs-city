@@ -13,6 +13,7 @@
 
 import { supabaseAdmin } from "@/lib/supabase"
 import { num } from "@/lib/insights/pinnacle-boards"
+import { errorKeepingCode } from "@/lib/error-keeping-code"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any
@@ -86,7 +87,7 @@ export function shapeCandySerialPremiums(raw: unknown): CandySerialPayload {
 
 export async function fetchCandySerialPremiums(db: Db = supabaseAdmin, limit = 200): Promise<CandySerialPayload> {
   const { data, error } = await db.rpc("get_candy_serial_premiums", { p_limit: limit })
-  if (error) throw new Error(error.message ?? "get_candy_serial_premiums failed")
+  if (error) throw errorKeepingCode(error, "get_candy_serial_premiums failed")
   return shapeCandySerialPremiums(data)
 }
 
@@ -187,6 +188,6 @@ export async function fetchCandySqueeze(
   const setId = opts.setId ?? null
   if (setId !== null && !CANDY_SET_ID_RE.test(setId)) throw new Error("candy squeeze: malformed set id")
   const { data, error } = await db.rpc("get_candy_listed_squeeze", { p_min_held: opts.minHeld ?? 25, p_limit: opts.limit ?? 300, p_set: setId })
-  if (error) throw new Error(error.message ?? "get_candy_listed_squeeze failed")
+  if (error) throw errorKeepingCode(error, "get_candy_listed_squeeze failed")
   return shapeCandySqueeze(data)
 }

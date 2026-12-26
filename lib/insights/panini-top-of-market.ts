@@ -15,6 +15,8 @@
 //
 // `lowAskUsd` is an ask RPC confirmed in the last 7 days; null means none confirmed, never "not for sale".
 
+import { errorKeepingCode } from "@/lib/error-keeping-code"
+
 export interface PaniniTopCard {
   rank: number
   externalId: string
@@ -134,7 +136,7 @@ export async function fetchPaniniTopOfMarket(db: Db): Promise<PaniniTopOfMarketP
     .select("payload, computed_at")
     .eq("id", 1)
     .maybeSingle()
-  if (error) throw new Error(error.message)
+  if (error) throw errorKeepingCode(error)
   if (!data) return EMPTY_PANINI_TOP_OF_MARKET
   return parsePaniniTopOfMarket(data.payload, (data.computed_at as string) ?? null)
 }

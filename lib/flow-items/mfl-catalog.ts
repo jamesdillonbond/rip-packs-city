@@ -33,6 +33,7 @@
 
 import { MFL_ADDRESS, MFL_COLLECTION_ID, intTrait, parsePositions } from "@/lib/flow-items/registry"
 import type { CensusChain, CensusReport } from "@/lib/flow-items/census"
+import { errorKeepingCode } from "@/lib/error-keeping-code"
 
 /** A backfill never asks for more ids than this in one call (40 scripts). */
 export const MFL_BACKFILL_MAX_IDS = 20_000
@@ -263,7 +264,7 @@ export async function runMflCatalogWalk(db: Db, chain: Pick<CensusChain, "runScr
     if (!ranged) {
       try {
         const { data, error } = await db.rpc("mfl_refresh_rating_counts")
-        if (error) throw new Error(error.message)
+        if (error) throw errorKeepingCode(error)
         const d = (data ?? {}) as Record<string, unknown>
         if (!Number.isInteger(Number(d.players)) || Number(d.players) <= 0) throw new Error("the histogram counted no Players")
         counts.histogram_players = Number(d.players)
@@ -274,7 +275,7 @@ export async function runMflCatalogWalk(db: Db, chain: Pick<CensusChain, "runScr
       // The narrow table the catalog browser filters (mfl_player_facets) follows flow_items once a day.
       try {
         const { data, error } = await db.rpc("mfl_refresh_player_facets")
-        if (error) throw new Error(error.message)
+        if (error) throw errorKeepingCode(error)
         const d = (data ?? {}) as Record<string, unknown>
         if (!Number.isInteger(Number(d.facets)) || Number(d.facets) <= 0 || Number(d.facets) !== Number(d.players)) throw new Error(`facets ${String(d.facets)} of ${String(d.players)} Players`)
         counts.facets = Number(d.facets)
@@ -286,7 +287,7 @@ export async function runMflCatalogWalk(db: Db, chain: Pick<CensusChain, "runScr
       // Zero sales to learn from is a failure to report, not a table to leave silently stale.
       try {
         const { data, error } = await db.rpc("mfl_refresh_age_multipliers")
-        if (error) throw new Error(error.message)
+        if (error) throw errorKeepingCode(error)
         const d = (data ?? {}) as Record<string, unknown>
         if (!Number.isInteger(Number(d.sales)) || Number(d.sales) <= 0) throw new Error("no sale with a known age to learn from")
         counts.age_multiplier_sales = Number(d.sales)
@@ -300,7 +301,7 @@ export async function runMflCatalogWalk(db: Db, chain: Pick<CensusChain, "runScr
     try {
       const supply = Number(await chain.runScript(MFL_PLAYER_SUPPLY_SCRIPT, [], 20_000))
       const { count, error } = await db.from("flow_items").select("nft_id", { count: "exact", head: true }).eq("collection_id", MFL_COLLECTION_ID).eq("kind", "player")
-      if (!Number.isSafeInteger(supply) || error || typeof count !== "number") throw new Error(error?.message ?? "supply or count unreadable")
+      if (!Number.isSafeInteger(supply) || error || typeof count !== "number") throw errorKeepingCode(error, "supply or count unreadable")
       counts.chain_supply = supply
       counts.players_known = count
       counts.supply_minus_known = supply - count

@@ -24,7 +24,8 @@ describe("concierge — big_nights board", () => {
     expect(block).toContain("if (rawDate && !date)")
   })
   it("a failed read is an error, never an empty night; the reading rules are stated", () => {
-    expect(block).toContain('if (!r.data) throw new Error')
+    // 2026-12-26: the throw keeps the error's code (lib/error-keeping-code.ts); it is still a throw on no data.
+    expect(block).toMatch(/if \(!r\.data\) throw (?:new Error|errorKeepingCode)\(/)
     expect(block).toContain('status: "error"')
     expect(block).toContain("no Top Shot Moment yet")
     expect(block).toContain("say 'so far'")

@@ -18,6 +18,7 @@
 import { supabaseAdmin } from "@/lib/supabase"
 import { fetchAutographsBoard, type AutographRow } from "@/lib/insights/autographs-board"
 import type { BoardLiveResult } from "@/lib/insights/board-cache"
+import { errorKeepingCode } from "@/lib/error-keeping-code"
 
 export type AutographsPayload = { rows: AutographRow[]; fetchedAt: string | null }
 
@@ -30,7 +31,7 @@ export async function fetchAutographsDefault(): Promise<BoardLiveResult<Autograp
   try {
     const r = await fetchAutographsBoard(supabaseAdmin as never, AUTOGRAPHS_DEFAULT_QUERY)
     // A returned error is a failed read, never "no signed editions".
-    if (r.error || !r.data) throw new Error(r.error?.message ?? "autographs board read failed")
+    if (r.error || !r.data) throw errorKeepingCode(r.error, "autographs board read failed")
     return { payload: { rows: r.data, fetchedAt: askedAt }, ok: true, rowCount: r.data.length }
   } catch (e) {
     // ok:false is never cached and sends the reader to the last-good snapshot.

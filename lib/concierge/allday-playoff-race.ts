@@ -10,11 +10,12 @@ import {
   changeWords, fetchPlayoffRuns, fetchRaceTeams, isAlive, marketTotals, parseRaceSort, priceTally, recordLine, runSeasons, salesChange, sortTeams,
   statusLine, teamHref, type RaceClient,
 } from "@/lib/insights/allday-playoff-race"
+import { errorKeepingCode } from "@/lib/error-keeping-code"
 
 export async function readAllDayPlayoffRaceForConcierge(db: RaceClient, input: { team?: unknown; list?: unknown; limit: number }): Promise<string> {
   try {
     const [t, r] = await Promise.all([fetchRaceTeams(db), fetchPlayoffRuns(db)])
-    if (!t.data) throw new Error(t.error?.message ?? "playoff race read failed")
+    if (!t.data) throw errorKeepingCode(t.error, "playoff race read failed")
     const q = typeof input.team === "string" ? input.team.trim().toLowerCase() : ""
     const abbr = q === "was" ? "wsh" : q
     const named = q ? t.data.filter((x) => x.team_abbr.toLowerCase() === abbr || textIncludes(x.team_name, q)) : null

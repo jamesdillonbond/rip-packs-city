@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabase"
 import { decodeTopShotSaleTx } from "@/lib/chains/flow/dapper-v1-tx-decode"
 import crypto from "crypto"
 import { tokenMatches } from "@/lib/auth/bearer-secret"
+import { errorKeepingCode } from "@/lib/error-keeping-code"
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Top Shot FLOWTY-venue sales-history backfill — closes the Flowty pre-indexer gap.
@@ -396,7 +397,7 @@ async function run(req: NextRequest): Promise<NextResponse> {
       // exists to detect. Routed into the existing catch so both failure shapes
       // share one path; a plain `throw throttleErr` would log "[object Object]",
       // because a PostgREST error is not an Error instance.
-      if (throttleErr) throw new Error(throttleErr.message || "throttle count read failed")
+      if (throttleErr) throw errorKeepingCode(throttleErr, "throttle count read failed")
       if ((count ?? 0) > SATURATION_FAIL_THRESHOLD) {
         await logRun(startedAt, startedMs, true, 0, 0, 0, null, null, null, { skipped: "saturation", recent_fails: count })
         return NextResponse.json({ ok: true, skipped: "saturation", recent_fails: count }, { status: 200 })

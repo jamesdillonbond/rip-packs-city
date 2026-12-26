@@ -10,6 +10,8 @@
 // them relative to the Standard. RPC can only do this because the 2026-06-20
 // subedition (::) conflation split gave each parallel its own FMV.
 
+import { errorKeepingCode } from "@/lib/error-keeping-code"
+
 export type ParallelSortKey = "premium" | "parallel_fmv" | "scarcity"
 
 export type ParallelRow = {
@@ -110,6 +112,6 @@ export async function fetchParallelPremiums(
   q = q.limit(opts.limit)
 
   const { data, error } = await q
-  if (error) throw new Error(error.message)
+  if (error) throw errorKeepingCode(error)
   return ((data ?? []) as Array<Record<string, unknown>>).map(normalizeRow)
 }

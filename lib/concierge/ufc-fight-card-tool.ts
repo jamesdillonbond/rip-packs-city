@@ -9,6 +9,7 @@
 
 import { momentSubjectHref } from "@/lib/entity-href"
 import { boutWinner, fighterRecordLine, parseUfcFightCard, type UfcFightCardFighter } from "@/lib/ufc-fight-card"
+import { errorKeepingCode } from "@/lib/error-keeping-code"
 
 export interface UfcFightCardToolDeps {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -37,7 +38,7 @@ export async function runUfcFightCardTool(deps: UfcFightCardToolDeps): Promise<R
   let data: unknown
   try {
     const r = await deps.supabase.rpc("get_ufc_fight_card")
-    if (r.error) throw new Error(r.error.message ?? "rpc failed")
+    if (r.error) throw errorKeepingCode(r.error, "rpc failed")
     data = r.data
   } catch {
     return { status: "error", message: "The UFC fight card could not be read just now — say you could not check, never that there are no fights." }

@@ -15,6 +15,7 @@
 // who trades in gets the reward and there is no bid to beat.
 
 import { TOPSHOT_MARKET_COLLECTION_ID as TOPSHOT_COLLECTION_UUID } from "@/lib/market/edition-market-arms"
+import { errorKeepingCode } from "@/lib/error-keeping-code"
 
 export type AuctionResult = {
   auction_id: string
@@ -182,7 +183,7 @@ export async function fetchAuctionResults(db: any, nowMs: number = Date.now()): 
     .order("current_end_at", { ascending: false })
     .order("auction_id")
     .limit(READ_LIMIT) as Read<RawAuction>))
-  if (list.error || !Array.isArray(list.data)) throw new Error(list.error?.message ?? "auction results read failed")
+  if (list.error || !Array.isArray(list.data)) throw errorKeepingCode(list.error, "auction results read failed")
   const rows = list.data.map((a) => parseAuction(a, nowMs)).filter((r): r is Parsed => r !== null)
 
   await attachPrizes(db, rows)

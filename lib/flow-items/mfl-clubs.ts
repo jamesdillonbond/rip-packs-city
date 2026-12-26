@@ -22,6 +22,7 @@
 import { MFL_ADDRESS, MFL_COLLECTION_ID, intTrait } from "@/lib/flow-items/registry"
 import type { CensusChain, CensusReport } from "@/lib/flow-items/census"
 import { recordSquadValues } from "@/lib/flow-items/mfl-squad-value"
+import { errorKeepingCode } from "@/lib/error-keeping-code"
 
 export const MFL_CLUB_BATCH = 500
 /** Where Club ids have been seen, and how far past the last known one each walk looks. */
@@ -185,7 +186,7 @@ export async function runMflClubWalk(db: Db, chain: Pick<CensusChain, "runScript
   // the run; the Clubs above landed either way.
   try {
     const { data, error } = await db.rpc("refresh_mfl_pack_type_stats")
-    if (error) throw new Error(error.message)
+    if (error) throw errorKeepingCode(error)
     if (!Number.isInteger(Number(data)) || Number(data) <= 0) throw new Error("no Pack type")
     counts.pack_types = Number(data)
   } catch (e) {

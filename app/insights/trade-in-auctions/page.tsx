@@ -25,6 +25,7 @@ import UpcomingAuctionsPanel from "./UpcomingAuctionsPanel"
 import { fetchAuctionSchedule, type AuctionSchedule } from "@/lib/insights/trade-in-upcoming-auctions"
 import { fetchAuctionResults, type AuctionResult } from "@/lib/insights/trade-in-auction-results"
 import { annotateOfficialValues, fetchOpenTradeInAuctions, openAuctionsToShow, type OpenAuctions } from "@/lib/insights/trade-in-open-auctions"
+import { errorKeepingCode } from "@/lib/error-keeping-code"
 
 // The writer runs every 10 minutes; the route's edge cache matches.
 export const revalidate = 600
@@ -36,7 +37,7 @@ export default async function TradeInAuctionsPage() {
     async (db) => {
       const r = await fetchOpenTradeInAuctions(db)
       // A failed read must reach the degraded branch, never render as "nothing open".
-      if (r.error || !r.data) throw new Error(r.error?.message ?? "open trade-in auctions read failed")
+      if (r.error || !r.data) throw errorKeepingCode(r.error, "open trade-in auctions read failed")
       return r.data
     },
   )
@@ -48,7 +49,7 @@ export default async function TradeInAuctionsPage() {
     async (db) => {
       const r = await fetchBidBoard(db, { sort: "ratio", minBid: DEFAULT_MIN_BID, limit: 100 })
       // A failed read must reach the degraded branch, never render as "no editions".
-      if (r.error || !r.data) throw new Error(r.error?.message ?? "trade-in auction board read failed")
+      if (r.error || !r.data) throw errorKeepingCode(r.error, "trade-in auction board read failed")
       // Top Shot's own value for rows eligible in an open auction; a failed annotate leaves the rows as read.
       return annotateOfficialValues(db, r.data)
     },

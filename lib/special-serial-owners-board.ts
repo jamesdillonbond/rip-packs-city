@@ -12,6 +12,8 @@
 // exposure decision); this module is shared so the route + the concierge tool
 // read one normalized row shape.
 
+import { errorKeepingCode } from "@/lib/error-keeping-code"
+
 export type SpecialSerialTag = "#1" | "perfect" | "jersey"
 export type OwnersSortKey = "fmv" | "recent"
 
@@ -126,6 +128,6 @@ export async function fetchSpecialSerialOwners(
     p_offset: opts.offset ?? 0,
     p_collection: opts.collection ?? "nba-top-shot",
   })
-  if (error) throw new Error(error.message)
+  if (error) throw errorKeepingCode(error)
   return ((data ?? []) as Array<Record<string, unknown>>).map(normalizeRow)
 }

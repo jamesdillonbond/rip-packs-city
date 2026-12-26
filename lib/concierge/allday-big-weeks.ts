@@ -28,6 +28,7 @@ import {
   type WeekBoardClient,
   type WeekSort,
 } from "@/lib/insights/nfl-weeks-board"
+import { errorKeepingCode } from "@/lib/error-keeping-code"
 
 const LISTS: Record<string, WeekSort> = { offense: "offense", defense: "defense", lift: "lift", floor: "floor" }
 
@@ -41,7 +42,7 @@ export async function readAllDayBigWeeksForConcierge(
   const sort = (typeof input.list === "string" && Object.hasOwn(LISTS, input.list) && LISTS[input.list]) || "offense"
   try {
     const r = await fetchBigWeeks(db, date)
-    if (!r.data) throw new Error(r.error?.message ?? "big weeks read failed")
+    if (!r.data) throw errorKeepingCode(r.error, "big weeks read failed")
     const { week, weeks, rows, notHeld } = r.data
     const q = typeof input.player === "string" ? input.player.trim() : ""
     const matched = q ? rows.filter((x) => matchesWeekQuery(x, q)) : rows

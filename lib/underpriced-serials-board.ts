@@ -21,6 +21,8 @@
 // Read by the API route, the server page, and the OG card so all three share one
 // row shape and one query.
 
+import { errorKeepingCode } from "@/lib/error-keeping-code"
+
 export type HeadlineMode = "all" | "no1" | "perfect"
 export type QualityFilter = "all" | "tight" | "coarse"
 export type UnderpricedSortKey = "discount" | "ask" | "recent"
@@ -167,7 +169,7 @@ export async function fetchUnderpricedSerials(supabase: any, opts: FetchOpts): P
   q = q.limit(500)
 
   const { data, error } = await q
-  if (error) throw new Error(error.message)
+  if (error) throw errorKeepingCode(error)
 
   let rows = ((data ?? []) as Array<Record<string, unknown>>).map(normalizeRow)
 
@@ -192,7 +194,7 @@ export async function fetchUnderpricedListingsSeenAt(supabase: any): Promise<str
     .not("last_seen_at", "is", null)
     .order("last_seen_at", { ascending: false })
     .limit(1)
-  if (error) throw new Error(error.message)
+  if (error) throw errorKeepingCode(error)
   const v = (data as Array<{ last_seen_at: string | null }> | null)?.[0]?.last_seen_at
   return v ?? null
 }

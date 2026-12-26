@@ -11,6 +11,7 @@ import DegradedDataNotice from "@/components/insights/DegradedDataNotice"
 import { boardStatus, summarizeDegraded } from "@/lib/insights/board-status"
 import { fetchBoardForPage } from "@/lib/insights/board-page-fetch"
 import { fetchBigWeeks, sortWeek, type BigWeeks } from "@/lib/insights/nfl-weeks-board"
+import { errorKeepingCode } from "@/lib/error-keeping-code"
 
 // The writer runs hourly; box scores land after each game.
 export const revalidate = 600
@@ -21,7 +22,7 @@ export default async function AllDayBigWeeksPage() {
   const { data, fetchedAt, ok } = await fetchBoardForPage<BigWeeks>("All Day Big Weeks", EMPTY, async (db) => {
     const r = await fetchBigWeeks(db, null)
     // A failed read must reach the degraded branch, never render as "no players".
-    if (r.error || !r.data) throw new Error(r.error?.message ?? "big weeks read failed")
+    if (r.error || !r.data) throw errorKeepingCode(r.error, "big weeks read failed")
     return r.data
   })
   return (

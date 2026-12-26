@@ -16,6 +16,8 @@
 // buyer whose earlier purchases sit on a card RPC has not read yet counts as new in the month of the first one
 // it has. Buyers are counted, never named (Panini counts-only rule, 10-21).
 
+import { errorKeepingCode } from "@/lib/error-keeping-code"
+
 export interface PaniniNCMonth {
   month: string // YYYY-MM-01 (PT month)
   complete: boolean
@@ -158,7 +160,7 @@ export async function fetchPaniniNewCollectors(db: Db): Promise<PaniniNewCollect
     .select("payload, computed_at")
     .eq("id", 1)
     .maybeSingle()
-  if (error) throw new Error(error.message)
+  if (error) throw errorKeepingCode(error)
   if (!data) return EMPTY_PANINI_NEW_COLLECTORS
   return parsePaniniNewCollectors(data.payload, (data.computed_at as string) ?? null)
 }

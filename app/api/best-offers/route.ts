@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createClient } from "@supabase/supabase-js"
-import { safeApiError } from "@/lib/api-error"
+import { safeApiError, statusForSafeError } from "@/lib/api-error"
+import { errorKeepingCode } from "@/lib/error-keeping-code"
 
 // Edition-level top standing offer, sourced from the live Top Shot offer feed.
 // Primary source is edition_offers (the broad untagged /api/cron/offers-sweep
@@ -148,7 +149,7 @@ export async function POST(req: NextRequest) {
           .eq("collection_id", collectionId)
           .in("external_id", slice)
           .gt("highest_offer", 0)
-        if (error) throw new Error(error.message)
+        if (error) throw errorKeepingCode(error)
         for (const row of data ?? []) {
           const key = String(row.external_id)
           const offer = Number(row.highest_offer)
@@ -177,11 +178,14 @@ export async function POST(req: NextRequest) {
       await harvest("edition_offers", distinctKeys)
       await harvest("badge_editions", distinctKeys)
     } catch (e) {
+      // Shape-preserving: the caller reads `results`, so only the message is
+      // classified. 2026-12-26: the STATUS follows the classification too. It was
+      // a fixed 500, so a timed-out read answered 500 with `retryable: true` in
+      // its body, and counted as hard breakage.
+      const safe = safeApiError(e, "Offers aren't available right now.")
       return NextResponse.json(
-        // Shape-preserving: the caller reads `results`, so only the message is
-        // classified. safeApiError does not log, hence the explicit log.
-        { ...safeApiError(e, "Offers aren't available right now."), results: emptyResults },
-        { status: 500 }
+        { ...safe, results: emptyResults },
+        { status: statusForSafeError(safe), headers: safe.retryable ? { "Retry-After": "30" } : undefined }
       )
     }
 
@@ -314,14 +318,12 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ results })
   } catch (e) {
+    // Shape-preserving: the caller reads `results`, so only the message is
+    // classified rather than published; the status follows the classification.
+    const safe = safeApiError(e, "Offers aren't available right now.")
     return NextResponse.json(
-      {
-        // Shape-preserving: the caller reads `results`, so only the message is
-        // classified rather than published.
-        ...safeApiError(e, "Offers aren't available right now."),
-        results: [],
-      },
-      { status: 500 }
+      { ...safe, results: [] },
+      { status: statusForSafeError(safe), headers: safe.retryable ? { "Retry-After": "30" } : undefined }
     )
   }
 }

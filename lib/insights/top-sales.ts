@@ -21,6 +21,7 @@
 
 import { supabaseAdmin } from "@/lib/supabase"
 import { resolveUsernames, displayName } from "@/lib/flowty-username"
+import { errorKeepingCode } from "@/lib/error-keeping-code"
 
 export type TopSaleRow = {
   sale_id: string
@@ -201,7 +202,7 @@ export async function fetchTopSales(
   ])
   // Any read failing fails the board: a merged list missing one source would
   // publish "the top sales" with a collection silently absent.
-  if (flow.error) throw new Error(flow.error.message)
+  if (flow.error) throw errorKeepingCode(flow.error)
   own.forEach((r, i) => {
     if (r.error) throw new Error(`${ownViews[i][1]}: ${r.error.message}`)
   })
