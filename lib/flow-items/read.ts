@@ -11,6 +11,7 @@ import { loggedBoundedRead as boundedRead } from "@/lib/api/logged-bounded-read"
 import { isPageBeyondTheEnd } from "@/lib/api/page-beyond-the-end"
 import { ageNow, type AgeNow } from "@/lib/flow-items/mfl-season"
 import { BALLERZ_COLLECTION_ID, MFL_COLLECTION_ID, isTransferSale, type FlowItemKind } from "@/lib/flow-items/registry"
+import { PLAYER_COMPS_STALE_CEILING_MS, PLAYER_COMPS_STORED_DAYS, readStoredPlayerComps, type StoredPlayerComps } from "@/lib/flow-items/player-comps-store"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabaseAdmin as any
@@ -258,29 +259,92 @@ export function currentAgeBand(age: number | null | undefined): number | null {
 // ⚠ Only a complete read is kept: any failed ladder (including the age ladder, which readPlayerComps
 // tolerates as []) is never cached — the next caller reads again, so a failure is never served twice.
 export const PLAYER_COMPS_TTL_MS = 10 * 60_000
-const playerCompsCache = new Map<number, { at: number; value: PlayerComps }>()
-const playerCompsInflight = new Map<number, Promise<Read<PlayerComps>>>()
+// `live` = this instance read the ladders from the database itself. An entry taken from the stored
+// hourly copy (live: false) answers page reads only; the warm job and the board that stamps a read
+// time (readPlayerCompsLive) never take it, or a stored copy would be re-stored under a new time.
+const playerCompsCache = new Map<number, { at: number; value: PlayerComps; live: boolean }>()
+const playerCompsInflight = new Map<number, Promise<LivePlayerComps>>()
+let storedPlayerCompsInflight: Promise<StoredPlayerComps | null> | null = null
 
 /** Tests only: forget cached ladders. */
 export function __resetPlayerCompsCache(): void {
   playerCompsCache.clear()
   playerCompsInflight.clear()
+  storedPlayerCompsInflight = null
 }
 
-/** Both ladders, or ok:false if EITHER failed — a half-read would price fresh pulls as old ones. */
-export async function readPlayerComps(days = 30, now: () => number = Date.now): Promise<Read<PlayerComps>> {
+export interface LivePlayerComps {
+  read: Read<PlayerComps>
+  /** Every ladder was read, the age ladder included. Only such a read is kept or stored. */
+  complete: boolean
+  /** When the database was asked (ms). */
+  readAt: number
+}
+
+/**
+ * The ladders from the DATABASE: this instance's own read inside PLAYER_COMPS_TTL_MS, or a new one.
+ * Never the stored hourly copy. For the warm job, which writes that copy, and for the board that
+ * shows when its prices were read.
+ */
+export async function readPlayerCompsLiveDetailed(days = 30, now: () => number = Date.now): Promise<LivePlayerComps> {
   const hit = playerCompsCache.get(days)
-  if (hit && now() - hit.at < PLAYER_COMPS_TTL_MS) return { ok: true, value: hit.value }
+  if (hit && hit.live && now() - hit.at < PLAYER_COMPS_TTL_MS) return { read: { ok: true, value: hit.value }, complete: true, readAt: hit.at }
   const pending = playerCompsInflight.get(days)
   if (pending) return pending
+  const readAt = now()
   const p = readPlayerCompsUncached(days)
     .then(({ read, complete }) => {
-      if (read.ok && complete) playerCompsCache.set(days, { at: now(), value: read.value })
-      return read
+      if (read.ok && complete) playerCompsCache.set(days, { at: now(), value: read.value, live: true })
+      return { read, complete, readAt }
     })
     .finally(() => playerCompsInflight.delete(days))
   playerCompsInflight.set(days, p)
   return p
+}
+
+/** Both ladders from the database, or ok:false if EITHER failed. See readPlayerCompsLiveDetailed. */
+export async function readPlayerCompsLive(days = 30, now: () => number = Date.now): Promise<Read<PlayerComps>> {
+  return (await readPlayerCompsLiveDetailed(days, now)).read
+}
+
+function storedPlayerComps(): Promise<StoredPlayerComps | null> {
+  if (storedPlayerCompsInflight) return storedPlayerCompsInflight
+  const p = readStoredPlayerComps()
+    .catch(() => null)
+    .finally(() => {
+      if (storedPlayerCompsInflight === p) storedPlayerCompsInflight = null
+    })
+  storedPlayerCompsInflight = p
+  return p
+}
+
+/**
+ * Both ladders, or ok:false if EITHER failed — a half-read would price fresh pulls as old ones.
+ *
+ * 2026-12-26: reads the stored hourly copy before the database (lib/flow-items/player-comps-store.ts
+ * has the measurement). Order: this instance's kept answer, a FRESH stored copy, a live read, and
+ * only when that live read failed a stored copy no older than PLAYER_COMPS_STALE_CEILING_MS.
+ * ⚠ A live read that answered without the age ladder is returned as it is (fresh pulls then price by
+ * rating and position): the stored copy replaces a FAILED read, not a narrower one.
+ */
+export async function readPlayerComps(days = 30, now: () => number = Date.now): Promise<Read<PlayerComps>> {
+  const hit = playerCompsCache.get(days)
+  if (hit && now() - hit.at < PLAYER_COMPS_TTL_MS) return { ok: true, value: hit.value }
+  const stored = days === PLAYER_COMPS_STORED_DAYS ? await storedPlayerComps() : null
+  if (stored && !stored.stale) {
+    const cur = playerCompsCache.get(days)
+    // Never replace this instance's own live read with the (older) stored copy.
+    if (!(cur && cur.live && now() - cur.at < PLAYER_COMPS_TTL_MS)) playerCompsCache.set(days, { at: now(), value: stored.value, live: false })
+    return { ok: true, value: stored.value }
+  }
+  const live = await readPlayerCompsLive(days, now)
+  if (live.ok) return live
+  if (stored && stored.ageMs <= PLAYER_COMPS_STALE_CEILING_MS) {
+    // Not kept in this instance: the next caller asks the database again.
+    console.warn(`[flow-items/player-comps] live read failed (${live.error}); answered from the stored copy, ${Math.round(stored.ageMs / 60_000)} min old`)
+    return { ok: true, value: stored.value }
+  }
+  return live
 }
 
 async function readPlayerCompsUncached(days: number): Promise<{ read: Read<PlayerComps>; complete: boolean }> {

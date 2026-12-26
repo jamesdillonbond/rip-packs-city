@@ -64,6 +64,9 @@ vi.mock("@/lib/insights/trade-in-default", () => ({ fetchTradeInDefault: tradeIn
 // 2026-12-26: a third hourly board (MFL Player Prices), handled the same way as the Trade-In Finder above.
 const mflPrices = vi.hoisted(() => vi.fn(async () => ({ payload: { prices: { pulled_vs_others: [] }, fetchedAt: "2026-12-26T00:00:00Z" }, ok: true, rowCount: 0 })))
 vi.mock("@/lib/insights/mfl-player-prices-default", () => ({ fetchMflPlayerPricesDefault: mflPrices }))
+// 2026-12-26: a fourth hourly row, the MFL price ladders (not a board; readPlayerComps reads it).
+const mflComps = vi.hoisted(() => vi.fn(async () => ({ payload: { comps: { all: [], fresh: [], nonFresh: [], freshByAge: [] }, days: 30, fetchedAt: "2026-12-26T00:00:00Z" }, ok: true, rowCount: 0 })))
+vi.mock("@/lib/flow-items/player-comps-default", () => ({ fetchMflPlayerCompsDefault: mflComps }))
 
 import { POST } from "@/app/api/cron/refresh-insights-cache/route"
 import { freshMsFor, BOARD_CACHE_FRESH_MS, WARM_BOARDS } from "@/lib/insights/board-cache"
@@ -78,6 +81,7 @@ beforeEach(() => {
   paniniBoards.mockClear()
   tradeIn.mockClear()
   mflPrices.mockClear()
+  mflComps.mockClear()
 })
 
 describe("the hourly panini-boards warm", () => {
@@ -86,14 +90,16 @@ describe("the hourly panini-boards warm", () => {
       { board_key: "panini-boards", refreshed_at: minsAgo(20) },
       { board_key: "trade-in", refreshed_at: minsAgo(20) },
       { board_key: "mfl-player-prices", refreshed_at: minsAgo(20) },
+      { board_key: "mfl-player-comps", refreshed_at: minsAgo(20) },
     ]
     const body = await (await POST(req())).json()
     expect(paniniBoards).not.toHaveBeenCalled()
     expect(tradeIn).not.toHaveBeenCalled()
     expect(mflPrices).not.toHaveBeenCalled()
+    expect(mflComps).not.toHaveBeenCalled()
     expect(upserts.map((u) => u.board_key)).not.toContain("panini-boards")
     expect(upserts.map((u) => u.board_key)).not.toContain("trade-in")
-    expect([...rpcCalls[0].args.p_extra.skipped_not_due].sort()).toEqual(["mfl-player-prices", "panini-boards", "trade-in"])
+    expect([...rpcCalls[0].args.p_extra.skipped_not_due].sort()).toEqual(["mfl-player-comps", "mfl-player-prices", "panini-boards", "trade-in"])
     // The other boards still warm every tick.
     // Derived from the registry, not a literal, so a new every-tick board is not a re-pin (2026-10-10).
     expect(body.warmed).toBe(WARM_BOARDS.filter((b) => !b.warmEveryMs).length)
@@ -104,6 +110,7 @@ describe("the hourly panini-boards warm", () => {
       { board_key: "panini-boards", refreshed_at: minsAgo(59) },
       { board_key: "trade-in", refreshed_at: minsAgo(20) },
       { board_key: "mfl-player-prices", refreshed_at: minsAgo(20) },
+      { board_key: "mfl-player-comps", refreshed_at: minsAgo(20) },
     ]
     await POST(req())
     expect(paniniBoards).toHaveBeenCalledTimes(1)
@@ -111,6 +118,7 @@ describe("the hourly panini-boards warm", () => {
     // Each hourly board is judged on its OWN age: the other two, 20 minutes old, are still not due.
     expect(tradeIn).not.toHaveBeenCalled()
     expect(mflPrices).not.toHaveBeenCalled()
+    expect(mflComps).not.toHaveBeenCalled()
   })
 
   it("is WARMED when its age is UNKNOWN — never skipped on missing evidence", async () => {
@@ -119,6 +127,7 @@ describe("the hourly panini-boards warm", () => {
     expect(paniniBoards).toHaveBeenCalledTimes(1)
     expect(tradeIn).toHaveBeenCalledTimes(1)
     expect(mflPrices).toHaveBeenCalledTimes(1)
+    expect(mflComps).toHaveBeenCalledTimes(1)
   })
 
   it("the reader's freshness window covers the interval; every other board keeps the 10-minute window", () => {

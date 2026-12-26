@@ -117,6 +117,11 @@ vi.mock("@/lib/insights/mfl-player-prices-default", () => ({
   fetchMflPlayerPricesDefault: vi.fn(async () => ({ payload: { prices: { pulled_vs_others: [] }, fetchedAt: "2026-12-26T00:00:00Z" }, ok: true, rowCount: 0 })),
 }))
 
+// 2026-12-26: row 26, mfl-player-comps. Not a board: the three MFL price ladders, stored hourly for readPlayerComps.
+vi.mock("@/lib/flow-items/player-comps-default", () => ({
+  fetchMflPlayerCompsDefault: vi.fn(async () => ({ payload: { comps: { all: [], fresh: [], nonFresh: [], freshByAge: [] }, days: 30, fetchedAt: "2026-12-26T00:00:00Z" }, ok: true, rowCount: 0 })),
+}))
+
 // 2026-12-21: board 23, pinnacle-pack-reality (board-census named it on two consecutive production deploys).
 vi.mock("@/lib/insights/pinnacle-pack-reality-default", () => ({
   fetchPinnaclePackRealityDefault: vi.fn(async () => ({ payload: { since: "2026-09-01", min_opens: 25, drops: [], fetchedAt: "2026-12-21T00:00:00Z" }, ok: true, rowCount: 0 })),
@@ -163,8 +168,8 @@ describe("POST /api/cron/refresh-insights-cache", () => {
     const res = await POST(req("Bearer test-token"))
     const body = await res.json()
     // deals + rookies + candy-mlb + panini-squeeze + panini-boards + pack-drops + squeeze + pack-sniper + autographs + parallel-premiums + allday-squeeze + drops + market-cap are ok (written); first-mint ok:false.
-    expect(body.warmed).toBe(24)
-    expect(body.total).toBe(25)
+    expect(body.warmed).toBe(25)
+    expect(body.total).toBe(26)
     // A partial warm is still ok=true (>=1 board warmed) so a single saturated
     // board doesn't read as a red pipeline; the failure is recorded in p_error/extra.
     expect(body.ok).toBe(true)
@@ -179,6 +184,7 @@ describe("POST /api/cron/refresh-insights-cache", () => {
       "deals",
       "drops",
       "market-cap",
+      "mfl-player-comps",
       "mfl-player-prices",
       "pack-drops",
       "pack-sniper",
@@ -197,10 +203,10 @@ describe("POST /api/cron/refresh-insights-cache", () => {
     expect(rec.rpcCalls).toHaveLength(1)
     expect(rec.rpcCalls[0].name).toBe("log_pipeline_run")
     expect(rec.rpcCalls[0].args.p_pipeline).toBe("refresh-insights-cache")
-    expect(rec.rpcCalls[0].args.p_rows_written).toBe(24)
+    expect(rec.rpcCalls[0].args.p_rows_written).toBe(25)
     expect(rec.rpcCalls[0].args.p_ok).toBe(true)
     expect(rec.rpcCalls[0].args.p_error).toContain("first-mint")
-    expect(rec.rpcCalls[0].args.p_extra.warmed).toBe(24)
+    expect(rec.rpcCalls[0].args.p_extra.warmed).toBe(25)
   })
 
   it("GET works the same as POST (both auth-gated)", async () => {

@@ -29,6 +29,18 @@ function builder() {
 
 vi.mock("@/lib/supabase", () => ({ supabaseAdmin: new Proxy({}, { get: (_t, k) => (builder() as Record<string, unknown>)[k as string] }) }))
 vi.mock("@/lib/api/bounded-read", () => ({ boundedRead: (q: PromiseLike<unknown>) => q }))
+// 2026-12-26: readPlayerComps asks for the stored hourly ladders first. Mocked here (default: no stored
+// copy) so the queue below still holds exactly the three ladder reads these cases count.
+const store = vi.hoisted(() => ({ value: null as unknown, calls: 0, fail: false, gate: null as Promise<void> | null }))
+vi.mock("@/lib/flow-items/player-comps-store", async (orig) => ({
+  ...(await orig<typeof import("@/lib/flow-items/player-comps-store")>()),
+  readStoredPlayerComps: async () => {
+    store.calls++
+    if (store.gate) await store.gate
+    if (store.fail) throw new Error("store down")
+    return store.value
+  },
+}))
 
 import {
   COMP_MIN_SALES,
@@ -647,6 +659,10 @@ describe("readPlayerComps cache (2026-12-06)", () => {
     state.calls.length = 0
     const { __resetPlayerCompsCache } = await import("@/lib/flow-items/read")
     __resetPlayerCompsCache()
+    store.value = null
+    store.calls = 0
+    store.fail = false
+    store.gate = null
   })
 
   it("serves a complete read from the cache inside the TTL and reads again after it", async () => {
@@ -692,6 +708,173 @@ describe("readPlayerComps cache (2026-12-06)", () => {
     expect(a).toMatchObject({ ok: true })
     expect(b).toBe(a)
     expect(rpcCalls()).toBe(3)
+  })
+})
+
+// 2026-12-26: the ladders are stored once an hour and that copy is read before the database (65 to 93
+// three-ladder reads an hour at ~28,600 blocks each before this). The order is: this instance's kept
+// answer, a FRESH stored copy, a live read, and a stored copy under the ceiling only when the live read
+// FAILED. The database-only reader (the warm job, the board that stamps a read time) never takes the copy.
+describe("readPlayerComps reads the stored hourly ladders first (2026-12-26)", () => {
+  const rpcCalls = () => state.calls.filter(([m]) => m === "rpc").length
+  const ok = () => state.queue.push({ data: [], error: null }, { data: [], error: null }, { data: [], error: null })
+  const row = { overall: 70, position_group: "MID", sales: 9, median_usd: 4, p25_usd: 3, p75_usd: 5, last_sale_at: "t", mean_usd: 4, p10_usd: 2, p90_usd: 6 }
+  const storedValue = { all: [row], fresh: [row], nonFresh: [row], freshByAge: [{ ...row, age_band: 2 }] }
+  const stored = (o: Record<string, unknown> = {}) => ({ value: storedValue, ageMs: 5 * 60_000, stale: false, ...o })
+  beforeEach(async () => {
+    state.queue.length = 0
+    state.calls.length = 0
+    const { __resetPlayerCompsCache } = await import("@/lib/flow-items/read")
+    __resetPlayerCompsCache()
+    store.value = null
+    store.calls = 0
+    store.fail = false
+    store.gate = null
+  })
+
+  it("a fresh stored copy answers with NO ladder read, and is kept for the TTL", async () => {
+    const { readPlayerComps, PLAYER_COMPS_TTL_MS } = await import("@/lib/flow-items/read")
+    let t = 5_000_000
+    const now = () => t
+    store.value = stored()
+    const r = await readPlayerComps(30, now)
+    expect(r).toEqual({ ok: true, value: storedValue })
+    expect(rpcCalls()).toBe(0)
+    t += PLAYER_COMPS_TTL_MS - 1
+    await readPlayerComps(30, now)
+    expect(store.calls).toBe(1)
+    expect(rpcCalls()).toBe(0)
+    t += 2
+    await readPlayerComps(30, now)
+    expect(store.calls).toBe(2)
+    expect(rpcCalls()).toBe(0)
+  })
+
+  it("a STALE stored copy is not served while the live read works", async () => {
+    const { readPlayerComps } = await import("@/lib/flow-items/read")
+    store.value = stored({ stale: true, ageMs: 2 * 60 * 60_000 })
+    ok()
+    const r = await readPlayerComps()
+    expect(rpcCalls()).toBe(3)
+    expect(r).toMatchObject({ ok: true })
+    if (r.ok) expect(r.value.all).toEqual([])
+  })
+
+  it("the live read failed: a stored copy under the ceiling answers, is not kept, and the database is asked again next time", async () => {
+    const { readPlayerComps } = await import("@/lib/flow-items/read")
+    const { PLAYER_COMPS_STALE_CEILING_MS } = await import("@/lib/flow-items/player-comps-store")
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    try {
+      store.value = stored({ stale: true, ageMs: PLAYER_COMPS_STALE_CEILING_MS })
+      state.queue.push({ data: null, error: { message: "down" } }, { data: [], error: null }, { data: [], error: null })
+      expect(await readPlayerComps()).toEqual({ ok: true, value: storedValue })
+      expect(warn).toHaveBeenCalledTimes(1)
+      expect(String(warn.mock.calls[0][0])).toContain("down")
+      ok()
+      const again = await readPlayerComps()
+      expect(rpcCalls()).toBe(6)
+      if (again.ok) expect(again.value.all).toEqual([])
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
+  it("the live read failed and the stored copy is past the ceiling: the failure is the answer", async () => {
+    const { readPlayerComps } = await import("@/lib/flow-items/read")
+    const { PLAYER_COMPS_STALE_CEILING_MS } = await import("@/lib/flow-items/player-comps-store")
+    store.value = stored({ stale: true, ageMs: PLAYER_COMPS_STALE_CEILING_MS + 1 })
+    state.queue.push({ data: null, error: { message: "down" } }, { data: [], error: null }, { data: [], error: null })
+    expect(await readPlayerComps()).toEqual({ ok: false, error: "down" })
+  })
+
+  it("a live read that answered without the age ladder is returned as it is, not swapped for an older copy", async () => {
+    const { readPlayerComps } = await import("@/lib/flow-items/read")
+    store.value = stored({ stale: true, ageMs: 2 * 60 * 60_000 })
+    state.queue.push({ data: [], error: null }, { data: [], error: null }, { data: null, error: { message: "age down" } })
+    const r = await readPlayerComps()
+    expect(r).toMatchObject({ ok: true })
+    if (r.ok) expect(r.value).toMatchObject({ all: [], freshByAge: [] })
+  })
+
+  it("no stored copy, or a stored read that throws: the database is read as before", async () => {
+    const { readPlayerComps, __resetPlayerCompsCache } = await import("@/lib/flow-items/read")
+    ok()
+    expect(await readPlayerComps()).toMatchObject({ ok: true })
+    expect(rpcCalls()).toBe(3)
+    __resetPlayerCompsCache()
+    store.fail = true
+    ok()
+    expect(await readPlayerComps()).toMatchObject({ ok: true })
+    expect(rpcCalls()).toBe(6)
+  })
+
+  it("only the stored window is asked for: another window goes straight to the database", async () => {
+    const { readPlayerComps } = await import("@/lib/flow-items/read")
+    store.value = stored()
+    ok()
+    await readPlayerComps(7)
+    expect(store.calls).toBe(0)
+    expect(rpcCalls()).toBe(3)
+  })
+
+  it("concurrent page reads share one stored read", async () => {
+    const { readPlayerComps } = await import("@/lib/flow-items/read")
+    store.value = stored()
+    const [a, b] = await Promise.all([readPlayerComps(), readPlayerComps()])
+    expect(a).toEqual(b)
+    expect(store.calls).toBe(1)
+  })
+
+  it("the database-only reader never asks for the stored copy and never takes an answer that came from it", async () => {
+    const { readPlayerComps, readPlayerCompsLive, readPlayerCompsLiveDetailed } = await import("@/lib/flow-items/read")
+    let t = 9_000_000
+    const now = () => t
+    store.value = stored()
+    await readPlayerComps(30, now) // this instance now holds the STORED ladders
+    expect(rpcCalls()).toBe(0)
+    const callsBefore = store.calls
+    ok()
+    const live = await readPlayerCompsLive(30, now)
+    expect(rpcCalls()).toBe(3)
+    expect(store.calls).toBe(callsBefore)
+    if (live.ok) expect(live.value.all).toEqual([])
+    // ...and its own read is kept as a database read: asked again inside the TTL, no second read.
+    t += 1_000
+    const d = await readPlayerCompsLiveDetailed(30, now)
+    expect(rpcCalls()).toBe(3)
+    expect(d).toMatchObject({ complete: true, read: { ok: true } })
+    // A page read on the same instance now gets the newer database read, not the stored copy.
+    const page = await readPlayerComps(30, now)
+    if (page.ok) expect(page.value.all).toEqual([])
+  })
+
+  it("a stored copy that arrives AFTER this instance's own database read does not replace it", async () => {
+    const { readPlayerComps, readPlayerCompsLive, readPlayerCompsLiveDetailed } = await import("@/lib/flow-items/read")
+    const t = 3_000_000
+    const now = () => t
+    let release: () => void = () => {}
+    store.gate = new Promise<void>((r) => (release = r))
+    store.value = stored()
+    const page = readPlayerComps(30, now) // waits on the stored read
+    ok()
+    await readPlayerCompsLive(30, now) // the database read lands first
+    expect(rpcCalls()).toBe(3)
+    release()
+    expect(await page).toEqual({ ok: true, value: storedValue })
+    // The kept answer is still the database read: the database-only reader takes it without a new read.
+    expect(await readPlayerCompsLiveDetailed(30, now)).toMatchObject({ complete: true, read: { ok: true, value: { all: [] } } })
+    expect(rpcCalls()).toBe(3)
+  })
+
+  it("the detailed reader says when the database was asked and whether every ladder answered", async () => {
+    const { readPlayerCompsLiveDetailed } = await import("@/lib/flow-items/read")
+    let t = 7_000_000
+    const now = () => t
+    state.queue.push({ data: [], error: null }, { data: [], error: null }, { data: null, error: { message: "age down" } })
+    expect(await readPlayerCompsLiveDetailed(30, now)).toMatchObject({ complete: false, readAt: 7_000_000, read: { ok: true } })
+    t = 7_000_500
+    ok()
+    expect(await readPlayerCompsLiveDetailed(30, now)).toMatchObject({ complete: true, readAt: 7_000_500 })
   })
 })
 

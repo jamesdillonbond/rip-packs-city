@@ -5,9 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { cleanup, render, screen } from "@testing-library/react"
 import type { AgeCompRow, CompRow, MflDailyRow } from "@/lib/flow-items/read"
 
-const h = vi.hoisted(() => ({ comps: vi.fn(), ages: vi.fn(), daily: vi.fn() }))
+// 2026-12-26: `comps` stands for readPlayerCompsLive (the database). `storedFirst` stands for readPlayerComps, which
+// may answer from the stored hourly ladders: this board stamps a read time, so it must never call it.
+const h = vi.hoisted(() => ({ comps: vi.fn(), storedFirst: vi.fn(), ages: vi.fn(), daily: vi.fn() }))
 vi.mock("@/lib/supabase", () => ({ supabaseAdmin: {}, supabase: {} }))
-vi.mock("@/lib/flow-items/read", async (orig) => ({ ...(await orig<typeof import("@/lib/flow-items/read")>()), readPlayerComps: h.comps, readMflAgeMultipliers: h.ages, readMflDailyActivity: h.daily }))
+vi.mock("@/lib/flow-items/read", async (orig) => ({ ...(await orig<typeof import("@/lib/flow-items/read")>()), readPlayerCompsLive: h.comps, readPlayerComps: h.storedFirst, readMflAgeMultipliers: h.ages, readMflDailyActivity: h.daily }))
 
 import { ageEffects, fetchMflPlayerPrices, pulledByAge, pulledPremiums, unreadParts } from "@/lib/insights/mfl-player-prices"
 import MflPlayerPricesBoard, { shortUsd, times } from "@/components/item-collection/MflPlayerPrices"
@@ -53,6 +55,15 @@ describe("the numbers", () => {
 })
 
 describe("the read", () => {
+  it("reads the ladders from the database, never through the reader that may answer from the stored hourly copy", async () => {
+    h.storedFirst.mockClear()
+    h.comps.mockClear()
+    await fetchMflPlayerPrices(NOW)
+    expect(h.comps).toHaveBeenCalledTimes(1)
+    expect(h.comps).toHaveBeenCalledWith(30)
+    expect(h.storedFirst).not.toHaveBeenCalled()
+  })
+
   it("reads every part, with the transfer window's pace", async () => {
     const p = await fetchMflPlayerPrices(NOW)
     expect(unreadParts(p)).toEqual([])

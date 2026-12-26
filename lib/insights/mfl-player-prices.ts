@@ -10,7 +10,7 @@
 //   * "just pulled" is compared like for like: the same mix of ratings and positions on both sides. Pulled Players
 //     are also younger on average, and the page says so: the gap is not all freshness.
 
-import { AGE_MULTIPLIER_MIN_SALES, FRESH_DAYS, readMflAgeMultipliers, readMflDailyActivity, readPlayerComps, type AgeCompRow, type AgeMultiplier, type CompRow, type MflDailyRow } from "@/lib/flow-items/read"
+import { AGE_MULTIPLIER_MIN_SALES, FRESH_DAYS, readMflAgeMultipliers, readMflDailyActivity, readPlayerCompsLive, type AgeCompRow, type AgeMultiplier, type CompRow, type MflDailyRow } from "@/lib/flow-items/read"
 import { MFL_WINDOW_OPENED, mflSeasonNow, windowPace } from "@/lib/flow-items/mfl-season"
 
 export const PRICE_DAYS = 30
@@ -120,9 +120,11 @@ export const EMPTY_MFL_PLAYER_PRICES: MflPlayerPrices = {
 
 /** Throws only when nothing at all was read: one failed part is that part's null, not the board's outage. */
 export async function fetchMflPlayerPrices(now: number = Date.now()): Promise<MflPlayerPrices> {
-  const [comps, ages, daily] = await Promise.all([readPlayerComps(PRICE_DAYS), readMflAgeMultipliers(), readMflDailyActivity(PRICE_DAYS)])
+  // readPlayerCompsLive, not readPlayerComps: this board shows WHEN its prices were read, so it reads the
+  // database and never the stored hourly ladders (2026-12-26, lib/flow-items/player-comps-store.ts).
+  const [comps, ages, daily] = await Promise.all([readPlayerCompsLive(PRICE_DAYS), readMflAgeMultipliers(), readMflDailyActivity(PRICE_DAYS)])
   if (!comps.ok && !ages.ok && !daily.ok) throw new Error(`mfl player prices: ${comps.error}`)
-  // readPlayerComps answers [] when only the age ladder failed; the ladder is never truly empty while Players sell.
+  // readPlayerCompsLive answers [] when only the age ladder failed; the ladder is never truly empty while Players sell.
   const byAge = comps.ok && comps.value.freshByAge?.length ? comps.value.freshByAge : null
   return {
     ...EMPTY_MFL_PLAYER_PRICES,

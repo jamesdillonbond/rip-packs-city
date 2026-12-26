@@ -100,6 +100,7 @@ export type BoardCacheKey =
   | "pinnacle-pack-reality"
   | "trade-in"
   | "mfl-player-prices"
+  | "mfl-player-comps"
 
 /** The hot boards the cron proactively warms. `label` feeds the cron's per-board
  *  telemetry; `key` is the snapshot row + the value each page passes to the cache. */
@@ -190,6 +191,11 @@ export const WARM_BOARDS: { key: BoardCacheKey; label: string; warmEveryMs?: num
   // copy first: these are 30-day medians, so an hour is fresh enough and a render no longer runs the
   // ladders. See lib/insights/mfl-player-prices-default.ts.
   { key: "mfl-player-prices", label: "MFL Player prices", warmEveryMs: 60 * 60 * 1000 },
+  // 2026-12-26: NOT a board. The three MFL price ladders every Player page, the holdings read and the
+  // concierge price from (65 to 93 three-ladder reads an hour at ~28,600 blocks each, measured 2:37 PM PT).
+  // Stored HOURLY and read first by readPlayerComps; a 30-day ladder moves little in an hour. Nothing
+  // renders this row directly. See lib/flow-items/player-comps-store.ts.
+  { key: "mfl-player-comps", label: "MFL price ladders", warmEveryMs: 60 * 60 * 1000 },
 ]
 
 /**

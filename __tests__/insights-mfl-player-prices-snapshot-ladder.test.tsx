@@ -14,9 +14,11 @@ import { renderToStaticMarkup } from "react-dom/server"
 import { stripComments } from "../scripts/lib/strip-comments.mjs"
 import type { AgeCompRow, CompRow, MflDailyRow } from "@/lib/flow-items/read"
 
-const h = vi.hoisted(() => ({ comps: vi.fn(), ages: vi.fn(), daily: vi.fn() }))
+// 2026-12-26: `comps` stands for readPlayerCompsLive (the database). `storedFirst` stands for readPlayerComps, which
+// may answer from the stored hourly ladders: this board stamps a read time, so it must never call it.
+const h = vi.hoisted(() => ({ comps: vi.fn(), storedFirst: vi.fn(), ages: vi.fn(), daily: vi.fn() }))
 vi.mock("@/lib/supabase", () => ({ supabaseAdmin: {}, supabase: {} }))
-vi.mock("@/lib/flow-items/read", async (orig) => ({ ...(await orig<typeof import("@/lib/flow-items/read")>()), readPlayerComps: h.comps, readMflAgeMultipliers: h.ages, readMflDailyActivity: h.daily }))
+vi.mock("@/lib/flow-items/read", async (orig) => ({ ...(await orig<typeof import("@/lib/flow-items/read")>()), readPlayerCompsLive: h.comps, readPlayerComps: h.storedFirst, readMflAgeMultipliers: h.ages, readMflDailyActivity: h.daily }))
 
 const ladder = vi.hoisted(() => ({ calls: [] as unknown[][], result: null as null | { payload: Record<string, unknown>; source: string } }))
 vi.mock("@/lib/insights/board-cache", async (orig) => ({
