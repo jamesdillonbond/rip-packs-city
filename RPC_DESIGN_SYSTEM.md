@@ -579,10 +579,22 @@ The Phase 1 surface is read-plane only. Agent execution / writes / on-chain tran
   - ⚠ **Before folding or paging a control, grep `e2e/` for a test that waits on it.** Folding the
     binder's selects reddened E2E DOM Smoke for 40 minutes on 12-25 (the iOS 16px test waits for a
     visible `<select>`); `npm run preflight` does not run e2e. Case: `docs/reference/testing-and-ci.md`.
-  - **A table that is crushed on a phone gets a minimum width and scrolls in its wrapper**
-    (`.rpc-fb-recap-table`, the Fast Break recap: rows were ~180px tall), the same as the
-    site's other tables. A page-level `minHeight: 100vh` around an empty state leaves a blank
-    screen above whatever follows it on a phone (the Sets tab with no wallet).
+  - **A table whose rows have one long cell stacks on a phone** (`.rpc-fb-recap-table`, the Fast
+    Break recap, 12-26): the table is one grid, each row sits on its columns (`subgrid`), and
+    the long cell takes a second line. Cell padding and the row line live in the stylesheet,
+    not inline, or the phone rules cannot move them. Give the table, each row and each header
+    its role explicitly (`role="table"`, `"row"`, `"columnheader"`, `"rowheader"`): a `display`
+    change must not cost a screen reader the table. The lint ratchet refuses `role="cell"` on
+    a `td` and `role="rowgroup"` on thead / tbody; leave those implicit. (The 12-25 first try, a
+    420px minimum and a sideways scroll, left the key column off the screen.)
+  - **A caution next to a folded description** is its own paragraph after the fold, drawn like
+    the intro and not as fine print (Trade-In Auctions, Top Shot This, 12-26).
+  - **`.rpc-sr-on-phone`** clips words a phone has no room to draw (a button's second word, a
+    helper line) and keeps them for screen readers; never `display: none`. Put a `{" "}`
+    between the clipped word and its neighbour or the button's name loses its space. A chip
+    has a transition on padding: measure a width change after it settles, not in the same tick.
+  - A page-level `minHeight: 100vh` around an empty state leaves a blank screen above whatever
+    follows it on a phone (the Sets tab with no wallet).
   - Pinned by `__tests__/phone-design-pass-2026-12-25.test.tsx` and
     `phone-design-pass-round-three-2026-12-25.test.tsx`; the pixels are read with
     `scripts/qa/mobile-sweep.mjs`.
