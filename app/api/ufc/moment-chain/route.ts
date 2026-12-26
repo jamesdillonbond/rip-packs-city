@@ -20,6 +20,8 @@ import { NextRequest, NextResponse } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
 import { apiErrorResponse } from "@/lib/api-error"
 import { boundedRead } from "@/lib/api/bounded-read"
+// The own-copy read falls through to the indexer when it fails; nothing logged that (lib/api/logged-bounded-read.ts).
+import { loggedBoundedRead } from "@/lib/api/logged-bounded-read"
 import { UFC_APTOS_KNOWN_WALLETS, raribleAptosCollectionUrl } from "@/lib/ufc-aptos"
 
 export const dynamic = "force-dynamic"
@@ -48,7 +50,7 @@ function aptosAnswer(tokenDataId: string, collectionId: string | null, holder: s
 /** The answer from RPC's own copy, or null when that copy cannot answer (not current, unmapped, failed read). */
 async function fromOwnCopy(edition: string, serial: number): Promise<NextResponse | null> {
   try {
-    const { data, error } = await boundedRead(
+    const { data, error } = await loggedBoundedRead(
       supabaseAdmin.rpc("get_ufc_moment_chain", { p_edition_id: edition, p_serial: serial }),
       "api/ufc/moment-chain/get_ufc_moment_chain",
     )

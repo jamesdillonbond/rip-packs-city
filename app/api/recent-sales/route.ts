@@ -10,6 +10,8 @@ import { createClient } from "@supabase/supabase-js";
 import { getCollection, COLLECTION_UUID_BY_SLUG } from "@/lib/collections";
 import { apiErrorResponse } from "@/lib/api-error";
 import { boundedRead } from "@/lib/api/bounded-read";
+// The price read leaves every row without its FMV when it fails; nothing logged that (lib/api/logged-bounded-read.ts).
+import { loggedBoundedRead } from "@/lib/api/logged-bounded-read";
 import { ownLookup } from "@/lib/safe-lookup";
 
 const supabase: any = createClient(
@@ -123,7 +125,7 @@ export async function GET(req: NextRequest) {
   );
   const fmvByEdition = new Map<string, number>();
   if (editionIds.length > 0) {
-    const { data: fmvRows } = await boundedRead(supabase
+    const { data: fmvRows } = await loggedBoundedRead(supabase
       .from("fmv_current")
       .select("edition_id, fmv_usd")
       .in("edition_id", editionIds), "api/recent-sales/fmv_current");

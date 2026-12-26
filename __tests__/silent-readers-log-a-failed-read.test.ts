@@ -24,6 +24,9 @@ import { observedOpensAsOf } from "@/lib/pack-dist/observed-as-of"
 import { linkedPaniniUsernames } from "@/lib/panini/linked-value"
 import { readPoolExtras } from "@/lib/giveaways/pool-extras"
 import { readHeldPackTotal } from "@/lib/packs/held-pack-total"
+import { CANDY_LIVE_SOURCE, CANDY_STORED_SOURCE, candyMarketBoardSource } from "@/lib/candy/stored-market-board"
+import { fetchPaniniChipFacts } from "@/lib/panini/edition-insight-chips"
+import { readRecentSaleShare } from "@/lib/collection-stats/read"
 
 let errorSpy: ReturnType<typeof vi.spyOn>
 const lines = (): string[] => errorSpy.mock.calls.map((c: unknown[]) => String(c[0]))
@@ -122,6 +125,52 @@ describe("readers that answer 'nothing' on a failed read now leave a line", () =
     ])
   })
 
+  // ── Third batch, 2026-12-26 4:50 AM PT ──────────────────────────────────────
+
+  it("Candy board stamp: a failed stamp read answers the live board AND leaves a line", async () => {
+    const out = await candyMarketBoardSource(stubDb({ data: null, error: TIMEOUT }), Date.parse("2026-12-26T12:00:00Z"))
+    expect(out).toBe(CANDY_LIVE_SOURCE)
+    expect(lines()).toEqual(["[api/market/candy_board_stamp] read failed (57014): canceling statement due to statement timeout"])
+  })
+
+  it("Candy board stamp: a fresh stamp, an old stamp and no stamp row are answers and leave no line", async () => {
+    const now = Date.parse("2026-12-26T12:00:00Z")
+    expect(await candyMarketBoardSource(stubDb({ data: [{ refreshed_at: "2026-12-26T11:50:00Z" }], error: null }), now)).toBe(CANDY_STORED_SOURCE)
+    expect(await candyMarketBoardSource(stubDb({ data: [{ refreshed_at: "2026-12-26T06:00:00Z" }], error: null }), now)).toBe(CANDY_LIVE_SOURCE)
+    expect(await candyMarketBoardSource(stubDb({ data: [], error: null }), now)).toBe(CANDY_LIVE_SOURCE)
+    expect(lines()).toEqual([])
+  })
+
+  it("Panini edition chips: four failed reads earn no chip fact AND leave four lines", async () => {
+    const out = await fetchPaniniChipFacts("ext-1", stubDb({ data: null, error: TIMEOUT }))
+    expect(out).toEqual({ dealPct: null, stillInPacks: null, floorChangePct: null, bidPctOfAsk: null })
+    expect(lines().sort()).toEqual(
+      ["deals", "movers", "spread", "squeeze"].map((k) => `[panini-chip/${k}] read failed (57014): canceling statement due to statement timeout`),
+    )
+  })
+
+  it("Panini edition chips: an edition on no board is an answer and leaves no line", async () => {
+    const out = await fetchPaniniChipFacts("ext-1", stubDb({ data: [], error: null }))
+    expect(out).toEqual({ dealPct: null, stillInPacks: null, floorChangePct: null, bidPctOfAsk: null })
+    expect(lines()).toEqual([])
+  })
+
+  it("recent-sale share: a failed read withholds the figure AND leaves a line", async () => {
+    const out = await readRecentSaleShare(stubDb({ data: null, error: TIMEOUT }) as never, "nba_top_shot", "overview/page")
+    expect(out).toEqual({ recent_sale_pct: null, recent_sale_count: null, recent_sale_editions: null, recent_sale_as_of: null, recent_sale_failed: true })
+    expect(lines()).toEqual(["[overview/page/mv_collection_recent_sale_share] read failed (57014): canceling statement due to statement timeout"])
+  })
+
+  it("recent-sale share: a collection with no row, and a row too old to publish, leave no line", async () => {
+    const now = Date.parse("2026-12-26T12:00:00Z")
+    await readRecentSaleShare(stubDb({ data: [], error: null }) as never, "nba_top_shot", "overview/page", now)
+    const old = [{ editions: 10, editions_sold_30d: 4, recent_sale_pct: 40, computed_at: "2026-12-26T02:00:00Z" }]
+    const out = await readRecentSaleShare(stubDb({ data: old, error: null }) as never, "nba_top_shot", "overview/page", now)
+    expect(out.recent_sale_failed).toBe(true)
+    expect(out.recent_sale_pct).toBeNull()
+    expect(lines()).toEqual([])
+  })
+
   it("a read that never settles is logged under the timeout code", async () => {
     vi.stubEnv("API_DB_READ_TIMEOUT_MS", "15")
     try {
@@ -195,6 +244,9 @@ describe("library readers that answer 'nothing': none goes back to the silent he
     "lib/giveaways/drop-meta.ts",
     "lib/insights/rookie-cohort-stats.ts",
     "app/api/public/trophy-challenges/live/route.ts",
+    // Third batch, 4:50 AM PT the same day.
+    "lib/panini/edition-insight-chips.ts",
+    "lib/candy/stored-market-board.ts",
   ]
 
   it("each still makes a bounded read, through the logged helper only", () => {
@@ -244,6 +296,18 @@ describe("routes with one logged main read: the side reads that drop a failure a
     ["app/api/candy-pack-market/route.ts", "candy-pack-market/market", false],
     ["app/api/candy-pack-market/route.ts", "candy-pack-market/image", true],
     ["app/api/candy-pack-market/route.ts", "candy-pack-market/other-products-pending", true],
+    // Third batch, 4:50 AM PT the same day.
+    ["lib/collection-stats/read.ts", "/get_collection_stats", false],
+    ["lib/collection-stats/read.ts", "/mv_collection_recent_sale_share", true],
+    ["app/api/ufc/moment-chain/route.ts", "api/ufc/moment-chain/get_ufc_moment_chain", true],
+    ["app/api/ufc/moment-chain/route.ts", "api/ufc/moment-chain/ufc_aptos_collections", false],
+    ["app/api/recent-sales/route.ts", "api/recent-sales/edition_lookup", false],
+    ["app/api/recent-sales/route.ts", "api/recent-sales/fmv_current", true],
+    ["app/api/physical/claims/route.ts", "api/physical/claims/list", false],
+    ["app/api/physical/claims/route.ts", "api/physical/claims/prices", true],
+    ["app/api/badges/route.ts", "api/badges/autographs", false],
+    ["app/api/badges/route.ts", "api/badges/badge_editions", true],
+    ["app/api/public/mfl/api-sync/route.ts", "mfl-api-sync/run", true],
   ]
 
   /** Which helper makes the read carrying this label: the nearest call before the label string. */

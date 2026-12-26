@@ -13,7 +13,9 @@
 // No FMV confidence (internal only, 10-18).
 
 import { supabaseAdmin } from "@/lib/supabase"
-import { boundedRead } from "@/lib/api/bounded-read"
+// A chip read that fails earns no chip, and until 2026-12-26 nothing recorded that it failed
+// (lib/api/logged-bounded-read.ts).
+import { loggedBoundedRead as boundedRead } from "@/lib/api/logged-bounded-read"
 
 export interface PaniniChipFacts {
   /**

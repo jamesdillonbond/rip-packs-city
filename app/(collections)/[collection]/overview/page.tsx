@@ -13,6 +13,7 @@ import { Suspense } from "react";
 import { CollectionMarketCapTile } from "@/components/entity/MarketCapTile";
 import { getCollectionByUrlSlug } from "@/lib/collection-slug";
 import { readCollectionStatsForPage } from "@/lib/collection-stats/read";
+import { logFailedRead } from "@/lib/api/logged-bounded-read";
 import PaniniPropertyGrid from "@/components/collection/PaniniPropertyGrid";
 import CandyBrowseStrip from "@/components/candy/CandyBrowseStrip";
 import WeekTopLinesStrip from "@/components/allday/WeekTopLinesStrip";
@@ -75,7 +76,9 @@ export default async function OverviewPage({
   let initialStats: Record<string, unknown> | null = null;
   const seed = await readCollectionStatsForPage(collection);
   if (seed.ok) initialStats = seed.stats;
-  else if (seed.kind === "unavailable") console.log("[overview/page] stats seed unavailable; client will read live");
+  // 2026-12-26: with its cause. The line said only "stats seed unavailable", at info level, so a seed that failed
+  // on every regeneration left nothing to tell a timeout from a broken function. The client still reads live.
+  else if (seed.kind === "unavailable") logFailedRead("overview/page/stats-seed", seed.error);
   return (
     <CollectionOverviewClient
       collection={collection}

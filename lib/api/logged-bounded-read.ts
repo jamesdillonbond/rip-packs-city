@@ -76,7 +76,11 @@ function isNoRowAnswer(error: unknown): boolean {
   }
 }
 
-function logFailedRead(label: string, cause: unknown): void {
+/**
+ * The line itself, for a caller that already holds a failed read's error and whose own log said only that the
+ * read failed (the overview page's stats seed, 2026-12-26). Cannot throw.
+ */
+export function logFailedRead(label: string, cause: unknown): void {
   try {
     const rec = (cause !== null && typeof cause === "object" ? cause : {}) as { code?: unknown; message?: unknown }
     const code = typeof rec.code === "string" && rec.code !== "" ? rec.code : "no code"

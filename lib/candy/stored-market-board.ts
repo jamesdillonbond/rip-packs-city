@@ -23,7 +23,9 @@
 // future stamp all answer "live": the worst case is the view, as before — never
 // a stale board served as the market.
 
-import { boundedRead } from "@/lib/api/bounded-read"
+// A stamp read that fails answers "live", the heavier read; until 2026-12-26 nothing recorded that it had
+// (lib/api/logged-bounded-read.ts).
+import { loggedBoundedRead as boundedRead } from "@/lib/api/logged-bounded-read"
 
 export const CANDY_LIVE_BOARD = "candy_market_board"
 export const CANDY_STORED_BOARD = "mv_candy_market_board"

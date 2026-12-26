@@ -19,6 +19,8 @@ import { NextRequest, NextResponse } from "next/server"
 import { supabaseAdmin as supabase } from "@/lib/supabase"
 import { apiErrorResponse } from "@/lib/api-error"
 import { boundedRead } from "@/lib/api/bounded-read"
+// The price read answers `prices_unavailable` when it fails; nothing logged why (lib/api/logged-bounded-read.ts).
+import { loggedBoundedRead } from "@/lib/api/logged-bounded-read"
 import { bumpAnonRates } from "@/lib/abuse/anon-rate"
 import { NO_STORE, physicalBad as bad, physicalGate as gate, UUID_RE as UUID } from "@/lib/physical/api-gate"
 import { pickPrice, type PriceRow } from "@/lib/physical/claim-list"
@@ -86,7 +88,7 @@ export async function GET(req: NextRequest) {
   let pricesError = false
   for (let i = 0; i < ids.length; i += 200) {
     const chunk = ids.slice(i, i + 200)
-    const pr = await boundedRead(
+    const pr = await loggedBoundedRead(
       supabase.from("tcg_single_prices").select("single_id, sub_type, market_usd, priced_on").in("single_id", chunk).limit(1000),
       "api/physical/claims/prices",
     )

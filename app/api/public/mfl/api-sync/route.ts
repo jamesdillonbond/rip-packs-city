@@ -17,6 +17,8 @@
 import { NextRequest, NextResponse } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
 import { boundedRead } from "@/lib/api/bounded-read"
+// The run-row read files "run row unreadable" when it fails, without the cause (lib/api/logged-bounded-read.ts).
+import { loggedBoundedRead } from "@/lib/api/logged-bounded-read"
 import { MFL_API_READER_SOURCE, MFL_APP_ORIGIN } from "@/lib/flow-items/mfl-api-reader"
 
 export const dynamic = "force-dynamic"
@@ -98,7 +100,7 @@ export async function POST(req: NextRequest) {
 
   if (finish) {
     // One pipeline_runs row per reader run, from what the run row SAYS landed (not this call's counts).
-    const run = await boundedRead(
+    const run = await loggedBoundedRead(
       db.from("mfl_api_sync_runs").select("listings_complete,listings_seen,players_seen,note,started_at").not("finished_at", "is", null).order("finished_at", { ascending: false }).limit(1).maybeSingle(),
       "mfl-api-sync/run",
     )

@@ -3,6 +3,8 @@ import { createClient } from "@supabase/supabase-js"
 import { sanitizeOrIlikeValue } from "@/lib/postgrest-safe"
 import { apiErrorResponse } from "@/lib/api-error"
 import { boundedRead } from "@/lib/api/bounded-read"
+// The last-sync read answers `lastSync: null` when it fails; nothing logged that (lib/api/logged-bounded-read.ts).
+import { loggedBoundedRead } from "@/lib/api/logged-bounded-read"
 import { AUTOGRAPH_BADGE_SLUG, AUTOGRAPH_BADGE_TITLE } from "@/lib/autographs"
 
 const supabase = createClient(
@@ -242,7 +244,7 @@ export async function GET(req: NextRequest) {
 
     // Last sync timestamp
     const syncT0 = Date.now()
-    const { data: syncData } = await boundedRead(supabase
+    const { data: syncData } = await loggedBoundedRead(supabase
       .from("badge_editions")
       .select("updated_at")
       .order("updated_at", { ascending: false })

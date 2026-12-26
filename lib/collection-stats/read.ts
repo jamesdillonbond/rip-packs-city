@@ -15,6 +15,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { supabaseAdmin } from "@/lib/supabase"
 import { boundedRead } from "@/lib/api/bounded-read"
+// The recent-sale share answers "no figure" when its read fails; nothing logged that (lib/api/logged-bounded-read.ts).
+import { loggedBoundedRead } from "@/lib/api/logged-bounded-read"
 import { readPaniniCoverage } from "@/lib/panini/coverage"
 import { readUfcAptosSupplyTotals } from "@/lib/ufc-aptos-supply"
 import { readUfcAptosSupplyBoards } from "@/lib/ufc-aptos-supply-boards"
@@ -186,7 +188,7 @@ export async function readRecentSaleShare(
   now: number = Date.now(),
 ): Promise<RecentSaleShare> {
   try {
-    const { data, error } = await boundedRead(
+    const { data, error } = await loggedBoundedRead(
       (client as any)
         .from("mv_collection_recent_sale_share")
         .select("editions,editions_sold_30d,recent_sale_pct,computed_at")

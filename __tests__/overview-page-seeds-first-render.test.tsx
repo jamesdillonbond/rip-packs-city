@@ -38,6 +38,31 @@ describe("overview page seeds the client from the shared reader", () => {
     read.mockResolvedValueOnce({ ok: false, kind: "unavailable", error: new Error("timeout") })
     expect(await renderPage()).toBeNull()
   })
+  // 2026-12-26: the failed seed is logged WITH its cause. The line used to say only "stats seed unavailable".
+  it("a failed seed leaves one line that carries the code and the message", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {})
+    try {
+      read.mockResolvedValueOnce({ ok: false, kind: "unavailable", error: { code: "57014", message: "canceling statement due to statement timeout" } })
+      expect(await renderPage()).toBeNull()
+      expect(spy.mock.calls.map((c) => String(c[0]))).toEqual([
+        "[overview/page/stats-seed] read failed (57014): canceling statement due to statement timeout",
+      ])
+    } finally {
+      spy.mockRestore()
+    }
+  })
+  it("a seed that answered, and a slug the RPC does not know, leave no line", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {})
+    try {
+      read.mockResolvedValueOnce({ ok: true, stats: { edition_count: 5 } })
+      await renderPage()
+      read.mockResolvedValueOnce({ ok: false, kind: "not_found", body: { error: "unknown collection" } })
+      await renderPage("nope")
+      expect(spy.mock.calls).toEqual([])
+    } finally {
+      spy.mockRestore()
+    }
+  })
   it("seeds NULL when the slug is unknown to the RPC", async () => {
     read.mockResolvedValueOnce({ ok: false, kind: "not_found", body: { error: "unknown collection" } })
     expect(await renderPage("nope")).toBeNull()
