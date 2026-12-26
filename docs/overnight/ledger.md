@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-26 · 3:33 PM PT — 🗄 DATA — Trevor's remaining 27 physical cards cleared; he is taking fresh photos of the whole binder (Cowork cloud, Trevor 3:32 PM PT: "Clear them all out and I'll take fresh photos of them all")
+- **What.** The 27 `physical_card_claims` rows added from that morning's binder photos were deleted from his own account, after a copy was saved. The table is empty. His sealed list was not touched.
+- **Revert:** Project doc `claude/physical-cards-cleared-backup-2026-12-26.md`, "Second clear"; re-add through `import_raw_card_claims`.
+
 ### 2026-12-26 · 3:26 PM PT — 🩹 CODE — MFL price ladders are read from a copy stored once an hour: every cold server instance read all three from the database, and the slowest ran past its 8 s bound after each deploy (Claude Code cloud, evening-audit thread, Trevor 11:15 AM PT 12-26: "Keep going")
 
 - **Why.** `readPlayerComps` prices every MFL Player page, the holdings read, the squad value and the concierge from three collection-wide ladders that take no Player argument. Each server instance kept a complete read for ten minutes, so every cold instance and every expiry read all three again. `pg_stat_statements` at 2:37 PM PT: `get_mfl_fresh_age_ladder` 18,426 calls at a mean of 1.64 s and about 15,000 blocks, `get_mfl_comp_ladder_fresh` 20,128 at 0.78 s and 8,000, `get_mfl_comp_ladder` 21,872 at 0.58 s and 5,600. The age ladder was called 20 times in the 19 minutes from 2:37 to 2:56 PM with no deploy in between (about 63 an hour) and 278 times in the three hours before, across several deploys (93 an hour). It ran past the 8 s bound 14 times in the 23 hours to 2:35 PM, most of them on a cold instance right after a deploy, and twice more at 2:27 PM on this afternoon's deploy.
