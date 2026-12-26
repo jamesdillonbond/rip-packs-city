@@ -33,7 +33,7 @@ import { join } from "node:path"
 
 const MIGRATION = join(
   process.cwd(),
-  "supabase/migrations/20261224182518_audit_20261224_challenge_ingest_keeps_the_reward_ladder_and_step_size.sql",
+  "supabase/migrations/20261226183552_audit_20261226_challenge_cost_counts_listings_before_estimates.sql",
 )
 
 const sql = () => readFileSync(MIGRATION, "utf8")
@@ -112,7 +112,7 @@ describe("refresh_challenge_costs reads pack_ev_latest once, not once per challe
       .sort()
     expect(defining.length).toBeGreaterThan(0)
     expect(defining[defining.length - 1]).toBe(
-      "20261224182518_audit_20261224_challenge_ingest_keeps_the_reward_ladder_and_step_size.sql",
+      "20261226183552_audit_20261226_challenge_cost_counts_listings_before_estimates.sql",
     )
   })
 })

@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-26 · 10:36 AM PT — 🗄 DB + 📝 TESTS — A quest's cost counts real listings before RPC's estimates; "Lock Up an Ultimate" reads $380, not $125 (Claude cloud thread, Trevor 10:34 AM PT: "Put it live")
+
+- **What was wrong.** The cheapest Moment for a step was picked by `COALESCE(low_ask, fmv_usd)`, so an estimate for a Moment nobody is selling could beat every listing. The card said $125.00 "at today's lowest asks" for `298:9698` (Skyline, LA Clippers, 1 of 1, 0 listed). On Top Shot's own marketplace at about 10:30 AM PT the cheapest listed NBA Ultimate was $380 (`211:8249`, Bob Pettit); the cheaper listed Ultimates are all WNBA, which the quest's wording leaves out. Found by the 12-25 launch read.
+- **What shipped.** Migration `20261226183552`: `(low_ask IS NULL)` is the first sort key in `get_active_challenges`, `get_challenge_plan` (rank and `pick`) and `refresh_challenge_costs`, then `refresh_challenge_costs()` run once. Live bodies match the file (md5 of `prosrc`), grants unchanged.
+- **Blast radius.** 13 active quests read both ways the same minute: 12 identical. Panini challenges price from listings only and were never affected.
+- **Checks.** New cases in the three pinned SQL tests fail on the old bodies and pass on the new ones, with a control that an estimate still prices a step with nothing listed; 377 DB-invariant files.
+- **Left open.** Whether copies of one Moment count for "Christmas Top Shot Debut Starting 5" (12-25 read, nba-top-shot.md).
+- **Revert:** re-apply the bodies from `20261224182353` (the two readers) and `20261224182518` (`refresh_challenge_costs`), then `SELECT public.refresh_challenge_costs();`, and revert this commit.
+
 ### 2026-12-26 · 10:00 AM PT — 🛡 FIREWALL + 🗄 DB + 🩹 CODE — The MFL crawler is challenged, the Panini Ingest warning measures the right thing, and two functions nothing calls are dropped (Claude Code, Trevor's box, Trevor ~9:45 AM PT: "Do it all")
 
 - **Crawler (queue item 46, option b).** Measured first: network 3257 (GTT) made 27,111 requests in the 30 minutes to 9:50 AM PT, 27,098 of them under the one Chrome 145 user agent, so the pair matches one visitor. Rule "MFL page crawler - GTT Chrome 145" published 9:54 AM PT, action Challenge, beside the four rules already there. That network by minute: 501 at 9:53, 236, 28, 14, 6, 2 at 9:58. Control: the same user agent from Trevor's own network got 200 on three pages (home, Top Shot, MFL). The connector could neither read nor write the firewall (404), so it was made in the dashboard. **Revert:** switch the rule off there.

@@ -54,7 +54,7 @@ BEGIN
   elig AS (
     SELECT cse.challenge_id, cse.slot_order, COALESCE(fl.low_ask, mv.fmv_usd) AS cost,
            row_number() OVER (PARTITION BY cse.challenge_id, cse.slot_order
-                              ORDER BY COALESCE(fl.low_ask, mv.fmv_usd) ASC NULLS LAST, cse.external_id) AS rn
+                              ORDER BY (fl.low_ask IS NULL), COALESCE(fl.low_ask, mv.fmv_usd) ASC NULLS LAST, cse.external_id) AS rn
     FROM public.challenge_slot_editions cse
     LEFT JOIN floor fl ON fl.external_id = cse.external_id
     LEFT JOIN public.mv_topshot_set_play_catalog mv ON mv.external_id = cse.external_id
@@ -200,6 +200,28 @@ SELECT _assert((SELECT cached_cost_to_complete FROM challenges WHERE id='0000000
 SELECT _assert((SELECT cached_entry_floor FROM challenges WHERE id='00000000-0000-0000-0000-0000000d0001') = 1, 'entry floor stays the single cheapest Moment');
 SELECT _assert((SELECT cached_cost_to_complete FROM challenges WHERE id='00000000-0000-0000-0000-0000000d0002') IS NULL, 'lock 4 with three priced editions: unknown, never the partial 7');
 SELECT _assert((SELECT cached_cost_to_complete FROM challenges WHERE id='00000000-0000-0000-0000-0000000d0003') = 3, 'any one of two steps: the cheaper step (3), not 3 + 4');
+
+-- ── A LISTING BEATS AN ESTIMATE, HOWEVER CHEAP THE ESTIMATE (2026-12-26) ── "Lock Up an Ultimate" cost $125, RPC's
+-- estimate for a 1-of-1 nobody was selling, while the cheapest Ultimate for sale was $380.
+-- u1: nobody selling, estimate 125. u2: listed at 380, estimate 248.
+-- E1 "lock 1" over both. E2: only u1 can fill it. E3: "lock 2" over both.
+INSERT INTO challenges (id, collection_id, slots_needed) VALUES
+  ('00000000-0000-0000-0000-0000000e0001','00000000-0000-0000-0000-00000000bbbb', NULL),
+  ('00000000-0000-0000-0000-0000000e0002','00000000-0000-0000-0000-00000000bbbb', NULL),
+  ('00000000-0000-0000-0000-0000000e0003','00000000-0000-0000-0000-00000000bbbb', NULL);
+INSERT INTO challenge_slots (challenge_id, slot_order, target_count) VALUES
+  ('00000000-0000-0000-0000-0000000e0001',1,1),('00000000-0000-0000-0000-0000000e0002',1,1),('00000000-0000-0000-0000-0000000e0003',1,2);
+INSERT INTO badge_editions (external_id, collection_id, low_ask) VALUES ('u1','00000000-0000-0000-0000-00000000bbbb',NULL),('u2','00000000-0000-0000-0000-00000000bbbb',380);
+INSERT INTO mv_topshot_set_play_catalog (external_id, fmv_usd) VALUES ('u1',125),('u2',248);
+INSERT INTO challenge_slot_editions (challenge_id, slot_order, external_id) VALUES
+  ('00000000-0000-0000-0000-0000000e0001',1,'u1'),('00000000-0000-0000-0000-0000000e0001',1,'u2'),
+  ('00000000-0000-0000-0000-0000000e0002',1,'u1'),
+  ('00000000-0000-0000-0000-0000000e0003',1,'u1'),('00000000-0000-0000-0000-0000000e0003',1,'u2');
+SELECT refresh_challenge_costs('00000000-0000-0000-0000-00000000bbbb'::uuid);
+SELECT _assert((SELECT cached_cost_to_complete FROM challenges WHERE id='00000000-0000-0000-0000-0000000e0001') = 380, 'cached: the cheapest LISTED Moment (380), never the 125 estimate for one nobody sells');
+SELECT _assert((SELECT cached_entry_floor FROM challenges WHERE id='00000000-0000-0000-0000-0000000e0001') = 380, 'and the entry floor with it');
+SELECT _assert((SELECT cached_cost_to_complete FROM challenges WHERE id='00000000-0000-0000-0000-0000000e0002') = 125, 'control: with nothing listed for the step, the estimate still prices it');
+SELECT _assert((SELECT cached_cost_to_complete FROM challenges WHERE id='00000000-0000-0000-0000-0000000e0003') = 505, 'lock 2 with one listed: the listing, then the estimate for the rest (380+125)');
 
 SELECT '✓ refresh_challenge_costs invariants pass' AS result;
 ROLLBACK;

@@ -57,7 +57,7 @@ elig AS (
          COALESCE(fl.low_ask, mv.fmv_usd) AS cost,
          (o.edition_key IS NOT NULL) AS owned, COALESCE(o.n, 0) AS held_n, COALESCE(o.n_locked, 0) AS locked_n,
          row_number() OVER (PARTITION BY cse.slot_order, (o.edition_key IS NULL)
-                            ORDER BY COALESCE(fl.low_ask, mv.fmv_usd) ASC NULLS LAST, cse.external_id) AS rn
+                            ORDER BY (fl.low_ask IS NULL), COALESCE(fl.low_ask, mv.fmv_usd) ASC NULLS LAST, cse.external_id) AS rn
   FROM public.challenge_slot_editions cse
   LEFT JOIN public.editions e ON e.external_id = cse.external_id AND e.collection_id = (SELECT collection_id FROM ch)
   LEFT JOIN public.mv_topshot_set_play_catalog mv ON mv.external_id = cse.external_id
@@ -99,7 +99,7 @@ pick AS (
   SELECT DISTINCT ON (el.slot_order) el.slot_order, el.external_id, el.player_name, el.set_name, el.printing, el.tier,
          el.thumbnail_url, el.fmv_usd, el.low_ask, el.lock_rate_pct, el.burn_rate_pct
   FROM elig el
-  ORDER BY el.slot_order, el.cost ASC NULLS LAST, el.external_id
+  ORDER BY el.slot_order, (el.low_ask IS NULL), el.cost ASC NULLS LAST, el.external_id
 ),
 agg AS (
   SELECT
@@ -270,6 +270,30 @@ SELECT _assert_eq(pg_temp.pl('0xw2',2)->'slots'->0->>'haveCount', '1', 'distinct
 SELECT _assert((pg_temp.pl('',3)->>'costToComplete')::numeric = 7, 'any one step: the cheaper one');
 SELECT _assert_eq(pg_temp.pl('0xnobody',1)->>'walletIndexed', 'false', 'never-read wallet is flagged');
 SELECT _assert_eq(pg_temp.pl('',1)->>'walletIndexed', NULL, 'no wallet asked');
+
+-- ── A LISTING BEATS AN ESTIMATE, HOWEVER CHEAP THE ESTIMATE (2026-12-26) ── "Lock Up an Ultimate" cost $125, RPC's
+-- estimate for a 1-of-1 nobody was selling, while the cheapest Ultimate for sale was $380.
+-- u1: nobody selling, estimate 125. u2: listed at 380, estimate 248.
+-- E1 "lock 1" over both. E2: only u1 can fill it. E3: "lock 2" over both.
+INSERT INTO challenges (id, collection_id, ends_at, slug, name, challenge_type, source) VALUES
+  ('00000000-0000-0000-0000-0000000e0001','00000000-0000-0000-0000-00000000bbbb', now()+interval '1 days','e1','E1','set_locking','atlas_quest'),
+  ('00000000-0000-0000-0000-0000000e0002','00000000-0000-0000-0000-00000000bbbb', now()+interval '2 days','e2','E2','set_locking','atlas_quest'),
+  ('00000000-0000-0000-0000-0000000e0003','00000000-0000-0000-0000-00000000bbbb', now()+interval '3 days','e3','E3','set_locking','atlas_quest');
+INSERT INTO challenge_slots (challenge_id, slot_order, target_count) VALUES
+  ('00000000-0000-0000-0000-0000000e0001',1,1),('00000000-0000-0000-0000-0000000e0002',1,1),('00000000-0000-0000-0000-0000000e0003',1,2);
+INSERT INTO badge_editions (external_id, collection_id, low_ask) VALUES ('u1','00000000-0000-0000-0000-00000000bbbb',NULL),('u2','00000000-0000-0000-0000-00000000bbbb',380);
+INSERT INTO mv_topshot_set_play_catalog (external_id, fmv_usd) VALUES ('u1',125),('u2',248);
+INSERT INTO challenge_slot_editions (challenge_id, slot_order, external_id) VALUES
+  ('00000000-0000-0000-0000-0000000e0001',1,'u1'),('00000000-0000-0000-0000-0000000e0001',1,'u2'),
+  ('00000000-0000-0000-0000-0000000e0002',1,'u1'),
+  ('00000000-0000-0000-0000-0000000e0003',1,'u1'),('00000000-0000-0000-0000-0000000e0003',1,'u2');
+CREATE FUNCTION pg_temp.le(n int) RETURNS jsonb LANGUAGE sql AS $f$ SELECT get_challenge_plan('', ('00000000-0000-0000-0000-0000000e000' || n)::uuid) $f$;
+SELECT _assert((pg_temp.le(1)->>'costToComplete')::numeric = 380, 'plan: the cheapest LISTED Moment (380), never the 125 estimate for one nobody sells');
+SELECT _assert_eq(pg_temp.le(1)->'slots'->0->'picks'->0->>'externalId', 'u2', 'the list names the Moment that can be bought');
+SELECT _assert_eq(pg_temp.le(1)->'slots'->0->'pick'->>'externalId', 'u2', 'and so does the single pick');
+SELECT _assert((pg_temp.le(2)->>'costToComplete')::numeric = 125, 'control: with nothing listed for the step, the estimate still prices it');
+SELECT _assert((pg_temp.le(3)->>'costToComplete')::numeric = 505, 'lock 2 with one listed: the listing, then the estimate for the rest (380+125)');
+SELECT _assert_eq(pg_temp.le(3)->'slots'->0->'picks'->0->>'externalId', 'u2', 'listed first');
 
 SELECT '✓ get_challenge_plan invariants pass' AS result;
 ROLLBACK;

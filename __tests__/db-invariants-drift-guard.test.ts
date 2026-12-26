@@ -2866,19 +2866,19 @@ const PINS = [
     fn: "get_active_challenges",
     test: "supabase/tests/get_active_challenges.sql",
     migration:
-      "supabase/migrations/20261224182353_audit_20261224_challenges_price_every_moment_and_name_the_reward_left.sql",
+      "supabase/migrations/20261226183552_audit_20261226_challenge_cost_counts_listings_before_estimates.sql",
   },
   {
     fn: "get_challenge_plan",
     test: "supabase/tests/get_challenge_plan.sql",
     migration:
-      "supabase/migrations/20261224182353_audit_20261224_challenges_price_every_moment_and_name_the_reward_left.sql",
+      "supabase/migrations/20261226183552_audit_20261226_challenge_cost_counts_listings_before_estimates.sql",
   },
   {
     fn: "refresh_challenge_costs",
     test: "supabase/tests/refresh_challenge_costs.sql",
     migration:
-      "supabase/migrations/20261224182518_audit_20261224_challenge_ingest_keeps_the_reward_ladder_and_step_size.sql",
+      "supabase/migrations/20261226183552_audit_20261226_challenge_cost_counts_listings_before_estimates.sql",
   },
   {
     // Points at the 2026-08-01 snapshot, NOT the 2026-07-13 migration whose
