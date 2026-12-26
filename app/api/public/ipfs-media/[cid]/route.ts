@@ -417,6 +417,17 @@ export async function GET(
   // answered loser has recorded its body and is cancelled, not aborted. Errors on requests with `aborted>0`
   // and no such line => (a); the abort itself is the emitter and the candidates are aborting with no reason
   // or not aborting at all. Errors with `aborted=0` => neither, and this note is wrong.
+  // RESULT 2026-12-26 (23 hours of production lines, read about 2:30 PM PT): 112 Error lines, 7,071 `ok`
+  // lines, every `ok` line read carrying `aborted=3 cancelled=0`, and ZERO "loser answered before its abort"
+  // lines. So (b) is refuted and (a) stands: aborting a fetch that is still in flight is the emitter, on
+  // about 0.5 % of the ~21,000 aborts in that window. One Error line was attributed to /api/badge-image,
+  // which has no such reason string: the line is printed by the process and lands on whichever request is
+  // running at that moment, so the request path on an Error line is not evidence of which route aborted.
+  // Still no reproduction outside Vercel, so still no change to the abort. An idea that needs no abort in
+  // the common case, NOT built: ask the usual winner first and start the other gateways only after a short
+  // wait or a failure. Measure first which gateway wins (the `ok` line names it; Vercel's log search cannot
+  // count by it, its query matches tokens), because it costs latency on every image the first gateway
+  // does not have.
   for (let i = 0; i < controllers.length; i += 1) {
     if (i === winner.index) continue;
     const settled = settledBodies[i];
