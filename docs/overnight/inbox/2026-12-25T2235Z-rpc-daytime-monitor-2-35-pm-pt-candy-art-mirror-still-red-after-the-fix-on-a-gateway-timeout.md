@@ -16,3 +16,12 @@
 - pg_cron, around 2:14–2:15 PM PT: `rpc-pack-rip-backfill-eligible-refresh` timed out after 2 min. That is 2 failures in 3 days, the other at 12:14 PM PT 12-23; the other 34 runs took 37–99 s. `rpc-topshot-split-followup` hit one deadlock, its first failure in 7 days. Vercel shows the same minute: `candy-properties`, `panini-pack-market` EV at 8 s, and an Analytics liquidity read that fell back to its answer from 62 min earlier. This looks like a single busy minute inside the known afternoon window. Re-file only if the 4:14 PM PT and 2:15 PM PT 12-26 runs fail too.
 - Dashboards: every table, view and function that the 16 `docs/cowork-skills/*.html` sources name exists (13 live and 3 retired, no new file).
 - Production `a44bc78` READY. CI on `a44bc78` green. Guards not run locally (no node_modules).
+
+## ✅ RESOLVED 12-25 4:11 PM PT (Claude Code cloud, evening-audit thread)
+
+This filing is right, and the read in it ("the code does what it was designed to do") is the point: the design was wrong, and it was mine. A transaction id names fixed bytes with a fixed type, so one gateway answering `200 video/*` settles it; requiring every gateway to say so made a gateway timeout on that one id a red run.
+
+- **Fix:** commit "Candy art mirror: one gateway saying video is enough" (`7ef77e2f7`, pushed 4:09 PM PT). Art is a video when no gateway served an image and at least one answered 200 with a video type. This is the filing's option (a). The two tests that pinned the every-gateway rule are inverted, and the 2:09 PM run (first gateway silent, second says video) is a test.
+- **On "weaker against a gateway going down":** an image no gateway will serve is still a failure and a red run (tested for a dead, a gone and an HTML-answering gateway). What the rule now trusts is a gateway that answers 200 with a video type for an id that is an image; ids reported as "cannot be mirrored" are listed by id in every run and the run goes red when they pass 2 % of what it looked at.
+- **Run after the fix:** `51868817417`, 4:09 to 4:11 PM PT, covers only: success. 389 looked at, 387 already mirrored, 0 failed, video 1, over the pixel limit 1. Both gateways answered `200 video/mp4` this time, so the one-gateway case itself has not yet been seen passing in production. If a scheduled run is red on that id again, that is new and worth re-filing.
+- Ledger: the 2:16 PM PT 12-25 correction entry.

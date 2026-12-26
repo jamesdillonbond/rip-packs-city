@@ -36,7 +36,7 @@ failure it documents.
 
 ## 2026-12-25 — 4 filings
 
-- [Daytime monitor 12-25 2:35 PM PT — Candy art mirror still red after the fix: the video id timed out on arweave.net and counted as a failure](2026-12-25T2235Z-rpc-daytime-monitor-2-35-pm-pt-candy-art-mirror-still-red-after-the-fix-on-a-gateway-timeout.md)
+- [✅ RESOLVED 12-25 4:11 PM PT (`7ef77e2f7`: one gateway saying video is enough; hand-started run green, 0 failed; see file) — Daytime monitor 12-25 2:35 PM PT — Candy art mirror still red after the fix: the video id timed out on arweave.net and counted as a failure](2026-12-25T2235Z-rpc-daytime-monitor-2-35-pm-pt-candy-art-mirror-still-red-after-the-fix-on-a-gateway-timeout.md)
 - [✅ RESOLVED 12-25 (a third outcome, "cannot be mirrored", bounded at 2 %; a real failure is still red; see file) — Daytime monitor 12-25 11:33 AM PT — the scheduled "Mirror resized Candy art" job is red on two images it can never mirror (a video and an over-limit image)](2026-12-25T1935Z-rpc-daytime-monitor-11-33-am-pt-candy-art-mirror-red-on-two-unmirrorable-images.md)
 - [↪ RESOLVED 12-24 8:54 PM PT (muted for that cursor until 2027-06-30; the lane is watched by its own cadence row) — Daytime monitor 12-24 8:33 PM PT — cursor_stalled high on ballerz-evm-logs, a lane that runs once a day](2026-12-25T0438Z-rpc-daytime-monitor-8-33-pm-pt-ballerz-evm-logs-cursor-stalled-pages-high-on-a-daily-lane.md)
 - [↪ RESOLVED 12-24 6:00 PM PT (migration 20261225020022) — Daytime monitor 12-24 5:33 PM PT — the new get_ballerz_trait_board read runs past its 8 s client bound on four routes](2026-12-25T0136Z-rpc-daytime-monitor-5-33-pm-pt-new-ballerz-trait-board-read-over-its-8s-bound.md)
