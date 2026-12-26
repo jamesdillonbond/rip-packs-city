@@ -93,6 +93,52 @@ Four commits: the 8:31 PM migration's file, two re-pinned SQL tests and the year
 - Pre-push: `npm run preflight` exit 0 on the final tree (9 steps, including the component coverage gate and 342 database test files); 0 statement-timeout kills since 5:13 PM; no other session had deployed since 8:16 PM.
 - CI on `581d7dab1` (read 9:25 PM): 26 checks passed, 3 skipped, 0 failed.
 
+## 12:00 to 1:30 PM PT 12-26: one code push (MFL Player Prices keeps its last complete board; recent sales reads each edition's newest price directly); the Ballerz team header fix built and queued as item 54; nothing applied to the database
+
+Trevor, about 11:15 AM PT: "Keep going". No new message since.
+
+**The push.** Pushed at 1:24 PM PT, two code commits behind one deploy: `1d0077fd7` (MFL Player Prices) and `a893fe2da` (recent sales), with their ledger entries (`5c7fd8921`) and the item 54 docs (`116144a0b`). Held from about 12:55 PM to 1:22 PM because another session deployed at 12:51 PM (30-minute rule); the focus steer of 10:00 AM asks for code pushes to be batched while the month's request allowance is used up, so both changes went in one build. `npm run preflight` on the final tree: 7 steps, 0 failed. Production deployment READY at about 1:25 PM. CI, the post-deploy board check and the first live reads are in the section's last paragraph.
+
+**1. MFL Player Prices keeps its last complete board (task 88).** The post-deploy board check went red on the 11:08 AM deploy because `/insights/mfl-player-prices` was built with one of its reads unfinished and stood that way for its 10-minute window. The board is now the 25th on the stored-copy ladder: the warm job stores a complete read once an hour, the page shows that copy with the time it was read, and reads live only when no copy is fresh. A partial read is never stored. Page rebuild interval 10 minutes → 1 hour. 15 tests, 13 of 13 planted defects caught.
+
+**2. Recent sales reads each edition's newest price directly (task 91).** `/api/recent-sales` filled its "vs FMV" column from the `fmv_current` view by id list. The view is `DISTINCT ON (edition_id)` over `fmv_snapshots` with no per-edition limit, so it walks every snapshot of every edition asked for (about 167 each now) and keeps the newest.
+
+| | rows walked | blocks | from disk | time |
+|---|---|---|---|---|
+| view, 49 editions (production, 12:40 PM) | 8,163 | 8,177 | 6,568 | 7.8 s |
+| `get_editions_latest_fmv`, 50 other editions from the same hour | 50 probes | 1,339 | 30 | 0.13 s |
+
+`pg_stat_statements` since 08-11: 9,369 calls of the view shape, mean 1.6 s, worst 29.8 s, one row returned on average. Most calls are the edition page's panel asking for one edition, and each still walked all of that edition's snapshots (821 blocks, 572 from disk). The read passed its 8 s bound 10 times in the 12 hours to 12:15 PM and 4 times in the 75 minutes to 1:00 PM (the two windows overlap); each time the panel showed sales with a blank price column and the CDN kept that for a minute.
+
+- The route now calls the helper (the same family `/api/fmv`, wallet search, the sniper feed and the cache refresh moved to on 09-20). Same answer: 59 of 59 editions equal between view and helper on production, none in only one.
+- A failed price read now answers `fmvUnavailable: true` with `Cache-Control: no-store`. The sales are still shown.
+- The binder's panel (`CollectionRecentSales`) reads that flag and says in one line under the table that prices could not be read. Before, a failed read drew the same dash as an edition with no price. The edition page's panel does not show the column, so it needed nothing.
+- A snapshot with no price is `null`. `Number(null)` is 0 and passed the old finite check, so such a row would have published `fmv: 0`. No such row among the 59 checked; fixed because the helper returns the column as is.
+- The log label is unchanged (`api/recent-sales/fmv_current`), so failed-read counts before and after compare.
+- Route: 5 new tests, 4 re-pinned, 10 of 10 planted defects caught. Panel: 4 new tests, 5 of 6 caught; the sixth is caught only when both resets of the line are removed together (it is cleared at the start of a search and set from each answer). The view-read guard's floor went from 8 to 5 with the reason in the file (7 call sites remain).
+
+**Seven reads of the view remain, left alone.** Both pack EV routes (1,000 ids a call; no `[pack-ev] RPC FMV` line in 12 hours of production logs, so no caller at volume; their read error is not checked, which reads as "no RPC price" and falls to the other price source), the lock ROI route (signed-in, 50 ids), alerts (its table holds 0 rows), the concierge (one id: 65 calls at 6 blocks; by list: 15 calls), and `lib/market-sources` (behind `/api/market-truth`, which has no caller). If any of them grows a caller, the same swap applies: 500 ids a call, never 1,000.
+
+**3. Ballerz team header (task 90, queue item 54, not applied).** `get_ballerz_team_summary` is the third most frequent failed read (7 in the 75 minutes to 1:00 PM, 9 in the two hours to 11:17 AM). Production: 12,833 calls, mean 8,477 blocks, mean 765 ms, worst 29.5 s. For Chicago Squid (254 Ballerz) the shipped body reads 12,780 blocks: a full scan of `ballerz_templates` (2,011 pages; no index on `team`) and every Baller item in the collection (10,515 blocks), then discards 2,482,850 pairs in a join filter. The rewrite probes the items index once per Baller of the team: 3,533 blocks on production without the new index, 153 ms warm. One small partial index on `ballerz_templates (team)` removes the 2,011-page scan as well.
+
+- Equal answers: 65 of 65 keys locally (57 teams' objects and 8 nulls), 14 of 14 on production compared as jsonb and as text (12 teams of 9 to 254 Ballerz and 2 unknown names).
+- 11 of 12 planted defects caught locally. The twelfth (dropping `holder_address is not null`) changes nothing, because `length(NULL) = 18` is not true; the clause stays.
+- The file applies cleanly to a fresh local copy, and a second apply is refused by its guard on the live body's md5.
+- File: `docs/pending-sql/20261226-ballerz-team-summary-probes-per-baller.sql`. Waits for Trevor's word.
+
+**Checks in this stretch.**
+- Catalogue pages, read live 12:20 to 12:36 PM: 7 of 7 real pages (edition, player, set, series, Pinnacle character, `/players/…`, `/teams/…`) answered 200 with one h1, title, canonical, social tags, `index, follow` and one JSON-LD block; 3 unknown slugs answered 404 with `noindex, nofollow`. One page showed "Couldn't load badges for 100 editions" two minutes after the 12:20 PM deploy and was clean on re-read; `/api/entity/edition-badges` answered in 208 ms. The team page was not read: Vercel's bot check answered the one attempt and I stopped.
+- Vercel cron smoke at 12:17 PM: 57 of 57 through the bearer gate.
+- Sentinel at 12:04 PM: ok, 0 critical, the same two warnings (Panini Ingest; `rpc-topshot-split-followup`). At 1:04 PM: 36 checks, 0 critical, the same two warnings.
+- Statement-timeout kills 8 AM to 12:53 PM: 7 today against 10 and 12 on 12-23 and 12-24 and 0 on 12-25.
+- Production errors, 75 minutes to 1:00 PM: 22 groups, all database reads past their limit. Top six: pack "opens as of" 12 (item 53), overview stats seed 7, Ballerz team 7 (item 54), MFL Player list 7 (item 52), MFL age ladder 5, recent-sales price 4 (fixed in this push). Three of the top four wait on Trevor's word for items 52, 53 and 54.
+
+**Looked at and left.**
+- **Overview stats seed** (`get_collection_stats`, 28,237 blocks a call): one function with a dozen sections, pinned. When the seed fails the page's client reads the same figures live. A stored row per collection is the fix and is a database change; nothing built.
+- **MFL age ladder on Player pages** (`get_mfl_fresh_age_ladder`, 14,961 blocks): `readPlayerComps` already keeps a complete read for 10 minutes per server instance, and a failed age ladder only widens a fresh pull's range. One thing worth a look by the MFL thread: when the age ladder fails, nothing is kept, so every request on that instance re-reads all three ladders (about 29,500 blocks) until it succeeds. Keeping the three across instances with `keptReader` would end that. Not built: the file belongs to a thread that is changing it.
+
+**After the push.** CI on `a893fe2da`: 27 passed, 0 failed, 3 skipped. The post-deploy board check (`board-census`) passed at 1:27 PM and the browser check (`dom-smoke`) at 1:32 PM. The warm job's first tick on the new code (1:37 PM) stored `mfl-player-prices` (52 rows); `public_board_snapshots` now holds 25 boards. `/insights/mfl-player-prices` read live at 1:43 PM: 200, one h1, "Prices read Dec 26, 2026, 1:25 PM PST", no error copy. `/api/recent-sales?limit=15&collectionId=nba-top-shot` read live at 1:36 PM: 200 in 0.58 s past the CDN, a price on every row shown, no `fmvUnavailable`. No `[api/recent-sales/fmv_current]` line on the new deployment in its first 10 minutes; that is too short a window to call, and the count per day is the thing to read (it was about 20 a day). The other error lines in those 10 minutes were the known ones: pack "opens as of" (item 53), `wallet_held_pack_value`, and the image proxy's losing-gateway lines. One thing seen while reading them: `/api/packs/chase` logs the same failed "opens as of" read three times per request (three identical lines, one request id), so that group's count runs about three times its requests.
+
 ## 11:15 AM to 12:00 PM PT 12-26: the two most frequent failed reads after a deploy each have one cause in the database; both fixes are built, shown to give the same answers and queued as items 52 and 53; six queue lines that were already done are marked; nothing applied, no code pushed
 
 Trevor, about 11:15 AM PT: "Keep going".
