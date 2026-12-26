@@ -158,7 +158,7 @@ Today's 55 is inside the range of the seven days before it (32 to 68). The same 
 
 - Item 47: job 850's first run on the new schedule is 9:34 AM PT today; minute 14 of an even UTC hour should then be quiet, first at 10:14 AM.
 - Item 48: job 208's first refresh on the new index is 10:05 AM PT. Expect it well under its usual 33 s, and its neighbours (`rpc-recover-null-serial-sales`, `rpc-atlas-market-drain`, `rpc-topshot-moments-hydrate-head`, `rpc-topshot-rip-pricing-backlog`) near their usual times.
-- Items 45, 38 and 39: the 12:04 PM Sentinel sweep and the 12:28 PM board-liveness sweep. Trust Health, Zero-Yield Lanes and Cadence Collapse should not be named for these three reasons.
+- Items 45, 38 and 39: the 12:04 PM Sentinel sweep and the 12:28 PM board-liveness sweep. Trust Health, Zero-Yield Lanes and Cadence Collapse should not be named for these three reasons. **Corrected in the read-back below:** Sentinel sweeps hourly, Zero-Yield Lanes was already gone at 7:51 AM, and Trust Health cleared before item 45 was applied, so its absence is not proof.
 - Item 44: tonight. The 11:32 PM PT run is a full walk by design (the stored fingerprint is new); the 1:00 AM PT run should be gated and finish in a second or two.
 - Item 37: the cost of the Panini Packs board read now that the model is a stored row, and the cadence watch row for job 1087 after a day of runs.
 - Item 49: tomorrow's MFL census run, for the duration of `mfl_refresh_squad_stats` with the new body.
@@ -170,6 +170,29 @@ Today's 55 is inside the range of the seven days before it (32 to 68). The same 
 - **The crawler (item 46).** Not covered by "Fix it all" as I read it: a firewall rule, a robots change or leaving it are his to choose, and `proxy.ts` says re-adding a crawler block "is a traffic call, not cleanup". My recommendation is unchanged from item 46: choice (b), one Challenge rule in the Vercel firewall for that network and user agent, removable in a click. I have not created it.
 - **Database changes that were never built or described to him**, so not covered either: an index for the MFL market's deep pages, moving one of the three jobs that start between 4:29 and 4:37 AM PT, job 913's budget, and the cost of `mfl_refresh_squad_stats` (new item 50 below).
 - `rpc-topshot-split-followup` (its next run is about 2:15 PM PT today; nobody re-ran it), Panini Ingest, linking Supabase Support ticket SU-604983, and the connectors on the two scheduled tasks.
+
+### Read back after the push, 9:16 to 10:20 AM PT
+
+- **CI on the code push is final: 27 passed, 3 skipped, 0 failed**, the browser page check included. The docs push after it is green too.
+- **Production errors on the new deployment in its first ten minutes: two lines**, both the cold reads that follow every deploy (`wallet_held_pack_value` stopped at its statement limit at 9:12 AM, the Pinnacle overview stats seed past its 8 s bound at 9:11 AM). Neither goes through a line this push changed.
+- **Item 47, job 850.** Its last run on the old schedule was 6:14 AM; there was no 8:14 AM run; the first run on the new schedule started 9:34:00 AM and succeeded in 38.0 s. In the three minutes from 9:34 AM: 94 other runs, 0 failed, 3 over 15 s (`rpc-pack-supply-counter-checks` 38 s, which averages 39 s at minute 34 on any day, and two at 22 s). Minute 14 of the next even UTC hour, 10:14 AM, then ran without it: 35 runs, none over 10 s, longest 6.3 s. The four earlier even-hour slots where job 850 ran (2:14, 4:14 and 6:14 AM today, 10:14 AM yesterday) had 1 to 3 runs over 10 s and a longest neighbour of 35 to 47 s; the odd-hour controls at 5:14 and 9:14 AM had none over 10 s.
+- **Item 48, the index.** The 10:05 AM refresh is the first on it:
+
+| Minute-5 slot | Job 208 | `rpc-recover-null-serial-sales` | `rpc-atlas-market-drain` | `rpc-topshot-moments-hydrate-head` | Runs over 10 s in the minute |
+|---|---|---|---|---|---|
+| 12-26 10:05 AM (new index) | **12.8 s** | 10.2 s | 7.9 s | 8.0 s | 2 of 32 |
+| 12-26 4:05 AM | 33.4 s | 33.5 s | 35.3 s | 21.9 s | 6 of 31 |
+| 12-25 10:05 PM | 35.7 s | 38.4 s | 43.7 s | 33.4 s | 6 of 31 |
+| 12-25 4:05 PM | 43.6 s | 49.1 s | 53.3 s | 44.6 s | 5 of 31 |
+| 12-25 10:05 AM | 35.1 s | 36.8 s | 40.5 s | 33.4 s | 5 of 31 |
+
+  The refresh took about a third of its usual time and the jobs beside it about a quarter. This is one slot; the 12-27 follow-up task reads three more.
+- **Sentinel, and a correction to what this section and the 9:15 AM focus steer said.** Sentinel sweeps once an hour at minute 4, not only at noon and six. Its warnings this morning: four at 6:04 AM (Panini Ingest, the `rpc-topshot-split-followup` arm, Trust Health, Zero-Yield Lanes), three at 7:04 AM, two at 7:51, 8:04 and 9:04 AM (Panini Ingest and the split-followup arm). So:
+  - **Zero-Yield Lanes left at the first sweep after item 38** (applied 7:46 AM, gone at 7:51 AM). That is the change.
+  - **Trust Health left at 7:04 AM, forty minutes BEFORE item 45 was applied.** Its absence since then proves nothing about the new budgets; the arm comes and goes with each board-liveness record (`thp-leg-board-liveness` writes at about 12:48 and 6:48, AM and PM PT). It needs several of those to judge. The 12-27 follow-up task counts them.
+  - **Cadence Collapse was not being named this morning**, so item 39 is also unproven by absence. The exemption row is in place, which is all that can be said today.
+- **Item 37.** `pg_stat_statements` shows the refresh job at a mean of 6.3 s and about 26,700 blocks a run over its first seven runs (the 22.5 s run at 8:35 AM included). No read of the stored row by a page shows up yet, so the board's new read cost is still unmeasured.
+- **Follow-ups are in two standalone scheduled tasks, not in this thread.** "RPC follow-up: split-followup run, Candy mirror run, and this morning's database changes (Dec 26)" runs at 3:20 PM PT today (its checklist was rewritten at 9:15 AM to match this morning; it now carries the Supabase connector). "RPC follow-up: overnight read of the Dec 26 database changes (Dec 27)" runs at 10:20 AM PT 12-27 and reads the matcher's two runs, the MFL census, three more pack-value refreshes, both smoke callers, and a day of Sentinel sweeps. The second one was stored WITHOUT connectors: it needs Supabase added on its page before it can read anything.
 
 ## 5:35 to 6:12 AM PT 12-26: the MFL Club page looks up every Player a wallet holds to show its best eleven; a change that stores the eleven is built and queued as item 49; the market page's catalog read measured; nothing applied
 
