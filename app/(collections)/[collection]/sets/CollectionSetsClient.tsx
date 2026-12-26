@@ -16,6 +16,7 @@ import { MarketplaceStatusBanner } from "@/components/marketplace-status";
 import { accentText } from "@/lib/accent-text"
 import { shortSeriesLabel } from "@/lib/series-label"
 import { pieceListHeader, SET_DETAIL_PREVIEW_COPY } from "@/lib/sets/piece-list-header"
+import ShowMoreItems from "@/components/ui/ShowMoreItems"
 
 // ── Types (mirrors API response) ─────────────────────────────────────────────
 
@@ -589,7 +590,18 @@ export default function CollectionSetsClient({ collection, browseSlot = null }: 
               <Pill label="NOT STARTED" active={filter === "not_started"} onClick={() => setFilter("not_started")} accent={accent} />
             </div>
 
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(320px, 100%), 1fr))", gap: 16 }}>
+            {/* 2026-12-25: a wallet with 291 sets was 48,049px of cards on a phone (one a row, ~162px
+                each), with the catalog links under all of it. A phone gets the first 24 in the
+                chosen sort and a "Show all" (components/ui/ShowMoreItems.tsx); a desktop, where
+                the cards sit several to a row, lists them all. */}
+            <ShowMoreItems
+              as="div"
+              style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(320px, 100%), 1fr))", gap: 16 }}
+              initial={24}
+              mobileOnly
+              noun="sets"
+              testId="sets-list"
+            >
               {displaySets.map((set) => (
                 <SetCard
                   key={set.setId}
@@ -601,7 +613,7 @@ export default function CollectionSetsClient({ collection, browseSlot = null }: 
                   printingNoun={printingNoun}
                 />
               ))}
-            </div>
+            </ShowMoreItems>
 
             {displaySets.length === 0 && (
               <div style={{ fontFamily: monoFont, fontSize: 12, color: colors.muted, textAlign: "center", padding: "40px 0" }}>

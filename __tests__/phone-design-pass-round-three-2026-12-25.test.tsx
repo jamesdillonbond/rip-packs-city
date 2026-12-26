@@ -286,3 +286,54 @@ describe("Sets tab with no wallet: no blank screen above the catalog links", () 
     expect(src.slice(src.indexOf("NO WALLET LOADED"))).toMatch(/minHeight: "100vh"/)
   })
 })
+
+// 11:27 PM read: with a wallet loaded, the Sets tab was 50,972px on a phone (291 set cards, one
+// a row), the one tab of Top Shot's eight that was over 10,000px.
+describe("Sets tab with a wallet: a phone lists 24 sets, then Show all", () => {
+  it("the set cards are the shared show-more list, phone only, and still the page's grid", () => {
+    const src = stripComments(readFileSync("app/(collections)/[collection]/sets/CollectionSetsClient.tsx", "utf8"))
+    const at = src.indexOf("<ShowMoreItems")
+    expect(at).toBeGreaterThan(-1)
+    expect((src.match(/<ShowMoreItems/g) ?? []).length).toBe(1)
+    const tag = src.slice(at, src.indexOf(">\n", at))
+    expect(tag).toMatch(/initial=\{24\}/)
+    expect(tag).toMatch(/\bmobileOnly\b/)
+    expect(tag).toMatch(/noun="sets"/)
+    // The list takes the grid's place, so the grid's own style still lays the cards out.
+    expect(tag).toMatch(/gridTemplateColumns: "repeat\(auto-fill, minmax\(min\(320px, 100%\), 1fr\)\)"/)
+    const body = src.slice(at, src.indexOf("</ShowMoreItems>", at))
+    expect(body).toMatch(/\{displaySets\.map\(\(set\) => \(\s*<SetCard/)
+    // The "no sets match" line is outside the list, so an empty filter still says so.
+    expect(src.indexOf("No sets match this filter")).toBeGreaterThan(src.indexOf("</ShowMoreItems>", at))
+  })
+})
+
+// The 11:22 PM deploy folded the binder's selects on a phone, and the e2e that waits for a
+// visible `select` on that page timed out: E2E DOM Smoke was red on main from 11:24 PM until the
+// other session's fix at 12:02 AM (98c848618; the daytime monitor filed it at 11:33 PM).
+// `npm run preflight` does not run e2e, so nothing local saw it. This pins the pair: while the
+// binder folds its selects, the e2e that measures them has to open the fold first.
+describe("a folded control and the e2e that waits for it stay in step", () => {
+  it("the iOS zoom-floor e2e opens the binder's fold before it waits for a select", () => {
+    const bar = stripComments(readFileSync("components/collection/CollectionFilterBar.tsx", "utf8"))
+    // Premise: the selects are inside the fold, which has the id and the button the e2e uses.
+    // If the fold goes, this pin goes with it.
+    const fold = bar.indexOf('className="rpc-phone-fold" id="binder-more-filters"')
+    expect(fold).toBeGreaterThan(-1)
+    expect(bar.indexOf("<select", fold)).toBeGreaterThan(fold)
+    expect(bar).toContain('data-testid="binder-filters-toggle"')
+    const e2e = stripComments(readFileSync("e2e/mobile-layout.spec.ts", "utf8"))
+    const start = e2e.indexOf("no form control sits under the 16px iOS zoom floor")
+    expect(start).toBeGreaterThan(-1)
+    const test = e2e.slice(start, e2e.indexOf("\n})", start))
+    const toggle = test.indexOf('[data-testid="binder-filters-toggle"]')
+    const click = test.indexOf(".click()", toggle)
+    const select = test.search(/select"?\)?[^\n]*\.waitFor\(|waitForSelector\("[^"]*select/)
+    expect(toggle).toBeGreaterThan(-1)
+    expect(click).toBeGreaterThan(toggle)
+    expect(select).toBeGreaterThan(click)
+    // …and it still measures: the count floor and the empty "under 16px" list are both asserted.
+    expect(test).toMatch(/expect\(result\.checked[^)]*\)\.toBeGreaterThanOrEqual\(5\)/)
+    expect(test).toMatch(/expect\(result\.under[^)]*\)\.toEqual\(\[\]\)/)
+  })
+})
