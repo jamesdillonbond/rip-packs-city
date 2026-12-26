@@ -391,7 +391,16 @@ test.describe("mobile layout (touch context)", () => {
       // should). Load a public wallet so the native selects this test exists for
       // are on the page, and wait for them rather than for a clock.
       await page.goto("/nba-top-shot/collection?wallet=0xbd94cade097e50ac", { waitUntil: "domcontentloaded" })
-      await page.waitForSelector("select", { timeout: 30_000 })
+      // 2026-12-25: on a phone the binder's selects fold behind a "Filters" button, closed by
+      // default (components/collection/CollectionFilterBar.tsx, .rpc-phone-fold). This test waited
+      // for the first <select> in the DOM to be visible, which a closed fold never is, and timed
+      // out on the deploy that added the fold. Its premise changed, not its job: open the fold the
+      // way a collector does, then measure the selects at the size they are shown.
+      const filtersToggle = page.locator('[data-testid="binder-filters-toggle"]')
+      await filtersToggle.waitFor({ state: "visible", timeout: 30_000 })
+      await filtersToggle.click()
+      await expect(filtersToggle).toHaveAttribute("aria-expanded", "true")
+      await page.locator("#binder-more-filters select").first().waitFor({ state: "visible", timeout: 30_000 })
       await page.waitForTimeout(500)
 
       const result = await page.evaluate(() => {
@@ -404,7 +413,8 @@ test.describe("mobile layout (touch context)", () => {
           .map((e) => ({ t: e.tagName.toLowerCase(), fs: parseFloat(getComputedStyle(e).fontSize) || 0 }))
           .filter((x) => x.fs < 16)
           .map((x) => `${x.t} ${x.fs}px`)
-        return { checked: els.length, under, coarse: matchMedia("(pointer: coarse)").matches }
+        const foldedSelects = els.filter((e) => e.tagName === "SELECT" && !!e.closest("#binder-more-filters")).length
+        return { checked: els.length, under, foldedSelects, coarse: matchMedia("(pointer: coarse)").matches }
       })
 
       // Positive controls. A context that does not report a coarse pointer would
@@ -412,6 +422,10 @@ test.describe("mobile layout (touch context)", () => {
       // rendering its controls — both are the guard-measuring-nothing shape.
       expect(result.coarse, "emulated context does not report (pointer: coarse)").toBe(true)
       expect(result.checked, "no form controls matched on this route").toBeGreaterThanOrEqual(5)
+      // The native selects this test exists for now sit inside the fold. On Top Shot at least the
+      // rarity and lock-state filters are always native selects (player and set become a
+      // type-to-filter box on a large wallet), so a fold that never opened cannot pass quietly.
+      expect(result.foldedSelects, "no native select was measured inside the opened Filters fold").toBeGreaterThanOrEqual(2)
       expect(result.under, "form controls under the 16px iOS zoom floor").toEqual([])
     })
 })
