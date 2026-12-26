@@ -237,6 +237,18 @@ describe("POST /api/rtr/lock-roi — cache + failure + FMV join", () => {
     expect(JSON.stringify(json)).not.toContain("wmc down")
   })
 
+  it("500s when a read THROWS, without publishing the thrown text", async () => {
+    // The catch itself. Until 2026-12-26 it answered `detail: err?.message`, and the
+    // case above could not see that: a RETURNED error leaves through its own `if`
+    // branch, which never carried a detail, so nothing here reached the catch.
+    state.tables.wallet_moments_cache = { slice() { throw new Error("pool gone") } } as any
+    const res = await POST(body("0x00000000000000c5"))
+    expect(res.status).toBe(500)
+    const json = await res.json()
+    expect(json.error).toBe("internal_error")
+    expect(JSON.stringify(json)).not.toContain("pool gone")
+  })
+
   it("prefers a fresh fmv_current value over the denormalized wmc fmv", async () => {
     state.tables.wallet_moments_cache = [
       { moment_id: "m1", edition_key: "E1", player_name: "P", set_name: "S", tier: "RARE", is_locked: true, fmv_usd: 5, serial_number: 10 },

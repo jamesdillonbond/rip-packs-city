@@ -97,6 +97,47 @@ describe("POST /api/fast-break/lineup", () => {
     expect((await res.json()).error).toBe("duplicate_players_in_body")
   })
 
+  it("a run read that FAILED is a 500, not 'run not found', and the driver text is not published", async () => {
+    // Before 2026-12-26 `runErr || !run` answered 404 run_not_found with
+    // `detail: runErr.message`: a timeout told the collector their run does not
+    // exist, and handed them the database's own sentence.
+    state.tables.fast_break_runs = {
+      single: { data: null, error: { code: "57014", message: "canceling statement due to statement timeout" } },
+    }
+    const res = await POST(
+      req(
+        validBody([
+          { nbaPlayerId: UUID_A, momentId: "m1", serial: 1 },
+          { nbaPlayerId: UUID_B, momentId: "m2", serial: 2 },
+        ]),
+      ),
+    )
+    expect(res.status).toBe(500)
+    const json = await res.json()
+    expect(json.error).toBe("internal_error")
+    expect(JSON.stringify(json)).not.toContain("canceling statement")
+  })
+
+  it("the zero-row answer from .single() is still a 404, with no detail", async () => {
+    state.tables.fast_break_runs = {
+      single: {
+        data: null,
+        error: { code: "PGRST116", details: "The result contains 0 rows", message: "JSON object requested, multiple (or no) rows returned" },
+      },
+    }
+    const res = await POST(
+      req(
+        validBody([
+          { nbaPlayerId: UUID_A, momentId: "m1", serial: 1 },
+          { nbaPlayerId: UUID_B, momentId: "m2", serial: 2 },
+        ]),
+      ),
+    )
+    expect(res.status).toBe(404)
+    const json = await res.json()
+    expect(json).toEqual({ error: "run_not_found" })
+  })
+
   it("404s when the run is not found", async () => {
     state.tables.fast_break_runs = { single: { data: null, error: null } }
     const res = await POST(

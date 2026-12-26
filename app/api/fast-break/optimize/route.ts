@@ -9,6 +9,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { z } from "zod"
 import { supabaseAdmin as supabase } from "@/lib/supabase"
 import { nbaFeedAnsweredRecently } from "@/lib/fast-break/nba-feed"
+import { isNoRowAnswer } from "@/lib/api/logged-bounded-read"
 import {
   buildOptimalLineup,
   findAcquisitionGap,
@@ -88,9 +89,12 @@ export async function POST(req: NextRequest) {
       .select("id, lineup_size, has_captain, start_date, end_date")
       .eq("id", runId)
       .single()
-    if (runErr || !run) {
+    // A run read that FAILED is not a missing run (2026-12-26): only the zero-row answer is a 404.
+    // Anything else goes to the catch below, which logs it and answers internal_error.
+    if (runErr && !isNoRowAnswer(runErr)) throw runErr
+    if (!run) {
       return NextResponse.json(
-        { error: "run_not_found", detail: runErr?.message },
+        { error: "run_not_found" },
         { status: 404, headers: ROUTE_HEADERS },
       )
     }
@@ -343,7 +347,8 @@ export async function POST(req: NextRequest) {
   } catch (err: any) {
     console.error("[fast-break-optimize]", err?.message ?? err)
     return NextResponse.json(
-      { error: "internal_error", detail: err?.message ?? String(err) },
+      // No `detail`: the caught text is the database's own and goes to the log line above only (2026-12-26).
+      { error: "internal_error" },
       { status: 500, headers: ROUTE_HEADERS },
     )
   }

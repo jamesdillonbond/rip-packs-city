@@ -80,7 +80,8 @@ export async function GET() {
   } catch (err: any) {
     console.error("[rtr-state GET]", err?.message ?? err)
     return NextResponse.json(
-      { error: "internal_error", detail: err?.message ?? String(err) },
+      // No `detail`: the caught text is the database's own and goes to the log line above only (2026-12-26).
+      { error: "internal_error" },
       { status: 500, headers: ROUTE_HEADERS },
     )
   }
@@ -131,7 +132,8 @@ export async function POST(req: NextRequest) {
     if (error || !data) {
       console.error("[rtr-state POST]", error?.message)
       return NextResponse.json(
-        { error: "internal_error", detail: error?.message },
+        // No `detail`: the upsert's own error text goes to the log line above only (2026-12-26).
+        { error: "internal_error" },
         { status: 500, headers: ROUTE_HEADERS },
       )
     }
@@ -149,7 +151,8 @@ export async function POST(req: NextRequest) {
   } catch (err: any) {
     console.error("[rtr-state POST]", err?.message ?? err)
     return NextResponse.json(
-      { error: "internal_error", detail: err?.message ?? String(err) },
+      // No `detail`: the caught text is the database's own and goes to the log line above only (2026-12-26).
+      { error: "internal_error" },
       { status: 500, headers: ROUTE_HEADERS },
     )
   }

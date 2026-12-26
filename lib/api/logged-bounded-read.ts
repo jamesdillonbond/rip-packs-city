@@ -66,7 +66,11 @@ function callerSaysAnswer(isAnswer: LoggedReadOptions["isAnswer"], error: unknow
   }
 }
 
-function isNoRowAnswer(error: unknown): boolean {
+/**
+ * True for `.single()` matching no row (`PGRST116`, details "0 rows"): an answer, not a failure.
+ * Exported 2026-12-26 so a route can tell "no such row" (404) from a read that failed (5xx).
+ */
+export function isNoRowAnswer(error: unknown): boolean {
   try {
     const rec = (error !== null && typeof error === "object" ? error : {}) as { code?: unknown; details?: unknown }
     return rec.code === "PGRST116" && typeof rec.details === "string" && /\b0 rows\b/.test(rec.details)

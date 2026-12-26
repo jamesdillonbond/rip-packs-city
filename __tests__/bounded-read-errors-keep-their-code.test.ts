@@ -13,7 +13,13 @@ import path from "node:path"
 
 const ROOT = path.resolve(__dirname, "..")
 const API = path.join(ROOT, "app", "api")
-const BAN = /throw\s+new\s+Error\(\s*[A-Za-z_$][\w$]*\.message\s*\)/
+// 2026-12-26: `\??\.message`, and member chains before it. The first form took `x.message` only,
+// so `new Error(error?.message)` and `new Error(res.error.message)` drop the code the same way and
+// passed. The widened ban reported four live sites the same day, all in /api/wallet-offers
+// (`throw new Error(rpcRes.error.message)` and three like it): a timed-out read there answered 500
+// "internal" where it should answer a retryable 503. A grep for the `?.` spelling alone had found 0,
+// so the member chain is the half that mattered.
+const BAN = /throw\s+new\s+Error\(\s*[A-Za-z_$][\w$]*(?:\??\.(?!message\b)[\w$]+)*\??\.message\s*\)/
 
 function routes(dir: string): string[] {
   const out: string[] = []
@@ -46,6 +52,10 @@ describe("a boundedRead error keeps its code when a route rethrows it", () => {
   it("the ban matches the shape it exists for (planted control)", () => {
     expect(BAN.test("      if (error) throw new Error(error.message)")).toBe(true)
     expect(BAN.test("if (pinErr) throw new Error(pinErr.message)")).toBe(true)
+    expect(BAN.test("if (error) throw new Error(error?.message)")).toBe(true)
+    expect(BAN.test("if (res.error) throw new Error(res.error.message)")).toBe(true)
+    expect(BAN.test("if (res?.error) throw new Error(res?.error?.message)")).toBe(true)
+    expect(BAN.test("throw new Error(error.message.slice(0, 80))")).toBe(false)
     expect(BAN.test("if (error) throw error")).toBe(false)
     expect(BAN.test('throw new Error("get_wallet_hold_time_buckets returned an unexpected shape")')).toBe(false)
   })

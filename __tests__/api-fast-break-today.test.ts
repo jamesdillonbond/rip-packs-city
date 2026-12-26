@@ -45,11 +45,25 @@ describe("GET /api/fast-break/today", () => {
     expect(body.message).toBe("no_active_run")
   })
 
+  it("500s when a read THROWS, without publishing the thrown text", async () => {
+    // The catch, not an `if (error)` branch: before 2026-12-26 it answered
+    // `detail: err?.message`, and no case here ever reached it.
+    state.tables.fast_break_runs = { get single() { throw new Error("pool gone") } }
+    const res = await GET()
+    expect(res.status).toBe(500)
+    const json = await res.json()
+    expect(json.error).toBe("internal_error")
+    expect(JSON.stringify(json)).not.toContain("pool gone")
+  })
+
   it("500s on a run-lookup error", async () => {
     state.tables.fast_break_runs = { single: { data: null, error: { message: "db down" } } }
     const res = await GET()
     expect(res.status).toBe(500)
-    expect((await res.json()).error).toBe("internal_error")
+    const json = await res.json()
+    expect(json.error).toBe("internal_error")
+    // The caught text stays on the server (2026-12-26).
+    expect(JSON.stringify(json)).not.toContain("db down")
   })
 
   it("returns no_games_today for an active run with an empty slate — when the feed answered recently", async () => {
@@ -147,6 +161,7 @@ describe("GET /api/fast-break/today", () => {
     expect(res.status).toBe(500)
     const body = await res.json()
     expect(body.error).toBe("internal_error")
+    expect(JSON.stringify(body)).not.toContain("statement timeout")
     // And specifically NOT a 200 carrying a projection with a null name.
     expect(body.projections).toBeUndefined()
   })

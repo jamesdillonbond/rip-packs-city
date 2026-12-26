@@ -8,7 +8,7 @@ import {
 } from "@/lib/pinnacle/serial-fmv"
 import { isSerialisedEditionType } from "@/lib/pinnacle/serialisation"
 import { fetchEditionTypes } from "@/lib/pinnacle/edition-types"
-import { apiErrorResponse } from "@/lib/api-error"
+import { apiErrorResponse, safeApiError } from "@/lib/api-error"
 import { boundedRead } from "@/lib/api/bounded-read"
 // The five additive legs answer null or no chips on a failed read and nothing logged it; the moments read goes to apiErrorResponse (lib/api/logged-bounded-read.ts).
 import { loggedBoundedRead } from "@/lib/api/logged-bounded-read"
@@ -23,6 +23,11 @@ const PINNACLE_COLLECTION_UUID = "7dd9dd11-e8b6-45c4-ac99-71331f959714"
 // call doesn't need the `as any` escape hatch the legacy .rpc() calls use.
 type TableClient = {
   from: (table: string) => { select: (cols: string) => Promise<{ data: unknown; error: { message: string } | null }> }
+}
+
+/** The class of a leg's failure, or null when the leg answered. Never the driver's message. */
+function legFailure(res: { error?: unknown } | null | undefined): string | null {
+  return res?.error ? safeApiError(res.error).code : null
 }
 
 /** Coerce a jsonb field to a finite number, or null. Never NaN. */
@@ -216,13 +221,16 @@ export async function GET(req: NextRequest) {
       spreadGap,
       variants,
       franchises,
+      // Which legs failed, as a CLASS (timeout, upstream_unavailable, unavailable, internal) and
+      // never the database's own text: this body is public (2026-12-26). null = the leg answered.
+      // The detail is in the log, written by loggedBoundedRead above.
       errors: {
-        moments: momentsRes?.error?.message ?? null,
-        total: totalRes?.error?.message ?? null,
-        variants: variantsRes?.error?.message ?? null,
-        franchises: franchisesRes?.error?.message ?? null,
-        bestOffer: bestOfferRes?.error?.message ?? null,
-        serialMultipliers: serialMultRes?.error?.message ?? null,
+        moments: legFailure(momentsRes),
+        total: legFailure(totalRes),
+        variants: legFailure(variantsRes),
+        franchises: legFailure(franchisesRes),
+        bestOffer: legFailure(bestOfferRes),
+        serialMultipliers: legFailure(serialMultRes),
       },
     })
   } catch (err) {

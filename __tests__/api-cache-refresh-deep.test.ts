@@ -387,12 +387,14 @@ describe("cache-refresh — arrival fill runs before the 'unknown' placeholder",
     expect(placeholders.map((r) => r.nft_id)).toEqual(["103"])
   })
 
-  it("a FAILED fill still writes every placeholder and reports the error", async () => {
-    const spy = setup({ data: null, error: { message: "statement timeout" } })
+  it("a FAILED fill still writes every placeholder and reports the failure by CLASS, not the driver's text", async () => {
+    // Inverted 2026-12-26: this asserted the body CONTAINED the database's message.
+    const spy = setup({ data: null, error: { code: "57014", message: "canceling statement due to statement timeout" } })
     const res = await GET(req(`?wallet=${WALLET}`))
     const body = await res.json()
     expect(body.acquisitions_proven).toBe(0)
-    expect(body.acquisitions_proven_error).toContain("statement timeout")
+    expect(body.acquisitions_proven_error).toBe("timeout")
+    expect(JSON.stringify(body)).not.toContain("canceling statement")
     const placeholders = (spy.writes.moment_acquisitions ?? []).filter((w) => w.method === "insert").flatMap((w) => w.rows)
     expect(placeholders.map((r) => r.nft_id).sort()).toEqual(["102", "103"])
   })

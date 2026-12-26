@@ -133,13 +133,16 @@ describe("POST /api/ufc-wallet-scan — failure paths + background drain", () =>
 
   const wallet = () => req({ wallet: "0xbd94cade097e50ac" })
 
-  it("502s when the scan edge function fails", async () => {
+  it("502s when the scan edge function fails, WITHOUT publishing the caught text", async () => {
+    // Inverted 2026-12-26: this asserted `detail` contained "HTTP 503", i.e. it pinned
+    // the internal function's name and status in a body a signed-in browser reads.
     f.scanOk = false
     const res = await POST(wallet())
     expect(res.status).toBe(502)
     const body = await res.json()
-    expect(body.error).toBe("scan failed")
-    expect(body.detail).toContain("HTTP 503")
+    expect(body).toEqual({ error: "scan failed" })
+    expect(JSON.stringify(body)).not.toContain("HTTP 503")
+    expect(JSON.stringify(body)).not.toContain("scan-ufc-wallet")
   })
 
   it("200s with enrichError when the FIRST enrich chunk fails (scan still counted)", async () => {
@@ -151,7 +154,10 @@ describe("POST /api/ufc-wallet-scan — failure paths + background drain", () =>
     expect(body.scanned).toBe(7)
     expect(body.enrichedSoFar).toBe(0)
     expect(body.done).toBe(false)
-    expect(body.enrichError).toContain("HTTP 500")
+    // Says THAT the chunk failed; the why is in the log (inverted 2026-12-26).
+    expect(body.enrichError).toBe("enrich failed")
+    expect(JSON.stringify(body)).not.toContain("HTTP 500")
+    expect(JSON.stringify(body)).not.toContain("enrich-ufc-wallet")
     expect(cap.fn).toBeNull() // no drain scheduled on a failed first chunk
   })
 

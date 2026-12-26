@@ -69,11 +69,25 @@ describe("GET /api/fast-break/uses", () => {
     expect(body.uses).toEqual([])
   })
 
+  it("500s when a read THROWS, without publishing the thrown text", async () => {
+    // The catch, not the `if (error)` branch: before 2026-12-26 it answered
+    // `detail: err?.message`, and no case here ever reached it.
+    state.tables.fast_break_player_uses = { get list() { throw new Error("pool gone") } }
+    const res = await GET(req(`?runId=${RUN_ID}`))
+    expect(res.status).toBe(500)
+    const json = await res.json()
+    expect(json.error).toBe("internal_error")
+    expect(JSON.stringify(json)).not.toContain("pool gone")
+  })
+
   it("500s when the uses query errors", async () => {
     state.tables.fast_break_player_uses = { list: { data: null, error: { message: "uses down" } } }
     const res = await GET(req(`?runId=${RUN_ID}`))
     expect(res.status).toBe(500)
-    expect((await res.json()).error).toBe("internal_error")
+    const json = await res.json()
+    expect(json.error).toBe("internal_error")
+    // The caught text stays on the server (2026-12-26).
+    expect(JSON.stringify(json)).not.toContain("uses down")
   })
 
   it("enriches use rows with player meta and computes remainingUses", async () => {

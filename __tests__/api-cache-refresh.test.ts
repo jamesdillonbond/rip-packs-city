@@ -6,7 +6,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest"
 // FCL default export (@/lib/flow) so the zero-moments happy path returns without
 // touching Supabase, and stub @onflow/types so the module imports cleanly.
 
-const state: { ids: any; throwIds: boolean } = { ids: [], throwIds: false }
+const state: { ids: any; throwIds: boolean; throwFrom: boolean } = { ids: [], throwIds: false, throwFrom: false }
 
 vi.mock("@/lib/chains/flow/flow", () => ({
   default: {
@@ -22,6 +22,7 @@ vi.mock("@supabase/supabase-js", () => ({
   // stub must be chainable; it answers "no cached rows", which never triggers a skip.
   createClient: () => ({
     from: () => {
+      if (state.throwFrom) throw new Error("connection pool exhausted (db-internal-7)")
       const b: any = {}
       for (const m of ["select", "eq", "in", "order", "limit", "update", "upsert", "insert"]) b[m] = () => b
       b.then = (resolve: any) => resolve({ data: [], error: null })
@@ -37,9 +38,25 @@ const req = (url: string) => ({ nextUrl: new URL(url), headers: new Headers() })
 beforeEach(() => {
   state.ids = []
   state.throwIds = false
+  state.throwFrom = false
 })
 
 describe("GET /api/cache-refresh", () => {
+  // 2026-12-26: the top-level catch answered `{ ok: false, error: e.message }`. No test
+  // reached that catch, so nothing could see what it published; the collection page calls
+  // this route from a signed-in browser.
+  it("an unexpected throw answers classified copy and a code, never the thrown text", async () => {
+    state.throwFrom = true
+    const res = await GET(req("https://t/api/cache-refresh?wallet=0xbd94cade097e50ac"))
+    expect(res.status).toBeGreaterThanOrEqual(500)
+    const body = await res.json()
+    expect(body.ok).toBe(false)
+    expect(typeof body.code).toBe("string")
+    expect(typeof body.retryable).toBe("boolean")
+    expect(JSON.stringify(body)).not.toContain("connection pool exhausted")
+    expect(JSON.stringify(body)).not.toContain("db-internal-7")
+  })
+
   it("400s when wallet is missing", async () => {
     const res = await GET(req("https://t/api/cache-refresh"))
     expect(res.status).toBe(400)

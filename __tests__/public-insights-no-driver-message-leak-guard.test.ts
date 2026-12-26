@@ -45,14 +45,20 @@ function routeFiles(dir: string): string[] {
 }
 
 // Each pattern is one of the three leak shapes above.
+//
+// ⚠ 2026-12-26: the first two took `.message` only. `err?.message` and
+// `res?.error?.message` are the same leak and matched neither: the same blind
+// spot found that day in __tests__/helpers/driver-message-leak.ts, copied here
+// with the pattern. Every member step is now `\??\.`; the cases at the foot of
+// this file feed both spellings to each.
 const LEAKS: { name: string; re: RegExp }[] = [
   {
     name: "publishes `<x>.error.message` in a response body",
-    re: /\{\s*error:\s*[A-Za-z_$][\w$]*(?:\.[\w$]+)*\.message\b/,
+    re: /\{\s*error:\s*[A-Za-z_$][\w$]*(?:\??\.(?!message\b)[\w$]+)*\??\.message\b/,
   },
   {
     name: "publishes an inline `e instanceof Error ? e.message : ...` ternary",
-    re: /\{\s*error:\s*\w+\s+instanceof\s+Error\s*\?\s*\w+\.message/,
+    re: /\{\s*error:\s*\w+\s+instanceof\s+Error\s*\?\s*\w+\??\.message/,
   },
   {
     name: "publishes a bare `{ error }` shorthand (supabase-paginate returns a string)",
@@ -83,6 +89,24 @@ describe("public API never publishes a driver message", () => {
           `these are anon-readable routes, so a Postgres message here reaches every visitor ` +
           `and the concierge. Offending: ${offenders.join(", ")}`
       ).toEqual([])
+    })
+  }
+})
+
+describe("public-insights leak patterns see `.message` and `?.message` alike", () => {
+  const SPELLINGS: [string, string, boolean][] = [
+    ["plain member", "return NextResponse.json({ error: error.message }, { status: 500 })", true],
+    ["optional member", "return NextResponse.json({ error: error?.message }, { status: 500 })", true],
+    ["held result", "return NextResponse.json({ error: res.error.message }, { status: 500 })", true],
+    ["held result, optional", "return NextResponse.json({ error: res?.error?.message }, { status: 500 })", true],
+    ["ternary", "return NextResponse.json({ error: e instanceof Error ? e.message : String(e) })", true],
+    ["ternary, optional", "return NextResponse.json({ error: e instanceof Error ? e?.message : String(e) })", true],
+    ["fixed copy", 'return NextResponse.json({ error: "Board unavailable." }, { status: 503 })', false],
+    ["a classified answer", "return NextResponse.json({ error: safe.error, code: safe.code })", false],
+  ]
+  for (const [name, line, leaks] of SPELLINGS) {
+    it(`${leaks ? "reports" : "does not report"}: ${name}`, () => {
+      expect(LEAKS.some(({ re }) => re.test(line))).toBe(leaks)
     })
   }
 })

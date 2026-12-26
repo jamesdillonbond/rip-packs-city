@@ -39,17 +39,29 @@ export function leakSites(rawSrc: string): string[] {
   // and the reported `<line>: <text>` still points at the real line.
   const src = stripComments(rawSrc)
   const hits: string[] = []
+
+  // ⚠ `.message` OR `?.message` (2026-12-26). Every pattern below used to end in
+  // `(?:\?\.)?\.message`, which reads as "an optional `?.`, then `.message`" and so
+  // demands a SECOND dot after the optional one: it matched `err.message` and could
+  // never match `err?.message`. Ten sites of `detail: err?.message ?? String(err)` on
+  // the fast-break and Road to the Ring routes ran green under both guards for four
+  // months, on the very routes item (6) below names as fixed. The unit cases in
+  // driver-message-leak-guard.test.ts now feed each spelling BOTH ways.
+  const DOT_MESSAGE = "\\??\\.message"
+  // The object the message is read from: `err`, and also `res.error` or
+  // `res?.error` (a supabase result held whole, 2026-12-26: /api/pinnacle-wallet).
+  const MEMBER = "[A-Za-z_$][\\w$]*(?:\\??\\.(?!message\\b)[A-Za-z_$][\\w$]*)*"
   const lines = src.split("\n")
 
   // (1) `error: err.message` — and the `message:` / `details:` variants.
   //     `result.message` and friends are DOMAIN values from our own helpers
   //     (the concierge's tool payloads), not driver text.
   const direct =
-    /\b(?:error|details|message)\s*:\s*(?!result\.|item\.|row\.|payload\.)[A-Za-z_$][\w$]*(?:\?\.)?\.message\b/
+    new RegExp(`\\b(?:error|details|message)\\s*:\\s*(?!(?:result|item|row|payload)\\??\\.)${MEMBER}${DOT_MESSAGE}\\b`)
   // (2) `error: String(err)` — stringifying the caught value.
   const stringified = /\berror\s*:\s*String\(\s*(?:err|e|error|ex|caught)\b/
   // (3) template interpolation of a caught value into the body.
-  const interpolated = /\berror\s*:\s*`[^`]*\$\{\s*(?:err|e|ex|caught)(?:\?\.)?\.message/
+  const interpolated = new RegExp(`\\berror\\s*:\\s*\`[^\`]*\\$\\{\\s*(?:err|e|ex|caught)${DOT_MESSAGE}`)
 
   // (4b) The INLINE ternary, written straight into the response body:
   //       `{ error: err instanceof Error ? err.message : "Unknown error" }`
@@ -59,7 +71,7 @@ export function leakSites(rawSrc: string): string[] {
   //   sibling public-insights guard has always carried this shape; it was the
   //   one spelling the anon guard did not inherit, and 7 anon-reachable routes
   //   were still publishing through it.
-  const inlineTernary = /\berror\s*:\s*[A-Za-z_$][\w$]*\s+instanceof\s+Error\s*\?\s*[A-Za-z_$][\w$]*(?:\?\.)?\.message/
+  const inlineTernary = new RegExp(`\\berror\\s*:\\s*[A-Za-z_$][\\w$]*\\s+instanceof\\s+Error\\s*\\?\\s*[A-Za-z_$][\\w$]*${DOT_MESSAGE}`)
 
   // (6) The SIBLING KEY. `error:` holds a fixed, safe literal and the driver
   //     text rides out in a neighbouring field:
@@ -80,7 +92,7 @@ export function leakSites(rawSrc: string): string[] {
   //     different field name.
   const SIBLING_KEY = "(?:detail|details|reason|hint|debug|upstream|cause|stderr)"
   const siblingDirect = new RegExp(
-    `\\b${SIBLING_KEY}\\s*:\\s*(?!result\\.|item\\.|row\\.|payload\\.)[A-Za-z_$][\\w$]*(?:\\?\\.)?\\.message\\b`
+    `\\b${SIBLING_KEY}\\s*:\\s*(?!(?:result|item|row|payload)\\??\\.)${MEMBER}${DOT_MESSAGE}\\b`
   )
   const siblingStringified = new RegExp(
     `\\b${SIBLING_KEY}\\s*:\\s*String\\(\\s*(?:err|e|error|ex|caught)\\b`
@@ -89,8 +101,42 @@ export function leakSites(rawSrc: string): string[] {
     `\\b${SIBLING_KEY}\\s*:\\s*[A-Za-z_$][\\w$]*\\s+instanceof\\s+Error\\s*\\?`
   )
   const siblingInterpolated = new RegExp(
-    `\\b${SIBLING_KEY}\\s*:\\s*\`[^\`]*\\$\\{\\s*(?:err|e|ex|caught)(?:\\?\\.)?\\.message`
+    `\\b${SIBLING_KEY}\\s*:\\s*\`[^\`]*\\$\\{\\s*(?:err|e|ex|caught)${DOT_MESSAGE}`
   )
+
+  // (7) ANY key holding a supabase result's own error text (2026-12-26):
+  //       `errors: { total: totalRes?.error?.message ?? null, ... }`
+  //     /api/pinnacle-wallet published six of these in a public 200 body. (1) and (6)
+  //     are anchored on a KEY NAME, and here the key is the name of the leg that
+  //     failed, so no key list can cover it. The anchor is the VALUE instead: a
+  //     `<result>.error.message` read is driver text by construction.
+  const resultErrorValue = new RegExp(
+    `[A-Za-z_$][\\w$]*\\s*:\\s*[A-Za-z_$][\\w$]*(?:\\??\\.(?!error\\b)[A-Za-z_$][\\w$]*)*\\??\\.error${DOT_MESSAGE}\\b`
+  )
+
+  // (8) A key NAMED as an error, with the caught text written inline (2026-12-26):
+  //       `enrichError: err instanceof Error ? err.message : String(err)`
+  //     /api/ufc-wallet-scan. (4b) is anchored on `error:` and (6) on its key list;
+  //     `enrichError`, `prices_error`, `fooErr` are none of those. Any key ending in
+  //     error/Error/err counts. An any-key version was tried first over the 445
+  //     user-reachable routes: half of its six hits were internal envelopes that
+  //     never reach a body, so the anchor stays on the name.
+  const ERROR_NAMED_KEY = "[A-Za-z_$][\\w$]*(?:[eE]rror|_err|Err)"
+  const errorNamedTernary = new RegExp(
+    `\\b${ERROR_NAMED_KEY}\\s*:\\s*[A-Za-z_$][\\w$]*\\s+instanceof\\s+Error\\s*\\?\\s*[A-Za-z_$][\\w$]*${DOT_MESSAGE}`
+  )
+  // (9) ...and the same key holding a VARIABLE that was assigned a message earlier:
+  //       `arrivalFillError = fillErr.message` ... `acquisitions_proven_error: arrivalFillError`
+  //     /api/cache-refresh. (4) collects only `const x = e instanceof Error ? ...`.
+  const assigned = new Set<string>()
+  for (const m of src.matchAll(
+    /(?:^|[\s;{(])(?:(?:let|const|var)\s+)?([A-Za-z_$][\w$]*)\s*=\s*[A-Za-z_$][\w$]*(?:\??\.[A-Za-z_$][\w$]*)*\??\.message\b/g
+  )) {
+    assigned.add(m[1])
+  }
+  const errorNamedAssignedRx = assigned.size
+    ? new RegExp(`\\b${ERROR_NAMED_KEY}\\s*:\\s*(?:${[...assigned].join("|")})\\b(?!\\s*[.(])`)
+    : null
 
   // (4) The indirect form: `const msg = e instanceof Error ? e.message : ...`
   //     then `{ error: msg }` further down. Collect the variable names first.
@@ -122,7 +168,10 @@ export function leakSites(rawSrc: string): string[] {
       siblingStringified.test(line) ||
       siblingTernary.test(line) ||
       siblingInterpolated.test(line) ||
-      (siblingIndirectRx && siblingIndirectRx.test(line))
+      (siblingIndirectRx && siblingIndirectRx.test(line)) ||
+      resultErrorValue.test(line) ||
+      errorNamedTernary.test(line) ||
+      (errorNamedAssignedRx !== null && errorNamedAssignedRx.test(line))
     ) {
       hits.push(`${i + 1}: ${line.trim()}`)
     }

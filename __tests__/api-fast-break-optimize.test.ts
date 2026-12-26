@@ -58,6 +58,29 @@ describe("POST /api/fast-break/optimize", () => {
     expect((await res.json()).error).toBe("invalid_body")
   })
 
+  it("a run read that FAILED is a 500, not 'run not found', and the driver text is not published", async () => {
+    state.tables.fast_break_runs = {
+      single: { data: null, error: { code: "57014", message: "canceling statement due to statement timeout" } },
+    }
+    const res = await POST(req({ walletAddr: "0xabcdef0123456789", runId: RUN_ID }))
+    expect(res.status).toBe(500)
+    const json = await res.json()
+    expect(json.error).toBe("internal_error")
+    expect(JSON.stringify(json)).not.toContain("canceling statement")
+  })
+
+  it("the zero-row answer from .single() is still a 404, with no detail", async () => {
+    state.tables.fast_break_runs = {
+      single: {
+        data: null,
+        error: { code: "PGRST116", details: "The result contains 0 rows", message: "JSON object requested, multiple (or no) rows returned" },
+      },
+    }
+    const res = await POST(req({ walletAddr: "0xabcdef0123456789", runId: RUN_ID }))
+    expect(res.status).toBe(404)
+    expect(await res.json()).toEqual({ error: "run_not_found" })
+  })
+
   it("404s when the run is not found", async () => {
     state.tables.fast_break_runs = { single: { data: null, error: null } }
     const res = await POST(req({ walletAddr: "0xabcdef0123456789", runId: RUN_ID }))
@@ -149,6 +172,9 @@ describe("POST /api/fast-break/optimize", () => {
     state.tables.nba_games = { get list() { throw new Error("kaboom") } }
     const res = await POST(req({ walletAddr: "0xabcdef0123456789", runId: RUN_ID }))
     expect(res.status).toBe(500)
-    expect((await res.json()).error).toBe("internal_error")
+    const json = await res.json()
+    expect(json.error).toBe("internal_error")
+    // The caught text stays on the server (2026-12-26).
+    expect(JSON.stringify(json)).not.toContain("kaboom")
   })
 })

@@ -90,8 +90,11 @@ export async function POST(req: NextRequest) {
     scanned = pickNumber(scan.upserted, scan.scanned, scan.total)
     totalMoments = pickNumber(scan.momentsFound, scan.total, scan.scanned)
   } catch (err) {
+    // Logged, not published (2026-12-26): the text names an internal function and its status,
+    // and the collection page calls this route from a signed-in browser.
+    console.error("[ufc-wallet-scan] scan failed:", err instanceof Error ? err.message : String(err))
     return NextResponse.json(
-      { error: "scan failed", detail: err instanceof Error ? err.message : String(err) },
+      { error: "scan failed" },
       { status: 502 }
     )
   }
@@ -100,8 +103,10 @@ export async function POST(req: NextRequest) {
   try {
     firstChunk = await callEnrich(wallet, 0)
   } catch (err) {
+    // Same rule: say THAT the first enrich chunk failed, log why.
+    console.error("[ufc-wallet-scan] first enrich chunk failed:", err instanceof Error ? err.message : String(err))
     return NextResponse.json(
-      { ok: true, scanned, totalMoments, enrichedSoFar: 0, done: false, enrichError: err instanceof Error ? err.message : String(err) },
+      { ok: true, scanned, totalMoments, enrichedSoFar: 0, done: false, enrichError: "enrich failed" },
       { status: 200 }
     )
   }

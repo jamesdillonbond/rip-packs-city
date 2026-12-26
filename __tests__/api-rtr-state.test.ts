@@ -179,20 +179,30 @@ describe("/api/rtr/state — read/write paths", () => {
     state.result = { data: null, error: { message: "rtr read down" } }
     const res = await GET()
     expect(res.status).toBe(500)
-    expect((await res.json()).error).toBe("internal_error")
+    const json = await res.json()
+    expect(json.error).toBe("internal_error")
+    expect(JSON.stringify(json)).not.toContain("rtr read down")
   })
 
-  it("GET 500s when the read throws", async () => {
+  it("GET 500s when the read throws, WITHOUT publishing the driver message", async () => {
+    // Inverted 2026-12-26: this case asserted `detail === "pool gone"`, pinning the
+    // leak as the contract. The caller learns the request failed and gets the stable
+    // code; the database's own text stays on the server.
     state.throws = true
     const res = await GET()
     expect(res.status).toBe(500)
-    expect((await res.json()).detail).toBe("pool gone")
+    const json = await res.json()
+    expect(json.error).toBe("internal_error")
+    expect(JSON.stringify(json)).not.toContain("pool gone")
   })
 
-  it("POST 500s on an upsert error", async () => {
+  it("POST 500s on an upsert error, WITHOUT publishing the driver message", async () => {
     state.result = { data: null, error: { message: "upsert down" } }
     const res = await POST(post(JSON.stringify({ reportedTotalPoints: 10, reportedSpendableBalance: 1 })))
     expect(res.status).toBe(500)
+    const json = await res.json()
+    expect(json.error).toBe("internal_error")
+    expect(JSON.stringify(json)).not.toContain("upsert down")
   })
 
   it("POST 500s when the upsert returns no row", async () => {
@@ -205,7 +215,9 @@ describe("/api/rtr/state — read/write paths", () => {
     state.throws = true
     const res = await POST(post(JSON.stringify({ reportedTotalPoints: 10, reportedSpendableBalance: 1 })))
     expect(res.status).toBe(500)
-    expect((await res.json()).detail).toBe("pool gone")
+    const json = await res.json()
+    expect(json.error).toBe("internal_error")
+    expect(JSON.stringify(json)).not.toContain("pool gone")
   })
 
   it("POST rejects out-of-range and non-integer point values", async () => {

@@ -334,7 +334,11 @@ describe("GET /api/pinnacle-wallet", () => {
     expect(body.moments[0].is_serialised).toBeNull()
   })
 
-  it("surfaces per-RPC error messages in the errors envelope (ADDITIVE legs)", async () => {
+  it("names each failed ADDITIVE leg in the errors envelope by CLASS, never by the driver's message", async () => {
+    // ⚠ INVERTED 2026-12-26. This case asserted `errors.total === "total failed"`:
+    // the database's own text in a public 200 body, pinned as the contract. The
+    // envelope keeps its job (which legs failed) and now carries the failure's
+    // class from lib/api-error.ts; a leg that answered stays null.
     // ⚠ REWRITTEN 2026-09-04, and the reason is the point. This case used to
     // fail the MOMENTS leg and assert `ok: true` — i.e. it pinned the route
     // answering "this wallet holds nothing" out of a failed read, with the
@@ -344,11 +348,22 @@ describe("GET /api/pinnacle-wallet", () => {
     // ADDITIVE legs, which degrade to `null` and make no claim, so the case
     // keeps its job and moves to those. The moments leg gets its own case below.
     rpcState.get_pinnacle_wallet_total_fmv = { data: null, error: { message: "total failed" } }
-    rpcState.get_pinnacle_variant_breakdown = { data: null, error: { message: "variants failed" } }
+    rpcState.get_pinnacle_variant_breakdown = {
+      data: null,
+      error: { code: "57014", message: "canceling statement due to statement timeout" },
+    }
     const body = await (await GET(req("https://t/api/pinnacle-wallet?wallet=0xABC"))).json()
     expect(body.ok).toBe(true)
-    expect(body.errors.total).toBe("total failed")
-    expect(body.errors.variants).toBe("variants failed")
+    expect(body.errors.total).toBe("internal")
+    expect(body.errors.variants).toBe("timeout")
+    // The legs that answered say so.
+    expect(body.errors.moments).toBeNull()
+    expect(body.errors.franchises).toBeNull()
+    expect(body.errors.bestOffer).toBeNull()
+    expect(body.errors.serialMultipliers).toBeNull()
+    // The half with teeth: neither driver string is anywhere in the body.
+    expect(JSON.stringify(body)).not.toContain("total failed")
+    expect(JSON.stringify(body)).not.toContain("canceling statement")
     // The additive legs make no claim when they fail: null, never a zero.
     expect(body.totalFmv).toBeNull()
   })

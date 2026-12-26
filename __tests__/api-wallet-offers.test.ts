@@ -13,7 +13,9 @@ const state = vi.hoisted(() => ({
   reads: [] as Array<{ table: string; filters: Array<[string, unknown[]]>; head: boolean }>,
   failCount: null as string | null,
   rpcCalls: [] as Array<{ fn: string; args: Record<string, unknown> }>,
-  rpcResult: { data: null, error: null } as { data: unknown; error: { message: string } | null },
+  rpcResult: { data: null, error: null } as { data: unknown; error: { message: string; code?: string } | null },
+  failCountCode: null as string | null,
+  failList: null as { message: string; code?: string } | null,
   fmvResult: { data: [], error: null } as { data: unknown; error: { message: string } | null },
 }))
 
@@ -23,9 +25,13 @@ function builder(table: string) {
   const resolve = () => {
     if (rec.head) {
       const status = rec.filters.find(([m, a]) => m === "eq" && a[0] === "status")?.[1][1] as string
-      if (state.failCount === status) return { data: null, error: { message: "boom" }, count: null }
+      if (state.failCount === status) {
+        const error = state.failCountCode ? { message: "boom", code: state.failCountCode } : { message: "boom" }
+        return { data: null, error, count: null }
+      }
       return { data: null, error: null, count: { open: 2, filled: 5, cancelled: 9 }[status] ?? 0 }
     }
+    if (table === "offers" && state.failList) return { data: null, error: state.failList }
     return {
       data: [
         {
@@ -68,6 +74,8 @@ beforeEach(() => {
   state.failCount = null
   state.rpcCalls = []
   state.rpcResult = { data: null, error: null }
+  state.failCountCode = null
+  state.failList = null
   state.fmvResult = { data: [], error: null }
 })
 
@@ -212,6 +220,42 @@ describe("GET /api/wallet-offers?view=open", () => {
     expect(res.status).toBeGreaterThanOrEqual(500)
     const body = await res.json()
     expect(body.rows).toBeUndefined()
+    expect(body.summary).toBeUndefined()
+  })
+
+  // 2026-12-26: all four rethrows were `throw new Error(x.error.message)`, which drops the code.
+  // The route's own read bound is recognised ONLY by its code, so a read that passed its bound
+  // answered 500 "internal" and a client that retries on a timeout did not.
+  it("a read that passed its bound answers a retryable timeout, on the open view (RPC and count)", async () => {
+    state.rpcResult = { data: null, error: { code: "RPC_READ_TIMEOUT", message: "[api/wallet-offers/open] read exceeded 8000ms" } }
+    const viaRpc = await GET(req(`wallet=${W}&collection=nba-top-shot&view=open`))
+    expect(viaRpc.status).toBe(503)
+    expect(await viaRpc.json()).toMatchObject({ code: "timeout", retryable: true })
+
+    state.rpcResult = { data: [], error: null }
+    state.failCount = "open"
+    state.failCountCode = "RPC_READ_TIMEOUT"
+    const viaCount = await GET(req(`wallet=${W}&collection=nba-top-shot&view=open`))
+    expect(viaCount.status).toBe(503)
+    expect(await viaCount.json()).toMatchObject({ code: "timeout", retryable: true })
+  })
+
+  it("the default view's LIST read that passed its bound answers a retryable timeout, never rows", async () => {
+    state.failList = { code: "RPC_READ_TIMEOUT", message: "[api/wallet-offers/list] read exceeded 8000ms" }
+    const res = await GET(req(`wallet=${W}&collection=nba-top-shot`))
+    expect(res.status).toBe(503)
+    const body = await res.json()
+    expect(body).toMatchObject({ code: "timeout", retryable: true })
+    expect(body.rows).toBeUndefined()
+  })
+
+  it("a status count that passed its bound answers a retryable timeout, on the default view", async () => {
+    state.failCount = "filled"
+    state.failCountCode = "RPC_READ_TIMEOUT"
+    const res = await GET(req(`wallet=${W}&collection=nba-top-shot`))
+    expect(res.status).toBe(503)
+    const body = await res.json()
+    expect(body).toMatchObject({ code: "timeout", retryable: true })
     expect(body.summary).toBeUndefined()
   })
 

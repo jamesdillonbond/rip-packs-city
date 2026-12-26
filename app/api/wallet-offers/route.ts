@@ -146,9 +146,12 @@ async function openView(collectionSlug: string, collectionUuid: string, wallet: 
       "api/wallet-offers/count-open",
     ),
   ])
-  if (rpcRes.error) throw new Error(rpcRes.error.message)
+  // The error OBJECT, not `new Error(x.message)` (2026-12-26): the copy drops the code, and this
+  // route's own read bound (RPC_READ_TIMEOUT) is recognised only by its code, so a retryable
+  // timeout answered 500 "internal". Same for the three rethrows below.
+  if (rpcRes.error) throw rpcRes.error
   if (!Array.isArray(rpcRes.data)) throw new Error("get_topshot_wallet_open_offers returned no rows array")
-  if (countRes.error) throw new Error(countRes.error.message)
+  if (countRes.error) throw countRes.error
   if (typeof countRes.count !== "number") throw new Error("offers count(open) returned no count")
 
   const fmvByEdition = await fmvForOfferEditions(rpcRes.data as any[])
@@ -256,12 +259,12 @@ export async function GET(req: NextRequest) {
         ),
       ),
     ])
-    if (listRes.error) throw new Error(listRes.error.message)
+    if (listRes.error) throw listRes.error
     // Every count must be a MEASURED number — a failed head count is not zero.
     const counts: Record<string, number> = {}
     STATUSES.forEach((s, i) => {
       const r = countRes[i] as { error: { message: string } | null; count?: number | null }
-      if (r.error) throw new Error(r.error.message)
+      if (r.error) throw r.error
       if (typeof r.count !== "number") throw new Error(`offers count(${s}) returned no count`)
       counts[s] = r.count
     })
@@ -299,7 +302,8 @@ export async function GET(req: NextRequest) {
       { headers: { "Cache-Control": "public, max-age=60, stale-while-revalidate=300" } },
     )
   } catch (err) {
-    console.log("[wallet-offers] error:", err instanceof Error ? err.message : String(err))
+    // A rethrown supabase error is a plain object, so read `.message` off either shape.
+    console.log("[wallet-offers] error:", (err as { message?: unknown } | null)?.message ?? String(err))
     if (err instanceof UsernameLookupUnavailableError) return usernameLookupUnavailableResponse()
     if (isUnresolvedIdentifierError(err)) return unresolvedIdentifierResponse()
     return apiErrorResponse(err, "api/wallet-offers")

@@ -189,3 +189,79 @@ describe("leakSites — comments are not code", () => {
     expect(leakSites(src)).toHaveLength(1)
   })
 })
+
+// ── BOTH SPELLINGS OF THE MEMBER ACCESS (2026-12-26) ──────────────────────────
+//
+// Every pattern in the helper ended in `(?:\?\.)?\.message`: an optional `?.`
+// and then a SECOND dot, so `err.message` matched and `err?.message` could not.
+// Ten `detail: err?.message ?? String(err)` sites on the fast-break and Road to
+// the Ring routes were green under both tree-walking guards for four months.
+// Nothing here had ever fed the detector the optional-chaining form, so each
+// spelling is now fed BOTH ways, and the exemptions are fed both ways too.
+describe("leakSites — `.message` and `?.message` are the same leak", () => {
+  const LEAKS: [string, string][] = [
+    ["direct, error key", "return NextResponse.json({ error: err.message })"],
+    ["direct, error key, optional", "return NextResponse.json({ error: err?.message })"],
+    ["direct, details key, optional", "return NextResponse.json({ details: e?.message })"],
+    ["sibling detail", 'return NextResponse.json({ error: "internal_error", detail: err.message })'],
+    ["sibling detail, optional", 'return NextResponse.json({ error: "internal_error", detail: err?.message ?? String(err) })'],
+    ["sibling reason, optional", 'return NextResponse.json({ error: "x", reason: runErr?.message })'],
+    ["interpolated", "return NextResponse.json({ error: `failed: ${err.message}` })"],
+    ["interpolated, optional", "return NextResponse.json({ error: `failed: ${err?.message}` })"],
+    ["sibling interpolated, optional", 'return NextResponse.json({ error: "x", detail: `failed: ${e?.message}` })'],
+    ["inline ternary", 'return NextResponse.json({ error: e instanceof Error ? e.message : "x" })'],
+    ["inline ternary, optional", 'return NextResponse.json({ error: e instanceof Error ? e?.message : "x" })'],
+    ["held result, error key", "return NextResponse.json({ error: res.error.message })"],
+    ["held result, error key, optional", "return NextResponse.json({ error: res?.error?.message })"],
+    ["held result, sibling key, optional", 'return NextResponse.json({ error: "x", detail: res?.error?.message })'],
+    ["held result, ANY key", "    total: totalRes.error.message,"],
+    ["held result, ANY key, optional", "    total: totalRes?.error?.message ?? null,"],
+    ["held result two levels down, ANY key", "    variants: legs.variants?.error?.message ?? null,"],
+    ["error-named key, inline ternary", "    { ok: true, enrichError: err instanceof Error ? err.message : String(err) },"],
+    ["error-named key (snake), inline ternary, optional", "    prices_error: e instanceof Error ? e?.message : null,"],
+  ]
+  for (const [name, line] of LEAKS) {
+    it(`reports: ${name}`, () => {
+      expect(leakSites(`${line}\n`)).toEqual([`1: ${line.trim()}`])
+    })
+  }
+
+  const CLEAN: [string, string][] = [
+    ["a domain value under message", "return NextResponse.json({ ok: false, message: result.message })"],
+    ["a domain value under message, optional", "return NextResponse.json({ ok: false, message: result?.message })"],
+    ["a domain value under error, optional", "return NextResponse.json({ error: payload?.message })"],
+    ["a classified code", "    total: legFailure(totalRes),"],
+    ["fixed copy", 'return NextResponse.json({ error: "internal_error" })'],
+    ["a message that is only logged", 'console.error("[x]", err?.message ?? err)'],
+    ["a result's data, not its error", "    total: totalRes?.data?.message ?? null,"],
+    ["an error-named key holding fixed copy", '    { ok: true, enrichError: "enrich failed" },'],
+    ["an internal envelope under a plain key", "    (e: unknown) => ({ failed: e instanceof Error ? e.message : String(e) }),"],
+  ]
+  for (const [name, line] of CLEAN) {
+    it(`does not report: ${name}`, () => {
+      expect(leakSites(`${line}\n`)).toEqual([])
+    })
+  }
+
+  it("reports an error-named key holding a variable that was ASSIGNED a message earlier", () => {
+    const src = [
+      "let arrivalFillError: string | null = null",
+      "if (fillErr) {",
+      "  arrivalFillError = fillErr.message",
+      "}",
+      "return NextResponse.json({ ok: true, acquisitions_proven_error: arrivalFillError })",
+    ].join("\n")
+    expect(leakSites(src)).toEqual(["5: return NextResponse.json({ ok: true, acquisitions_proven_error: arrivalFillError })"])
+  })
+
+  it("does not report that key once the variable holds a classified code", () => {
+    const src = [
+      "let arrivalFillError: string | null = null",
+      "if (fillErr) {",
+      "  arrivalFillError = safeApiError(fillErr).code",
+      "}",
+      "return NextResponse.json({ ok: true, acquisitions_proven_error: arrivalFillError })",
+    ].join("\n")
+    expect(leakSites(src)).toEqual([])
+  })
+})

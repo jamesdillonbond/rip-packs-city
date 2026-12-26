@@ -5,6 +5,7 @@ import { createClient } from "@supabase/supabase-js"
 import { makeInstanceRateLimiter, clientKeyFrom } from "@/lib/http/instance-rate-limit"
 import { ownLookup } from "@/lib/safe-lookup"
 import { bearerMatches } from "@/lib/auth/bearer-secret"
+import { safeApiError, statusForSafeError } from "@/lib/api-error"
 import { readTopShotLocks, TOPSHOT_LOCK_CHUNK } from "@/lib/chains/flow/topshot-lock"
 
 const supabase: any = createClient(
@@ -577,7 +578,9 @@ export async function GET(req: NextRequest) {
         p_nft_ids: chunk,
       })
       if (fillErr) {
-        arrivalFillError = fillErr.message
+        // The CLASS of the failure, not the database's text: a signed-in collector's browser reads
+        // this body (2026-12-26). The text is in the log line below.
+        arrivalFillError = safeApiError(fillErr).code
         console.log("[cache-refresh] arrival fill failed, writing placeholders: " + fillErr.message)
         break
       }
@@ -942,6 +945,12 @@ export async function GET(req: NextRequest) {
     })
   } catch (e: any) {
     console.error("[cache-refresh] FATAL:", e.message || "unknown", e.stack || "")
-    return NextResponse.json({ ok: false, error: e.message || "Unknown error" }, { status: 500 })
+    // Classified copy and a code, never the caught text (2026-12-26): the collection page calls this
+    // route from a signed-in browser. A timeout is a retryable 503 here, not a 500.
+    const safe = safeApiError(e, "Wallet refresh failed.")
+    return NextResponse.json(
+      { ok: false, error: safe.error, code: safe.code, retryable: safe.retryable },
+      { status: statusForSafeError(safe), headers: { "Cache-Control": "no-store" } },
+    )
   }
 }

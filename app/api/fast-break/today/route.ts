@@ -165,7 +165,8 @@ export async function GET() {
   } catch (err: any) {
     console.error("[fast-break-today]", err?.message ?? err)
     return NextResponse.json(
-      { error: "internal_error", detail: err?.message ?? String(err) },
+      // No `detail`: the caught text is the database's own and goes to the log line above only (2026-12-26).
+      { error: "internal_error" },
       { status: 500, headers: ROUTE_HEADERS },
     )
   }
