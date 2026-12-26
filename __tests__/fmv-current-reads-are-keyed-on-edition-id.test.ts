@@ -93,7 +93,13 @@ describe("fmv_current is never scanned whole", () => {
     // cache-refresh, sniper-feed fetchFmvBatch, /api/fmv ×2) moved to get_editions_latest_fmv_wide
     // (migration 20260920044216 — the view walks ~76 snapshots per edition, the helper one probe).
     // A floor of 8 still catches a dead walk; lower it only with the site list re-derived.
-    expect(sites.length).toBeGreaterThanOrEqual(8)
+    // 7 on 2026-12-26, re-derived by this walk: /api/recent-sales moved to get_editions_latest_fmv
+    // (8,177 blocks and 7.8 s for 49 editions through the view on production; 1,339 and 0.13 s for
+    // 50 through the helper). Left on the view: allday-pack-ev, pack-ev, support-chat (one id),
+    // alerts, rtr/lock-roi, lib/market-sources, lib/concierge/search-edition-floors. The floor is
+    // 5, not 7: a floor that sits on the count goes red the next time a site is moved off the
+    // view, which is the outcome this file asks for.
+    expect(sites.length).toBeGreaterThanOrEqual(5)
     // …and it reached both layers, not just whichever one is listed first.
     expect(sites.some((s) => s.file.startsWith("app/"))).toBe(true)
     expect(sites.some((s) => s.file.startsWith("lib/"))).toBe(true)

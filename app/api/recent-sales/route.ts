@@ -124,14 +124,27 @@ export async function GET(req: NextRequest) {
     new Set(rows.map((r: any) => r.edition_id).filter((id: any): id is string => !!id))
   );
   const fmvByEdition = new Map<string, number>();
+  let fmvUnavailable = false;
   if (editionIds.length > 0) {
-    const { data: fmvRows } = await loggedBoundedRead(supabase
-      .from("fmv_current")
-      .select("edition_id, fmv_usd")
-      .in("edition_id", editionIds), "api/recent-sales/fmv_current");
+    // 2026-12-26: this WAS `.from("fmv_current").select("edition_id, fmv_usd").in("edition_id", editionIds)`.
+    // The view is DISTINCT ON (edition_id) over fmv_snapshots with no per-edition limit, so it walks
+    // EVERY snapshot of each edition before keeping the newest. Measured on production that day, for
+    // the 49 editions behind the last 50 Top Shot sales: 8,163 snapshot rows, 8,177 blocks (6,568 from
+    // disk), 7.8 s; this read was 9,369 calls at a 1.6 s mean since 08-11 (worst 29.8 s) and passed
+    // the 8 s bound ten times in the twelve hours before the change. The helper reads the newest
+    // snapshot per id: 50 other editions from the same hour, 1,339 blocks (30 from disk), 0.13 s.
+    // Same rows (the view's newest row per edition; `/api/fmv` made this swap on 09-20). At most 50
+    // ids, so the answer is far from PostgREST's 1,000-row cap on an RPC. The label keeps its name:
+    // it is what the failed-read counts before and after this change are keyed on.
+    const { data: fmvRows, error: fmvErr } = await loggedBoundedRead(
+      supabase.rpc("get_editions_latest_fmv", { p_edition_ids: editionIds }),
+      "api/recent-sales/fmv_current");
+    // A failed price read is not "these editions have no price": say so, and do not let the CDN
+    // keep sixty seconds of rows whose price column is blank for that reason.
+    if (fmvErr) fmvUnavailable = true;
     for (const f of fmvRows ?? []) {
       const v = Number(f.fmv_usd);
-      if (f.edition_id && Number.isFinite(v)) fmvByEdition.set(f.edition_id, v);
+      if (f.edition_id && f.fmv_usd != null && Number.isFinite(v)) fmvByEdition.set(f.edition_id, v);
     }
   }
 
@@ -148,7 +161,7 @@ export async function GET(req: NextRequest) {
   }));
 
   return NextResponse.json(
-    { sales, collectionId },
-    { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=30" } }
+    fmvUnavailable ? { sales, collectionId, fmvUnavailable: true } : { sales, collectionId },
+    { headers: { "Cache-Control": fmvUnavailable ? "no-store" : "public, s-maxage=60, stale-while-revalidate=30" } }
   );
 }

@@ -15,6 +15,8 @@ const state: {
   fmv: { data: any; error: any }
   eqCalls: Array<[string, any]>
   inCalls: Array<[string, any]>
+  rpcCalls: Array<[string, any]>
+  tables: string[]
   limitArg: number | null
   table: string | null
 } = {
@@ -23,6 +25,8 @@ const state: {
   fmv: { data: [], error: null },
   eqCalls: [],
   inCalls: [],
+  rpcCalls: [],
+  tables: [],
   limitArg: null,
   table: null,
 }
@@ -44,12 +48,19 @@ vi.mock("@supabase/supabase-js", () => {
       return b
     },
     maybeSingle: async () => state.edition,
-    // The route awaits three tables in sequence (editions via maybeSingle, then
-    // sales, then fmv_current); `from` records the current table so a bare await
-    // resolves the right fixture.
-    then: (resolve: any) => resolve(state.table === "fmv_current" ? state.fmv : state.sales),
+    // The route awaits two tables in sequence (editions via maybeSingle, then
+    // sales); a bare await resolves the sales fixture. The price read is an RPC
+    // since 2026-12-26 (it was `.from("fmv_current").in("edition_id", ids)`): a
+    // route that went back to the view would get the SALES fixture here and
+    // record the table in `state.tables`, and the cases below fail on both.
+    then: (resolve: any) => resolve(state.sales),
   }
-  return { createClient: () => ({ from: (t: string) => { state.table = t; return b } }) }
+  return {
+    createClient: () => ({
+      from: (t: string) => { state.table = t; state.tables.push(t); return b },
+      rpc: (fn: string, args: any) => { state.rpcCalls.push([fn, args]); return Promise.resolve(state.fmv) },
+    }),
+  }
 })
 
 import { GET } from "@/app/api/recent-sales/route"
@@ -62,6 +73,8 @@ beforeEach(() => {
   state.fmv = { data: [], error: null }
   state.eqCalls = []
   state.inCalls = []
+  state.rpcCalls = []
+  state.tables = []
   state.limitArg = null
   state.table = null
 })
@@ -97,7 +110,7 @@ describe("GET /api/recent-sales", () => {
     })
   })
 
-  it("hydrates playerName / setName from the editions embed and fmv from fmv_current", async () => {
+  it("hydrates playerName / setName from the editions embed and fmv from the newest snapshot per edition", async () => {
     state.sales = {
       data: [
         { serial_number: 1, price_usd: 9, sold_at: "2026-07-12T00:00:00Z", marketplace: "topshot", nft_id: "n1", edition_id: "e1", editions: { external_id: "1:1", player_name: "Jayson Tatum", set_name: "For the Win" } },
@@ -109,13 +122,16 @@ describe("GET /api/recent-sales", () => {
     state.fmv = { data: [{ edition_id: "e1", fmv_usd: "7.0000" }, { edition_id: "e2", fmv_usd: "1.0000" }], error: null }
     const res = await GET(req("https://t/api/recent-sales?collectionId=nba-top-shot"))
     const body = await res.json()
-    // the fmv lookup batched exactly the returned edition_ids
-    expect(state.inCalls).toContainEqual(["edition_id", ["e1", "e2"]])
+    // one call to the per-edition helper, with exactly the returned edition_ids
+    expect(state.rpcCalls).toEqual([["get_editions_latest_fmv", { p_edition_ids: ["e1", "e2"] }]])
+    // and the view is not read: no `.in("edition_id", …)` and no `fmv_current` table
+    expect(state.inCalls).toHaveLength(0)
+    expect(state.tables).not.toContain("fmv_current")
     expect(body.sales[0]).toMatchObject({ playerName: "Jayson Tatum", setName: "For the Win", fmv: 7 })
     expect(body.sales[1]).toMatchObject({ playerName: "Luke Kornet", setName: "Base Set", fmv: 1 })
   })
 
-  it("leaves fmv null when fmv_current has no row for the edition", async () => {
+  it("leaves fmv null when the edition has no snapshot", async () => {
     state.sales = {
       data: [{ serial_number: 1, price_usd: 9, sold_at: "2026-07-12T00:00:00Z", marketplace: "topshot", nft_id: "n1", edition_id: "e1", editions: { external_id: "1:1", player_name: "X", set_name: "Y" } }],
       error: null,
@@ -124,15 +140,18 @@ describe("GET /api/recent-sales", () => {
     const res = await GET(req("https://t/api/recent-sales"))
     const body = await res.json()
     expect(body.sales[0].fmv).toBeNull()
+    // The read WORKED and found nothing: that is not an unavailable price.
+    expect(body).not.toHaveProperty("fmvUnavailable")
   })
 
-  it("skips the fmv_current query entirely when no row carries an edition_id", async () => {
+  it("skips the price read entirely when no row carries an edition_id", async () => {
     state.sales = {
       data: [{ serial_number: 1, price_usd: 9, sold_at: "2026-07-12T00:00:00Z", marketplace: "topshot", nft_id: "n1", edition_id: null, editions: null }],
       error: null,
     }
     const res = await GET(req("https://t/api/recent-sales"))
     const body = await res.json()
+    expect(state.rpcCalls).toHaveLength(0)
     expect(state.inCalls).toHaveLength(0)
     expect(body.sales[0]).toMatchObject({ playerName: null, setName: null, fmv: null })
   })
@@ -290,5 +309,84 @@ describe("GET /api/recent-sales — an editionKey that does not resolve", () => 
     const res = await GET(req("https://t/api/recent-sales?editionKey=73:2785&collectionId=nba-top-shot"))
     expect(res.status).toBe(200)
     expect(state.eqCalls).toContainEqual(["edition_id", "ed-1"])
+  })
+})
+
+// ── THE PRICE READ (2026-12-26) ──────────────────────────────────────────────
+//
+// The "vs FMV" column was filled from the `fmv_current` view by id list. The view
+// is DISTINCT ON (edition_id) over fmv_snapshots with no per-edition limit, so for
+// 49 editions it walked 8,163 snapshot rows (8,177 blocks, 6,568 from disk, 7.8 s
+// on production) and passed the 8 s bound ten times in twelve hours. It now asks
+// `get_editions_latest_fmv` for the newest snapshot per id. What must hold:
+//   - a FAILED price read is said (`fmvUnavailable`), is logged under the label
+//     the before-and-after counts are keyed on, and is not kept by the CDN;
+//   - a read that worked says nothing of the kind and keeps its 60 s;
+//   - a snapshot with no price is null, never 0.
+describe("GET /api/recent-sales — the price read", () => {
+  const twoSales = {
+    data: [
+      { serial_number: 1, price_usd: 9, sold_at: "2026-07-12T00:00:00Z", marketplace: "topshot", nft_id: "n1", edition_id: "e1", editions: { external_id: "1:1", player_name: "A", set_name: "S" } },
+      { serial_number: 2, price_usd: 3, sold_at: "2026-07-11T00:00:00Z", marketplace: "topshot", nft_id: "n2", edition_id: "e1", editions: { external_id: "1:1", player_name: "A", set_name: "S" } },
+      { serial_number: 3, price_usd: 4, sold_at: "2026-07-10T00:00:00Z", marketplace: "topshot", nft_id: "n3", edition_id: "e2", editions: { external_id: "2:2", player_name: "B", set_name: "S" } },
+    ],
+    error: null,
+  }
+
+  it("asks for each edition once, however many of the sales share it", async () => {
+    state.sales = twoSales
+    state.fmv = { data: [{ edition_id: "e1", fmv_usd: 6 }, { edition_id: "e2", fmv_usd: 2 }], error: null }
+    const body = await (await GET(req("https://t/api/recent-sales"))).json()
+    expect(state.rpcCalls).toEqual([["get_editions_latest_fmv", { p_edition_ids: ["e1", "e2"] }]])
+    expect(body.sales.map((r: any) => r.fmv)).toEqual([6, 6, 2])
+  })
+
+  it("says the price read failed, logs it under its label, and is not kept by the CDN", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {})
+    try {
+      state.sales = twoSales
+      state.fmv = { data: null, error: { message: "canceling statement due to statement timeout", code: "57014" } }
+      const res = await GET(req("https://t/api/recent-sales?collectionId=nba-top-shot"))
+      // The sales themselves were read: this is still an answer, with its price column unknown.
+      expect(res.status).toBe(200)
+      const body = await res.json()
+      expect(body.sales).toHaveLength(3)
+      expect(body.sales.every((r: any) => r.fmv === null)).toBe(true)
+      expect(body.fmvUnavailable).toBe(true)
+      expect(res.headers.get("Cache-Control")).toBe("no-store")
+      // The database's own words stay out of the body.
+      expect(JSON.stringify(body)).not.toContain("statement timeout")
+      const lines = logged.mock.calls.map((c) => c.join(" "))
+      expect(lines.some((l) => l.includes("[api/recent-sales/fmv_current] read failed (57014)"))).toBe(true)
+    } finally {
+      logged.mockRestore()
+    }
+  })
+
+  it("a price read that worked keeps its sixty seconds and claims nothing is unavailable", async () => {
+    state.sales = twoSales
+    state.fmv = { data: [{ edition_id: "e1", fmv_usd: 6 }], error: null }
+    const res = await GET(req("https://t/api/recent-sales"))
+    const body = await res.json()
+    expect(body).not.toHaveProperty("fmvUnavailable")
+    expect(res.headers.get("Cache-Control")).toBe("public, s-maxage=60, stale-while-revalidate=30")
+    // e2 has no snapshot: null, and still not "unavailable".
+    expect(body.sales.map((r: any) => r.fmv)).toEqual([6, 6, null])
+  })
+
+  it("a snapshot that carries no price is null, never 0", async () => {
+    state.sales = twoSales
+    // Number(null) is 0 and 0 is finite: without the null check this row published fmv 0.
+    state.fmv = { data: [{ edition_id: "e1", fmv_usd: null }, { edition_id: "e2", fmv_usd: "2.5000" }], error: null }
+    const body = await (await GET(req("https://t/api/recent-sales"))).json()
+    expect(body.sales.map((r: any) => r.fmv)).toEqual([null, null, 2.5])
+  })
+
+  it("the route file has no read of the fmv_current view left", async () => {
+    const { readFileSync } = await import("fs")
+    const src = readFileSync("app/api/recent-sales/route.ts", "utf8")
+    const code = src.split("\n").filter((l) => !l.trim().startsWith("//")).join("\n")
+    expect(code).not.toMatch(/\.from\(\s*["']fmv_current["']\s*\)/)
+    expect(code).toMatch(/\.rpc\(\s*["']get_editions_latest_fmv["']/)
   })
 })

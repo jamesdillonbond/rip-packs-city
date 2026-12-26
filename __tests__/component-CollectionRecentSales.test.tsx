@@ -146,4 +146,53 @@ describe("CollectionRecentSales", () => {
     expect(document.body.textContent).toMatch(/Recent LaLiga Golazos sales/)
     expect(document.body.textContent).toMatch(/not this wallet/)
   })
+
+  // 2026-12-26. /api/recent-sales answers `fmvUnavailable: true` when its price read
+  // failed; the sales are still there with `fmv: null`. A dash in "vs FMV" is also how a
+  // sale of an edition with NO price is drawn, so without a line of its own the failed
+  // read read as "none of these has a price".
+  describe("when the route says its price read failed", () => {
+    function mockAnswer(body: Record<string, unknown>) {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => body }))
+    }
+
+    it("says so, once, under the table, and still shows the sales", async () => {
+      mockAnswer({ sales: [{ ...SALE, fmv: null }, { ...SALE, playerName: "A'ja Wilson", fmv: null }], fmvUnavailable: true })
+      render(<CollectionRecentSales collectionSlug="nba-top-shot" collectionLabel="NBA Top Shot" searchNonce={1} visible={true} />)
+      await waitFor(() => expect(screen.getByText("Nikola Jokic")).toBeTruthy())
+      expect(screen.getByText("A'ja Wilson")).toBeTruthy()
+      const notes = screen.getAllByTestId("recent-sales-fmv-unavailable")
+      expect(notes).toHaveLength(1)
+      expect(notes[0].getAttribute("role")).toBe("status")
+      expect(notes[0].textContent).toMatch(/could not be read/)
+      // It does not claim the sales failed, and no percentage is invented.
+      expect(notes[0].textContent).toMatch(/sales are current/)
+      expect(document.body.textContent).not.toMatch(/[+-]?\d+%/)
+    })
+
+    it("says nothing of the kind when the price read worked, with or without a price on the row", async () => {
+      mockAnswer({ sales: [SALE, { ...SALE, playerName: "A'ja Wilson", fmv: null }] })
+      render(<CollectionRecentSales collectionSlug="nba-top-shot" collectionLabel="NBA Top Shot" searchNonce={1} visible={true} />)
+      await waitFor(() => expect(screen.getByText("A'ja Wilson")).toBeTruthy())
+      expect(screen.queryByTestId("recent-sales-fmv-unavailable")).toBeNull()
+      expect(document.body.textContent).not.toMatch(/could not be read/)
+    })
+
+    it("takes only `true` for the flag: a truthy string or a missing field is not a failed read", async () => {
+      mockAnswer({ sales: [SALE], fmvUnavailable: "false" })
+      render(<CollectionRecentSales collectionSlug="nba-top-shot" collectionLabel="NBA Top Shot" searchNonce={1} visible={true} />)
+      await waitFor(() => expect(screen.getByText("Nikola Jokic")).toBeTruthy())
+      expect(screen.queryByTestId("recent-sales-fmv-unavailable")).toBeNull()
+    })
+
+    it("drops the line when the next search's price read works", async () => {
+      mockAnswer({ sales: [{ ...SALE, fmv: null }], fmvUnavailable: true })
+      const { rerender } = render(<CollectionRecentSales collectionSlug="nba-top-shot" collectionLabel="NBA Top Shot" searchNonce={1} visible={true} />)
+      await waitFor(() => expect(screen.getByTestId("recent-sales-fmv-unavailable")).toBeTruthy())
+      mockAnswer({ sales: [SALE] })
+      rerender(<CollectionRecentSales collectionSlug="nba-top-shot" collectionLabel="NBA Top Shot" searchNonce={2} visible={true} />)
+      await waitFor(() => expect(screen.getByText("+10%")).toBeTruthy())
+      expect(screen.queryByTestId("recent-sales-fmv-unavailable")).toBeNull()
+    })
+  })
 })

@@ -49,6 +49,10 @@ export default function CollectionRecentSales({
 }) {
   const [recentSales, setRecentSales] = useState<RecentSaleRow[]>([])
   const [salesLoading, setSalesLoading] = useState(false)
+  // 2026-12-26: the route says when its PRICE read failed (`fmvUnavailable`). Without this the
+  // "vs FMV" column showed a dash on every row, which is also how a sale of an edition with no
+  // price is drawn: a failed read rendered as "none of these fifteen has a price".
+  const [fmvUnavailable, setFmvUnavailable] = useState(false)
 
   useEffect(function () {
     if (searchNonce === 0) return
@@ -57,10 +61,15 @@ export default function CollectionRecentSales({
     // makes the overlap easier to hit, so it is added deliberately here.
     let cancelled = false
     setRecentSales([])
+    setFmvUnavailable(false)
     setSalesLoading(true)
     fetch("/api/recent-sales?limit=15&collectionId=" + encodeURIComponent(collectionSlug))
       .then(function (r) { return r.ok ? r.json() : null })
-      .then(function (d) { if (!cancelled && d && d.sales) setRecentSales(d.sales) })
+      .then(function (d) {
+        if (cancelled || !d || !d.sales) return
+        setRecentSales(d.sales)
+        setFmvUnavailable(d.fmvUnavailable === true)
+      })
       .catch(function () {})
       .finally(function () { if (!cancelled) setSalesLoading(false) })
     return function () { cancelled = true }
@@ -115,6 +124,11 @@ export default function CollectionRecentSales({
               })}
             </tbody>
           </table>
+          {fmvUnavailable ? (
+            <p role="status" data-testid="recent-sales-fmv-unavailable" className="mt-2 text-[10px] text-[color:var(--rpc-text-muted)]">
+              Prices could not be read just now, so vs FMV is blank on every row. The sales are current.
+            </p>
+          ) : null}
         </div>
       )}
     </div>
