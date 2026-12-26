@@ -1,6 +1,6 @@
 # Handoff — 2026-12-25 design pass (Cowork cloud)
 
-**Design pass: SHIPPED in eight code pushes (the eighth, 12-26 8:29 AM PT, is Trevor's "Work through anything else still open" of 7:44 AM, section 4d, and closes the three open design items; the first seven, 12-25: the second fixed two defects of the first, found on the live site; the third finished the second's menu fix and did the collection overview; the fourth is Trevor's "Do it all" of 7:19 PM, section 4b; the fifth, sixth and seventh are his "Leave nothing left unresolved" of 8:54 PM, section 4c); the post-deploy reads are in sections 4, 4b and 4c.** Trevor, 2:15 PM PT 12-25, from his phone: "You are our designer. Work on improving the site's graphics, UI, UX, new user onboarding flow, optimization for mobile, cleaning up clutter and extra wording and explanations … improve the scrolling and navigation, how users can find all of our features … Dig into how actual users have navigated the website over the past month."
+**Design pass: SHIPPED in ten code pushes (the ninth and tenth, 12-26 11:40 AM and 12:51 PM PT, are Trevor's "Keep going" of 9:47 AM, section 4e; the eighth, 12-26 8:29 AM PT, is his "Work through anything else still open" of 7:44 AM, section 4d, and closes the three open design items; the first seven, 12-25: the second fixed two defects of the first, found on the live site; the third finished the second's menu fix and did the collection overview; the fourth is Trevor's "Do it all" of 7:19 PM, section 4b; the fifth, sixth and seventh are his "Leave nothing left unresolved" of 8:54 PM, section 4c); the post-deploy reads are in sections 4, 4b and 4c.** Trevor, 2:15 PM PT 12-25, from his phone: "You are our designer. Work on improving the site's graphics, UI, UX, new user onboarding flow, optimization for mobile, cleaning up clutter and extra wording and explanations … improve the scrolling and navigation, how users can find all of our features … Dig into how actual users have navigated the website over the past month."
 
 > This session pushed to `main` directly (`add_repo`, push access confirmed by dry run). Nothing in this document is blocked on an environment limit. **Commit and push as usual.**
 
@@ -153,17 +153,49 @@ One code push, `03728cb6e`, 8:29 AM PT. Read on the live site at 8:39 AM PT at 3
 - **e2e.** `/nba-top-shot/fast-break` is in the 320 px list now.
 - **Pacing.** Statement-timeout kills in the 65 minutes before the push: 1, against 0, 5 and 1 on the three days before. No other session's deploy in the 30 minutes before it.
 
+## 4e. Midday 12-26: "Keep going" (Trevor, 9:47 AM PT)
+
+Two code pushes: `c473bb445` at 11:40 AM PT and `9763b77f5` at 12:51 PM PT. Read on the live site at 11:50 AM and 12:59 PM PT at 390, 320 and 1280 px.
+
+**A correction first.** The 8:40 AM report said the Sniper's first deal sat under "about 700 px of filters" and that folding them was Trevor's call. That was wrong. The Sniper's filters have folded behind its own FILTERS button on a phone since before this pass. What sat above the first deal was page chrome, two rows of tier tabs and a stats strip. Those are what changed.
+
+| Page, at 390 px | Before | After |
+|---|---|---|
+| Top Shot Sniper, first deal | 751 px | 641 px (710 at 320 px, was 869) |
+| Pinnacle Sniper, first deal | 824 px (fourteen variant chips, 284 px) | 562 px (one picker) |
+| UFC Strike Sniper, page | 18,587 px (100 cards) | 6,974 px (25 cards, "SHOW 25 MORE") |
+| Pinnacle overview, News & Updates | 11 items, about 1,500 px | 3 items and "Show all 11 updates", 563 px |
+| Compare collections, intro | 189 px | 95 px (three lines and "More") |
+| Ballerz overview, intro | 187 px | three lines and "More"; "Ballerz are not priced" on its own line |
+| Panini Packs, note | 307 px | 205 px ("How pack EV is modeled" opens the method sentence) |
+| Panini Packs, league filter | 18 chips, 272 px | one picker, 44 px |
+| Panini Sniper, league filter | 18 chips, 312 px | one picker, 44 px |
+
+- **Sniper tier tabs.** One row that scrolls sideways, with FILTERS fixed at its end. More than eight tabs (Pinnacle) is the phone's own picker. The stats strip lost the 24 px between its wrapped lines.
+- **A phone pages Sniper cards by 25**, as the binder does since 12-25. A desktop still pages by 100.
+- **News & Updates** shows the newest three on a phone. Four or fewer are shown whole (Top Shot has four). A desktop lists all.
+- **Folds.** Compare collections, the MFL intro and the Ballerz intro are three lines and "More". On the Panini Packs note only the method sentence folds; what the figures are and how far to trust them stay drawn.
+- **"League or brand" filter** on every Panini and Candy tab: one picker on a phone when there are more than eight choices (18 on Panini, 9 on Candy). Picking NBA on Packs read "Showing 64 of 395 packs · NBA". A desktop keeps the chips.
+- **No sentence was removed and no figure changed.** A desktop draws every one of these pages as before, except that "Ballerz are not priced" is now its own line there too.
+
+**A defect of the ninth push, fixed by the tenth.** The ninth put the picker on the Panini Packs *sport* filter. The post-deploy read found the chips still on the page: the live page draws the "League or brand" bar, and the sport filter is only the fallback shown when the league index cannot be read. Nothing was broken for a visitor; the change simply did not reach the control it was meant for. The 11:38 AM ledger entry said otherwise for 70 minutes and carries its correction in place. Cause: that one change was written from a screenshot and the source, not previewed on the live page's own DOM as the others were.
+
+**How it was found.** Two scans at 390 px, each started 30 minutes after the last deploy, two pages at a time: all 145 smoke-test routes for runs of prose of 28 words or more, and 74 tab pages for wrapped chip rows 150 px or taller. No page scrolls sideways.
+
+**Left as they are, on purpose.** The Panini Sniper and Analytics notes, the Pinnacle and Golazos pack-model notes and the Market Cap footnote (each is a caution or an inclusion rule); Help pages (prose is the page); the 40 to 57-word board intros (inside the copy budget); the wallet band above the tabs (a look-up source). The Ballerz "All 55 teams" list is already behind a disclosure.
+
+**Pacing.** Other sessions deployed code at 10:09, 10:40, 11:07, 11:49 AM and 12:20 PM PT. The ninth push was ready at 10:41 AM and waited an hour for a 30-minute gap. The 11:49 AM deploy landed nine minutes after it. Statement-timeout kills in the 65 minutes before each push: 2 (against 0, 5, 1 on the three days before) and 4 (against 2, 2, 10).
+
 ## 5. What is still open
 
-1. **A real phone.** Everything was read in emulation (a phone profile in headless Chromium signed out; a CSS emulation signed in). Trevor's own phone is the first real one. Two pieces depend on the browser itself: the "More" fold uses the browser's own line clamping (if Safari does not clamp, the paragraph shows whole), and the Fast Break recap uses `subgrid` (Safari 16 and later; an older one would draw each night's three figures unaligned, still readable).
-2. **Sniper filters on a phone.** The first deal still sits under about 700 px of filters. Each one is in use, so folding them is a product call, not a clean-up. Not proposed.
+1. **A real phone.** Everything was read in emulation (a phone profile in headless Chromium signed out; a CSS emulation signed in). Trevor's own phone is the first real one. Three pieces depend on the browser itself: the "More" fold uses the browser's own line clamping (if Safari does not clamp, the paragraph shows whole), the Fast Break recap uses `subgrid` (Safari 16 and later), and the new pickers are the phone's native select, whose look is the phone's, not the site's.
 
-Items 2, 3 and 4 of the 12-26 1:47 AM list (board intros, Fast Break recap, Sniper action row) are closed by section 4d.
+Nothing else is open on the design list. The 12-26 8:40 AM list's second item (Sniper filters) was a misreading, corrected in section 4e.
 
 ## Queued for Trevor / Claude Code
 
 1. **[P3, scheduled, 0 nights] Usage re-read on 2027-01-08**, 1:40 PM PT, one-off scheduled task "RPC design pass: usage re-read": engaged browsers on Trade, Teams, Sniper, Alerts and Help; edition landings that see a second page (was 19 of 138); look-ups from the edition prompt (was 5) and the band (was 15); moves out of the dashboard to Market, Sniper or Insights (was 4 of about 120). The date was first written here as 2026-01-08, the wrong year.
 
-2. **[P3, Trevor, 1 night] Look at it on your phone.** Nothing in this pass was seen on a real one. The places most changed: the phone bar's MENU tab, the Market tab (grid first, Filters button), your binder (25 a page, Filters button), a pack page, the Sets tab ("Show all"), the "More" button under the intro on Autographs, the RPC Index, Trade In or Sell and the two trade-in boards, and the Fast Break page's "How the field did".
+2. **[P3, Trevor, 1 night] Look at it on your phone.** Nothing in this pass was seen on a real one. The places most changed: the phone bar's MENU tab, the Market tab (grid first, Filters button), your binder (25 a page, Filters button), a pack page, the Sets tab ("Show all"), the "More" button under board intros, the Fast Break page's "How the field did", the Sniper tab (tier row, 25 deals a page), and the Panini Packs tab (league picker).
 
-Closed 12-25 7:19 PM PT by "Do it all": the Insights headline, the desktop ticker, the phone bar's first tab. Closed 12-25/26 by "Leave nothing left unresolved": the breadcrumb, the catalog links, the Panini card's explanation. Closed 12-26 8:29 AM PT by "Work through anything else still open": the three open design items (board intros, Fast Break recap, Sniper action row).
+Closed 12-25 7:19 PM PT by "Do it all": the Insights headline, the desktop ticker, the phone bar's first tab. Closed 12-25/26 by "Leave nothing left unresolved": the breadcrumb, the catalog links, the Panini card's explanation. Closed 12-26 8:29 AM PT by "Work through anything else still open": the three open design items (board intros, Fast Break recap, Sniper action row). Done 12-26 by "Keep going": section 4e.
