@@ -93,6 +93,64 @@ Four commits: the 8:31 PM migration's file, two re-pinned SQL tests and the year
 - Pre-push: `npm run preflight` exit 0 on the final tree (9 steps, including the component coverage gate and 342 database test files); 0 statement-timeout kills since 5:13 PM; no other session had deployed since 8:16 PM.
 - CI on `581d7dab1` (read 9:25 PM): 26 checks passed, 3 skipped, 0 failed.
 
+## 4:40 to 5:25 AM PT 12-26: the third logging push went out at 4:55 AM and its first lines were read; what the 4:29 to 4:37 AM pile-up cost this morning; which jobs are still being stopped at their limit (five, not a dozen); nothing applied
+
+**The push.** Commit `2b40d2460`, 4:55 AM PT (ledger entry of 4:54 AM): eleven more reads log a failure, and the overview page's failed stats seed now writes its cause in place of an info line that named none. Deployment `dpl_2GHFnajPHTHVMBXweEZRXByv9Zbh` was READY by 4:57 AM. CI on the commit, read 5:05 AM: 27 checks passed, 0 failed, 3 skipped. First production lines in the new form, both from this push:
+
+- 4:59:17 AM, `[api/recent-sales/fmv_current] read failed (RPC_READ_TIMEOUT)`: the price lookup behind the recent-sales list passed its 8 s bound. Before this push that list was answered without prices and nothing was logged.
+- 5:01:18 AM, `[overview/page/stats-seed] read failed (RPC_READ_TIMEOUT): [overview/page/get_collection_stats] read exceeded 8000ms`. The same event used to log "stats seed unavailable; client will read live" at info level.
+
+**A slow minute at 5:00 to 5:01 AM, five minutes after that deploy.** Seven visitor reads passed their bound between 5:01:08 and 5:01:24 AM (MFL market, an MFL item page's three ladder reads, the overview seed, held-pack value). pg_cron in the same two minutes: three lanes that usually take a tenth of a second took 15 to 45 s, `rpc-atlas-market-drain` 53.1 s (usual 11.5), `rpc-ts-listings-atlas-sync` 52.6 s (usual 22). 15 of 213 runs started 4:57 to 5:04 AM took over twice their usual; none failed. I have not separated this from my own deploy: it sits inside the hour in which a deploy's cold cache has slowed jobs before (the 12:03 AM deploy, recorded above), and no once-a-day job starts at 5:00.
+
+**Sentinel, 5:04 AM sweep:** WARN, 36 checks, the same four warnings, 0 critical. Statement-timeout rows in `pipeline_runs` since 5:13 PM 12-25: 6 (the three nights before: 6, 2, 1), so pacing rule 5 is not tripped.
+
+**What the 4:29 to 4:37 AM pile-up cost this morning.** Three heavy jobs start inside eight minutes: `rpc-panini-holder-concentration` at 4:29:00, then `rpc-refresh-candy-edition-holders` and `rpc-wmc-fmv-stuck-resync` together at 4:33:00.
+
+| job | this morning | usual (3-day median) |
+|---|---|---|
+| `rpc-panini-holder-concentration` | 216.6 s | once a day; about 210 s on the days before |
+| `rpc-refresh-candy-edition-holders` | 142.0 s | 50.5 s |
+| `rpc-wmc-fmv-stuck-resync` | 455.2 s | not established (75.1 s is its mean over 1,231 calls) |
+| `rpc-atlas-market-drain`, the 4:29:00 run | **stopped at its 120 s limit** | 11.5 s |
+| `rpc-atlas-market-drain`, 4:31 and 4:37 runs | 68.0 s and 51.2 s | 11.5 s |
+| `rpc-topshot-pull-chain-lane`, 4:30 run | 57.6 s | 0.1 s |
+| `rpc-pinnacle-opener-lane`, 4:30 and 4:40 runs | 45.2 s and 45.1 s | 0.1 s |
+| `rpc-panini-market-board`, 4:37 run | 81.5 s | 50.9 s |
+| `rpc-refresh-market-index-daily`, 4:34 run | 64.3 s | 34.4 s |
+
+The stopped drain run does not appear in pacing rule 5's count: that count reads `pipeline_runs`, and a job pg_cron stops writes no row there (the blind spot already noted for job 850).
+
+**How much each of the three reads** (`pg_stat_statements`, since the last statistics reset; blocks are 8 kB):
+
+| statement | calls | mean | worst | blocks touched a call | of those, read from disk |
+|---|---|---|---|---|---|
+| `refresh_panini_holder_concentration()` | 70 | 121.5 s | 300.3 s | 1,334,973 | 1,001,169 |
+| `resync_stuck_wmc_fmv()` | 1,231 | 75.1 s | 600.2 s | 1,122,789 | 152,108 |
+| `REFRESH MATERIALIZED VIEW CONCURRENTLY mv_candy_edition_holders` | 247 | 62.6 s | 282.4 s | 1,157,289 | 77,583 |
+| for scale: `refresh_pack_rip_value_quantiles()` (the 3:59 AM job) | 7 | 39.9 s | | 119,709 | 82,102 |
+
+The Panini job is the heavy disk reader of the three: about a million blocks (7.6 GB) from disk on an average run, and 127,160 blocks of temporary files written. Its view aggregates the 4.1 M-row `panini_card_serials` (`supabase/migrations/20261021150457_audit_20261021_panini_holder_concentration_single_pass.sql`). The other two touch as many blocks and find nine in ten already in memory. I changed nothing: moving any of the three is a schedule change on production, and the Panini read is the lever, which is a rewrite to measure first. A candidate for a later session with Trevor's word: read `panini_card_serials` once into a stored per-edition holder count that the view reads, so the daily job touches the changed serials only.
+
+**pg_cron jobs stopped at a statement timeout, 14 days to 5:15 AM PT 12-26, split at 12-22** (`cron.job_run_details`, status failed, message naming the timeout). My first cut of this table pooled the fourteen days and read as a dozen live problems. Split at midnight 12-22, most of it is the slow spells of 12-14 to 12-21 (the storage stalls in the Supabase Support question), and five jobs remain:
+
+| job | stopped, 14 days | of those, since 12-22 | last stopped (PT) | note |
+|---|---|---|---|---|
+| `rpc-pack-rip-backfill-eligible-refresh` | 11 | 2 | 12-25 2:14 PM | minute 14 of even UTC hours; item 47 |
+| `rpc-refresh-candy-edition-holders` | 6 | 2 | 12-25 4:33 AM | inside the 4:29 to 4:37 AM pile-up |
+| `rpc-wallet-pack-value-cache` | 6 | 2 | 12-24 7:16 AM | |
+| `rpc-chain-arrival-pack-pulls` | 2 | 2 | 12-25 4:41 AM | minute 41, right after the pile-up |
+| `rpc-atlas-market-drain` | 6 | 1 | 12-26 4:29 AM | inside the pile-up, this morning |
+| `rpc-edition-offer-seen-stamp` | 9 | 0 | 12-21 2:38 PM | |
+| `rpc-wmc-player-names-follow-catalog-daily` | 8 | 0 | 12-21 2:27 PM | |
+| `rpc-saved-wallet-acquisition-fill` | 8 | 0 | 12-21 8:41 PM | |
+| `rpc-pack-supply-counter-checks` | 6 | 0 | 12-21 8:34 PM | |
+| `rpc-allday-ev-corrected-refresh` | 4 | 0 | 12-19 3:50 PM | |
+| seven more jobs, 2 or 3 each | 18 | 0 | 12-21 3:53 PM at the latest | |
+
+The three jobs I had marked "stopped eight or nine times, not looked into" have not been stopped once in the last four and a half days. Their healthy runs: `rpc-edition-offer-seen-stamp` median 16.4 s (95th percentile 82.4 s) against a 120 s limit; `rpc-saved-wallet-acquisition-fill` 49.0 s (88.4 s); `rpc-wmc-player-names-follow-catalog-daily` 16.3 s (49.5 s). Nothing to do on them. Of the five that remain, three sit in or right after the 4:29 to 4:37 AM pile-up and one is item 47. The fifth, `rpc-wallet-pack-value-cache` (job 913, hourly at minute 16), is explained by its own numbers: over seven days its median run is 93.0 s and its 95th percentile 113.8 s against the platform's 120 s limit, and 5 of 168 runs were stopped at 120 s (12-20 1:16 and 2:16 PM, 12-21 2:16 PM, 12-23 12:16 PM, 12-24 7:16 AM). It stops taking new wallets at a 90 s budget, and the wallet in flight can then run past the limit. This is the trade recorded on 11-29 in `supabase/migrations/20261129221659_audit_20261129_pack_value_cache_budget_back_to_90.sql` (budget 150 failed 2 of 5; budget 90 ran 76 to 109 s with 0 failed over 25 runs). The margin has thinned since: a wallet deferred or a run stopped is picked up the next hour, so the cost is an hour's delay about once every 34 runs. The lever is the budget argument in the job's command, which is a schedule change on production and Trevor's to make; I have not measured what a lower budget defers.
+
+None was stopped at minute 5 of UTC hours 0, 6, 12, 18 or at 3:59 AM: the pack-value refresh (item 48) and the quantiles job slow their neighbours without stopping them.
+
 ## 3:20 to 4:40 AM PT 12-26: the logging push went out at 3:43 AM; the second recurring slow spell (4:05 and 10:05, AM and PM) was watched live and is the disk; one index is queued as item 48, nothing applied
 
 **The push.** Commit `36dd4dd58`, 3:43 AM PT: fourteen social-card routes, eight readers and the side reads of eight more files now log a failed read (57 read sites in 31 files; ledger entry of 3:41 AM). I had meant to hold it until 4:17 AM so that its cold cache would not sit under the 4:05 and 4:14 readings below; the session's stop hook asked for the uncommitted tree to be pushed, the tree had passed a full preflight at 3:35 AM, and the pacing rules allowed it (last code push 2:08 AM, no other deploy since, statement-timeout kills 6 against 6, 2 and 1 on the three nights before). So the two readings below sit 21 and 30 minutes after a deploy. Deploy READY at 3:44 AM; CI 27 passed, 0 failed, 3 skipped. The first lines it wrote in production were both silent before it: `[api/public/wallet-packs/wallet_held_pack_value] read failed (57014): canceling statement due to statement timeout` at 3:48 AM, and `[pack-dist/observed-as-of] read failed (RPC_READ_TIMEOUT)` twice at 3:59 AM. Expect the error list to grow by lines like these: they are failures that happened before and left nothing.
