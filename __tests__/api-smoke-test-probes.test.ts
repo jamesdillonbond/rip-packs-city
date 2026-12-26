@@ -386,23 +386,76 @@ describe("smoke-test — envelope + crash guards", () => {
     expect((await run("?concierge=0")).liveConcierge).toBe(false)
   })
 
-  // 2026-12-23: this route answers any signed-in account, and the live levels spend
-  // real model calls. The query alone must not arm them; the free battery still runs.
-  it("a live level asked for WITHOUT the scheduler's bearer arms nothing and still runs the battery", async () => {
+  // 2026-12-23: the live levels spend real model calls, so the query alone never armed
+  // them. 2026-12-26: the whole route is the schedulers' now. Until then a signed-in
+  // account with no bearer still ran the free battery (about sixty probes inside a
+  // 300 s function) and read the report, thrown-error detail lines included. This
+  // test asserted exactly that ("still runs the battery"); it is inverted, not deleted.
+  it("a caller WITHOUT the scheduler's bearer is refused on GET and POST, and nothing runs", async () => {
     for (const headers of [
       {},
       { authorization: "Bearer not-the-secret" },
       { authorization: "test-ingest-secret" },
+      { authorization: "Bearer " },
+      { authorization: "Bearer undefined" },
       { cookie: "sb-access-token=a-signed-in-member" },
     ] as Array<Record<string, string>>) {
-      for (const q of ["?concierge=full", "?concierge=1"]) {
-        install(greenFixtures())
-        installSmokeFetch(greenStubs())
-        const env = await run(q, headers)
-        expect(env.liveConcierge).toBe(false)
-        expect((env as unknown as { liveConciergeLevel: string }).liveConciergeLevel).toBe("off")
-        expect(env.hardTotal).toBeGreaterThan(0)
+      for (const q of ["", "?concierge=full", "?concierge=1"]) {
+        for (const method of ["GET", "POST"] as const) {
+          const spy = install(greenFixtures())
+          const { calls } = installSmokeFetch(greenStubs())
+          state.opsAlerts = []
+          const req = new Request(`https://smoke.test/api/smoke-test${q}`, { method, headers })
+          const res = await (method === "GET" ? GET(req) : POST(req))
+          const label = `${method} ${q || "(no query)"} ${JSON.stringify(headers)}`
+          expect(res.status, label).toBe(401)
+          const body = (await res.json()) as Record<string, unknown>
+          // The refusal is the whole answer: no report, no check name, no count.
+          expect(body, label).toEqual({ error: "unauthorized" })
+          // And the battery did not run behind it: no probe fetched, no table or
+          // function read, no result row written, no alert sent.
+          expect(calls.length, `${label}: probes fetched`).toBe(0)
+          expect(spy.rpcCalls.length, `${label}: database function calls`).toBe(0)
+          expect(Object.keys(spy.writes), `${label}: tables written`).toEqual([])
+          expect(state.opsAlerts.length, `${label}: alerts`).toBe(0)
+        }
       }
+    }
+  })
+
+  // The fail-closed half: with neither secret configured, no header can match, so
+  // the route refuses every caller instead of opening ("Bearer undefined" above).
+  it("refuses every caller when neither scheduler secret is configured", async () => {
+    const saved = process.env.INGEST_SECRET_TOKEN
+    delete process.env.INGEST_SECRET_TOKEN
+    delete process.env.CRON_SECRET
+    try {
+      for (const headers of [{}, { authorization: "Bearer undefined" }, { authorization: "Bearer " }, SCHEDULER_BEARER]) {
+        const { calls } = installSmokeFetch(greenStubs())
+        install(greenFixtures())
+        const res = await GET(new Request("https://smoke.test/api/smoke-test", { headers }))
+        expect(res.status, JSON.stringify(headers)).toBe(401)
+        expect(calls.length).toBe(0)
+      }
+    } finally {
+      process.env.INGEST_SECRET_TOKEN = saved
+    }
+  })
+
+  // The positive control for the two tests above: the same request WITH the bearer
+  // runs the battery on both methods, so a 401 there is the gate and not a dead route.
+  it("the scheduler's bearer runs the battery on GET and POST", async () => {
+    for (const method of ["GET", "POST"] as const) {
+      const spy = install(greenFixtures())
+      const { calls } = installSmokeFetch(greenStubs())
+      const req = new Request("https://smoke.test/api/smoke-test", { method, headers: SCHEDULER_BEARER })
+      const res = await (method === "GET" ? GET(req) : POST(req))
+      expect(res.status, method).toBe(200)
+      const env = (await res.json()) as Envelope
+      expect(env.hardTotal, method).toBeGreaterThan(0)
+      expect(calls.length, method).toBeGreaterThan(0)
+      expect(spy.rpcCalls.length, method).toBeGreaterThan(0)
+      expect(Object.keys(spy.writes), method).toContain("smoke_test_results")
     }
   })
 
@@ -441,8 +494,8 @@ describe("smoke-test — envelope + crash guards", () => {
     installSmokeFetch(greenStubs())
 
     for (const [label, res] of [
-      ["GET", await GET(new Request("https://smoke.test/api/smoke-test"))],
-      ["POST", await POST(new Request("https://smoke.test/api/smoke-test", { method: "POST" }))],
+      ["GET", await GET(new Request("https://smoke.test/api/smoke-test", { headers: SCHEDULER_BEARER }))],
+      ["POST", await POST(new Request("https://smoke.test/api/smoke-test", { method: "POST", headers: SCHEDULER_BEARER }))],
     ] as const) {
       expect(res.status, label).toBe(200)
       const body = (await res.json()) as { allPassed: boolean; results: SmokeResult[] }

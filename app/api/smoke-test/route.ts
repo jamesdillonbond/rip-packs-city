@@ -2507,6 +2507,24 @@ async function runSmokeTests(opts: { liveConcierge?: LiveConciergeLevel } = {}) 
 // Vercel cron sends CRON_SECRET). Without it the request still runs the free
 // battery, and the envelope says liveConcierge:false — the GHA job fails on that
 // when it asked for a live level, so a rejected bearer cannot pass as a probe.
+// 2026-12-26: the WHOLE route requires that bearer, not only its live levels. Until
+// today a signed-in account without it still ran the free battery (about sixty
+// database and route probes inside a 300 s function) and read the report, which
+// names internal checks and carries each thrown error as a detail line. Every
+// scheduled caller already sends one of the two secrets, because proxy.ts admits
+// a request with no session on nothing else: the GHA smoke job
+// (INGEST_SECRET_TOKEN), the Vercel cron in vercel.json (CRON_SECRET), and the
+// daily cron-job.org entry (its 09:08 UTC run has carried the live probe since
+// 12-23, which only a matching bearer arms). pg_cron calls this route from no job.
+// The refusal names no check and no secret.
+function hasSchedulerBearer(req: Request): boolean {
+  return bearerMatches(req.headers.get("authorization"), "INGEST_SECRET_TOKEN", "CRON_SECRET");
+}
+
+function schedulerBearerRequired(): NextResponse {
+  return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+}
+
 function wantsLiveConcierge(req: Request): LiveConciergeLevel {
   try {
     if (!bearerMatches(req.headers.get("authorization"), "INGEST_SECRET_TOKEN", "CRON_SECRET")) return "off";
@@ -2520,6 +2538,7 @@ function wantsLiveConcierge(req: Request): LiveConciergeLevel {
 }
 
 export async function POST(req: Request) {
+  if (!hasSchedulerBearer(req)) return schedulerBearerRequired();
   try {
     return await runSmokeTests({ liveConcierge: wantsLiveConcierge(req) });
   } catch (err: any) {
@@ -2539,6 +2558,7 @@ export async function POST(req: Request) {
 }
 
 export async function GET(req: Request) {
+  if (!hasSchedulerBearer(req)) return schedulerBearerRequired();
   try {
     return await runSmokeTests({ liveConcierge: wantsLiveConcierge(req) });
   } catch (err: any) {

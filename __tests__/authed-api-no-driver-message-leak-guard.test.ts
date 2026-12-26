@@ -90,18 +90,15 @@ const USER_REACHABLE = ROUTE_FILES.filter(
  * body, on purpose. Each entry is a claim that the code is right, so each carries
  * its reason, and the test below fails an entry that no longer needs to exist.
  *
- * `/api/smoke-test` (2026-12-26): its whole answer is a diagnostic report. A check
- * that throws is reported as `{ passed: false, detail: <what was thrown> }`, and
- * the GHA smoke job and the operator triage from that line. Any signed-in account
- * can run the free battery (the route's own 12-23 note), so that account can read
- * the report too. Whether it should is an open question for Trevor, recorded in
- * docs/handoff-2026-12-23-evening-full-audit.md; this entry keeps the route in
- * view until it is answered instead of leaving it excused by a secret it names
- * and does not require.
+ * EMPTY since 2026-12-26. The one entry was `/api/smoke-test`, whose whole answer is
+ * a diagnostic report (a check that throws is reported as its own detail line) and
+ * which any signed-in account could run. The same day the route began to refuse
+ * every caller without the scheduler's bearer, so no signed-in browser reads that
+ * report now and the route left the inspected set by the rule above; the refusal
+ * is pinned by behaviour in __tests__/api-smoke-test-probes.test.ts. An entry added
+ * here is a claim that a route is right to publish caught text to a member.
  */
-const DIAGNOSTIC_REPORTS: Record<string, string> = {
-  "app/api/smoke-test/route.ts": "smoke report: a thrown check is reported as its own detail line",
-}
+const DIAGNOSTIC_REPORTS: Record<string, string> = {}
 
 describe("API routes a signed-in user can reach never publish a driver message", () => {
   it("derives a non-trivial route set", () => {
