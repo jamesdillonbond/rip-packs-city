@@ -225,3 +225,12 @@ Measured on simulated phone photos of cards that share a number, 26 sets from 20
 | Trevor's nine, 16 shots each (144) | 102 | **144** | 0 | 0 | 0 |
 
 Through the real component in Chrome: six cards by a pretend camera and nine as photos, all settled, none asked. Not covered: Safari's engine this time, and a real phone.
+
+### 2026-12-26 — the scanner waits for a printing
+
+All 49 cards Trevor scanned on 12-25 and 12-26 were saved with no printing, though every one comes in two (Normal and Reverse Holofoil).
+
+- **Why.** The question was on the page, the route took the answer and the table has the column. Both scanners started on "Not sure" and let the save through, so nobody was ever asked.
+- **Now.** Nothing starts out answered, and a card that comes several ways is not saved until its printing is said. "Not sure" is still an answer, and saves as before. In a stack one tap answers every line still waiting ("All Normal"); a card that does not come that way keeps waiting. A second copy of such a card is its own line, because one of the two can be the reverse holo.
+- **Not guessed from the picture.** The reader reads text; the shine that tells a reverse holo is not text. A printings read that failed is not asked about and does not hold the save.
+- **What an unsaid printing costs** (catalogue, 12-26): the card is shown at its lowest price, so the figure can only be too low. For the scanned cards the gap was 21 cents at most. Across Pokémon, 11,238 cards have a price both ways; the reverse is a median 2.5 times the normal, and 3,030 of them differ by $5 or more.

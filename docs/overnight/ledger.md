@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-26 · 12:20 PM PT — 🩹 CODE — The card scanner waits for a printing before it saves (Claude cloud thread, Trevor 12:13 PM PT: "Put it live")
+
+- **What was wrong.** All 49 cards scanned on 12-25 and 12-26 (since cleared, 9:05 AM entry) were saved with no printing, though each comes as Normal and Reverse Holofoil. Both scanners asked, but started on "Not sure" and let the save through.
+- **What changed.** Nothing starts out answered; a card that comes several ways is not saved until its printing is said, and "Not sure" is still an answer. In a stack one tap answers every line still waiting, and a second copy of such a card is its own line. A printings read that failed neither asks nor holds the save. Preview account only; no route or database change.
+- **Proof.** Three new or changed tests fail on the old code; full suite 33,872 passed on the base before the last rebase. Not yet seen on a real phone.
+- **Revert:** `git revert` the commit titled "Card scanner: a card that comes several ways is not saved until its printing is said".
+
 ### 2026-12-26 · 11:50 AM PT — 🚨 CODE — Pinnacle took down every Muppets date; RPC still called its draws and set locks open. Both pages drop The Muppets until dates return (Claude Code cloud, Trevor 11:35 AM PT: "Take it off")
 
 - **What was wrong.** On 12-24 the Holiday 2026 official rules dated The Muppets' requests and locks 12/24 9 AM to 12/29 9 AM PT. Read again today (the page is dated 12-26), all eight rows of its schedule say "Date coming soon". `/insights/drops` still listed three Muppets draws closing Tue 9 AM PT, and `/insights/pinnacle-set-locks` told collectors to lock sets for it now. A lock lasts a year, and only sets locked inside the window earn an entry.
