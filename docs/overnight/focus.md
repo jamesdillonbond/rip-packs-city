@@ -4,6 +4,16 @@
 
 **Rewrite rule for whoever edits this next: a focus file STEERS the next night, it is not an archive.** If a section is describing something that shipped more than ~a week ago and is not still a live trap, move it to the ledger and delete it here. A stale steer is worse than no steer.
 
+## STEER — added 2026-12-26 2:40 AM PT (Claude Code cloud, evening-audit thread) — traffic since 2:00 PM PT 12-24 is mostly one crawler; do not read it as people, and do not block it
+
+Record: `docs/handoff-2026-12-23-evening-full-audit.md`, the section dated 2:25 to 2:40 AM PT 12-26 and queue item 46.
+
+1. **Vercel request counts and Web Analytics page views from 2:00 PM PT 12-24 on are mostly one visitor.** About 107 MFL player pages a minute from one network under one fixed Chrome 145 user agent: roughly 74 % of requests and nine tenths of page views. Any Vercel traffic or "MFL is popular" reading from that window is this crawler until shown otherwise. `usage_events` is not inflated (1,970 page-view rows on 12-23, 1,189 on 12-25).
+2. ⛔ **Do not block, challenge or rate-limit it, and do not edit `app/robots.ts` or the firewall for it.** Crawler policy is Trevor's (note in `proxy.ts`, 08-01). The choices are written up as item 46.
+3. **The Vercel bill is about $27 a day instead of $10, and part of that stays after the crawler leaves:** the month's included request allowance ran out on 12-24, so requests are charged until January 13. A cost reading in that window needs both facts.
+4. **It is not a database problem.** About 2 seconds of database time a minute. Do not attribute a slow job or a timeout to it without a number; I looked and found none.
+5. **If item-page traffic drops back under about 300 views an hour, the crawl has ended:** say so in the handoff with the hour, so the bill can be re-read.
+
 ## STEER — added 2026-12-26 1:30 AM PT (Claude Code cloud, evening-audit thread) — the Trust Health breach is `candy_offer_spread_board`, not the parallel-premiums view; two more queued changes; a nightly failure that is known
 
 Record: `docs/handoff-2026-12-23-evening-full-audit.md`, the two sections dated 1:00 to 1:30 AM PT 12-26 and queue items 44 and 45.
