@@ -79,90 +79,26 @@
 // their shape. Keep any NEW list/object section fetcher on this helper so the
 // structural-vs-decorative degradation stays consistent across entity pages.
 
-// ── LAST-GOOD COPIES (2026-12-07, #266 — Trevor: "the best, most effective, long term solution") ──
-// Every section read now goes through Next's data cache, keyed by function + arguments.
-// Measured before the change (pg_stat_statements, PostgREST calls): get_player_top_sales
-// 268,617 calls (mean 269 ms, 821 buffers), get_team_activity 94,615, get_set_activity
-// 86,572 (312 ms), get_team_squeeze 67,543. All cheap on average and all with a max of
-// exactly 8 s: the statement_timeout these functions carry. The timeouts (39 set-activity,
-// 20 top-sales, 12 squeeze in 7 days) are the tail, when ~100–280 cold reads per call meet
-// an IO spell. No query rewrite removes that tail, and #266 measured that each degraded
-// regeneration was then baked into the ISR page for 10 min. The remedy is the board ladder
-// (#33) applied per entity section:
-//
-//   cached copy ≤ SECTION_FRESH_MS old        → serve it (no DB call at all)
-//   older, or none                            → live read
-//   live read failed, copy ≤ LAST_GOOD_MAX_AGE → serve the copy, `stale: true` + `asOf`
-//   live read failed, no usable copy           → the honest `ok: false` (unchanged)
-//
-// ⚠ A FAILED read is never cached: the cached loader THROWS on error, and Next keeps the
-// previous entry when a refresh throws (the pattern lib/physical/ebay-listings-cached.ts
-// already relies on). ⚠ A copy older than LAST_GOOD_MAX_AGE_MS is not served at all; it
-// is a failed read, so an entity page idle for days cannot publish week-old "recent
-// activity" as current. ⚠ Outside a Next request (vitest, scripts) the data cache does
-// not exist and unstable_cache throws an invariant error; that is NOT a read failure, so
-// it falls through to the plain live read. The cache can cost a section nothing.
-// ⚠ It does NOT reduce database load (measured 2026-12-07 10:12–10:35 PM PT, PostgREST calls/min
-// before → after the deploy: get_edition_recent_sales 119 → 138, get_player_top_sales 19 → 20,
-// get_set_activity 13 → 13). ISR already regenerates each page at most once per 10 min, so the
-// same key is rarely asked twice inside the fresh window. What it buys is the FALLBACK, and only
-// for an entity whose previous good read is ≤ LAST_GOOD_MAX_AGE_MS old.
-import { unstable_cache } from "next/cache"
+// ── NO SAVED COPIES (2026-12-26; Trevor: "Ship all three" to the page-cost plan) ──
+// From 2026-12-07 (#266) to 12-26 every section read also went through Next's data cache, so a
+// read that timed out could be answered by the section's last good copy (≤ 2 h old). Vercel began
+// billing that store on 12-22 at the ISR rate ($0.78 that day, $1.33 the next), and this file's
+// copies were the largest writer: 289K written against 326K looked up in 24 h, 11.3% found. The
+// keys are millions of entity × function pairs, so a copy is rarely asked for twice while it is
+// young enough to serve, and it never lowered database load (measured 12-07).
+// What that gives up, accepted: a section whose read fails now says so ("couldn't be loaded")
+// instead of showing a copy up to 2 h old, and the page's kept copy carries that for its window.
+// ⛔ Do not bring a per-entity copy back through `unstable_cache` / "use cache": same bill. If the
+// slow spells need covering again, the place is a stored table one job refreshes.
 import { supabaseAdmin } from "@/lib/supabase"
 import { rpcWithRetry } from "@/lib/analytics/rpc-with-retry"
 
-/** A cached copy younger than this is served without asking the database (= the pages' ISR window). */
-export const SECTION_FRESH_MS = 10 * 60_000
-/** The oldest copy that may stand in for a FAILED live read. Older is a failed read. */
-export const LAST_GOOD_MAX_AGE_MS = 2 * 60 * 60_000
+type SectionRead = { ok: true; data: unknown } | { ok: false; error: string }
 
-type CachedSection = { data: unknown; fetchedAt: string }
-
-/** The read's own failure, as opposed to the cache runtime's. Only this one is a failed read. */
-class SectionReadError extends Error {}
-
-const cachedSectionRead = unstable_cache(
-  async (fn: string, args: Record<string, unknown>): Promise<CachedSection> => {
-    const { data, error } = await rpcWithRetry(supabaseAdmin as never, fn, args)
-    // Never cache a failure: throw, and Next keeps the previous good entry.
-    if (error) throw new SectionReadError(error.message)
-    return { data: data ?? null, fetchedAt: new Date().toISOString() }
-  },
-  ["entity-section-v1"],
-  { revalidate: SECTION_FRESH_MS / 1000, tags: ["entity-section"] },
-)
-
-type SectionRead =
-  | { ok: true; data: unknown; asOf?: string; stale?: boolean }
-  | { ok: false; error: string }
-
-async function liveRead(fn: string, args: Record<string, unknown>): Promise<SectionRead> {
+async function readSection(fn: string, args: Record<string, unknown>): Promise<SectionRead> {
   const { data, error } = await rpcWithRetry(supabaseAdmin as never, fn, args)
   if (error) return { ok: false, error: error.message }
   return { ok: true, data }
-}
-
-async function readSection(tag: string, fn: string, args: Record<string, unknown>, now: number): Promise<SectionRead> {
-  let copy: CachedSection | null = null
-  try {
-    copy = await cachedSectionRead(fn, args)
-  } catch (e) {
-    // A miss whose read failed: nothing good is cached, so this IS the failed read.
-    if (e instanceof SectionReadError) return { ok: false, error: e.message }
-    // The cache runtime itself (no Next request scope, cache store down): read live.
-    return liveRead(fn, args)
-  }
-  const age = now - Date.parse(copy.fetchedAt)
-  if (Number.isFinite(age) && age <= SECTION_FRESH_MS) return { ok: true, data: copy.data, asOf: copy.fetchedAt }
-  const live = await liveRead(fn, args)
-  if (live.ok) return live
-  if (Number.isFinite(age) && age <= LAST_GOOD_MAX_AGE_MS) {
-    console.warn(
-      `[entity-section] ${tag} ${fn} live read failed (${live.error}) — serving the last good copy from ${copy.fetchedAt}`,
-    )
-    return { ok: true, data: copy.data, asOf: copy.fetchedAt, stale: true }
-  }
-  return live
 }
 
 export interface SectionOptions {
@@ -210,21 +146,15 @@ export async function sectionRowsResult<T>(
   fn: string,
   args: Record<string, unknown>,
   opts: SectionOptions = {},
-  now: number = Date.now(),
-): Promise<{ rows: T[]; ok: boolean; error?: string; asOf?: string; stale?: boolean }> {
+): Promise<{ rows: T[]; ok: boolean; error?: string }> {
   const structural = opts.structural === true
-  const r = await readSection(tag, fn, args, now)
+  const r = await readSection(fn, args)
   if (!r.ok) {
     report(tag, fn, r.error, structural)
     if (structural) throw new Error(`${tag} unavailable: ${r.error}`)
     return { rows: [], ok: false, error: r.error }
   }
-  return { rows: Array.isArray(r.data) ? (r.data as T[]) : [], ok: true, ...stamp(r) }
-}
-
-/** Carry the copy's age only when it came from the cache (a live read has none to report). */
-function stamp(r: { asOf?: string; stale?: boolean }): { asOf?: string; stale?: boolean } {
-  return { ...(r.asOf ? { asOf: r.asOf } : {}), ...(r.stale ? { stale: true } : {}) }
+  return { rows: Array.isArray(r.data) ? (r.data as T[]) : [], ok: true }
 }
 
 /**
@@ -247,19 +177,18 @@ export async function sectionRowResult<T>(
   fn: string,
   args: Record<string, unknown>,
   opts: SectionOptions = {},
-  now: number = Date.now(),
-): Promise<{ row: T | null; ok: boolean; error?: string; asOf?: string; stale?: boolean }> {
+): Promise<{ row: T | null; ok: boolean; error?: string }> {
   const structural = opts.structural === true
-  const r = await readSection(tag, fn, args, now)
+  const r = await readSection(fn, args)
   if (!r.ok) {
     report(tag, fn, r.error, structural)
     if (structural) throw new Error(`${tag} unavailable: ${r.error}`)
     return { row: null, ok: false, error: r.error }
   }
   const data = r.data
-  if (data == null) return { row: null, ok: true, ...stamp(r) }
-  if (Array.isArray(data)) return { row: (data[0] as T) ?? null, ok: true, ...stamp(r) }
-  return { row: data as T, ok: true, ...stamp(r) }
+  if (data == null) return { row: null, ok: true }
+  if (Array.isArray(data)) return { row: (data[0] as T) ?? null, ok: true }
+  return { row: data as T, ok: true }
 }
 
 /**
