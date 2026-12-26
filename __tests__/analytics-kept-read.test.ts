@@ -101,7 +101,7 @@ function database() {
 }
 
 let seq = 0
-function reader(db: ReturnType<typeof database>, cacheKey = `t-${++seq}`, lastAnswerMs?: number) {
+function reader(db: ReturnType<typeof database>, cacheKey = `t-${++seq}`, lastAnswerMs?: number, isAnswer?: (e: unknown) => boolean) {
   const read = keptReader<Answer>({
     cacheKey,
     label: "test",
@@ -110,6 +110,7 @@ function reader(db: ReturnType<typeof database>, cacheKey = `t-${++seq}`, lastAn
     read: db.read,
     readAtMs: (v) => v.at,
     lastAnswerMs,
+    isAnswer,
   })
   /**
    * Put an answer in the kept copy as an earlier request, another region or an EARLIER BUILD left it:
@@ -259,6 +260,36 @@ describe("keptReader", () => {
       const { read } = lastAnswerReader(db)
       db.fail("statement timeout")
       await expect(read("all")).rejects.toThrow("statement timeout")
+    })
+
+    // 2026-12-26 (the Panini league page): "no such league" is thrown so that it is never kept. With an
+    // older page kept, that throw was taken for a failed read and the old page was shown for a day.
+    describe("and named an error that is the read's ANSWER (`isAnswer`)", () => {
+      class Gone extends Error {}
+      const goneReader = (db: ReturnType<typeof database>) => reader(db, undefined, SIX_HOURS, (e) => e instanceof Gone)
+
+      it("gets THAT error, the same object, not the kept answer, and nothing is logged as a failed read", async () => {
+        const db = database()
+        const { read, keep } = goneReader(db)
+        keep("all", { at: minutesAgo(180), n: 1 })
+        // The spy is shared with the tests above, which do log that line.
+        ;(console.error as unknown as { mockClear: () => void }).mockClear()
+        const gone = new Gone("no such key")
+        const release = db.hold(gone)
+        const pending = read("all")
+        release()
+        await expect(pending).rejects.toBe(gone)
+        const logged = (console.error as unknown as { mock: { calls: unknown[][] } }).mock.calls.map((c) => String(c[0]))
+        expect(logged.some((l) => l.includes("serving the answer read"))).toBe(false)
+      })
+
+      it("still gets the kept answer for any OTHER error: only the named one is an answer", async () => {
+        const db = database()
+        const { read, keep } = goneReader(db)
+        keep("all", { at: minutesAgo(180), n: 1 })
+        db.fail("statement timeout")
+        expect((await read("all")).n).toBe(1)
+      })
     })
   })
 

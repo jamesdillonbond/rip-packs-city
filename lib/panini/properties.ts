@@ -13,6 +13,7 @@ import { cache } from "react"
 import { supabaseAdmin } from "@/lib/supabase"
 import { apiReadTimeoutMs } from "@/lib/api/bounded-read"
 import { withQueryDeadline } from "@/lib/analytics/rpc-with-retry"
+import { keptReader } from "@/lib/analytics/kept-read"
 
 export type PaniniPropertyHeading = "leagues" | "entertainment"
 
@@ -295,21 +296,97 @@ export function toPropertyPage(data: unknown): PaniniPropertyPage | null | undef
 }
 
 // ⚠ 2026-11-27: this read cost ~1M buffers / 3-6 s for EVERY league until migration 20261127155238 (a SQL
-// array helper inlined into a scan filter and re-ran per row), so the page passed its deadline and ISR kept
-// "Couldn't load this page" for 30 minutes at a time behind an HTTP 200. Now ~0.2 s. If this page degrades
-// again, EXPLAIN (ANALYZE, BUFFERS) get_panini_property_page first; e2e/smoke.spec.ts asserts the heading.
+// array helper inlined into a scan filter and re-ran per row), so the page passed its deadline and showed
+// "Couldn't load this page". If this page degrades again, EXPLAIN (ANALYZE, BUFFERS) get_panini_property_page
+// first; e2e/smoke.spec.ts asserts the heading.
+//
+// 2026-12-26: KEPT. Measured that night: the NBA read touched 149,656 blocks and took 13.4 s with about
+// 1,500 of them off disk, against the 8 s limit below. The page is rendered on every request (the build
+// lists /[collection]/property/[slug] as dynamic, so its `revalidate` keeps nothing), which made every
+// visit run that read, and a visit that lost the race showed "Couldn't load this page" with no log line
+// (the post-deploy smoke test did, once, five minutes after a deploy). The cost is the per-player totals
+// (`per` in the function: every card of the league joined to its price); making that cheap is a database
+// change and is not made here.
+//
+// What the keep does (lib/analytics/kept-read.ts holds the mechanism and its limits):
+//   - an answer read in the last PROPERTY_KEEP_SECONDS is served with no database read;
+//   - an older one is still served, up to PROPERTY_MAX_AGE_MS, while one refresh runs behind the request.
+//     The rollup the page is built from is recomputed hourly, and the page prints "updated N ago" from the
+//     answer's own `computed_at`, so a kept answer says how old its figures are;
+//   - past that the request waits for a fresh read. If THAT read fails, an answer read no longer ago than
+//     PROPERTY_LAST_ANSWER_MS is shown in its place, still with its own "updated N ago". Older than that,
+//     or nothing kept: the page says it couldn't load, as before.
+// What it does NOT do:
+//   - the first visit to a league that has had no successful read for PROPERTY_LAST_ANSWER_MS still waits
+//     on the full read and can still lose to the limit. Only a visit writes the kept copy;
+//   - the refresh behind a request runs under the same limit as a visitor's read, and with fewer reads the
+//     database is less likely to have the league's rows to hand. If refreshes keep failing, visits past
+//     PROPERTY_MAX_AGE_MS wait out the limit and then get the last answer;
+//   - a league that stops existing is still shown from its kept copy for up to PROPERTY_MAX_AGE_MS. Past
+//     that the fresh read says "no such league" and that IS the answer (`isAnswer` below): a 404, with
+//     no last answer in its place.
+//
+// ONLY A LEAGUE THAT EXISTS IS KEPT. The slug comes from the URL, so "no such league" (the function's
+// NULL) is thrown as NoSuchProperty and never kept: an invented slug costs one read, as it did before,
+// and leaves nothing behind. There are 17 leagues and brands (12-26).
+export const PROPERTY_KEEP_SECONDS = 1800
+export const PROPERTY_MAX_AGE_MS = 2 * 60 * 60_000
+export const PROPERTY_LAST_ANSWER_MS = 24 * 60 * 60_000
+
+class NoSuchProperty extends Error {}
+
+const readAtOf = (v: { readAt?: unknown } | null | undefined): number | null =>
+  v && typeof v.readAt === "number" && Number.isFinite(v.readAt) ? v.readAt : null
+
+/** For a log line: the slug is the visitor's text. */
+const quoted = (slug: string) => JSON.stringify(String(slug).slice(0, 60))
+
+interface KeptPropertyPage {
+  page: PaniniPropertyPage
+  readAt: number
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export async function readPaniniPropertyPage(slug: string, db: any = supabaseAdmin): Promise<PaniniPropertyPageRead> {
+async function readPropertyPageOrThrow(slug: string, db: any): Promise<KeptPropertyPage> {
+  const { data, error } = await withQueryDeadline<unknown>(
+    db.rpc("get_panini_property_page", { p_slug: slug, p_limit: 12 }),
+    "panini/property-page",
+    apiReadTimeoutMs(),
+  )
+  if (error) throw new Error(`get_panini_property_page failed (${error.code ?? "no code"}): ${error.message}`)
+  const page = toPropertyPage(data)
+  if (page === undefined) throw new Error("the answer is not a property page")
+  if (page === null) throw new NoSuchProperty(slug)
+  // Checked HERE, before anything is kept: an answer for another league must not be kept under this one.
+  if (page.slug !== slug) throw new Error("the answer is another league's page")
+  return { page, readAt: Date.now() }
+}
+
+const keptPropertyPage = keptReader<KeptPropertyPage>({
+  // Bump when PaniniPropertyPage's shape changes: nothing else retires a kept copy.
+  cacheKey: "panini-property-page-v1",
+  label: "panini/property-page",
+  keepSeconds: PROPERTY_KEEP_SECONDS,
+  maxAgeMs: PROPERTY_MAX_AGE_MS,
+  lastAnswerMs: PROPERTY_LAST_ANSWER_MS,
+  isAnswer: (e) => e instanceof NoSuchProperty,
+  read: (slug) => readPropertyPageOrThrow(slug, supabaseAdmin),
+  readAtMs: readAtOf,
+})
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function readPaniniPropertyPage(slug: string, db?: any): Promise<PaniniPropertyPageRead> {
   try {
-    const { data, error } = await withQueryDeadline<unknown>(
-      db.rpc("get_panini_property_page", { p_slug: slug, p_limit: 12 }),
-      "panini/property-page",
-      apiReadTimeoutMs(),
-    )
-    if (error) return { ok: false, page: null }
-    const page = toPropertyPage(data)
-    return page === undefined ? { ok: false, page: null } : { ok: true, page }
-  } catch {
+    const kept = db === undefined ? await keptPropertyPage(slug) : await readPropertyPageOrThrow(slug, db)
+    // A kept copy is JSON that came back from a store: check it again before calling it a page.
+    if (!kept || !rec(kept.page) || kept.page.slug !== slug || !Array.isArray(kept.page.products) || kept.page.products.length === 0) {
+      throw new Error("the kept answer is not this league's page")
+    }
+    return { ok: true, page: kept.page }
+  } catch (e) {
+    if (e instanceof NoSuchProperty) return { ok: true, page: null }
+    // The cause was dropped here until 12-26: the page said it couldn't load and nothing was logged.
+    console.error(`[panini/property-page] read failed for ${quoted(slug)}: ${e instanceof Error ? e.message : String(e)}`)
     return { ok: false, page: null }
   }
 }
@@ -348,17 +425,53 @@ export function toPropertyGroups(data: unknown): PaniniPropertyGroups | null {
   return { group_word: str(d.group_word), editions_total: num(d.editions_total) ?? 0, editions_named: num(d.editions_named) ?? 0, groups_total: num(d.groups_total) ?? groups.length, groups }
 }
 
+// 2026-12-26: kept (80,023 blocks a call on average, slowest 14.6 s), on the page's terms with ONE
+// difference: NO `lastAnswerMs`. The section prints no time of its own (the page's "updated N ago" comes
+// from the page read, a separate kept copy), so an answer from this morning shown under "updated 10
+// minutes ago" would look current. Past PROPERTY_MAX_AGE_MS a failed fresh read leaves the section out.
+// A failed read used to take the section off the page and say nothing anywhere: it is logged now.
+// NULL from the function means no such league and is never kept, for the reason given above. An answer
+// of the wrong shape is a failed read, and is logged as one.
+interface KeptPropertyGroups {
+  groups: PaniniPropertyGroups
+  readAt: number
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function readPropertyGroupsOrThrow(slug: string, db: any): Promise<KeptPropertyGroups> {
+  const { data, error } = await withQueryDeadline<unknown>(
+    db.rpc("get_panini_property_groups", { p_slug: slug, p_limit: 12 }),
+    "panini/property-groups",
+    apiReadTimeoutMs(),
+  )
+  if (error) throw new Error(`get_panini_property_groups failed (${error.code ?? "no code"}): ${error.message}`)
+  if (data === null || data === undefined) throw new NoSuchProperty(slug)
+  const groups = toPropertyGroups(data)
+  if (groups === null) throw new Error("the answer is not a list of groups")
+  return { groups, readAt: Date.now() }
+}
+
+const keptPropertyGroups = keptReader<KeptPropertyGroups>({
+  // Bump when PaniniPropertyGroups' shape changes: nothing else retires a kept copy.
+  cacheKey: "panini-property-groups-v1",
+  label: "panini/property-groups",
+  keepSeconds: PROPERTY_KEEP_SECONDS,
+  maxAgeMs: PROPERTY_MAX_AGE_MS,
+  read: (slug) => readPropertyGroupsOrThrow(slug, supabaseAdmin),
+  readAtMs: readAtOf,
+})
+
 /** An optional section: a failed read is null and the page renders without it (it states no absence). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export async function readPaniniPropertyGroups(slug: string, db: any = supabaseAdmin): Promise<PaniniPropertyGroups | null> {
+export async function readPaniniPropertyGroups(slug: string, db?: any): Promise<PaniniPropertyGroups | null> {
   try {
-    const { data, error } = await withQueryDeadline<unknown>(
-      db.rpc("get_panini_property_groups", { p_slug: slug, p_limit: 12 }),
-      "panini/property-groups",
-      apiReadTimeoutMs(),
-    )
-    return error ? null : toPropertyGroups(data)
-  } catch {
+    const kept = db === undefined ? await keptPropertyGroups(slug) : await readPropertyGroupsOrThrow(slug, db)
+    if (!kept || !rec(kept.groups) || !Array.isArray(kept.groups.groups)) throw new Error("the kept answer is not a list of groups")
+    return kept.groups
+  } catch (e) {
+    if (!(e instanceof NoSuchProperty)) {
+      console.error(`[panini/property-groups] read failed for ${quoted(slug)}: ${e instanceof Error ? e.message : String(e)}`)
+    }
     return null
   }
 }

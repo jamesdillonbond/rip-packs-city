@@ -23,6 +23,10 @@ import CandyCollectionDirectory from "@/components/candy/CandyCollectionDirector
 import { fetchCandyCollectionIndex } from "@/lib/candy/collection-index"
 import CandyPropertyBody, { CandyPropertyUnavailable } from "@/components/entity/CandyPropertyBody"
 
+// ⚠ 2026-12-26: this number keeps NOTHING today. The build lists this route as rendered on every request
+// (no generateStaticParams), so each visit runs the page's reads. What keeps them is the kept copy in
+// lib/panini/properties.ts (PROPERTY_KEEP_SECONDS, the same 1800). If this route is ever prerendered, a
+// failed read would be kept with the page for this long: read that file's header first.
 export const revalidate = 1800
 
 type Props = { params: Promise<{ collection: string; slug: string }> }

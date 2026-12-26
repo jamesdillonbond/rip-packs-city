@@ -6,7 +6,9 @@
 // 6 to 20 s, or time out, whenever the database has not served them recently.
 // Also, since the evening of 2026-12-25, the Candy league / brand board
 // (lib/candy/properties.ts), which sets no `lastAnswerMs`: no page that shows it
-// shows when it was read.
+// shows when it was read. And, since 2026-12-26, the Panini league page and its
+// teams section (lib/panini/properties.ts), keyed by a slug FROM THE URL: read
+// "KEYS" below for why that is safe there, and `isAnswer` for what it needed.
 //
 // WHAT `unstable_cache` DOES, read from its source (next 16,
 // server/web/spec-extension/unstable-cache.js), not from its name:
@@ -58,7 +60,11 @@
 // ⚠ KEYS MUST COME FROM A CLOSED SET (a registry key, a constant). The helper
 // holds the newest answer per key for the life of the server instance, so a key
 // taken straight from a query string would let a caller grow that map without
-// bound. Both users validate the key first. And ask whether the read needs
+// bound. Every user either validates the key first or, where the key is a
+// visitor's text (the Panini league slug), has a `read` that THROWS for a key
+// that names nothing: a throw is neither kept nor held, so only real keys ever
+// occupy the map. A reader that returned an empty answer for an unknown key
+// would break this. And ask whether the read needs
 // keeping at all: the marketplace status was kept and costs 1.5 ms to read
 // (lib/marketplace-status.ts); the keep was removed, not moved here.
 //
@@ -87,6 +93,16 @@ export interface KeptReadOptions<T> {
    * answer's time (see the header). Unset: the request gets the failure.
    */
   lastAnswerMs?: number
+  /**
+   * Optional. True for an error `read` throws to say something TRUE about the key
+   * ("no such league") instead of returning a value that would be kept. When the
+   * fresh read throws one, it reaches the caller whatever is kept: the last answer
+   * stands in for a read that FAILED, never for one that answered. Without this a
+   * league that stopped existing was shown from its kept copy for `lastAnswerMs`
+   * and logged as a failed read on every visit (found in review, 2026-12-26).
+   * A kept answer younger than `maxAgeMs` is still served: that is the keep.
+   */
+  isAnswer?: (e: unknown) => boolean
 }
 
 export interface KeptReader<T> {
@@ -171,6 +187,7 @@ export function keptReader<T>(opts: KeptReadOptions<T>): KeptReader<T> {
       return await readShared(key)
     } catch (e) {
       // `age` was taken before the wait; a read that ran into a 30 s timeout adds 30 s to it, no more.
+      if (opts.isAnswer?.(e)) throw e
       if (opts.lastAnswerMs === undefined || age === null || age > opts.lastAnswerMs) throw e
       console.error(
         `[${opts.label}] fresh read for ${key} failed (${e instanceof Error ? e.message : String(e)}); serving the answer read ${Math.round(age / 60_000)} min ago`
