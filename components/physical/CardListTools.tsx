@@ -6,7 +6,7 @@
 import { useState } from "react"
 import { extrasText, isExtra, isUnsaid, SORTS, type Claim, type Only, type Sort, type View } from "@/lib/physical/claim-list"
 
-const GAME: Record<string, string> = { pokemon: "Pokémon", one_piece: "One Piece", lorcana: "Lorcana", riftbound: "Riftbound" }
+const GAME: Record<string, string> = { pokemon: "Pokémon", pokemon_jp: "Pokémon Japan", one_piece: "One Piece", lorcana: "Lorcana", riftbound: "Riftbound" }
 const mono: React.CSSProperties = { fontFamily: "var(--font-mono)" }
 const field: React.CSSProperties = { ...mono, fontSize: 16, minHeight: 44, borderRadius: 8, border: "1px solid var(--rpc-border)", background: "var(--rpc-surface)", color: "var(--rpc-text-primary)", padding: "0 10px" }
 const chip = (on: boolean): React.CSSProperties => ({

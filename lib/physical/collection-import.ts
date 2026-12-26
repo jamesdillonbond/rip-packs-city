@@ -27,7 +27,7 @@ export const MAX_IMPORT_LINES = 10_000
 
 export const SKIP_COPY: Record<SkipReason, string> = {
   graded: "graded — add slabs by cert number instead",
-  language: "not English — our catalogue is English cards only",
+  language: "not English — we match English cards only",
   game: "a game we don't cover yet",
   watchlist: "on a watchlist, not owned",
   no_quantity: "zero copies",
@@ -85,8 +85,11 @@ const COLUMNS = {
 } as const
 type Col = keyof typeof COLUMNS
 
+const plain = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+const isPokemonJapan = (s: string) => /pokemon/.test(plain(s)) && /japan/.test(plain(s))
+
 export function gameFromText(s: string): ScanGame | null {
-  const t = s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+  const t = plain(s)
   if (/pokemon/.test(t)) return /japan/.test(t) ? null : "pokemon"
   if (/one piece/.test(t)) return "one_piece"
   if (/lorcana/.test(t)) return "lorcana"
@@ -118,16 +121,19 @@ export function parseCollectionCsv(text: string, gameHint: ScanGame | null = nul
     if (/^(true|yes|1)$/i.test(get("watchlist"))) { skip("watchlist"); continue }
     const grade = get("grade")
     if (grade && !/^(ungraded|raw|none|n\/a|0)$/i.test(grade)) { skip("graded"); continue }
-    const lang = get("language")
-    if (lang && !/^(en|eng|english)$/i.test(lang)) { skip("language"); continue }
-    const q = Number(get("quantity").replace(/,/g, ""))
-    if (!Number.isInteger(q) || q < 1) { skip("no_quantity"); continue }
     const pidText = get("product_id")
     const product_id = /^[0-9]{1,12}$/.test(pidText) && Number(pidText) > 0 ? Number(pidText) : null
     const gameText = get("game")
+    // Our own export's Japanese Pokémon line (2026-12-26): the catalogue holds a few Japanese sets, found by product id only.
+    // "Japanese" alone is not enough: TCGplayer can list a Japanese copy under the English card's product id.
+    const japanById = product_id != null && isPokemonJapan(gameText)
+    const lang = get("language")
+    if (lang && !japanById && !/^(en|eng|english)$/i.test(lang)) { skip("language"); continue }
+    const q = Number(get("quantity").replace(/,/g, ""))
+    if (!Number.isInteger(q) || q < 1) { skip("no_quantity"); continue }
     const game = gameText ? gameFromText(gameText) : gameHint
     // A named game we do not carry is out even with a product id; an unnamed one is fine when the id says which card.
-    if (gameText && !game) { skip("game"); continue }
+    if (gameText && !game && !japanById) { skip("game"); continue }
     const name = get("name")
     const number = get("number")
     if (product_id == null && (!name || !number || !game)) { skip("not_enough"); continue }

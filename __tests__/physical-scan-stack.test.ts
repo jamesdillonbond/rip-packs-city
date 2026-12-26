@@ -96,6 +96,15 @@ describe("taking the list out", () => {
     expect(back.rows).toEqual([{ product_id: 89391, game: "pokemon", set: "Rising Rivals", number: "81/111", name: 'Snorlax "81", V', printing: "Reverse Holofoil", quantity: 2 }])
     expect(back.skipped).toEqual({ graded: 1 })
   })
+  it("a Japanese card says Japanese and goes back in by its product id; without one it is still left out", () => {
+    const csv = physicalCsv([raw({ card: { ...raw().card!, game: "pokemon_jp", source_product_id: 567136 } })])
+    expect(parseDelimited(csv)[1].slice(7, 10)).toEqual(["Pokemon Japan", "Japanese", "567136"])
+    const back = parseCollectionCsv(csv)
+    expect(back.ok && back.skipped).toEqual({})
+    expect(back.ok && back.rows.map((r) => [r.product_id, r.game])).toEqual([[567136, null]])
+    const noId = parseCollectionCsv(csv.replace("567136", ""))
+    expect(noId.ok && [noId.rows.length, noId.skipped]).toEqual([0, { language: 1 }])
+  })
   it("every game's name is one the importer knows, every line has every column, and no price is in it", () => {
     for (const game of ["pokemon", "one_piece", "lorcana", "riftbound"]) {
       const back = parseCollectionCsv(physicalCsv([raw({ card: { ...raw().card!, game } })]))

@@ -29,7 +29,7 @@ export function physicalCsv(rows: ExportRow[]): string {
   const lines = rows.map((r) =>
     r.kind === "graded"
       ? [r.quantity, r.verified_subject, r.verified_set, r.verified_card_number, "", "", "", "", "", "", (r.grader ?? "").toUpperCase(), r.grade, r.cert_number, r.verified_year]
-      : [r.quantity, r.card?.name, r.card?.group_name, r.card?.card_number, r.card?.set_code, r.printing, r.card?.rarity, r.card ? (GAME[r.card.game] ?? r.card.game) : "", "English", r.card?.source_product_id, "", "", "", ""],
+      : [r.quantity, r.card?.name, r.card?.group_name, r.card?.card_number, r.card?.set_code, r.printing, r.card?.rarity, r.card ? (GAME[r.card.game] ?? r.card.game) : "", r.card?.game === "pokemon_jp" ? "Japanese" : "English", r.card?.source_product_id, "", "", "", ""],
   )
   return [EXPORT_COLUMNS, ...lines].map((l) => l.map(cell).join(",")).join("\r\n") + "\r\n"
 }
