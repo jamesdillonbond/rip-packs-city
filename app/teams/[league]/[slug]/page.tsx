@@ -52,13 +52,9 @@ import TeamActivity, { type ActivityRow } from "@/components/entity/TeamActivity
 import TopFansSection from "@/components/entity/TopFansSection"
 import { franchiseHubTopFansTargets } from "@/lib/entity/top-fans-targets"
 
-// 1 h (was 10 min, 2026-12-13, ISR-write cost): 30-day activity and FMV totals.
-export const revalidate = 3600
-export const dynamicParams = true
-
-export async function generateStaticParams() {
-  return [] as Array<{ league: string; slug: string }>
-}
+// Rendered per request, kept 1 h by Vercel's CDN, not by ISR (2026-12-26, page cost):
+// lib/routing/cdn-cached-pages.ts. ⛔ No cookies/headers/searchParams here: one copy serves everyone.
+export const dynamic = "force-dynamic"
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://www.rippackscity.com"
 

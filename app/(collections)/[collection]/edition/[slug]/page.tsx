@@ -133,13 +133,9 @@ import { staleTouchDaysSinceSale } from "@/lib/fmv-stale-touch"
 import { scrollRegion } from "@/lib/a11y/scroll-region"
 import { jsonLdScript } from "@/lib/seo/json-ld-script"
 
-// 30 min (was 10 min, 2026-12-13, ISR-write cost).
-export const revalidate = 1800
-export const dynamicParams = true
-
-export async function generateStaticParams() {
-  return [] as Array<{ collection: string; slug: string }>
-}
+// Rendered per request, kept 30 min by Vercel's CDN, not by ISR (2026-12-26, page cost):
+// lib/routing/cdn-cached-pages.ts. ⛔ No cookies/headers/searchParams here: one copy serves everyone.
+export const dynamic = "force-dynamic"
 
 interface EditionDetail {
   id: string
@@ -634,8 +630,8 @@ export default async function EditionPage(
   // (2026-06-23 — decouple FMV display from the slower market fetches.)
   // ⚠ BOUNDED (R19). Measured: this block runs 5 fetches with ZERO per-member
   // .catch(), unlike the streamed block further down which catches all 7. Any
-  // one of them throwing takes the page to Next's unbranded 500 — and on an ISR
-  // route error.tsx does not run, so nothing else can catch it.
+  // one of them throwing costs the reader the whole page, and the CDN keeps that
+  // error view for the page's window (under ISR, until 2026-12-26, it was a bare 500).
   //
   // ⚠ PER-SECTION, NOT PER-PAGE (R19, 2026-08-23) — the fifth page, after the
   // four entity routes. The catch used to return `EditionUnavailable`, so a
@@ -728,8 +724,8 @@ export default async function EditionPage(
     ])
   } catch (e) {
     // ⚠ Must NOT return a whole-page view. The declared defaults above are
-    // already the failed state; this only records why they are in it. On an ISR
-    // route error.tsx does not run, which is why the try is here at all.
+    // already the failed state; this only records why they are in it. A throw here
+    // would be the whole page's error view, kept by the CDN for its window.
     console.error("[edition] section fan-out threw outside the section policy", e instanceof Error ? e.message : String(e))
   }
   // `.data` only — see lib/entity/edition-market-fetchers.ts on why `ok` is not
@@ -2326,7 +2322,7 @@ async function TopShotTradeInBidSection({ editionId, playerName }: { editionId: 
   const shows = tradeInSectionShows(read, official)
   if (!shows.any) return null
   const href = playerName ? `/insights/trade-in-auctions?player=${encodeURIComponent(playerName)}` : "/insights/trade-in-auctions"
-  // This page is cached for 30 minutes and rebuilt only on the next visit, so Top Shot's value can be served after
+  // This page's copy is kept for 30 minutes, and served once more while a new one is made, so Top Shot's value can be served after
   // its auction closed. HideAfter takes it down on the reader's clock at the closing time; when it is the ONLY
   // thing in the section, the whole section goes with it rather than leaving a bare heading.
   const section = (

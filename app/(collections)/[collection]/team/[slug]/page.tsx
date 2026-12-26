@@ -36,13 +36,9 @@ import { BallerzTeamRoute } from "@/components/item-collection/BallerzTraitViews
 import { ballerzTeamFromSlug } from "@/lib/flow-items/ballerz-traits-read"
 import { ballerzTeamHref } from "@/lib/flow-items/ballerz-traits"
 
-// 1 h (was 10 min, 2026-12-13, ISR-write cost): 30-day activity and FMV totals.
-export const revalidate = 3600
-export const dynamicParams = true
-
-export async function generateStaticParams() {
-  return [] as Array<{ collection: string; slug: string }>
-}
+// Rendered per request, kept 1 h by Vercel's CDN, not by ISR (2026-12-26, page cost):
+// lib/routing/cdn-cached-pages.ts. ⛔ No cookies/headers/searchParams here: one copy serves everyone.
+export const dynamic = "force-dynamic"
 
 interface TeamDetail {
   team_slug: string
@@ -185,8 +181,9 @@ export default async function TeamPage(props: { params: Promise<{ collection: st
   // ⚠ BOUNDED READ (deep-audit R19) — same shape as the set page.
   // Observed live: /nba-top-shot/team/los-angeles-lakers served a bare
   // "500: This page couldn't load" under DB load. An error.tsx boundary does NOT
-  // catch it: this route is ISR, so the throw happens during GENERATION, not
-  // while a mounted tree renders, and Next serves its own default error page.
+  // catch it: this route was ISR until 2026-12-26, so the throw happened during
+  // GENERATION, and Next served its own default error page. Still bounded: a throw
+  // today is the error view, and the CDN keeps that copy for the page's window.
   //
   // ⚠ A FAILED READ MUST NOT BECOME notFound(). `!detail` means the RPC answered
   // and this team does not exist. A THROW means we could not ask — 404-ing there
@@ -235,8 +232,8 @@ export default async function TeamPage(props: { params: Promise<{ collection: st
   //
   // ⚠ The outer try is a LAST RESORT, not the rung-2 catch it replaced. Five of
   // these six cannot throw by policy and `structuralSection` absorbs the sixth —
-  // but an unexpected throw would still reject the whole `Promise.all`, and on an
-  // ISR route error.tsx does not run. So the catch marks EVERY section failed and
+  // but an unexpected throw would still reject the whole `Promise.all`, and the CDN
+  // would keep the resulting error view. So the catch marks EVERY section failed and
   // lets the page render; it must never return a whole-page view.
   let rosterRes: { rows: PlayerTile[]; ok: boolean } = { rows: [], ok: false }
   let topEditions: Awaited<ReturnType<typeof fetchTopEditions>> = { rows: [], ok: false }

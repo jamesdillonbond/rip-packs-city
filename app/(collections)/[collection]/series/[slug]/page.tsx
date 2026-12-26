@@ -31,13 +31,9 @@ import MarketCapTile from "@/components/entity/MarketCapTile"
 import { isTeamMoment, momentSubjectHref } from "@/lib/entity-href"
 import { jsonLdScript } from "@/lib/seo/json-ld-script"
 
-// 30 min (was 10 min, 2026-12-13, ISR-write cost).
-export const revalidate = 1800
-export const dynamicParams = true
-
-export async function generateStaticParams() {
-  return [] as Array<{ collection: string; slug: string }>
-}
+// Rendered per request, kept 30 min by Vercel's CDN, not by ISR (2026-12-26, page cost):
+// lib/routing/cdn-cached-pages.ts. ⛔ No cookies/headers/searchParams here: one copy serves everyone.
+export const dynamic = "force-dynamic"
 
 interface SeriesDetail {
   series_number: number | null
@@ -169,7 +165,7 @@ export default async function SeriesPage(props: { params: Promise<{ collection: 
   // ⚠ The inner try is a LAST RESORT, not the rung-2 catch it replaced. A
   // decorative section fetcher cannot throw by policy and `structuralSection`
   // absorbs the one that can — but an unexpected throw would still reject the
-  // whole `Promise.all`, and on an ISR route error.tsx does not run. So the catch
+  // whole `Promise.all`, and the CDN would keep the error view. So the catch
   // marks EVERY section failed and lets the page render; it must never return a
   // whole-page view.
   let editionsRes: { rows: EditionTile[]; ok: boolean } = { rows: [], ok: true }

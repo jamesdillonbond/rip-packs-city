@@ -47,13 +47,9 @@ import { Suspense } from "react"
 import MarketCapTile from "@/components/entity/MarketCapTile"
 import { jsonLdScript } from "@/lib/seo/json-ld-script"
 
-// 30 min (was 10 min, 2026-12-13, ISR-write cost).
-export const revalidate = 1800
-export const dynamicParams = true
-
-export async function generateStaticParams() {
-  return [] as Array<{ collection: string; slug: string }>
-}
+// Rendered per request, kept 30 min by Vercel's CDN, not by ISR (2026-12-26, page cost):
+// lib/routing/cdn-cached-pages.ts. ⛔ No cookies/headers/searchParams here: one copy serves everyone.
+export const dynamic = "force-dynamic"
 
 interface SetDetail {
   set_name: string
@@ -176,10 +172,10 @@ export default async function SetPage(props: { params: Promise<{ collection: str
   // Observed live 2026-08-22: /nba-top-shot/set/base-set returned a bare
   // "500: This page couldn't load" after 18 s under DB load.
   //
-  // ⚠ AND AN error.tsx BOUNDARY DOES NOT CATCH IT. This route is ISR
-  // (`revalidate = 1800`, `dynamicParams = true`), so the throw happens while the
-  // page is being GENERATED, not while a mounted tree renders — Next serves its
-  // own default error page and the segment boundary never runs. Verified: the
+  // ⚠ AND AN error.tsx BOUNDARY DOES NOT CATCH IT. This route was ISR
+  // until 2026-12-26, so the throw happened while the page was being GENERATED, not
+  // while a mounted tree rendered — Next served its own default error page and the
+  // segment boundary never ran. (Today it is the error view, kept by the CDN.) Verified: the
   // boundary IS in the deployed bundle and the 500 was still Next's default.
   // `generateMetadata` above already degrades; only the page body did not.
   //
@@ -219,7 +215,7 @@ export default async function SetPage(props: { params: Promise<{ collection: str
   // decorative section fetcher cannot throw by policy and `structuralSection`
   // absorbs the one that can — but an unexpected throw (a client-level error the
   // section policy does not model) would still reject the whole `Promise.all`,
-  // and on an ISR route error.tsx does not run. So the catch marks EVERY section
+  // and the CDN would keep the resulting error view. So the catch marks EVERY section
   // failed and lets the page render; it must never return a whole-page view.
   let editionsRes: { rows: EditionTile[]; ok: boolean } = { rows: [], ok: false }
   let tierMix: Awaited<ReturnType<typeof fetchFullTierMix>> = { rows: [], ok: false }
