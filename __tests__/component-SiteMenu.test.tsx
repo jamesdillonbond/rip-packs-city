@@ -60,9 +60,11 @@ async function mount() {
   return utils
 }
 const button = (c: HTMLElement) => c.querySelector("[data-site-menu-button]") as HTMLButtonElement
-const sheet = (c: HTMLElement) => c.querySelector("[data-site-menu]") as HTMLElement | null
-const itemHrefs = (c: HTMLElement, group: string) =>
-  Array.from(c.querySelectorAll(`[data-site-menu-section="${group}"] [data-site-menu-item]`)).map((a) => a.getAttribute("href"))
+// The sheet is portaled to <body> (see the component header), so it is looked up in the document,
+// not in the render container. The `c` argument is kept so call sites read the same.
+const sheet = (_c?: HTMLElement) => document.querySelector("[data-site-menu]") as HTMLElement | null
+const itemHrefs = (_c: HTMLElement, group: string) =>
+  Array.from(document.querySelectorAll(`[data-site-menu-section="${group}"] [data-site-menu-item]`)).map((a) => a.getAttribute("href"))
 
 describe("SiteMenu — closed", () => {
   it("renders the button and no sheet, and says so to a screen reader", async () => {
@@ -108,7 +110,7 @@ describe("SiteMenu — open, signed out", () => {
   it("lists every listed collection's overview", async () => {
     const { container } = await mount()
     fireEvent.click(button(container))
-    const hrefs = Array.from(container.querySelectorAll('[data-site-menu-section="collections"] a')).map((a) => a.getAttribute("href"))
+    const hrefs = Array.from(document.querySelectorAll('[data-site-menu-section="collections"] a')).map((a) => a.getAttribute("href"))
     expect(hrefs).toEqual(listedCollections().map((c) => `/${c.id}/overview`))
   })
 
@@ -126,7 +128,7 @@ describe("SiteMenu — open, signed out", () => {
     const { container } = await mount()
     fireEvent.click(button(container))
     expect(itemHrefs(container, "packs")[0]).toBe("/nfl-all-day/packs")
-    const chip = container.querySelector('[data-site-menu-section="collections"] a[aria-current="true"]')
+    const chip = document.querySelector('[data-site-menu-section="collections"] a[aria-current="true"]')
     expect(chip?.getAttribute("href")).toBe("/nfl-all-day/overview")
   })
 
@@ -135,11 +137,38 @@ describe("SiteMenu — open, signed out", () => {
       auth[mode] = true
       const { container } = await mount()
       fireEvent.click(button(container))
-      expect(container.querySelector('[data-site-menu-section="me"]'), mode).toBeNull()
-      expect(container.querySelector('[data-site-menu-section="market"]'), mode).toBeTruthy()
+      expect(document.querySelector('[data-site-menu-section="me"]'), mode).toBeNull()
+      expect(document.querySelector('[data-site-menu-section="market"]'), mode).toBeTruthy()
       cleanup()
       auth[mode] = false
     }
+  })
+})
+
+// The header that mounts the button is position: sticky with a z-index, which makes it a stacking
+// context. Rendered inside it, the open sheet was ranked as the header (100) and the phone bar (200)
+// and the concierge launcher (9000) were painted over it on the live site (first deploy, 12-25).
+describe("SiteMenu — the sheet is outside whatever mounts the button", () => {
+  it("renders the sheet as a child of <body>, not inside the mounting element", async () => {
+    const { container } = await mount()
+    fireEvent.click(button(container))
+    const s = sheet()!
+    expect(s).toBeTruthy()
+    expect(container.contains(s)).toBe(false)
+    expect(s.parentElement).toBe(document.body)
+    // The button stays where it was mounted.
+    expect(container.contains(button(container))).toBe(true)
+  })
+
+  it("leaves nothing behind in <body> once closed or unmounted", async () => {
+    const { container, unmount } = await mount()
+    fireEvent.click(button(container))
+    fireEvent.click(document.querySelector('[aria-label="Close menu"]')!)
+    expect(document.querySelector("[data-site-menu]")).toBeNull()
+    fireEvent.click(button(container))
+    unmount()
+    expect(document.querySelector("[data-site-menu]")).toBeNull()
+    expect(document.body.style.overflow).not.toBe("hidden")
   })
 })
 
@@ -163,7 +192,7 @@ describe("SiteMenu — closing", () => {
   it("closes on the close button, on Escape and on choosing a page", async () => {
     const { container } = await mount()
     fireEvent.click(button(container))
-    fireEvent.click(container.querySelector('[aria-label="Close menu"]')!)
+    fireEvent.click(document.querySelector('[aria-label="Close menu"]')!)
     expect(sheet(container)).toBeNull()
 
     fireEvent.click(button(container))
@@ -173,7 +202,7 @@ describe("SiteMenu — closing", () => {
 
     fireEvent.click(button(container))
     // The link's own navigation is jsdom's problem; the click handler is what is under test.
-    const link = container.querySelector('[data-site-menu-section="trade"] [data-site-menu-item]') as HTMLAnchorElement
+    const link = document.querySelector('[data-site-menu-section="trade"] [data-site-menu-item]') as HTMLAnchorElement
     link.addEventListener("click", (e) => e.preventDefault())
     fireEvent.click(link)
     expect(sheet(container)).toBeNull()
@@ -198,7 +227,7 @@ describe("SiteMenu — closing", () => {
     const { container } = await mount()
     fireEvent.click(button(container))
     expect(document.body.style.overflow).toBe("hidden")
-    fireEvent.click(container.querySelector('[aria-label="Close menu"]')!)
+    fireEvent.click(document.querySelector('[aria-label="Close menu"]')!)
     expect(document.body.style.overflow).toBe("auto")
   })
 })

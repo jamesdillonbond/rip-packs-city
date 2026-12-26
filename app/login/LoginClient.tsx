@@ -596,8 +596,9 @@ export default function LoginClient() {
                   New here?{" "}
                   <button type="button" onClick={() => setSignup(true)} className="rpc-login-switch" style={{ background: "none", border: "none", padding: 0, font: "inherit", color: "var(--rpc-red-text)", textDecoration: "underline", cursor: "pointer", textTransform: "uppercase", letterSpacing: "0.08em" }}>
                     Create a free account →
-                  </button>{" "}
-                  No invite needed.
+                  </button>
+                  {/* Its own line: as a trailing sentence it wrapped to a one-word orphan at 390 px. */}
+                  <span style={{ display: "block", marginTop: 4 }}>No invite needed.</span>
                 </>
               )}
               </span>

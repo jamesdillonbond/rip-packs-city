@@ -222,6 +222,21 @@ describe("site header: the menu button takes the theme switch's place under 768 
     expect(block).toContain(".rpc-home-nava{display:none;}")
     expect(block).toContain(".rpc-home-header-inner.rpc-site-menu-btn{display:inline-flex;}")
   })
+
+  // The first deploy of the menu button put the home header 30 px past a 320 px screen: the logo,
+  // the handle, the search box, an empty nav box and the button did not fit. e2e/mobile-layout.spec.ts
+  // measures it on the live site; this holds the two rules that make room.
+  it("the home header drops its handle and its emptied nav at phone width, so the button fits at 320 px", () => {
+    const homeCss = home.replace(/\s+/g, "")
+    expect(home).toContain('<div className="rpc-home-header-label">')
+    expect(homeCss).toMatch(/@media\(max-width:480px\)\{\.rpc-home-header-label\{display:none;\}\.rpc-home-header-inner\{gap:8px!important;\}\}/)
+    const block = /@media\(max-width:768px\)\{(.*?)\}@media/.exec(homeCss)?.[1] ?? ""
+    expect(block).toContain(".rpc-home-nav{display:none!important;}")
+    // Above phone width the handle and the nav are both drawn.
+    const outside = homeCss.replace(block, "").replace(/@media\(max-width:480px\)\{[^@]*\}\}/, "")
+    expect(outside).not.toContain(".rpc-home-header-label{display:none")
+    expect(outside).not.toContain(".rpc-home-nav{display:none")
+  })
 })
 
 describe("Insights hub: a board is a row at phone width", () => {

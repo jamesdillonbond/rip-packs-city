@@ -50,7 +50,7 @@ function HomeHeader() {
           style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none", flexShrink: 0 }}
         >
           <RpcLogo size={36} />
-          <div>
+          <div className="rpc-home-header-label">
             <div
               style={{
                 fontSize: 7,
@@ -248,8 +248,18 @@ export default function HomePageMarketing() {
           /* This header hides its nav links at 768 px and under; the menu button's own rule starts
              just below 768, so the one width in between (an iPad held upright) gets it here. */
           .rpc-home-header-inner .rpc-site-menu-btn{display:inline-flex;}
+          /* Every link in the nav is hidden here, so the nav is an empty box that still takes a gap. */
+          .rpc-home-nav{display:none !important;}
           .rpc-home-header-inner{padding:0 14px;}
           .rpc-home-hero{min-height:auto !important;justify-content:flex-start !important;padding-top:40px;padding-bottom:48px;}
+        }
+        /* 2026-12-25: with the menu button in the row, the logo, the handle, the search box and the
+           button ran 30 px past a 320 px screen and the page scrolled sideways (caught by
+           e2e/mobile-layout.spec.ts on the first deploy). The handle is decorative beside the logo;
+           the site header on every other page drops it at phone width too. */
+        @media (max-width:480px){
+          .rpc-home-header-label{display:none;}
+          .rpc-home-header-inner{gap:8px !important;}
         }
         @media (max-width:380px){
           .rpc-home-h1{font-size:32px;}

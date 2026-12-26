@@ -19,10 +19,19 @@
 //
 // It is a dialog (useModalA11y: focus moves in, Tab stays in, Escape closes, focus returns to
 // the button). Choosing a link closes it; so does a route change.
+//
+// ⚠ THE SHEET IS PORTALED TO <body>, and that is load-bearing. The button lives in the site
+// header, which is position: sticky with z-index 100, and that makes the header a stacking
+// context: a sheet rendered inside it is ranked against the rest of the page as 100, whatever
+// z-index it carries itself. On the first deploy (12-25, read on the live site at 390 px) the
+// phone bar (z-index 200) and the concierge launcher (9000) were painted over the open menu.
+// jsdom has no stacking, so no unit test can see this; the test pins that the sheet is not a
+// descendant of the element the menu is mounted in.
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { useCallback, useEffect, useId, useState, useSyncExternalStore } from "react"
+import { createPortal } from "react-dom"
 import { getSupabaseBrowser } from "@/lib/auth/supabase-client"
 import { getCollection, listedCollections } from "@/lib/collections"
 import { groupForPath, resolveHref, visibleGroups, visibleItems, DEFAULT_COLLECTION } from "@/lib/ia"
@@ -144,7 +153,7 @@ export default function SiteMenu() {
           <path d="M2 4.5h14M2 9h14M2 13.5h14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
         </svg>
       </button>
-      {open ? (
+      {open ? createPortal(
         <div id={sheetId} ref={sheetRef} role="dialog" aria-modal="true" aria-label="Site menu" className="rpc-site-menu" tabIndex={-1} data-site-menu>
           <div className="rpc-site-menu-top">
             <span className="rpc-site-menu-title">Menu</span>
@@ -221,7 +230,8 @@ export default function SiteMenu() {
             )}
             <ThemeToggle />
           </div>
-        </div>
+        </div>,
+        document.body,
       ) : null}
     </>
   )
