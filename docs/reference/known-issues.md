@@ -390,6 +390,7 @@ date stamp, and this file's standing rule that every recorded status has a shelf
     | `app/api/sniper-feed/route.ts` | **2,029** | — |
     | `components/profile/TrophyPickerModal.tsx` | **1,632** (2026-11-08) | crossed 1,500 with the multi-pick change (Dame Time feedback); acknowledged, not scheduled |
     | `components/item-collection/ItemViews.tsx` | **1,512** (2026-12-24) | crossed 1,500 when MFL's Market split into Players, Clubs, Packs and Sales (Clubs and Pack types already live in `MflBrowse.tsx`); acknowledged, not scheduled |
+    | `app/(collections)/[collection]/market/MarketClient.tsx` | **1,524** (2026-12-25) | crossed 1,500 (from 1,483) with the phone filter fold and the phone grid default (design pass); acknowledged, not scheduled |
     | `lib/sitemap-data.ts` | **1,531** (2026-12-07) | crossed 1,500 with the editions keyset walk (`fetchAllEditionsKeyset`); acknowledged, not scheduled |
     | `app/moment/[id]/page.tsx` | **1,953** | ⚠ **a SERVER page, larger than two of the three tracked above, and — exactly like the pack-dist page — measured by NEITHER coverage gate.** The identical shape, missed the identical way. |
 

@@ -549,7 +549,27 @@ The Phase 1 surface is read-plane only. Agent execution / writes / on-chain tran
   - On the Insights hub a board is a row at ≤640px (stat, title, two lines of description, a
     chevron): five to a screen, was one and a half.
   - The sign-in page says how it works in one line above its one field, not three numbered steps.
-  - Pinned by `__tests__/phone-design-pass-2026-12-25.test.tsx`; the pixels are read with
+  - **Filters fold on a phone (12-25, third round).** A filter card keeps the controls a phone
+    uses first and folds the rest behind one button: wrap the folded controls in
+    `.rpc-phone-fold` with `data-open`, and give the button `.rpc-phone-fold-toggle`
+    (`app/rpc-tokens.css`). On a desktop the wrapper is `display: contents`, so nothing moves and
+    the button is not drawn. The button carries the count of filters set INSIDE the fold. Used on
+    the collection Market tab (price, discount, set / series / team / badges, owned; the filter
+    card was 353px at 390, 254 folded) and the Squeeze board (the four supply ranges).
+  - **A market opens as the grid on a phone** when nobody has picked a view: the table's price
+    columns are off the right edge at 390px. Only a pick is written to the address.
+  - **A phone page of a card list is 25, not 100** (`COLLECTION_PAGE_PHONE`, the binder): a card is
+    ~265px, so 100 were ~27,000px above the pager. A board of entries caps at three with
+    "Show all" (`ShowMoreItems`, the Trophy Case Challenge board: 20 entries were 24,504px).
+  - **Breadcrumb.** One line on a phone, and the current page is not drawn there (it is the
+    heading directly beneath; it stays in the DOM with `aria-current` for screen readers). The
+    sticky jump-link row above an edition's name stays: it is Trevor's 11-28 ask.
+  - **Pack page** uses the edition hero's phone pattern (`.rpc-edition-info` /
+    `.rpc-edition-head`): the name was at 642px under the 260px art, and is first now.
+  - **Explanations go when they have done their job**: the dashboard's Panini username card drops
+    its explanation once a username is linked (a confirmed read, never a failed one).
+  - Pinned by `__tests__/phone-design-pass-2026-12-25.test.tsx` and
+    `phone-design-pass-round-three-2026-12-25.test.tsx`; the pixels are read with
     `scripts/qa/mobile-sweep.mjs`.
 - **Copy budget.** A hero says what to do once. The home hero was 120 words on 12-25 and is held
   under 75 by test; a section that neither lets a visitor do something nor tells them something
