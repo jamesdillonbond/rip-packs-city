@@ -4,7 +4,7 @@
 
 **Rewrite rule for whoever edits this next: a focus file STEERS the next night, it is not an archive.** If a section is describing something that shipped more than ~a week ago and is not still a live trap, move it to the ledger and delete it here. A stale steer is worse than no steer.
 
-## STEER — added 2026-12-25 7:05 PM PT, items 4 and 6 updated 7:50 PM (Claude Code cloud, evening-audit thread) — tonight's Sentinel WARN is four known arms; three changes wait on Trevor; what not to re-file
+## STEER — added 2026-12-25 7:05 PM PT, items 4 and 6 updated 7:50 PM, item 7 added 8:40 PM (Claude Code cloud, evening-audit thread) — tonight's Sentinel WARN is four known arms; three changes wait on Trevor; what not to re-file
 
 Record: `docs/handoff-2026-12-23-evening-full-audit.md`, the sections dated 12-25 and its "Queued for Trevor / Claude Code" items 37 to 39.
 
@@ -14,6 +14,7 @@ Record: `docs/handoff-2026-12-23-evening-full-audit.md`, the sections dated 12-2
 4. **Kills for pacing rule 5.** Three statement-timeout kills at 5:28 to 5:31 PM PT 12-25, after two deploys 33 minutes apart (4:38 PM another session, 5:11 PM this one). A fourth at 7:04 PM (`pinnacle-burns`, at its purge step; its third that day). A fifth at 7:19 PM (the same job). A count that starts at 5:13 PM 12-25 therefore stands at 5 against 1 and 0 on the two nights before (read 7:41 PM); by last night's times the gap is under 3 after about 10:30 PM if tonight adds none. Another session deployed again at 7:04 PM (the phone design pass). Read the count and the deployment list before a push or a sweep; this thread pushed no code after 5:11 PM.
 5. **A test that fails only at some hour: both suites were run with the clock moved on 12-25 and nothing else fails.** If a SQL test goes red at one time of day, the recipe is the last bullet of `docs/reference/testing-and-ci.md`.
 6. **`pinnacle-burns` failing with `purge wallet cache: canceling statement due to statement timeout` is known and has a built fix.** It failed twice in a row on 12-25 (7:04 and 7:19 PM) and 168 burned pins stayed in five collections until the 7:34 PM run; the cause is that its delete reads every pin in each affected wallet. The fix is code only and needs no decision: handoff queue item 40, `docs/pending-sql/20261225-pinnacle-burns-purge-window-and-ladder-log.patch`. A pass that may push code and finds the count in item 4 back under the line can ship it; do not re-derive it.
+7. **`/api/candy-properties` answering "candy property board read failed" a few minutes after a deploy is known and has a built fix** (queue item 41 in the evening-audit handoff, `docs/pending-sql/20261225-candy-brand-board-kept.patch`, code only). 4 in 48 hours to 8 PM PT 12-25. Do not file it; any session may ship the patch once the job-timeout count allows a code push. `topshot-active-listings-ingest-backstop` showing 0 ok runs is not a finding either: only FAILED backstop runs are logged under that name.
 
 ## STEER — added 2026-12-25 12:04 AM PT (Panini thread, archived after this) — two dated Panini reads; none has a task of its own
 
