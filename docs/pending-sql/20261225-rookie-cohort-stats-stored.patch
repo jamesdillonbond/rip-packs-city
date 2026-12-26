@@ -1,0 +1,493 @@
+diff --git a/__tests__/insights-rookie-cohort-stats-stored.test.ts b/__tests__/insights-rookie-cohort-stats-stored.test.ts
+new file mode 100644
+index 000000000..00fbf7dcd
+--- /dev/null
++++ b/__tests__/insights-rookie-cohort-stats-stored.test.ts
+@@ -0,0 +1,278 @@
++import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
++
++// /api/public/insights/rookies takes a class's header figures (cohort stats) from the stored board copy
++// since 2026-12-25 (lib/insights/rookie-cohort-stats.ts). Before that it read the header view beside the list
++// view on every request. The header view is an aggregate over the list view, so the list was built twice at
++// once, and the header read passed the 8 s bound 11 times in 7 days, failing the whole answer.
++//
++// What must stay true, at the ROUTE (the surface a visitor reaches):
++//   - with usable stored figures the header VIEW is not read; the list is still read every time;
++//   - stored figures older than STORED_STATS_MAX_AGE_MS are not used: the view is read, as before;
++//   - anything wrong with the stored copy (read failed, no row, not an object, a time that cannot be read,
++//     the other class missing) means the view is read. It is never a failure by itself, and never a header
++//     made of nothing;
++//   - with no usable stored figures a failed view read is a failed answer, with its code (a timeout is a
++//     retryable 503) and with no figures in it;
++//   - "Updated ..." (meta.fetched_at) is never newer than the header figures beside it;
++//   - one class is never answered with another's figures, and the NFL class (never stored) never reads the
++//     stored copy at all.
++
++const h = vi.hoisted(() => ({
++  tables: {} as Record<string, { data: unknown; error: unknown }>,
++  stored: { data: null as unknown, error: null as unknown, throws: false, hangs: false },
++  reads: [] as string[],
++  storedSelect: [] as string[],
++  storedKey: [] as unknown[],
++}))
++
++vi.mock("@/lib/supabase", () => {
++  const view = (table: string) => {
++    // eslint-disable-next-line @typescript-eslint/no-explicit-any
++    const b: any = {
++      select: () => b,
++      order: () => b,
++      limit: () => b,
++      // eslint-disable-next-line @typescript-eslint/no-explicit-any
++      then: (resolve: any) => {
++        h.reads.push(table)
++        return resolve(h.tables[table] ?? { data: [], error: null })
++      },
++    }
++    return b
++  }
++  const storedCopy = () => {
++    // eslint-disable-next-line @typescript-eslint/no-explicit-any
++    const b: any = {
++      select: (cols: string) => {
++        h.storedSelect.push(cols)
++        return b
++      },
++      eq: (col: string, val: unknown) => {
++        h.storedKey.push([col, val])
++        return b
++      },
++      maybeSingle: () => {
++        h.reads.push("public_board_snapshots")
++        if (h.stored.throws) throw new Error("socket hang up")
++        if (h.stored.hangs) return new Promise(() => {})
++        return Promise.resolve({ data: h.stored.data, error: h.stored.error })
++      },
++    }
++    return b
++  }
++  const admin = { from: (t: string) => (t === "public_board_snapshots" ? storedCopy() : view(t)) }
++  return { supabaseAdmin: admin, supabase: admin }
++})
++
++import { GET } from "@/app/api/public/insights/rookies/route"
++import { STORED_STATS_MAX_AGE_MS, STORED_STATS_TIMEOUT_MS, STORED_STATS_VIEWS, readStoredRookieCohortStats } from "@/lib/insights/rookie-cohort-stats"
++
++const STATS_25 = "topshot_2025_rookie_cohort_stats"
++const INDEX_25 = "topshot_2025_rookie_index"
++const STATS_26 = "topshot_2026_rookie_cohort_stats"
++const INDEX_26 = "topshot_2026_rookie_index"
++const STATS_NFL = "allday_2025_rookie_cohort_stats"
++const INDEX_NFL = "allday_2025_rookie_index"
++const T0 = Date.parse("2026-12-26T06:30:00.000Z")
++const MIN = 60_000
++const base = "https://t/api/public/insights/rookies"
++// eslint-disable-next-line @typescript-eslint/no-explicit-any
++const req = (u: string) => ({ url: u, nextUrl: new URL(u) }) as any
++const readsOf = (t: string) => h.reads.filter((r) => r === t).length
++
++const STORED_25 = { rookie_count: 61, total_gmv_30d: 37845 }
++const STORED_26 = { rookie_count: 49, total_gmv_30d: 900 }
++const LIVE_25 = { rookie_count: 62, total_gmv_30d: 40000 }
++const LIVE_26 = { rookie_count: 50, total_gmv_30d: 950 }
++
++/** The stored copy as PostgREST hands it back for the route's select, read `minutesAgo` minutes ago. */
++function storedRow(minutesAgo: number, over: Record<string, unknown> = {}) {
++  const at = T0 - minutesAgo * MIN
++  return {
++    stats_2025: STORED_25,
++    stats_2026: STORED_26,
++    fetched_at: new Date(at).toISOString(),
++    refreshed_at: new Date(at + 400).toISOString(),
++    ...over,
++  }
++}
++
++beforeEach(() => {
++  h.reads = []
++  h.storedSelect = []
++  h.storedKey = []
++  for (const k of Object.keys(h.tables)) delete h.tables[k]
++  h.tables[STATS_25] = { data: [LIVE_25], error: null }
++  h.tables[INDEX_25] = { data: [{ player_name: "Dylan Harper", gmv_30d: 21360 }], error: null }
++  h.tables[STATS_26] = { data: [LIVE_26], error: null }
++  h.tables[INDEX_26] = { data: [{ player_name: "A 2026 rookie", gmv_30d: 12 }], error: null }
++  h.tables[STATS_NFL] = { data: [{ rookie_count: 109 }], error: null }
++  h.tables[INDEX_NFL] = { data: [{ player_name: "Ashton Jeanty", gmv_30d: 5 }], error: null }
++  h.stored = { data: storedRow(10), error: null, throws: false, hangs: false }
++  vi.useFakeTimers({ toFake: ["Date"] })
++  vi.setSystemTime(T0)
++  vi.spyOn(console, "error").mockImplementation(() => {})
++  vi.spyOn(console, "warn").mockImplementation(() => {})
++})
++
++afterEach(() => {
++  vi.useRealTimers()
++  vi.restoreAllMocks()
++})
++
++describe("the rookies route takes its header figures from the stored board copy", () => {
++  it("with stored figures ten minutes old the header view is not read, and the list still is", async () => {
++    const res = await GET(req(`${base}?sort=lock`))
++    expect(res.status).toBe(200)
++    const body = await res.json()
++    expect(body.cohort_stats).toEqual(STORED_25)
++    expect(body.meta.cohort_stats_from).toBe("stored")
++    expect(body.rows).toHaveLength(1)
++    expect(readsOf(STATS_25)).toBe(0)
++    expect(readsOf(INDEX_25)).toBe(1)
++    expect(readsOf("public_board_snapshots")).toBe(1)
++  })
++
++  it("asks the stored copy for the rookies board and for the figures only, never the whole payload", async () => {
++    await GET(req(base))
++    expect(h.storedKey).toEqual([["board_key", "rookies"]])
++    expect(h.storedSelect).toHaveLength(1)
++    const cols = h.storedSelect[0]
++    expect(cols).toContain("stats_2025:payload->cohort_stats")
++    expect(cols).toContain("stats_2026:payload->class_2026->cohort_stats")
++    expect(cols).toContain("fetched_at:payload->meta->>fetched_at")
++    expect(cols).toContain("refreshed_at")
++    expect(cols.split(",").map((c) => c.trim())).not.toContain("payload")
++  })
++
++  it("'Updated' is the time the stored figures were read, not the time of the request", async () => {
++    const body = await (await GET(req(base))).json()
++    expect(body.meta.fetched_at).toBe(new Date(T0 - 10 * MIN).toISOString())
++  })
++
++  it("the older of the copy's two times is the figures' time", async () => {
++    // Written 400 ms after the views were read (the usual order): the read time wins.
++    expect((await readStoredRookieCohortStats(STATS_25, T0))?.readAt).toBe(T0 - 10 * MIN)
++    // A copy whose inner time is LATER than its write time: the write time wins.
++    h.stored.data = storedRow(10, { refreshed_at: new Date(T0 - 12 * MIN).toISOString() })
++    expect((await readStoredRookieCohortStats(STATS_25, T0))?.readAt).toBe(T0 - 12 * MIN)
++  })
++
++  it("class=2026 gets the 2026 figures from the stored copy, never the 2025 ones", async () => {
++    const body = await (await GET(req(`${base}?class=2026`))).json()
++    expect(body.cohort_stats).toEqual(STORED_26)
++    expect(body.rows[0].player_name).toBe("A 2026 rookie")
++    expect(readsOf(STATS_26)).toBe(0)
++    expect(readsOf(STATS_25)).toBe(0)
++  })
++
++  it("a stored copy without the 2026 figures: 2026 reads its own view, and is not answered with 2025's", async () => {
++    h.stored.data = storedRow(10, { stats_2026: null })
++    const body = await (await GET(req(`${base}?class=2026`))).json()
++    expect(body.cohort_stats).toEqual(LIVE_26)
++    expect(readsOf(STATS_26)).toBe(1)
++    expect(readsOf(STATS_25)).toBe(0)
++    expect(body.meta.fetched_at).toBe(new Date(T0).toISOString())
++  })
++
++  it("the NFL class is never stored: it reads its view and does not read the stored copy", async () => {
++    const res = await GET(req(`${base}?class=nfl-2025`))
++    expect(res.status).toBe(200)
++    const body = await res.json()
++    expect(body.cohort_stats).toEqual({ rookie_count: 109 })
++    expect(body.meta.cohort_stats_from).toBe("view")
++    expect(readsOf("public_board_snapshots")).toBe(0)
++    expect(readsOf(STATS_NFL)).toBe(1)
++    expect(STORED_STATS_VIEWS).toEqual([STATS_25, STATS_26])
++  })
++
++  it("exactly thirty minutes old the stored figures are still used; a millisecond older they are not", async () => {
++    h.stored.data = storedRow(STORED_STATS_MAX_AGE_MS / MIN)
++    const at = await (await GET(req(base))).json()
++    expect(at.cohort_stats).toEqual(STORED_25)
++    expect(readsOf(STATS_25)).toBe(0)
++
++    vi.setSystemTime(T0 + 1)
++    const past = await (await GET(req(base))).json()
++    expect(past.cohort_stats).toEqual(LIVE_25)
++    expect(readsOf(STATS_25)).toBe(1)
++    expect(past.meta.fetched_at).toBe(new Date(T0 + 1).toISOString())
++    expect(STORED_STATS_MAX_AGE_MS).toBe(30 * MIN)
++  })
++
++  it.each([
++    ["the stored read answering an error", () => (h.stored.error = { message: "canceling statement due to statement timeout", code: "57014" })],
++    ["the stored read throwing", () => (h.stored.throws = true)],
++    ["no stored row", () => (h.stored.data = null)],
++    ["stored figures that are not an object", () => (h.stored.data = storedRow(10, { stats_2025: "61" }))],
++    ["stored figures that are a list", () => (h.stored.data = storedRow(10, { stats_2025: [STORED_25] }))],
++    ["a read time that cannot be read", () => (h.stored.data = storedRow(10, { fetched_at: "not a time" }))],
++    ["no read time", () => (h.stored.data = storedRow(10, { fetched_at: null }))],
++    ["a write time that cannot be read", () => (h.stored.data = storedRow(10, { refreshed_at: "not a time" }))],
++    ["an answer that is not a row", () => (h.stored.data = [storedRow(10)])],
++  ])("%s is not a failure: the view is read and its figures are the answer", async (_name, arrange) => {
++    arrange()
++    const res = await GET(req(base))
++    expect(res.status).toBe(200)
++    const body = await res.json()
++    expect(body.cohort_stats).toEqual(LIVE_25)
++    expect(body.meta.cohort_stats_from).toBe("view")
++    expect(readsOf(STATS_25)).toBe(1)
++    expect(body.meta.fetched_at).toBe(new Date(T0).toISOString())
++  })
++
++  it("a stored read that never answers is given up on, and the view is read", async () => {
++    vi.useRealTimers()
++    const timers = vi.spyOn(globalThis, "setTimeout")
++    h.stored.hangs = true
++    // The bound itself is real time; shorten nothing, just prove the wait is the one this file names.
++    const p = GET(req(base))
++    await vi.waitFor(() => expect(timers.mock.calls.some((c) => c[1] === STORED_STATS_TIMEOUT_MS)).toBe(true))
++    const res = await p
++    expect(res.status).toBe(200)
++    expect((await res.json()).cohort_stats).toEqual(LIVE_25)
++    expect(STORED_STATS_TIMEOUT_MS).toBe(3_000)
++  }, 10_000)
++
++  it("no usable stored figures and the view times out: a retryable 503 with no figures in it", async () => {
++    h.stored.data = null
++    h.tables[STATS_25] = { data: null, error: { message: "read exceeded 8000ms", code: "RPC_READ_TIMEOUT" } }
++    const res = await GET(req(base))
++    expect(res.status).toBe(503)
++    const body = await res.json()
++    expect(body.retryable).toBe(true)
++    expect(body.cohort_stats).toBeUndefined()
++    expect(body.rows).toBeUndefined()
++  })
++
++  it("stored figures past thirty minutes are never put in a failure's place", async () => {
++    h.stored.data = storedRow(45)
++    h.tables[STATS_25] = { data: null, error: { message: "canceling statement due to statement timeout", code: "57014" } }
++    const res = await GET(req(base))
++    expect(res.status).toBe(503)
++    const text = JSON.stringify(await res.json())
++    expect(text).not.toContain("37845")
++    expect(text).not.toContain("statement timeout")
++  })
++
++  it("a failed list read is still a failure when the header came from the stored copy", async () => {
++    h.tables[INDEX_25] = { data: null, error: { message: "canceling statement due to statement timeout", code: "57014" } }
++    const res = await GET(req(base))
++    expect(res.status).toBe(503)
++    expect((await res.json()).cohort_stats).toBeUndefined()
++  })
++
++  it("stored figures stamped in the future never put 'Updated' ahead of the clock", async () => {
++    h.stored.data = storedRow(-5)
++    const body = await (await GET(req(base))).json()
++    expect(body.cohort_stats).toEqual(STORED_25)
++    expect(body.meta.fetched_at).toBe(new Date(T0).toISOString())
++  })
++
++  it("the reader refuses a view it does not store, and a name from the prototype, without reading anything", async () => {
++    for (const v of ["sales", "__proto__", "constructor", "toString", STATS_NFL]) {
++      expect(await readStoredRookieCohortStats(v, T0)).toBeNull()
++    }
++    expect(h.reads).toEqual([])
++  })
++})
+diff --git a/__tests__/rookie-index-2026-class.test.tsx b/__tests__/rookie-index-2026-class.test.tsx
+index 4f4caa37d..73be4a57e 100644
+--- a/__tests__/rookie-index-2026-class.test.tsx
++++ b/__tests__/rookie-index-2026-class.test.tsx
+@@ -13,6 +13,9 @@ import { render, cleanup, fireEvent, waitFor } from "@testing-library/react"
+ const tables: Record<string, { data: any; error: any }> = {}
+ const fromCalls: string[] = []
+ 
++/** The rookie views the route touched, sorted (the stored board copy it also asks is not one of them). */
++const rookieViews = () => fromCalls.filter((t) => t.includes("rookie")).sort()
++
+ vi.mock("@/lib/supabase", () => {
+   const make = (table: string) => {
+     fromCalls.push(table)
+@@ -77,12 +80,16 @@ describe("GET /api/public/insights/rookies?class=", () => {
+     const body = await res.json()
+     expect(body.rows[0].player_name).toBe("Darryn Peterson")
+     expect(body.meta.filters.class).toBe("2026")
+-    expect(fromCalls.sort()).toEqual(["topshot_2026_rookie_cohort_stats", "topshot_2026_rookie_index"])
++    // 2026-12-25: the route asks the stored board copy for the header figures first
++    // (lib/insights/rookie-cohort-stats.ts). This fake has no usable copy, so the view is read as before.
++    // What this case pins is unchanged: of the rookie VIEWS, only the 2026 ones.
++    expect(rookieViews()).toEqual(["topshot_2026_rookie_cohort_stats", "topshot_2026_rookie_index"])
++    expect(fromCalls.filter((t) => !t.includes("rookie"))).toEqual(["public_board_snapshots"])
+   })
+ 
+   it("no class param still answers the 2025 class", async () => {
+     await GET(req(base))
+-    expect(fromCalls.sort()).toEqual(["topshot_2025_rookie_cohort_stats", "topshot_2025_rookie_index"])
++    expect(rookieViews()).toEqual(["topshot_2025_rookie_cohort_stats", "topshot_2025_rookie_index"])
+   })
+ 
+   it("an unknown class is a 400, never a silent 2025 answer", async () => {
+diff --git a/app/api/public/insights/rookies/route.ts b/app/api/public/insights/rookies/route.ts
+index a23bcf85b..8147807a9 100644
+--- a/app/api/public/insights/rookies/route.ts
++++ b/app/api/public/insights/rookies/route.ts
+@@ -35,12 +35,19 @@
+ //   limit=<1..100>                 default 100
+ //
+ // CACHE: 5-minute s-maxage.
++//
++// 2026-12-25: the header figures (cohort stats) come from the stored board copy when it holds them and they
++// were read in the last thirty minutes (lib/insights/rookie-cohort-stats.ts, read its header). Before that
++// this route built the list view twice at once on every request, and the header read passed the 8 s bound 11
++// times in 7 days, failing the whole answer. With no usable stored figures the view is read live, as before.
++// `meta.fetched_at` is never newer than the header figures, so "Updated ..." on the page stays true.
+ 
+ import { NextRequest, NextResponse } from "next/server";
+ import { supabaseAdmin as supabase } from "@/lib/supabase";
+ import { boardUnavailable } from "@/lib/insights/board-error";
+ import { boundedRead } from "@/lib/api/bounded-read";
+ import { ownLookup } from "@/lib/safe-lookup";
++import { readStoredRookieCohortStats } from "@/lib/insights/rookie-cohort-stats";
+ 
+ const VALID_SORTS = new Set(["gmv", "lock", "avg_price", "sales", "mint_one"]);
+ // Each class names its views explicitly — never a template over the param.
+@@ -90,9 +97,22 @@ export async function GET(req: NextRequest) {
+     q = q.order("max_mint_one_sale_usd", { ascending: false, nullsFirst: false });
+   q = q.limit(limit);
+ 
++  // The header figures: stored if there are usable ones, otherwise the view, live. `readAt` is null for a
++  // live read (it happened now). Never rejects: a failed live read is carried as `error`, the object intact.
++  const readStats = async (): Promise<{ stats: unknown; readAt: number | null; error: unknown }> => {
++    const stored = await readStoredRookieCohortStats(statsView);
++    if (stored) return { stats: stored.stats, readAt: stored.readAt, error: null };
++    const live = await boundedRead(
++      // eslint-disable-next-line @typescript-eslint/no-explicit-any
++      (supabase as any).from(statsView).select("*").limit(1),
++      `api/public/insights/rookies/${statsView}`
++    );
++    if (live.error) return { stats: null, readAt: null, error: live.error };
++    return { stats: live.data?.[0] ?? null, readAt: null, error: null };
++  };
++
+   const [statsRes, indexRes] = await Promise.all([
+-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+-    boundedRead((supabase as any).from(statsView).select("*").limit(1), `api/public/insights/rookies/${statsView}`),
++    readStats(),
+     boundedRead(q, `api/public/insights/rookies/${indexView}`),
+   ]);
+ 
+@@ -103,15 +123,22 @@ export async function GET(req: NextRequest) {
+     return boardUnavailable(indexRes.error, "insights/rookies/index");
+   }
+ 
+-  const elapsedMs = Date.now() - startedAt;
++  const now = Date.now();
++  const elapsedMs = now - startedAt;
+   const res = NextResponse.json({
+     meta: {
+-      fetched_at: new Date().toISOString(),
++      // Stored header figures carry the time they were read; the list was read now. The older of the two.
++      fetched_at: new Date(statsRes.readAt === null ? now : Math.min(now, statsRes.readAt)).toISOString(),
+       sources: [statsView, indexView],
++      // Which read the header figures came from: "stored" (the board copy the refresh writes) or "view"
++      // (read at request time). Nothing else says whether the stored path is in use: both of its ways out
++      // are silent by design, so a rejected select or a changed payload shape would read the view on every
++      // request with no log line. One uncached request shows it.
++      cohort_stats_from: statsRes.readAt === null ? "view" : "stored",
+       elapsed_ms: elapsedMs,
+       filters: { class: cohortClass, sort, limit },
+     },
+-    cohort_stats: statsRes.data?.[0] ?? null,
++    cohort_stats: statsRes.stats,
+     rows: indexRes.data ?? [],
+   });
+ 
+diff --git a/lib/insights/rookie-cohort-stats.ts b/lib/insights/rookie-cohort-stats.ts
+new file mode 100644
+index 000000000..e2bc713bd
+--- /dev/null
++++ b/lib/insights/rookie-cohort-stats.ts
+@@ -0,0 +1,95 @@
++// The rookie boards' header figures (cohort stats) for the API route, read from the stored board copy.
++//
++// /api/public/insights/rookies answers a sort or class change on /insights/rookies. It read two views side by
++// side on every request: the ranked list (`*_rookie_index`) and one row of header figures
++// (`*_rookie_cohort_stats`). The header view is an aggregate over the list view, so the database built the same
++// list twice at once: 22,873 blocks and 4.5 s a call on average for the 2025 class, up to 29.9 s
++// (pg_stat_statements, 18,303 calls since 08-11). In the 7 days to 2026-12-25 the header read passed the 8 s
++// bound 11 times for 5 visitors, and each time the whole answer was "This board isn't available right now"
++// though the list had been read. It was always the header read that failed, never the list.
++//
++// The header figures are the class's totals. They do not depend on the sort. And they are already read every
++// 15 minutes: `refresh-insights-cache` stores the default board (`public_board_snapshots`, key `rookies`) with
++// the 2025 class's figures at `payload.cohort_stats` and the 2026 class's at `payload.class_2026.cohort_stats`
++// (lib/insights/boards.ts, `fetchRookiesDefault`). That refresh ran clean 192 times out of 192 in the 48 hours
++// to 12-25, so the stored figures are normally under 16 minutes old.
++//
++// So the route asks for those first: three small values out of one row, not the view.
++//   - stored figures read no longer ago than STORED_STATS_MAX_AGE_MS: they are the header, and the request
++//     builds the list once;
++//   - no stored figures, figures older than that, a class the stored copy does not hold (the NFL class), a
++//     stored value that is not an object, a time that cannot be read, or a failed read of the stored copy:
++//     `null`, and the route reads the view live exactly as it did before. A failure there is a failed answer,
++//     as before. Nothing older is ever put in a failure's place.
++//
++// ⚠ An earlier build of this (12-25, never shipped) kept the figures with `unstable_cache` instead. An
++// independent review found that nothing warmed that copy: a visitor's first sort after a quiet half hour read
++// the view exactly as before. The stored board copy is warmed by a schedule, which is the point.
++//
++// THE TIME. The route stamps `meta.fetched_at` ("Updated ..." on the page) with `readAt`, the time the refresh
++// read the views, so the time shown is never newer than the figures beside it. The rows under them are read at
++// request time and can be up to STORED_STATS_MAX_AGE_MS newer: "Rookies tracked 61" can sit over 62 rows for
++// that long after a rookie's first edition mints. The page computes nothing across the two.
++
++import { boundedRead } from "@/lib/api/bounded-read"
++import { supabaseAdmin } from "@/lib/supabase"
++
++/** Two refresh ticks: one may be missed before the route goes back to reading the view. */
++export const STORED_STATS_MAX_AGE_MS = 30 * 60_000
++/** The stored copy is one small row; past this the request is better off reading the view. */
++export const STORED_STATS_TIMEOUT_MS = 3_000
++
++/** Where each class's header figures sit in the stored `rookies` board. A class not listed is never stored. */
++const STORED_AT = {
++  topshot_2025_rookie_cohort_stats: "stats_2025",
++  topshot_2026_rookie_cohort_stats: "stats_2026",
++} as const
++export type StoredStatsView = keyof typeof STORED_AT
++export const STORED_STATS_VIEWS = Object.keys(STORED_AT) as StoredStatsView[]
++
++export interface StoredCohortStats {
++  /** The view's one row, as the refresh read it. */
++  stats: Record<string, unknown>
++  /** When the refresh read it, ms. */
++  readAt: number
++}
++
++function isRow(v: unknown): v is Record<string, unknown> {
++  return !!v && typeof v === "object" && !Array.isArray(v)
++}
++
++/**
++ * The stored header figures for `view`, or null when there are none to use (see the header for every case).
++ * Never throws, and never reads a view.
++ */
++export async function readStoredRookieCohortStats(view: string, nowMs: number = Date.now()): Promise<StoredCohortStats | null> {
++  if (!Object.prototype.hasOwnProperty.call(STORED_AT, view)) return null
++  const field = STORED_AT[view as StoredStatsView]
++  try {
++    const { data, error } = await boundedRead(
++      // eslint-disable-next-line @typescript-eslint/no-explicit-any
++      (supabaseAdmin as any)
++        .from("public_board_snapshots")
++        .select(
++          "stats_2025:payload->cohort_stats, stats_2026:payload->class_2026->cohort_stats, fetched_at:payload->meta->>fetched_at, refreshed_at"
++        )
++        .eq("board_key", "rookies")
++        .maybeSingle(),
++      "api/public/insights/rookies/stored-cohort-stats",
++      STORED_STATS_TIMEOUT_MS
++    )
++    if (error || !isRow(data)) return null
++    const stats = data[field]
++    if (!isRow(stats)) return null
++    // Both times must read, and the OLDER one is the figures' time: `fetched_at` is when the views were read,
++    // `refreshed_at` when the copy was written a moment later.
++    const fetched = typeof data.fetched_at === "string" ? Date.parse(data.fetched_at) : NaN
++    const written = typeof data.refreshed_at === "string" ? Date.parse(data.refreshed_at) : NaN
++    if (!Number.isFinite(fetched) || !Number.isFinite(written)) return null
++    const readAt = Math.min(fetched, written)
++    if (nowMs - readAt > STORED_STATS_MAX_AGE_MS) return null
++    return { stats, readAt }
++  } catch {
++    return null
++  }
++}
