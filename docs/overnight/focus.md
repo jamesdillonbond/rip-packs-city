@@ -4,16 +4,22 @@
 
 **Rewrite rule for whoever edits this next: a focus file STEERS the next night, it is not an archive.** If a section is describing something that shipped more than ~a week ago and is not still a live trap, move it to the ledger and delete it here. A stale steer is worse than no steer.
 
+## STEER — added 2026-12-26 10:00 AM PT (Claude Code, Trevor's box; Trevor: "Do it all") — the MFL crawler is challenged, Panini Ingest has a new yardstick, two dead functions are gone
+
+1. **Vercel requests fall by roughly two thirds from 9:55 AM PT 12-26. That is the firewall rule, not an outage and not lost readers.** Rule "MFL page crawler - GTT Chrome 145": network 3257 AND `Chrome/145.0.0.0`, Challenge. If the same crawl returns under another network or browser version, measure it and tell Trevor; do not widen the rule. Do not add a second rule unattended. Remove it once that network has been quiet for a week.
+2. **Panini Ingest stays amber until about 11 AM PT 12-27, then should clear.** The Sentinel needs its own reading from 20 to 28 h earlier (`pipeline_runs.extra.panini_tail_h`). Clear means its detail reads "stalest edition Nh, Mh when read 24h ago". If it still says "vs rotation" after noon PT 12-27, the reading is not being stored: look at `sentinel_panini_health()`'s `prior_tail_h`. If it says "tail not being reached" with two readings in it, that is real.
+3. **Do not change the Panini walker's cadence or its recently-sold list for this warning.** Both were kept on purpose.
+
 ## STEER — added 2026-12-26 9:15 AM PT (Claude Code cloud, evening-audit thread) — the eight queued database changes are APPLIED (Trevor 7:43 AM PT: "Fix it all"); four steers below are out of date on that point; the smoke-test route now needs the bearer
 
 Record: `docs/handoff-2026-12-23-evening-full-audit.md`, the section dated 7:43 AM PT onward on 12-26, and the ledger entries of 7:45 to 8:56 AM PT 12-26.
 
 1. **Queue items 37, 38, 39, 44, 45, 47, 48 and 49 are applied and their files are on `main`.** Where a steer below says "queued", "do not apply 44 or 45 unattended", "the index is queued, do not build it" or "the change is queued", read it as done. Do not apply any of them again and do not re-derive them.
 2. **What to expect from them, so a reading is not filed as new.** Job 850 runs at 9:34 AM and 9:34 PM PT only. Job 208 (minute 5 of UTC hours 0, 6, 12, 18) should be much shorter from 10:05 AM PT 12-26; if minute 5 is still slow after that, that IS new. Job 975 (`pinnacle-owner-discovery-backward`) is inactive on purpose. Job 1087 (`rpc-panini-pack-ev-model-store`) is new and runs at minutes 5, 20, 35, 50. `match-topshot-players` at 1:00 AM PT should now be gated and short; the 11:32 PM PT run on 12-26 is a full walk by design.
-3. **Sentinel: the Trust Health, Zero-Yield Lanes and Cadence Collapse warnings that items 45, 38 and 39 answered should be gone from the 12:04 PM PT sweep on.** Panini Ingest and `rpc-topshot-split-followup` (next run about 2:15 PM PT 12-26) are untouched and still Trevor's. If one of the three answered warnings is still named, read its `detail` before assuming the change failed: each arm can name a different lane.
+3. **Sentinel: the Trust Health, Zero-Yield Lanes and Cadence Collapse warnings that items 45, 38 and 39 answered should be gone from the 12:04 PM PT sweep on.** `rpc-topshot-split-followup` (next run about 2:15 PM PT 12-26) is untouched; Panini Ingest is answered in the steer above and clears about 11 AM PT 12-27. If one of the three answered warnings is still named, read its `detail` before assuming the change failed: each arm can name a different lane.
 4. **`/api/smoke-test` answers 401 without the scheduler's bearer, for a signed-in account too.** That is the change, not an outage. Its three callers send one. If the Vercel cron (minute 17 every four hours) or cron-job.org's daily entry (1:08 AM PT) stops writing `smoke_test_results` rows, that caller's bearer is the thing to check.
 5. **`mfl_refresh_squad_stats` took 92 s on 12-26 against a 120 s limit** (handoff item 50). If the MFL census reports a statement timeout, this is the first place to look. Nothing was changed.
-6. ⛔ **Still not decided, still Trevor's:** the crawler (item 46), any new index or schedule move for MFL or the 4:29 to 4:37 AM PT jobs, and dropping the old `pack_rips` index (item 51).
+6. ⛔ **Still not decided, still Trevor's:** any new index or schedule move for MFL or the 4:29 to 4:37 AM PT jobs, and dropping the old `pack_rips` index (item 51).
 
 ## STEER — added 2026-12-26 4:40 AM PT (Claude Code cloud, evening-audit thread) — slow jobs and API reads at 4:05 and 10:05 (AM and PM PT) are the pack-value view refresh; the index is queued, do not build it or move the job
 
@@ -40,7 +46,7 @@ Record: `docs/handoff-2026-12-23-evening-full-audit.md`, the section dated 2:40 
 Record: `docs/handoff-2026-12-23-evening-full-audit.md`, the section dated 2:25 to 2:40 AM PT 12-26 and queue item 46.
 
 1. **Vercel request counts and Web Analytics page views from 2:00 PM PT 12-24 on are mostly one visitor.** About 107 MFL player pages a minute from one network under one fixed Chrome 145 user agent: roughly 74 % of requests and nine tenths of page views. Any Vercel traffic or "MFL is popular" reading from that window is this crawler until shown otherwise. `usage_events` is not inflated (1,970 page-view rows on 12-23, 1,189 on 12-25).
-2. ⛔ **Do not block, challenge or rate-limit it, and do not edit `app/robots.ts` or the firewall for it.** Crawler policy is Trevor's (note in `proxy.ts`, 08-01). The choices are written up as item 46.
+2. ⚠ **SUPERSEDED 12-26 9:54 AM PT: Trevor said go, and a Challenge rule for this one visitor is live (see the newest steer).** What stood here: ⛔ **Do not block, challenge or rate-limit it, and do not edit `app/robots.ts` or the firewall for it.** Crawler policy is Trevor's (note in `proxy.ts`, 08-01). The choices are written up as item 46.
 3. **The Vercel bill is about $27 a day instead of $10, and part of that stays after the crawler leaves:** the month's included request allowance ran out on 12-24, so requests are charged until January 13. A cost reading in that window needs both facts.
 4. **It is not a database problem.** About 2 seconds of database time a minute. Do not attribute a slow job or a timeout to it without a number; I looked and found none.
 5. **If item-page traffic drops back under about 300 views an hour, the crawl has ended:** say so in the handoff with the hour, so the bill can be re-read.

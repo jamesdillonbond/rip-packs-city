@@ -1,0 +1,255 @@
+-- Two functions nothing calls are dropped (Trevor's word, 2026-12-26).
+--
+-- get_edition_page_data(uuid) and discover_and_seed_active_wallets(integer,integer,boolean) were the last two
+-- readers of the sales_2026 / fmv_snapshots_2026 partitions by name, so they would have answered from last
+-- year's rows after Dec 31, 4:00 PM PT. Checked 9:47 AM PT 12-26: no database function, pg_cron command or
+-- pg_stat_statements entry calls either, and no application, script, edge function, worker, workflow or test
+-- names them. The second one's comment says "Run weekly via cron"; no cron runs it.
+--
+-- Revert: run the two definitions at the end of this file, then
+--   REVOKE ALL ON FUNCTION <each> FROM PUBLIC, anon, authenticated; GRANT EXECUTE ON FUNCTION <each> TO service_role;
+
+DO $$
+BEGIN
+  IF (SELECT md5(prosrc) FROM pg_proc WHERE oid = 'public.get_edition_page_data(uuid)'::regprocedure) <> '01f37ae5a7b30794557c600d4ed69c9e'
+     OR (SELECT md5(prosrc) FROM pg_proc WHERE oid = 'public.discover_and_seed_active_wallets(integer,integer,boolean)'::regprocedure) <> '1a349ed83235ba8335c4ed5f34c6eb2a' THEN
+    RAISE EXCEPTION 'a body changed since it was read; not dropping';
+  END IF;
+END $$;
+DROP FUNCTION public.get_edition_page_data(uuid);
+DROP FUNCTION public.discover_and_seed_active_wallets(integer, integer, boolean);
+
+-- ---- revert text (the live definitions at the drop) ----
+-- CREATE OR REPLACE FUNCTION public.get_edition_page_data(p_edition_id uuid)
+--  RETURNS jsonb
+--  LANGUAGE plpgsql
+--  STABLE SECURITY DEFINER
+--  SET search_path TO 'public', 'pg_temp'
+-- AS $function$
+-- DECLARE
+--   v_edition record;
+--   v_fmv record;
+--   v_recent_sales jsonb;
+--   v_sales_30d_summary jsonb;
+--   v_collection record;
+-- BEGIN
+--   SELECT e.id, e.external_id, e.collection_id, e.player_id, e.set_id, e.name,
+--          e.tier, e.series, e.edition_kind, e.circulation_count, e.badges,
+--          e.thumbnail_url, e.video_url, e.play_type, e.play_category,
+--          e.game_date, e.home_team, e.away_team, e.first_minted_at,
+--          e.set_id_onchain, e.play_id_onchain,
+--          e.player_name, e.set_name, e.team_name
+--   INTO v_edition
+--   FROM editions e WHERE e.id = p_edition_id;
+--
+--   IF NOT FOUND THEN RETURN NULL; END IF;
+--
+--   SELECT c.id, c.slug, c.name AS collection_name
+--   INTO v_collection
+--   FROM collections c WHERE c.id = v_edition.collection_id;
+--
+--   SELECT fmv_usd, floor_price_usd, asp_usd AS wap_usd, confidence, listing_count,
+--          sales_count_7d, sales_count_30d, days_since_sale, liquidity_rating,
+--          computed_at
+--   INTO v_fmv
+--   FROM fmv_snapshots_2026
+--   WHERE edition_id = p_edition_id
+--   ORDER BY computed_at DESC
+--   LIMIT 1;
+--
+--   SELECT jsonb_agg(s_row ORDER BY sold_at DESC)
+--   INTO v_recent_sales
+--   FROM (
+--     SELECT jsonb_build_object(
+--       'serial_number', serial_number,
+--       'price_usd', price_usd,
+--       'sold_at', sold_at,
+--       'marketplace', marketplace,
+--       'seller_address', seller_address,
+--       'buyer_address', buyer_address,
+--       'transaction_hash', transaction_hash
+--     ) AS s_row, sold_at
+--     FROM sales_2026
+--     WHERE edition_id = p_edition_id
+--     ORDER BY sold_at DESC
+--     LIMIT 20
+--   ) sub;
+--
+--   SELECT jsonb_build_object(
+--     'count', COUNT(*),
+--     'volume_usd', COALESCE(SUM(price_usd), 0),
+--     'avg_price_usd', COALESCE(AVG(price_usd), 0)::numeric(10,2),
+--     'min_price_usd', COALESCE(MIN(price_usd), 0)::numeric(10,2),
+--     'max_price_usd', COALESCE(MAX(price_usd), 0)::numeric(10,2),
+--     'unique_buyers', COUNT(DISTINCT buyer_address),
+--     'unique_sellers', COUNT(DISTINCT seller_address)
+--   ) INTO v_sales_30d_summary
+--   FROM sales_2026
+--   WHERE edition_id = p_edition_id
+--     AND sold_at > NOW() - INTERVAL '30 days';
+--
+--   RETURN jsonb_build_object(
+--     'edition', jsonb_build_object(
+--       'id', v_edition.id,
+--       'external_id', v_edition.external_id,
+--       'name', v_edition.name,
+--       'tier', v_edition.tier,
+--       'series', v_edition.series,
+--       'edition_kind', v_edition.edition_kind,
+--       'circulation_count', v_edition.circulation_count,
+--       'badges', v_edition.badges,
+--       'thumbnail_url', v_edition.thumbnail_url,
+--       'video_url', v_edition.video_url,
+--       'play_type', v_edition.play_type,
+--       'play_category', v_edition.play_category,
+--       'game_date', v_edition.game_date,
+--       'home_team', v_edition.home_team,
+--       'away_team', v_edition.away_team,
+--       'first_minted_at', v_edition.first_minted_at,
+--       'set_id_onchain', v_edition.set_id_onchain,
+--       'play_id_onchain', v_edition.play_id_onchain,
+--       'player_name', v_edition.player_name,
+--       'set_name', v_edition.set_name,
+--       'team_name', v_edition.team_name,
+--       'player_id', v_edition.player_id,
+--       'set_id', v_edition.set_id
+--     ),
+--     'collection', jsonb_build_object(
+--       'id', v_collection.id,
+--       'slug', v_collection.slug,
+--       'name', v_collection.collection_name
+--     ),
+--     'fmv', CASE WHEN v_fmv.fmv_usd IS NOT NULL THEN
+--       jsonb_build_object(
+--         'fmv_usd', v_fmv.fmv_usd,
+--         'floor_price_usd', v_fmv.floor_price_usd,
+--         'wap_usd', v_fmv.wap_usd,
+--         'confidence', v_fmv.confidence,
+--         'listing_count', v_fmv.listing_count,
+--         'sales_count_7d', v_fmv.sales_count_7d,
+--         'sales_count_30d', v_fmv.sales_count_30d,
+--         'days_since_sale', v_fmv.days_since_sale,
+--         'liquidity_rating', v_fmv.liquidity_rating,
+--         'computed_at', v_fmv.computed_at
+--       ) ELSE NULL END,
+--     'recent_sales', COALESCE(v_recent_sales, '[]'::jsonb),
+--     'sales_30d_summary', v_sales_30d_summary
+--   );
+-- END;
+-- $function$
+--
+-- CREATE OR REPLACE FUNCTION public.discover_and_seed_active_wallets(p_min_txns integer DEFAULT 10, p_lookback_days integer DEFAULT 90, p_dry_run boolean DEFAULT false)
+--  RETURNS jsonb
+--  LANGUAGE plpgsql
+--  SECURITY DEFINER
+--  SET search_path TO 'public', 'pg_temp'
+-- AS $function$
+-- DECLARE
+--   v_real int := 0;
+--   v_flippers int := 0;
+--   v_bots int := 0;
+--   v_started timestamptz := clock_timestamp();
+-- BEGIN
+--   CREATE TEMP TABLE _discovery_candidates ON COMMIT DROP AS
+--   WITH excluded AS (
+--     SELECT lower(address) AS addr FROM flowty_excluded_addresses
+--     UNION SELECT lower(wallet_address) FROM seeded_wallets WHERE wallet_address IS NOT NULL
+--   ),
+--   all_activity AS (
+--     SELECT lower(seller_address) AS wallet, COUNT(*) AS txns, SUM(price_usd) AS volume
+--     FROM sales_2026 s JOIN collections c ON c.id = s.collection_id
+--     WHERE c.slug IN ('nba_top_shot', 'nfl_all_day')
+--       AND seller_address IS NOT NULL
+--       AND sold_at > NOW() - (p_lookback_days || ' days')::interval
+--       AND lower(seller_address) NOT IN (SELECT addr FROM excluded)
+--     GROUP BY lower(seller_address)
+--     UNION ALL
+--     SELECT lower(buyer_address), COUNT(*), SUM(price_usd)
+--     FROM sales_2026 s JOIN collections c ON c.id = s.collection_id
+--     WHERE c.slug IN ('nba_top_shot', 'nfl_all_day')
+--       AND buyer_address IS NOT NULL
+--       AND sold_at > NOW() - (p_lookback_days || ' days')::interval
+--       AND lower(buyer_address) NOT IN (SELECT addr FROM excluded)
+--     GROUP BY lower(buyer_address)
+--   ),
+--   agg AS (
+--     SELECT
+--       wallet,
+--       SUM(txns)::int AS total_txns,
+--       ROUND(SUM(volume))::numeric AS total_usd,
+--       ROUND(SUM(volume) / NULLIF(SUM(txns), 0), 2) AS avg_txn_usd
+--     FROM all_activity GROUP BY wallet HAVING SUM(txns) >= p_min_txns
+--   )
+--   SELECT
+--     wallet, total_txns, total_usd, avg_txn_usd,
+--     CASE
+--       WHEN avg_txn_usd < 1 AND total_txns >= 100 THEN 'bot_suspected'
+--       WHEN avg_txn_usd < 3 THEN 'active_flipper'
+--       ELSE 'real_collector'
+--     END AS classification
+--   FROM agg
+--   WHERE NOT EXISTS (
+--     SELECT 1 FROM seeded_wallets sw WHERE LOWER(sw.wallet_address) = wallet
+--   );
+--
+--   SELECT
+--     COUNT(*) FILTER (WHERE classification = 'real_collector'),
+--     COUNT(*) FILTER (WHERE classification = 'active_flipper'),
+--     COUNT(*) FILTER (WHERE classification = 'bot_suspected')
+--   INTO v_real, v_flippers, v_bots
+--   FROM _discovery_candidates;
+--
+--   IF p_dry_run THEN
+--     RETURN jsonb_build_object(
+--       'dry_run', true,
+--       'lookback_days', p_lookback_days,
+--       'min_txns', p_min_txns,
+--       'real_collectors', v_real,
+--       'active_flippers', v_flippers,
+--       'bot_suspected', v_bots,
+--       'total', v_real + v_flippers + v_bots,
+--       'duration_ms', (EXTRACT(EPOCH FROM (clock_timestamp() - v_started)) * 1000)::integer
+--     );
+--   END IF;
+--
+--   -- Real insert with corrected priorities
+--   INSERT INTO seeded_wallets (wallet_address, username, tags, notes, priority, is_active, created_at, updated_at)
+--   SELECT
+--     wallet, NULL,
+--     CASE classification
+--       WHEN 'bot_suspected'  THEN ARRAY['discovered_active_trader','bot_suspected','exclude_from_user_analytics']
+--       WHEN 'active_flipper' THEN ARRAY['discovered_active_trader','active_flipper']
+--       WHEN 'real_collector' THEN ARRAY['discovered_active_trader','real_collector']
+--     END,
+--     format('Auto-discovered %s on %s. %s-day window: %s txns, $%s volume, $%s avg/txn.',
+--       classification, CURRENT_DATE, p_lookback_days, total_txns, total_usd, avg_txn_usd),
+--     -- Priority 3 for real_collectors (gets scheduled), 4 for flippers (parked), 9 for bots
+--     CASE classification
+--       WHEN 'bot_suspected'  THEN 9
+--       WHEN 'active_flipper' THEN 4
+--       WHEN 'real_collector' THEN 3
+--     END,
+--     classification != 'bot_suspected',
+--     NOW(), NOW()
+--   FROM _discovery_candidates;
+--
+--   PERFORM public.log_pipeline_run(
+--     p_pipeline := 'discover-active-wallets',
+--     p_started_at := v_started,
+--     p_rows_written := v_real + v_flippers + v_bots,
+--     p_extra := jsonb_build_object(
+--       'real_collectors', v_real, 'active_flippers', v_flippers, 'bot_suspected', v_bots,
+--       'lookback_days', p_lookback_days, 'min_txns', p_min_txns
+--     )
+--   );
+--
+--   RETURN jsonb_build_object(
+--     'ok', true,
+--     'real_collectors_seeded', v_real,
+--     'active_flippers_seeded', v_flippers,
+--     'bots_parked', v_bots,
+--     'total_new_wallets', v_real + v_flippers + v_bots,
+--     'duration_ms', (EXTRACT(EPOCH FROM (clock_timestamp() - v_started)) * 1000)::integer
+--   );
+-- END;
+-- $function$
