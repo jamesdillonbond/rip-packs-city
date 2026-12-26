@@ -505,5 +505,99 @@ export function withQueryDeadline<T>(
   label: string,
   timeoutMs: number = DEFAULT_RPC_TIMEOUT_MS,
 ): Promise<{ data: T | null; error: PostgrestError | null }> {
-  return withDeadline<T>(builder, Math.max(1, timeoutMs), label)
+  return withDeadline<T>(builder, Math.max(1, timeoutMs), label).then(
+    (settled) => {
+      if (settled?.error && !isNoRowAnswer(settled.error)) logFailedRead(label, settled.error)
+      return settled
+    },
+    (thrown: unknown) => {
+      logFailedRead(label, thrown)
+      throw thrown
+    },
+  )
+}
+
+/**
+ * ONE LINE, AT ERROR LEVEL, FOR EVERY READ THAT FAILED THROUGH `withQueryDeadline`.
+ *
+ * WHY HERE AND NOT IN THE CALLERS (2026-12-26). 24 files call `withQueryDeadline`
+ * (71 call sites) and 19 of them had no log line at all: the usual shape is
+ * `if (error) return { ok: false, ... }` inside a `try { ... } catch { ... }`, so
+ * the page shows "couldn't load" and nothing anywhere records why, how often, or
+ * that it happened. The Panini league page lost to its own 8 s limit after a
+ * deploy and the only evidence was a browser check that happened to be looking.
+ * Seventy-one call sites each remembering to log is the arrangement that already
+ * failed; the one function they all pass through cannot forget.
+ *
+ * What a line is: `[<label>] read failed (<code>): <first line of the message>`.
+ *  - FIRST LINE ONLY, cut at 300 characters. When Supabase's edge is down the
+ *    "message" is a whole Cloudflare HTML page (21 such lines on 2026-12-25), and
+ *    a Postgres message can quote a value that came from a URL; one cut line can
+ *    neither flood the log nor forge a second entry.
+ *  - A REJECTION is logged too, then re-thrown unchanged. `withDeadline` re-throws
+ *    anything that is not abort-shaped, and the callers' bare `catch {` drops it.
+ *
+ * What is NOT logged: `PGRST116` whose `details` say the result held 0 rows. For
+ * a `.single()` read that is the answer "there is no such row", not a read that
+ * failed, and logging it would put a false failure in the error list.
+ * ⚠ THE CODE ALONE IS NOT ENOUGH (found in review, before this shipped). The same
+ * code is raised when a `.single()` or `.maybeSingle()` read matches MORE than
+ * one row, and that is a real fault in the data or the query: supabase-js builds
+ * it itself for `.maybeSingle()` with `details: "Results contain N rows, ..."`.
+ * Only the 0-row form is an answer; a `PGRST116` with any other details, or with
+ * none, is logged.
+ *
+ * ⚠ THE LOGGER MUST NOT BE ABLE TO THROW. It runs inside the rejection handler,
+ * so a throw here would REPLACE the caller's error with the logger's own
+ * (`String()` of an object with no prototype throws). Everything it reads goes
+ * through `printable`, which cannot.
+ *
+ * NOT COVERED BY THIS: the two retrying wrappers above (`rpcWithRetry`,
+ * `queryWithRetry`). They go through `withDeadline` directly, log a transient
+ * error only when they are about to retry it, and return a final failure with
+ * no line; their callers are a separate population. Nor `boundedRead` in
+ * `lib/api/bounded-read.ts`.
+ *
+ * A caller that also logs produces two lines for one failure. That is accepted:
+ * the caller's line says what the page did about it, this one says that it
+ * happened, and only this one is guaranteed to exist.
+ */
+function logFailedRead(label: string, cause: unknown): void {
+  try {
+    const rec = (cause !== null && typeof cause === "object" ? cause : {}) as { code?: unknown; message?: unknown }
+    const code = typeof rec.code === "string" && rec.code !== "" ? rec.code : "no code"
+    const text = typeof rec.message === "string" && rec.message !== "" ? rec.message : printable(cause)
+    console.error(`[${oneLine(label, 80)}] read failed (${oneLine(code, 40)}): ${oneLine(text, 300)}`)
+  } catch {
+    // Never let the log line cost the caller its own error.
+  }
+}
+
+/** A value as text, for a log line. Cannot throw, whatever it is handed. */
+function printable(value: unknown): string {
+  try {
+    if (value !== null && typeof value === "object" && !(value instanceof Error)) {
+      const json = JSON.stringify(value)
+      return json === undefined || json === "{}" ? "an error with no message" : json
+    }
+    return String(value)
+  } catch {
+    return "an error that could not be printed"
+  }
+}
+
+function isNoRowAnswer(err: PostgrestError): boolean {
+  try {
+    const rec = err as { code?: unknown; details?: unknown }
+    return rec.code === "PGRST116" && typeof rec.details === "string" && /\b0 rows\b/.test(rec.details)
+  } catch {
+    // An error whose fields cannot be read has not said "no such row". Without this, reading it
+    // would turn an error the read RETURNED into one the wrapper THROWS.
+    return false
+  }
+}
+
+function oneLine(text: string, max: number): string {
+  const first = String(text).split(/[\r\n]/, 1)[0] ?? ""
+  return first.length > max ? `${first.slice(0, max)}…` : first
 }
