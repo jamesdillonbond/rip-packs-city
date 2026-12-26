@@ -42,6 +42,7 @@ import { fetchParallelPremiumsDefault } from "@/lib/insights/parallel-premiums-d
 import { fetchAllDaySerialPremiumsDefault } from "@/lib/insights/allday-serial-premiums-default"
 import { fetchPinnaclePackRealityDefault } from "@/lib/insights/pinnacle-pack-reality-default"
 import { fetchTradeInDefault } from "@/lib/insights/trade-in-default"
+import { fetchMflPlayerPricesDefault } from "@/lib/insights/mfl-player-prices-default"
 import { fetchAllDayVersionPremiumsDefault } from "@/lib/insights/allday-version-premiums-default"
 import { fetchAllDaySetSqueezeDefault } from "@/lib/insights/allday-set-squeeze-default"
 import { fetchRookieEditionBoardDefault } from "@/lib/insights/rookie-edition-board-default"
@@ -82,6 +83,7 @@ const BUILDERS: Record<BoardCacheKey, () => Promise<any>> = {
   "set-squeeze": () => fetchSetSqueezeDefault(),
   "pinnacle-pack-reality": () => fetchPinnaclePackRealityDefault(),
   "trade-in": () => fetchTradeInDefault(),
+  "mfl-player-prices": () => fetchMflPlayerPricesDefault(),
 }
 
 async function run(request: NextRequest) {

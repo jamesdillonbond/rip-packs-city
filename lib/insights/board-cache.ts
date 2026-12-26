@@ -99,6 +99,7 @@ export type BoardCacheKey =
   | "set-squeeze"
   | "pinnacle-pack-reality"
   | "trade-in"
+  | "mfl-player-prices"
 
 /** The hot boards the cron proactively warms. `label` feeds the cron's per-board
  *  telemetry; `key` is the snapshot row + the value each page passes to the cache. */
@@ -183,6 +184,12 @@ export const WARM_BOARDS: { key: BoardCacheKey; label: string; warmEveryMs?: num
   // last-good fallback; HOURLY because Top Shot refreshes the figures about daily and one build in 60 has
   // needed it. See lib/insights/trade-in-default.ts.
   { key: "trade-in", label: "Trade-In Finder", warmEveryMs: 60 * 60 * 1000 },
+  // 2026-12-26: /insights/mfl-player-prices (three MFL price ladders, ~30k buffers between them; the age
+  // ladder alone averages 1.65 s). Its page read them live under 8 s, and the 11:08 AM PT build served the
+  // board with "prices by rating and age" unread (board-census, red). HOURLY, and the page reads the stored
+  // copy first: these are 30-day medians, so an hour is fresh enough and a render no longer runs the
+  // ladders. See lib/insights/mfl-player-prices-default.ts.
+  { key: "mfl-player-prices", label: "MFL Player prices", warmEveryMs: 60 * 60 * 1000 },
 ]
 
 /**
