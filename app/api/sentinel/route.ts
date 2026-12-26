@@ -741,6 +741,7 @@ async function runSentinel() {
 
 async function runSentinelWithin(clock: WallBudgetClock) {
   const checks: HealthCheck[] = [];
+  let paniniTailH: number | null = null;
   const now = new Date(clock.startedAtMs);
 
   // Table-driven thresholds (audit_20260627_sentinel_threshold_config). A MISSING
@@ -1188,7 +1189,8 @@ async function runSentinelWithin(clock: WallBudgetClock) {
   //   walk age       newest panini_editions.last_seen_at — thr("Panini Ingest") 14 h / 26 h.
   //                  Overnight sleep routinely skips the 10 PM/2 AM/6 AM ticks (a 14.4 h gap on
   //                  09-23), so 14 h is "a full night plus a tick"; 26 h is a lost day.
-  //   rotation tail  edition_age_max_h vs the measured rotation (editions ÷ edition_refreshed_24h)
+  //   rotation tail  edition_age_max_h vs this check's own reading a day ago (12-26); without one,
+  //                  vs the measured rotation (editions ÷ edition_refreshed_24h)
   //                  — the stalest-first order (R112) stopped reaching the tail even though walks
   //                  fire. Absolute 168/336 h only when no 24 h count exists (see the leg below).
   //   serial paging  max serials captured for one edition in 26 h <= 30 while walks ran = the
@@ -1249,7 +1251,27 @@ async function runSentinelWithin(clock: WallBudgetClock) {
       const editions = Number(data.editions);
       const refreshed = Number(data.edition_refreshed_24h);
       const rotationH = refreshed > 0 && editions > 0 ? (editions / refreshed) * 24 : null;
-      if (rotationH === null) {
+      // ⚠ RE-BASED AGAIN 2026-12-26 (Trevor). The count above includes the cards the "recently sold"
+      // walker walks AGAIN every day or two (~6,000 of ~14,000), so "rotation" read 132 h for a pass that
+      // takes ~210 h, and this leg was amber on every sweep from 12-22 while the tail moved on schedule.
+      // The direct test of "not being reached" is whether the stalest edition got OLDER: a rotation holds
+      // the tail level, a stopped one adds 24 h a day. So compare with this check's own reading from about
+      // a day ago (extra.panini_tail_h, read back by sentinel_panini_health). An age bar stays underneath, because a tail that creeps up slowly
+      // never trips the growth test. No reading from a day ago ⇒ the old rotation bars, unchanged.
+      if (Number.isFinite(tailH)) paniniTailH = tailH;
+      const priorTailH = data.prior_tail_h, priorAgoH = data.prior_tail_hours_ago;
+      const prior = typeof priorTailH === "number" && typeof priorAgoH === "number" && priorAgoH >= 20 && priorAgoH <= 28
+        ? { tailH: priorTailH, hoursAgo: priorAgoH }
+        : null;
+      if (prior) {
+        const grewH = tailH - prior.tailH;
+        const stalled = grewH > prior.hoursAgo / 2;
+        legs.push({
+          s: stalled && tailH >= 336 ? "critical" : stalled || tailH >= 336 ? "warn" : "ok",
+          why: `stalest edition ${tailH.toFixed(0)}h, ${prior.tailH.toFixed(0)}h when read ${prior.hoursAgo.toFixed(0)}h ago${stalled ? " — tail not being reached" : tailH >= 336 ? " — a full pass takes over 14d" : ""}`,
+        });
+        if (rotationH !== null && rotationH >= 336) legs.push({ s: "warn", why: `rotation ${(rotationH / 24).toFixed(1)}d ≥ 14d — walk capacity below catalogue size` });
+      } else if (rotationH === null) {
         legs.push({ s: tailH >= 336 ? "critical" : tailH >= 168 ? "warn" : "ok", why: `stalest edition ${tailH.toFixed(0)}h (no 24h walk count — absolute bars)` });
       } else {
         const stall = tailH > 2 * rotationH && tailH >= 336 ? "critical" : tailH > 1.5 * rotationH ? "warn" : "ok";
@@ -3734,6 +3756,9 @@ async function runSentinelWithin(clock: WallBudgetClock) {
         // URL PATH. `extra` is far more widely readable than a log line, so a raw
         // detail here would be a credential in a table the alert views join.
         findings: buildSentinelFindings(checks),
+        // The Panini tail, kept on every run (findings holds only non-ok checks), so tomorrow's sweep can
+        // tell a level tail from a growing one. NULL when this sweep did not read it — never a 0.
+        panini_tail_h: paniniTailH,
         notifications: report.notifications,
         duration_ms: Date.now() - now.getTime(),
       },

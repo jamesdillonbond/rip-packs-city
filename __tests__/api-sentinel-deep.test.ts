@@ -689,6 +689,44 @@ describe("POST /api/sentinel — full battery", () => {
       expect(c.detail).not.toMatch(/tail not being reached/)
     })
 
+    // 2026-12-26: the 24 h count includes cards walked twice, so 14,136 of 77,676 read as a 132 h rotation
+    // against a tail that had stood at ~210 h for four days. The tail is compared with itself a day ago.
+    const dayAgo = (tail: unknown, h: unknown = 24) => ({ prior_tail_h: tail, prior_tail_hours_ago: h })
+    const live = { editions: 77676, edition_refreshed_24h: 14136 }
+    const tailRead = async (over: Record<string, unknown>, prior: Record<string, unknown>) => {
+      install(panini({ ...live, ...over, ...prior }))
+      stubFetch([sniperOk, telegramOk, resendOk])
+      return check(await (await POST(post())).json(), "Panini Ingest")
+    }
+
+    it("is ok when the stalest edition is no older than it was a day ago (the 12-26 live shape)", async () => {
+      const c = await tailRead({ edition_age_max_h: 210 }, dayAgo(209))
+      expect(c.status).toBe("ok")
+      expect(c.detail).toContain("stalest edition 210h, 209h when read 24h ago")
+      expect(c.detail).not.toMatch(/tail not being reached/)
+    })
+
+    it("warns when the tail aged with the clock, and pages once it is also past 14 days", async () => {
+      const w = await tailRead({ edition_age_max_h: 233 }, dayAgo(209))
+      expect(w.status).toBe("warn")
+      expect(w.detail).toMatch(/tail not being reached/)
+      expect((await tailRead({ edition_age_max_h: 340 }, dayAgo(316))).status).toBe("critical")
+    })
+
+    it("still warns on a level tail past 14 days, which the growth test alone would call healthy", async () => {
+      const c = await tailRead({ edition_age_max_h: 340 }, dayAgo(339))
+      expect(c.status).toBe("warn")
+      expect(c.detail).toMatch(/a full pass takes over 14d/)
+    })
+
+    it("falls back to the rotation bars when no usable reading from a day ago exists", async () => {
+      for (const prior of [dayAgo(null), dayAgo("209"), dayAgo(209, 3), dayAgo(209, 40), dayAgo(null, null), {}]) {
+        const c = await tailRead({ edition_age_max_h: 210 }, prior)
+        expect(c.status).toBe("warn")
+        expect(c.detail).toContain("vs rotation 132h")
+      }
+    })
+
     it("a read error warns (never pages) and a missing walk stamp pages", async () => {
       install({ ...greenFixtures(), "rpc:sentinel_panini_health": { data: null, error: { message: "canceling statement due to statement timeout" } } })
       stubFetch([sniperOk, telegramOk, resendOk])

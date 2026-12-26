@@ -5,7 +5,7 @@ import { TCGPLAYER_CREDIT } from "@/lib/physical/price-credit"
 
 // 2026-12-24: TCGplayer's terms prescribe this sentence for products that show its prices. Found by walking the pages, not
 // from a list, so a new page that shows a price without it is named.
-const walk = (d: string): string[] => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith(".tsx") ? [path.join(d, e.name)] : []))
+const walk = (d: string): string[] => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith(".tsx") ? [path.join(d, e.name).replace(/\\/g, "/")] : []))
 const PUBLIC = [...walk("app/sealed"), ...walk("app/cards"), ...walk("components/sealed"), ...walk("components/physical")]
 // Parts of a page whose own page prints it.
 const WITHIN: Record<string, string> = {
