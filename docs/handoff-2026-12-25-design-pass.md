@@ -1,6 +1,6 @@
 # Handoff — 2026-12-25 design pass (Cowork cloud)
 
-**Design pass, first day: SHIPPED in seven code pushes (the second fixed two defects of the first, found on the live site; the third finished the second's menu fix and did the collection overview; the fourth is Trevor's "Do it all" of 7:19 PM, section 4b; the fifth, sixth and seventh are his "Leave nothing left unresolved" of 8:54 PM, section 4c); the post-deploy reads are in sections 4, 4b and 4c.** Trevor, 2:15 PM PT 12-25, from his phone: "You are our designer. Work on improving the site's graphics, UI, UX, new user onboarding flow, optimization for mobile, cleaning up clutter and extra wording and explanations … improve the scrolling and navigation, how users can find all of our features … Dig into how actual users have navigated the website over the past month."
+**Design pass: SHIPPED in eight code pushes (the eighth, 12-26 8:29 AM PT, is Trevor's "Work through anything else still open" of 7:44 AM, section 4d, and closes the three open design items; the first seven, 12-25: the second fixed two defects of the first, found on the live site; the third finished the second's menu fix and did the collection overview; the fourth is Trevor's "Do it all" of 7:19 PM, section 4b; the fifth, sixth and seventh are his "Leave nothing left unresolved" of 8:54 PM, section 4c); the post-deploy reads are in sections 4, 4b and 4c.** Trevor, 2:15 PM PT 12-25, from his phone: "You are our designer. Work on improving the site's graphics, UI, UX, new user onboarding flow, optimization for mobile, cleaning up clutter and extra wording and explanations … improve the scrolling and navigation, how users can find all of our features … Dig into how actual users have navigated the website over the past month."
 
 > This session pushed to `main` directly (`add_repo`, push access confirmed by dry run). Nothing in this document is blocked on an environment limit. **Commit and push as usual.**
 
@@ -132,18 +132,38 @@ The 8:40 PM report listed four items still open. His reply: "Keep going and do e
 
 **Pacing.** Code pushes at 9:47 PM, 11:22 PM and 1:35 AM (the one before them 8:22 PM). The other session deployed code at 10:50 PM and 12:02 AM; each of this session's pushes went out more than 30 minutes after the other's deploy and more than an hour after its own last. Statement-timeout kills in the 65 minutes before each push: 2 (against 0, 0, 2 on the three days before) and 1 (against 4, 1, 2). At 12:34 AM the same read was 5 against 1, 0, 1, and the third push waited an hour; at 1:34 AM it was 2 against 0, 0, 2. The other session held its own push behind this one and follows at least 30 minutes after it.
 
+## 4d. Morning 12-26: "Work through anything else still open" (Trevor, 7:44 AM PT)
+
+One code push, `03728cb6e`, 8:29 AM PT. Read on the live site at 8:39 AM PT at 390, 360, 320 and 1280 px.
+
+| Item | Before | After |
+|---|---|---|
+| Trade-In Auctions intro, phone | 115 words, 279 px | 63-word description folded to 3 lines with "More"; the caution on its own line under it; 163 px to the end of the caution |
+| Top Shot This intro, phone | 75 words, 203 px | 58 words, folded to 3 lines; caution on its own line; 163 px |
+| Below FMV intro | 63 words, 167 px | 56 words, 139 px; not folded |
+| Fast Break "How the field did", phone | table 420 px wide in a 316 px card, Cleared off the screen | each night: night, lineups, cleared on one line, target under them; no sideways scroll at 390 or 320 px; section 1,106 px at 390 |
+| Sniper header actions, phone | REFRESH wrapped to a second line; deal count strip ended at 766 px | one line at 360 and 390 px; strip ends at 686 px. Two lines at 320 px |
+| League chips, binder at 320 px | "WNBA" past the group's border | wraps inside it |
+
+- **A caution is never behind the fold.** On both trade-in boards the fold holds the description only; "Check it in the Top Shot app before you commit" and "Confirm eligibility in the Top Shot app before you trade in" are separate paragraphs after it, in the intro's size and colour. Below FMV's whole intro is what the board leaves out and what a big gap can mean, so it was shortened and left open.
+- **Wording only.** No figure, rule or ranking changed on any of the three boards.
+- **Sniper.** The words "Listing" and "REFRESH" and the serial search's helper sentence are clipped for sight on a phone and kept for screen readers. The filter controls themselves were left: each is in use. First deal on a phone is still under the filters; the gain here is 80 px, not a fold.
+- **Desktop** is unchanged on all of it (the recap is the same table, 578 px; Sniper buttons keep their words).
+- **Lint ratchet.** The first preflight failed there: `role="cell"` on a `td` and `role="rowgroup"` on thead / tbody are two jsx-a11y rules outside the baseline. Removed; roles stay on the table, rows and headers. Rule in `RPC_DESIGN_SYSTEM.md` §9.
+- **e2e.** `/nba-top-shot/fast-break` is in the 320 px list now.
+- **Pacing.** Statement-timeout kills in the 65 minutes before the push: 1, against 0, 5 and 1 on the three days before. No other session's deploy in the 30 minutes before it.
+
 ## 5. What is still open
 
-1. **A real phone.** Everything was read in emulation (a phone profile in headless Chromium signed out; a CSS emulation signed in). Trevor's own phone is the first real one. The "More" clamp is the one piece that depends on the browser's own line clamping; if it does not clamp in Safari the paragraph simply shows whole.
-2. **Board intros that carry a caution**: Trade-In Auctions (115 words, 279 px on a phone), Top Shot This (75 words, 203 px), Below FMV (63 words, 167 px). Shortening them is an edit of what each says, not a fold. Not done at night.
-3. **Fast Break recap on a phone**: readable now, but the Cleared column needs a sideways scroll. A stacked row (night, lineups and cleared on one line, the target under them) is the layout a phone wants; it needs the table's cell borders moved to the row first.
-4. **Sniper tab**: about 790 px of controls above the first deal on a phone. Each control is in use; nothing was folded.
+1. **A real phone.** Everything was read in emulation (a phone profile in headless Chromium signed out; a CSS emulation signed in). Trevor's own phone is the first real one. Two pieces depend on the browser itself: the "More" fold uses the browser's own line clamping (if Safari does not clamp, the paragraph shows whole), and the Fast Break recap uses `subgrid` (Safari 16 and later; an older one would draw each night's three figures unaligned, still readable).
+2. **Sniper filters on a phone.** The first deal still sits under about 700 px of filters. Each one is in use, so folding them is a product call, not a clean-up. Not proposed.
+
+Items 2, 3 and 4 of the 12-26 1:47 AM list (board intros, Fast Break recap, Sniper action row) are closed by section 4d.
 
 ## Queued for Trevor / Claude Code
 
 1. **[P3, scheduled, 0 nights] Usage re-read on 2027-01-08**, 1:40 PM PT, one-off scheduled task "RPC design pass: usage re-read": engaged browsers on Trade, Teams, Sniper, Alerts and Help; edition landings that see a second page (was 19 of 138); look-ups from the edition prompt (was 5) and the band (was 15); moves out of the dashboard to Market, Sniper or Insights (was 4 of about 120). The date was first written here as 2026-01-08, the wrong year.
 
-2. **[P3, Trevor, 0 nights] Look at it on your phone.** Nothing in this pass was seen on a real one. The places most changed: the phone bar's MENU tab, the Market tab (grid first, Filters button), your binder (25 a page, Filters button), a pack page, the Sets tab ("Show all"), and the "More" button under the intro on Autographs, the RPC Index and Trade In or Sell.
-3. **[P3, Claude Code, 0 nights] The three open design items in section 5** (board intros that carry a caution, a stacked Fast Break recap row, the Sniper tab's controls). None is a defect.
+2. **[P3, Trevor, 1 night] Look at it on your phone.** Nothing in this pass was seen on a real one. The places most changed: the phone bar's MENU tab, the Market tab (grid first, Filters button), your binder (25 a page, Filters button), a pack page, the Sets tab ("Show all"), the "More" button under the intro on Autographs, the RPC Index, Trade In or Sell and the two trade-in boards, and the Fast Break page's "How the field did".
 
-Closed 12-25 7:19 PM PT by "Do it all": the Insights headline, the desktop ticker, the phone bar's first tab. Closed 12-25/26 by "Leave nothing left unresolved": the breadcrumb, the catalog links, the Panini card's explanation.
+Closed 12-25 7:19 PM PT by "Do it all": the Insights headline, the desktop ticker, the phone bar's first tab. Closed 12-25/26 by "Leave nothing left unresolved": the breadcrumb, the catalog links, the Panini card's explanation. Closed 12-26 8:29 AM PT by "Work through anything else still open": the three open design items (board intros, Fast Break recap, Sniper action row).
