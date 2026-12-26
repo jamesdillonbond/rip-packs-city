@@ -52,13 +52,9 @@ import UfcFighterFights from "@/components/ufc/UfcFighterFights"
 import { parseUfcFighterFights } from "@/lib/ufc-fighter-fights"
 import { jsonLdScript } from "@/lib/seo/json-ld-script"
 
-// 30 min (was 10 min, 2026-12-13, ISR-write cost).
-export const revalidate = 1800
-export const dynamicParams = true
-
-export async function generateStaticParams() {
-  return [] as Array<{ collection: string; slug: string }>
-}
+// Rendered per request, kept 30 min by Vercel's CDN, not by ISR (2026-12-26, page cost):
+// lib/routing/cdn-cached-pages.ts. ⛔ No cookies/headers/searchParams here: one copy serves everyone.
+export const dynamic = "force-dynamic"
 
 interface PlayerDetail {
   id: string

@@ -28,6 +28,7 @@
 
 import { NextRequest, NextResponse } from "next/server"
 import { challengePreviewTarget } from "@/lib/routing/link-preview-bot"
+import { cdnCachedPageUserAgent } from "@/lib/routing/cdn-cached-pages"
 import { createServerClient } from "@supabase/ssr"
 import { createClient } from "@supabase/supabase-js"
 import { CANDY_MLB_PUBLIC, PANINI_PUBLIC } from "@/lib/launch-flags"
@@ -1745,6 +1746,13 @@ export function queryTokenSighting(pathname: string, params: URLSearchParams): b
   return params.has("token")
 }
 
+/** Pass the request on with a different user agent for the page render only. */
+function nextWithUserAgent(request: NextRequest, userAgent: string): NextResponse {
+  const headers = new Headers(request.headers)
+  headers.set("user-agent", userAgent)
+  return NextResponse.next({ request: { headers } })
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl
 
@@ -1909,7 +1917,10 @@ export async function proxy(request: NextRequest) {
 
   // ── Public-bypass paths skip auth + allow-list ──────────────────────────
   if (isPublicPath(pathname, request.method)) {
-    const passResponse = NextResponse.next()
+    // A catalogue page's one kept copy must carry its link-preview tags in <head>
+    // whoever asked first — lib/routing/cdn-cached-pages.ts.
+    const renderUserAgent = cdnCachedPageUserAgent(pathname, request.headers)
+    const passResponse = renderUserAgent === null ? NextResponse.next() : nextWithUserAgent(request, renderUserAgent)
     applyCorsHeaders(request, passResponse, isCorsApiRoute)
     return applySecurityHeaders(passResponse, pathname)
   }

@@ -181,7 +181,9 @@ describe("R19 — entity detail reads are bounded, and a failure is not a 404", 
     const unguarded: string[] = []
     for (const full of walk(join(process.cwd(), "app", "(collections)"))) {
       const src = readFileSync(full, "utf8")
-      if (!/export const revalidate/.test(src)) continue
+      // 2026-12-26: the catalogue pages left ISR for the CDN (lib/routing/cdn-cached-pages.ts); a kept
+      // copy still publishes a failed render, so they stay in this population.
+      if (!/export const revalidate/.test(src) && !/cdn-cached-pages/.test(src)) continue
       const body = pageBody(src)
       if (!/notFound\(\)/.test(body)) continue
       if (!/await fetch\w+\(/.test(body)) continue

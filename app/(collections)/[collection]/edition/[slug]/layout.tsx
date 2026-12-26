@@ -39,10 +39,11 @@ export default async function EditionSegmentLayout({ children, params }: LayoutP
   const coll = getCollectionByUrlSlug(collection)
   if (!coll) notFound()
 
-  // Pinnacle edition URLs are 308'd to /pinnacle/moment/<render_id> by the page
-  // itself. Do not gate them here — the redirect must win, and the Pinnacle key
-  // space is not get_edition_detail's.
-  if (isPinnacleUrlSlug(collection)) return <>{children}</>
+  // Pinnacle edition URLs 308 to /pinnacle/moment/<render_id>. HERE since 2026-12-26:
+  // the page's own redirect throws after the skeleton has flushed, which on a page
+  // rendered per request is a 200 with a client hop (under ISR it was a real 308).
+  // Before the gate below — the Pinnacle key space is not get_edition_detail's.
+  if (isPinnacleUrlSlug(collection)) permanentRedirect(`/pinnacle/moment/${encodeURIComponent(slug)}`)
 
   // The ~6,404 inert UUID-keyed Top Shot fossil editions: canonical TS slugs are
   // `setID:playID` (no hyphen), fossils are `<uuid>:<uuid>` (hyphenated). The

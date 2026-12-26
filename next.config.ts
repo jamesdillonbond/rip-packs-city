@@ -1,4 +1,5 @@
 import type { NextConfig } from "next"
+import { cdnCacheHeaderRules } from "./lib/routing/cdn-cached-pages"
 
 const nextConfig: NextConfig = {
   // No `X-Powered-By: Next.js` on responses (2026-11-19 security pass): the header only
@@ -54,6 +55,11 @@ const nextConfig: NextConfig = {
   // silently widened or narrowed by a header nobody re-read. One source of truth;
   // the proxy runs on every document response (its matcher excludes only hashed
   // static chunks, the image optimizer, the favicon and /img/).
+  // 2026-12-26 — the ONE thing set here: how long Vercel's CDN keeps a catalogue
+  // page (lib/routing/cdn-cached-pages.ts). Not a security header; those stay in the proxy.
+  async headers() {
+    return cdnCacheHeaderRules()
+  },
   async redirects() {
     return [
       // Canonical-host redirect (2026-07-20): the bare production alias

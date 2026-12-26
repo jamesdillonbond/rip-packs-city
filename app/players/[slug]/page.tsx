@@ -19,14 +19,14 @@
 // to that collection's player page (307 — the next mint can make it a hub).
 
 import type { Metadata } from "next"
-import { Suspense, cache, type ReactNode } from "react"
+import { Suspense, type ReactNode } from "react"
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
 import { NOT_FOUND_METADATA, hubCardImage, playerHubMetadata, playerHubJsonLd } from "@/lib/seo"
 import { jsonLdScript } from "@/lib/seo/json-ld-script"
 import {
   PLAYER_HUB_TOP_EDITIONS,
-  fetchPlayerHub,
+  fetchPlayerHubOnce,
   fetchPlayerHubEditions,
   fetchPlayerHubPanels,
   groupBySport,
@@ -47,13 +47,9 @@ import EditionsGridPaginated, { type EditionTile } from "@/components/entity/Edi
 import TopFansSection from "@/components/entity/TopFansSection"
 import { playerHubTopFansTargets } from "@/lib/entity/top-fans-targets"
 
-// 30 min (was 10 min, 2026-12-13, ISR-write cost).
-export const revalidate = 1800
-export const dynamicParams = true
-
-export async function generateStaticParams() {
-  return [] as Array<{ slug: string }>
-}
+// Rendered per request, kept 30 min by Vercel's CDN, not by ISR (2026-12-26, page cost):
+// lib/routing/cdn-cached-pages.ts. ⛔ No cookies/headers/searchParams here: one copy serves everyone.
+export const dynamic = "force-dynamic"
 
 const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://www.rippackscity.com"
 
@@ -62,10 +58,6 @@ function num(v: number | string | null | undefined): number | null {
   const n = Number(v)
   return Number.isFinite(n) ? n : null
 }
-
-// ONE hub read per request, shared by generateMetadata and the body (the
-// franchise hub's 09-25 lesson: two reads can cache a split outcome).
-const fetchPlayerHubOnce = cache((slug: string) => fetchPlayerHub(slug))
 
 function collectionsPhrase(names: string[]): string {
   if (names.length <= 1) return names[0] ?? ""

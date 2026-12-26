@@ -23,6 +23,7 @@
 // ⚠ TWO STATES FOR THE HUB: `{ hub: null, ok: true }` is "no such player" (404);
 // `{ ok: false }` is "could not ask" (retryable, never a 404).
 
+import { cache } from "react"
 import { supabaseAdmin } from "@/lib/supabase"
 import { withBoardBudget } from "@/lib/insights/board-page-fetch"
 import { fetchEntityDetailRaw, firstEntityRow, type EntityDetailResult } from "@/lib/entity-detail-gate"
@@ -140,6 +141,12 @@ export async function fetchPlayerHub(
     return { hub: null, ok: false }
   }
 }
+
+/**
+ * ONE hub read per request, shared by the segment layout (404 / redirect), generateMetadata
+ * and the body (the franchise hub's 09-25 lesson: two reads can keep a split outcome).
+ */
+export const fetchPlayerHubOnce = cache((slug: string) => fetchPlayerHub(slug))
 
 /**
  * The hub's collections the app can route to. A collection the registry does
