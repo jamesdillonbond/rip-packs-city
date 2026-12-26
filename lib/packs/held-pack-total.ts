@@ -65,6 +65,24 @@ export function pickHeldValue(
   return cached && age < CACHE_STALE_OK_MS ? cached.value : null
 }
 
+/**
+ * Pure: the context line for a live read that did not answer (2026-12-26).
+ *
+ * The read wrapper already logs the failure itself, but that line carries no wallet: 18 statement
+ * timeouts in 23 hours on /api/public/wallet-packs could not be told apart (one wallet read after
+ * every deploy, or many wallets?), and the visitor's outcome was not on record either. A failed read
+ * that the cached row covered and one that answered nothing are different events. Wallet addresses
+ * are public chain data and already sit in this log's request paths.
+ */
+export function failedLiveReadNote(addr: string, cached: CacheRow | undefined, answered: boolean, now: number): string {
+  const packs = Number((cached?.value as { count?: unknown } | undefined)?.count)
+  const ageMin = cached ? Math.round((now - Date.parse(cached.computed_at)) / 60_000) : null
+  const row = cached
+    ? `cached row ${Number.isFinite(packs) ? `${packs} packs` : "with no pack count"}, ${ageMin} min old`
+    : "no cached row"
+  return `live pack value read failed for ${addr}: ${row}; ${answered ? "answered from the cached row" : "answered nothing (wallet counted as not read)"}`
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function readHeldPackTotal(sb: any, addrs: string[], label: string, now: number = Date.now()): Promise<HeldPacksTotal> {
   // One cache read for every address. A failed cache read is an empty cache, never an error.
@@ -111,7 +129,11 @@ export async function readHeldPackTotal(sb: any, addrs: string[], label: string,
         /* ignore */
       }
     }
-    return pickHeldValue(cached, live, now)
+    const answer = pickHeldValue(cached, live, now)
+    // warn, not error: the wrapper's own line is the error; this one says WHICH wallet and what the
+    // visitor got, without doubling the error count.
+    if (!live) console.warn(`[${label}] ${failedLiveReadNote(addr, cached, answer !== null, now)}`)
+    return answer
   }))
   const byWallet: Record<string, Record<string, CollectionPacks> | null> = {}
   addrs.forEach((addr, i) => {

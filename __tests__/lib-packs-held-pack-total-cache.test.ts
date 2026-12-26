@@ -1,5 +1,5 @@
-import { describe, it, expect } from "vitest"
-import { CACHE_FRESH_MS, CACHE_HEAVY_FRESH_MS, CACHE_STALE_OK_MS, HEAVY_WALLET_PACKS, isHeavyWallet, pickHeldValue, readHeldPackTotal } from "@/lib/packs/held-pack-total"
+import { describe, it, expect, vi, afterEach } from "vitest"
+import { CACHE_FRESH_MS, CACHE_HEAVY_FRESH_MS, CACHE_STALE_OK_MS, HEAVY_WALLET_PACKS, failedLiveReadNote, isHeavyWallet, pickHeldValue, readHeldPackTotal } from "@/lib/packs/held-pack-total"
 
 // wallet_pack_value_cache (2026-11-22, inbox 2026-11-22T0440Z): the biggest pack wallets take ~19 s
 // and hit the function's 20 s ceiling. Pins: a fresh cache row is served without a live read; a
@@ -102,5 +102,48 @@ describe("readHeldPackTotal per-collection split (2026-11-25)", () => {
     ], { "0xnew": split })
     const t = await readHeldPackTotal(sb, ["0xnew", "0xold", "0xdead"], "test", NOW)
     expect(t.byWallet).toEqual({ "0xnew": { "ts-uuid": { packs: 2, listed: 2, usd: 30 } }, "0xdead": null })
+  })
+})
+
+// 2026-12-26: 18 statement timeouts in 23 hours on /api/public/wallet-packs and the logged line could
+// not say which wallet, or whether the visitor still got a number. One context line per failed live read.
+describe("a failed live read says which wallet and what was answered", () => {
+  afterEach(() => { vi.restoreAllMocks() })
+  const row = (addr: string, count: number, ageMs: number) => ({ wallet_addr: addr, value: { ...V(10), count }, computed_at: ago(ageMs) })
+
+  it("the note names the wallet, the cached row's pack count and age, and the outcome", () => {
+    expect(failedLiveReadNote("0xabc", row("0xabc", 512, 47 * 60_000), true, NOW))
+      .toBe("live pack value read failed for 0xabc: cached row 512 packs, 47 min old; answered from the cached row")
+    expect(failedLiveReadNote("0xabc", row("0xabc", 1864, 2207 * 60_000), false, NOW))
+      .toBe("live pack value read failed for 0xabc: cached row 1864 packs, 2207 min old; answered nothing (wallet counted as not read)")
+    expect(failedLiveReadNote("0xabc", undefined, false, NOW))
+      .toBe("live pack value read failed for 0xabc: no cached row; answered nothing (wallet counted as not read)")
+    // a cached row whose value carries no count is said so, never printed as NaN or 0 packs
+    expect(failedLiveReadNote("0xabc", { wallet_addr: "0xabc", value: {} as never, computed_at: ago(60_000) }, true, NOW))
+      .toBe("live pack value read failed for 0xabc: cached row with no pack count, 1 min old; answered from the cached row")
+  })
+
+  it("readHeldPackTotal logs one warn line per failed live read, and none for a fresh row or a live success", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    const error = vi.spyOn(console, "error").mockImplementation(() => {})
+    const { sb } = fakeSb([
+      row("0xfresh", 3, 5 * 60_000),
+      row("0xstale", 4, 2 * 3600_000),
+      row("0xcovered", 600, 3 * 3600_000),
+      row("0xtooold", 700, CACHE_STALE_OK_MS + 60_000),
+    ], { "0xstale": V(60) })
+    const t = await readHeldPackTotal(sb, ["0xfresh", "0xstale", "0xcovered", "0xtooold", "0xnone"], "api/x", NOW)
+    const lines = warn.mock.calls.map((c) => String(c[0])).filter((l) => l.includes("live pack value read failed")).sort()
+    expect(lines).toEqual([
+      "[api/x] live pack value read failed for 0xcovered: cached row 600 packs, 180 min old; answered from the cached row",
+      "[api/x] live pack value read failed for 0xnone: no cached row; answered nothing (wallet counted as not read)",
+      `[api/x] live pack value read failed for 0xtooold: cached row 700 packs, ${Math.round((CACHE_STALE_OK_MS + 60_000) / 60_000)} min old; answered nothing (wallet counted as not read)`,
+    ])
+    // the outcome in the line matches the answer: two wallets not read, one covered by its row
+    expect(t.walletsFailed).toBe(2)
+    expect(t.byWallet?.["0xtooold"]).toBeNull()
+    expect(t.byWallet?.["0xnone"]).toBeNull()
+    // the context line is a warning: it must not add to the error count the wrapper's own line makes
+    expect(error.mock.calls.map((c) => String(c[0])).some((l) => l.includes("live pack value read failed for"))).toBe(false)
   })
 })
