@@ -1,6 +1,11 @@
 -- audit_20261226_pack_rips_priced_id_carries_moments_pulled
 --
--- QUEUED FOR TREVOR. NOT APPLIED. Nothing here runs until he says so.
+-- APPLIED 2026-12-26 (Claude Code cloud, evening-audit thread) on Trevor's "Fix it all" of ~7:43 AM PT.
+-- The index was built by a one-statement pg_cron job that started 8:04:00 AM PT: 21.7 s, valid and ready,
+-- 25 MB (the estimate below said about 35). The job is unscheduled (0 `zz-%` jobs left). The `postgres`
+-- role's 120 s limit was NOT raised for it (this file's HOW TO APPLY does not ask for that); its settings
+-- read the same before and after. This body was then applied at 8:05:16 AM PT and production recorded it
+-- as version 20261226160516. The "Written" and "When applied" lines below are as queued.
 -- Written 2026-12-26 ~4:15 AM PT (Claude Code cloud, evening-audit thread). Tried on a local Postgres 16 with
 -- the table at full row count (results at the end); not tried on production: it is an index build on a hot
 -- table, which his "Apply it" of 12-25 11:10 AM did not cover.
