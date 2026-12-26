@@ -5,7 +5,7 @@
 //
 // Since October 2026 Pinnacle has run release access through locks: complete a set in ONE finish, lock it for a
 // year, and earn entries to a timed draw (Gargoyles → Stitch in Costume, Mugs Vol.2 → Friends-Giving, and Holiday
-// 2026, whose 48 qualifying set-and-finish rows are below). The official pages list the sets; none says what one
+// 2026, whose qualifying set-and-finish rows are below). The official pages list the sets; none says what one
 // costs. That is this module.
 //
 // ⛔ RPC CANNOT SEE WHOSE PINS ARE LOCKED. These locks are not on the Flow chain (probed 2026-12-24: the generic
@@ -140,21 +140,6 @@ export const LOCK_EVENTS: LockEvent[] = [
     ],
   },
   {
-    id: "holiday-2026-muppets",
-    title: "Holiday 2026: The Muppets",
-    opens: "2026-12-24T17:00:00Z",
-    closes: "2026-12-29T17:00:00Z",
-    rewards: holidayRewards("The Muppets Vol.2", 4),
-    source: HOLIDAY_RULES,
-    verified_at: "2026-12-24",
-    sets: [
-      ...limitedRelease("LRV1-MUPP", "The Muppets Vol.1"),
-      { key: "OEEV1-WDHL", set: "Disney Holiday Vol.1", variant: "Colored Enamel", designs: 6, earns: ["collector_box"] },
-      { key: "OEEV1-WDHL", set: "Disney Holiday Vol.1", variant: "Embellished Enamel", designs: 6, earns: ["collector_box"] },
-      { key: "OEEV1-WDHL", set: "Disney Holiday Vol.1", variant: "Color Splash", designs: 6, earns: ["collector_box"] },
-    ],
-  },
-  {
     id: "pooh-gingerbread-background",
     title: "Winnie the Pooh Gingerbread background",
     opens: "2026-12-01T17:00:00Z",
@@ -175,10 +160,29 @@ export const LOCK_EVENTS: LockEvent[] = [
     sets: [
       ...backgroundOnly("LRV1-DIGB", "Disney Princess Gingerbread Vol.1", 6),
       ...backgroundOnly("LRV1-PXGB", "Pixar Gingerbread Vol.1", 6),
-      ...backgroundOnly("LRV1-MUPP", "The Muppets Vol.1", 6),
     ],
   },
 ]
+
+/**
+ * NOT in LOCK_EVENTS, so on no surface (2026-12-26). On 12/24 the rules dated The Muppets' locks 12/24 9 AM to 12/29
+ * 9 AM PT; since 12/26 they say "the date is coming soon", and only sets locked inside the window earn an entry. A
+ * board calling it open would have a collector lock pins for a year for nothing. When dates return: move this into
+ * LOCK_EVENTS with them, and add backgroundOnly("LRV1-MUPP", …) to the late backgrounds.
+ */
+export const MUPPETS_DATES_PENDING: Omit<LockEvent, "opens" | "closes"> = {
+  id: "holiday-2026-muppets",
+  title: "Holiday 2026: The Muppets",
+  rewards: holidayRewards("The Muppets Vol.2", 4),
+  source: HOLIDAY_RULES,
+  verified_at: "2026-12-26",
+  sets: [
+    ...limitedRelease("LRV1-MUPP", "The Muppets Vol.1"),
+    { key: "OEEV1-WDHL", set: "Disney Holiday Vol.1", variant: "Colored Enamel", designs: 6, earns: ["collector_box"] },
+    { key: "OEEV1-WDHL", set: "Disney Holiday Vol.1", variant: "Embellished Enamel", designs: 6, earns: ["collector_box"] },
+    { key: "OEEV1-WDHL", set: "Disney Holiday Vol.1", variant: "Color Splash", designs: 6, earns: ["collector_box"] },
+  ],
+}
 
 export type LockEventState = "upcoming" | "open" | "closed"
 

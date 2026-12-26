@@ -141,6 +141,11 @@ export interface DropCorrection {
   end_time?: string
   /** The official price, for a feed row that carries none (a Pinnacle Open Edition read from mints). */
   retail_usd?: number
+  /**
+   * The official page has taken this drop's dates down. The row is removed from the calendar, because the pack book
+   * keeps its old window and would go on saying a draw is open or opens on a day nobody has announced.
+   */
+  withheld?: true
   source: string
   verified_at: string
 }
@@ -204,12 +209,14 @@ export const DROP_CORRECTIONS: DropCorrection[] = [
   },
   // ── Holiday 2026 (disneypinnacle.com/blog/disney-pinnacle-holiday-2026-official-rules, read 2026-12-24) ──
   // Three drops, each with three timed draws. The pack book ends every one at the LEFTOVER sale's close (1/4, and
-  // 1/9 for The Muppets) and opens The Muppets on 12/29, so the calendar told collectors the draws closed 1/4.
-  // Requests for all nine close Tue 12/29 9 AM PT; The Muppets' opened Thu 12/24 9 AM PT, the other two Wed 12/23 noon.
+  // 1/9 for The Muppets), so the calendar told collectors the draws closed 1/4. The Princess and Pixar draws opened
+  // Wed 12/23 noon PT and close Tue 12/29 9 AM PT.
+  // The Muppets (re-read 2026-12-26): the rules now say "Date coming soon" on all eight rows of its schedule, where on
+  // 12/24 they gave 12/24 9 AM to 12/29 9 AM PT. Its four products are withheld until the rules carry dates again.
   ...holiday2026Draws(),
 ]
 
-/** The nine Holiday 2026 timed draws and the one Daily Chance Pack window the pack book has wrong. */
+/** The six dated Holiday 2026 timed draws, and The Muppets' four products, which have no dates (2026-12-26). */
 function holiday2026Draws(): DropCorrection[] {
   const source = "disneypinnacle.com/blog/disney-pinnacle-holiday-2026-official-rules"
   const verified_at = "2026-12-24"
@@ -220,7 +227,6 @@ function holiday2026Draws(): DropCorrection[] {
   const drops: { le: string; pack: string; box: string; start_time: string }[] = [
     { le: "9068", pack: "9082", box: "9074", start_time: "2026-12-23T20:00:00Z" }, // Disney Princess
     { le: "9064", pack: "9084", box: "9076", start_time: "2026-12-23T20:00:00Z" }, // Pixar
-    { le: "9088", pack: "9089", box: "9087", start_time: "2026-12-24T17:00:00Z" }, // The Muppets
   ]
   return [
     ...drops.flatMap(({ le: leId, pack, box, start_time }) => [
@@ -228,8 +234,9 @@ function holiday2026Draws(): DropCorrection[] {
       { dist_id: pack, kind: "rsvp" as const, start_time, end_time, detail: locked("Collector Pack"), source, verified_at },
       { dist_id: box, kind: "rsvp" as const, start_time, end_time, detail: locked("Collector Box"), source, verified_at },
     ]),
-    // The Muppets Daily Chance Pack: the book says 1/3 → 1/9; the rules say 12/29 9 AM → 1/4 9 AM PT.
-    { dist_id: "9091", start_time: "2026-12-29T17:00:00Z", end_time: "2027-01-04T17:00:00Z", source, verified_at },
+    // The Muppets: LE Pack, Collector Pack, Collector Box, Daily Chance Pack. When dates return, give each its window
+    // here and restore the two rows in lib/pinnacle/set-locks-view.ts (MUPPETS_DATES_PENDING).
+    ...["9088", "9089", "9087", "9091"].map((dist_id) => ({ dist_id, withheld: true as const, source, verified_at: "2026-12-26" })),
   ]
 }
 
@@ -359,12 +366,17 @@ export function releaseBookDrops(
   return out
 }
 
-/** Applies DROP_CORRECTIONS in place (matched by dist_id within the collection's feed). */
+/** Applies DROP_CORRECTIONS in place (matched by dist_id within the collection's feed); a withheld drop is removed. */
 export function applyDropCorrections(drops: PackCalendarDrop[], now: Date, corrections: DropCorrection[] = DROP_CORRECTIONS): void {
   const t = now.getTime()
-  for (const d of drops) {
+  for (let i = drops.length - 1; i >= 0; i--) {
+    const d = drops[i]
     const c = corrections.find((x) => x.dist_id === d.dist_id)
     if (!c) continue
+    if (c.withheld) {
+      drops.splice(i, 1)
+      continue
+    }
     if (c.title) d.title = c.title
     if (c.kind) d.kind = c.kind
     if (c.detail) d.detail = c.detail

@@ -7,7 +7,7 @@ import { dropStatusLine } from "@/lib/insights/drops-board"
 // rules close all nine on Tue 12/29 9 AM PT; 1/4 is the leftover sale. The same pass found the event's $5 capsules
 // and the Pin-Mas calendars on no feed, so not on the calendar at all.
 const NOW = new Date("2026-12-24T16:00:00Z") // 8 AM PT
-const AFTER_OPEN = new Date("2026-12-24T18:00:00Z") // 10 AM PT
+const AFTER_OPEN = new Date("2026-12-24T18:00:00Z") // 10 AM PT, after The Muppets' first announced open
 const atlas = (o: Partial<PackCalendarSourceRow>): PackCalendarSourceRow => ({
   product: "disney", dist_id: "9068", title: "Disney Princess Holiday Vol.2 Limited Edition Pack", tier: "limited_edition", pack_type: "pack",
   dist_type: "RSVP", slots: 1, retail_usd: "50", start_time: "2026-12-23T20:00:00Z", end_time: "2027-01-04T17:00:00Z", image_url: null, ...o,
@@ -26,10 +26,10 @@ describe("Pinnacle draw closes", () => {
     expect(d.close_unconfirmed).toBeUndefined()
     expect(dropStatusLine(d)).toMatch(/^Pre-orders close /)
   })
-  it("all nine Holiday 2026 draws close Tue 12/29 9 AM PT, never the leftover sale's date", () => {
-    const ids = ["9068", "9082", "9074", "9064", "9084", "9076", "9088", "9089", "9087"]
+  it("the six dated Holiday 2026 draws close Tue 12/29 9 AM PT, never the leftover sale's date", () => {
+    const ids = ["9068", "9082", "9074", "9064", "9084", "9076"]
     const drops = buildPackCalendar(ids.map((dist_id) => atlas({ dist_id })), NOW)
-    expect(drops).toHaveLength(9)
+    expect(drops).toHaveLength(6)
     applyDropCorrections(drops, NOW)
     for (const d of drops) {
       expect(d.end_time, d.dist_id).toBe("2026-12-29T17:00:00.000Z")
@@ -37,12 +37,19 @@ describe("Pinnacle draw closes", () => {
       expect(d.detail, d.dist_id).toContain("12/29 9:15 AM PT")
     }
   })
-  it("The Muppets' requests open Thu 12/24 9 AM PT, not the pack book's 12/29", () => {
-    const book = () => buildPackCalendar([atlas({ dist_id: "9087", start_time: "2026-12-29T17:00:00Z", end_time: "2027-01-09T17:00:00Z" })], NOW)
-    const before = book(); applyDropCorrections(before, NOW)
-    expect(before[0].status).toBe("upcoming")
-    const after = book(); applyDropCorrections(after, AFTER_OPEN)
-    expect(after[0].status).toBe("open")
+  // 2026-12-26: the rules took every Muppets date down ("Date coming soon"); the pack book still says 12/29.
+  it("The Muppets' four products are not on the calendar while the rules give no dates, and nothing else is removed", () => {
+    for (const now of [NOW, AFTER_OPEN, new Date("2026-12-27T17:30:00Z"), new Date("2026-12-30T00:00:00Z")]) {
+      const drops = buildPackCalendar([
+        atlas({ dist_id: "9068" }),
+        ...["9087", "9088", "9089"].map((dist_id) => atlas({ dist_id, start_time: "2026-12-29T17:00:00Z", end_time: "2027-01-09T17:00:00Z" })),
+        atlas({ dist_id: "9091", dist_type: null, start_time: "2026-12-29T17:00:00Z", end_time: "2027-01-09T17:00:00Z" }),
+        atlas({ dist_id: "9065", dist_type: null, start_time: "2026-12-29T17:00:00Z" }),
+      ], now)
+      expect(drops).toHaveLength(6)
+      applyDropCorrections(drops, now)
+      expect(drops.map((d) => d.dist_id).sort()).toEqual(["9065", "9068"])
+    }
   })
   it("after the draw closes the row is closed and names the leftover sale", () => {
     const drops = buildPackCalendar([atlas({})], NOW)

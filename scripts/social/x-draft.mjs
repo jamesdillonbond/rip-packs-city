@@ -858,7 +858,11 @@ async function officialSourcesNotOnCalendar(all, now) {
     starts.forEach((m, k) => {
       const seg = html.slice(m.index, starts[k + 1]?.index ?? m.index + 60000)
       const ts = (key) => Number(seg.match(new RegExp(`"${key}":\\{[^}]*"seconds":"\\$n(\\d+)"`))?.[1] ?? NaN) * 1000
-      const purchasable = /"isPurchasable":true/.test(seg)
+      // The page keeps isPurchasable true on a release that has sold out (the three Pin-Mas Pinnacle Reserves, 16/16
+      // and 17/17), which warned of three drops missing from the calendar. Sold = cap is not on sale.
+      const count = (key) => Number(seg.match(new RegExp(`"${key}":"\\$n(\\d+)"`))?.[1] ?? NaN)
+      const soldOut = count("maxTotal") > 0 && count("totalPurchaseCount") >= count("maxTotal")
+      const purchasable = /"isPurchasable":true/.test(seg) && !soldOut
       const start = ts("purchaseStartDate")
       const soon = Number.isFinite(start) && start > now.getTime() && start - now.getTime() < 7 * 86400000
       const title = m[2].replace(/\\u0026/g, "&")

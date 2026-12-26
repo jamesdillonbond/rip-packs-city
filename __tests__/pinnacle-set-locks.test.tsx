@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs"
 vi.mock("@/lib/supabase", () => ({ supabaseAdmin: {} }))
 vi.mock("@/lib/hooks/useSessionOwner", () => ({ useSessionOwner: () => ({ loading: false, degraded: false, walletAddr: null }) }))
 
-import { LOCK_EVENTS, lockEventState, lockEventsForSet, lockTimePT, shapeSetLocks, type LockCatalogPin, type LockEvent } from "@/lib/pinnacle/set-locks-view"
+import { LOCK_EVENTS, MUPPETS_DATES_PENDING, lockEventState, lockEventsForSet, lockTimePT, shapeSetLocks, type LockCatalogPin, type LockEvent } from "@/lib/pinnacle/set-locks-view"
 import { fetchSetLocks } from "@/lib/pinnacle/set-locks"
 import { readPinnacleSetLocksForConcierge } from "@/lib/concierge/pinnacle-set-locks"
 import PinnacleSetLocksBoard, { costLine, walletLine } from "@/components/pinnacle/PinnacleSetLocksBoard"
@@ -32,8 +32,18 @@ const rowsOf = (pins: LockCatalogPin[], copies?: Map<string, number>) =>
   Object.fromEntries(shapeSetLocks(pins, NOW, { events: [EVENT], ...(copies ? { wallet: "0x1", copies } : {}) }).events[0].rows.map((r) => [r.set, r]))
 
 describe("the Holiday 2026 registry matches the official rules (Section 5a)", () => {
-  it("counts: 13 Princess rows, 28 Pixar, 7 Muppets", () => {
-    expect(["princess", "pixar", "muppets"].map((k) => ev(`holiday-2026-${k}`).sets.length)).toEqual([13, 28, 7])
+  it("counts: 13 Princess rows, 28 Pixar", () => {
+    expect(["princess", "pixar"].map((k) => ev(`holiday-2026-${k}`).sets.length)).toEqual([13, 28])
+  })
+  // 2026-12-26: the rules say "For The Muppets drop, the date is coming soon." A lock lasts a year and earns nothing
+  // outside the window, so no surface may offer one.
+  it("The Muppets is offered nowhere while its dates are pending", () => {
+    expect(LOCK_EVENTS.some((e) => e.id === MUPPETS_DATES_PENDING.id)).toBe(false)
+    for (const q of MUPPETS_DATES_PENDING.sets) {
+      expect(LOCK_EVENTS.some((e) => e.sets.some((s) => s.key === q.key)), `${q.set} ${q.variant}`).toBe(false)
+      expect(lockEventsForSet(q.set, Date.parse("2026-12-26T20:00:00Z")), q.set).toEqual([])
+    }
+    expect(MUPPETS_DATES_PENDING.sets).toHaveLength(7)
   })
   it("no set-and-finish is listed twice in one event", () => {
     for (const e of LOCK_EVENTS) {
@@ -47,9 +57,9 @@ describe("the Holiday 2026 registry matches the official rules (Section 5a)", ()
     expect(ev("holiday-2026-pixar").sets.some((s) => s.set === "Toy Story Vol.1" && s.variant === "Brushed Silver")).toBe(false)
     expect(ev("holiday-2026-princess").sets.some((s) => s.set === "Disney Princess Vol.2")).toBe(false)
   })
-  it("locks close Tue Dec 29, 9 AM PT, and The Muppets open a day later", () => {
-    for (const k of ["princess", "pixar", "muppets"]) expect(lockTimePT(ev(`holiday-2026-${k}`).closes)).toBe("Tue, Dec 29, 9 AM PT")
-    expect(lockEventState(ev("holiday-2026-muppets"), Date.parse("2026-12-24T16:59:00Z"))).toBe("upcoming")
+  it("locks close Tue Dec 29, 9 AM PT", () => {
+    for (const k of ["princess", "pixar"]) expect(lockTimePT(ev(`holiday-2026-${k}`).closes)).toBe("Tue, Dec 29, 9 AM PT")
+    expect(lockEventState(ev("holiday-2026-pixar"), Date.parse("2026-12-23T19:59:00Z"))).toBe("upcoming")
     expect(lockEventState(ev("holiday-2026-pixar"), Date.parse("2026-12-29T17:00:00Z"))).toBe("closed")
   })
 })
