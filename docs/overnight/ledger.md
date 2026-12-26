@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-26 · 11:35 AM PT — 🗄 DB — Two December Panini sales get their card names, so RPC's top sales can list them (Claude cloud thread, Trevor 11:34 AM PT: "Add both names")
+
+- **What.** Two `panini_editions` rows: `packcard-1828_348521_9088482_1` (Luka Doncic, Kaboom Gold /10; #9 sold 12-17 for $3,500) and `packcard-2465_552887_12950544_7` (Bryce Underwood, Kawaii Holo Platinum Blue 1/1; sold 12-11 for $500). `last_seen_at` left NULL, so the walk reads both pages first and overwrites the rows, and the bridge skips them until it has.
+- **Evidence.** Luka: `panini_team_listings` holds a listing of the same psku. Underwood: inferred from card number 7, which names him in both other Kawaii colours (numbers agree 34 of 34).
+- **Read back 12:25 PM PT.** The walk read both pages at 12:02 PM PT and Panini confirmed both names; both sales are in `v_panini_top_sales`, and `v_panini_top_sales_uncatalogued` is empty.
+- **Cause, not fixed.** A psku known only from a sale is on neither walk list (catalogue, held, grid). 22 more such sales, Sep 28 to Nov 22, are unnamed.
+- **Revert:** delete the two `panini_editions` rows and their two bridged `editions` rows (same `external_id`s). They are Panini's own data now, so there is no reason to.
+
 ### 2026-12-26 · 3:10 PM PT — 📝 DOCS — Handed to Cowork on the PC: tie "Fast Break injury check before tip-off" to Trevor's computer so it can use his Chrome (Claude cloud, scheduled Fast Break run, Trevor: "Hand that off to cowork to handle and pick up next time I run it from pc")
 
 - **Open, not fixed.** The task runs in the cloud with no Chrome tools. A replacement created from the cloud at 1:52 PM PT came back `conversation_not_bound` and was deleted before it ran; the original is unchanged and on. Steps: `docs/handoff-2026-12-26-fast-break-chrome-binding.md`; pointer at the top of `focus.md`.
