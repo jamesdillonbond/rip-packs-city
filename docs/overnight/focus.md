@@ -4,6 +4,16 @@
 
 **Rewrite rule for whoever edits this next: a focus file STEERS the next night, it is not an archive.** If a section is describing something that shipped more than ~a week ago and is not still a live trap, move it to the ledger and delete it here. A stale steer is worse than no steer.
 
+## STEER — added 2026-12-26 4:40 AM PT (Claude Code cloud, evening-audit thread) — slow jobs and API reads at 4:05 and 10:05 (AM and PM PT) are the pack-value view refresh; the index is queued, do not build it or move the job
+
+Record: `docs/handoff-2026-12-23-evening-full-audit.md`, the section dated 3:20 to 4:40 AM PT 12-26 and queue item 48.
+
+1. **About 35 seconds of slow disk reads at minute 5 of UTC hours 0, 6, 12, 18 is job 208** (`rpc-refresh-topshot-pack-rip-values`), until item 48 is applied. It was watched live: every active statement waiting on a data-file read, none on a lock. Do not file it as a new finding or as a storage stall.
+2. ⛔ **Do not build the index, and do not move or re-time the job.** An index build on `pack_rips` is Trevor's word, and the job slows whatever minute it is in.
+3. **The error list is longer since 3:43 AM PT 12-26 because more failures are logged, not because more happen.** Lines of the form `[<label>] read failed (<code>): ...` from social cards, held-pack value, pack observed-as-of and the other readers in the 3:41 AM ledger entry were silent fallbacks before. Compare counts across that push only by route and error text that existed on both sides.
+4. **`rpc-refresh-candy-edition-holders` is stopped at its 300 s limit about once every three days** (7 of 168 runs in 21 days), mostly in the 4:33 AM and 4:33 PM slots where it overlaps other heavy jobs. A stopped run leaves `mv_candy_edition_holders` six hours old in place of three. Not changed; if Candy holder counts look stale, read that view's `refreshed_at` first.
+5. **A cluster at 3:59 AM PT may be a third reader of every priced rip** (`rpc-pack-rip-value-quantiles`, once a day since 12-20). Six days of it lean that way and the crawler and deploys sit on the same days: it needs a quiet day's reading before anyone acts.
+
 ## STEER — added 2026-12-26 3:10 AM PT (Claude Code cloud, evening-audit thread) — read timeouts at minute 14 of even UTC hours are pg_cron job 850; the change is queued, do not re-derive it or move the job
 
 Record: `docs/handoff-2026-12-23-evening-full-audit.md`, the section dated 2:40 to 3:10 AM PT 12-26 and queue item 47.
