@@ -35,7 +35,8 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **Dropped:** `get_edition_page_data(uuid)` and `discover_and_seed_active_wallets(integer,integer,boolean)` (migration `20261226175008`). No caller in any function, pg_cron command, the statement log or the repo. The apply checked both bodies' hashes first. **Revert:** both definitions are in the migration's footer.
 - **Phone width, emulated only:** 14 pages at 390 and 320 px, all 200, no sideways overflow, no broken images, no error copy. The 13 to 15 "clipped controls" on `/sealed` are product names that shorten with an ellipsis (screenshot read). One `/api/public/ipfs-media` image answered 429 at 320 px, once. This is not a look on a real phone.
 - **Checks:** `tsc`, the lint ratchet, and 82 test files (1,404 tests).
-- **Not seen yet:** Panini Ingest reading ok (about 11 AM PT 12-27), and a day's Vercel bill after the rule.
+- **After the push (`4f3852474`, 10:40 AM PT):** CI and Vercel green; the 11:04 AM Sentinel stored its first Panini reading (211.4 h). E2E DOM Smoke on that commit was cancelled, not passed. The crawler's network stayed at 5 to 20 requests per 15 minutes. The site's total did not fall in that hour: our own post-deploy browser test made 37,882 requests from 10:45 to 11:10 AM.
+- **Not seen yet:** Panini Ingest reading ok (first possible about 7 AM PT 12-27), and a day's Vercel bill after the rule.
 
 ### 2026-12-26 · 10:10 AM PT — 📧 CODE — The weekly portfolio email goes out over two days, and a pipeline problem is emailed once instead of every hour or two (Claude cloud thread, Trevor 9:44 AM PT: "Yes, do both")
 
