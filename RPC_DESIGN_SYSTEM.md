@@ -576,6 +576,9 @@ The Phase 1 surface is read-plane only. Agent execution / writes / on-chain tran
     150px of paragraph (Courtyard: a clamp saved 25px).
   - **The binder's selects fold too** (the same `.rpc-phone-fold`; the search box and the league
     chips stay): filter block 211px to 88 at 390px.
+  - ⚠ **Before folding or paging a control, grep `e2e/` for a test that waits on it.** Folding the
+    binder's selects reddened E2E DOM Smoke for 40 minutes on 12-25 (the iOS 16px test waits for a
+    visible `<select>`); `npm run preflight` does not run e2e. Case: `docs/reference/testing-and-ci.md`.
   - **A table that is crushed on a phone gets a minimum width and scrolls in its wrapper**
     (`.rpc-fb-recap-table`, the Fast Break recap: rows were ~180px tall), the same as the
     site's other tables. A page-level `minHeight: 100vh` around an empty state leaves a blank

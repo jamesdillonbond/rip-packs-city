@@ -3999,3 +3999,12 @@ The merge + coverage-ratchet job only runs when every vitest shard passes. From 
   - ⚠ **Lie 2: `faketime -f '@<absolute time>'` is re-read by every child process in ITS OWN time zone.** A test that starts a child with `TZ=America/Los_Angeles` gets a child whose "now" is that wall time in Los Angeles, eight hours later than the parent's. `find-future-dated-ledger-headings` failed at New Year for this reason and passes with a relative offset (`+511224s`), which is the same instant in every zone. Use the offset form for vitest.
   - ⚠ **Lie 3: file times are real, the clock is not.** A test that compares a file's write time with `Date.now()` (`eslint-ratchet-detector`, the leftover-report case) fails whenever the faked clock is ahead of the real one.
   - ⚠ **And a control failure can be the machine.** `physical-text-lines` failed in every run because this session's `node_modules` predated a dependency another session added a day earlier. `npm ci` again before trusting a long-lived sandbox's local run; CI installs fresh, so the gap is local only.
+
+## ⚠ `npm run preflight` DOES NOT RUN e2e — a UI change that HIDES a control can red E2E DOM Smoke with every local gate green (2026-12-25, PT)
+
+The phone design pass folded the binder's selects behind a "Filters" button at phone width (`89365ad06`, 11:22 PM PT). `e2e/mobile-layout.spec.ts` › "no form control sits under the 16px iOS zoom floor" loads the binder in a touch context and waits for a VISIBLE `<select>`; a closed fold never shows one, so it timed out three attempts in three and E2E DOM Smoke was red on `main` from 11:24 PM until `98c848618` (12:02 AM PT 12-26, the other session: open the fold, then measure). The daytime monitor filed it at 11:33 PM. tsc, `ci:guards`, `lint:ratchet`, every vitest gate and the coverage gate were green on that tree, twice.
+
+- **Before folding, hiding, paging or renaming a control, `grep -rn "<its selector, label or testid>" e2e/ scripts/qa/`.** The e2e specs run against the DEPLOYED build after the push, so they are the one gate a change cannot see locally by default.
+- **A changed e2e can be run from a sandbox against production before the push:** `PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers npx playwright test e2e/mobile-layout.spec.ts -g "<title>" --retries=0` (12 s for that one test). When the production build already has the change, this is a true before/after.
+- **Pin the pair.** `__tests__/phone-design-pass-round-three-2026-12-25.test.tsx` fails if the binder keeps its selects in the fold and that e2e stops opening it.
+

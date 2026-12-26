@@ -1,6 +1,6 @@
 # Handoff — 2026-12-25 design pass (Cowork cloud)
 
-**Design pass, first day: SHIPPED in four code pushes (the second fixed two defects of the first, found on the live site; the third finished the second's menu fix and did the collection overview; the fourth is Trevor's "Do it all" of 7:19 PM, section 4b); the post-deploy reads are in sections 4 and 4b.** Trevor, 2:15 PM PT 12-25, from his phone: "You are our designer. Work on improving the site's graphics, UI, UX, new user onboarding flow, optimization for mobile, cleaning up clutter and extra wording and explanations … improve the scrolling and navigation, how users can find all of our features … Dig into how actual users have navigated the website over the past month."
+**Design pass, first day: SHIPPED in six code pushes (the second fixed two defects of the first, found on the live site; the third finished the second's menu fix and did the collection overview; the fourth is Trevor's "Do it all" of 7:19 PM, section 4b; the fifth and sixth are his "Leave nothing left unresolved" of 8:54 PM, section 4c); the post-deploy reads are in sections 4, 4b and 4c.** Trevor, 2:15 PM PT 12-25, from his phone: "You are our designer. Work on improving the site's graphics, UI, UX, new user onboarding flow, optimization for mobile, cleaning up clutter and extra wording and explanations … improve the scrolling and navigation, how users can find all of our features … Dig into how actual users have navigated the website over the past month."
 
 > This session pushed to `main` directly (`add_repo`, push access confirmed by dry run). Nothing in this document is blocked on an environment limit. **Commit and push as usual.**
 
@@ -91,12 +91,52 @@ His reply to the 7:04 PM report, read as: make each of the three open calls' pro
 - **Read on production at 8:26 PM PT** (`64dceb89a`, pushed 8:22 PM). Phone bar at 390 and 320 px on the home page, a collection overview and sign-in: MENU · MY BINDER · MARKET · PACKS · INSIGHTS, five equal tabs 60 px tall; no menu button in either header; MENU opens the sheet (63 links signed out, a Home link), the sheet ends at 604 px where the bar begins at 603, the concierge launcher is covered, MENU shows red, and a second tap closes it and gives the scroll back; no sideways scroll at 320. No ticker at 1,280 px on Top Shot, Golazos or UFC Strike. The Insights headline and the home page's four bullets read as written. Edition page: price tiles at 1,176 px, description at 1,509; 320 wide at 320. Player page: 96 px portrait beside the name, name at 329 px (was 585); fits 320. Signed in, by the same CSS emulation: the dashboard's six chips are 44 px tall and sit between the totals (284 px) and the value chart (583). CI on that commit: CI, Smoke, Cadence and E2E DOM Smoke all green at 8:36 PM PT.
 - **The usage re-read is scheduled**: a one-off task, 2027-01-08 1:40 PM PT, "RPC design pass: usage re-read". It lives outside this thread.
 
-## 5. Design backlog, in the order I would take it
+## 4c. Night: "Leave nothing left unresolved" (Trevor, 8:54 PM PT)
 
-1. **Edition page above the name**: the jump-link row and the breadcrumb still sit between the tabs and the name on a phone (the name is at about 306 px).
-2. **Collection overview**: the 16 "Explore the catalog" rows are one per row (about 960 px), and the Market Cap footnote is 45 words.
-3. **Dashboard, Panini username card**: the explanation paragraph still shows above a username that is already linked.
-4. **A real phone.** Everything above was read in emulation (a phone profile in headless Chromium signed out; a CSS emulation signed in). Trevor's own phone is the first real one.
+The 8:40 PM report listed four items still open. His reply: "Keep going and do everything you can. Leave nothing left unresolved". Two code pushes followed, each after a fresh phone audit.
+
+**Fifth push, `af4b1a27c`, 9:47 PM PT.** Read on production at 9:54 PM at 390, 320 and 1,280 px; CI, Smoke, Cadence and E2E DOM Smoke green.
+
+| Page | Before | After |
+|---|---|---|
+| Market tab, filter card at 390 px | 353 px | 214 px folded (367 open); first listing at 611 px |
+| Market tab, first screen | a table whose price columns are off the right edge | the grid, price on every card; desktop still the table |
+| Binder with a wallet, 390 px | 32,061 px, 100 cards a page | 11,373 px, 25 a page ("SHOW 25 MORE") |
+| Pack page, name | 642 px, under the 260 px art | 293 px, art under it |
+| Edition page, name | about 306 px | 261 px (breadcrumb one line) |
+| Trophy Case Challenge board | 24,504 px | 4,950 px; "Show all 20 entries" opens the rest |
+| Squeeze board, first figure | about 1,300 px | 994 px (four supply ranges behind one button) |
+| Overview, catalog links | 1,072 px, one per row | 532 px, two per row |
+| Dashboard, Panini username card (signed in) | 40-word explanation above the linked username | explanation gone; 29 words in the card |
+
+- **Market tab.** The price, discount, set / series / team / badges and owned controls fold behind "Filters", which counts the filters set inside it. With no view picked a phone gets the grid; only a pick is written to the address, so a link shared from a phone still opens as the table on a desktop.
+- **Breadcrumb.** One line on a phone; the current page is not drawn there (it is the heading beneath) and stays in the DOM for screen readers. The sticky jump-link row stays above the name: it is Trevor's own 11-28 ask.
+- **Left as they are, on purpose.** The wallet band stays at the top of the Market, Packs and Sniper tabs (15 look-ups in the month, the third-largest source). The Market Cap footnote stays: it says what the figure covers.
+
+**Sixth push, `89365ad06`, 11:22 PM PT.** Read on production at 11:27 PM at 390, 320 and 1,280 px. CI, Smoke and Cadence green. **E2E DOM Smoke went red on it, and that was this push's defect** (below).
+
+- **Binder filters.** The five selects fold behind "Filters" on a phone; the search box and the league chips stay. Filter block 211 px → 88; the first card at 1,304 px, was 1,427.
+- **Three long board intros** are three lines and "More" on a phone (`components/ui/ClampOnPhone.tsx`): Autographs 203 px → 100, the RPC Index 195 → 132, Trade In or Sell 158 → 100. Description only. The trade-in boards and the deals board are not clamped, because their caution ("confirm in the Top Shot app before you trade in", what the board excludes) is part of the same paragraph; Courtyard is not, because a clamp saved 25 px.
+- **Fast Break, "How the field did".** On a phone the four columns were crushed (a row ran about 180 px). The table keeps a 420 px minimum there and scrolls sideways in its card, like the site's other tables, and the "(322 of 2,078)" count sits under the percentage: 1,626 px → 1,050.
+- **Sets tab with no wallet.** A full-screen minimum left a blank screen between "No wallet loaded" and the catalog links (the page 3,124 px → 2,828 at 390 px); removed for that state.
+- The fold buttons are uppercase, like the chips beside them.
+
+**The defect of the sixth push: a red E2E DOM Smoke for 40 minutes.** `e2e/mobile-layout.spec.ts` has a test that loads the binder on a phone and waits for a visible `<select>` before measuring every control against iOS's 16 px zoom floor. Folding the selects made that wait time out. Nothing a visitor sees was wrong, but the deployed-bundle check of the 16 px rule measured nothing while it was red. The daytime monitor filed it at 11:33 PM PT; the other session fixed the test at 12:02 AM (`98c848618`: open the fold, then measure). Cause on this side: `npm run preflight` does not run e2e, and `e2e/` was not searched for a selector on the controls being folded. Now pinned: `phone-design-pass-round-three-2026-12-25` fails if the binder folds its selects and that e2e stops opening the fold. Rule added to `RPC_DESIGN_SYSTEM.md` §9 and `docs/reference/testing-and-ci.md`.
+
+**Seventh push: HELD at 12:34 AM PT 12-26 by the pacing rule.** Built, tested and preflighted twice (exit 0, the second time on top of the other session's 12:02 AM commits); not pushed. Statement-timeout kills in the last 65 minutes read 5, against 1, 0 and 1 in the same window on the three nights before: 4 above the highest, and the rule stops code pushes for an hour at 3. It is read again at about 1:35 AM; the outcome is in the ledger and at the end of this section.
+
+- **Sets tab with a wallet.** A wallet with 291 sets is 50,972 px on a phone (one card a row), the only one of Top Shot's eight tabs over 10,000 px with a wallet loaded. The change lists the first 24 in the chosen sort on a phone, then "Show all 291 sets"; a desktop lists them all.
+
+**Audits.** 19 pages at 8:55 PM and 28 more at 10:19 PM, signed out, production, 390 px (the first also at 320): no sideways scroll on any of the 47. Every Insights board's intro was measured (22 to 115 words; nine over 60). Every Top Shot tab was measured with a wallet loaded at 11:30 PM (Packs 5,203 px, Hot Floors 3,823, Market 9,308, Sniper 8,772, Play 1,797, Analytics 9,653, Sets 50,972).
+
+**Pacing.** Code pushes at 9:47 PM and 11:22 PM (the one before them 8:22 PM). The other session deployed code at 10:50 PM and 12:02 AM; each of this session's pushes went out more than 30 minutes after the other's deploy and more than an hour after its own last. Statement-timeout kills in the 65 minutes before each push: 2 (against 0, 0, 2 on the three days before) and 1 (against 4, 1, 2). At 12:34 AM the same read was 5 against 1, 0, 1, and the third push stopped there.
+
+## 5. What is still open
+
+1. **A real phone.** Everything was read in emulation (a phone profile in headless Chromium signed out; a CSS emulation signed in). Trevor's own phone is the first real one. The "More" clamp is the one piece that depends on the browser's own line clamping; if it does not clamp in Safari the paragraph simply shows whole.
+2. **Board intros that carry a caution**: Trade-In Auctions (115 words, 279 px on a phone), Top Shot This (75 words, 203 px), Below FMV (63 words, 167 px). Shortening them is an edit of what each says, not a fold. Not done at night.
+3. **Fast Break recap on a phone**: readable now, but the Cleared column needs a sideways scroll. A stacked row (night, lineups and cleared on one line, the target under them) is the layout a phone wants; it needs the table's cell borders moved to the row first.
+4. **Sniper tab**: about 790 px of controls above the first deal on a phone. Each control is in use; nothing was folded.
 
 ## Queued for Trevor / Claude Code
 
