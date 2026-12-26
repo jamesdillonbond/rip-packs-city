@@ -1,6 +1,4 @@
--- DB invariant: the 2332 pack model's stored row (QUEUED 2026-12-25, not applied).
--- Goes with docs/pending-sql/20261225-panini-pack-ev-model-stored-row.sql and moves to
--- supabase/tests/ when that file is applied.
+-- DB invariant: the 2332 pack model's stored row (2026-12-25; applied 2026-12-26).
 --   public.refresh_panini_pack_ev_model_store()  reads the live model once and stores its row
 --   public.panini_pack_ev_model                  what panini_pack_ev_board cross-joins
 -- Claims they must keep:
@@ -20,9 +18,15 @@
 --      VIEW raises 42P16 otherwise, and here it runs against a stand-in with today's columns).
 --   9. anon and authenticated reach none of it; the service role reads the view in both states.
 --
--- The store, the refresher and the replaced view below are VERBATIM from the queued file.
+-- The store, the refresher and the replaced view below are VERBATIM from the committed migration
+-- (supabase/migrations/20261226155126_audit_20261225_panini_pack_ev_model_stored_row.sql; lines
+-- 136 to 155, 157 to 199 and 212 to 234).
+-- __tests__/db-invariants-drift-guard.test.ts fails CI on drift OF THE FUNCTION. It reads functions
+-- and procedures only: the store's CREATE TABLE and the replaced view are copies it cannot see.
 -- The live view is a stand-in shaped like the real one (one aggregate over a scan), with a
--- counter in the scan so a re-run of it can be seen.
+-- counter in the scan so a re-run of it can be seen. The migration's own guard block, its
+-- cron.schedule call, its pipeline_cadence_watchlist row and its post-condition block are not
+-- run here: no claim above reads them (the post-conditions are asserted below as claims 8 and 9).
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
 
@@ -90,7 +94,7 @@ CREATE VIEW public.board_t WITH (security_invoker = on) AS
  SELECT p.id, m.hobby_actual_ev FROM public.pack_state_t p LEFT JOIN public.panini_pack_ev_model m ON true;
 GRANT SELECT ON TABLE public.board_t TO service_role;
 
--- ── VERBATIM from the queued file ─────────────────────────────────────────────
+-- ── VERBATIM from the migration: the store (lines 136 to 155) ────────────────
 CREATE TABLE public.panini_pack_ev_model_store (
   id                  boolean          PRIMARY KEY DEFAULT true CHECK (id),
   silver_ev           numeric,
@@ -112,6 +116,7 @@ ALTER TABLE public.panini_pack_ev_model_store ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.panini_pack_ev_model_store FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON TABLE public.panini_pack_ev_model_store TO service_role;
 
+-- >>> BEGIN verbatim refresh_panini_pack_ev_model_store (keep byte-identical to the migration) >>>
 CREATE FUNCTION public.refresh_panini_pack_ev_model_store()
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -152,10 +157,12 @@ EXCEPTION WHEN query_canceled OR OTHERS THEN
   RETURN jsonb_build_object('ok', false, 'written', 0, 'error', SQLERRM, 'sqlstate', SQLSTATE);
 END
 $fn$;
+-- <<< END verbatim refresh_panini_pack_ev_model_store <<<
 
 REVOKE EXECUTE ON FUNCTION public.refresh_panini_pack_ev_model_store() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.refresh_panini_pack_ev_model_store() TO postgres;
 
+-- ── VERBATIM from the migration: the replaced view (lines 212 to 234) ────────
 CREATE OR REPLACE VIEW public.panini_pack_ev_model WITH (security_invoker = on) AS
  WITH live AS MATERIALIZED (
    -- MATERIALIZED on purpose: the board cross-joins this view to every pack, and a materialized

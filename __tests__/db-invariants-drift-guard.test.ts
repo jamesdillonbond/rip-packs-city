@@ -15,6 +15,41 @@ const root = process.cwd()
 
 const PINS = [
   {
+    // Added 2026-12-26 (new). One md5 over what the Top Shot name walk reads: player ids, both name columns, each alias
+    // and the player it points at. Not the sync stamp, not created_at, not an alias's source.
+    fn: "match_topshot_players_inputs_fingerprint",
+    test: "supabase/tests/match_topshot_players_run.sql",
+    migration: "supabase/migrations/20261226154804_audit_20261226_match_topshot_players_gate_reads_names_not_the_sync_stamp.sql",
+  },
+  {
+    // Added 2026-12-26 (its first pin). The walk's gate compares that fingerprint: a sync that changes no name leaves it
+    // shut; a renamed, added or removed player and any change to the alias set open it once; forced run at 6 d 22 h.
+    fn: "match_topshot_players_run",
+    test: "supabase/tests/match_topshot_players_run.sql",
+    migration: "supabase/migrations/20261226154804_audit_20261226_match_topshot_players_gate_reads_names_not_the_sync_stamp.sql",
+  },
+  {
+    // Added 2026-12-26. The census's stats run also stores each wallet's eleven best-rated Player ids, best first, and
+    // clears them with best_overall.
+    fn: "mfl_refresh_squad_stats",
+    test: "supabase/tests/mfl_club_owner_top_eleven.sql",
+    migration: "supabase/migrations/20261226154858_audit_20261226_mfl_club_owner_reads_stored_top_eleven.sql",
+  },
+  {
+    // Added 2026-12-26. A Club's owner panel reads the stored eleven only when the stats run is at or after the wallet's
+    // last census write; all 400 Clubs answer as the replaced function did, the one difference pinned as a difference.
+    fn: "get_mfl_club_owner",
+    test: "supabase/tests/mfl_club_owner_top_eleven.sql",
+    migration: "supabase/migrations/20261226154858_audit_20261226_mfl_club_owner_reads_stored_top_eleven.sql",
+  },
+  {
+    // Added 2026-12-26 (new). Reads the 2332 pack model once and stores its row; a failed, killed, empty or doubled read
+    // leaves the stored row. The replaced VIEW in the same pin file is outside this guard (functions only).
+    fn: "refresh_panini_pack_ev_model_store",
+    test: "supabase/tests/panini_pack_ev_model_store.sql",
+    migration: "supabase/migrations/20261226155126_audit_20261225_panini_pack_ev_model_stored_row.sql",
+  },
+  {
     // Added 2026-12-25 (new). Runs the Analytics pack-summary walk once and stores the answer; a failed walk leaves the row.
     fn: "refresh_analytics_packs_summary_store",
     test: "supabase/tests/analytics_packs_summary_store.sql",

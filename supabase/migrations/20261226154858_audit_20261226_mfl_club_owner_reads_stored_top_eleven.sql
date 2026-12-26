@@ -3,6 +3,9 @@
 -- APPLIED 2026-12-26 7:48 AM PT (Claude Code cloud, evening-audit thread) on Trevor's "Fix it all" of ~7:43 AM PT;
 -- production recorded it as version 20261226154858. The "Written" and "When applied" lines below are as queued.
 -- Read back 7:49 AM PT: md5(prosrc) of both functions equals the bodies in this file.
+-- 8:25 AM PT, file only: the two declaration lines were lower case as applied and say CREATE OR REPLACE FUNCTION in
+-- capitals now, because the drift guard and the two pin checks look for that text in capitals. Nothing was re-applied;
+-- the casing of a declaration line is not stored in the function (docs/reference/testing-and-ci.md).
 -- Written 2026-12-26 ~5:50 AM PT (Claude Code cloud, evening-audit thread). Tried on a local Postgres 16
 -- (results at the end); not tried on production: it adds a column and replaces two functions, which his
 -- "Apply it" of 12-25 11:10 AM did not cover.
@@ -89,7 +92,7 @@ alter table public.mfl_wallet_holdings add column if not exists top11_ids bigint
 comment on column public.mfl_wallet_holdings.top11_ids is
   'Ids of the wallet''s eleven best-rated Players, best first, as ranked by mfl_refresh_squad_stats at stats_at (fewer when under eleven are rated; NULL when none is rated or the run has not reached the wallet). get_mfl_club_owner reads them only when stats_at >= checked_at.';
 
-create or replace function public.mfl_refresh_squad_stats()
+CREATE OR REPLACE FUNCTION public.mfl_refresh_squad_stats()
 returns jsonb
 language plpgsql
 security invoker
@@ -165,7 +168,7 @@ begin
 end
 $$;
 
-create or replace function public.get_mfl_club_owner(p_club_id bigint)
+CREATE OR REPLACE FUNCTION public.get_mfl_club_owner(p_club_id bigint)
 returns jsonb
 language sql
 stable
