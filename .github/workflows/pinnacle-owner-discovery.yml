@@ -1,26 +1,29 @@
 name: Pinnacle Owner Discovery + Edition Resolver
 
-# ⭐ 2026-12-02: step 1 is now PRIMARILY pg_cron `rpc-pinnacle-owner-discovery` (job 975, 9,29,49 * * * *,
-# blocks=6000, Vault gate `cron_gate_key('pinnacle-owner-discovery')`, migration 20261203014606). GitHub was
-# delivering this schedule ~1-3x/day, which would have taken years to walk the Deposit scan back to the floor.
-# This workflow stays as a BACKSTOP for both steps (idempotent upserts; the scan holds its cursor on a partial
-# window). Unschedule job 975 once the scan reaches the access-node floor (~block 137,390,342; runs go ok=false).
+# ✅ 2026-12-25: THE BACKWARD OWNER SCAN IS FINISHED, and its step is gone from this workflow.
+# pinnacle-owner-discovery walked Pinnacle.Deposit events back to the access node's oldest block
+# (cursor 137,390,290; the node serves from 137,390,342). From 12-19 every run got HTTP 404 on its first
+# chunk, held the cursor and still reported ok with 0 blocks scanned, 76 times a day, so the cue the
+# 12-02 note promised ("runs go ok=false") never came; the sentinel's Zero-Yield Lanes arm caught it on
+# 12-25. pg_cron job 975 `rpc-pinnacle-owner-discovery` is deactivated (migration
+# audit_20261225_pinnacle_owner_discovery_backward_scan_finished). New deposits are the forward lane's
+# (pinnacle-owner-discovery-forward, cron-job.org 27,57). The workflow keeps its name and file because
+# the scheduler heartbeat and the docs key on them; what it runs now is the resolver alone.
+# ⚠ If the scan is ever pointed at a node with older history, fix the function first: a failed first
+# chunk must be recorded ok=false (supabase/functions/pinnacle-owner-discovery/index.ts, the `break`).
 #
-# Two Supabase edge functions run on a staggered 6,26,46 cron (off the :00 rush):
-#   1. pinnacle-owner-discovery scans A.edf9df96c92f4595.Pinnacle.Deposit
-#      events backward in 2000-block windows and upserts nft_id → owner pairs
-#      into pinnacle_ownership_snapshots.
-#   2. pinnacle-nft-resolver drains pinnacle_sales rows with edition_id IS NULL
-#      whose nft_id has a matching ownership snapshot, calls
-#      resolve-pinnacle-nft.cdc at the Flow Access API, and promotes the
-#      resolved edition_key into pinnacle_nft_map + pinnacle_sales.
+# One Supabase edge function runs on a staggered 6,26,46 cron (off the :00 rush):
+#   pinnacle-nft-resolver drains pinnacle_sales rows with edition_id IS NULL
+#   whose nft_id has a matching ownership snapshot, calls
+#   resolve-pinnacle-nft.cdc at the Flow Access API, and promotes the
+#   resolved edition_key into pinnacle_nft_map + pinnacle_sales.
 #
-# Both functions are idempotent and authenticated with the INGEST_SECRET_TOKEN
-# Bearer token, matching the convention used by the other RPC edge functions.
+# It is idempotent and authenticated with the INGEST_SECRET_TOKEN Bearer token,
+# matching the convention used by the other RPC edge functions.
 #
 # ⚠ SCHEDULE COLLISION, acknowledged (CI audit 2026-09-02): cron-job.org's
 # "RPC Pinnacle NFT Resolver" also calls pinnacle-nft-resolver every 5 minutes
-# (6,11,…,56), so step 2 here lands on the SAME minute as that job on every
+# (6,11,…,56), so the step here lands on the SAME minute as that job on every
 # tick (docs/operations/cron-schedule.md). Harmless today: the function is
 # idempotent and GitHub sheds this schedule to ~5–7 fires/day (R61), so the
 # overlap is a handful of double-calls daily. It is the backstop for the
@@ -35,10 +38,6 @@ on:
     - cron: "6-6,26,46 * * * *"
   workflow_dispatch:
     inputs:
-      blocks_per_run:
-        description: "Blocks per run for owner discovery"
-        required: false
-        default: "2000"
       resolver_batch_size:
         description: "Batch size for the NFT resolver"
         required: false
@@ -54,7 +53,7 @@ concurrency:
 jobs:
   pipeline:
     runs-on: ubuntu-latest
-    # Two steps at --max-time 300 each; 10 cut the resolver at the job wall.
+    # One step at --max-time 300 (two until 12-25, when 10 cut the resolver at the job wall).
     timeout-minutes: 12
     steps:
       # ⭐ REPO-WIDE SCHEDULER HEARTBEAT (2026-12-02). One `gha-schedule-heartbeat`
@@ -95,17 +94,6 @@ jobs:
           esac
       # The composite below is local, so the tree must be checked out first.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Owner Discovery — scan Pinnacle.Deposit events backward
-        env:
-          BLOCKS: ${{ github.event.inputs.blocks_per_run || '2000' }}
-        uses: ./.github/actions/rpc-call
-        with:
-          url: "https://bxcqstmqfzmuolpuynti.supabase.co/functions/v1/pinnacle-owner-discovery?blocks=${{ github.event.inputs.blocks_per_run || '2000' }}"
-          token: ${{ secrets.INGEST_SECRET_TOKEN }}
-          label: Owner discovery
-          method: GET
-          max-time: "300"
-
       - name: NFT Resolver — resolve (nft_id, owner) pairs into edition_keys
         env:
           BATCH: ${{ github.event.inputs.resolver_batch_size || '25' }}

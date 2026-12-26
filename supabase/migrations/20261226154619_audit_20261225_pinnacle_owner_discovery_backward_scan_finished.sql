@@ -1,6 +1,8 @@
 -- audit_20261225_pinnacle_owner_discovery_backward_scan_finished
 --
--- QUEUED FOR TREVOR. NOT APPLIED. Nothing here runs until he says so.
+-- APPLIED 2026-12-26 7:46 AM PT (Claude Code cloud, evening-audit thread) on Trevor's "Fix it all" of ~7:43 AM PT;
+-- production recorded it as version 20261226154619. The "Written" and "When applied" lines below are as queued.
+-- The workflow change named below went in with the commit that added this file.
 -- Written 2026-12-25 ~4:20 PM PT (Claude Code cloud, evening-audit thread). Auto mode refused the
 -- apply_migration call at 4:21 PM PT, so this waits for his word; nothing else was tried.
 -- When applied: name the migration audit_20261225_pinnacle_owner_discovery_backward_scan_finished, copy this

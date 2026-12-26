@@ -1,6 +1,7 @@
 -- audit_20261226_board_liveness_two_floor_budgets_rebaselined
 --
--- QUEUED FOR TREVOR. NOT APPLIED. Nothing here runs until he says so.
+-- APPLIED 2026-12-26 7:45 AM PT (Claude Code cloud, evening-audit thread) on Trevor's "Fix it all" of ~7:43 AM PT;
+-- production recorded it as version 20261226154517. The "Written" and "When applied" lines below are as queued.
 -- Written 2026-12-26 ~1:30 AM PT (Claude Code cloud, evening-audit thread). Production was read, not written.
 -- When applied: name the migration audit_20261226_board_liveness_two_floor_budgets_rebaselined and copy this
 -- file to supabase/migrations/<recorded version>_<that name>.sql.

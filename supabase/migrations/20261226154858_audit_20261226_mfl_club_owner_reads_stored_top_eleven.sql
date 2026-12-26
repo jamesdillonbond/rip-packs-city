@@ -1,6 +1,8 @@
 -- audit_20261226_mfl_club_owner_reads_stored_top_eleven
 --
--- QUEUED FOR TREVOR. NOT APPLIED. Nothing here runs until he says so.
+-- APPLIED 2026-12-26 7:48 AM PT (Claude Code cloud, evening-audit thread) on Trevor's "Fix it all" of ~7:43 AM PT;
+-- production recorded it as version 20261226154858. The "Written" and "When applied" lines below are as queued.
+-- Read back 7:49 AM PT: md5(prosrc) of both functions equals the bodies in this file.
 -- Written 2026-12-26 ~5:50 AM PT (Claude Code cloud, evening-audit thread). Tried on a local Postgres 16
 -- (results at the end); not tried on production: it adds a column and replaces two functions, which his
 -- "Apply it" of 12-25 11:10 AM did not cover.

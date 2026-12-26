@@ -1,6 +1,8 @@
 -- audit_20261226_match_topshot_players_gate_reads_names_not_the_sync_stamp
 --
--- QUEUED FOR TREVOR. NOT APPLIED. Nothing here runs until he says so.
+-- APPLIED 2026-12-26 7:48 AM PT (Claude Code cloud, evening-audit thread) on Trevor's "Fix it all" of ~7:43 AM PT;
+-- production recorded it as version 20261226154804. The "Written" and "When applied" lines below are as queued.
+-- Read back 7:48 AM PT: md5(prosrc) of both functions equals the bodies in this file.
 -- Written 2026-12-26 ~1:20 AM PT (Claude Code cloud, evening-audit thread). Tried only on a throwaway local
 -- Postgres 16 (the .test.sql beside this file); production was read, not written.
 -- When applied: name the migration audit_20261226_match_topshot_players_gate_reads_names_not_the_sync_stamp

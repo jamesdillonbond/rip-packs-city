@@ -1,7 +1,9 @@
 -- 2026-12-25: the 2332 pack model's ONE ROW gets a STORED COPY, refreshed every 15 minutes by pg_cron,
 -- so a visitor's read of the Panini pack board no longer prices 5,245 cards one by one.
 --
--- QUEUED FOR TREVOR. NOT APPLIED. Nothing here runs until he says so.
+-- APPLIED 2026-12-26 7:51 AM PT (Claude Code cloud, evening-audit thread) on Trevor's "Fix it all" of ~7:43 AM PT;
+-- production recorded it as version 20261226155126. The "Written" and "When applied" lines below are as queued.
+-- A first try at 7:50 AM PT hit this file's own 3 s lock timeout (55P03) and rolled back whole; the second applied.
 --
 -- WHAT WAS MEASURED (2026-12-25, all times PT)
 --   /api/panini-pack-market answered "panini-pack-market/ev read exceeded 8000ms" three times in 23

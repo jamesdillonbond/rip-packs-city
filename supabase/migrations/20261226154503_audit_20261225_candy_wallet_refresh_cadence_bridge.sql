@@ -1,6 +1,7 @@
 -- audit_20261225_candy_wallet_refresh_cadence_bridge
 --
--- QUEUED FOR TREVOR. NOT APPLIED. Nothing here runs until he says so.
+-- APPLIED 2026-12-26 7:45 AM PT (Claude Code cloud, evening-audit thread) on Trevor's "Fix it all" of ~7:43 AM PT;
+-- production recorded it as version 20261226154503. The "Written" and "When applied" lines below are as queued.
 -- Written 2026-12-25 ~5:15 PM PT (Claude Code cloud, evening-audit thread). Not tried: it is a production
 -- write his "Apply it" of 11:10 AM did not cover.
 -- When applied: name the migration audit_20261225_candy_wallet_refresh_cadence_bridge and copy this file to

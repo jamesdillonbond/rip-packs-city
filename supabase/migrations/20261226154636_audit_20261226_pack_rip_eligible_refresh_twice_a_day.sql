@@ -1,6 +1,7 @@
 -- audit_20261226_pack_rip_eligible_refresh_twice_a_day
 --
--- QUEUED FOR TREVOR. NOT APPLIED. Nothing here runs until he says so.
+-- APPLIED 2026-12-26 7:46 AM PT (Claude Code cloud, evening-audit thread) on Trevor's "Fix it all" of ~7:43 AM PT;
+-- production recorded it as version 20261226154636. The "Written" and "When applied" lines below are as queued.
 -- Written 2026-12-26 ~3:05 AM PT (Claude Code cloud, evening-audit thread). Tried on a local Postgres with a
 -- stand-in cron schema (six cases, listed at the end); not tried on production: it is a schedule change and a
 -- data write his "Apply it" of 12-25 11:10 AM did not cover.
