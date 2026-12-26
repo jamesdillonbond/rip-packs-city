@@ -286,7 +286,7 @@ describe("NotificationsClient — only switches a sender honours are offered (20
     render(<NotificationsClient />)
     await waitFor(() => expect(screen.getByText("collector@example.com")).toBeTruthy())
     expect(screen.queryByText(/isn.t sending it yet|first send/)).toBeNull()
-    expect(screen.getByText(/Monday morning/)).toBeTruthy()
+    expect(screen.getByText(/One email a week, on Monday or Tuesday morning/)).toBeTruthy()
     const alertsLinks = screen.getAllByRole("link", { name: "Alerts" })
     expect(alertsLinks.length).toBeGreaterThanOrEqual(1)
     expect(alertsLinks[0].getAttribute("href")).toBe("/alerts")

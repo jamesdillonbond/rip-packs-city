@@ -108,6 +108,9 @@ const digestLog = () => h.rpcCalls.find((c) => c.name === "log_pipeline_run")?.a
 
 let fetchMock: ReturnType<typeof vi.fn>
 beforeEach(() => {
+  // 2026-12-26: a Monday run holds the Tuesday half, so the clock is pinned to a Tuesday (12-29), where a run
+  // mails everyone not yet mailed. The Monday split has its own suite: api-cron-weekly-digest-two-days.test.ts.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-29T16:33:00Z") })
   h.cfg = { movers: [], moversError: null, emailSubQueue: [], alertSentQueue: [], emailInsertErr: null, alertInsertErr: null, claimRows: undefined, claimErr: null, markErr: null, packRows: undefined }
   h.ops = []
   h.rpcCalls = []
@@ -120,6 +123,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock)
 })
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   delete process.env.WEEKLY_DIGEST_ENABLED
 })

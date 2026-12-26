@@ -115,7 +115,7 @@ describe("ui field dictionary — cost basis and the weekly email (2026-11-09)",
   it("'when does the weekly email send' reaches the weekly email entry", () => {
     const hit = lookupUiField("when does the weekly portfolio email go out", "email settings")[0]
     expect(hit?.id).toBe("email.weekly-portfolio-email")
-    expect(hit?.meaning).toMatch(/Monday morning/)
+    expect(hit?.meaning).toMatch(/Monday or Tuesday morning/)
   })
   // 2026-12-23: a collector whose email read "+61 %" for one first-priced 1-of-1 would ask exactly this.
   it("'why did my weekly email say my portfolio jumped' reaches the entry, which explains the two non-market lines", () => {

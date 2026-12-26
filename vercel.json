@@ -8,7 +8,7 @@
     },
     {
       "path": "/api/cron/weekly-digest",
-      "schedule": "33 16 * * 1"
+      "schedule": "33 16 * * 1,2"
     },
     {
       "path": "/api/cron/day1-onboarding",

@@ -9,11 +9,11 @@ import {
 } from "./helpers/route-harness"
 
 // Deep test for GET /api/check-alerts — drives the deferred alert sweep
-// (pipeline-health notify with 60-min debounce + FMV alert emails with 6h
-// cooldown) by capturing after(). Pins the alerting contracts that matter when
+// (pipeline-health notify, each problem told once per repeat window) by
+// capturing after(). Pins the alerting contracts that matter when
 // everything else is on fire:
 //   - hot alerts actually reach both channels and stamp the debounce record;
-//   - a debounced alert set sends NOTHING;
+//   - problems already told send NOTHING;
 //   - all-channels-failed does NOT stamp the debounce (so the next tick retries)
 //     and the run logs ok=false;
 //   - a throw anywhere still writes a pipeline_runs row (the 2026-06-11 class).
@@ -57,6 +57,8 @@ async function runDeferred() {
   for (const cb of cbs) await cb()
 }
 
+import { alertHash, type PipelineAlert } from "@/lib/alerts/pipeline-alert-repeat"
+
 type Fixtures = Parameters<typeof makeInstrumentedSupabaseFixture>[0]
 
 function install(fixtures: Fixtures, opts?: { failWrites?: string[] }) {
@@ -91,13 +93,17 @@ const HOT_ALERTS = [
   { type: "slow", detail: "p95 rising", pipeline: "offers-sweep", severity: "info" },
 ]
 
+/** Memory rows saying these problems were told `hoursAgo` hours ago. */
+const told = (alerts: PipelineAlert[], hoursAgo: number) =>
+  alerts.map((a) => ({ alert_hash: alertHash(a), sent_at: new Date(Date.now() - hoursAgo * 3_600_000).toISOString(), severity: a.severity }))
+
 const NO_FMV_TRIGGERS = { "rpc:check_triggered_fmv_alerts": { data: { total_triggered: 0, triggered_alerts: [] }, error: null } }
 
 describe("GET /api/check-alerts — deferred sweep", () => {
   it("202-acks, notifies both channels on hot alerts, stamps the debounce record, logs ok=true", async () => {
     const { rpcCalls, writes } = install({
       "rpc:get_pipeline_alerts": { data: HOT_ALERTS, error: null },
-      alert_notifications_sent: { data: null, error: null }, // no prior send in window
+      alert_notifications_sent: { data: [], error: null }, // no prior send in window
       ...NO_FMV_TRIGGERS,
     })
     const f = stubFetch([telegramOk, resendOk])
@@ -116,19 +122,20 @@ describe("GET /api/check-alerts — deferred sweep", () => {
     expect(tgBody.text).not.toContain("offers-sweep")
     expect(f.calls.some((c) => c.url.includes("api.resend.com"))).toBe(true)
 
-    // Debounce record stamped with the hot count + severity rollup.
+    // One memory row per problem, each with its own severity.
     const stamp = writes.alert_notifications_sent?.find((w) => w.method === "upsert")
-    expect(stamp?.rows[0]).toMatchObject({ severity: "critical", pipeline_count: 2 })
+    expect(stamp?.rows.map((x) => x.body_preview)).toEqual(["critical|topshot-sales-indexer|cron_silent", "high|wmc-fmv-populate|fail_streak"])
+    expect(stamp?.options).toMatchObject({ onConflict: "alert_hash" })
 
     const log = terminalLog(rpcCalls)
     expect(log).toMatchObject({ p_pipeline: "check-alerts", p_ok: true, p_rows_written: 2 })
   })
 
-  it("a debounced alert set sends nothing and reports debounced", async () => {
+  it("problems already told inside their window send nothing and report debounced", async () => {
     const { rpcCalls, writes } = install({
       "rpc:get_pipeline_alerts": { data: HOT_ALERTS, error: null },
       alert_notifications_sent: {
-        data: { alert_hash: "x", sent_at: new Date().toISOString() },
+        data: told(HOT_ALERTS.slice(0, 2), 1),
         error: null,
       },
       ...NO_FMV_TRIGGERS,
@@ -148,7 +155,7 @@ describe("GET /api/check-alerts — deferred sweep", () => {
   it("all-channels-failed does NOT stamp the debounce record and logs ok=false (next tick retries)", async () => {
     const { rpcCalls, writes } = install({
       "rpc:get_pipeline_alerts": { data: HOT_ALERTS, error: null },
-      alert_notifications_sent: { data: null, error: null },
+      alert_notifications_sent: { data: [], error: null },
       ...NO_FMV_TRIGGERS,
     })
     stubFetch([
@@ -321,7 +328,7 @@ describe("GET /api/check-alerts — pipeline-alert edge branches", () => {
   it("one channel failing still notifies + stamps the debounce and records channel_errors", async () => {
     const { rpcCalls, writes } = install({
       "rpc:get_pipeline_alerts": { data: HOT_ALERTS, error: null },
-      alert_notifications_sent: { data: null, error: null },
+      alert_notifications_sent: { data: [], error: null },
       ...NO_FMV_TRIGGERS,
     })
     // Telegram ok, Resend (email) fails — not both, so the debounce still stamps.
@@ -348,7 +355,7 @@ describe("GET /api/check-alerts — pipeline-alert edge branches", () => {
     }))
     const { rpcCalls, writes } = install({
       "rpc:get_pipeline_alerts": { data: many, error: null },
-      alert_notifications_sent: { data: null, error: null },
+      alert_notifications_sent: { data: [], error: null },
       ...NO_FMV_TRIGGERS,
     })
     const f = stubFetch([telegramOk, resendOk])
@@ -360,7 +367,7 @@ describe("GET /api/check-alerts — pipeline-alert edge branches", () => {
     const tgBody = JSON.parse(String(tgCall!.init?.body))
     expect(tgBody.text).toContain("and 1 more")
     const stamp = writes.alert_notifications_sent?.find((w) => w.method === "upsert")
-    expect(stamp?.rows[0]).toMatchObject({ pipeline_count: 13 })
+    expect(stamp?.rows).toHaveLength(13)
     const log = terminalLog(rpcCalls)
     expect(log?.p_ok).toBe(true)
   })
@@ -393,7 +400,7 @@ describe("R123: the debounce marker's own failures reach the run row", () => {
     const { rpcCalls, writes } = install({
       "rpc:get_pipeline_alerts": { data: HOT_ALERTS, error: null },
       alert_notifications_sent: [
-        { data: null, error: null }, // read: nothing in the window
+        { data: [], error: null }, // read: nothing told yet
         { data: null, error: { message: "permission denied for table alert_notifications_sent" } }, // upsert rejected
       ],
       ...NO_FMV_TRIGGERS,
@@ -427,5 +434,68 @@ describe("R123: the debounce marker's own failures reach the run row", () => {
     const log = terminalLog(rpcCalls) as Record<string, any>
     expect(log.p_ok).toBe(true)
     expect(log.p_extra.pipeline_alerts.debounce_error).toContain("debounce read")
+  })
+})
+
+// ── 2026-12-26: a problem is told once, not every time the MIX of problems changes ───────────
+// The old key was the whole set for 60 minutes, so one problem that comes and goes re-sent every other
+// one with it (12-25 UTC: 31 emails about 5 problems).
+describe("GET /api/check-alerts — repeats", () => {
+  const UFC = { type: "failure_rate", detail: "5/9 runs failed (55.6%)", pipeline: "ufc-aptos-census", severity: "high" }
+  const CANDY = { type: "edge_fn_http_error", detail: "3 of 8 returned HTTP 403", pipeline: "candy-owner-cards-upstream-403", severity: "high" }
+  const run = async (alerts: PipelineAlert[], memory: unknown) => {
+    const spy = install({ "rpc:get_pipeline_alerts": { data: alerts, error: null }, alert_notifications_sent: memory as any, ...NO_FMV_TRIGGERS })
+    const f = stubFetch([telegramOk, resendOk])
+    await GET(reqAuthed())
+    await runDeferred()
+    const mail = f.calls.filter((c) => c.url.includes("api.resend.com")).map((c) => JSON.parse(String(c.init?.body)))
+    const tg = f.calls.filter((c) => c.url.includes("api.telegram.org")).map((c) => JSON.parse(String(c.init?.body)).text as string)
+    const stamped = (spy.writes.alert_notifications_sent ?? []).flatMap((w) => w.rows.map((x) => x.body_preview))
+    return { mail, tg, stamped, log: terminalLog(spy.rpcCalls) as Record<string, any> }
+  }
+
+  it("a told problem joining or leaving the set sends nothing", async () => {
+    for (const set of [[UFC], [UFC, CANDY], [CANDY]]) {
+      const r = await run(set, { data: told([UFC, CANDY], 3), error: null })
+      expect(r.mail).toHaveLength(0)
+      expect(r.tg).toHaveLength(0)
+      expect(r.log.p_extra.pipeline_alerts).toMatchObject({ debounced: true, alerts_held: set.length })
+    }
+  })
+
+  it("a new problem goes out at once, alone in the subject, and names the others as already reported", async () => {
+    const r = await run([UFC, CANDY], { data: told([UFC], 3), error: null })
+    expect(r.mail).toHaveLength(1)
+    expect(r.mail[0].subject).toBe("[RPC] 1 pipeline alert: candy-owner-cards-upstream-403")
+    expect(r.mail[0].html).toContain("Already reported, still open: ufc-aptos-census")
+    expect(r.tg[0]).toContain("New: <b>candy-owner-cards-upstream-403</b>")
+    expect(r.tg[0]).toContain("Already reported, still open: ufc-aptos-census")
+    // Only the problem that was sent restarts its clock.
+    expect(r.stamped).toEqual(["high|candy-owner-cards-upstream-403|edge_fn_http_error"])
+    expect(r.log.p_extra.pipeline_alerts).toMatchObject({ notified: ["new|candy-owner-cards-upstream-403|edge_fn_http_error"], alerts_held: 1 })
+  })
+
+  it("a told problem that turns critical goes out at once and says so", async () => {
+    const r = await run([{ ...UFC, severity: "critical" }], { data: told([UFC], 1), error: null })
+    expect(r.mail).toHaveLength(1)
+    expect(r.mail[0].html).toContain("Now critical")
+    expect(r.stamped).toEqual(["critical|ufc-aptos-census|failure_rate"])
+  })
+
+  it("a problem still open after a day is sent again, marked still open", async () => {
+    const r = await run([UFC], { data: told([UFC], 24.1), error: null })
+    expect(r.mail[0].subject).toBe("[RPC] 1 pipeline alert still open: ufc-aptos-census")
+    expect(r.mail[0].html).toContain("Still open")
+  })
+
+  it("two rows of one problem write one memory row (Postgres refuses an upsert that hits a row twice)", async () => {
+    const r = await run([UFC, { ...UFC, detail: "again" }], { data: [], error: null })
+    expect(r.stamped).toHaveLength(1)
+  })
+
+  it("a memory answer that is not a list is not \"never told\": it sends and the run row says so", async () => {
+    const r = await run([UFC], { data: null, error: null })
+    expect(r.mail).toHaveLength(1)
+    expect(r.log.p_extra.pipeline_alerts.debounce_error).toContain("unexpected payload shape")
   })
 })

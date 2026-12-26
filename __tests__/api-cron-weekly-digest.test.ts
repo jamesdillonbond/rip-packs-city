@@ -69,6 +69,9 @@ async function load() {
 }
 
 beforeEach(() => {
+  // 2026-12-26: a Monday run holds the Tuesday half, so the clock is pinned to a Tuesday (12-29), where a run
+  // mails everyone not yet mailed. The Monday split has its own suite: api-cron-weekly-digest-two-days.test.ts.
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-29T16:33:00Z") })
   ;(h.state as any).repricing = undefined
   ;(h.state as any).newlyPriced = undefined
   h.state.movers = []
@@ -80,7 +83,7 @@ beforeEach(() => {
   process.env.RPC_SENDER_POSTAL_ADDRESS = "PO Box 123, Portland, OR 97201"
   delete process.env.WEEKLY_DIGEST_ENABLED
 })
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
 
 describe("weekly-digest — auth", () => {
   it("401s without a token", async () => {

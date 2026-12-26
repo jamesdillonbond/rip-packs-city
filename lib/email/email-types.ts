@@ -10,7 +10,7 @@ export const EMAIL_TYPES = {
   digest: {
     column: "digest_weekly",
     label: "Weekly digest",
-    description: "One email on Monday morning with how your saved wallets' value moved over the week.",
+    description: "One email a week, on Monday or Tuesday morning, with how your saved wallets' value moved over the week.",
   },
   challenges: {
     column: "challenge_emails",

@@ -25,6 +25,11 @@
 //     'sent' after (claimEmailDelivery, 2026-11-02). Never 'pending', so the generic alerts-send sender — which only claims
 //     'pending' rows — never touches these.
 //
+// TWO DAYS (2026-12-26): vercel.json runs this Mondays and Tuesdays. The Monday run mails the
+// Monday half and holds the rest; the Tuesday run mails everyone not yet mailed this week
+// (lib/emails/weekly-send-day.ts). "This week" is each member's last 7 days of snapshots, whatever
+// the day, so the Tuesday half's figures are their own 7 days.
+//
 // Auth: Bearer ${INGEST_SECRET_TOKEN} or ${CRON_SECRET}. Method: POST or GET.
 
 import { bearerMatches } from "@/lib/auth/bearer-secret"
@@ -35,6 +40,7 @@ import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat";
 import { commercialSendBlockedReason, commercialSenderLine, REPLY_TO } from "@/lib/emails/sender-identity";
 import { emailLink } from "@/lib/emails/email-link";
 import { emailBrandHeader } from "@/lib/emails/brand";
+import { heldForTuesday } from "@/lib/emails/weekly-send-day";
 import { buildNewItemsBlock } from "@/lib/emails/weekly-digest-news";
 import { buildWeeklyAlertBlock, loadAlertSuggestion, type AlertSuggestion } from "@/lib/emails/alert-suggestion";
 import { buildWeeklyPacksBlock, loadPackWeek, weeklyHeadline, type PackWeek } from "@/lib/emails/weekly-packs";
@@ -276,19 +282,21 @@ async function run(req: NextRequest) {
   const days = Number(sp.get("days") ?? DEFAULT_DAYS) || DEFAULT_DAYS;
   const enabled = process.env.WEEKLY_DIGEST_ENABLED === "1";
   const startedAt = new Date().toISOString();
-  const bucket = weekBucket(new Date());
+  const runDate = new Date();
+  const bucket = weekBucket(runDate);
 
   // ── Dry run: preview the exact recipient list (post unsubscribe + dedup), send nothing.
   if (dry) {
     try {
       const movers = await loadMovers(minAbsPct, days);
+      const due = movers.filter((m) => !heldForTuesday(m.user_id, runDate));
       const seen = new Set<string>();
       const would: Array<{ email: string; delta_pct: number | null; latest_fmv: number | null; alert_player: string | null; sealed_packs_usd: number | null; panini_usd: number | null; repricing_usd: number | null; newly_priced_usd: number | null }> = [];
       let unsub = 0;
       let dedup = 0;
       let unverified = 0; // dedup read failed: the live run would skip these too
       let incomplete = 0; // a figure the email prints was not read: the live run skips these
-      for (const m of movers) {
+      for (const m of due) {
         const email = (m.email as string).toLowerCase();
         if (seen.has(email)) continue;
         seen.add(email);
@@ -318,6 +326,7 @@ async function run(req: NextRequest) {
         min_abs_pct: minAbsPct,
         days,
         movers_total: movers.length,
+        held_for_tuesday: movers.length - due.length,
         would_send: would.length,
         skipped_unsubscribed: unsub,
         skipped_already_sent: dedup,
@@ -372,19 +381,22 @@ async function run(req: NextRequest) {
     let guardErrors = 0;
     let incomplete = 0;
     let notReached = 0;
+    let held = 0; // the Tuesday half, on a Monday run: not skipped, due tomorrow
 
     try {
       const movers = await loadMovers(minAbsPct, days);
       found = movers.length;
+      const due = movers.filter((m) => !heldForTuesday(m.user_id, runDate));
+      held = movers.length - due.length;
       const seen = new Set<string>();
       let visited = 0;
 
-      for (const m of movers) {
+      for (const m of due) {
         if (sent >= MAX_RECIPIENTS) break;
         if (Date.now() - startedMs > RUN_BUDGET_MS) {
-          notReached = movers.length - visited;
+          notReached = due.length - visited;
           ok = false;
-          errMsg = `${errMsg ? errMsg + "; " : ""}stopped at the ${RUN_BUDGET_MS / 1000} s run budget with ${notReached} of ${movers.length} members not reached`;
+          errMsg = `${errMsg ? errMsg + "; " : ""}stopped at the ${RUN_BUDGET_MS / 1000} s run budget with ${notReached} of ${due.length} members not reached`;
           break;
         }
         visited++;
@@ -474,7 +486,7 @@ async function run(req: NextRequest) {
         p_rows_skipped: skipped,
         p_ok: ok,
         p_error: errMsg,
-        p_extra: { sent, skipped, skipped_incomplete: incomplete, not_reached: notReached, guard_errors: guardErrors, bucket, min_abs_pct: minAbsPct, days, duration_ms: Date.now() - startedMs },
+        p_extra: { sent, skipped, held_for_tuesday: held, skipped_incomplete: incomplete, not_reached: notReached, guard_errors: guardErrors, bucket, min_abs_pct: minAbsPct, days, duration_ms: Date.now() - startedMs },
       });
       if (logError) console.log(`[${PIPELINE_NAME}] log err: ${logError.message}`);
     } catch (logErr) {
