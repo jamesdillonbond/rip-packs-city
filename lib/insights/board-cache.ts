@@ -519,6 +519,20 @@ export async function readBoardOrLive<T extends Record<string, unknown>>(
     return { payload: res.payload, source: "live" }
   }
 
+  // 2026-12-25: RECORD the failed live read. From here down the visitor is served the
+  // stored copy under its own time, which is right, and until today that was also the
+  // end of the evidence: nothing was logged, so once a board was on this ladder nobody
+  // could count how often its live read fails (a build log read that day found one such
+  // failure in 17 builds only because that board was not on the ladder yet). Warn level:
+  // the page did not fail, and an error-level line would open an error group for a
+  // board that is doing what it was built to do. Grep `[board-cache]` in the runtime
+  // and build logs. `withinBudget` folds a timeout and a throw into null, so those two
+  // cannot be told apart here; a read that ANSWERED not-ok carries its own reason.
+  const whyLiveFailed =
+    res === null
+      ? `no answer inside ${timeoutMs} ms, or the read threw`
+      : (res.error ?? "the read answered not ok")
+
   // Live query errored/threw — fall back to the last-good snapshot at any age.
   // ⚠ Also bounded, and this is the leg that matters most: it only runs when the
   // instance is ALREADY struggling, so it is the likeliest of the three to sit in
@@ -527,10 +541,18 @@ export async function readBoardOrLive<T extends Record<string, unknown>>(
   const stale =
     fresh ?? (await withinBudget(() => readBoardSnapshot(key), BOARD_SNAPSHOT_TIMEOUT_MS))
   if (stale) {
+    console.warn(
+      `[board-cache] ${key}: live read failed (${whyLiveFailed}); serving the stored copy written ${stale.refreshedAt} (${Math.round(stale.ageMs / 60_000)} min old)`
+    )
     return { payload: withCacheMeta(stale.payload, stale) as T, source: "stale-cache" }
   }
   // Nothing cached at all — hand back whatever live produced (typically empty), so
   // behavior is identical to the pre-cache code path.
+  // "none was served", not "none exists": readBoardSnapshot answers null for a missing row, a failed read
+  // and (through withinBudget) a read past its time alike, and the last two are the likelier ones here.
+  console.warn(
+    `[board-cache] ${key}: live read failed (${whyLiveFailed}); no stored copy was served (none stored, or its read failed or ran past ${BOARD_SNAPSHOT_TIMEOUT_MS} ms)`
+  )
   return { payload: (res?.payload ?? ({} as T)), source: "live-degraded" }
 }
 

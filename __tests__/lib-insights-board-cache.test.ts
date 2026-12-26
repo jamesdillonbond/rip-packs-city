@@ -377,3 +377,81 @@ describe("readBoardOrLive — every leg of the ladder is time-bounded", () => {
     expect(Date.now() - started).toBeLessThan(BOARD_SNAPSHOT_TIMEOUT_MS)
   })
 })
+
+// 2026-12-25. A live read that fails is covered by the stored copy, which is the point of
+// the ladder; until this day it was also SILENT, so once a board was on the ladder the rate
+// at which its live read fails could not be counted from any log. The Trade-In board went
+// onto the ladder that afternoon after ONE logged build-time failure, and the fix would
+// have erased the only line that ever reported it (CLAUDE.md: fixing a guard without fixing
+// its record leaves the incidence unmeasurable).
+describe("readBoardOrLive — a failed live read leaves one line, a healthy one leaves none", () => {
+  const warned = () => (console.warn as unknown as { mock: { calls: unknown[][] } }).mock.calls.map((c) => String(c[0]))
+
+  beforeEach(() => {
+    // mockClear: spying twice returns the SAME spy, so without it the lines of earlier cases pile up.
+    vi.spyOn(console, "warn").mockImplementation(() => {}).mockClear()
+  })
+
+  it("names the board, the fetcher's own reason and the stored copy it served", async () => {
+    state.read = snapshotRow(BOARD_CACHE_FRESH_MS + 60_000, { rows: [{ id: 5 }] })
+    const live = vi.fn(async () => ({ payload: { rows: [] }, ok: false, rowCount: null, error: "canceling statement due to statement timeout" }))
+    const { source } = await readBoardOrLive("deals", live)
+    expect(source).toBe("stale-cache")
+    const lines = warned()
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toContain("[board-cache] deals:")
+    expect(lines[0]).toContain("canceling statement due to statement timeout")
+    expect(lines[0]).toContain("serving the stored copy written ")
+    expect(lines[0]).toMatch(/\(\d+ min old\)/)
+  })
+
+  it("a live-first board (Pack Sniper, Trade-In) is recorded too", async () => {
+    state.read = snapshotRow(1000, { rows: [{ id: 42 }] })
+    const live = vi.fn(async () => ({ payload: { rows: [] }, ok: false, rowCount: null, error: "read exceeded 8000ms" }))
+    const { source } = await readBoardOrLive("trade-in", live, 8_000, { liveFirst: true })
+    expect(source).toBe("stale-cache")
+    expect(warned()).toEqual([expect.stringContaining("[board-cache] trade-in: live read failed (read exceeded 8000ms)")])
+  })
+
+  it("a THROWN live read says so without inventing a reason it was not given", async () => {
+    state.read = snapshotRow(BOARD_CACHE_FRESH_MS + 1, { rows: [{ id: 8 }] })
+    const live = vi.fn(async () => {
+      throw new Error("db down")
+    })
+    await readBoardOrLive("rookies", live, 1_234)
+    const lines = warned()
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toContain("no answer inside 1234 ms, or the read threw")
+    // The throw's text is swallowed below this function; the line must not pretend to quote it.
+    expect(lines[0]).not.toContain("db down")
+  })
+
+  it("with no copy to serve the line says none was served, never that one was, and never that none EXISTS", async () => {
+    // A missing row and a failed read of the stored copy come back the same from readBoardSnapshot, so the line
+    // may only say what is known: none was served. "no stored copy" alone would state an absence nobody checked.
+    for (const read of [{ data: null, error: null }, { data: null, error: { message: "canceling statement due to statement timeout" } }]) {
+      ;(console.warn as unknown as { mockClear: () => void }).mockClear()
+      state.read = read
+      const live = vi.fn(async () => ({ payload: { rows: [] }, ok: false, rowCount: 0 }))
+      const { source } = await readBoardOrLive("first-mint", live)
+      expect(source).toBe("live-degraded")
+      const lines = warned()
+      expect(lines).toHaveLength(1)
+      expect(lines[0]).toContain("[board-cache] first-mint: live read failed (the read answered not ok); no stored copy was served (none stored, or its read failed or ran past ")
+      expect(lines[0]).not.toContain("serving the stored copy")
+      expect(lines[0]).not.toContain("no stored copy to serve")
+    }
+  })
+
+  it("a healthy live read and a fresh stored copy leave NO line", async () => {
+    state.read = { data: null, error: null }
+    await readBoardOrLive("deals", liveOk())
+    state.read = snapshotRow(BOARD_CACHE_FRESH_MS + 60_000)
+    await readBoardOrLive("deals", liveOk())
+    state.read = snapshotRow(1_000)
+    await readBoardOrLive("deals", liveOk())
+    state.read = snapshotRow(1_000)
+    await readBoardOrLive("pack-sniper", liveOk(), 8_000, { liveFirst: true })
+    expect(warned()).toEqual([])
+  })
+})
