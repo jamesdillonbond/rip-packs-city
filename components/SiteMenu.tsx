@@ -49,8 +49,10 @@ const CSS = `
 @media (max-width:767.98px){
   .rpc-site-menu-btn{display:inline-flex;}
 }
-/* Above the concierge launcher (--z-chat 9000), under a toast (--z-toast 9999). */
-.rpc-site-menu{position:fixed;inset:0;z-index:9100;background:var(--rpc-black);color:var(--rpc-text-primary);
+/* Above everything else on the page, the concierge launcher included. The launcher is zIndex 9999
+   in components/SupportChat.tsx, not the --z-chat token (9000) this number was first set against:
+   on the second deploy it still floated over the open menu. Pinned against that file by test. */
+.rpc-site-menu{position:fixed;inset:0;z-index:10000;background:var(--rpc-black);color:var(--rpc-text-primary);
   overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
   padding:0 16px calc(24px + env(safe-area-inset-bottom));}
 .rpc-site-menu-top{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;height:56px;

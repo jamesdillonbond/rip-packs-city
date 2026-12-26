@@ -1230,7 +1230,9 @@ export default async function EditionPage(
       {isUfc && (detail.player_page_name || detail.player_name) && (
         <UfcFightWeekNote fighterName={(detail.player_page_name || detail.player_name) as string} fighterHref={playerHref} />
       )}
-      <section style={{ marginTop: 14, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 10 }}>
+      {/* The grid is .rpc-edition-stats in app/rpc-tokens.css: two across at phone width, where
+          auto-fit at 180px gave one tile per row (576px of six tiles; two across is 330). */}
+      <section className="rpc-edition-stats">
         <StatCell
           label="Current FMV"
           value={marketClosed ? EM_DASH : fmtUsd(fmv?.fmv_usd ?? null)}

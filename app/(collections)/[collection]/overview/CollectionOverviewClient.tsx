@@ -744,8 +744,11 @@ export default function CollectionOverviewClient({
       {/* ── Insider Signals (anomaly detection across sales activity) ── */}
       {hasInsiderDetectors && <InsiderSignalsPanel collection={collection} basePath={basePath} />}
 
-      {/* ── Recent Top Sales + About the Community ── */}
-      <div className="rpc-ov-2col">
+      {/* ── Recent Top Sales + About the Community ──
+          2026-12-25: at phone width this pair is unwrapped (display: contents) and the
+          About card is ordered last, so three paragraphs of background no longer sit
+          between the sales and the tools. Rules: app/rpc-tokens.css, .rpc-ov-sales-about. */}
+      <div className="rpc-ov-2col rpc-ov-sales-about">
 
         {/* Recent Top Sales */}
         <section className="rpc-card" style={{ padding: "16px 20px" }}>
@@ -821,7 +824,7 @@ export default function CollectionOverviewClient({
         </section>
 
         {/* About the Community */}
-        <section className="rpc-card" style={{ padding: "16px 20px" }}>
+        <section className="rpc-card rpc-ov-about" style={{ padding: "16px 20px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
             <div style={{ width: 6, height: 6, borderRadius: "50%", background: accent }} />
             <span className="rpc-label">About the Community</span>
@@ -1017,7 +1020,9 @@ export default function CollectionOverviewClient({
           <div style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--rpc-text-muted)" }} />
           <span className="rpc-label">Tools</span>
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 10 }}>
+        {/* The grid lives in app/rpc-tokens.css (.rpc-ov-tools): an inline grid cannot be
+            two-across at phone width, where auto-fit at 160px gave one tile per row. */}
+        <div className="rpc-ov-tools">
           {[
             // ⛔ The descriptions are DERIVED, not literals. Two of them were
             // asserting a trading venue on /ufc/overview, whose market closed

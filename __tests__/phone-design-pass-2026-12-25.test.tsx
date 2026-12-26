@@ -188,7 +188,7 @@ describe("edition page hero: the name and the price come first on a phone", () =
   it("the reorder and the narrower slab are phone-width rules; desktop keeps the two columns", () => {
     const at = tokens.indexOf(".rpc-edition-slab{width:100%;max-width:320px;}")
     expect(at).toBeGreaterThan(-1)
-    const m = /@media\(max-width:640px\)\{\.rpc-edition-info\{display:contents;\}\.rpc-edition-head\{order:-1;gap:6px;\}\.rpc-edition-slab\{max-width:250px;margin-inline:auto;\}\}/.exec(tokens)
+    const m = /@media\(max-width:640px\)\{\.rpc-edition-info\{display:contents;\}\.rpc-edition-info>\*\{min-width:0;\}\.rpc-edition-head\{order:-1;gap:6px;\}\.rpc-edition-slab\{max-width:250px;margin-inline:auto;\}\.rpc-entity-hero\[data-rpc-anon-value-cta\]\{order:2;\}\.rpc-edition-stats\{grid-template-columns:minmax\(0,1fr\)minmax\(0,1fr\);gap:8px;\}\}/.exec(tokens)
     expect(m).toBeTruthy()
     // Outside that block neither rule exists, so a desktop hero is the slab beside the column.
     const outside = tokens.replace(m![0], "")
@@ -196,6 +196,29 @@ describe("edition page hero: the name and the price come first on a phone", () =
     expect(outside).not.toMatch(/\.rpc-edition-head\{[^}]*order:/)
     // The classes carry the layout: an inline display or max-width could not be overridden.
     expect(page).not.toMatch(/className="rpc-edition-(info|head|slab)"\s+style=/)
+  })
+
+  // 12-25, first deploy: `display: contents` on the info column made its children the hero
+  // grid's own items. A grid item's min-width is auto, the look-up prompt holds a text input
+  // (274px by default), and the hero's phone track was a bare 1fr, which grows to its widest
+  // item: an edition page was 339px wide on a 320px screen. jsdom has no layout; these are the
+  // two rules that hold the hero to the screen, and e2e/mobile-layout.spec.ts measures the page.
+  it("the unwrapped column's children cannot widen the hero: min-width 0 and a minmax(0, 1fr) track", () => {
+    expect(tokens).toContain(".rpc-edition-info{display:contents;}.rpc-edition-info>*{min-width:0;}")
+    expect(tokens).toContain(
+      "@media(max-width:640px){.rpc-entity-hero,.rpc-entity-hero--240,.rpc-entity-hero--260{grid-template-columns:minmax(0,1fr);gap:16px;}}",
+    )
+    expect(tokens).not.toMatch(/\.rpc-entity-hero--260\{grid-template-columns:1fr;/)
+    const e2e = readFileSync("e2e/mobile-layout.spec.ts", "utf8")
+    const routes = e2e.slice(e2e.indexOf("const ROUTES = ["), e2e.indexOf("\n]\n", e2e.indexOf("const ROUTES = [")))
+    expect(stripComments(routes)).toMatch(/"\/nba-top-shot\/edition\/[^"]+",/)
+  })
+
+  it("the price tiles are a stylesheet grid, two across in the phone block", () => {
+    expect(tokens).toContain(".rpc-edition-stats{margin-top:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;}")
+    expect((page.match(/<section className="rpc-edition-stats">/g) ?? []).length).toBe(1)
+    const at = page.indexOf('<section className="rpc-edition-stats">')
+    expect(page.slice(at, at + 400)).toMatch(/label="Current FMV"/)
   })
 })
 
@@ -269,5 +292,83 @@ describe("Insights hub: a board is a row at phone width", () => {
     const words = lede.replace(/&apos;/g, "'").trim().split(/\s+/).length
     expect(words).toBeGreaterThan(5)
     expect(words).toBeLessThan(20)
+  })
+})
+
+describe("collection overview: the three KPI tiles are one strip on a phone", () => {
+  const tokens = stripComments(readFileSync("app/rpc-tokens.css", "utf8")).replace(/\s+/g, "")
+  const overview = stripComments(readFileSync("app/(collections)/[collection]/overview/CollectionOverviewClient.tsx", "utf8"))
+
+  it("the phone rule no longer stacks the KPI row, and still stacks the two-column panels", () => {
+    expect(tokens).toContain(".rpc-ov-kpi3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;}")
+    expect(tokens).toMatch(/@media\(max-width:640px\)\{\.rpc-ov-2col\{grid-template-columns:1fr;\}\.rpc-ov-kpi3\{gap:8px;\}/)
+    expect(tokens).not.toMatch(/\.rpc-ov-kpi3,\.rpc-ov-2col\{grid-template-columns:1fr;\}/)
+    expect(tokens).not.toMatch(/\.rpc-ov-kpi3\{[^}]*grid-template-columns:1fr;/)
+  })
+
+  it("the tile still carries the class names the strip's rules reach it through", () => {
+    expect((overview.match(/<div className="rpc-ov-kpi3">/g) ?? []).length).toBe(1)
+    const card = overview.slice(overview.indexOf("function KpiCard"))
+    expect(card).toContain('<section className="rpc-card"')
+    expect(card).toContain('className="rpc-label"')
+    expect(card).toContain('className="rpc-heading"')
+  })
+})
+
+// Read at 390 px on 12-25: six Tools tiles one per row were 671 px, and three paragraphs of
+// "About the Community" stood between Recent Top Sales and News / Team checklists / Tools.
+describe("collection overview: tools two across and About last on a phone", () => {
+  const tokens = stripComments(readFileSync("app/rpc-tokens.css", "utf8")).replace(/\s+/g, "")
+  const overview = stripComments(readFileSync("app/(collections)/[collection]/overview/CollectionOverviewClient.tsx", "utf8"))
+  const phone = /@media\(max-width:640px\)\{\.rpc-ov-2col\{[\s\S]*?\.rpc-ov-about\{order:99;\}\}/.exec(tokens)?.[0] ?? ""
+
+  it("the Tools grid is a stylesheet grid, two across in the phone block", () => {
+    expect(tokens).toContain(".rpc-ov-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;}")
+    expect(phone).toContain(".rpc-ov-tools{grid-template-columns:minmax(0,1fr)minmax(0,1fr);gap:8px;}")
+    expect((overview.match(/<div className="rpc-ov-tools">/g) ?? []).length).toBe(1)
+    // an inline grid would beat the stylesheet and put the tiles back one per row
+    const tools = overview.slice(overview.indexOf('<div className="rpc-ov-tools">'))
+    expect(tools.slice(0, 200)).not.toMatch(/gridTemplateColumns/)
+    expect(overview).not.toMatch(/gridTemplateColumns: "repeat\(auto-fit, minmax\(160px, 1fr\)\)"/)
+  })
+
+  it("About is unwrapped from its pair and ordered last, in the phone block only", () => {
+    expect(phone).toContain(".rpc-ov-sales-about{display:contents;}")
+    expect(phone).toContain(".rpc-ov-about{order:99;}")
+    const outside = tokens.replace(phone, "")
+    expect(outside).not.toContain(".rpc-ov-sales-about{")
+    expect(outside).not.toContain(".rpc-ov-about{")
+    expect((overview.match(/className="rpc-ov-2col rpc-ov-sales-about"/g) ?? []).length).toBe(1)
+    expect((overview.match(/className="rpc-card rpc-ov-about"/g) ?? []).length).toBe(1)
+    // the About card is still inside the pair, after Recent Top Sales, so desktop is unchanged
+    const pair = overview.indexOf('className="rpc-ov-2col rpc-ov-sales-about"')
+    expect(overview.indexOf("Recent Top Sales", pair)).toBeGreaterThan(pair)
+    expect(overview.indexOf('className="rpc-card rpc-ov-about"')).toBeGreaterThan(overview.indexOf("Recent Top Sales", pair))
+  })
+
+  it("the page column is a flex column, which is what order and display: contents rely on", () => {
+    const root = /return \(\s*<div[^>]*style=\{\{([^}]*)\}\}/.exec(overview.slice(overview.indexOf("export default function")))?.[1] ?? ""
+    expect(root).toMatch(/display: "flex"/)
+    expect(root).toMatch(/flexDirection: "column"/)
+  })
+})
+
+// The open menu must sit above everything else on the page. jsdom has no stacking, so this reads
+// the two numbers that decide it: on the second deploy of 12-25 the sheet was 9100 against the
+// --z-chat token (9000), and the concierge launcher, which is 9999 in its own file, floated over it.
+describe("site menu: the sheet outranks every layer of the concierge", () => {
+  it("its z-index is above the largest zIndex in SupportChat.tsx and above the phone bar", () => {
+    const menu = stripComments(readFileSync("components/SiteMenu.tsx", "utf8")).replace(/\s+/g, "")
+    const sheetZ = Number(/\.rpc-site-menu\{position:fixed;inset:0;z-index:(\d+);/.exec(menu)?.[1])
+    const chat = readFileSync("components/SupportChat.tsx", "utf8")
+    const chatZ = [...chat.matchAll(/zIndex:\s*(\d+)/g)].map((m) => Number(m[1]))
+    const bar = readFileSync("components/MobileNav.tsx", "utf8")
+    const barZ = [...bar.matchAll(/zIndex:\s*(\d+)/g)].map((m) => Number(m[1]))
+    // Not vacuous: both files must yield numbers, or the comparison below proves nothing.
+    expect(chatZ.length).toBeGreaterThan(0)
+    expect(barZ.length).toBeGreaterThan(0)
+    expect(Number.isFinite(sheetZ)).toBe(true)
+    expect(sheetZ).toBeGreaterThan(Math.max(...chatZ))
+    expect(sheetZ).toBeGreaterThan(Math.max(...barZ))
   })
 })

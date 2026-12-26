@@ -71,6 +71,13 @@ const ROUTES = [
   // 2026-10-31 (313e0a8): the filter strip's Sort <select> (longest option) read 335px;
   // min-w-0 on the row + select. Measured 320/320 on that deployed build first.
   "/nba-top-shot/packs",
+  // 2026-12-25: an edition page (the largest landing: 138 of the month's landings) was not in
+  // this list, and scrolled sideways at 320px (339) for two deploys of that day. The phone
+  // design pass made the hero's info column `display: contents`, which turned the signed-out
+  // look-up prompt into a grid item with min-width:auto around a 274px text input. Fixed with
+  // min-width:0 on those items and a minmax(0,1fr) track; measured 320/320 on the live page
+  // with the rules injected before being pinned here. Same path as e2e/a11y.spec.ts.
+  "/nba-top-shot/edition/48%3A1652",
 ]
 
 test.describe("mobile layout", () => {
