@@ -234,3 +234,10 @@ All 49 cards Trevor scanned on 12-25 and 12-26 were saved with no printing, thou
 - **Now.** Nothing starts out answered, and a card that comes several ways is not saved until its printing is said. "Not sure" is still an answer, and saves as before. In a stack one tap answers every line still waiting ("All Normal"); a card that does not come that way keeps waiting. A second copy of such a card is its own line, because one of the two can be the reverse holo.
 - **Not guessed from the picture.** The reader reads text; the shine that tells a reverse holo is not text. A printings read that failed is not asked about and does not hold the save.
 - **What an unsaid printing costs** (catalogue, 12-26): the card is shown at its lowest price, so the figure can only be too low. For the scanned cards the gap was 21 cents at most. Across Pokémon, 11,238 cards have a price both ways; the reverse is a median 2.5 times the normal, and 3,030 of them differ by $5 or more.
+
+### 2026-12-26 — binder pages by photo, and Japanese cards
+
+- Trevor's 264 cards were read from 32 binder-page photos sent in chat and saved with `import_raw_card_claims`. That function REPLACES a quantity when the line already exists, so a later batch must send existing plus new.
+- **Reverse holo from a photo:** the set-code box is white on a reverse holo and black on a normal card. Mega Evolution-era reverses show no pattern, so read the box.
+- **Match on name as well as number.** Trick or Trade 2023 reuses numbers (089 is Drifloon and Sinistea).
+- **Japanese Pokemon** is `game = 'pokemon_jp'` (TCGCSV category 85). Three sets are loaded (SV1S, S8b, S6a); the nightly loader does not refresh them until `pokemon_jp` joins `SINGLES_GAMES`. In S8b the mirror foil is its own product, "(Mirror Holofoil)", with the same number.

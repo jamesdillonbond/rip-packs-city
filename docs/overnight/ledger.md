@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-26 · 3:49 PM PT — 🗄 DATA + 🩹 CODE — Three Japanese Pokemon sets in the card catalogue, and Trevor's five Japanese cards added (Cowork cloud, Trevor 3:45 PM PT: "Figure out the Japanese cards too")
+
+- **Data.** `tcg_singles` +612 rows, `tcg_single_prices` +606, `game = 'pokemon_jp'`, from TCGCSV category 85: SV1S Scarlet ex (group 23605, 108), S8b VMAX Climax (23644, 403), S6a Eevee Heroes (23637, 101). Read through pg_net, stored in the loader's own shape. His five cards then went in through `import_raw_card_claims`: 264 cards, 224 lines, $99.86.
+- **Not refreshed.** `SINGLES_GAMES` in the nightly loader still leaves out `pokemon_jp`, so these prices stay at 12-26 until it is added (edge function deploy; every dated Japanese set would then load). Offered to Trevor, not done.
+- **Code.** The card CSV said "English" for every card: it now says "Japanese" for `pokemon_jp`, and the importer takes such a line back by product id when the file names the game "Pokemon Japan". The /cards game filter says "Pokémon Japan" instead of `pokemon_jp`. 1,212 physical-card tests, tsc and eslint clean.
+- **Checked.** The scanner's number match asks for `pokemon`, so Japanese numbers do not mix in when that game is chosen. /sealed/set pages for the three sets answer 404 (game not launched).
+- **Revert:** delete his five claims, then `DELETE FROM tcg_singles WHERE game = 'pokemon_jp'` (prices cascade); revert the code commit after this one.
+
 ### 2026-12-26 · 3:43 PM PT — 🗄 DATA — Trevor's binder loaded into his physical collection from 32 page photos: 259 cards, 219 lines (Cowork cloud, Trevor 3:39 PM PT: "Here's the first 20 pages", then "And here's another 12 pages")
 
 - **What.** One `import_raw_card_claims` call for his account: added 219, skipped 0. 259 copies of 202 cards, 43 of them reverse holo, $99.01 at the set printing's market price. The table was empty before (cleared 3:32 PM PT). A guard on the four totals and on the empty table refused the first run, because number 089 in Trick or Trade 2023 is both Drifloon and Sinistea; the second run excluded Sinistea.
