@@ -14,7 +14,10 @@ import { fetchPaniniSqueezeDefault } from "@/lib/insights/panini-board";
 import type { DegradedSummary } from "@/lib/insights/board-status";
 import { degradedFromSource } from "@/lib/insights/board-status";
 
-export const revalidate = 300;
+// 1 h (was 5 min, 2026-12-26, page cost): every rebuild whose output changed is billed per 8 KB,
+// and this page was 8% of that bill. The squeeze snapshot refreshes every 15 min and the boards
+// below it hourly, so the page can trail the snapshot by up to an hour; "Updated" says when.
+export const revalidate = 3600;
 
 // PUBLIC-BOARD-CACHING (nc1, 2026-08-09): this board is the PAGINATED "sharper" failure
 // case — a page-N timeout returns the top rows as though they were the whole ranking. The
