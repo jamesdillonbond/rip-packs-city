@@ -3720,3 +3720,25 @@ Record: ledger 2026-12-23 11:31 PM PT; migration `20261224073133`; `supabase/tes
 ⚠ **Read a board sweep from `public_board_liveness_history`, not `public_board_liveness_state` (2026-12-25).** `_state` keeps one row per view name forever, so a view that left the watchlist still sits there with its last timing: on 12-25 it held 50 rows against 48 swept, and the "slowest board" it showed (`v_insights_trophies` 9,252 ms) was a row from 11-28 for a view since replaced by `mv_insights_trophies` (65 ms). A count over `_state` with no `checked_at` filter reports a sweep that never happened. Group `_history` by `date_trunc('minute', checked_at)` and join `public_board_liveness_watchlist` for each board's own `max_ms`.
 
 ⚠ **A COUNTED `.range()` past the end is an ERROR from PostgREST, not an empty page (2026-12-25).** `.select(cols, { count: "exact" }).range(offset, offset + n - 1)` with `offset > 0` at or beyond the total answers HTTP 416, code `PGRST103` ("Requested range not satisfiable"): `data` is null, `error` is set and `count` is null (supabase-js reads the count on the success path only). The same query WITHOUT the count option returns `[]`. Two ways it bites: a visitor's `?page=` past the end reads as a failed read (the Ballerz and Sneakerz catalogs and the item sales list did this until 12-25), and a paging loop that keeps the count option on every page errors on the request after the last full page whenever the total is an exact multiple of the page size. Handle the code where the offset can pass 0 (`isPageBeyondTheEnd` in `lib/api/page-beyond-the-end.ts`; `app/api/physical/claims/route.ts` has the same rule inline), or ask for the count once, on the first page only (`app/api/og/insights/panini-squeeze/route.tsx` does). The loop form was latent on the Packs board: `lib/packs/fetch-all-pack-rows.ts` asks for one more page whenever the last one came back full, so a board of exactly 2,000, 3,000 or 4,000 packs would have failed whole (`/api/packs`, fixed the same day; the boards held 3,302 and 3,226 rows). A sweep of the 15 other files that hold both an exact count and a range found no other query with both on one chain.
+
+## 2026-12-25 — a delete that names the WALLET and a list of ids reads the whole wallet; key it on the primary key (Claude Code cloud, plans read on prod)
+
+`wallet_moments_cache`. Read-only: `EXPLAIN` without `ANALYZE` for every DELETE below, so nothing was executed.
+
+**What happened.** `pinnacle-burns` removes burned pins from the wallet cache every 15 minutes through `purge_burned_pinnacle_wmc`. Its DELETE names one wallet and joins the burn list, and Postgres answers it by reading every Pinnacle row the wallet holds. On 12-25 at 7:29 PM PT five wallets that had just burned held 26,537 rows; reading them took 8.9 s (2,500 blocks from disk at about 3.5 ms each) and the statement was cancelled at 30 s on two runs in a row. The 41 runs that had removed something took up to 28 s.
+
+**The same shape from application code has the same plan.** `DELETE … WHERE wallet_address = W AND collection_id = C AND moment_id = ANY(ids)`:
+
+| ids in the list | plan chosen |
+|---|---|
+| 1 | the unique key `(wallet_address, collection_id, moment_id)` |
+| 3, 10 | `idx_wmc_moment_collection_cover`, the wallet as a filter |
+| 49 | `idx_wmc_wallet_coll_ek_fmv_tier` on wallet and collection, the ids as a FILTER: the whole wallet is read |
+
+The planner prices the wallet read at about 29 cost units because it expects a wallet to hold a handful of rows; this wallet held 6,836. Each looked-up id costs about 1.7, so the switch comes near 16 ids. It is a statistics estimate, so the number will move.
+
+**What does not have the trap.** `DELETE … WHERE collection_id = C AND id = ANY(keys)` (the table's primary key, no wallet in the filter) planned `wallet_moments_cache_pkey` at 5, 49 and 100 keys. Read the rows first by `(moment_id, collection_id)` (341 blocks and 67 ms for a hundred ids), then delete by the keys that read returned, one wallet's keys a statement so `rpc_delete_guard` counts one wallet. A primary key names one row, so the statement cannot reach a row the read did not return. `removeBurnedFromCacheById` in `lib/pinnacle/burns-ingest.ts` is the worked case.
+
+**Where the wallet-and-ids shape still is.** `lib/chains/flow/wmc-unseen-delete.ts` (chunks of 200) and `lib/giveaways/wallet-cache.ts`. Neither was changed: the first has just read the whole wallet, so the cost is a second pass over warm pages; the second moves a few Moments for one giveaway. Before copying either for a job that runs often against large wallets, read the plan.
+
+**Two measurement notes.** The first write-up of this job named only the look-back (71,205 blocks to find 71 rows) because that was the half measured; the delete was the larger half on the runs that failed. And a read of the affected wallets at 7:29 PM warmed their pages, so the job's recovery at 7:34 PM said nothing about the job.

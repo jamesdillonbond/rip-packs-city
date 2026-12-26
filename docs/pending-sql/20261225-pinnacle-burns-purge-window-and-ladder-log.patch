@@ -79,19 +79,75 @@ index dc3c2c7d5..2832dbd24 100644
 +  })
 +})
 diff --git a/__tests__/pinnacle-burns-ingest.test.ts b/__tests__/pinnacle-burns-ingest.test.ts
-index c27ba90be..f0fe86f39 100644
+index c27ba90be..0de68f4c1 100644
 --- a/__tests__/pinnacle-burns-ingest.test.ts
 +++ b/__tests__/pinnacle-burns-ingest.test.ts
-@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs"
+@@ -4,7 +4,8 @@ import { readFileSync } from "node:fs"
  // 2026-12-24: pins destroyed on chain (the week The Forge was announced). The lane must never move its cursor past
  // blocks it did not read, never start from the tip when its cursor is missing, and never log a failed write as ok.
  vi.mock("@/lib/pipeline/heartbeat", () => ({ writeInvocationHeartbeat: vi.fn(async () => {}) }))
 -import { BURN_EVENT, eventFields, readBurns, runPinnacleBurns, runPinnacleBurnsTick } from "@/lib/pinnacle/burns-ingest"
-+import { BURN_EVENT, PURGE_CAP, PURGE_RECENT_MS, eventFields, purgeSince, readBurns, runPinnacleBurns, runPinnacleBurnsTick } from "@/lib/pinnacle/burns-ingest"
++import { BURN_EVENT, PURGE_BY_ID_MAX, PURGE_CAP, PURGE_RECENT_MS, eventFields, purgeSince, readBurns, removeBurnedFromCacheById, runPinnacleBurns, runPinnacleBurnsTick } from "@/lib/pinnacle/burns-ingest"
++import { PINNACLE_COLLECTION_ID } from "@/lib/pinnacle/pinnacleTypes"
  
  const b64 = (fields: Record<string, unknown>) =>
    Buffer.from(JSON.stringify({ value: { fields: Object.entries(fields).map(([name, value]) => ({ name, value })) } })).toString("base64")
-@@ -85,6 +85,88 @@ describe("runPinnacleBurns", () => {
+@@ -20,11 +21,52 @@ const flow = (over: (type: string, from: number) => Response | null = () => null
+     const hit = from === 1
+     return Response.json([{ block_height: "7", block_timestamp: "2026-12-23T21:54:12.972Z", events: hit ? [{ transaction_id: "tx1", payload: type === BURN_EVENT ? burnPayload : wdPayload }] : [] }])
+   }) as unknown as typeof fetch
+-const makeDb = (cursor: number | null, write: { data?: unknown; error?: { message: string } | null } = { data: 1 }, purge: { data?: unknown; error?: { message: string } } = { data: { refused: false, rows: 2, deleted: 2, wallets: 1 } }) => {
++type CacheRow = { id: string; wallet_address: string; collection_id: string; moment_id: string }
++type CacheStub = { rows?: CacheRow[]; readError?: string; deleteError?: (keys: string[]) => string | null; noCount?: boolean; fill?: number }
++const ALLDAY = "dee28451-5d62-409e-a1ad-a83f763ac070"
++const makeDb = (cursor: number | null, write: { data?: unknown; error?: { message: string } | null } = { data: 1 }, purge: { data?: unknown; error?: { message: string } } = { data: { refused: false, rows: 2, deleted: 2, wallets: 1 } }, cache: CacheStub = {}) => {
+   const calls: [string, Record<string, unknown>][] = []
++  // The wallet cache: an in-memory table that applies whatever filters the code sent, and records them.
++  const store: CacheRow[] = [...(cache.rows ?? [])]
++  const cacheOps: { op: "select" | "delete"; f: Record<string, unknown> }[] = []
++  const matches = (r: CacheRow, f: Record<string, unknown>) =>
++    (f.wallet_address === undefined || f.wallet_address === r.wallet_address) &&
++    (f.collection_id === undefined || f.collection_id === r.collection_id) &&
++    (f["moment_id.in"] === undefined || (f["moment_id.in"] as string[]).includes(r.moment_id)) &&
++    (f["id.in"] === undefined || (f["id.in"] as string[]).includes(r.id))
++  const runCache = (op: "select" | "delete", f: Record<string, unknown>) => {
++    if (op === "select") {
++      if (cache.readError) return { data: null, error: { message: cache.readError } }
++      const hit = store.filter((r) => matches(r, f)).map((r) => ({ id: r.id, wallet_address: r.wallet_address, moment_id: r.moment_id }))
++      return { data: cache.fill ? Array.from({ length: cache.fill }, () => hit[0] ?? { id: "k0", wallet_address: "0xw", moment_id: "1" }) : hit, error: null }
++    }
++    const err = cache.deleteError?.((f["id.in"] as string[] | undefined) ?? []) ?? null
++    if (err) return { error: { message: err }, count: null }
++    const gone = store.filter((r) => matches(r, f))
++    for (const r of gone) store.splice(store.indexOf(r), 1)
++    return { error: null, count: cache.noCount ? null : gone.length }
++  }
++  const cacheChain = (op: "select" | "delete") => {
++    const f: Record<string, unknown> = {}
++    const chain = {
++      eq: (k: string, v: unknown) => ((f[k] = v), chain),
++      in: (k: string, v: unknown[]) => ((f[`${k}.in`] = v), chain),
++      limit: (n: number) => ((f.limit = n), chain),
++      then: (ok: (v: unknown) => unknown, bad?: (e: unknown) => unknown) => {
++        cacheOps.push({ op, f })
++        return Promise.resolve(runCache(op, f)).then(ok, bad)
++      },
++    }
++    return chain
++  }
+   return {
+     calls,
+-    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: cursor == null ? null : { last_processed_height: cursor }, error: null }) }) }) }),
++    store,
++    cacheOps,
++    from: (table: string) =>
++      table === "wallet_moments_cache"
++        ? { select: () => cacheChain("select"), delete: () => cacheChain("delete") }
++        : { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: cursor == null ? null : { last_processed_height: cursor }, error: null }) }) }) },
+     rpc: async (fn: string, args: Record<string, unknown> = {}) => {
+       calls.push([fn, args])
+       if (fn === "ingest_pinnacle_burns") return { data: write.data ?? null, error: write.error ?? null }
+@@ -85,6 +127,206 @@ describe("runPinnacleBurns", () => {
    })
  })
  
@@ -177,6 +233,124 @@ index c27ba90be..f0fe86f39 100644
 +  })
 +})
 +
++// 2026-12-25: the purge function deletes one wallet at a time by reading every pin that wallet holds. Five wallets
++// with 26,537 pins between them took it past 30 s twice in a row, and 168 burned pins stayed in collections. The tick
++// knows which pins it just wrote as burned, so it removes those by id first; the function stays as the net.
++describe("removeBurnedFromCacheById", () => {
++  const P = PINNACLE_COLLECTION_ID
++  const rows = (): CacheRow[] => [
++    { id: "k1", wallet_address: "0xaaa", collection_id: P, moment_id: "11" },
++    { id: "k2", wallet_address: "0xaaa", collection_id: P, moment_id: "12" },
++    { id: "k3", wallet_address: "0xaaa", collection_id: P, moment_id: "99" }, // not burned
++    { id: "k4", wallet_address: "0xbbb", collection_id: P, moment_id: "13" },
++    { id: "k5", wallet_address: "0xbbb", collection_id: ALLDAY, moment_id: "11" }, // another collection's 11
++  ]
++
++  it("removes exactly the burned pins, and reports the count the database gave", async () => {
++    const db = makeDb(0, undefined, undefined, { rows: rows() })
++    expect(await removeBurnedFromCacheById(db, ["11", "12", "13", "14"])).toEqual({ removed: 3, error: null })
++    expect(db.store.map((r) => r.id)).toEqual(["k3", "k5"])
++  })
++  it("every statement names the Pinnacle collection and an explicit list", async () => {
++    const db = makeDb(0, undefined, undefined, { rows: rows() })
++    await removeBurnedFromCacheById(db, ["11", "12", "13"])
++    expect(db.cacheOps.map((o) => o.op).sort()).toEqual(["delete", "delete", "select"])
++    for (const { op, f } of db.cacheOps) {
++      expect(f.collection_id).toBe(P)
++      const list = f[op === "select" ? "moment_id.in" : "id.in"]
++      expect(Array.isArray(list) && (list as string[]).length > 0).toBe(true)
++    }
++  })
++  it("a delete is keyed on primary keys, one wallet's rows a statement, with no wallet in its filter", async () => {
++    // The wallet is left out so Postgres cannot answer by reading the whole wallet (see the file's comment), and one
++    // wallet's rows go in a statement so the delete guard on this table counts one wallet.
++    const db = makeDb(0, undefined, undefined, { rows: rows() })
++    await removeBurnedFromCacheById(db, ["11", "12", "13"])
++    const deletes = db.cacheOps.filter((o) => o.op === "delete").map((o) => o.f)
++    expect(deletes.map((f) => f["id.in"])).toEqual([["k1", "k2"], ["k4"]])
++    for (const f of deletes) expect(Object.keys(f).sort()).toEqual(["collection_id", "id.in"])
++  })
++  it("no cached row for the burned pins: reads, deletes nothing", async () => {
++    const db = makeDb(0, undefined, undefined, { rows: rows() })
++    expect(await removeBurnedFromCacheById(db, ["500", "501"])).toEqual({ removed: 0, error: null })
++    expect(db.cacheOps.filter((o) => o.op === "delete")).toEqual([])
++    expect(db.store).toHaveLength(5)
++  })
++  it("pin ids are read in hundreds, a repeated id is asked once, and keys are deleted in fifties", async () => {
++    const many: CacheRow[] = Array.from({ length: 120 }, (_, i) => ({ id: `k${i}`, wallet_address: "0xaaa", collection_id: P, moment_id: String(i) }))
++    const db = makeDb(0, undefined, undefined, { rows: many })
++    const ids = Array.from({ length: 250 }, (_, i) => String(i))
++    expect(await removeBurnedFromCacheById(db, [...ids, ...ids])).toEqual({ removed: 120, error: null })
++    expect(db.cacheOps.filter((o) => o.op === "select").map((o) => (o.f["moment_id.in"] as string[]).length)).toEqual([100, 100, 50])
++    expect(db.cacheOps.filter((o) => o.op === "delete").map((o) => (o.f["id.in"] as string[]).length)).toEqual([50, 50, 20])
++  })
++  it("a failed read removes nothing and says why", async () => {
++    const db = makeDb(0, undefined, undefined, { rows: rows(), readError: "upstream timeout" })
++    expect(await removeBurnedFromCacheById(db, ["11"])).toEqual({ removed: 0, error: "read: upstream timeout" })
++    expect(db.store).toHaveLength(5)
++  })
++  it("a read that fills the row limit is treated as cut short: nothing is deleted from it", async () => {
++    const db = makeDb(0, undefined, undefined, { rows: rows(), fill: 1000 })
++    const r = await removeBurnedFromCacheById(db, ["11"])
++    expect(r.removed).toBe(0)
++    expect(r.error).toMatch(/may be cut short/)
++    expect(db.cacheOps.filter((o) => o.op === "delete")).toEqual([])
++  })
++  it("a delete that fails part-way reports what was removed before it, and the error", async () => {
++    const db = makeDb(0, undefined, undefined, { rows: rows(), deleteError: (keys) => (keys.includes("k4") ? "deadlock detected" : null) })
++    expect(await removeBurnedFromCacheById(db, ["11", "12", "13"])).toEqual({ removed: 2, error: "delete: deadlock detected" })
++  })
++  it("a delete that returns no count is an error, never a guessed count", async () => {
++    const db = makeDb(0, undefined, undefined, { rows: rows(), noCount: true })
++    expect(await removeBurnedFromCacheById(db, ["11"])).toEqual({ removed: 0, error: "delete: returned no count" })
++  })
++})
++
++describe("runPinnacleBurns: this tick's burned pins leave the cache by id, the function is the net", () => {
++  const P = PINNACLE_COLLECTION_ID
++  const BURNED = "277076932281122" // the fixture's burned pin
++  const nothingLeft = { data: { refused: false, rows: 0, deleted: 0, wallets: 0 } }
++
++  it("removes the pin it just read as burned before the function runs, and adds both counts", async () => {
++    const db = makeDb(0, { data: 1 }, { data: { refused: false, rows: 4, deleted: 4, wallets: 1 } }, { rows: [{ id: "k1", wallet_address: "0xab2092d281a9248b", collection_id: P, moment_id: BURNED }, { id: "k2", wallet_address: "0xab2092d281a9248b", collection_id: P, moment_id: "5" }] })
++    const r = await runPinnacleBurns(db, 500, flow())
++    expect(r).toMatchObject({ ok: true, extra: { cache_rows_removed_by_id: 1, cache_rows_removed: 5 } })
++    expect(r.extra).not.toHaveProperty("purge_by_id_error")
++    expect(db.store.map((r) => r.id)).toEqual(["k2"])
++    // The function is still called, after the by-id pass.
++    expect(db.calls.map(([f]) => f)).toEqual(["ingest_pinnacle_burns", "pinnacle_sales_fill_render_from_burns", "purge_burned_pinnacle_wmc"])
++  })
++  it("a tick with no new burn does not touch the wallet cache table at all", async () => {
++    const db = makeDb(500, { data: 1 }, nothingLeft)
++    const r = await runPinnacleBurns(db, 1000, flow())
++    expect(db.cacheOps).toEqual([])
++    expect(r.extra).not.toHaveProperty("cache_rows_removed_by_id")
++    expect(r.extra.cache_rows_removed).toBe(0)
++  })
++  it("a by-id pass that fails is recorded and does not fail the run when the function then succeeds", async () => {
++    const db = makeDb(0, { data: 1 }, { data: { refused: false, rows: 1, deleted: 1, wallets: 1 } }, { readError: "upstream timeout" })
++    const r = await runPinnacleBurns(db, 500, flow())
++    expect(r).toMatchObject({ ok: true, error: null, extra: { purge_by_id_error: "read: upstream timeout", cache_rows_removed_by_id: 0, cache_rows_removed: 1 } })
++  })
++  it("a by-id pass that worked does not hide a function that failed: the run fails and claims no total", async () => {
++    const db = makeDb(0, { data: 1 }, { error: { message: "canceling statement due to statement timeout" } }, { rows: [{ id: "k1", wallet_address: "0xw", collection_id: P, moment_id: BURNED }] })
++    const r = await runPinnacleBurns(db, 500, flow())
++    expect(r).toMatchObject({ ok: false, error: expect.stringMatching(/purge wallet cache: canceling statement/) })
++    expect(r.extra.cache_rows_removed_by_id).toBe(1)
++    expect(r.extra).not.toHaveProperty("cache_rows_removed")
++  })
++  it("a catch-up tick with more burns than the by-id limit leaves them to the function, and says so", async () => {
++    const many = Array.from({ length: PURGE_BY_ID_MAX + 1 }, (_, i) => ({ transaction_id: `t${i}`, payload: b64({ id: { type: "UInt64", value: String(i + 1) }, editionID: { type: "Int", value: "7" } }) }))
++    const big = flow((type, from) => (from === 1 ? Response.json([{ block_height: "7", block_timestamp: "2026-12-23T21:54:12.972Z", events: type === BURN_EVENT ? many : [] }]) : null))
++    const db = makeDb(0, { data: PURGE_BY_ID_MAX + 1 }, nothingLeft)
++    const r = await runPinnacleBurns(db, 500, big)
++    expect(r.found).toBe(PURGE_BY_ID_MAX + 1)
++    expect(db.cacheOps).toEqual([])
++    expect(String(r.extra.purge_by_id_skipped)).toContain(String(PURGE_BY_ID_MAX + 1))
++    expect(db.calls.map(([f]) => f)).toContain("purge_burned_pinnacle_wmc")
++  })
++})
++
  describe("runPinnacleBurnsTick", () => {
    it("logs its own pipeline, and an unread chain height as a failure", async () => {
      const good = makeDb(0)
@@ -221,10 +395,18 @@ index 23ba467b2..7811cc5b1 100644
  }
  
 diff --git a/lib/pinnacle/burns-ingest.ts b/lib/pinnacle/burns-ingest.ts
-index 223be49e9..644dc527e 100644
+index 223be49e9..98fcf22f8 100644
 --- a/lib/pinnacle/burns-ingest.ts
 +++ b/lib/pinnacle/burns-ingest.ts
-@@ -27,6 +27,40 @@ const WINDOW = 25_000
+@@ -12,6 +12,7 @@
+ // burned by a collector stayed in their collection and its value for days.
+ 
+ import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat"
++import { PINNACLE_COLLECTION_ID } from "@/lib/pinnacle/pinnacleTypes"
+ 
+ export const BURNS_PIPELINE = "pinnacle-burns"
+ const FLOW_REST = "https://rest-mainnet.onflow.org/v1"
+@@ -27,6 +28,117 @@ const WINDOW = 25_000
  /** Burned pins removed from the wallet cache per tick, at most. The largest wallet RPC tracks holds ~23,000 pins. */
  export const PURGE_CAP = 25_000
  
@@ -262,22 +444,101 @@ index 223be49e9..644dc527e 100644
 +  return new Date(oldestBurnMs === null ? recent : Math.min(recent, oldestBurnMs - 60_000)).toISOString()
 +}
 +
++// REMOVING THIS TICK'S BURNED PINS BY ID (2026-12-25).
++//
++// The shorter look above is half of the cost. The other half is how purge_burned_pinnacle_wmc deletes: one statement
++// per wallet that reads EVERY Pinnacle pin the wallet holds to find the burned ones. At 7:27 PM PT on 12-25 the five
++// wallets that had just burned held 26,537 pins between them; reading those took 8.9 s that evening, on top of the
++// look-up, and the purge was cancelled at 30 s on two runs in a row (7:04 and 7:19 PM), leaving 168 burned pins
++// ($202 of FMV) in those collectors' collections. The 41 runs that did remove something took up to 28 s.
++//
++// This tick knows exactly which pins it just wrote as burned, so it removes those rows first: one indexed read per
++// hundred pin ids to find the cache rows (341 blocks and 67 ms for a hundred, read 12-25 7:35 PM PT), then deletes
++// keyed on those rows' PRIMARY KEYS, one wallet's rows a statement so rpc_delete_guard counts one wallet. The function
++// still runs after it, as the net: it finds nothing left for this tick, so it has no wallet to read, and it still
++// clears anything an earlier failed tick left behind.
++//
++// ⚠ The delete names the collection and the primary keys and NOT the wallet, on purpose. With the wallet in the
++// predicate Postgres may choose to read the wallet instead of looking the rows up: EXPLAIN on production the same
++// evening chose the per-wallet index for a list of 49 pin ids (it expects a wallet to hold a few rows; this one held
++// 6,836) and the lookup only up to about 16. Keyed on the primary key alone it chose the lookup at 5, 49 and 100.
++// A primary key names one row, so the statement cannot reach a row that the read just above did not return.
++//
++// A failure here does not fail the run by itself: the function looks at the same burns straight after, and the run
++// fails if THAT fails. The failure is recorded (`purge_by_id_error`) and the count is only what was removed.
++/** Above this many burns in one tick (a catch-up after an outage) the by-id pass is skipped: the function has a cap. */
++export const PURGE_BY_ID_MAX = 5_000
++const ID_CHUNK = 100
++/** Primary keys per delete. They are uuids, and the list travels in the request's address. */
++const KEY_CHUNK = 50
++/** PostgREST returns at most this many rows. A read that fills it may be cut short, so it is never used. */
++const READ_CAP = 1_000
++
++export interface ByIdPurgeReport {
++  removed: number
++  error: string | null
++}
++
++/** Removes the given burned pins from the wallet cache. Never throws; `removed` counts rows the database says it deleted. */
++// eslint-disable-next-line @typescript-eslint/no-explicit-any
++export async function removeBurnedFromCacheById(db: any, nftIds: string[]): Promise<ByIdPurgeReport> {
++  const report: ByIdPurgeReport = { removed: 0, error: null }
++  const ids = [...new Set(nftIds)]
++  try {
++    const keysByWallet = new Map<string, string[]>()
++    for (let i = 0; i < ids.length; i += ID_CHUNK) {
++      const chunk = ids.slice(i, i + ID_CHUNK)
++      const { data, error } = await db
++        .from("wallet_moments_cache")
++        .select("id, wallet_address")
++        .eq("collection_id", PINNACLE_COLLECTION_ID)
++        .in("moment_id", chunk)
++        .limit(READ_CAP)
++      if (error) throw new Error(`read: ${error.message}`)
++      if (!Array.isArray(data)) throw new Error("read: no rows returned")
++      if (data.length >= READ_CAP) throw new Error(`read: ${data.length} rows for ${chunk.length} ids, the list may be cut short`)
++      for (const row of data as { id: string; wallet_address: string }[]) {
++        if (!row.id || !row.wallet_address) throw new Error("read: a row without its key or its wallet")
++        keysByWallet.set(row.wallet_address, [...(keysByWallet.get(row.wallet_address) ?? []), row.id])
++      }
++    }
++    for (const keys of keysByWallet.values()) {
++      for (let i = 0; i < keys.length; i += KEY_CHUNK) {
++        // The collection and an explicit list of primary keys. Never a negated or open filter, and no wallet (above).
++        const { error, count } = await db
++          .from("wallet_moments_cache")
++          .delete({ count: "exact" })
++          .eq("collection_id", PINNACLE_COLLECTION_ID)
++          .in("id", keys.slice(i, i + KEY_CHUNK))
++        if (error) throw new Error(`delete: ${error.message}`)
++        if (typeof count !== "number") throw new Error("delete: returned no count")
++        report.removed += count
++      }
++    }
++  } catch (e) {
++    report.error = e instanceof Error ? e.message : String(e)
++  }
++  return report
++}
++
  interface FlowEventBlock {
    block_height: string
    block_timestamp: string
-@@ -147,6 +181,7 @@ export async function runPinnacleBurns(db: any, sealedHeight: number, fetchImpl:
+@@ -147,6 +259,8 @@ export async function runPinnacleBurns(db: any, sealedHeight: number, fetchImpl:
      if (data?.last_processed_height == null) throw new Error("no cursor row for the burn event")
      let at = Number(data.last_processed_height)
      out.cursorBefore = out.cursorAfter = at
 +    let oldestBurnMs: number | null = null
++    const burnedIds: string[] = []
      const target = Math.min(at + BURN_BLOCKS_PER_TICK, sealedHeight)
      while (at < target && Date.now() - started < budgetMs) {
        const to = Math.min(at + WINDOW, target)
-@@ -156,6 +191,11 @@ export async function runPinnacleBurns(db: any, sealedHeight: number, fetchImpl:
+@@ -156,6 +270,12 @@ export async function runPinnacleBurns(db: any, sealedHeight: number, fetchImpl:
        if (typeof n !== "number") throw new Error("write returned no row count")
        out.found += rows.length
        out.written += n
 +      for (const r of rows) {
++        burnedIds.push(r.nft_id)
 +        const t = Date.parse(r.burned_at)
 +        // NaN is kept on purpose (Math.min would carry it anyway): purgeSince reads it as "take the wide look".
 +        oldestBurnMs = oldestBurnMs === null ? t : Math.min(oldestBurnMs, t)
@@ -285,11 +546,20 @@ index 223be49e9..644dc527e 100644
        at = to
        out.cursorAfter = at
      }
-@@ -163,7 +203,12 @@ export async function runPinnacleBurns(db: any, sealedHeight: number, fetchImpl:
+@@ -163,11 +283,25 @@ export async function runPinnacleBurns(db: any, sealedHeight: number, fetchImpl:
      const { data: named, error: nErr } = await db.rpc("pinnacle_sales_fill_render_from_burns")
      if (nErr) throw new Error(`name sales: ${nErr.message}`)
      out.extra.sales_named = named
 -    const { data: purged, error: pErr } = await db.rpc("purge_burned_pinnacle_wmc", { p_max_rows: PURGE_CAP })
++    let removedById = 0
++    if (burnedIds.length > PURGE_BY_ID_MAX) {
++      out.extra.purge_by_id_skipped = `${burnedIds.length} burns in one tick is over ${PURGE_BY_ID_MAX}`
++    } else if (burnedIds.length > 0) {
++      const byId = await removeBurnedFromCacheById(db, burnedIds)
++      removedById = byId.removed
++      out.extra.cache_rows_removed_by_id = byId.removed
++      if (byId.error) out.extra.purge_by_id_error = byId.error
++    }
 +    const since = purgeSince(started, oldestBurnMs)
 +    out.extra.purge_since = since ?? "three days (the function's default)"
 +    const { data: purged, error: pErr } = await db.rpc(
@@ -299,3 +569,8 @@ index 223be49e9..644dc527e 100644
      if (pErr) throw new Error(`purge wallet cache: ${pErr.message}`)
      if (typeof purged?.deleted !== "number") throw new Error("purge wallet cache: returned no count")
      if (purged.refused) throw new Error(`purge wallet cache: refused, ${purged.rows} rows is over ${PURGE_CAP}`)
+-    out.extra.cache_rows_removed = purged.deleted
++    out.extra.cache_rows_removed = removedById + purged.deleted
+   } catch (e) {
+     out.ok = false
+     out.error = e instanceof Error ? e.message : String(e)
