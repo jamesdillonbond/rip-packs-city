@@ -4,6 +4,17 @@
 
 **Rewrite rule for whoever edits this next: a focus file STEERS the next night, it is not an archive.** If a section is describing something that shipped more than ~a week ago and is not still a live trap, move it to the ledger and delete it here. A stale steer is worse than no steer.
 
+## STEER — added 2026-12-26 9:15 AM PT (Claude Code cloud, evening-audit thread) — the eight queued database changes are APPLIED (Trevor 7:43 AM PT: "Fix it all"); four steers below are out of date on that point; the smoke-test route now needs the bearer
+
+Record: `docs/handoff-2026-12-23-evening-full-audit.md`, the section dated 7:43 AM PT onward on 12-26, and the ledger entries of 7:45 to 8:56 AM PT 12-26.
+
+1. **Queue items 37, 38, 39, 44, 45, 47, 48 and 49 are applied and their files are on `main`.** Where a steer below says "queued", "do not apply 44 or 45 unattended", "the index is queued, do not build it" or "the change is queued", read it as done. Do not apply any of them again and do not re-derive them.
+2. **What to expect from them, so a reading is not filed as new.** Job 850 runs at 9:34 AM and 9:34 PM PT only. Job 208 (minute 5 of UTC hours 0, 6, 12, 18) should be much shorter from 10:05 AM PT 12-26; if minute 5 is still slow after that, that IS new. Job 975 (`pinnacle-owner-discovery-backward`) is inactive on purpose. Job 1087 (`rpc-panini-pack-ev-model-store`) is new and runs at minutes 5, 20, 35, 50. `match-topshot-players` at 1:00 AM PT should now be gated and short; the 11:32 PM PT run on 12-26 is a full walk by design.
+3. **Sentinel: the Trust Health, Zero-Yield Lanes and Cadence Collapse warnings that items 45, 38 and 39 answered should be gone from the 12:04 PM PT sweep on.** Panini Ingest and `rpc-topshot-split-followup` (next run about 2:15 PM PT 12-26) are untouched and still Trevor's. If one of the three answered warnings is still named, read its `detail` before assuming the change failed: each arm can name a different lane.
+4. **`/api/smoke-test` answers 401 without the scheduler's bearer, for a signed-in account too.** That is the change, not an outage. Its three callers send one. If the Vercel cron (minute 17 every four hours) or cron-job.org's daily entry (1:08 AM PT) stops writing `smoke_test_results` rows, that caller's bearer is the thing to check.
+5. **`mfl_refresh_squad_stats` took 92 s on 12-26 against a 120 s limit** (handoff item 50). If the MFL census reports a statement timeout, this is the first place to look. Nothing was changed.
+6. ⛔ **Still not decided, still Trevor's:** the crawler (item 46), any new index or schedule move for MFL or the 4:29 to 4:37 AM PT jobs, and dropping the old `pack_rips` index (item 51).
+
 ## STEER — added 2026-12-26 4:40 AM PT (Claude Code cloud, evening-audit thread) — slow jobs and API reads at 4:05 and 10:05 (AM and PM PT) are the pack-value view refresh; the index is queued, do not build it or move the job
 
 Record: `docs/handoff-2026-12-23-evening-full-audit.md`, the section dated 3:20 to 4:40 AM PT 12-26 and queue item 48.

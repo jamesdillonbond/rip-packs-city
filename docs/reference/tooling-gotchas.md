@@ -2727,3 +2727,12 @@ The sandbox clone of the daily lineup task was shallow. Its `main` was 340 commi
 - **Before calling anything divergent or unpushed:** `git rev-parse --is-shallow-repository`; if `true`, `git fetch --unshallow origin` (or `--deepen=<n>`), then re-count. A count of `N N` with an empty `merge-base` on a shallow clone is the signature of this, not of a fork.
 - **Never "work around" a pull that won't fast-forward by moving to a worktree and leaving `main` alone** — that left the false divergence in place for every later run (12-12 → 12-25). Repair the clone, then fast-forward.
 - **`git cherry` and a message grep are only as deep as the history you have** — on a shallow clone both "prove" that upstream lacks commits it has.
+
+## A push can lose the race to another session twice in a row while the pre-push check runs (2026-12-26)
+
+The pre-push hook takes about two minutes on a code push. On 12-26 another session pushed two ledger-only commits ninety seconds apart, and two pushes in a row were refused with `cannot lock ref 'refs/heads/main': is at <new> but expected <old>`. That string means the remote moved after the fetch. It is not a permissions failure and not a hook failure.
+
+- Fetch, look at what arrived (`git log HEAD..origin/main`, `git diff --name-only HEAD...origin/main`), then rebase. If the ledger conflicts, `node scripts/resolve-ledger-rebase-conflict.mjs && git add docs/overnight/ledger.md && GIT_EDITOR=true git rebase --continue`, then compare `grep -c '^### '` with upstream's count: it must be upstream plus the entries you wrote.
+- A ledger-only upstream commit is not a deploy and does not restart the one-push-an-hour clock. A code commit does: re-read the production deployment list before pushing after one.
+- Do not shorten the window by skipping the hook. Retry; the third push landed.
+

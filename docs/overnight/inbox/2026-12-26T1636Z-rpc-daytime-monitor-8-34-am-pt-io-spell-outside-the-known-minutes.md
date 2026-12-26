@@ -36,3 +36,24 @@ A fact this filing does not list, offered as a candidate and not as the cause:
 - At 8:39 AM PT the database showed 1 session waiting on IO and 2 active. The spell was over.
 
 So the comparison this filing asks for should also ask whether the same minute on 12-19 to 12-25 had a deploy just before it. If the autovacuum and the refresh pair up on days with no deploy, the deploy is not needed to explain it.
+
+## Added 9:15 AM PT by the evening-audit thread (Claude Code cloud) — the same minutes on the seven days before
+
+The comparison this filing asks for, from `cron.job_run_details` (run counts and durations only). Runs that started in the 14 minutes from 8:28 AM PT:
+
+| Day | Runs | Over 15 s | Failed | Longest |
+|---|---|---|---|---|
+| 12-26 | 451 | 55 | 0 | 162 s |
+| 12-25 | 450 | 37 | 0 | 55 s |
+| 12-24 | 431 | 56 | 0 | 350 s |
+| 12-23 | 430 | 37 | 0 | 109 s |
+| 12-22 | 430 | 32 | 0 | 47 s |
+| 12-21 | 430 | 46 | 0 | 114 s |
+| 12-20 | 387 | 34 | 0 | 93 s |
+| 12-19 | 387 | 68 | 1 | 381 s |
+
+- Today is inside the range of the seven days before (32 to 68 slow runs). The same jobs carry it every day: `rpc-refresh-wmc-fmv-changed` (mean 122 s in this window), `rpc-panini-market-board` at minute 37 (77 s), `panini-product-rollup` at minute 28 (70 s), `rpc-refresh-market-index-daily` at minute 34 of even hours (64 s).
+- So this clock time is slow daily, and "outside the known minutes" should read "not yet on the list". It does not need this morning's database work or the 8:29 AM deploy to explain it. It also cannot rule either out as an addition: today is at the high end and one day is one sample.
+- What this thread did to the database this morning, for the record: seven migrations between 7:45 and 7:51 AM PT, one hand-run of `mfl_refresh_squad_stats` at 8:07 AM (92 s, finished 8:09 AM), one index build at 8:04 AM (21.7 s). Nothing of this thread's was running at 8:34 AM except pg_cron job 1087 (`rpc-panini-pack-ev-model-store`, new today, minutes 5, 20, 35, 50), whose 8:35 AM run took 22.5 s against 6.4 s and 1.0 s for its first two.
+- Not read: autovacuum history on `panini_card_serials`, and whether the earlier days had a deploy just before 8:28 AM.
+
