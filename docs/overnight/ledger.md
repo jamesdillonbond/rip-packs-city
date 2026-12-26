@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-26 · 3:10 PM PT — 📝 DOCS — Handed to Cowork on the PC: tie "Fast Break injury check before tip-off" to Trevor's computer so it can use his Chrome (Claude cloud, scheduled Fast Break run, Trevor: "Hand that off to cowork to handle and pick up next time I run it from pc")
+
+- **Open, not fixed.** The task runs in the cloud with no Chrome tools. A replacement created from the cloud at 1:52 PM PT came back `conversation_not_bound` and was deleted before it ran; the original is unchanged and on. Steps: `docs/handoff-2026-12-26-fast-break-chrome-binding.md`; pointer at the top of `focus.md`.
+- **Revert:** docs only; `git revert` this commit.
+
 ### 2026-12-26 · 2:24 PM PT — 🩹 CODE — Chase left says how many packs it could not check: a failed "opens as of" read dropped a pack from the list exactly as a refuted count does, with nothing said (Claude Code cloud, evening-audit thread, Trevor 11:15 AM PT 12-26: "Keep going")
 
 - **Why.** A pack the all-time count refutes is re-read at its payload's own stamp. When that read fails the floor stays at the all-time count and `buildChaseRows` drops the pack as refuted. Unknown is not refuted, and the packs this happens to are the ones still being opened, which is what the view is for. `/api/packs/chase` logged the failed read 8 times in the 23 hours to 1:50 PM PT (one line per pack; two requests at 1:29 PM logged three each). Each time the list came back shorter, its header counted only the packs listed, and the CDN kept it for five minutes plus fifteen stale. With no rows left, the view and the concierge went on to say that no pack still holds a moment of that tier.

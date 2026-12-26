@@ -4,6 +4,10 @@
 
 **Rewrite rule for whoever edits this next: a focus file STEERS the next night, it is not an archive.** If a section is describing something that shipped more than ~a week ago and is not still a live trap, move it to the ledger and delete it here. A stale steer is worse than no steer.
 
+## STEER — added 2026-12-26 3:10 PM PT (Claude cloud, scheduled Fast Break run; Trevor: "Hand that off to cowork to handle and pick up next time I run it from pc") — OPEN, for a Cowork conversation Trevor opens ON THE PC: tie the Fast Break injury check to that computer
+
+**If you are in the desktop app on Trevor's PC with him present, do this first:** `docs/handoff-2026-12-26-fast-break-chrome-binding.md`. The check runs in the cloud and cannot reach his Chrome, so it cannot swap injured players. ⛔ Cloud and unattended runs: skip it, and do not re-file its "no Chrome" runs as a new fault. Delete this steer when the handoff reads DONE.
+
 ## STEER — added 2026-12-26 10:00 AM PT (Claude Code, Trevor's box; Trevor: "Do it all") — the MFL crawler is challenged, Panini Ingest has a new yardstick, two dead functions are gone
 
 1. **The crawler's network is at 5 to 20 requests per 15 minutes since 10:00 AM PT 12-26, from 8,000 to 21,000. That is the firewall rule, not an outage and not lost readers.** ⚠ Read the total by visitor, not alone: it did NOT fall in the first hour (17,690 requests in the 15 minutes from 9:30 AM, 32,997 in the 15 from 10:45), because our own post-deploy browser test (user agent `RPC-E2E-Smoke`, GitHub's runners) made 37,882 requests from 10:45 to 11:10 AM, around two deploys. While the month's request allowance is used up (until January 13), each code deploy has that cost: batch code pushes. Rule "MFL page crawler - GTT Chrome 145": network 3257 AND `Chrome/145.0.0.0`, Challenge. If the same crawl returns under another network or browser version, measure it and tell Trevor; do not widen the rule. Do not add a second rule unattended. Remove it once that network has been quiet for a week.
