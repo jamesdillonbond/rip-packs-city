@@ -108,6 +108,9 @@ export function usePaniniScope(enabled: boolean = true, source: ScopeSource = "p
   }, [index, failed, ask, setSlug])
 }
 
+/** On a phone, more chips than this ("All" included) are one select instead. */
+export const SCOPE_CHIPS_AS_SELECT_OVER = 8
+
 const chip = (on: boolean): React.CSSProperties => ({
   fontFamily: "var(--font-mono)", fontSize: 11, letterSpacing: "0.08em", textTransform: "uppercase", cursor: "pointer",
   padding: "6px 10px", borderRadius: 6, minHeight: 32, whiteSpace: "nowrap",
@@ -132,11 +135,33 @@ export default function PaniniScopeBar({ scope, counts, total }: { scope: Panini
     .filter((p) => !counts || (counts.get(p.slug) ?? 0) > 0 || p.slug === scope.slug)
     .sort((a, b) => (counts ? (counts.get(b.slug) ?? 0) - (counts.get(a.slug) ?? 0) : 0) || a.sort_order - b.sort_order)
   if (options.length < 2 && !scope.slug) return null
+  // 2026-12-26 (phone design pass): 19 chips wrapped to eight rows on a phone, about 340px above
+  // the first pack on the Packs tab. A long list is one select there; both controls are rendered
+  // and the stylesheet draws one (`.rpc-on-phone` / `.rpc-off-phone`), so nothing waits on a
+  // measurement. A short list stays chips at every width.
+  const long = options.length + 1 > SCOPE_CHIPS_AS_SELECT_OVER
   return (
+    <>
+    {long ? (
+      <select
+        aria-label="League or brand"
+        data-testid="panini-scope-select"
+        className="rpc-filter-select rpc-on-phone"
+        value={scope.slug}
+        onChange={(e) => scope.setSlug(e.target.value)}
+        style={{ margin: "12px 0 0", width: "100%", minHeight: 44 }}
+      >
+        <option value="">All{total != null ? ` · ${total.toLocaleString("en-US")}` : ""}</option>
+        {options.map((p) => (
+          <option key={p.slug} value={p.slug}>{p.name}{counts ? ` · ${(counts.get(p.slug) ?? 0).toLocaleString("en-US")}` : ""}</option>
+        ))}
+      </select>
+    ) : null}
     <div
       role="group"
       aria-label="League or brand"
       data-testid="panini-scope-bar"
+      className={long ? "rpc-off-phone" : undefined}
       style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "12px 0 0" }}
     >
       <button type="button" aria-pressed={scope.slug === ""} onClick={() => scope.setSlug("")} style={chip(scope.slug === "")}>
@@ -148,5 +173,6 @@ export default function PaniniScopeBar({ scope, counts, total }: { scope: Panini
         </button>
       ))}
     </div>
+    </>
   )
 }

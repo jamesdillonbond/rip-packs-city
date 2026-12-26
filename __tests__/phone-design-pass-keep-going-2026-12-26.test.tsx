@@ -27,6 +27,7 @@ vi.mock("next/link", () => ({
 }))
 
 import OverviewPage from "@/app/(collections)/[collection]/overview/CollectionOverviewClient"
+import PaniniScopeBar, { SCOPE_CHIPS_AS_SELECT_OVER, type PaniniScope } from "@/components/collection/PaniniScopeBar"
 import { COLLECTIONS } from "@/lib/collections"
 
 function setViewport(phone: boolean) {
@@ -168,5 +169,46 @@ describe("Panini packs: a long list of sports is one select on a phone", () => {
     expect(before).toContain(".rpc-on-phone{display:none;}")
     expect(before).not.toContain(".rpc-off-phone")
     expect(css.slice(phoneAt)).toContain(".rpc-on-phone{display:block;}.rpc-off-phone{display:none!important;}")
+  })
+})
+
+// The chips the live Panini (and Candy) tabs draw are the "League or brand" bar, on every tab.
+// On the Packs tab there were 19 of them: eight wrapped rows on a phone, about 340px.
+describe("League or brand bar: a long list is one select on a phone", () => {
+  const props = (n: number) => Array.from({ length: n }, (_, i) => ({ slug: `league-${i}`, name: `League ${i}`, sort_order: i }))
+  const scopeOf = (n: number, slug = ""): { scope: PaniniScope; setSlug: ReturnType<typeof vi.fn> } => {
+    const setSlug = vi.fn()
+    const index = { properties: props(n) } as unknown as NonNullable<PaniniScope["index"]>
+    return { setSlug, scope: { index, failed: false, slug, name: slug ? "League 2" : null, pending: false, setSlug } }
+  }
+
+  it("more than eight choices: a select with every choice, in the chips' order, that sets the same scope", () => {
+    const n = SCOPE_CHIPS_AS_SELECT_OVER // + "All" = one over the limit
+    const { scope, setSlug } = scopeOf(n, "league-2")
+    const counts = new Map(props(n).map((p, i) => [p.slug, 100 - i]))
+    const c = render(<PaniniScopeBar scope={scope} counts={counts} total={395} />).container
+    const select = c.querySelector('[data-testid="panini-scope-select"]') as HTMLSelectElement
+    expect(select).toBeTruthy()
+    expect(select.className).toBe("rpc-filter-select rpc-on-phone")
+    expect(select.getAttribute("aria-label")).toBe("League or brand")
+    expect(select.value).toBe("league-2")
+    const chips = Array.from(c.querySelectorAll('[data-testid="panini-scope-bar"] button'))
+    expect(Array.from(select.options).map((o) => o.textContent)).toEqual(chips.map((b) => b.textContent))
+    expect(select.options[0].textContent).toBe("All · 395")
+    expect(select.options[1].textContent).toBe("League 0 · 100")
+    expect(c.querySelector('[data-testid="panini-scope-bar"]')!.className).toBe("rpc-off-phone")
+    fireEvent.change(select, { target: { value: "league-5" } })
+    expect(setSlug).toHaveBeenCalledWith("league-5")
+    fireEvent.change(select, { target: { value: "" } })
+    expect(setSlug).toHaveBeenLastCalledWith("")
+  })
+
+  it("eight choices or fewer: chips at every width, no select", () => {
+    const { scope } = scopeOf(SCOPE_CHIPS_AS_SELECT_OVER - 1)
+    const c = render(<PaniniScopeBar scope={scope} />).container
+    expect(c.querySelector('[data-testid="panini-scope-select"]')).toBeNull()
+    const bar = c.querySelector('[data-testid="panini-scope-bar"]')!
+    expect(bar.className).toBe("")
+    expect(bar.querySelectorAll("button").length).toBe(SCOPE_CHIPS_AS_SELECT_OVER)
   })
 })
