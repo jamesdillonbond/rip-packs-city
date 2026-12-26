@@ -9,7 +9,7 @@ Trevor, 12-24: "continuing to build out features, roadmaps, research, and featur
 
 | Native update | Dates (PT) | What RPC does with it |
 |---|---|---|
-| **Holiday 2026** (Princess, Pixar, Muppets): $5 capsules with a new edition type, **Limited Release**; draws for a $50 LE Pack, $20 Collector Pack, $500 Collector Box; entries earned by locking a complete set in one finish for a year | locks close Tue 12-29 9 AM; leftovers to 1-4 9 AM | `/insights/pinnacle-set-locks`; drops calendar corrected; Limited Release sales tiered in the RPC Index |
+| **Holiday 2026** (Princess, Pixar, Muppets): $5 capsules with a new edition type, **Limited Release**; draws for a $50 LE Pack, $20 Collector Pack, $500 Collector Box; entries earned by locking a complete set in one finish for a year | locks close Tue 12-29 9 AM; leftovers to 1-4 9 AM. **The Muppets: "date coming soon" since 12-26, so it is off both RPC pages** | `/insights/pinnacle-set-locks`; drops calendar corrected; Limited Release sales tiered in the RPC Index |
 | **The Forge**: recast pins for Prisms, redeem Prisms for offers; Starter, Legendary, Genesis and locked pins cannot be recast | announced 12-18, "opens next week, early access first" | `/insights/pinnacle-burns`. The offers and Prism values are not public: see Next |
 | **Pin-Mas Advent Calendars** ($10 / $50 / $300) | sales to 1-1 9 AM | on the drops calendar |
 | **Daily Trivia**: 14 runs in a monthly window earns a pin | since 12-23 | nothing yet (see Next) |
