@@ -27,6 +27,7 @@ import {
 import { fetchPackProvenance, fetchOwnerUsernames } from "@/lib/edition/fetchers"
 import { fetchCandyFloorListing } from "@/lib/candy/edition-floor-listing"
 import { fetchAllDayScarcityRow, allDayInsightChips } from "@/lib/allday/edition-insight-chips"
+import { fetchAllDaySupplySince, supplySinceLine } from "@/lib/allday/edition-supply-since"
 import { fetchPaniniChipFacts, paniniInsightChips } from "@/lib/panini/edition-insight-chips"
 import { fetchPaniniPrintings } from "@/lib/panini/edition-printings"
 import { fetchCandyPrintings } from "@/lib/candy/edition-printings"
@@ -1613,6 +1614,15 @@ export default async function EditionPage(
         </Suspense>
       )}
 
+      {/* NFL All Day (2026-12-26): burns + pack opens since the supply ledger began (allday_supply_edition_changes,
+          lib/allday/edition-supply-since.ts). Own Suspense + bounded read; a failed read, or an edition the
+          ledger does not hold, renders nothing — never a zero. */}
+      {isAllDay && detail.external_id && (
+        <Suspense fallback={null}>
+          <AllDaySupplySinceLine externalId={detail.external_id} />
+        </Suspense>
+      )}
+
       {/* ── Parallel Printings (subedition ladder) ──────────────────────── */}
       {/* The headline parallel-conflation feature: Standard + each named
           printing (Jukebox/Hexwave/…) of the SAME setID:playID, each its own
@@ -2271,6 +2281,23 @@ async function PaniniPrintingsSection({ externalId }: { externalId: string }) {
         ))}
       </div>
     </Section>
+  )
+}
+
+// All Day edition → "Since Dec 11: −N burned · M unsealed from packs" (lib/allday/edition-supply-since.ts).
+async function AllDaySupplySinceLine({ externalId }: { externalId: string }) {
+  const read = await fetchAllDaySupplySince(externalId).catch(() => ({ ok: false as const }))
+  const line = supplySinceLine(read)
+  if (!line) return null
+  return (
+    <div
+      className="rpc-mono"
+      data-testid="allday-supply-since"
+      title="From RPC's daily All Day supply ledger. All Day issuance ended May 13, 2026, so burns and pack opens are the only supply changes."
+      style={{ marginTop: 8, fontSize: 11, color: "var(--rpc-text-secondary)", letterSpacing: "0.02em" }}
+    >
+      {line}
+    </div>
   )
 }
 
