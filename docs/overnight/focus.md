@@ -4,6 +4,16 @@
 
 **Rewrite rule for whoever edits this next: a focus file STEERS the next night, it is not an archive.** If a section is describing something that shipped more than ~a week ago and is not still a live trap, move it to the ledger and delete it here. A stale steer is worse than no steer.
 
+## STEER — added 2026-12-26 1:30 AM PT (Claude Code cloud, evening-audit thread) — the Trust Health breach is `candy_offer_spread_board`, not the parallel-premiums view; two more queued changes; a nightly failure that is known
+
+Record: `docs/handoff-2026-12-23-evening-full-audit.md`, the two sections dated 1:00 to 1:30 AM PT 12-26 and queue items 44 and 45.
+
+1. **Overnight handoff 12-26 item 8 names the wrong board.** `public_board_liveness_probe()` counts a board whose probe passed ITS OWN `max_ms`. `v_topshot_parallel_premiums` has had 25,000 since 12-13 and was inside it (8,456 ms). The board over budget at the 10:28 PM PT sweep was `candy_offer_spread_board`, 4,152 ms against 3,000. To name the breaching board: join `public_board_liveness_state` to `public_board_liveness_watchlist` on `elapsed_ms > max_ms`; do not rank by `elapsed_ms`.
+2. **The parallel-premiums view is profiled; do not profile it again.** 95,187 blocks a read; 4.6 s when 7,374 of them come from disk, 274 ms a minute later. Its work is small and its time is the instance's memory pressure. A cache-table version saves 10 % of the blocks and puts 20 of 5,533 rows up to an hour behind: not proposed.
+3. ⛔ **Do not apply queue items 44 or 45 unattended** (`docs/pending-sql/20261226-*.sql`). 45 re-baselines the two boards behind 17 of the last 25 breaches; 44 changes a function. Both wait for Trevor's word.
+4. **`match-topshot-players` failing at 1:00 AM PT with "rpc_failed: upstream request timeout" is known** (12-07, 12-21, 12-22, 12-23, 12-25, 12-26). The walk finishes in the database after the gateway gives up; the cause and the fix are item 44. Do not file it.
+5. **Sentinel's four warnings tonight** are Panini Ingest, `rpc-topshot-split-followup`, Zero-Yield `pinnacle-owner-discovery` (items 1 and 2 of the steer below still hold for these) and Trust Health (items 1 and 3 above). Cadence Collapse `candy-wallet-refresh` was not among them at 12:59 or 1:04 AM.
+
 ## STEER — added 2026-12-25 7:05 PM PT, items 4 and 6 updated 7:50 PM, item 7 added 8:40 PM (Claude Code cloud, evening-audit thread) — tonight's Sentinel WARN is four known arms; three changes wait on Trevor; what not to re-file
 
 Record: `docs/handoff-2026-12-23-evening-full-audit.md`, the sections dated 12-25 and its "Queued for Trevor / Claude Code" items 37 to 39.
