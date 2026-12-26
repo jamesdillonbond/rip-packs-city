@@ -324,7 +324,9 @@ export default async function PackDetailPage(
   const pinDropRes = await fetchPinnacleDropEv(collection, distId)
   // Top Shot only: Dapper's live per-dist tier counts (topshot_atlas_dists). A
   // failed read leaves the v20 payload and its own, older as-of stamp in place.
-  const atlasCountsRes = await fetchTopshotAtlasDistCounts(collection, distId)
+  // The all-time observed count rides along so the as-of count is read only where it can change the
+  // verdict (lib/pack-dist/fetchers.ts, 2026-12-26). No pack row means the count is unknown: the read stays.
+  const atlasCountsRes = await fetchTopshotAtlasDistCounts(collection, distId, undefined, bundle.pack_row ? bundle.pack_row.observed_packs_opened ?? null : null)
   // Top Shot only: is what is left in the pool measurably the launch mix? (2026-11-27)
   const poolSkewRes = await fetchTopshotPoolSkew(collection, distId)
   const poolMixFlat = poolMixMeasuredFlat(poolSkewRes.data)

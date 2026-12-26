@@ -751,6 +751,7 @@ export async function fetchTopshotAtlasDistCounts(
   collectionSlug: string,
   distId: string,
   db: Db = supabaseAdmin,
+  observedAllTime?: number | string | null,
 ): Promise<RowResult<TopshotAtlasDistCountsRow>> {
   if (collectionSlug !== "nba-top-shot") return { data: null, ok: true }
   const { data, error } = await bounded(
@@ -767,7 +768,37 @@ export async function fetchTopshotAtlasDistCounts(
   }
   const row = (data as TopshotAtlasDistCountsRow | null) ?? null
   if (!row) return { data: null, ok: true }
+  // The as-of count is read only where it can change the verdict (2026-12-26). The floor only decides
+  // whether the payload is admitted, and the page falls back to the all-time count when observed_as_of is
+  // absent. Where the all-time count already admits the payload the as-of count (confirmed opens up to the
+  // stamp, a subset of the all-time count) admits it too, so the read cannot change anything: the same rule
+  // asOfObservedFloors gives the Chase board, the Drops board and the alerts. Measured that day: the
+  // all-time count refuted 13 of 5,463 Top Shot drops, and this fetcher ran the read for every pack page
+  // render (pg_stat_statements: 131,492 calls, mean 0.9 s, 6,348 buffers a call), most failed reads of it
+  // on pages of drops sold out years ago. Sampled on production: 22 admitted drops, as-of above the
+  // all-time count on none. The all-time count is refreshed hourly (pack_supply_counter_checks), so a
+  // payload refuted only by opens ingested since the last refresh is caught one refresh later.
+  // An unknown all-time count (not passed, null, not a number) keeps the read.
+  if (!asOfReadCanChangeVerdict(row, observedAllTime)) return { data: row, ok: true }
   return { data: { ...row, observed_as_of: await observedOpensAsOf(db, distId, row.summary_fetched_at) }, ok: true }
+}
+
+/**
+ * False only when a KNOWN all-time observed count already admits the payload (opened per Atlas >= observed):
+ * the as-of count is then a subset of it and admits the payload too. True for every other shape, including an
+ * unknown all-time count and unreadable payload numbers — those keep the read.
+ */
+export function asOfReadCanChangeVerdict(
+  row: Pick<TopshotAtlasDistCountsRow, "unopened_count" | "total_pack_count">,
+  observedAllTime: number | string | null | undefined,
+): boolean {
+  if (observedAllTime == null || observedAllTime === "") return true
+  const all = Number(observedAllTime)
+  if (row.total_pack_count == null || row.unopened_count == null || row.total_pack_count === "" || row.unopened_count === "") return true
+  const total = Number(row.total_pack_count)
+  const unopened = Number(row.unopened_count)
+  if (!Number.isFinite(all) || all < 0 || !Number.isFinite(total) || !Number.isFinite(unopened)) return true
+  return total - unopened < all
 }
 
 // Top Shot only: the measured mix of what is left in the pool (lib/packs/pool-skew.ts). A failed read
