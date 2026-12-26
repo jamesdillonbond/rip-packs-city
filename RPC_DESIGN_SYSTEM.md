@@ -442,12 +442,16 @@ The Phase 1 surface is read-plane only. Agent execution / writes / on-chain tran
     44px area per control and fails on anything unreachable.
   - ⚠ **jsdom returns a zero box for every element and coverage sees whether a line RAN, not what
     it measured** — no unit test can observe this class. The browser monitor is the only instrument.
-- `MobileNav` is 5-tab — coordinate any new top-level route with it
-- **Under 768px the rest of the site is the header's menu button** (`components/SiteMenu.tsx`, 2026-12-25):
-  a full-screen sheet with the collections, every job group of `lib/ia.ts` and its pages, Help, the theme
+- `MobileNav` is 5 slots: MENU · MY BINDER · MARKET · PACKS · INSIGHTS (Trevor, 2026-12-25 7:19 PM PT:
+  the menu took HOME's slot; HOME duplicated the logo). Coordinate any new top-level route with it.
+- **Under 768px the rest of the site is the phone bar's MENU tab** (`components/SiteMenu.tsx`, 2026-12-25):
+  a sheet with the collections, every job group of `lib/ia.ts` and its pages, Home, Help, the theme
   switch and the account doors. It renders from the registry, so a page added to a group is in it with no
   edit. Before it, a phone reached the Trade pages, Teams, Leagues, the Sniper hub and Alerts only from
-  the footer. The theme switch is in that sheet (and the footer) under 768px, not in the header row.
+  the footer. The sheet ends above the bar, so MENU stays on screen as the open tab and a second tap
+  closes it. `SiteMenu` draws no button of its own: the caller passes `trigger`. The headers carry no
+  menu button (it sat in them for three deploys on 12-25). The theme switch is in the sheet (and the
+  footer) under 768px, not in the header row.
 - Auth uses Supabase IMPLICIT flow; magic links return tokens in URL hash fragment. `/auth/confirm` parses `window.location.hash → setSession`.
 - Respect safe-area insets on full-bleed sections (`env(safe-area-inset-*)`)
 - Mobile screen budget: ~6–8 sentences visible at a time. Don't bury CTAs below 2 screenfuls.
@@ -482,10 +486,13 @@ The Phase 1 surface is read-plane only. Agent execution / writes / on-chain tran
   day at 390px wide: the collection chrome ended at 250px and the wallet band at ~360, so an edition
   page (the largest search landing) showed neither its name nor its price on the first screen; the
   name was at about 1,100px. The rules now:
-  - At ≤640px the collection header is the switcher and the tabs. The feature ticker of a trading
-    collection (`.rpc-coll-ticker[data-ticker-status="live"]`) and the breadcrumb (`.rpc-coll-crumb`)
-    are not drawn; the title row (`.rpc-coll-titlerow`) is clipped, never `display:none` — it is the
-    tab pages' `<h1>`. A closed market's ticker states a fact and stays. Rules: `app/(collections)/layout.tsx`.
+  - At ≤640px the collection header is the switcher and the tabs. The breadcrumb (`.rpc-coll-crumb`)
+    is not drawn; the title row (`.rpc-coll-titlerow`) is clipped, never `display:none` — it is the
+    tab pages' `<h1>`. Rules: `app/(collections)/layout.tsx`.
+  - There is no feature ticker, at any width (Trevor, 12-25 evening): `CollectionTicker` renders
+    nothing for a trading collection and its per-collection blurb lists are deleted. A CLOSED
+    market's bar still renders, because it states a fact. Do not add marquee copy about the site's
+    own tools above a page; the tabs name them.
   - The wallet band is mounted twice by the collection layout (`placement="top"` / `"bottom"`).
     Tab pages carry it above the page; entity pages (3+ path segments) carry it after the page's
     content; an edition page whose collection has its own look-up prompt carries none.
@@ -519,6 +526,24 @@ The Phase 1 surface is read-plane only. Agent execution / writes / on-chain tran
     `minmax(0, 1fr)`, never a bare `1fr`. `e2e/mobile-layout.spec.ts` now holds an edition page to
     320px.
   - The edition page's price tiles are two across at ≤640px (`.rpc-edition-stats`): 330px, was 576.
+  - Summary tiles are two across at ≤640px wherever there are four or more of them: the edition
+    page's price tiles, pack history's eight (`.rpc-packhist-stats`: 664px, was 940). An inline
+    `repeat(auto-fit, minmax(180px, 1fr))` grid is one tile per row on a phone; put the grid in the
+    stylesheet with a two-column phone rule.
+  - A player page's hero keeps two columns at ≤640px: a 96px portrait beside the name
+    (`.rpc-entity-hero.rpc-entity-hero--240`). Stacked, the name began at 585px.
+  - On an edition page the play's description follows the price tiles (all widths).
+  - The dashboard's quick links are chips directly under the totals (`.rpc-dash-quick-link`, 44px
+    tall on a phone), led by Market and Insights.
+  - **Reading a signed-in page at phone width without a phone.** Trevor's Chrome cannot be resized
+    under about 1,500px and the site refuses to be framed. What works, in a tab signed in as him:
+    walk `document.styleSheets`, hoist every `@media` rule whose width condition matches 390px to
+    the top level, delete the ones that do not match (Tailwind 4 writes them as `width >= 48rem`),
+    then set `html{width:390px;margin:0 auto;transform:translateZ(0)}`. The page lays out as a
+    phone would; fixed bars sit at the document's edges, not the window's. It is a CSS emulation:
+    anything that reads `window.innerWidth` in script is not covered, and desktop scrollbars show
+    where a phone has none. Used 12-25 on the dashboard, its Trophy Cases tab, pack history and
+    the trade room.
   - Every control added to a header row is measured at 320px on the live site (`e2e/mobile-layout.spec.ts`
     holds the home page and 13 others to no sideways scroll at 320).
   - On the Insights hub a board is a row at ≤640px (stat, title, two lines of description, a

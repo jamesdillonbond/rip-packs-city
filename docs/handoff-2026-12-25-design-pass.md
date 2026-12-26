@@ -1,6 +1,6 @@
 # Handoff — 2026-12-25 design pass (Cowork cloud)
 
-**Design pass, first day: SHIPPED in three code pushes (the second fixed two defects of the first, found on the live site; the third finished the second's menu fix and did the collection overview); the post-deploy read is in section 4.** Trevor, 2:15 PM PT 12-25, from his phone: "You are our designer. Work on improving the site's graphics, UI, UX, new user onboarding flow, optimization for mobile, cleaning up clutter and extra wording and explanations … improve the scrolling and navigation, how users can find all of our features … Dig into how actual users have navigated the website over the past month."
+**Design pass, first day: SHIPPED in four code pushes (the second fixed two defects of the first, found on the live site; the third finished the second's menu fix and did the collection overview; the fourth is Trevor's "Do it all" of 7:19 PM, section 4b); the post-deploy reads are in sections 4 and 4b.** Trevor, 2:15 PM PT 12-25, from his phone: "You are our designer. Work on improving the site's graphics, UI, UX, new user onboarding flow, optimization for mobile, cleaning up clutter and extra wording and explanations … improve the scrolling and navigation, how users can find all of our features … Dig into how actual users have navigated the website over the past month."
 
 > This session pushed to `main` directly (`add_repo`, push access confirmed by dry run). Nothing in this document is blocked on an environment limit. **Commit and push as usual.**
 
@@ -79,20 +79,26 @@ Read at 390 × 844 on production after the first deploy (`c1f2f07d1`, READY 3:38
 - **The third deploy, read on production at 7:10 PM PT** (`9560ac637`, pushed 7:04 PM). Collection overview at 390 px, Top Shot: 6,488 → 6,029 px; the KPI strip is 73 px (247); the Tools tiles are 325 px two across, level (671); About the Community is after Tools (was above News); no sideways scroll at 390 or 320; Golazos, UFC Strike and Pinnacle read the same shape. At 1,280 px the Recent Top Sales and About pair is still side by side. The open menu covers the concierge launcher and the phone bar at 390 and 320 px on the home page and a collection page. An edition page is 320 px wide on a 320 px screen (was 339), and its look-up prompt comes after the chips and badges (805 px against 704 and 768). CI on that commit: CI, Smoke, Cadence and E2E DOM Smoke all green at 7:17 PM PT; the browser test now includes the edition page at 390 and 320 px.
 - Not read: signed-in pages on a phone; the light theme beyond the edition page, the home page and the menu.
 
+## 4b. Evening: "Do it all" (Trevor, 7:19 PM PT)
+
+His reply to the 7:04 PM report, read as: make each of the three open calls' proposed change, work the backlog, read the views not yet read, schedule the re-read. One code push carried all of it (ledger, 12-25, "Trevor's three calls").
+
+- **The three calls.** The menu opens from the phone bar's first tab (MENU · MY BINDER · MARKET · PACKS · INSIGHTS; HOME gave up the slot, the sheet has a Home link and ends above the bar so a second tap on MENU closes it). The feature ticker is gone at every width; a closed market's notice bar stays. The Insights hub's headline is "What the marketplaces won't tell you."
+- **Backlog items done.** Edition page: the description follows the price tiles. Home: "A price you can check" is four bullets (was seven) and the trophy-case paragraph is one sentence. Dashboard: the quick links are chips directly under the totals, led by Market and Insights. Pack history: the eight summary tiles are two across on a phone (664 px, was 940). Player pages: a 96 px portrait beside the name on a phone (the name began at 585 px, now 329).
+- **Signed-in pages at phone width: read.** Method in `RPC_DESIGN_SYSTEM.md` §9 (a CSS emulation in Trevor's Chrome, since the window cannot be narrowed and the site cannot be framed). Dashboard (2,642 px tall), its Trophy Cases tab, pack history and the trade room: no sideways scroll, nothing clipped. What it found is the two fixes above (the quick links, the pack history tiles). Limits: it does not cover layout decided in script, and nothing was read on a real phone.
+- **Light theme at 390 px: read** on the home page, an edition page, the Insights hub, sign-in, the menu, a collection overview, the Packs tab, the binder, a player page, a team hub and Help. Nothing to fix.
+- **Packs tab controls: left as they are.** The filters already fold behind one button on a phone; the one-line "Sorted cheapest pack first" note is a tested part of the default sort.
+- **The usage re-read is scheduled**: a one-off task, 2027-01-08 1:40 PM PT, "RPC design pass: usage re-read". It lives outside this thread.
+
 ## 5. Design backlog, in the order I would take it
 
-1. **Collection overview on a phone**: done in the third push (KPI strip, Tools two across, About last). Left: the 16 "Explore the catalog" rows are one per row (about 960 px), and the Market Cap footnote is 45 words.
-2. **Edition page below the hero**. Still about eight screens. The chips now come before the look-up prompt and the price tiles are two across (third push); the description paragraph still comes before the price tiles, and the jump-link row and the breadcrumb still sit above the name. Order by what the month says people came for: price, sales, then the rest.
-3. **Packs tab on a phone** (31 browsers, 9 members). The search box, the sort select and three mode pills stack before the first pack; 505 links on the page.
-4. **Dashboard → the rest of the site**. Of about 120 moves from the dashboard, 36 were exits and 4 reached Market, Sniper or an Insights board. The one-line tools strip under the chart is small mono text; it should be the dashboard's second row.
-5. **Home, "A price you can check"**: seven bullets, the longest 30 words. Three would say it.
-6. **Desktop**: the feature ticker repeats five feature blurbs on every collection page. It is brand colour more than information; hiding it everywhere is a one-line change, and it is Trevor's call (below).
-7. **Light theme**: every page changed today was read in the dark theme and the menu in both. A full light sweep at 390 px belongs to the next pass.
-8. **Signed-in phone walk**. Today's walk was signed out (the new visitor) plus a desktop look at the dashboard. The dashboard, trophy cases and pack history on a phone, signed in, are not yet read by eye.
+1. **Edition page above the name**: the jump-link row and the breadcrumb still sit between the tabs and the name on a phone (the name is at about 306 px).
+2. **Collection overview**: the 16 "Explore the catalog" rows are one per row (about 960 px), and the Market Cap footnote is 45 words.
+3. **Dashboard, Panini username card**: the explanation paragraph still shows above a username that is already linked.
+4. **A real phone.** Everything above was read in emulation (a phone profile in headless Chromium signed out; a CSS emulation signed in). Trevor's own phone is the first real one.
 
 ## Queued for Trevor / Claude Code
 
-1. **[P3, Trevor, 0 nights] The Insights hub's headline.** "Things Top Shot won't tell you." sits over boards for nine collections. I left it: it is your voice. "What the marketplaces won't tell you." is the group's own subtitle and would be accurate.
-2. **[P3, Trevor, 0 nights] The feature ticker on desktop.** Hidden on phones today for trading collections. Keep it on desktop, or drop it everywhere.
-3. **[P3, Trevor, 0 nights] The phone bar's first tab.** HOME duplicates the logo. With the menu in the header I left the bar alone; if you would rather the menu live in the bar, HOME is the tab to give up.
-4. **[P2, Cowork, 0 nights] Re-read on or after 2026-01-08**, same script and page table: engaged browsers on Trade, Teams, Sniper, Alerts and Help; edition landings that see a second page (was 19 of 138); look-ups from the edition prompt (was 5) and the band (was 15).
+1. **[P3, scheduled, 0 nights] Usage re-read on 2027-01-08**, 1:40 PM PT, one-off scheduled task "RPC design pass: usage re-read": engaged browsers on Trade, Teams, Sniper, Alerts and Help; edition landings that see a second page (was 19 of 138); look-ups from the edition prompt (was 5) and the band (was 15); moves out of the dashboard to Market, Sniper or Insights (was 4 of about 120). The date was first written here as 2026-01-08, the wrong year.
+
+Closed 12-25 7:19 PM PT by "Do it all": the Insights headline, the desktop ticker, the phone bar's first tab.
