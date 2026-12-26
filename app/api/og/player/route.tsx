@@ -17,7 +17,9 @@ import { getCollectionByUrlSlug } from "@/lib/collection-slug"
 import { getCollection } from "@/lib/collections"
 import { renderEntityOg } from "@/lib/og/entity-card"
 import { ogImageDataUriFirst } from "@/lib/og/img-data"
-import { boundedRead } from "@/lib/api/bounded-read"
+// The LOGGED bounded read: a failed read here ends in a fallback card and nothing else records it
+// (lib/api/logged-bounded-read.ts).
+import { loggedBoundedRead as boundedRead } from "@/lib/api/logged-bounded-read"
 import { OG_FETCH_TIMEOUT_MS } from "@/lib/og/og-fetch"
 import { isTeamSubject } from "@/lib/player-route"
 import { ogPlayerNoun } from "@/lib/entity-labels"

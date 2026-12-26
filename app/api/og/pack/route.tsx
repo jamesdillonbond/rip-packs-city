@@ -17,7 +17,9 @@ import { createClient } from "@supabase/supabase-js"
 import { brandFonts, brandFamilies, OG_CACHE_HEADERS } from "@/lib/og/brand-fonts"
 import { OgMark } from "@/lib/og/marks"
 import { isEvSnapshotStale } from "@/lib/pack-dist-verdict"
-import { boundedRead } from "@/lib/api/bounded-read"
+// The LOGGED bounded read: a failed read here ends in a fallback card and nothing else records it
+// (lib/api/logged-bounded-read.ts).
+import { loggedBoundedRead as boundedRead } from "@/lib/api/logged-bounded-read"
 import { POOL_SKEW_COLUMNS, poolMixMeasuredFlat, type PoolSkewRow } from "@/lib/packs/pool-skew"
 import { OG_FETCH_TIMEOUT_MS } from "@/lib/og/og-fetch"
 import { usdSignFirst } from "@/lib/usd-format"

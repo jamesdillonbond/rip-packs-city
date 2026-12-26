@@ -7,7 +7,9 @@
 // 0.2–3.1 s per wallet. A wallet whose read fails is counted in walletsFailed,
 // never folded in as $0.
 
-import { boundedRead } from "@/lib/api/bounded-read"
+// The LOGGED bounded read: a failed cache read is an empty cache and a failed live read is "no value", and
+// nothing logged either (lib/api/logged-bounded-read.ts).
+import { loggedBoundedRead as boundedRead } from "@/lib/api/logged-bounded-read"
 import { isCadenceAddress, normalizeAddress } from "@/lib/address"
 import { packsByCollection, sumHeldPacks, type CollectionPacks, type HeldPackValueRow, type HeldPacksTotal } from "@/lib/dashboard/held-packs"
 

@@ -19,7 +19,9 @@
 // failed read degrades to the plain set name and no badges, never to a claim.
 
 import type { SupabaseClient } from "@supabase/supabase-js"
-import { boundedRead } from "@/lib/api/bounded-read"
+// The LOGGED bounded read: a failed read here draws the plain set name and no badges, and nothing logged it
+// (lib/api/logged-bounded-read.ts).
+import { loggedBoundedRead as boundedRead } from "@/lib/api/logged-bounded-read"
 import { readCanonicalBadgeTitles } from "@/lib/market/canonical-badges"
 import { specialCats, type SpecialCat } from "@/lib/badges/glyphs"
 import { SERIES_DISPLAY } from "@/lib/series-label"
@@ -66,6 +68,8 @@ export async function readPoolExtras(db: Db, collectionId: string, pool: readonl
       ),
       readCanonicalBadgeTitles(db, collectionId, keys, "giveaways/pool-extras/badges"),
     ])
+    // The badge reader hands its failure back; this caller draws no badges, so the line is written here.
+    if (!badgeRes.ok) console.error(`[giveaways/pool-extras/badges] read failed: ${badgeRes.error.split("\n")[0]}`)
     const eds = edsRes.error
       ? null
       : new Map(

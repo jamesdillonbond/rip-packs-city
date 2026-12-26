@@ -13,7 +13,9 @@
 // adds nothing and is counted in `unrecorded`. A recorded day with no priced cards (fmv_usd NULL)
 // adds its cards and $0 of value — it is not a price.
 
-import { boundedRead } from "@/lib/api/bounded-read"
+// The LOGGED bounded read: this file hands a failed read back as an empty answer and its callers do not log it
+// (lib/api/logged-bounded-read.ts).
+import { loggedBoundedRead as boundedRead } from "@/lib/api/logged-bounded-read"
 import { getCollection } from "@/lib/collections"
 
 export interface LinkedPaniniValue {

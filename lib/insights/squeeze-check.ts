@@ -18,6 +18,9 @@
 // Server-only: imports nothing client-side, and callers pass their own service-role client.
 
 import { boundedRead } from "@/lib/api/bounded-read"
+// The two scan-state reads answer "unknown" on a failed read and nothing logs it; the summary read hands its
+// error to routes that do (lib/api/logged-bounded-read.ts).
+import { loggedBoundedRead } from "@/lib/api/logged-bounded-read"
 import { SQUEEZE_SOURCES } from "@/lib/insights/squeeze-board"
 import type { SqueezeCollection } from "@/lib/insights/squeeze-collections"
 
@@ -54,7 +57,7 @@ export interface SqueezeCheckRead {
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function readCollectionScanState(db: any, wallet: string, collectionId: string, label: string): Promise<WalletScanState> {
-  const st = await boundedRead(
+  const st = await loggedBoundedRead(
     db
       .from("wallet_backfill_state")
       .select("last_scanned_at, last_found_count")
@@ -104,7 +107,7 @@ export interface WalletScanState {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function readWalletScanState(db: any, wallet: string, hasAnyCachedMoments: boolean, label: string): Promise<WalletScanState> {
   if (hasAnyCachedMoments) return { index_state: "indexed", last_scanned_at: null }
-  const st = await boundedRead(
+  const st = await loggedBoundedRead(
     db.from("wallet_backfill_state").select("last_scanned_at, last_found_count").eq("wallet_address", wallet).limit(50),
     `${label}/wallet_backfill_state`,
   )

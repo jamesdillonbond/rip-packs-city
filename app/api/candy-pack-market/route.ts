@@ -44,6 +44,8 @@ import { NextRequest, NextResponse } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
 import { apiErrorResponse } from "@/lib/api-error"
 import { boundedRead } from "@/lib/api/bounded-read"
+// The pack-image and pending-count reads answer null when they fail, and nothing logged it (lib/api/logged-bounded-read.ts).
+import { loggedBoundedRead } from "@/lib/api/logged-bounded-read"
 import { isSolanaAddress } from "@/lib/address"
 import { packAskUrl, packVenueLabel } from "@/lib/candy/pack-ask"
 import { dcPackRows } from "@/lib/candy/dc-pack-rows"
@@ -170,7 +172,7 @@ export async function GET(req: NextRequest) {
           .limit(MAX_SALES),
         "candy-pack-market/sales",
       ),
-      boundedRead(
+      loggedBoundedRead(
         (supabaseAdmin as any).from("candy_packs").select("name, image_url").not("image_url", "is", null).limit(1),
         "candy-pack-market/image",
       ),
@@ -186,7 +188,7 @@ export async function GET(req: NextRequest) {
         "candy-pack-market/other-products",
       ),
       // Sales not attributed to a product yet (the backfill reads 100 tokens a run from the chain).
-      boundedRead(
+      loggedBoundedRead(
         (supabaseAdmin as any).from("candy_pack_sales").select("token_mint", { count: "exact", head: true }).is("pack_collection", null),
         "candy-pack-market/other-products-pending",
       ),

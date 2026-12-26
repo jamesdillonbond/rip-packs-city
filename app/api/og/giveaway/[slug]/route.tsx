@@ -16,7 +16,9 @@
 import { ImageResponse } from "next/og"
 import { NextRequest } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
-import { boundedRead } from "@/lib/api/bounded-read"
+// The LOGGED bounded read: a failed read here ends in a fallback card and nothing else records it
+// (lib/api/logged-bounded-read.ts).
+import { loggedBoundedRead as boundedRead } from "@/lib/api/logged-bounded-read"
 import { ogImageDataUriSlots } from "@/lib/og/img-data"
 import { brandFonts, brandFamilies, OG_CACHE_HEADERS, ogCacheHeaders, type OgFont } from "@/lib/og/brand-fonts"
 import { topShotMomentImage } from "@/lib/giveaways/reveal"

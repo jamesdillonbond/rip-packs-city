@@ -31,7 +31,9 @@
 // when the on-chain Minted event names the same drop (pack_nft_mints.dist_id): a second PRIMARY source,
 // never a guess. 8911 went 0 -> 701 against Atlas's 702 opened; no other floor moved.
 
-import { boundedRead } from "@/lib/api/bounded-read"
+// The LOGGED bounded read: this file hands a failed read back as an empty answer and its callers do not log it
+// (lib/api/logged-bounded-read.ts).
+import { loggedBoundedRead as boundedRead } from "@/lib/api/logged-bounded-read"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any

@@ -10,6 +10,8 @@ import { isSerialisedEditionType } from "@/lib/pinnacle/serialisation"
 import { fetchEditionTypes } from "@/lib/pinnacle/edition-types"
 import { apiErrorResponse } from "@/lib/api-error"
 import { boundedRead } from "@/lib/api/bounded-read"
+// The five additive legs answer null or no chips on a failed read and nothing logged it; the moments read goes to apiErrorResponse (lib/api/logged-bounded-read.ts).
+import { loggedBoundedRead } from "@/lib/api/logged-bounded-read"
 
 // Aggregates the Disney Pinnacle wallet view: moments + totals + variant
 // breakdown + franchise breakdown. Fronts the shared RPCs so the client
@@ -65,15 +67,15 @@ export async function GET(req: NextRequest) {
         p_limit: 500,
         p_offset: 0,
       }), "api/pinnacle-wallet/get_wallet_moments_with_fmv"),
-      boundedRead((supabaseAdmin as any).rpc("get_pinnacle_wallet_total_fmv", { p_wallet: wallet }), "api/pinnacle-wallet/get_pinnacle_wallet_total_fmv"),
-      boundedRead((supabaseAdmin as any).rpc("get_pinnacle_variant_breakdown", { p_wallet: wallet }), "api/pinnacle-wallet/get_pinnacle_variant_breakdown"),
-      boundedRead((supabaseAdmin as any).rpc("get_pinnacle_franchise_breakdown", { p_wallet: wallet }), "api/pinnacle-wallet/get_pinnacle_franchise_breakdown"),
-      boundedRead((supabaseAdmin as any).rpc("get_pinnacle_wallet_best_offer_total", { p_wallet: wallet }), "api/pinnacle-wallet/get_pinnacle_wallet_best_offer_total"),
+      loggedBoundedRead((supabaseAdmin as any).rpc("get_pinnacle_wallet_total_fmv", { p_wallet: wallet }), "api/pinnacle-wallet/get_pinnacle_wallet_total_fmv"),
+      loggedBoundedRead((supabaseAdmin as any).rpc("get_pinnacle_variant_breakdown", { p_wallet: wallet }), "api/pinnacle-wallet/get_pinnacle_variant_breakdown"),
+      loggedBoundedRead((supabaseAdmin as any).rpc("get_pinnacle_franchise_breakdown", { p_wallet: wallet }), "api/pinnacle-wallet/get_pinnacle_franchise_breakdown"),
+      loggedBoundedRead((supabaseAdmin as any).rpc("get_pinnacle_wallet_best_offer_total", { p_wallet: wallet }), "api/pinnacle-wallet/get_pinnacle_wallet_best_offer_total"),
       // Serial-premium bands. Top Shot and All Day holdings already carry a
       // serial-adjusted value; Pinnacle's fitted model existed and was refreshed
       // weekly but nothing on a wallet surface read it, so a #1 of a 500-mint
       // render was shown at the same value as #487. See lib/pinnacle/serial-fmv.ts.
-      boundedRead((supabaseAdmin as unknown as TableClient).from("pinnacle_serial_fmv_multipliers").select("band, multiplier, is_reliable"), "api/pinnacle-wallet/pinnacle_serial_fmv_multipliers"),
+      loggedBoundedRead((supabaseAdmin as unknown as TableClient).from("pinnacle_serial_fmv_multipliers").select("band, multiplier, is_reliable"), "api/pinnacle-wallet/pinnacle_serial_fmv_multipliers"),
     ])
 
     // ⚠ THE MOMENTS READ IS LOAD-BEARING AND ITS FAILURE IS NOT AN EMPTY WALLET.

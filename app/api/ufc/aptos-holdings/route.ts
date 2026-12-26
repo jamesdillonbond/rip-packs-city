@@ -24,6 +24,8 @@ import { NextRequest, NextResponse } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
 import { apiErrorResponse } from "@/lib/api-error"
 import { boundedRead } from "@/lib/api/bounded-read"
+// The Rarible-link and low-ask reads are best effort: a failed one leaves the field blank, and nothing logged it (lib/api/logged-bounded-read.ts).
+import { loggedBoundedRead } from "@/lib/api/logged-bounded-read"
 import { normalizeFlowAddress } from "@/lib/address"
 
 export const dynamic = "force-dynamic"
@@ -228,7 +230,7 @@ export async function GET(req: NextRequest) {
           "api/ufc/aptos-holdings/get_editions_latest_fmv_wide",
         ),
         // Link only: a failed read drops the Rarible link, never a Moment or its value.
-        boundedRead(
+        loggedBoundedRead(
           supabaseAdmin
             .from("ufc_aptos_collections")
             .select("edition_id, aptos_collection_id")
@@ -236,7 +238,7 @@ export async function GET(req: NextRequest) {
             .order("aptos_collection_id", { ascending: true }),
           "api/ufc/aptos-holdings/ufc_aptos_collections",
         ),
-        boundedRead(
+        loggedBoundedRead(
           supabaseAdmin.from("v_ufc_aptos_edition_floor").select("edition_id, floor_usd").in("edition_id", slice).order("edition_id", { ascending: true }),
           "api/ufc/aptos-holdings/v_ufc_aptos_edition_floor",
         ),

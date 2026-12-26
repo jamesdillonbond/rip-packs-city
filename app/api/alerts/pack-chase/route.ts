@@ -17,6 +17,9 @@ export const dynamic = "force-dynamic"
 import { NextRequest, NextResponse } from "next/server"
 import { apiErrorResponse } from "@/lib/api-error"
 import { boundedRead } from "@/lib/api/bounded-read"
+// The two reading reads answer readings_ok false when they fail and nothing logged it; the other reads go to
+// apiErrorResponse (lib/api/logged-bounded-read.ts).
+import { loggedBoundedRead } from "@/lib/api/logged-bounded-read"
 import { supabaseAdmin as supabase } from "@/lib/supabase"
 import { requireUser } from "@/lib/auth/supabase-server"
 import { CHASE_TIERS, type ChaseTier } from "@/lib/packs/chase-odds"
@@ -46,10 +49,10 @@ export async function GET() {
 
   const ids = [...new Set(list.map((w) => w.dist_id))]
   const [{ data: atlas, error: aErr }, { data: meta, error: mErr }] = await Promise.all([
-    boundedRead(sb.from("topshot_atlas_dists")
+    loggedBoundedRead(sb.from("topshot_atlas_dists")
       .select("dist_id, title, summary_fetched_at, unopened_count, total_pack_count, remaining_by_tier, original_by_tier")
       .in("dist_id", ids), "api/alerts/pack-chase/atlas"),
-    boundedRead(sb.from("pack_table_rows").select("dist_id, observed_packs_opened").eq("collection_slug", "nba-top-shot").in("dist_id", ids), "api/alerts/pack-chase/meta"),
+    loggedBoundedRead(sb.from("pack_table_rows").select("dist_id, observed_packs_opened").eq("collection_slug", "nba-top-shot").in("dist_id", ids), "api/alerts/pack-chase/meta"),
   ])
   // A failed reading read is reported as such: the watches still list, each with
   // reading null and readings_ok false, so the page says "couldn't load", not "0".

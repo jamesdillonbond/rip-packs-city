@@ -15,7 +15,9 @@
 // a missing entry as "not checked" — the marker the row had before #215.
 
 import { supabaseAdmin } from "@/lib/supabase"
-import { boundedRead } from "@/lib/api/bounded-read"
+// The LOGGED bounded read: this file hands a failed read back as an empty answer and its callers do not log it
+// (lib/api/logged-bounded-read.ts).
+import { loggedBoundedRead as boundedRead } from "@/lib/api/logged-bounded-read"
 import { askCapFlag, type FmvCapFlag } from "@/lib/fmv-basis"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

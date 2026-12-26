@@ -13,7 +13,9 @@
 
 import { after } from "next/server"
 import { ogFetch, OG_FETCH_TIMEOUT_MS } from "@/lib/og/og-fetch"
-import { boundedRead } from "@/lib/api/bounded-read"
+// The LOGGED bounded read: a failed read here ends in a fallback card and nothing else records it
+// (lib/api/logged-bounded-read.ts).
+import { loggedBoundedRead as boundedRead } from "@/lib/api/logged-bounded-read"
 import { ogProfileCardPath, ogTrophyCaseCardPath, pinsToken } from "@/lib/og/card-url"
 import { challengeCaseOgPath } from "@/lib/trophy/challenge-link"
 import { challengeBoardToken } from "@/lib/trophy/challenge-copy"

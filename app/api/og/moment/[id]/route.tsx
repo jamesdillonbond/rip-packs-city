@@ -18,7 +18,9 @@ import { ogImageDataUri } from "@/lib/og/img-data"
 import { isMarketClosed } from "@/lib/market-closed"
 import { urlSlugForCollection } from "@/lib/moment-detail-format"
 import { brandFonts, brandFamilies, OG_CACHE_HEADERS, ogCacheHeaders } from "@/lib/og/brand-fonts"
-import { boundedRead } from "@/lib/api/bounded-read"
+// The LOGGED bounded read: a failed read here ends in a fallback card and nothing else records it
+// (lib/api/logged-bounded-read.ts).
+import { loggedBoundedRead as boundedRead } from "@/lib/api/logged-bounded-read"
 import { trophyMarks, type TrophyMark } from "@/lib/og/trophy-marks"
 import { withOfficialArt } from "@/lib/og/official-mark-art"
 import { OG_FETCH_TIMEOUT_MS } from "@/lib/og/og-fetch"

@@ -55,6 +55,8 @@ import { buildSearchHref, type SearchHit } from "@/lib/search/href"
 import { mergePlayerHubHits, type SearchResultWithSlug } from "@/lib/search/player-hub-hits"
 import { mergeTeamHubHits, type FranchiseHubKey } from "@/lib/search/team-hub-hits"
 import { boundedRead } from "@/lib/api/bounded-read"
+// The coverage read and the accented re-run add nothing when they fail, and nothing logged it (lib/api/logged-bounded-read.ts).
+import { loggedBoundedRead } from "@/lib/api/logged-bounded-read"
 import { accentOnlyLabelMatches, loadAccentedLabels } from "@/lib/search/accented-labels"
 import { fuzzyPlayerHits, type FuzzyMeta } from "@/lib/search/fuzzy-players"
 import { leagueHits, loadLeagueIndex } from "@/lib/search/league-hits"
@@ -82,7 +84,7 @@ async function fetchDescriptionCoverage(): Promise<CoverageRow[] | null> {
     const supa = supabaseAdmin as unknown as {
       from: (t: string) => { select: (c: string) => Promise<{ data: unknown; error: unknown }> }
     }
-    const { data, error } = await boundedRead(
+    const { data, error } = await loggedBoundedRead(
       supa
         .from("edition_description_coverage")
         .select("collection_slug, searchable_editions, with_description, pct"),
@@ -173,7 +175,7 @@ async function withAccentedLabelHits(
   const lead: SearchHit[] = []
   for (const m of matches) {
     try {
-      const { data, error } = await boundedRead(
+      const { data, error } = await loggedBoundedRead(
         supa.rpc("rpc_search_catalog", { p_q: m.label, p_collection_id: collectionId, p_limit: limit }),
         "api/search/rpc_search_catalog_accented",
       )

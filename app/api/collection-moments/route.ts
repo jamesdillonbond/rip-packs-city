@@ -7,6 +7,8 @@ import { bucketAcquisitionCounts } from "@/lib/analytics/shape"
 import { resolveToFlowAddress, UsernameLookupUnavailableError } from "@/lib/chains/flow/flow-resolve"
 import { fetchEditionTypes } from "@/lib/pinnacle/edition-types"
 import { boundedRead } from "@/lib/api/bounded-read"
+// The Pinnacle serial-multiplier read claims no premium when it fails, and nothing logged it (lib/api/logged-bounded-read.ts).
+import { loggedBoundedRead } from "@/lib/api/logged-bounded-read"
 import { pinnacleSerialFmv, pinnacleSerialFmvData, toMultiplierMap } from "@/lib/pinnacle/serial-fmv"
 import { isSerialisedEditionType } from "@/lib/pinnacle/serialisation"
 import { isSupportedAddress, isValidAddressForChain } from "@/lib/address"
@@ -430,7 +432,7 @@ export async function GET(req: NextRequest) {
       // render-keyed model (get_wallet_moments_with_fmv has no Pinnacle model —
       // Pinnacle has no `editions` rows). A failed multiplier read claims no
       // premium: the badge is simply absent.
-      const multRes = await boundedRead(
+      const multRes = await loggedBoundedRead(
         (supabaseAdmin as any).from("pinnacle_serial_fmv_multipliers").select("band, multiplier, is_reliable"),
         "api/collection-moments/pinnacle_serial_fmv_multipliers",
       )

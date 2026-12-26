@@ -31,7 +31,9 @@
 // request time and can be up to STORED_STATS_MAX_AGE_MS newer: "Rookies tracked 61" can sit over 62 rows for
 // that long after a rookie's first edition mints. The page computes nothing across the two.
 
-import { boundedRead } from "@/lib/api/bounded-read"
+// The LOGGED bounded read: this file hands a failed read back as an empty answer and its callers do not log it
+// (lib/api/logged-bounded-read.ts).
+import { loggedBoundedRead as boundedRead } from "@/lib/api/logged-bounded-read"
 import { supabaseAdmin } from "@/lib/supabase"
 
 /** Two refresh ticks: one may be missed before the route goes back to reading the view. */

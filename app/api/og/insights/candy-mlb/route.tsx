@@ -29,7 +29,9 @@ import { CANDY_BASE_SET_ID } from "@/lib/chains/solana/candy-sets"
 import { ImageResponse } from "next/og"
 import { supabaseAdmin } from "@/lib/supabase"
 import { brandFonts, brandFamilies, ogCacheHeaders } from "@/lib/og/brand-fonts"
-import { boundedRead } from "@/lib/api/bounded-read"
+// The LOGGED bounded read: a failed read here ends in a fallback card and nothing else records it
+// (lib/api/logged-bounded-read.ts).
+import { loggedBoundedRead as boundedRead } from "@/lib/api/logged-bounded-read"
 import { OG_FETCH_TIMEOUT_MS } from "@/lib/og/og-fetch"
 
 export const runtime = "nodejs"
