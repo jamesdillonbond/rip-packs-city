@@ -638,6 +638,30 @@ describe("concierge — get_pack_chase (2026-11-02)", () => {
     expect(r.rows).toBeUndefined()
     expect(JSON.stringify(r)).not.toMatch(/No (buyable|sealed)/)
   })
+  // 2026-12-26: the route leaves out a pack whose count of opens it could not read and says how many.
+  it("unchecked packs are relayed, and an empty list is then NOT 'no pack holds one'", async () => {
+    stubFetch([jsonRoute("/api/packs/chase", { rows: [], total: 0, unchecked: 2 })])
+    const empty = await drive("get_pack_chase", {})
+    expect(empty).toMatchObject({ status: "ok", count: 0, unchecked_packs: 2 })
+    expect(String(empty.unchecked_note)).toContain("2 packs could not be checked")
+    expect(empty.message).toBeUndefined()
+    expect(JSON.stringify(empty)).not.toMatch(/No (buyable|sealed) Top Shot pack still holds/)
+    stubFetch([jsonRoute("/api/packs/chase", { rows: [row], total: 1, unchecked: 1 })])
+    const some = await drive("get_pack_chase", {})
+    expect(some).toMatchObject({ status: "ok", count: 1, unchecked_packs: 1 })
+    expect(String(some.unchecked_note)).toContain("1 pack could not be checked")
+    expect(String(some.unchecked_note)).toContain("is left out")
+  })
+  it.each([["absent", undefined], ["zero", 0], ["a string", "2"], ["negative", -1], ["a fraction", 0.5], ["null", null]])(
+    "unchecked %s says nothing, and an empty list keeps its message",
+    async (_label, unchecked) => {
+      stubFetch([jsonRoute("/api/packs/chase", { rows: [], total: 0, ...(unchecked === undefined ? {} : { unchecked }) })])
+      const r = await drive("get_pack_chase", {})
+      expect(r.unchecked_packs).toBeUndefined()
+      expect(r.unchecked_note).toBeUndefined()
+      expect(String(r.message)).toContain("No buyable Top Shot pack still holds a legendary")
+    },
+  )
   it("on another collection is refused, never Top Shot's packs", async () => {
     stubFetch([jsonRoute("/api/packs/chase", { rows: [row], total: 1 })])
     script("get_pack_chase", {})

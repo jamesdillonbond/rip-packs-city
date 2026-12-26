@@ -6376,8 +6376,12 @@ async function executeToolInner(
     try {
       const res = await fetch(`${base}/api/packs/chase?${qs.toString()}`, { signal: AbortSignal.timeout(9000) });
       if (!res.ok) return JSON.stringify({ status: "error", http_status: res.status, message: `chase read returned ${res.status}` });
-      const json = (await res.json()) as { rows?: unknown; total?: number } | null;
+      const json = (await res.json()) as { rows?: unknown; total?: number; unchecked?: unknown } | null;
       if (!json || !Array.isArray(json.rows)) return JSON.stringify({ status: "error", message: "chase read returned no rows array" });
+      // Packs the route left out because their count of opens could not be read (2026-12-26): unknown, not
+      // "holds none". Only a whole positive number counts. With any, the "No ... pack still holds" message
+      // below is withheld: it would conclude from a list the route says is short.
+      const unchecked = typeof json.unchecked === "number" && Number.isInteger(json.unchecked) && json.unchecked > 0 ? json.unchecked : 0;
       const rows = (json.rows as Array<Record<string, unknown>>).slice(0, limit).map((r) => ({
         title: r.title,
         remaining: r.remaining,
@@ -6400,7 +6404,8 @@ async function executeToolInner(
         count: rows.length,
         rule: "per100_now / per100_launch are AVERAGE densities across sealed packs (moments of this tier per 100 packs), not a per-pack chance — never quote them as %. vs_launch = per100_now ÷ per100_launch. buyable is a buy route seen in the last 72 h, not a price.",
         rows,
-        ...(rows.length === 0 ? { message: buyableOnly ? `No buyable Top Shot pack still holds a ${tier} moment in Dapper's latest counts. Offer to include unlisted sealed packs (buyableOnly false).` : `No sealed Top Shot pack still holds a ${tier} moment in Dapper's latest counts.` } : {}),
+        ...(unchecked > 0 ? { unchecked_packs: unchecked, unchecked_note: `${unchecked} pack${unchecked === 1 ? "" : "s"} could not be checked against the record of opens just now and ${unchecked === 1 ? "is" : "are"} left out of rows. Say the list may be missing ${unchecked === 1 ? "it" : "them"} and to try again in a minute. Never say no pack holds one.` } : {}),
+        ...(rows.length === 0 && unchecked === 0 ? { message: buyableOnly ? `No buyable Top Shot pack still holds a ${tier} moment in Dapper's latest counts. Offer to include unlisted sealed packs (buyableOnly false).` : `No sealed Top Shot pack still holds a ${tier} moment in Dapper's latest counts.` } : {}),
         board: "/nba-top-shot/packs (Chase left)",
       });
     } catch (err) {

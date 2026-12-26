@@ -24,9 +24,10 @@ import { supabaseAdmin } from "@/lib/supabase"
 import { COLLECTION_UUID_BY_SLUG } from "@/lib/collections"
 import { EV_SNAPSHOT_MAX_AGE_HOURS } from "@/lib/pack-dist-verdict"
 import { ownLookup } from "@/lib/safe-lookup"
-import { asOfObservedFloors } from "@/lib/pack-dist/observed-as-of"
+import { asOfObservedFloorsDetailed } from "@/lib/pack-dist/observed-as-of"
 import {
   buildChaseRows,
+  isBuyableNow,
   parseChaseSort,
   parseChaseTier,
   CHASE_MAX_AGE_DAYS,
@@ -136,9 +137,20 @@ export async function GET(req: NextRequest) {
 
     // Floor = opens observed up to each payload's own stamp, re-read only where
     // the all-time count refutes it (lib/pack-dist/observed-as-of.ts).
-    const floors = await asOfObservedFloors(sb, atlas, new Map(meta.map((m) => [m.dist_id, m.observed_packs_opened])))
+    const { floors, unchecked: uncheckedIds } = await asOfObservedFloorsDetailed(sb, atlas, new Map(meta.map((m) => [m.dist_id, m.observed_packs_opened])))
     const metaById = new Map<string, PackMetaInput>()
     for (const m of meta) metaById.set(m.dist_id, { ...m, observed_packs_opened: floors.get(m.dist_id) ?? m.observed_packs_opened })
+
+    // A pack the all-time count refutes whose count at the payload's own stamp could not be read is dropped
+    // below exactly as a refuted one is. That is UNKNOWN, not refuted, and the packs it happens to are the
+    // ones still being opened: the drops this view exists for. The answer says how many, the view says so, and
+    // such an answer is kept a minute, not five plus fifteen stale (2026-12-26: the as-of read failed 8 times
+    // in 23 hours on this route, each time shortening the list with nothing said). Counted over the packs this
+    // request could have listed: every Atlas row here already holds the tier, and "Buyable only" narrows it.
+    const uncheckedSet = new Set(uncheckedIds)
+    const unchecked = atlas.filter(
+      (a) => uncheckedSet.has(a.dist_id) && (!buyableOnly || isBuyableNow(metaById.get(a.dist_id), nowMs, EV_SNAPSHOT_MAX_AGE_HOURS)),
+    ).length
 
     const built = buildChaseRows(atlas, metaById, {
       tier,
@@ -153,12 +165,13 @@ export async function GET(req: NextRequest) {
         rows: built.rows.slice(0, limit),
         total: built.rows.length,
         refuted: built.refuted,
+        unchecked,
         tier,
         sort,
         buyableOnly,
         limit,
       },
-      { headers: { "Cache-Control": "s-maxage=300, stale-while-revalidate=900" } },
+      { headers: { "Cache-Control": unchecked > 0 ? "s-maxage=60" : "s-maxage=300, stale-while-revalidate=900" } },
     )
   } catch (err) {
     // errorLogDetail: a PostgREST error is a plain object, not an Error, and String() of it logged

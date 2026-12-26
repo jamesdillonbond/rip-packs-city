@@ -44,6 +44,8 @@ interface ChaseResponse {
   rows: ChaseRow[]
   total: number
   refuted: number
+  /** Packs left out because their count of opens could not be read (unknown, not refuted). */
+  unchecked?: number
 }
 
 // Each settled answer carries the request it answers; while it does not match
@@ -51,7 +53,7 @@ interface ChaseResponse {
 // set a "loading" state synchronously (react-hooks/set-state-in-effect).
 type Settled =
   | { key: string; kind: 'failed' }
-  | { key: string; kind: 'ok'; rows: ChaseRow[]; total: number }
+  | { key: string; kind: 'ok'; rows: ChaseRow[]; total: number; unchecked: number }
 
 type LoadState = { kind: 'loading' } | Settled
 
@@ -80,7 +82,10 @@ export default function ChaseView({ collection, accent }: Props) {
         setSettled({ key: requestKey, kind: 'failed' })
         return
       }
-      setSettled({ key: requestKey, kind: 'ok', rows: res.json.rows, total: Number(res.json.total) || res.json.rows.length })
+      // Only a whole positive number counts: a missing field, a string or a negative says nothing.
+      const u = res.json.unchecked
+      const unchecked = typeof u === 'number' && Number.isInteger(u) && u > 0 ? u : 0
+      setSettled({ key: requestKey, kind: 'ok', rows: res.json.rows, total: Number(res.json.total) || res.json.rows.length, unchecked })
     })
     return () => { cancelled = true }
   }, [requestUrl, requestKey])
@@ -125,7 +130,18 @@ export default function ChaseView({ collection, accent }: Props) {
         </div>
       )}
 
-      {state.kind === 'ok' && state.rows.length === 0 && (
+      {/* A pack whose opens could not be read is left out, and without this line the list (or the "no pack"
+          sentence below) reads as complete. The empty sentence concludes, so it is not shown beside it. */}
+      {state.kind === 'ok' && state.unchecked > 0 && (
+        <p role="status" data-testid="chase-unchecked" className="mb-3 rounded-md border border-[color:var(--rpc-border)] p-3 font-mono text-xs text-[color:var(--rpc-text-secondary)]">
+          {state.unchecked === 1
+            ? '1 pack could not be checked against our record of opens just now, so it is left out of this list.'
+            : `${state.unchecked.toLocaleString('en-US')} packs could not be checked against our record of opens just now, so they are left out of this list.`}{' '}
+          Try again in a minute.
+        </p>
+      )}
+
+      {state.kind === 'ok' && state.rows.length === 0 && state.unchecked === 0 && (
         <div className="rounded-md border border-dashed border-[color:var(--rpc-border)] p-6 text-center font-mono text-xs text-[color:var(--rpc-text-muted)]">
           {buyableOnly
             ? `No buyable pack still holds a ${tierLabel} moment in Dapper's latest counts. Turn off "Buyable only" to include packs that are sealed but not listed.`

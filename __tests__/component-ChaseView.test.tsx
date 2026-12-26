@@ -77,3 +77,62 @@ describe("ChaseView controls", () => {
     await waitFor(() => expect(document.body.textContent).toMatch(/No sealed pack still holds a Rare/))
   })
 })
+
+// 2026-12-26: a pack whose count of opens could not be read is left out of the list by the route. The view
+// says how many, and never draws the "No ... pack still holds" conclusion from a list it knows is short.
+describe("ChaseView says when packs could not be checked", () => {
+  it("with rows: one line, singular, beside the list", async () => {
+    stub(200, { rows: [row], total: 1, refuted: 0, unchecked: 1 })
+    render(<ChaseView collection="nba-top-shot" accent="var(--rpc-red)" />)
+    await waitFor(() => expect(screen.getByTestId("chase-unchecked")).toBeTruthy())
+    expect(screen.getByTestId("chase-unchecked").textContent).toBe(
+      "1 pack could not be checked against our record of opens just now, so it is left out of this list. Try again in a minute.",
+    )
+    expect(screen.getByTestId("chase-unchecked").getAttribute("role")).toBe("status")
+    expect(screen.getByText("Rookie Year Royalty Pack")).toBeTruthy()
+    expect(screen.queryByRole("alert")).toBeNull()
+  })
+
+  it("plural wording for more than one", async () => {
+    stub(200, { rows: [row], total: 1, refuted: 0, unchecked: 3 })
+    render(<ChaseView collection="nba-top-shot" accent="var(--rpc-red)" />)
+    await waitFor(() => expect(screen.getByTestId("chase-unchecked")).toBeTruthy())
+    expect(screen.getByTestId("chase-unchecked").textContent).toMatch(/^3 packs could not be checked .* so they are left out of this list\. Try again in a minute\.$/)
+  })
+
+  it("with NO rows: the line is shown and the view does NOT conclude that no pack holds one", async () => {
+    stub(200, { rows: [], total: 0, refuted: 2, unchecked: 2 })
+    render(<ChaseView collection="nba-top-shot" accent="var(--rpc-red)" />)
+    await waitFor(() => expect(screen.getByTestId("chase-unchecked")).toBeTruthy())
+    expect(document.body.textContent).not.toMatch(/No (buyable|sealed) pack still holds/)
+  })
+
+  it.each([
+    ["absent", undefined],
+    ["zero", 0],
+    ["a string", "2"],
+    ["negative", -1],
+    ["a fraction", 1.5],
+    ["null", null],
+    ["true", true],
+  ])("no line when unchecked is %s, and an empty read still says nothing matched", async (_label, unchecked) => {
+    stub(200, { rows: [], total: 0, refuted: 0, ...(unchecked === undefined ? {} : { unchecked }) })
+    render(<ChaseView collection="nba-top-shot" accent="var(--rpc-red)" />)
+    await waitFor(() => expect(document.body.textContent).toMatch(/No buyable pack still holds a Legendary/))
+    expect(screen.queryByTestId("chase-unchecked")).toBeNull()
+  })
+
+  it("the line goes away when the next read checked every pack", async () => {
+    let n = 0
+    vi.stubGlobal("fetch", vi.fn(async () => {
+      n++
+      return new Response(JSON.stringify({ rows: [row], total: 1, refuted: 0, unchecked: n === 1 ? 2 : 0 }), { status: 200 })
+    }))
+    render(<ChaseView collection="nba-top-shot" accent="var(--rpc-red)" />)
+    await waitFor(() => expect(screen.getByTestId("chase-unchecked")).toBeTruthy())
+    screen.getByText("Rare").click()
+    await waitFor(() => expect(n).toBe(2))
+    await waitFor(() => expect(screen.queryByTestId("chase-unchecked")).toBeNull())
+    expect(screen.getByText("Rookie Year Royalty Pack")).toBeTruthy()
+  })
+})

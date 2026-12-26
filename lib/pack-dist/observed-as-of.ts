@@ -57,18 +57,30 @@ export interface AtlasFloorRow {
   total_pack_count: number | string | null
 }
 
+export interface AsOfFloors {
+  floors: Map<string, number | string | null>
+  /**
+   * Dists the all-time count refutes whose count at the payload's own stamp could NOT be read: the read
+   * failed, the stamp was unusable, or the dist fell past the query cap. Their floor is still the all-time
+   * count, so the gate drops them, but that is UNKNOWN, not refuted (2026-12-26): a caller that shows a list
+   * must be able to say so. In the order the rows arrived, each dist once.
+   */
+  unchecked: string[]
+}
+
 /**
  * For the rows the ALL-TIME count refutes (opened per Atlas < observed), replace
  * the floor with the count observed up to the row's own stamp. Rows the all-time
  * count already admits keep it (it can only be larger, so admitting is safe). A
- * failed as-of read keeps the all-time count — conservative: unknown never admits.
+ * failed as-of read keeps the all-time count — conservative: unknown never admits —
+ * and names the dist in `unchecked`.
  */
-export async function asOfObservedFloors(
+export async function asOfObservedFloorsDetailed(
   db: Db,
   rows: readonly AtlasFloorRow[],
   observedAll: ReadonlyMap<string, number | string | null | undefined>,
   maxQueries = 64,
-): Promise<Map<string, number | string | null>> {
+): Promise<AsOfFloors> {
   const out = new Map<string, number | string | null>()
   const recheck: AtlasFloorRow[] = []
   for (const r of rows) {
@@ -81,8 +93,21 @@ export async function asOfObservedFloors(
   }
   const capped = recheck.slice(0, maxQueries)
   const asOf = await Promise.all(capped.map((r) => observedOpensAsOf(db, r.dist_id, r.summary_fetched_at)))
+  const unchecked = new Set<string>()
   capped.forEach((r, i) => {
     if (asOf[i] != null) out.set(r.dist_id, asOf[i])
+    else unchecked.add(r.dist_id)
   })
-  return out
+  for (const r of recheck.slice(maxQueries)) unchecked.add(r.dist_id)
+  return { floors: out, unchecked: Array.from(unchecked) }
+}
+
+/** The floors alone, for callers that drop an unknown without showing a list (alerts, the Drops board). */
+export async function asOfObservedFloors(
+  db: Db,
+  rows: readonly AtlasFloorRow[],
+  observedAll: ReadonlyMap<string, number | string | null | undefined>,
+  maxQueries = 64,
+): Promise<Map<string, number | string | null>> {
+  return (await asOfObservedFloorsDetailed(db, rows, observedAll, maxQueries)).floors
 }
