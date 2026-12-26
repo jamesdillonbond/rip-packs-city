@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-26 · 9:01 AM PT — 🗄 DATA — 26 cards added to Trevor's own physical collection from three binder-page photos (Cowork cloud, Trevor 9:00 AM PT: "Can you look at adding these to mine?")
+- **What.** 27 cards read off the photos, each matched by set, number and name. 26 rows added through `import_raw_card_claims` (`added_via` = import). Flapple 139/191 was already saved from that morning's scan and was left at one copy. Dolliv and Arrokuda are set to Reverse Holofoil (the pattern shows); the other 24 have no printing set. His account only; no other row touched.
+- **Revert:** delete that account's `physical_card_claims` rows with `added_via = 'import'` created 2026-12-26 9:01 AM PT (26 rows).
+
 ### 2026-12-26 · 8:29 AM PT — 🎨 CODE — Phone design pass, the three open items (Trevor 7:44 AM PT: "Work through anything else still open"): caution-carrying board intros, a stacked Fast Break recap, the Sniper tab's action row (Cowork cloud, same thread)
 
 - **Board intros.** Trade-In Auctions was 115 words in two paragraphs (279 px on a phone), Top Shot This 75 words (203 px). On both, the description is shorter and is three lines and "More" on a phone (`ClampOnPhone`); the caution ("Check it in the Top Shot app before you commit", "Confirm eligibility in the Top Shot app before you trade in") is its own paragraph after the fold, in the intro's size and colour, never behind the button. Below FMV says the same thing in 56 words (was 63) and is not folded: its whole intro is what it leaves out and what a big gap can mean. No figure or rule changed; these are wording and layout only.
