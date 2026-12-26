@@ -1,6 +1,6 @@
 # Handoff — 2026-12-25 design pass (Cowork cloud)
 
-**Design pass, first day: SHIPPED in six code pushes (the second fixed two defects of the first, found on the live site; the third finished the second's menu fix and did the collection overview; the fourth is Trevor's "Do it all" of 7:19 PM, section 4b; the fifth and sixth are his "Leave nothing left unresolved" of 8:54 PM, section 4c); the post-deploy reads are in sections 4, 4b and 4c.** Trevor, 2:15 PM PT 12-25, from his phone: "You are our designer. Work on improving the site's graphics, UI, UX, new user onboarding flow, optimization for mobile, cleaning up clutter and extra wording and explanations … improve the scrolling and navigation, how users can find all of our features … Dig into how actual users have navigated the website over the past month."
+**Design pass, first day: SHIPPED in seven code pushes (the second fixed two defects of the first, found on the live site; the third finished the second's menu fix and did the collection overview; the fourth is Trevor's "Do it all" of 7:19 PM, section 4b; the fifth, sixth and seventh are his "Leave nothing left unresolved" of 8:54 PM, section 4c); the post-deploy reads are in sections 4, 4b and 4c.** Trevor, 2:15 PM PT 12-25, from his phone: "You are our designer. Work on improving the site's graphics, UI, UX, new user onboarding flow, optimization for mobile, cleaning up clutter and extra wording and explanations … improve the scrolling and navigation, how users can find all of our features … Dig into how actual users have navigated the website over the past month."
 
 > This session pushed to `main` directly (`add_repo`, push access confirmed by dry run). Nothing in this document is blocked on an environment limit. **Commit and push as usual.**
 
@@ -93,7 +93,7 @@ His reply to the 7:04 PM report, read as: make each of the three open calls' pro
 
 ## 4c. Night: "Leave nothing left unresolved" (Trevor, 8:54 PM PT)
 
-The 8:40 PM report listed four items still open. His reply: "Keep going and do everything you can. Leave nothing left unresolved". Two code pushes followed, each after a fresh phone audit.
+The 8:40 PM report listed four items still open. His reply: "Keep going and do everything you can. Leave nothing left unresolved". Three code pushes followed, each after a fresh phone read.
 
 **Fifth push, `af4b1a27c`, 9:47 PM PT.** Read on production at 9:54 PM at 390, 320 and 1,280 px; CI, Smoke, Cadence and E2E DOM Smoke green.
 
@@ -123,13 +123,14 @@ The 8:40 PM report listed four items still open. His reply: "Keep going and do e
 
 **The defect of the sixth push: a red E2E DOM Smoke for 40 minutes.** `e2e/mobile-layout.spec.ts` has a test that loads the binder on a phone and waits for a visible `<select>` before measuring every control against iOS's 16 px zoom floor. Folding the selects made that wait time out. Nothing a visitor sees was wrong, but the deployed-bundle check of the 16 px rule measured nothing while it was red. The daytime monitor filed it at 11:33 PM PT; the other session fixed the test at 12:02 AM (`98c848618`: open the fold, then measure). Cause on this side: `npm run preflight` does not run e2e, and `e2e/` was not searched for a selector on the controls being folded. Now pinned: `phone-design-pass-round-three-2026-12-25` fails if the binder folds its selects and that e2e stops opening the fold. Rule added to `RPC_DESIGN_SYSTEM.md` §9 and `docs/reference/testing-and-ci.md`.
 
-**Seventh push: HELD at 12:34 AM PT 12-26 by the pacing rule.** Built, tested and preflighted twice (exit 0, the second time on top of the other session's 12:02 AM commits); not pushed. Statement-timeout kills in the last 65 minutes read 5, against 1, 0 and 1 in the same window on the three nights before: 4 above the highest, and the rule stops code pushes for an hour at 3. It is read again at about 1:35 AM; the outcome is in the ledger and at the end of this section.
+**Seventh push, `498cd9d87`, 1:35 AM PT 12-26, after an hour's hold.** It was ready at 12:33 AM. Statement-timeout kills in the last 65 minutes then read 5, against 1, 0 and 1 in the same window on the three nights before: 4 above the highest, and pacing rule 5 stops code pushes for an hour at 3. Read again at 1:34 AM: 2 against 0, 0 and 2, so it went out. Read on production at 1:41 AM.
 
-- **Sets tab with a wallet.** A wallet with 291 sets is 50,972 px on a phone (one card a row), the only one of Top Shot's eight tabs over 10,000 px with a wallet loaded. The change lists the first 24 in the chosen sort on a phone, then "Show all 291 sets"; a desktop lists them all.
+- **Sets tab with a wallet.** A wallet with 291 sets was 50,972 px on a phone (one card a row), the only one of Top Shot's eight tabs over 10,000 px with a wallet loaded. A phone now lists the first 24 in the chosen sort, then "Show all 291 sets": 6,883 px at 390 px, 7,523 at 320. The button opens all 291. A desktop lists them all, three across, as before.
+- It also pins the pair that went wrong at 11:22 PM (the binder's fold and the e2e that measures its selects).
 
 **Audits.** 19 pages at 8:55 PM and 28 more at 10:19 PM, signed out, production, 390 px (the first also at 320): no sideways scroll on any of the 47. Every Insights board's intro was measured (22 to 115 words; nine over 60). Every Top Shot tab was measured with a wallet loaded at 11:30 PM (Packs 5,203 px, Hot Floors 3,823, Market 9,308, Sniper 8,772, Play 1,797, Analytics 9,653, Sets 50,972).
 
-**Pacing.** Code pushes at 9:47 PM and 11:22 PM (the one before them 8:22 PM). The other session deployed code at 10:50 PM and 12:02 AM; each of this session's pushes went out more than 30 minutes after the other's deploy and more than an hour after its own last. Statement-timeout kills in the 65 minutes before each push: 2 (against 0, 0, 2 on the three days before) and 1 (against 4, 1, 2). At 12:34 AM the same read was 5 against 1, 0, 1, and the third push stopped there.
+**Pacing.** Code pushes at 9:47 PM, 11:22 PM and 1:35 AM (the one before them 8:22 PM). The other session deployed code at 10:50 PM and 12:02 AM; each of this session's pushes went out more than 30 minutes after the other's deploy and more than an hour after its own last. Statement-timeout kills in the 65 minutes before each push: 2 (against 0, 0, 2 on the three days before) and 1 (against 4, 1, 2). At 12:34 AM the same read was 5 against 1, 0, 1, and the third push waited an hour; at 1:34 AM it was 2 against 0, 0, 2. The other session held its own push behind this one and follows at least 30 minutes after it.
 
 ## 5. What is still open
 
@@ -142,4 +143,7 @@ The 8:40 PM report listed four items still open. His reply: "Keep going and do e
 
 1. **[P3, scheduled, 0 nights] Usage re-read on 2027-01-08**, 1:40 PM PT, one-off scheduled task "RPC design pass: usage re-read": engaged browsers on Trade, Teams, Sniper, Alerts and Help; edition landings that see a second page (was 19 of 138); look-ups from the edition prompt (was 5) and the band (was 15); moves out of the dashboard to Market, Sniper or Insights (was 4 of about 120). The date was first written here as 2026-01-08, the wrong year.
 
-Closed 12-25 7:19 PM PT by "Do it all": the Insights headline, the desktop ticker, the phone bar's first tab.
+2. **[P3, Trevor, 0 nights] Look at it on your phone.** Nothing in this pass was seen on a real one. The places most changed: the phone bar's MENU tab, the Market tab (grid first, Filters button), your binder (25 a page, Filters button), a pack page, the Sets tab ("Show all"), and the "More" button under the intro on Autographs, the RPC Index and Trade In or Sell.
+3. **[P3, Claude Code, 0 nights] The three open design items in section 5** (board intros that carry a caution, a stacked Fast Break recap row, the Sniper tab's controls). None is a defect.
+
+Closed 12-25 7:19 PM PT by "Do it all": the Insights headline, the desktop ticker, the phone bar's first tab. Closed 12-25/26 by "Leave nothing left unresolved": the breadcrumb, the catalog links, the Panini card's explanation.
