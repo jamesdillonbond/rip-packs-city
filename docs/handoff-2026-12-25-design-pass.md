@@ -1,6 +1,6 @@
 # Handoff — 2026-12-25 design pass (Cowork cloud)
 
-**Design pass, first day: SHIPPED in two code pushes (the second fixed two defects of the first, found on the live site); the post-deploy read is in section 4.** Trevor, 2:15 PM PT 12-25, from his phone: "You are our designer. Work on improving the site's graphics, UI, UX, new user onboarding flow, optimization for mobile, cleaning up clutter and extra wording and explanations … improve the scrolling and navigation, how users can find all of our features … Dig into how actual users have navigated the website over the past month."
+**Design pass, first day: SHIPPED in three code pushes (the second fixed two defects of the first, found on the live site; the third finished the second's menu fix and did the collection overview); the post-deploy read is in section 4.** Trevor, 2:15 PM PT 12-25, from his phone: "You are our designer. Work on improving the site's graphics, UI, UX, new user onboarding flow, optimization for mobile, cleaning up clutter and extra wording and explanations … improve the scrolling and navigation, how users can find all of our features … Dig into how actual users have navigated the website over the past month."
 
 > This session pushed to `main` directly (`add_repo`, push access confirmed by dry run). Nothing in this document is blocked on an environment limit. **Commit and push as usual.**
 
@@ -48,6 +48,11 @@ Ledger entry 2026-12-25, "Phone design pass". In order of how many readers it to
 6. **Home**: stats band and "How it works" removed; collections first; hero under 75 words.
 7. **Insights hub**: boards are rows on a phone.
 8. **Sign-in**: one line of how, not three steps.
+9. **Collection overview** (third push): the three KPI tiles are one strip on a phone, the Tools tiles are two across, and "About the Community" comes after News, Team checklists and Tools.
+10. **Edition page** (third push): the look-up prompt comes after the edition's tier, series, mint, team and badges.
+11. **Menu** (third push): the open sheet covers the concierge launcher too.
+12. **Edition page** (third push): the six price tiles are two across on a phone (330 px, was 576).
+13. **Edition page, a defect of the first push fixed in the third**: under 355 px wide the page scrolled sideways (339 px on a 320 px screen). See section 4.
 
 Rules for whoever builds the next page: `RPC_DESIGN_SYSTEM.md` §9 ("A page's own subject goes on the first phone screen", "Copy budget").
 
@@ -68,12 +73,15 @@ Read at 390 × 844 on production after the first deploy (`c1f2f07d1`, READY 3:38
 - Accessibility gate (`e2e/a11y.spec.ts`) on `/`, `/insights`, `/nba-top-shot/overview`, `/login`, both themes: 0 gated.
 - `e2e/mobile-layout.spec.ts` against production: 40 of 41 passed. The one failure was mine: the home page scrolled sideways at 320 px with the menu button in its header.
 - **Two defects of the first deploy, both fixed in the second push of the day** (ledger, 12-25, "read on the live site"): the open menu was painted under the phone bar and the concierge launcher (the sheet was inside the sticky header's stacking context; it is now portaled to `<body>`), and the 320 px overflow above. `E2E DOM Smoke` was red on `main` between the two deploys for that one test.
+- **A third defect of the first deploy, found at 5:25 PM PT and fixed in the third push.** On a screen under 355 px wide an edition page scrolled sideways (339 px at 320; Top Shot and All Day both read). The first push unwrapped the hero's info column on a phone (`display: contents`), which made the signed-out look-up prompt a grid item with no `min-width: 0` around a text input that is 274 px wide by default. It was live from 3:38 PM PT until the third deploy. No test saw it: the 320 px browser test had no edition page in its list. It has one now. I found it while measuring the price tiles at 320 px, not by looking for it.
+- **The second push did not finish the menu fix.** The sheet covered the phone bar; the concierge launcher still showed over its lower right corner until the third deploy (the launcher is `zIndex: 9999` in its own file, and I had read the `--z-chat` token, 9000).
+- **Pacing.** At 5:10 PM PT the count of timeout-killed pipeline runs since 2:15 PM was 6, against 0, 0 and 3 in the same window on the three days before. That is the stop line of the pacing rules, so the third push, ready at 5:36 PM, waited. Read again at 6:02 PM: 11 against 0, 0 and 4 (five more between 5:22 and 5:31 PM, after another session's code deploy at 5:11 PM), so it waited another hour. Read at 7:03 PM: no kill since 5:31 PM (0 in the last 65 minutes against 1, 1 and 3), and it went out.
 - Not read: signed-in pages on a phone; the light theme beyond the edition page, the home page and the menu.
 
 ## 5. Design backlog, in the order I would take it
 
-1. **Collection overview on a phone** (34 engaged browsers, 12 members). One KPI tile per row for three rows before any content; 1,490 words. Make the KPIs one three-up strip and cut the tool blurbs.
-2. **Edition page below the hero**. Still about nine screens. The tier chips and the team sit under the look-up prompt; the description paragraph comes before the price tiles. Order by what the month says people came for: price, sales, then the rest.
+1. **Collection overview on a phone**: done in the third push (KPI strip, Tools two across, About last). Left: the 16 "Explore the catalog" rows are one per row (about 960 px), and the Market Cap footnote is 45 words.
+2. **Edition page below the hero**. Still about eight screens. The chips now come before the look-up prompt and the price tiles are two across (third push); the description paragraph still comes before the price tiles, and the jump-link row and the breadcrumb still sit above the name. Order by what the month says people came for: price, sales, then the rest.
 3. **Packs tab on a phone** (31 browsers, 9 members). The search box, the sort select and three mode pills stack before the first pack; 505 links on the page.
 4. **Dashboard → the rest of the site**. Of about 120 moves from the dashboard, 36 were exits and 4 reached Market, Sniper or an Insights board. The one-line tools strip under the chart is small mono text; it should be the dashboard's second row.
 5. **Home, "A price you can check"**: seven bullets, the longest 30 words. Three would say it.

@@ -500,6 +500,25 @@ The Phase 1 surface is read-plane only. Agent execution / writes / on-chain tran
     with a z-index, so anything rendered inside it is stacked as the header: the first menu sheet
     sat under the phone bar and the concierge launcher. Preview an overlay where it will mount, not
     appended to `<body>`.
+  - The menu sheet is the top layer of the site: `z-index: 10000`. The concierge launcher is 9999 in
+    its own file (`components/SupportChat.tsx`), not the `--z-chat` token (9000); the sheet at 9100
+    sat under it for one deploy. `__tests__/phone-design-pass-2026-12-25.test.tsx` reads the largest
+    `zIndex` in `SupportChat.tsx` and `MobileNav.tsx` and fails if the sheet is not above it. A new
+    fixed control goes under 10000, or raises the sheet with it.
+  - Collection overview at ≤640px: the three KPI tiles stay three across (73px of the first screen,
+    was 247 stacked); the Tools tiles are two across (`.rpc-ov-tools`); "About the Community" is
+    ordered last in the page's column (`.rpc-ov-sales-about{display:contents}`, `.rpc-ov-about{order:99}`).
+    Background copy goes after the things a reader can act on.
+  - On an edition page at ≤640px the look-up prompt follows the edition's own facts (tier, series,
+    mint, team, badges), not the other way round.
+  - `display: contents` on a wrapper hands its children to the wrapper's parent as that parent's own
+    flex or grid items, and they do not inherit the wrapper's `min-width: 0`. The edition hero's info
+    column was unwrapped on 12-25 and its look-up prompt (a text input, 274px by default) widened the
+    hero to 304px: the page scrolled sideways under 355px for two deploys. Give the children
+    `min-width: 0` in the same rule that unwraps them, and size a one-column phone grid
+    `minmax(0, 1fr)`, never a bare `1fr`. `e2e/mobile-layout.spec.ts` now holds an edition page to
+    320px.
+  - The edition page's price tiles are two across at ≤640px (`.rpc-edition-stats`): 330px, was 576.
   - Every control added to a header row is measured at 320px on the live site (`e2e/mobile-layout.spec.ts`
     holds the home page and 13 others to no sideways scroll at 320).
   - On the Insights hub a board is a row at ≤640px (stat, title, two lines of description, a
