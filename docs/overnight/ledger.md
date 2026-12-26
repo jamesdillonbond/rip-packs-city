@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-26 · 1:20 AM PT — 📋 DOCS — Nightly pass: GREEN with one board-timing breach (`v_topshot_parallel_premiums` 8.5 s), 0 shipped (idle: collision with a live session holding a code push + routed-to-trevor), four watch items closed (Cowork cloud, scheduled)
+
+- Security `[]` x4, stalled `[]`, timeout kills 22 in 24 h (25 before), client errors 0. Post-ship: `pinnacle-burns` 8/8 ok since its 10:48 PM fix; Rookie stats group last fired before its fix.
+- Closed: `/nba-top-shot/collection` watch (no group, second night), Candy Market cold read (per the 12-25 7:05 PM steer), `/sealed` bound (12 in 24 h). Carried: 8 items; oldest wmc prune backlog 10 nights.
+- Record: `docs/handoff-2026-12-26-overnight-pass.md`. Revert: docs only (handoff, metrics-latest.json, this entry, session line); `git revert` the commit titled "Docs: nightly pass 12-26".
+
 ### 2026-12-26 · 12:02 AM PT — 🩹 CODE — Rookie boards: the header figures come from the stored board copy, so a sort or class change builds the list once and no longer fails on a slow header read ; the phone test that went red at 11:22 PM opens the binder's Filters fold before it measures (Claude Code cloud, evening-audit thread, Trevor ~11:10 AM PT 12-25: "Apply it and keep going on all that makes sense")
 
 - **`/api/public/insights/rookies` failed 11 times for 5 visitors in the 7 days to 12-25, always on the header read.** The route (a sort or class change on `/insights/rookies`) read the list view and the header view side by side on every request. The header view is an aggregate over the list view, so the list was built twice at once: 22,873 blocks and 4.5 s a call on average for the 2025 class, 29.9 s at worst (`pg_stat_statements`, 18,303 calls since 08-11). When the header read passed the 8 s bound the whole answer was "This board isn't available right now", though the list had been read.
