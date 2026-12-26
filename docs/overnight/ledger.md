@@ -13,7 +13,8 @@ Format per item: date · status · what · revert path (if shipped) · target me
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
 ### 2026-12-26 · 3:33 PM PT — 🗄 DATA — Trevor's remaining 27 physical cards cleared; he is taking fresh photos of the whole binder (Cowork cloud, Trevor 3:32 PM PT: "Clear them all out and I'll take fresh photos of them all")
-- **What.** The 27 `physical_card_claims` rows added from that morning's binder photos were deleted from his own account, after a copy was saved. The table is empty. His sealed list was not touched.
+- **What.** The 27 `physical_card_claims` rows added from that morning's binder photos were deleted from his own account, after a copy was saved. The table is empty.
+- **Sealed, 3:37 PM PT** ("I've opened that pack, so clear that out too"): his one sealed row, Perfect Order Booster Bundle (one copy, no price paid), was deleted as well. Undo: add it again on `/cards`.
 - **Revert:** Project doc `claude/physical-cards-cleared-backup-2026-12-26.md`, "Second clear"; re-add through `import_raw_card_claims`.
 
 ### 2026-12-26 · 3:26 PM PT — 🩹 CODE — MFL price ladders are read from a copy stored once an hour: every cold server instance read all three from the database, and the slowest ran past its 8 s bound after each deploy (Claude Code cloud, evening-audit thread, Trevor 11:15 AM PT 12-26: "Keep going")
