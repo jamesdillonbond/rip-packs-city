@@ -568,6 +568,18 @@ The Phase 1 surface is read-plane only. Agent execution / writes / on-chain tran
     `.rpc-edition-head`): the name was at 642px under the 260px art, and is first now.
   - **Explanations go when they have done their job**: the dashboard's Panini username card drops
     its explanation once a username is linked (a confirmed read, never a failed one).
+  - **A long intro is three lines and "More" on a phone** (`components/ui/ClampOnPhone.tsx`,
+    `.rpc-clamp`): wrap the DESCRIPTION paragraph only. A caution or a disclosure (check the Top
+    Shot app before you trade in, past results are not odds, what a board excludes) stays
+    outside it and is never behind a button; a board whose caution is part of its intro is not
+    clamped. Used on Autographs, the RPC Index and Trade In or Sell. Not worth it under about
+    150px of paragraph (Courtyard: a clamp saved 25px).
+  - **The binder's selects fold too** (the same `.rpc-phone-fold`; the search box and the league
+    chips stay): filter block 211px to 88 at 390px.
+  - **A table that is crushed on a phone gets a minimum width and scrolls in its wrapper**
+    (`.rpc-fb-recap-table`, the Fast Break recap: rows were ~180px tall), the same as the
+    site's other tables. A page-level `minHeight: 100vh` around an empty state leaves a blank
+    screen above whatever follows it on a phone (the Sets tab with no wallet).
   - Pinned by `__tests__/phone-design-pass-2026-12-25.test.tsx` and
     `phone-design-pass-round-three-2026-12-25.test.tsx`; the pixels are read with
     `scripts/qa/mobile-sweep.mjs`.
