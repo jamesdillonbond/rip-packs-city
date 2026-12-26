@@ -57,6 +57,10 @@ vi.mock("@/lib/insights/pack-sniper-default", () => ({ fetchPackSniperDefault: o
 vi.mock("@/lib/insights/autographs-default", () => ({ fetchAutographsDefault: ok }))
 vi.mock("@/lib/insights/parallel-premiums-default", () => ({ fetchParallelPremiumsDefault: ok }))
 vi.mock("@/lib/insights/pinnacle-pack-reality-default", () => ({ fetchPinnaclePackRealityDefault: ok }))
+// 2026-12-25: a second hourly board (the Trade-In Finder). Its age is set beside panini-boards' where a
+// case is about panini-boards alone, so this file still measures one board at a time.
+const tradeIn = vi.hoisted(() => vi.fn(async () => ({ payload: { rows: [], fetchedAt: "2026-12-25T00:00:00Z" }, ok: true, rowCount: 0 })))
+vi.mock("@/lib/insights/trade-in-default", () => ({ fetchTradeInDefault: tradeIn }))
 
 import { POST } from "@/app/api/cron/refresh-insights-cache/route"
 import { freshMsFor, BOARD_CACHE_FRESH_MS, WARM_BOARDS } from "@/lib/insights/board-cache"
@@ -69,31 +73,43 @@ beforeEach(() => {
   upserts.length = 0
   rpcCalls.length = 0
   paniniBoards.mockClear()
+  tradeIn.mockClear()
 })
 
 describe("the hourly panini-boards warm", () => {
   it("is SKIPPED while its snapshot is younger than the interval", async () => {
-    state.ages = [{ board_key: "panini-boards", refreshed_at: minsAgo(20) }]
+    state.ages = [
+      { board_key: "panini-boards", refreshed_at: minsAgo(20) },
+      { board_key: "trade-in", refreshed_at: minsAgo(20) },
+    ]
     const body = await (await POST(req())).json()
     expect(paniniBoards).not.toHaveBeenCalled()
+    expect(tradeIn).not.toHaveBeenCalled()
     expect(upserts.map((u) => u.board_key)).not.toContain("panini-boards")
-    expect(rpcCalls[0].args.p_extra.skipped_not_due).toEqual(["panini-boards"])
+    expect(upserts.map((u) => u.board_key)).not.toContain("trade-in")
+    expect([...rpcCalls[0].args.p_extra.skipped_not_due].sort()).toEqual(["panini-boards", "trade-in"])
     // The other boards still warm every tick.
     // Derived from the registry, not a literal, so a new every-tick board is not a re-pin (2026-10-10).
     expect(body.warmed).toBe(WARM_BOARDS.filter((b) => !b.warmEveryMs).length)
   })
 
   it("is WARMED once the interval has passed", async () => {
-    state.ages = [{ board_key: "panini-boards", refreshed_at: minsAgo(59) }]
+    state.ages = [
+      { board_key: "panini-boards", refreshed_at: minsAgo(59) },
+      { board_key: "trade-in", refreshed_at: minsAgo(20) },
+    ]
     await POST(req())
     expect(paniniBoards).toHaveBeenCalledTimes(1)
     expect(upserts.map((u) => u.board_key)).toContain("panini-boards")
+    // Each hourly board is judged on its OWN age: the other one, 20 minutes old, is still not due.
+    expect(tradeIn).not.toHaveBeenCalled()
   })
 
   it("is WARMED when its age is UNKNOWN — never skipped on missing evidence", async () => {
     state.ages = null
     await POST(req())
     expect(paniniBoards).toHaveBeenCalledTimes(1)
+    expect(tradeIn).toHaveBeenCalledTimes(1)
   })
 
   it("the reader's freshness window covers the interval; every other board keeps the 10-minute window", () => {

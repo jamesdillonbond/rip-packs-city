@@ -98,6 +98,7 @@ export type BoardCacheKey =
   | "allday-scarcity"
   | "set-squeeze"
   | "pinnacle-pack-reality"
+  | "trade-in"
 
 /** The hot boards the cron proactively warms. `label` feeds the cron's per-board
  *  telemetry; `key` is the snapshot row + the value each page passes to the cache. */
@@ -176,6 +177,12 @@ export const WARM_BOARDS: { key: BoardCacheKey; label: string; warmEveryMs?: num
   // 3:54 PM PT) while get_pinnacle_pack_reality measured 1.9 s that hour (~53k buffers). Every tick, like the other
   // census boards: the warm keeps the function's pages hot. See lib/insights/pinnacle-pack-reality-default.ts.
   { key: "pinnacle-pack-reality", label: "Pinnacle pack reality" },
+  // 2026-12-25: the Top Shot This trade-in finder's default view (~34k buffers; 473 ms on average, 20.8 s
+  // worst seen). Its page read it directly under 8 s, and the 4:09 PM PT build prerender that overran served
+  // the degraded notice as the whole board. Read LIVE-FIRST by its page, so this snapshot is only the
+  // last-good fallback; HOURLY because Top Shot refreshes the figures about daily and one build in 60 has
+  // needed it. See lib/insights/trade-in-default.ts.
+  { key: "trade-in", label: "Trade-In Finder", warmEveryMs: 60 * 60 * 1000 },
 ]
 
 /**

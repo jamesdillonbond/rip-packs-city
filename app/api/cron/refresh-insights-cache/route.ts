@@ -41,6 +41,7 @@ import { fetchMarketCapDefault } from "@/lib/insights/market-cap-default"
 import { fetchParallelPremiumsDefault } from "@/lib/insights/parallel-premiums-default"
 import { fetchAllDaySerialPremiumsDefault } from "@/lib/insights/allday-serial-premiums-default"
 import { fetchPinnaclePackRealityDefault } from "@/lib/insights/pinnacle-pack-reality-default"
+import { fetchTradeInDefault } from "@/lib/insights/trade-in-default"
 import { fetchAllDayVersionPremiumsDefault } from "@/lib/insights/allday-version-premiums-default"
 import { fetchAllDaySetSqueezeDefault } from "@/lib/insights/allday-set-squeeze-default"
 import { fetchRookieEditionBoardDefault } from "@/lib/insights/rookie-edition-board-default"
@@ -80,6 +81,7 @@ const BUILDERS: Record<BoardCacheKey, () => Promise<any>> = {
   "allday-scarcity": () => fetchAllDayScarcityDefault(),
   "set-squeeze": () => fetchSetSqueezeDefault(),
   "pinnacle-pack-reality": () => fetchPinnaclePackRealityDefault(),
+  "trade-in": () => fetchTradeInDefault(),
 }
 
 async function run(request: NextRequest) {

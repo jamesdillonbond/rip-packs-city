@@ -184,7 +184,10 @@ SELECT _assert_eq((SELECT left(owner_address, 6) || ':' || moment_count || ':' |
 SELECT _assert(get_ufc_moment_chain('00000000-0000-0000-0000-0000000000e1', 21)->>'ufc_wallet' IS NULL, 'R5: and is not named as UFC Strike');
 DELETE FROM ufc_aptos_census WHERE token_data_id LIKE 'd%';
 
-INSERT INTO apt_usd_daily VALUES ((now() AT TIME ZONE 'UTC')::date - 1, 2);
+-- The one closed day is the UTC day of the 25-hour-old bundle sale below, not "UTC yesterday": between 00:00 and
+-- 01:00 UTC that sale falls on the day BEFORE yesterday, lost its close, and this file failed on every run in that
+-- hour (CI on main, 2026-12-25 4:10 PM PT). The 30-minute-old sale is always on a later UTC day, so it never has one.
+INSERT INTO apt_usd_daily VALUES (((now() - interval '25 hours') AT TIME ZONE 'UTC')::date, 2);
 INSERT INTO sales VALUES
   ('9b4824a8-736d-4a96-b450-8dcc0c46b023','aptos_indexer_v1', now() - interval '26 hours','00000000-0000-0000-0000-0000000000e1',7,14,'0x000aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa','0x80f686c7bba12a0fce839ff160cb69774715497288996b861528727ccd256cdb'),
   ('9b4824a8-736d-4a96-b450-8dcc0c46b023','aptos_indexer_v1', now() - interval '27 hours','00000000-0000-0000-0000-0000000000e1',6,16,'0x000aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa','0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'),

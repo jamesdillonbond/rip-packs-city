@@ -15,6 +15,7 @@
 // A failed read is a banner, never "no editions" or "no Moments".
 
 import ShowMoreRows from "@/components/ui/ShowMoreRows"
+import { FreshnessStamp } from "@/components/insights/FreshnessStamp"
 import { useEffect, useRef, useState, type CSSProperties } from "react"
 import Link from "next/link"
 import {
@@ -402,9 +403,14 @@ export default function TradeInBoardClient({
         trade-in counts. Lowest ask = Top Shot&apos;s lowest listing at the last read: one Moment at that price is confirmed, the next may
         cost more. Moments / pack = ceil(${ASP_PER_PACK_USD} ÷ ASP). Cost / pack = Moments / pack × lowest ask. Not every Moment is eligible for
         every trade-in; Top Shot&apos;s own rules decide.{" "}
-        {fetchedAt
-          ? `Updated ${new Date(fetchedAt).toLocaleString("en-US", { timeZone: "America/Los_Angeles", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} PT.`
-          : "Updated — (the read did not complete, so there is no data time to show)."}
+        {/* FreshnessStamp, not a hand-formatted date (2026-12-25): this board is now served through the
+            snapshot ladder, whose last-good rung can be an hour or more old with no notice. The stamp is
+            the only thing that says so, and `cached-boards-surface-their-snapshot-age` checks for it. */}
+        {fetchedAt ? (
+          <>Updated <FreshnessStamp iso={fetchedAt} />.</>
+        ) : (
+          "Updated — (the read did not complete, so there is no data time to show)."
+        )}
       </p>
     </main>
   )

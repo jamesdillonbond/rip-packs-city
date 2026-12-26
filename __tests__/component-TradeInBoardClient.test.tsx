@@ -62,7 +62,12 @@ describe("TradeInBoardClient", () => {
     expect(screen.getAllByText("$0.70").length).toBeGreaterThan(0)
     const link = screen.getAllByText("Nikola Jokić")[0].closest("a")!
     expect(link.getAttribute("href")).toBe("/nba-top-shot/edition/90%3A2968%3A%3A2")
-    expect(screen.getByText(/Updated Oct 31/)).toBeTruthy()
+    // The read time is the shared <FreshnessStamp> (2026-12-25): this board can serve its last
+    // complete answer, and the stamp is what tells a reader how old that is.
+    const stamp = document.querySelector("time")
+    expect(stamp?.getAttribute("dateTime") ?? stamp?.getAttribute("datetime")).toBe("2026-10-31T17:00:00.000Z")
+    expect(stamp?.textContent).toMatch(/Oct 31, 2026/)
+    expect(stamp?.parentElement?.textContent).toMatch(/Updated Oct 31, 2026/)
     expect(document.body.textContent).not.toMatch(/FMV|HIGH|MEDIUM|LOW/)
   })
 
