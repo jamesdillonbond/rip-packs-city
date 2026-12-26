@@ -110,7 +110,7 @@ All Bearer-auth in headers (the 2026-06-07 hygiene pass removed all `?token=` UR
 | RPC wmc-fmv-populate | /api/wmc-fmv-populate?limit=5000 | 3,8,13,…,58 (every 5m) |
 | RPC Smoke Concierge Daily | /api/smoke-test?concierge=1 | daily 09:08 UTC ⟨exec-derived⟩ — NEW (~17s runtime; concierge API cost) |
 | RPC Weekly Digest | /api/send-digest | Vercel cron (vercel.json) Mon 16:23 UTC = 8:23 AM PST — live since 2026-11-02 (Stage B); per-week dedup via alert_deliveries |
-| RPC Weekly Portfolio Email | /api/cron/weekly-digest | Vercel cron (vercel.json) Mon 16:33 UTC = 8:33 AM PST — live since 2026-11-03 (#227 gate met); movers ≥ 5 % over 7 d, like-for-like snapshots |
+| RPC Weekly Portfolio Email | /api/cron/weekly-digest | Vercel cron (vercel.json) Mon + Tue 16:33 UTC = 8:33 AM PST — live since 2026-11-03 (#227 gate met); two days since 2026-12-26 (Resend allows 100 emails a UTC day): Monday mails its half by user-id hash, Tuesday everyone not yet mailed that week (`lib/emails/weekly-send-day.ts`); every member with a like-for-like week of snapshots |
 | RPC Sealed Release Alert | /api/cron/sealed-release-alert | Vercel cron (vercel.json) daily 02:13 UTC = 6:13 PM PST — NEW 2026-12-13; Telegram+email when a product released in the last 7 / next 14 days nets ≥ `SEALED_ALERT_MIN_NET_USD` (default $10) per unit over MSRP; 24 h debounce per candidate set |
 | RPC Weekly Support Report | /api/support-report?days=7&format=html | weekly Mon 14:00 UTC |
 
