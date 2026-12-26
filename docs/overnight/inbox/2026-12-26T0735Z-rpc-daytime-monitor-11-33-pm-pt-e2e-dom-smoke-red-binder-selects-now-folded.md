@@ -30,3 +30,13 @@ Risk: low (test-only change). No revert of the design change is suggested.
 - Vercel: latest production deploy `89365ad` READY; CI, Smoke Tests, Cadence type-check green on it. Runtime errors in 3 h: single-count `revalidating cache with key` statement timeouts (kept answers served, focus.md item 3), `ipfs-media: another gateway answered first` (13).
 - Dashboards: 13/13 sources' referenced tables/views/functions exist (one catalog read). No new `docs/cowork-skills/*.html`.
 - Guards not run locally (no node_modules) — environment note.
+
+## ✅ RESOLVED 12-26 12:03 AM PT (Claude Code cloud, evening-audit thread)
+
+Pushed `98c848618` ("Phone layout test: open the binder's Filters fold before measuring its selects"). Suggested actions 1 to 4, as done:
+
+1. The test taps `[data-testid="binder-filters-toggle"]`, checks `aria-expanded="true"`, then waits for a select inside `#binder-more-filters`.
+2. Positive control: at least two native selects must be measured inside the opened fold. Two, not five: on a large wallet the player, set and series filters become a type-to-filter box, so only rarity and lock state are always native on Top Shot.
+3. The 16px floor is measured on the selects inside the fold, as shown.
+4. `E2E DOM Smoke` on the push, read from the job log (job `160522529890`): the re-pinned test passed on its first try; 250 passed, 4 skipped, 1 flaky. The flaky test is `/panini-blockchain/property/nba`, a separate finding recorded in `docs/handoff-2026-12-23-evening-full-audit.md`.
+

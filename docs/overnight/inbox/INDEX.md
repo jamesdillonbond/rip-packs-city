@@ -36,7 +36,7 @@ failure it documents.
 
 ## 2026-12-26 — 1 filing
 
-- [Daytime monitor 12-25 11:33 PM PT — E2E DOM Smoke red on main HEAD: the iOS 16px floor test waits for a visible select, and the binder's selects now fold on a phone](2026-12-26T0735Z-rpc-daytime-monitor-11-33-pm-pt-e2e-dom-smoke-red-binder-selects-now-folded.md)
+- [✅ RESOLVED (see file) — Daytime monitor 12-25 11:33 PM PT — E2E DOM Smoke red on main HEAD: the iOS 16px floor test waits for a visible select, and the binder's selects now fold on a phone](2026-12-26T0735Z-rpc-daytime-monitor-11-33-pm-pt-e2e-dom-smoke-red-binder-selects-now-folded.md)
 
 ## 2026-12-25 — 4 filings
 
