@@ -295,7 +295,10 @@ export default async function PopularOnCollection({ collection }: { collection: 
           Public insights →
         </Link>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: 8 }}>
+      {/* The grid lives in app/rpc-tokens.css (.rpc-popular-grid): at phone width the 200px
+          minimum gave one link per row, about 60px each, so 16 links were ~960px of page.
+          Two per row there (2026-12-25); names already ellipsize. */}
+      <div className="rpc-popular-grid">
         {links.map((l) => (
           <Link
             key={l.href}

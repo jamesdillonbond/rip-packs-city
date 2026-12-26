@@ -882,6 +882,7 @@ export default async function PackDetailPage(
       <section style={cardStyle}>
         <div className="rpc-entity-hero rpc-entity-hero--260">
           <div
+            className="rpc-pack-art"
             style={{
               width: 260,
               height: 260,
@@ -899,7 +900,12 @@ export default async function PackDetailPage(
             <PackHeroArt url={merged.image_url} tier={tier} title={title} montage={montageThumbs} size={260} />
           </div>
 
-          <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
+          {/* 2026-12-25: at phone width the 260px art stood above the pack's name, which began at
+              642px. Same pattern as the edition page (app/rpc-tokens.css, .rpc-edition-info /
+              .rpc-edition-head): the info column dissolves and the head block is ordered before
+              the art. Desktop is unchanged. */}
+          <div className="rpc-edition-info">
+            <div className="rpc-edition-head">
             <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
               <span
                 style={{
@@ -927,6 +933,7 @@ export default async function PackDetailPage(
             >
               {title}
             </h1>
+            </div>
             {(() => {
               const explainer = chanceHitExplainerHref(collection, title)
               return explainer ? (

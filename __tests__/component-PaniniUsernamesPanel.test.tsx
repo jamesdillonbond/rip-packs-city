@@ -134,4 +134,41 @@ describe("PaniniUsernamesPanel", () => {
     const del = calls.find((c) => c.init?.method === "DELETE")!
     expect(JSON.parse(String(del.init!.body))).toEqual({ username: "moesidani" })
   })
+
+  // 2026-12-25 (phone design pass): the explanation is for someone who has not linked a username.
+  // It goes once a linked username is CONFIRMED; a failed, pending or empty read keeps it, so a
+  // failed read never looks like a linked account.
+  describe("the explanation is shown until a username is linked", () => {
+    const explainer = () => screen.queryByTestId("panini-username-explainer")
+
+    it("no username linked: the explanation is shown", async () => {
+      stubFetch(() => json({ identities: [] }))
+      render(<PaniniUsernamesPanel />)
+      await waitFor(() => expect(screen.getByPlaceholderText("Panini username")).toBeTruthy())
+      expect(explainer()?.textContent).toMatch(/identified by username, not a wallet address/)
+    })
+
+    it("a username linked: the explanation is gone, the field and the card stay", async () => {
+      stubFetch(() => json({ identities: [identity()] }))
+      render(<PaniniUsernamesPanel />)
+      expect(await screen.findByText("moesidani")).toBeTruthy()
+      expect(explainer()).toBeNull()
+      expect(screen.getByPlaceholderText("Panini username")).toBeTruthy()
+    })
+
+    it("a failed list read keeps the explanation (it is not a linked account)", async () => {
+      stubFetch(() => json({ error: "boom" }, 500))
+      render(<PaniniUsernamesPanel />)
+      await waitFor(() => expect(document.body.textContent).toMatch(/couldn.t|could not|try again|failed/i))
+      expect(explainer()).toBeTruthy()
+    })
+
+    it("another collection's identity is not a linked Panini username", async () => {
+      stubFetch(() => json({ identities: [identity({ collection: "candy-mlb", username: "someoneelse" })] }))
+      render(<PaniniUsernamesPanel />)
+      await waitFor(() => expect(screen.getByPlaceholderText("Panini username")).toBeTruthy())
+      await waitFor(() => expect(explainer()).toBeTruthy())
+      expect(screen.queryByText("someoneelse")).toBeNull()
+    })
+  })
 })

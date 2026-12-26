@@ -208,6 +208,11 @@ function LockPill({ row }: { row: MomentRow }) {
 // append (the row array changes on every append, so keying on it would snap a
 // reader's SHOW MORE back to the first page mid-load).
 export const COLLECTION_PAGE = 100
+// 2026-12-25 (phone design pass): a phone card is ~265px tall, so a page of 100 was ~27,000px of
+// cards before the pager and everything under it (measured on the live binder at 390px:
+// 32,000px in all). A phone pages by 25 (~6,600px); the pager says how many are shown of how
+// many, and adds 25 at a time. A desktop row is ~40px and keeps 100.
+export const COLLECTION_PAGE_PHONE = 25
 
 export default function CollectionMomentTable(props: {
   isMobile: boolean
@@ -298,8 +303,11 @@ export default function CollectionMomentTable(props: {
     v.searchWithin, v.sortKey, v.sortDirection, v.filterBadges, v.filterAutographs, v.badgeFilter, v.filterHasOffer,
     v.filterListed, v.filterLoanDefaultsOnly, v.filterDupsOnly,
   ])
-  const [pageSel, setPageSel] = useState<{ key: string; n: number }>({ key: pageKey, n: COLLECTION_PAGE })
-  const shownCount = pageSel.key === pageKey ? pageSel.n : COLLECTION_PAGE
+  // `n` is null until SHOW MORE is pressed: the first page is then whatever the width's page
+  // is, so a phone that hydrates after the server render lands on 25 without a stored 100.
+  const pageStep = isMobile ? COLLECTION_PAGE_PHONE : COLLECTION_PAGE
+  const [pageSel, setPageSel] = useState<{ key: string; n: number | null }>({ key: pageKey, n: null })
+  const shownCount = pageSel.key === pageKey && pageSel.n != null ? pageSel.n : pageStep
   const shownRows = filteredRows.slice(0, shownCount)
   const pager = filteredRows.length > shownRows.length ? (
     <div className="flex items-center justify-center gap-3 flex-wrap" style={{ marginTop: 12, fontFamily: "var(--font-mono)", fontSize: "var(--text-sm)", color: "var(--rpc-text-muted)" }}>
@@ -307,9 +315,9 @@ export default function CollectionMomentTable(props: {
       <button
         type="button"
         className="rpc-chip min-h-[44px]"
-        onClick={() => setPageSel({ key: pageKey, n: shownRows.length + COLLECTION_PAGE })}
+        onClick={() => setPageSel({ key: pageKey, n: shownRows.length + pageStep })}
       >
-        SHOW {Math.min(COLLECTION_PAGE, filteredRows.length - shownRows.length)} MORE
+        SHOW {Math.min(pageStep, filteredRows.length - shownRows.length)} MORE
       </button>
     </div>
   ) : null

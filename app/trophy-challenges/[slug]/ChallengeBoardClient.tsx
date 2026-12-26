@@ -14,6 +14,7 @@ import TrophySlab, { type TrophySlabData } from "@/components/TrophySlab"
 import { slotsOf } from "@/components/profile/TrophyCasesPanel"
 import { challengeCaseSharePath, challengeEntryHref, challengeShopHref } from "@/lib/trophy/challenge-link"
 import { trackFunnelEvent } from "@/lib/track-funnel"
+import ShowMoreItems from "@/components/ui/ShowMoreItems"
 
 const condensedFont = "var(--font-display)"
 const monoFont = "var(--font-mono)"
@@ -367,7 +368,11 @@ export default function ChallengeBoardClient({ slug }: { slug: string }) {
           No entries yet{open ? " — be the first." : "."}
         </div>
       ) : (
-        entries.map((e) => (
+        // 2026-12-25: at phone width the board was every entry's full Case in one column, 24,664px
+        // for 20 entries. A phone gets the first three and a "Show all" (the site's long-list rule,
+        // components/ui/ShowMoreItems.tsx); the server render and a desktop list every entry.
+        <ShowMoreItems as="div" initial={3} mobileOnly noun="entries" testId="challenge-entries">
+        {entries.map((e) => (
           <section key={e.case_id} style={{ marginBottom: 32 }}>
             <div style={{ display: "flex", alignItems: "baseline", gap: 10, marginBottom: 10, flexWrap: "wrap" }}>
               <Link
@@ -397,7 +402,8 @@ export default function ChallengeBoardClient({ slug }: { slug: string }) {
               ))}
             </div>
           </section>
-        ))
+        ))}
+        </ShowMoreItems>
       )}
     </div>
   )

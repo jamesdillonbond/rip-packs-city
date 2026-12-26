@@ -1689,6 +1689,47 @@ tr[class*="rpc-holo-"]::after { content: none !important; }
   }
 }
 
+/* Phone filter fold (2026-12-25; the collection Market tab and the Squeeze board). Desktop: the
+   wrapper is display: contents, so the controls inside it lay out exactly as before and the
+   button is not drawn. Phone: the wrapper is hidden until the button opens it. */
+.rpc-phone-fold { display: contents; }
+.rpc-phone-fold-toggle { display: none; }
+.rpc-mkt-player-label { margin-left: 12px; }
+/* "Explore the <collection> catalog" links (components/entity/PopularOnCollection.tsx). */
+.rpc-popular-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 8px;
+}
+/* Breadcrumb trail (components/entity/Breadcrumbs.tsx). The wrap lives here, not inline, so
+   the phone rule below can turn it off. */
+.rpc-crumbs { display: flex; flex-wrap: wrap; }
+@media (max-width: 640px) {
+  .rpc-phone-fold[data-open="false"] { display: none; }
+  .rpc-phone-fold-toggle {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .rpc-mkt-player-label { margin-left: 0; }
+  .rpc-popular-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .rpc-pack-art { margin-inline: auto; max-width: 100%; }
+  /* Breadcrumb: one line, and the current page (the heading beneath it) is not drawn. */
+  .rpc-crumbs { flex-wrap: nowrap; overflow: hidden; }
+  .rpc-crumbs > span { flex-shrink: 0; }
+  .rpc-crumbs > span:nth-last-child(2) { flex-shrink: 1; overflow: hidden; }
+  .rpc-crumbs > span:nth-last-child(2) > a { overflow: hidden; text-overflow: ellipsis; }
+  .rpc-crumbs-current {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .rpc-crumbs-last-sep { display: none; }
+}
+
 /* Edition page hero (2026-12-25, phone design pass). Desktop is unchanged: the slab
    on the left, the info column on the right with the head block (name, set, FMV)
    first. At phone width the info column dissolves and the head block is ordered

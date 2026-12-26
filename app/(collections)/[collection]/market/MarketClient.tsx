@@ -35,6 +35,7 @@ import { useMarketFilterOptions } from "@/lib/hooks/useMarketFilterOptions"
 import type { MarketFacets } from "@/lib/market/facets"
 import { parseList, fmtDiscount, resolveListingUrl, fmtUsd, TIER_COLORS, tierColor, ownLockLabel } from "@/lib/market-format"
 import { filterListingsByOwned, countActiveFilters } from "@/lib/market/filters"
+import { useNarrowViewport } from "@/lib/hooks/use-narrow-viewport"
 import BadgeIcon from "@/components/BadgeIcon"
 import MultiSelect from "@/components/filters/MultiSelect"
 import Autocomplete from "@/components/filters/Autocomplete"
@@ -329,9 +330,16 @@ function MarketInner() {
   const resolvedCollectionUuid = supabaseCollectionId ?? getCollectionUuid(collectionId)
 
   // ── View state (table / grid) — table is the Phase 4 default ──────────
-  const [view, setView] = useState<"grid" | "table">(() => {
-    return (searchParams.get("view") === "grid" ? "grid" : "table")
+  // 2026-12-25 (phone design pass): at phone width the table's Floor Ask and FMV columns are off
+  // the right edge, so the first screen of a market showed no price. A phone with no choice made
+  // gets the grid, whose cards carry the price; a desktop keeps the table. `viewChoice` is what
+  // the visitor (or the link they followed) picked; null = no pick, so the width decides.
+  const [viewChoice, setView] = useState<"grid" | "table" | null>(() => {
+    const v = searchParams.get("view")
+    return v === "grid" || v === "table" ? v : null
   })
+  const phoneWidth = useNarrowViewport()
+  const view: "grid" | "table" = viewChoice ?? (phoneWidth ? "grid" : "table")
 
   // ── Filters — initialized from URL so deep-linking works ─────────────
   const [tiersSel, setTiersSel] = useState<string[]>(() => parseList(searchParams.get("tier")))
@@ -550,10 +558,14 @@ function MarketInner() {
     // default — so a chosen "Recently listed" read back as Price ↑ on reload.
     sp.set("sort", effectiveSort)
     if (page > 1) sp.set("page", String(page))
-    if (view === "grid") sp.set("view", "grid")
+    // Only a PICK is written: a phone's default grid stays out of the address, so a link shared
+    // from a phone still opens as the table on a desktop. A table picked on a phone is written,
+    // or the next load there would fall back to the grid.
+    if (viewChoice === "grid") sp.set("view", "grid")
+    else if (viewChoice === "table" && phoneWidth) sp.set("view", "table")
     const qs = sp.toString()
     try { router.replace(qs ? `?${qs}` : "?", { scroll: false }) } catch { /* ignore */ }
-  }, [tiersSel, setsSel, seriesSel, teamsSel, badgesSel, minPrice, maxPrice, minDiscount, debouncedPlayer, ownedFilter, effectiveSort, page, view, router, collectionId, hasScope, productSlug, paniniScope.slug, paniniScope.index])
+  }, [tiersSel, setsSel, seriesSel, teamsSel, badgesSel, minPrice, maxPrice, minDiscount, debouncedPlayer, ownedFilter, effectiveSort, page, viewChoice, phoneWidth, router, collectionId, hasScope, productSlug, paniniScope.slug, paniniScope.index])
 
   // ── Thin-volume notice — reads /api/ready's per_collection array ─────
   const [healthRow, setHealthRow] = useState<HealthPerCollection | null>(null)
@@ -618,6 +630,18 @@ function MarketInner() {
   const activeFilterCount = useMemo(
     () => countActiveFilters({ tiersSel, setsSel, seriesSel, teamsSel, badgesSel, minPrice, maxPrice, minDiscount, debouncedPlayer, ownedFilter }),
     [tiersSel, setsSel, seriesSel, teamsSel, badgesSel, minPrice, maxPrice, minDiscount, debouncedPlayer, ownedFilter],
+  )
+
+  // 2026-12-25 (phone design pass): at phone width the filter card ran ~450px above the first
+  // listing. A phone keeps the tier chips, the sort and the name search, and folds the price,
+  // discount, set / series / team / badge and owned controls behind one "Filters" button
+  // (rules: app/rpc-tokens.css, .rpc-phone-fold). A desktop shows every control and no button.
+  // The button carries the count of filters set INSIDE the fold, so a folded filter that is
+  // narrowing the list is never invisible.
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const foldedFilterCount = useMemo(
+    () => countActiveFilters({ tiersSel: [], setsSel, seriesSel, teamsSel, badgesSel, minPrice, maxPrice, minDiscount, debouncedPlayer: "", ownedFilter }),
+    [setsSel, seriesSel, teamsSel, badgesSel, minPrice, maxPrice, minDiscount, ownedFilter],
   )
 
   // ── Render ───────────────────────────────────────────────────────────
@@ -777,6 +801,7 @@ function MarketInner() {
 
         {/* Row 2: price / discount / player */}
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <div className="rpc-phone-fold" id="market-more-filters-price" data-open={filtersOpen ? "true" : "false"}>
           <span className="rpc-label">Price</span>
           <input
             type="number"
@@ -808,16 +833,30 @@ function MarketInner() {
             onChange={(e) => setMinDiscount(e.target.value)}
             style={inputStyle}
           />
+          </div>
 
-          <span className="rpc-label" style={{ marginLeft: 12 }}>{getEntityLabels(collectionId).player}</span>
+          <span className="rpc-label rpc-mkt-player-label">{getEntityLabels(collectionId).player}</span>
           <Autocomplete
             label={`Search by ${getEntityLabels(collectionId).player.toLowerCase()}`}
             placeholder="Search…"
             value={playerQuery}
             onChange={setPlayerQuery}
             suggestions={playerSuggestions}
-            inputStyle={{ ...inputStyle, width: 180 }}
+            // Narrower on a phone so the Filters button fits beside it instead of taking its own row.
+            inputStyle={{ ...inputStyle, width: phoneWidth ? 120 : 180 }}
           />
+
+          <button
+            type="button"
+            className="rpc-chip rpc-phone-fold-toggle"
+            data-testid="market-filters-toggle"
+            aria-expanded={filtersOpen}
+            aria-controls="market-more-filters"
+            onClick={() => setFiltersOpen((o) => !o)}
+            style={{ marginLeft: "auto" }}
+          >
+            Filters{foldedFilterCount > 0 ? ` · ${foldedFilterCount}` : ""} {filtersOpen ? "\u25B4" : "\u25BE"}
+          </button>
 
           {activeFilterCount > 0 && (
             <button
@@ -832,6 +871,7 @@ function MarketInner() {
         </div>
 
         {/* Row 3: multi-select dropdowns + special serials + owned filter */}
+        <div className="rpc-phone-fold" id="market-more-filters" data-open={filtersOpen ? "true" : "false"}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
           <MultiSelect label="Set" selected={setsSel} options={setOptions} onChange={setSetsSel} />
           <MultiSelect label="Series" selected={seriesSel} options={seriesOptions} onChange={setSeriesSel} formatOption={(v) => marketSeriesLabel(v, collectionId)} />
@@ -863,6 +903,7 @@ function MarketInner() {
               ))}
             </div>
           )}
+        </div>
         </div>
 
         {/* Row 3b: one removable pill per multi-select pick — "3 selected" on a chip hides which. */}

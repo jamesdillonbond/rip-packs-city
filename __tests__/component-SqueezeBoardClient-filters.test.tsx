@@ -537,3 +537,38 @@ describe("SqueezeBoardClient — a full page says its tiles describe the rows sh
     expect(scope(second.container)).toBeNull()
   })
 })
+
+// 2026-12-25 (phone design pass): eleven filter groups ran ~700px above the first figure at phone
+// width. The four supply ranges fold behind one button there (rules in app/rpc-tokens.css; jsdom
+// has no layout, so this pins the structure and the count).
+describe("SqueezeBoardClient — phone: the four supply ranges fold behind one button", () => {
+  it("exactly the four range groups are inside the fold, closed by default", () => {
+    stubServerFiltering(rows)
+    const { container } = render(<SqueezeBoardClient initialRows={rows} initialFetchedAt={FETCHED} />)
+    const fold = container.querySelector(".rpc-phone-fold")!
+    expect(fold.getAttribute("data-open")).toBe("false")
+    const inside = [...fold.querySelectorAll("[aria-label]")].map((e) => e.getAttribute("aria-label"))
+    expect(inside).toEqual(["Max effectively buyable", "Max circulation", "Min circulation", "Min effectively buyable"])
+    for (const name of ["Collection", "Tier", "Team", "Player"]) expect(fold.contains(group(container, name))).toBe(false)
+    expect(fold.contains(container.querySelector(".rpc-sq-sort"))).toBe(false)
+  })
+
+  it("the button opens it, and counts the ranges that are set", async () => {
+    stubServerFiltering(rows)
+    const { container } = render(<SqueezeBoardClient initialRows={rows} initialFetchedAt={FETCHED} />)
+    const btn = container.querySelector('[data-testid="sq-more-filters"]')!
+    expect(btn.getAttribute("aria-expanded")).toBe("false")
+    expect(btn.textContent).toMatch(/^Supply ranges [▾▴]$/)
+    expect(container.querySelector("#" + btn.getAttribute("aria-controls"))).toBe(container.querySelector(".rpc-phone-fold"))
+    fireEvent.click(btn)
+    expect(btn.getAttribute("aria-expanded")).toBe("true")
+    expect(container.querySelector(".rpc-phone-fold")!.getAttribute("data-open")).toBe("true")
+    fireEvent.click(within(group(container, "Max effectively buyable")).getByText("≤ 5"))
+    fireEvent.click(within(group(container, "Min circulation")).getByText("≥ 10"))
+    await waitFor(() => expect(btn.textContent).toMatch(/^Supply ranges · 2 /))
+    fireEvent.click(btn)
+    // Closed again, and the count is still on the button: a folded filter is never invisible.
+    expect(container.querySelector(".rpc-phone-fold")!.getAttribute("data-open")).toBe("false")
+    expect(btn.textContent).toMatch(/^Supply ranges · 2 /)
+  })
+})

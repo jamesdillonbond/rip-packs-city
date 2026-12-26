@@ -133,10 +133,14 @@ export default function PaniniUsernamesPanel({
   return (
     <section className="rpc-section" id="panini-username" aria-labelledby="panini-usernames-title" style={{ scrollMarginTop: 80 }}>
       <div id="panini-usernames-title" className="rpc-section-title">Panini Username</div>
-      <div style={{ fontFamily: monoFont, fontSize: 11, color: "var(--rpc-text-muted)", marginBottom: 10, lineHeight: 1.5 }}>
-        Panini collectors are identified by username, not a wallet address. Link yours and RPC reads your public
-        Panini profile on a schedule, so your cards can be pinned as trophies. Counts toward your 5 saved wallets.
-      </div>
+      {/* 2026-12-25: the explanation is for someone who has not linked a username yet. Once one is
+          linked (a confirmed read, not a failed or pending one) it is 40 words above their own card. */}
+      {loadState === "ok" && identities.length > 0 ? null : (
+        <div data-testid="panini-username-explainer" style={{ fontFamily: monoFont, fontSize: 11, color: "var(--rpc-text-muted)", marginBottom: 10, lineHeight: 1.5 }}>
+          Panini collectors are identified by username, not a wallet address. Link yours and RPC reads your public
+          Panini profile on a schedule, so your cards can be pinned as trophies. Counts toward your 5 saved wallets.
+        </div>
+      )}
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
         <input

@@ -78,6 +78,10 @@ const ROUTES = [
   // min-width:0 on those items and a minmax(0,1fr) track; measured 320/320 on the live page
   // with the rules injected before being pinned here. Same path as e2e/a11y.spec.ts.
   "/nba-top-shot/edition/48%3A1652",
+  // 2026-12-25 (third round): the pack page's hero took the edition page's phone pattern (info
+  // column `display: contents`, head ordered before the 260px art), which is the same change
+  // that made an edition page scroll sideways earlier that day. Pinned with the change.
+  "/nba-top-shot/pack/dist/6194",
 ]
 
 test.describe("mobile layout", () => {

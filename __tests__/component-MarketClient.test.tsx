@@ -1734,3 +1734,114 @@ describe("MarketClient — a Panini product the address names but RPC does not h
     expect(after).toContain("NO SUCH PRODUCT")
   })
 })
+
+// ─── Phone: folded filters and the grid default (2026-12-25 design pass) ───────────────────
+//
+// At phone width the filter card ran ~450px above the first listing and the table's price
+// columns were off the right edge. jsdom has no layout, so these pin the two things that
+// decide the phone view: which controls sit inside the fold (and that a filter set inside it
+// is counted on the button), and which view a phone gets when nobody has picked one.
+
+function phoneWidth(on: boolean) {
+  vi.stubGlobal("matchMedia", (q: string) => ({
+    matches: on && q === "(max-width: 480px)",
+    media: q,
+    addEventListener() {},
+    removeEventListener() {},
+    addListener() {},
+    removeListener() {},
+  }))
+}
+const lastQuery = () => String(replace.mock.calls.at(-1)?.[0] ?? "")
+
+describe("MarketClient — phone: the filter fold", () => {
+  it("price, discount and the set / series / team selects are inside the fold; tier, sort and the name search are not", async () => {
+    const { container } = render(<MarketClient />)
+    await screen.findByText("Damian Lillard")
+    const folds = [...container.querySelectorAll(".rpc-phone-fold")]
+    expect(folds).toHaveLength(2)
+    for (const f of folds) expect(f.getAttribute("data-open")).toBe("false")
+    const inFold = (el: Element | null) => !!el && folds.some((f) => f.contains(el))
+    expect(inFold(screen.getByLabelText("Minimum price"))).toBe(true)
+    expect(inFold(screen.getByLabelText("Maximum price"))).toBe(true)
+    expect(inFold(screen.getByLabelText("Minimum discount percent"))).toBe(true)
+    expect(folds[1].textContent).toMatch(/Set/)
+    expect(folds[1].textContent).toMatch(/Series/)
+    // Not folded: the controls a phone keeps on the first screen.
+    expect(inFold(screen.getByRole("combobox", { name: "Sort editions" }))).toBe(false)
+    expect(inFold(screen.getByRole("button", { name: "grid" }))).toBe(false)
+    expect(inFold(screen.getByTestId("market-filters-toggle"))).toBe(false)
+    const search = container.querySelector('input[placeholder="Search…"]')
+    expect(search).toBeTruthy()
+    expect(inFold(search)).toBe(false)
+  })
+
+  it("the button opens and closes both folded groups and says which state it is in", async () => {
+    const { container } = render(<MarketClient />)
+    await screen.findByText("Damian Lillard")
+    const btn = screen.getByTestId("market-filters-toggle")
+    expect(btn.getAttribute("aria-expanded")).toBe("false")
+    expect(container.querySelector("#" + btn.getAttribute("aria-controls"))).toBeTruthy()
+    fireEvent.click(btn)
+    expect(btn.getAttribute("aria-expanded")).toBe("true")
+    for (const f of container.querySelectorAll(".rpc-phone-fold")) expect(f.getAttribute("data-open")).toBe("true")
+    fireEvent.click(btn)
+    for (const f of container.querySelectorAll(".rpc-phone-fold")) expect(f.getAttribute("data-open")).toBe("false")
+  })
+
+  it("a filter set inside the fold is counted on the button; a tier or a name (both visible) is not", async () => {
+    searchParams = new URLSearchParams("minPrice=5&set=Base%20Set&tier=RARE&player=lillard")
+    render(<MarketClient />)
+    await screen.findByText("Damian Lillard")
+    expect(screen.getByTestId("market-filters-toggle").textContent).toMatch(/^Filters · 2 /)
+  })
+
+  it("with nothing set inside the fold the button carries no count", async () => {
+    searchParams = new URLSearchParams("tier=RARE")
+    render(<MarketClient />)
+    await screen.findByText("Damian Lillard")
+    expect(screen.getByTestId("market-filters-toggle").textContent).toMatch(/^Filters [▾▴]$/)
+  })
+})
+
+describe("MarketClient — phone: the grid is the default, the table is a pick", () => {
+  it("a phone with no view in the address gets the grid, and the address stays without one", async () => {
+    phoneWidth(true)
+    const { container } = render(<MarketClient />)
+    await screen.findByText("Damian Lillard")
+    expect(container.querySelector(".rpc-binder")).toBeTruthy()
+    expect(screen.getByRole("button", { name: "grid" }).getAttribute("aria-pressed")).toBe("true")
+    await waitFor(() => expect(replace).toHaveBeenCalled())
+    expect(lastQuery()).not.toMatch(/view=/)
+  })
+
+  it("a table picked on a phone is kept: drawn, and written to the address", async () => {
+    phoneWidth(true)
+    const { container } = render(<MarketClient />)
+    await screen.findByText("Damian Lillard")
+    fireEvent.click(screen.getByRole("button", { name: "table" }))
+    await waitFor(() => expect(container.querySelector(".rpc-binder")).toBeNull())
+    await waitFor(() => expect(lastQuery()).toMatch(/view=table/))
+  })
+
+  it("a link that says table opens as the table on a phone", async () => {
+    phoneWidth(true)
+    searchParams = new URLSearchParams("view=table")
+    const { container } = render(<MarketClient />)
+    await screen.findByText("Damian Lillard")
+    expect(container.querySelector(".rpc-binder")).toBeNull()
+  })
+
+  it("a desktop keeps the table, and a grid picked there is the only view it writes", async () => {
+    phoneWidth(false)
+    const { container } = render(<MarketClient />)
+    await screen.findByText("Damian Lillard")
+    expect(container.querySelector(".rpc-binder")).toBeNull()
+    await waitFor(() => expect(replace).toHaveBeenCalled())
+    expect(lastQuery()).not.toMatch(/view=/)
+    fireEvent.click(screen.getByRole("button", { name: "grid" }))
+    await waitFor(() => expect(lastQuery()).toMatch(/view=grid/))
+    fireEvent.click(screen.getByRole("button", { name: "table" }))
+    await waitFor(() => expect(lastQuery()).not.toMatch(/view=/))
+  })
+})

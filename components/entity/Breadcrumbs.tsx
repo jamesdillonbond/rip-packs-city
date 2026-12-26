@@ -22,10 +22,11 @@ export default function Breadcrumbs({ items }: { items: Crumb[] }) {
   return (
     <nav
       aria-label="Breadcrumb"
-      className="rpc-mono"
+      // 2026-12-25: on a phone the trail wrapped to two lines and its last item repeated the page's
+      // own heading directly beneath it. At phone width the current-page item is kept for screen
+      // readers and not drawn, and the trail stays on one line (app/rpc-tokens.css, .rpc-crumbs).
+      className="rpc-mono rpc-crumbs"
       style={{
-        display: "flex",
-        flexWrap: "wrap",
         alignItems: "center",
         gap: 6,
         marginBottom: 12,
@@ -37,7 +38,11 @@ export default function Breadcrumbs({ items }: { items: Crumb[] }) {
       {trail.map((c, i) => {
         const isLast = i === trail.length - 1
         return (
-          <span key={`${c.name}-${i}`} style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+          <span
+            key={`${c.name}-${i}`}
+            className={isLast && trail.length > 1 ? "rpc-crumbs-current" : undefined}
+            style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0 }}
+          >
             {c.href && !isLast ? (
               <Link
                 href={c.href}
@@ -59,7 +64,9 @@ export default function Breadcrumbs({ items }: { items: Crumb[] }) {
                 {c.name}
               </span>
             )}
-            {!isLast && <span aria-hidden="true" style={{ color: "var(--rpc-text-muted)" }}>›</span>}
+            {!isLast && (
+              <span aria-hidden="true" className={i === trail.length - 2 ? "rpc-crumbs-last-sep" : undefined} style={{ color: "var(--rpc-text-muted)" }}>›</span>
+            )}
           </span>
         )
       })}

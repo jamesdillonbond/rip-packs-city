@@ -204,6 +204,9 @@ export default function SqueezeBoardClient({
   // Two separate floors, as asked: TOTAL mint and the supply actually buyable.
   const [minCirculation, setMinCirculation] = useState<number | null>(null)
   const [minBuyable, setMinBuyable] = useState<number | null>(null)
+  // Phone only: the four supply ranges sit behind one button (see the filter row).
+  const [rangesOpen, setRangesOpen] = useState(false)
+  const rangesSet = [maxBuyable, maxCirculation, minCirculation, minBuyable].filter((v) => v != null).length
   // Team (beta feedback 10253): typed text, resolved on the SERVER to the
   // franchise's every label (historic names included) — a label is not a
   // franchise. `teamInput` is what the box shows; `teamFilter` is what was sent.
@@ -598,6 +601,21 @@ export default function SqueezeBoardClient({
           </div>
         ) : null}
 
+        {/* 2026-12-25 (phone design pass): at phone width the eleven filter groups ran ~700px above
+            the first figure. The four supply ranges fold behind one button there
+            (app/rpc-tokens.css, .rpc-phone-fold); a desktop shows them all and no button. The
+            button counts the ranges that are set, so a folded filter is never invisible. */}
+        <button
+          type="button"
+          className="rpc-sq-pill rpc-phone-fold-toggle"
+          data-testid="sq-more-filters"
+          aria-expanded={rangesOpen}
+          aria-controls="sq-supply-ranges"
+          onClick={() => setRangesOpen((o) => !o)}
+        >
+          Supply ranges{rangesSet > 0 ? ` · ${rangesSet}` : ""} {rangesOpen ? "\u25B4" : "\u25BE"}
+        </button>
+        <div className="rpc-phone-fold" id="sq-supply-ranges" data-open={rangesOpen ? "true" : "false"}>
         <div className="rpc-sq-pill-group" aria-label="Max effectively buyable">
           <span className="rpc-sq-pill-label">MAX BUYABLE</span>
           {[null, 25, 10, 5].map((m) => (
@@ -678,6 +696,8 @@ export default function SqueezeBoardClient({
               {m.label}
             </button>
           ))}
+        </div>
+
         </div>
 
         <form

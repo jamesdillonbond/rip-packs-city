@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest"
 import { render, cleanup, fireEvent, waitFor } from "@testing-library/react"
-import CollectionMomentTable, { COLLECTION_PAGE } from "@/components/collection/CollectionMomentTable"
+import CollectionMomentTable, { COLLECTION_PAGE, COLLECTION_PAGE_PHONE } from "@/components/collection/CollectionMomentTable"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 
@@ -606,17 +606,42 @@ describe("CollectionMomentTable — rows render a page at a time", () => {
   const many = (n: number) => Array.from({ length: n }, (_, i) => row({ momentId: String(i), flowId: `f${i}`, playerName: `Player ${i}` }))
   const has = (c: HTMLElement, name: string) => (c.textContent ?? "").includes(name)
 
+  // 2026-12-25: a phone pages by COLLECTION_PAGE_PHONE (a card is ~265px; 100 of them were
+  // ~27,000px above the pager). The desktop page is unchanged.
   for (const isMobile of [false, true]) {
-    it(`renders the first COLLECTION_PAGE rows, then SHOW MORE adds the next page (${isMobile ? "mobile" : "desktop"})`, () => {
+    const step = isMobile ? COLLECTION_PAGE_PHONE : COLLECTION_PAGE
+    it(`renders the first ${step} rows, then SHOW MORE adds the next ${step} (${isMobile ? "mobile" : "desktop"})`, () => {
       const { container, getByRole } = render(<CollectionMomentTable {...baseProps({ isMobile, filteredRows: many(250), rowsCount: 250 })} />)
-      expect(has(container, `Player ${COLLECTION_PAGE - 1}`)).toBe(true)
-      expect(has(container, `Player ${COLLECTION_PAGE}`)).toBe(false)
-      expect(container.textContent).toContain(`SHOWING ${COLLECTION_PAGE} OF 250`)
-      fireEvent.click(getByRole("button", { name: `SHOW ${COLLECTION_PAGE} MORE` }))
-      expect(has(container, `Player ${2 * COLLECTION_PAGE - 1}`)).toBe(true)
-      expect(container.textContent).toContain(`SHOWING ${2 * COLLECTION_PAGE} OF 250`)
+      expect(has(container, `Player ${step - 1}`)).toBe(true)
+      expect(has(container, `Player ${step}`)).toBe(false)
+      expect(container.textContent).toContain(`SHOWING ${step} OF 250`)
+      fireEvent.click(getByRole("button", { name: `SHOW ${step} MORE` }))
+      expect(has(container, `Player ${2 * step - 1}`)).toBe(true)
+      expect(has(container, `Player ${2 * step}`)).toBe(false)
+      expect(container.textContent).toContain(`SHOWING ${2 * step} OF 250`)
     })
   }
+
+  it("the phone page is smaller than the desktop page, and a phone wallet over it gets a pager", () => {
+    expect(COLLECTION_PAGE_PHONE).toBeLessThan(COLLECTION_PAGE)
+    expect(COLLECTION_PAGE_PHONE).toBeLessThanOrEqual(30)
+    const { container } = render(<CollectionMomentTable {...baseProps({ isMobile: true, filteredRows: many(40), rowsCount: 40 })} />)
+    expect(container.querySelectorAll(".rpc-binder-card")).toHaveLength(COLLECTION_PAGE_PHONE)
+    expect(container.textContent).toContain(`SHOWING ${COLLECTION_PAGE_PHONE} OF 40`)
+    // The last press shows what is left, and says so.
+    fireEvent.click([...container.querySelectorAll("button")].find((b) => b.textContent === `SHOW ${40 - COLLECTION_PAGE_PHONE} MORE`)!)
+    expect(container.querySelectorAll(".rpc-binder-card")).toHaveLength(40)
+    expect(container.textContent).not.toContain("SHOWING")
+  })
+
+  it("a width change before SHOW MORE is pressed follows the width's page (the server render is not a phone)", () => {
+    const props = baseProps({ filteredRows: many(250), rowsCount: 250 })
+    const { container, rerender } = render(<CollectionMomentTable {...props} isMobile={false} />)
+    expect(container.textContent).toContain(`SHOWING ${COLLECTION_PAGE} OF 250`)
+    rerender(<CollectionMomentTable {...props} isMobile />)
+    expect(container.textContent).toContain(`SHOWING ${COLLECTION_PAGE_PHONE} OF 250`)
+    expect(container.querySelectorAll(".rpc-binder-card")).toHaveLength(COLLECTION_PAGE_PHONE)
+  })
 
   it("a background page appending rows does NOT snap SHOW MORE back to the first page", () => {
     const props = baseProps({ filteredRows: many(150), rowsCount: 150 })
