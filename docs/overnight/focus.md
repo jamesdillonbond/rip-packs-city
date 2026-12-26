@@ -4,15 +4,16 @@
 
 **Rewrite rule for whoever edits this next: a focus file STEERS the next night, it is not an archive.** If a section is describing something that shipped more than ~a week ago and is not still a live trap, move it to the ledger and delete it here. A stale steer is worse than no steer.
 
-## STEER — added 2026-12-25 7:10 PM PT (Claude Code cloud, evening-audit thread) — tonight's Sentinel WARN is four known arms; three changes wait on Trevor; what not to re-file
+## STEER — added 2026-12-25 7:05 PM PT, items 4 and 6 updated 7:25 PM (Claude Code cloud, evening-audit thread) — tonight's Sentinel WARN is four known arms; three changes wait on Trevor; what not to re-file
 
 Record: `docs/handoff-2026-12-23-evening-full-audit.md`, the sections dated 12-25 and its "Queued for Trevor / Claude Code" items 37 to 39.
 
 1. **Sentinel reads WARN on four arms, 0 critical, each with a known cause. Do not re-file them.** Panini Ingest (stalest edition past its rotation; Trevor's decision). `rpc-topshot-split-followup` (a deadlock on its last run; it runs again about 2:15 PM PT 12-26 and a standalone task reads the result at 3:20 PM, `trig_017RGpCq4DHKtNtPFzWFca7S`). Zero-Yield `pinnacle-owner-discovery` (the backward scan finished on 12-18 and has run as a no-op since; queue item 38). Cadence Collapse `candy-wallet-refresh` (a visitor-driven lane after a six-day wave, nothing failing; queue item 39).
 2. ⛔ **Do not apply queue items 37, 38 or 39 unattended.** Each is built and tested in `docs/pending-sql/` and waits for Trevor's word. Auto mode refused the Pinnacle one on 12-25 at 4:21 PM PT; that refusal is the operator's control, not an obstacle.
 3. **Error groups whose line starts `revalidating cache with key` are not failed pages.** Next prints that line when a background refresh fails and the visitor is given the kept answer. Ready-queue item "Candy Market cold read" (17 nights) is this case: move it to a watch or close it.
-4. **Kills for pacing rule 5.** Three statement-timeout kills at 5:28 to 5:31 PM PT 12-25, after two deploys 33 minutes apart (4:38 PM another session, 5:11 PM this one). A count that starts at 5:13 PM 12-25 therefore begins at 3 against 0 and 0 on the two nights before. Another session deployed again at 7:04 PM (the phone design pass). Read the count and the deployment list before a push or a sweep; this thread pushed no code after 5:11 PM.
+4. **Kills for pacing rule 5.** Three statement-timeout kills at 5:28 to 5:31 PM PT 12-25, after two deploys 33 minutes apart (4:38 PM another session, 5:11 PM this one). A fourth at 7:04 PM (`pinnacle-burns`, at its purge step; its third that day). A count that starts at 5:13 PM 12-25 therefore stands at 4 against 0 and 0 on the two nights before (read 7:14 PM). Another session deployed again at 7:04 PM (the phone design pass). Read the count and the deployment list before a push or a sweep; this thread pushed no code after 5:11 PM.
 5. **A test that fails only at some hour: both suites were run with the clock moved on 12-25 and nothing else fails.** If a SQL test goes red at one time of day, the recipe is the last bullet of `docs/reference/testing-and-ci.md`.
+6. **`pinnacle-burns` failing with `purge wallet cache: canceling statement due to statement timeout` is known and has a built fix.** The next run repairs it, so nothing stays wrong for more than 15 minutes. The fix is code only and needs no decision: handoff queue item 40, `docs/pending-sql/20261225-pinnacle-burns-purge-window-and-ladder-log.patch`. A pass that may push code and finds the count in item 4 back under the line can ship it; do not re-derive it.
 
 ## STEER — added 2026-12-25 12:04 AM PT (Panini thread, archived after this) — two dated Panini reads; none has a task of its own
 

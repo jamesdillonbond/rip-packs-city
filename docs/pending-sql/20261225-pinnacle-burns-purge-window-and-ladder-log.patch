@@ -1,0 +1,301 @@
+diff --git a/__tests__/lib-insights-board-cache.test.ts b/__tests__/lib-insights-board-cache.test.ts
+index dc3c2c7d5..2832dbd24 100644
+--- a/__tests__/lib-insights-board-cache.test.ts
++++ b/__tests__/lib-insights-board-cache.test.ts
+@@ -377,3 +377,75 @@ describe("readBoardOrLive — every leg of the ladder is time-bounded", () => {
+     expect(Date.now() - started).toBeLessThan(BOARD_SNAPSHOT_TIMEOUT_MS)
+   })
+ })
++
++// 2026-12-25. A live read that fails is covered by the stored copy, which is the point of
++// the ladder; until this day it was also SILENT, so once a board was on the ladder the rate
++// at which its live read fails could not be counted from any log. The Trade-In board went
++// onto the ladder that afternoon after ONE logged build-time failure, and the fix would
++// have erased the only line that ever reported it (CLAUDE.md: fixing a guard without fixing
++// its record leaves the incidence unmeasurable).
++describe("readBoardOrLive — a failed live read leaves one line, a healthy one leaves none", () => {
++  const warned = () => (console.warn as unknown as { mock: { calls: unknown[][] } }).mock.calls.map((c) => String(c[0]))
++
++  beforeEach(() => {
++    // mockClear: spying twice returns the SAME spy, so without it the lines of earlier cases pile up.
++    vi.spyOn(console, "warn").mockImplementation(() => {}).mockClear()
++  })
++
++  it("names the board, the fetcher's own reason and the stored copy it served", async () => {
++    state.read = snapshotRow(BOARD_CACHE_FRESH_MS + 60_000, { rows: [{ id: 5 }] })
++    const live = vi.fn(async () => ({ payload: { rows: [] }, ok: false, rowCount: null, error: "canceling statement due to statement timeout" }))
++    const { source } = await readBoardOrLive("deals", live)
++    expect(source).toBe("stale-cache")
++    const lines = warned()
++    expect(lines).toHaveLength(1)
++    expect(lines[0]).toContain("[board-cache] deals:")
++    expect(lines[0]).toContain("canceling statement due to statement timeout")
++    expect(lines[0]).toContain("serving the stored copy written ")
++    expect(lines[0]).toMatch(/\(\d+ min old\)/)
++  })
++
++  it("a live-first board (Pack Sniper, Trade-In) is recorded too", async () => {
++    state.read = snapshotRow(1000, { rows: [{ id: 42 }] })
++    const live = vi.fn(async () => ({ payload: { rows: [] }, ok: false, rowCount: null, error: "read exceeded 8000ms" }))
++    const { source } = await readBoardOrLive("trade-in", live, 8_000, { liveFirst: true })
++    expect(source).toBe("stale-cache")
++    expect(warned()).toEqual([expect.stringContaining("[board-cache] trade-in: live read failed (read exceeded 8000ms)")])
++  })
++
++  it("a THROWN live read says so without inventing a reason it was not given", async () => {
++    state.read = snapshotRow(BOARD_CACHE_FRESH_MS + 1, { rows: [{ id: 8 }] })
++    const live = vi.fn(async () => {
++      throw new Error("db down")
++    })
++    await readBoardOrLive("rookies", live, 1_234)
++    const lines = warned()
++    expect(lines).toHaveLength(1)
++    expect(lines[0]).toContain("no answer inside 1234 ms, or the read threw")
++    // The throw's text is swallowed below this function; the line must not pretend to quote it.
++    expect(lines[0]).not.toContain("db down")
++  })
++
++  it("with nothing stored the line says there was no copy, and never says one was served", async () => {
++    state.read = { data: null, error: null }
++    const live = vi.fn(async () => ({ payload: { rows: [] }, ok: false, rowCount: 0 }))
++    const { source } = await readBoardOrLive("first-mint", live)
++    expect(source).toBe("live-degraded")
++    const lines = warned()
++    expect(lines).toHaveLength(1)
++    expect(lines[0]).toContain("[board-cache] first-mint: live read failed (the read answered not ok); no stored copy to serve")
++    expect(lines[0]).not.toContain("serving the stored copy")
++  })
++
++  it("a healthy live read and a fresh stored copy leave NO line", async () => {
++    state.read = { data: null, error: null }
++    await readBoardOrLive("deals", liveOk())
++    state.read = snapshotRow(BOARD_CACHE_FRESH_MS + 60_000)
++    await readBoardOrLive("deals", liveOk())
++    state.read = snapshotRow(1_000)
++    await readBoardOrLive("deals", liveOk())
++    state.read = snapshotRow(1_000)
++    await readBoardOrLive("pack-sniper", liveOk(), 8_000, { liveFirst: true })
++    expect(warned()).toEqual([])
++  })
++})
+diff --git a/__tests__/pinnacle-burns-ingest.test.ts b/__tests__/pinnacle-burns-ingest.test.ts
+index c27ba90be..f0fe86f39 100644
+--- a/__tests__/pinnacle-burns-ingest.test.ts
++++ b/__tests__/pinnacle-burns-ingest.test.ts
+@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs"
+ // 2026-12-24: pins destroyed on chain (the week The Forge was announced). The lane must never move its cursor past
+ // blocks it did not read, never start from the tip when its cursor is missing, and never log a failed write as ok.
+ vi.mock("@/lib/pipeline/heartbeat", () => ({ writeInvocationHeartbeat: vi.fn(async () => {}) }))
+-import { BURN_EVENT, eventFields, readBurns, runPinnacleBurns, runPinnacleBurnsTick } from "@/lib/pinnacle/burns-ingest"
++import { BURN_EVENT, PURGE_CAP, PURGE_RECENT_MS, eventFields, purgeSince, readBurns, runPinnacleBurns, runPinnacleBurnsTick } from "@/lib/pinnacle/burns-ingest"
+ 
+ const b64 = (fields: Record<string, unknown>) =>
+   Buffer.from(JSON.stringify({ value: { fields: Object.entries(fields).map(([name, value]) => ({ name, value })) } })).toString("base64")
+@@ -85,6 +85,88 @@ describe("runPinnacleBurns", () => {
+   })
+ })
+ 
++// 2026-12-25: the purge looked up every pin burned in three days (17,690) on every tick to find the handful burned
++// since the last one, and passed the 30 s statement limit three times in an afternoon. An ordinary tick now looks
++// back six hours; one hour a night keeps the three-day look.
++describe("purgeSince: how far back a tick's purge looks", () => {
++  const at = (iso: string) => Date.parse(iso)
++  const NOON = at("2026-12-26T20:11:00.000Z") // 12:11 PM PT, an ordinary hour
++
++  it("an ordinary tick with no new burn looks back six hours", () => {
++    expect(purgeSince(NOON, null)).toBe("2026-12-26T14:11:00.000Z")
++    expect(NOON - at(purgeSince(NOON, null)!)).toBe(PURGE_RECENT_MS)
++  })
++  it("a burn newer than six hours does not SHORTEN the look", () => {
++    expect(purgeSince(NOON, at("2026-12-26T20:05:00.000Z"))).toBe("2026-12-26T14:11:00.000Z")
++  })
++  it("a catch-up tick that wrote an older burn looks back far enough to include that burn", () => {
++    const since = purgeSince(NOON, at("2026-12-24T03:00:00.000Z"))!
++    expect(since).toBe("2026-12-24T02:59:00.000Z")
++    // The function's filter is `burned_at >= p_since`: the oldest burn itself must be inside it.
++    expect(at(since)).toBeLessThan(at("2026-12-24T03:00:00.000Z"))
++  })
++  it("every tick of hour 8 UTC, and only that hour, takes the function's own three-day look", () => {
++    for (const t of ["2026-12-26T08:00:00.000Z", "2026-12-26T08:04:00.000Z", "2026-12-26T08:49:00.000Z", "2026-12-26T08:59:59.999Z", "2027-01-01T08:19:00.000Z"]) {
++      expect(purgeSince(at(t), null), t).toBeNull()
++      expect(purgeSince(at(t), at(t) - 1000), t).toBeNull()
++    }
++    for (const t of ["2026-12-26T07:59:59.999Z", "2026-12-26T09:00:00.000Z", "2026-12-26T20:04:00.000Z", "2026-12-26T00:04:00.000Z"]) {
++      expect(purgeSince(at(t), null), t).not.toBeNull()
++    }
++  })
++  it("a burn whose time cannot be read takes the wide look, never a guessed window", () => {
++    expect(purgeSince(NOON, Number.NaN)).toBeNull()
++  })
++})
++
++describe("runPinnacleBurns: the purge is called with that window", () => {
++  const purgeArgs = (db: ReturnType<typeof makeDb>) => db.calls.find(([f]) => f === "purge_burned_pinnacle_wmc")![1]
++  const atTime = async <T,>(iso: string, run: () => Promise<T>): Promise<T> => {
++    vi.useFakeTimers({ toFake: ["Date"] })
++    vi.setSystemTime(new Date(iso))
++    try {
++      return await run()
++    } finally {
++      vi.useRealTimers()
++    }
++  }
++
++  it("a tick with no new burn asks for six hours and says so in the run's record", async () => {
++    const db = makeDb(500) // the fixture's one burn is in blocks 1 to 250, so this tick reads none
++    const r = await atTime("2026-12-26T20:11:00.000Z", () => runPinnacleBurns(db, 1000, flow()))
++    expect(r).toMatchObject({ ok: true, found: 0 })
++    expect(purgeArgs(db)).toEqual({ p_since: "2026-12-26T14:11:00.000Z", p_max_rows: PURGE_CAP })
++    expect(r.extra.purge_since).toBe("2026-12-26T14:11:00.000Z")
++  })
++  it("a tick that wrote a burn from three days ago asks from just before that burn", async () => {
++    const db = makeDb(0)
++    const r = await atTime("2026-12-26T20:11:00.000Z", () => runPinnacleBurns(db, 500, flow()))
++    expect(r).toMatchObject({ ok: true, found: 1 })
++    // The fixture's burn is at 2026-12-23T21:54:12.972Z.
++    expect(purgeArgs(db)).toEqual({ p_since: "2026-12-23T21:53:12.972Z", p_max_rows: PURGE_CAP })
++  })
++  it("a tick in hour 8 UTC sends NO p_since, so the function's own three days apply", async () => {
++    const db = makeDb(500)
++    const r = await atTime("2026-12-26T08:49:00.000Z", () => runPinnacleBurns(db, 1000, flow()))
++    expect(purgeArgs(db)).toEqual({ p_max_rows: PURGE_CAP })
++    expect(purgeArgs(db)).not.toHaveProperty("p_since")
++    expect(String(r.extra.purge_since)).toContain("three days")
++  })
++  it("a burn with an unreadable time sends no p_since either", async () => {
++    const db = makeDb(0)
++    const bad = flow((type, from) => (from === 1 ? Response.json([{ block_height: "7", block_timestamp: "not a time", events: [{ transaction_id: "tx1", payload: type === BURN_EVENT ? burnPayload : wdPayload }] }]) : null))
++    await atTime("2026-12-26T20:11:00.000Z", () => runPinnacleBurns(db, 500, bad))
++    expect(purgeArgs(db)).toEqual({ p_max_rows: PURGE_CAP })
++  })
++  it("a purge that fails still records which window it was asked for", async () => {
++    const db = makeDb(500, { data: 1 }, { error: { message: "canceling statement due to statement timeout" } })
++    const r = await atTime("2026-12-26T20:11:00.000Z", () => runPinnacleBurns(db, 1000, flow()))
++    expect(r).toMatchObject({ ok: false, error: expect.stringMatching(/purge wallet cache: canceling statement/) })
++    expect(r.extra.purge_since).toBe("2026-12-26T14:11:00.000Z")
++    expect(r.extra).not.toHaveProperty("cache_rows_removed")
++  })
++})
++
+ describe("runPinnacleBurnsTick", () => {
+   it("logs its own pipeline, and an unread chain height as a failure", async () => {
+     const good = makeDb(0)
+diff --git a/lib/insights/board-cache.ts b/lib/insights/board-cache.ts
+index 23ba467b2..7811cc5b1 100644
+--- a/lib/insights/board-cache.ts
++++ b/lib/insights/board-cache.ts
+@@ -519,6 +519,20 @@ export async function readBoardOrLive<T extends Record<string, unknown>>(
+     return { payload: res.payload, source: "live" }
+   }
+ 
++  // 2026-12-25: RECORD the failed live read. From here down the visitor is served the
++  // stored copy under its own time, which is right, and until today that was also the
++  // end of the evidence: nothing was logged, so once a board was on this ladder nobody
++  // could count how often its live read fails (a build log read that day found one such
++  // failure in 17 builds only because that board was not on the ladder yet). Warn level:
++  // the page did not fail, and an error-level line would open an error group for a
++  // board that is doing what it was built to do. Grep `[board-cache]` in the runtime
++  // and build logs. `withinBudget` folds a timeout and a throw into null, so those two
++  // cannot be told apart here; a read that ANSWERED not-ok carries its own reason.
++  const whyLiveFailed =
++    res === null
++      ? `no answer inside ${timeoutMs} ms, or the read threw`
++      : (res.error ?? "the read answered not ok")
++
+   // Live query errored/threw — fall back to the last-good snapshot at any age.
+   // ⚠ Also bounded, and this is the leg that matters most: it only runs when the
+   // instance is ALREADY struggling, so it is the likeliest of the three to sit in
+@@ -527,10 +541,14 @@ export async function readBoardOrLive<T extends Record<string, unknown>>(
+   const stale =
+     fresh ?? (await withinBudget(() => readBoardSnapshot(key), BOARD_SNAPSHOT_TIMEOUT_MS))
+   if (stale) {
++    console.warn(
++      `[board-cache] ${key}: live read failed (${whyLiveFailed}); serving the stored copy written ${stale.refreshedAt} (${Math.round(stale.ageMs / 60_000)} min old)`
++    )
+     return { payload: withCacheMeta(stale.payload, stale) as T, source: "stale-cache" }
+   }
+   // Nothing cached at all — hand back whatever live produced (typically empty), so
+   // behavior is identical to the pre-cache code path.
++  console.warn(`[board-cache] ${key}: live read failed (${whyLiveFailed}); no stored copy to serve`)
+   return { payload: (res?.payload ?? ({} as T)), source: "live-degraded" }
+ }
+ 
+diff --git a/lib/pinnacle/burns-ingest.ts b/lib/pinnacle/burns-ingest.ts
+index 223be49e9..644dc527e 100644
+--- a/lib/pinnacle/burns-ingest.ts
++++ b/lib/pinnacle/burns-ingest.ts
+@@ -27,6 +27,40 @@ const WINDOW = 25_000
+ /** Burned pins removed from the wallet cache per tick, at most. The largest wallet RPC tracks holds ~23,000 pins. */
+ export const PURGE_CAP = 25_000
+ 
++// HOW FAR BACK THE PURGE LOOKS (2026-12-25).
++//
++// purge_burned_pinnacle_wmc looks up every pin burned since `p_since` in the wallet cache, and its own default is three
++// days. Called with that default on every tick, it looked up 17,690 burned pins every 15 minutes (71,205 blocks and
++// 9.6 s for the lookup alone, read 12-25 at 7:11 PM PT) to find the 71 burned since the last tick. In its first 92 runs
++// it never removed a pin that the same tick had not just read: the 17 runs with no new burn removed 0 rows and still
++// took 10.5 s on average. Three runs passed the 30 s statement limit on 12-25 (2:19, 3:04 and 7:04 PM PT), each a
++// failed run that the next tick repaired.
++//
++// So an ordinary tick looks back PURGE_RECENT_MS (1,482 burns that evening, a twelfth of the work), widened to the
++// oldest burn this tick wrote so a catch-up after an outage still clears what it read. Six hours, not one, so that
++// two dozen failed purges in a row are still covered by the next good one.
++//
++// The three-day look stays, in one quiet hour a night, as the net under two things a short window cannot see: a
++// burned pin put BACK by a wallet re-read from a stale source (never observed, and not ruled out by 22 hours of
++// runs), and purges that failed for longer than the short window. Hour 8 UTC is midnight to 1 AM PT, the quietest
++// stretch of pg_cron's night (three nights of job_run_details) and before the nightly pass starts. It is a whole
++// HOUR and not one minute so that moving the job's schedule cannot silently remove the net.
++export const PURGE_RECENT_MS = 6 * 60 * 60_000
++export const PURGE_FULL_LOOK_UTC_HOUR = 8
++
++/**
++ * `p_since` for this tick's purge, or null to let the function use its own three-day default.
++ * `oldestBurnMs` is the oldest burn this tick wrote: null when it wrote none, NaN when one had no readable time.
++ */
++export function purgeSince(nowMs: number, oldestBurnMs: number | null): string | null {
++  if (new Date(nowMs).getUTCHours() === PURGE_FULL_LOOK_UTC_HOUR) return null
++  // A burn whose time cannot be read cannot be placed inside a window: take the wide look, never a guess.
++  if (oldestBurnMs !== null && !Number.isFinite(oldestBurnMs)) return null
++  const recent = nowMs - PURGE_RECENT_MS
++  // One minute of slack under the oldest burn: `burned_at >= p_since` must include that burn itself.
++  return new Date(oldestBurnMs === null ? recent : Math.min(recent, oldestBurnMs - 60_000)).toISOString()
++}
++
+ interface FlowEventBlock {
+   block_height: string
+   block_timestamp: string
+@@ -147,6 +181,7 @@ export async function runPinnacleBurns(db: any, sealedHeight: number, fetchImpl:
+     if (data?.last_processed_height == null) throw new Error("no cursor row for the burn event")
+     let at = Number(data.last_processed_height)
+     out.cursorBefore = out.cursorAfter = at
++    let oldestBurnMs: number | null = null
+     const target = Math.min(at + BURN_BLOCKS_PER_TICK, sealedHeight)
+     while (at < target && Date.now() - started < budgetMs) {
+       const to = Math.min(at + WINDOW, target)
+@@ -156,6 +191,11 @@ export async function runPinnacleBurns(db: any, sealedHeight: number, fetchImpl:
+       if (typeof n !== "number") throw new Error("write returned no row count")
+       out.found += rows.length
+       out.written += n
++      for (const r of rows) {
++        const t = Date.parse(r.burned_at)
++        // NaN is kept on purpose (Math.min would carry it anyway): purgeSince reads it as "take the wide look".
++        oldestBurnMs = oldestBurnMs === null ? t : Math.min(oldestBurnMs, t)
++      }
+       at = to
+       out.cursorAfter = at
+     }
+@@ -163,7 +203,12 @@ export async function runPinnacleBurns(db: any, sealedHeight: number, fetchImpl:
+     const { data: named, error: nErr } = await db.rpc("pinnacle_sales_fill_render_from_burns")
+     if (nErr) throw new Error(`name sales: ${nErr.message}`)
+     out.extra.sales_named = named
+-    const { data: purged, error: pErr } = await db.rpc("purge_burned_pinnacle_wmc", { p_max_rows: PURGE_CAP })
++    const since = purgeSince(started, oldestBurnMs)
++    out.extra.purge_since = since ?? "three days (the function's default)"
++    const { data: purged, error: pErr } = await db.rpc(
++      "purge_burned_pinnacle_wmc",
++      since === null ? { p_max_rows: PURGE_CAP } : { p_since: since, p_max_rows: PURGE_CAP },
++    )
+     if (pErr) throw new Error(`purge wallet cache: ${pErr.message}`)
+     if (typeof purged?.deleted !== "number") throw new Error("purge wallet cache: returned no count")
+     if (purged.refused) throw new Error(`purge wallet cache: refused, ${purged.rows} rows is over ${PURGE_CAP}`)
