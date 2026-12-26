@@ -70,9 +70,19 @@ describe("CardScanner", () => {
       fireEvent.click(screen.getByText(one))
       expect(screen.queryByTestId("scan-printings")).toBeNull()
     }
+    // 2026-12-26: "Not sure" used to be chosen from the start, so 49 real cards were saved without being asked.
+    const add = screen.getByTestId("scan-claim") as HTMLButtonElement
+    expect(add.disabled).toBe(false)
     fireEvent.click(screen.getByText("Snivy"))
+    expect(add.disabled).toBe(true)
+    expect(screen.getByRole("button", { name: "Not sure" }).getAttribute("aria-pressed")).toBe("false")
+    expect(document.body.textContent).toContain("Say which printing first.")
+    fireEvent.click(add)
+    expect(f.mock.calls.some((c) => String(c[0]) === "/api/physical/claims")).toBe(false)
+    fireEvent.click(screen.getByRole("button", { name: "Not sure" }))
+    expect(add.disabled).toBe(false)
     fireEvent.click(screen.getByRole("button", { name: "Reverse Holofoil" }))
-    fireEvent.click(screen.getByTestId("scan-claim"))
+    fireEvent.click(add)
     await screen.findByTestId("scan-claim-done")
     expect(JSON.parse(String(f.mock.calls.find((c) => String(c[0]) === "/api/physical/claims")![1]!.body))).toEqual({ kind: "raw", singleId: "a", via: "typed", printing: "Reverse Holofoil" })
   })

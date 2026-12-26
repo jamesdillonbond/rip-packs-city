@@ -10,7 +10,7 @@ import { cardFound, cardLine, type ScanGame } from "@/lib/physical/card-scan"
 import { whichCard } from "@/lib/physical/card-tie"
 import { refusal } from "@/lib/physical/refusal"
 import { aboveGuide, frameUnderGuide, GUIDE, photoLooks, READER_LOADING, startReader, withPhoto } from "@/lib/physical/scan-picture"
-import { addToStack, leftToSave, look, NOTHING_SEEN, readStack, sameCard, toAsk, type Sight, type StackCard, type StackItem } from "@/lib/physical/scan-stack"
+import { addToStack, answerAll, leftToSave, look, NOTHING_SEEN, printingsToAsk, readStack, sameCard, toAsk, type Sight, type StackCard, type StackItem } from "@/lib/physical/scan-stack"
 import type { TextReader } from "@/lib/physical/text-reader"
 import { useRearCamera } from "@/components/physical/use-rear-camera"
 
@@ -32,6 +32,8 @@ const btn = (primary = false): React.CSSProperties => ({
   // brand-exception: white label on the red fill — theme-independent
   color: primary ? "#fff" : "var(--rpc-text-secondary)",
 })
+/** Never a TCGplayer printing: those are words such as "Reverse Holofoil". */
+const UNSURE = "?"
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
 type Found = { ok: true; cards: StackCard[] } | { ok: false; message: string }
@@ -265,6 +267,9 @@ export default function ScanStack({ game }: { game: ScanGame | null }) {
   const copies = items.reduce((n, i) => n + i.quantity, 0)
   const left = items.reduce((n, i) => n + leftToSave(i), 0)
   const ask = toAsk(items)
+  // Nothing saves with an unanswered printing: "Not sure" is an answer, silence is not (2026-12-26).
+  const unsaid = items.map(printingsToAsk).filter((p) => p.length > 0)
+  const ways = [...new Set(unsaid.flat())].sort()
   const busyPhotos = photos != null && photos.done < photos.total && status !== ""
   const doneItems = items.some((i) => i.picked && leftToSave(i) === 0)
 
@@ -304,9 +309,24 @@ export default function ScanStack({ game }: { game: ScanGame | null }) {
 
       {items.length > 0 ? (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", marginBottom: 10 }}>
-          <button type="button" data-testid="stack-save" onClick={() => void save()} disabled={saving || left === 0} style={{ ...btn(true), opacity: saving || left === 0 ? 0.5 : 1 }}>{saving ? "Adding…" : left > 0 ? `Add ${plural(left, "card")} to my profile` : "Nothing left to add"}</button>
+          <button type="button" data-testid="stack-save" onClick={() => void save()} disabled={saving || left === 0 || unsaid.length > 0} style={{ ...btn(true), opacity: saving || left === 0 || unsaid.length > 0 ? 0.5 : 1 }}>{saving ? "Adding…" : left > 0 ? `Add ${plural(left, "card")} to my profile` : "Nothing left to add"}</button>
           {doneItems && !saving ? <button type="button" onClick={() => setItems((now) => now.filter((i) => !i.picked || leftToSave(i) > 0))} style={btn()}>Clear added</button> : null}
           {ask > 0 ? <span data-testid="stack-ask" style={muted}>{ask === 1 ? "1 needs you to pick which card it is." : `${ask} need you to pick which card it is.`}</span> : null}
+        </div>
+      ) : null}
+      {unsaid.length > 0 && !saving ? (
+        <div data-testid="stack-printings" role="group" aria-label="Which printing are they" style={{ border: "1px solid var(--rpc-border)", borderRadius: 10, padding: 12, marginBottom: 10 }}>
+          <p style={{ ...muted, color: "var(--rpc-text-primary)", fontSize: 13, margin: "0 0 4px", lineHeight: 1.4 }}>
+            {unsaid.length === 1 ? "1 card comes in more than one printing. Which is it?" : `${unsaid.length} cards come in more than one printing. Which are they?`}
+          </p>
+          <p style={{ ...muted, margin: "0 0 8px", lineHeight: 1.5 }}>
+            {ways.includes("Reverse Holofoil") ? "A reverse holo shines around the picture. " : ""}{unsaid.length === 1 ? "The price depends on it." : "The price depends on it. Set the odd ones on their own line first, then the rest here."}
+          </p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+            {[...ways, null].map((p) => (
+              <button key={p ?? "unsure"} type="button" onClick={() => setItems((now) => answerAll(now, p))} style={{ ...btn(), fontSize: 12, padding: "0 12px" }}>{unsaid.length === 1 ? "" : p ? "All " : ""}{p ?? "Not sure"}</button>
+            ))}
+          </div>
         </div>
       ) : null}
       {savedNote ? <p data-testid="stack-saved" role="status" style={{ ...muted, color: "var(--rpc-text-secondary)" }}>{savedNote} <Link href="/cards" style={{ color: "var(--rpc-red-text)" }}>My physical cards</Link></p> : null}
@@ -339,12 +359,12 @@ export default function ScanStack({ game }: { game: ScanGame | null }) {
                 )}
               </div>
               {c && !done && it.saved === 0 && it.cards.length > 1 ? (
-                <button type="button" aria-label={`${name} is not my card`} disabled={saving} onClick={() => change(it.key, { picked: null, printing: null })} style={{ ...muted, fontSize: 11, minHeight: 44, padding: 0, border: 0, background: "none", cursor: "pointer", textDecoration: "underline" }}>Not this one?</button>
+                <button type="button" aria-label={`${name} is not my card`} disabled={saving} onClick={() => change(it.key, { picked: null, printing: null, unsure: false })} style={{ ...muted, fontSize: 11, minHeight: 44, padding: 0, border: 0, background: "none", cursor: "pointer", textDecoration: "underline" }}>Not this one?</button>
               ) : null}
               {!it.picked ? (
                 <div role="group" aria-label={`Which card is ${it.line}`} style={{ display: "flex", gap: 8, overflowX: "auto", padding: "10px 0 4px" }}>
                   {it.cards.map((x) => (
-                    <button key={x.single_id} type="button" aria-label={`${x.name}, ${x.set_name}`} onClick={() => change(it.key, { picked: x.single_id, printing: x.printings?.length === 1 ? x.printings[0] : null })} style={{ width: 92, flexShrink: 0, padding: 4, borderRadius: 8, cursor: "pointer", textAlign: "left", background: "var(--rpc-surface)", border: "1px solid var(--rpc-border)", color: "var(--rpc-text-secondary)" }}>
+                    <button key={x.single_id} type="button" aria-label={`${x.name}, ${x.set_name}`} onClick={() => change(it.key, { picked: x.single_id, printing: x.printings?.length === 1 ? x.printings[0] : null, unsure: false })} style={{ width: 92, flexShrink: 0, padding: 4, borderRadius: 8, cursor: "pointer", textAlign: "left", background: "var(--rpc-surface)", border: "1px solid var(--rpc-border)", color: "var(--rpc-text-secondary)" }}>
                       <span style={{ display: "block", height: 116, background: "var(--rpc-black)", borderRadius: 5, overflow: "hidden" }}>
                         {x.image_url ? (
                           // eslint-disable-next-line @next/next/no-img-element
@@ -359,9 +379,10 @@ export default function ScanStack({ game }: { game: ScanGame | null }) {
               {c && !done && it.saved === 0 && (c.printings?.length ?? 0) > 1 ? (
                 <label style={{ ...muted, fontSize: 11, display: "flex", alignItems: "center", gap: 8, marginTop: 6 }}>
                   Printing
-                  <select aria-label={`Printing of ${name}`} value={it.printing ?? ""} onChange={(e) => change(it.key, { printing: e.target.value || null })} style={{ ...mono, fontSize: 16, minHeight: 44, borderRadius: 8, padding: "0 8px", border: "1px solid var(--rpc-border)", background: "var(--rpc-surface)", color: "var(--rpc-text-primary)" }}>
-                    <option value="">Not sure</option>
+                  <select aria-label={`Printing of ${name}`} value={it.printing ?? (it.unsure ? UNSURE : "")} onChange={(e) => change(it.key, { printing: e.target.value === UNSURE ? null : e.target.value || null, unsure: e.target.value === UNSURE })} style={{ ...mono, fontSize: 16, minHeight: 44, borderRadius: 8, padding: "0 8px", border: "1px solid var(--rpc-border)", background: "var(--rpc-surface)", color: "var(--rpc-text-primary)" }}>
+                    <option value="">Pick one</option>
                     {c.printings!.map((p) => <option key={p} value={p}>{p}</option>)}
+                    <option value={UNSURE}>Not sure</option>
                   </select>
                 </label>
               ) : null}

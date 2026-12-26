@@ -92,7 +92,8 @@ export default function CardScanner() {
   const [typed, setTyped] = useState("")
   const [lookup, setLookup] = useState<Lookup>({ state: "idle" })
   const [picked, setPicked] = useState<string | null>(null)
-  const [printing, setPrinting] = useState<string | null>(null)
+  /** undefined = not answered yet, null = the collector is not sure. Nothing starts out as "Not sure". */
+  const [printing, setPrinting] = useState<string | null | undefined>(undefined)
   const [via, setVia] = useState<"scan" | "typed">("typed")
   const [claim, setClaim] = useState<Claim>({ state: "idle" })
   const { camera, videoRef, mountedRef, startCamera, stopCamera } = useRearCamera()
@@ -104,13 +105,13 @@ export default function CardScanner() {
 
   const pick = useCallback((id: string) => {
     setPicked(id)
-    setPrinting(null)
+    setPrinting(undefined)
     setClaim({ state: "idle" })
   }, [])
 
   const find = useCallback(async (text: string, from: "scan" | "typed" = "typed", which?: (cards: Card[]) => Promise<string | null>) => {
     setPicked(null)
-    setPrinting(null)
+    setPrinting(undefined)
     setVia(from)
     setClaim({ state: "idle" })
     setLookup({ state: "busy", what: "Looking it up…" })
@@ -250,6 +251,7 @@ export default function CardScanner() {
   const busy = lookup.state === "busy"
   const pickedUrl = (lookup.state === "done" ? lookup.cards.find((c) => c.single_id === picked)?.tcgplayer_url : null) ?? null
   const pickedPrintings = (lookup.state === "done" ? lookup.cards.find((c) => c.single_id === picked)?.printings : null) ?? []
+  const askPrinting = pickedPrintings.length > 1 && printing === undefined
 
   return (
     <div data-testid="card-scanner">
@@ -384,7 +386,7 @@ export default function CardScanner() {
             </ul>
             {pickedPrintings.length > 1 ? (
               <div data-testid="scan-printings" role="group" aria-label="Which printing is it" style={{ marginTop: 14, display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
-                <span style={muted}>Which printing?</span>
+                <span style={{ ...muted, flexBasis: "100%", lineHeight: 1.5 }}>Which printing?{pickedPrintings.includes("Reverse Holofoil") ? " A reverse holo shines around the picture." : ""} The price depends on it.</span>
                 {[...pickedPrintings, null].map((p) => (
                   <button key={p ?? "unsaid"} type="button" aria-pressed={printing === p} onClick={() => setPrinting(p)} style={{ ...btn(printing === p), fontSize: 12, padding: "0 12px" }}>{p ?? "Not sure"}</button>
                 ))}
@@ -394,13 +396,13 @@ export default function CardScanner() {
               <button
                 type="button"
                 data-testid="scan-claim"
-                disabled={!picked || claim.state === "busy"}
+                disabled={!picked || askPrinting || claim.state === "busy"}
                 onClick={() => picked && void addClaim(picked)}
-                style={{ ...btn(true), opacity: picked && claim.state !== "busy" ? 1 : 0.5, cursor: picked ? "pointer" : "not-allowed" }}
+                style={{ ...btn(true), opacity: picked && !askPrinting && claim.state !== "busy" ? 1 : 0.5, cursor: picked && !askPrinting ? "pointer" : "not-allowed" }}
               >
                 {claim.state === "busy" ? "Adding…" : "Add to my profile"}
               </button>
-              {claim.state === "idle" ? <span style={muted}>{picked ? "Added as “In my collection” — your own record, not verified." : "Tap your card first."}</span> : null}
+              {claim.state === "idle" ? <span style={muted}>{askPrinting ? "Say which printing first. “Not sure” is fine." : picked ? "Added as “In my collection” — your own record, not verified." : "Tap your card first."}</span> : null}
               {claim.state === "done" ? (
                 <span data-testid="scan-claim-done" style={{ ...muted, color: "var(--rpc-text-secondary)" }}>
                   Added{claim.quantity > 1 ? ` — you now have ${claim.quantity}` : ""}. <Link href="/cards" style={{ color: "var(--rpc-red-text)" }}>My physical cards</Link>

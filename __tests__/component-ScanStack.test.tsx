@@ -19,10 +19,10 @@ vi.mock("@/lib/physical/scan-picture", async (orig) => ({
 }))
 import ScanStack from "@/components/physical/ScanStack"
 
-const PHOTO: Record<string, string> = { "a.jpg": "x OP01-002 y", "b.jpg": "SSP EN 122/191", "c.jpg": "OP99-999", "blur.jpg": "retreat cost", "a2.jpg": "OP01-002", "flo.jpg": "017/159", "top flo.jpg": "Floragato Magical Leaf", "dim.jpg": "017/159", "top of frame": "BASIC Floragato HP90" }
+const PHOTO: Record<string, string> = { "a.jpg": "x OP01-002 y", "b.jpg": "SSP EN 122/191", "c.jpg": "OP99-999", "blur.jpg": "retreat cost", "a2.jpg": "OP01-002", "flo.jpg": "017/159", "top flo.jpg": "Floragato Magical Leaf", "dim.jpg": "017/159", "r.jpg": "OP02-001", "r2.jpg": "OP02-001", "s.jpg": "OP02-002", "h.jpg": "OP02-003", "top of frame": "BASIC Floragato HP90" }
 const shared = (id: string, name: string, set_code: string, set_name: string, released_on: string) => ({ single_id: id, game: "pokemon", name, set_name, set_code, released_on, card_number: "017/159", image_url: null, market_usd: null, set_match: false, printings: ["Normal"] })
 const card = (id: string, name: string, o = {}) => ({ single_id: id, game: "one_piece", name, set_name: "Romance Dawn", card_number: "OP01-002", image_url: null, market_usd: 2, set_match: false, printings: ["Normal"], ...o })
-const CATALOGUE: Record<string, unknown[]> = { "OP01-002": [card("law", "Trafalgar Law")], "SSP EN 122/191": [card("p1", "Pikachu"), card("p2", "Pikachu (Alt)")], "OP99-999": [], "017/159": [shared("flo", "Floragato", "JTG", "Journey Together", "2025-03-28"), shared("cal", "Calyrex", "CRZ", "Crown Zenith", "2023-01-20")] }
+const CATALOGUE: Record<string, unknown[]> = { "OP01-002": [card("law", "Trafalgar Law")], "SSP EN 122/191": [card("p1", "Pikachu"), card("p2", "Pikachu (Alt)")], "OP99-999": [], "OP02-001": [card("two", "Emolga", { printings: ["Normal", "Reverse Holofoil"] })], "OP02-002": [card("two2", "Beldum", { printings: ["Normal", "Reverse Holofoil"] })], "OP02-003": [card("holo", "Deoxys", { printings: ["Holofoil", "Reverse Holofoil"] })], "017/159": [shared("flo", "Floragato", "JTG", "Journey Together", "2025-03-28"), shared("cal", "Calyrex", "CRZ", "Crown Zenith", "2023-01-20")] }
 let posts: Array<Record<string, unknown>> = []
 let onPost: (n: number) => Response | Promise<Response>
 let lookups = 0
@@ -103,6 +103,35 @@ describe("photos", () => {
     pickPhotos(container, "blur.jpg", "a.jpg", "b.jpg")
     expect((await screen.findByTestId("stack-problem")).textContent).toMatch(/Stopped at photo 2 of 3 \(a\.jpg\)/)
     expect(screen.getByTestId("stack-photos").textContent).toBe("Found 0 of 1 photo.No card number we could read: blur.jpg")
+  })
+  it("a card that comes several ways is not saved until its printing is answered; one tap answers the rest (2026-12-26)", async () => {
+    const { container } = render(<ScanStack game={null} />)
+    pickPhotos(container, "a.jpg", "r.jpg", "r2.jpg", "s.jpg", "h.jpg")
+    const save = (await screen.findByRole("button", { name: "Add 5 cards to my profile" })) as HTMLButtonElement
+    expect(save.disabled).toBe(true)
+    fireEvent.click(save)
+    expect(posts).toEqual([])
+    expect(screen.getByTestId("stack-printings").textContent).toContain("4 cards come in more than one printing")
+    // Two copies are two lines: one of them can be the reverse holo.
+    const emolga = screen.getAllByLabelText("Printing of Emolga") as HTMLSelectElement[]
+    expect(emolga.map((s) => s.value)).toEqual(["", ""])
+    fireEvent.change(emolga[0], { target: { value: "Reverse Holofoil" } })
+    fireEvent.click(screen.getByRole("button", { name: "All Normal" }))
+    // The Holofoil card does not come in Normal, so it still waits.
+    expect(screen.getByTestId("stack-printings").textContent).toContain("1 card comes in more than one printing. Which is it?")
+    expect(save.disabled).toBe(true)
+    fireEvent.click(screen.getByRole("button", { name: "Not sure" }))
+    expect(screen.queryByTestId("stack-printings")).toBeNull()
+    fireEvent.click(save)
+    await waitFor(() => expect(posts).toHaveLength(5))
+    expect(posts.map((p) => `${p.singleId}:${p.printing ?? "unsaid"}`).sort()).toEqual(["holo:unsaid", "law:Normal", "two2:Normal", "two:Normal", "two:Reverse Holofoil"])
+  })
+  it("a printings read that failed is not asked about and does not hold the save", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (_u: string, i?: RequestInit) => (i?.method === "POST" ? json({ id: "c", quantity: 1 }, 201) : json({ ok: true, cards: [card("law", "Trafalgar Law", { printings: null })] }))))
+    const { container } = render(<ScanStack game={null} />)
+    pickPhotos(container, "a.jpg")
+    expect(await screen.findByRole("button", { name: "Add 1 card to my profile" })).toHaveProperty("disabled", false)
+    expect(screen.queryByTestId("stack-printings")).toBeNull()
   })
   it("the stack is still there after the page reloads", async () => {
     const { container, unmount } = render(<ScanStack game={null} />)

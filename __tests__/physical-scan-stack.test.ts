@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server"
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
-import { addToStack, certain, leftToSave, look, NOTHING_SEEN, readStack, sameCard, toAsk, type StackCard } from "@/lib/physical/scan-stack"
+import { addToStack, answerAll, certain, leftToSave, look, NOTHING_SEEN, printingsToAsk, readStack, sameCard, toAsk, type StackCard } from "@/lib/physical/scan-stack"
 import { EXPORT_COLUMNS, missingList, physicalCsv, type ExportRow } from "@/lib/physical/collection-export"
 import { parseCollectionCsv, parseDelimited } from "@/lib/physical/collection-import"
 
@@ -61,6 +61,18 @@ describe("the stack", () => {
   it("the only printing is filled in; several are left unsaid", () => {
     expect(addToStack([], "1", [card("a", { printings: ["Holofoil"] })], "k")[0].printing).toBe("Holofoil")
     expect(addToStack([], "1", [card("a", { printings: ["Normal", "Reverse Holofoil"] })], "k")[0].printing).toBeNull()
+  })
+  it("each copy of a card that comes several ways is asked about on its own; an answer, or not sure, ends the question", () => {
+    const two = [card("b", { printings: ["Normal", "Reverse Holofoil"] })]
+    const s = addToStack(addToStack([], "1", two, "k"), "1", two, "k2")
+    expect(s.map((i) => i.quantity)).toEqual([1, 1])
+    expect(s.map((i) => printingsToAsk(i).length)).toEqual([2, 2])
+    expect(answerAll(s, "Holofoil")).toEqual(s)
+    expect(answerAll([{ ...s[0], printing: "Reverse Holofoil" }, s[1]], "Normal").map((i) => i.printing)).toEqual(["Reverse Holofoil", "Normal"])
+    const unsure = answerAll(s, null)
+    expect(unsure.map((i) => [i.printing, printingsToAsk(i)])).toEqual([[null, []], [null, []]])
+    expect(printingsToAsk({ ...s[0], picked: null })).toEqual([])
+    expect(readStack(JSON.stringify(unsure))).toEqual(unsure)
   })
   it("a saved copy is not sent again, and scanning one more leaves one to save", () => {
     const [one] = addToStack([], "1", [card("a")], "k")

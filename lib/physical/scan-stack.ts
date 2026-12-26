@@ -30,6 +30,8 @@ export type StackItem = {
   /** The card the scanner chose by itself, if it did. */
   auto?: string | null
   printing: string | null
+  /** The collector was asked which printing and said they are not sure. Unset = not answered yet. */
+  unsure?: boolean
   quantity: number
   /** Copies already on the profile, so a second try saves only the rest. */
   saved: number
@@ -76,17 +78,31 @@ export function certain(cards: StackCard[]): string | null {
 
 /**
  * picked: the card the scanner settled on, null to ask. Newest first. Another copy of a card that needed no asking raises its count. One that did need asking is a new line: the
- * second Luffy with that number can be a different picture.
+ * second Luffy with that number can be a different picture. So is another copy of a card that comes several ways: one can
+ * be the reverse holo.
  */
 export function addToStack(items: StackItem[], line: string, cards: StackCard[], key: string, picked: string | null = certain(cards)): StackItem[] {
   const only = cards.find((c) => c.single_id === picked)?.printings
   const printing = only?.length === 1 ? only[0] : null
-  const have = picked ? items.find((i) => i.picked === picked && i.auto === picked && i.printing === printing) : undefined
+  const have = picked && (only?.length ?? 0) <= 1 ? items.find((i) => i.picked === picked && i.auto === picked && i.printing === printing) : undefined
   if (have) return [{ ...have, quantity: Math.min(999, have.quantity + 1), error: undefined }, ...items.filter((i) => i !== have)]
   return [{ key, line, cards, picked, auto: picked, printing, quantity: 1, saved: 0 }, ...items]
 }
 
 export const leftToSave = (i: StackItem) => (i.picked ? Math.max(0, i.quantity - i.saved) : 0)
+/** The printings still to choose from: the card comes several ways, none of it is saved, and nobody has said which it is. */
+export function printingsToAsk(i: StackItem): string[] {
+  if (!i.picked || i.printing || i.unsure || i.saved > 0) return []
+  const p = i.cards.find((c) => c.single_id === i.picked)?.printings ?? []
+  return p.length > 1 ? p : []
+}
+/** One answer for every line still waiting. null = not sure. A card that does not come that way keeps waiting. */
+export const answerAll = (items: StackItem[], printing: string | null): StackItem[] =>
+  items.map((i) => {
+    const p = printingsToAsk(i)
+    if (p.length === 0 || (printing != null && !p.includes(printing))) return i
+    return { ...i, printing, unsure: printing == null }
+  })
 export const toAsk = (items: StackItem[]) => items.filter((i) => !i.picked).length
 
 /** A stack kept for this tab, read back. Anything that is not a stack is an empty one. */
