@@ -5,7 +5,9 @@
 // empty list (read fine, nothing there), or { ok: true } with rows.
 
 import { supabaseAdmin } from "@/lib/supabase"
-import { boundedRead } from "@/lib/api/bounded-read"
+// Every bounded read in this file is the LOGGED one: these readers hand a failure back as
+// `{ ok: false }` and their callers do not log it (lib/api/logged-bounded-read.ts).
+import { loggedBoundedRead as boundedRead } from "@/lib/api/logged-bounded-read"
 import { isPageBeyondTheEnd } from "@/lib/api/page-beyond-the-end"
 import { ageNow, type AgeNow } from "@/lib/flow-items/mfl-season"
 import { BALLERZ_COLLECTION_ID, MFL_COLLECTION_ID, isTransferSale, type FlowItemKind } from "@/lib/flow-items/registry"
@@ -474,7 +476,7 @@ export async function readSales(collectionId: string, q: SalesQuery = {}): Promi
       : query.order("sold_at", { ascending: false }).order("id", { ascending: false })
     const limit = Math.min(Math.max(q.limit ?? 25, 1), 100)
     const offset = Math.max(q.offset ?? 0, 0)
-    const { data, error, count } = await boundedRead(query.range(offset, offset + limit - 1), "flow-items/sales")
+    const { data, error, count } = await boundedRead(query.range(offset, offset + limit - 1), "flow-items/sales", { isAnswer: (e) => isPageBeyondTheEnd(e, offset) })
     if (isPageBeyondTheEnd(error, offset)) return { ok: true, value: { rows: [], total: null } }
     if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
     const rows = data as Array<Omit<SaleView, "name" | "image_url" | "transfer" | "team">>
@@ -748,7 +750,7 @@ export async function readBallerz(q: BallerzQuery = {}): Promise<Read<{ rows: Ba
         : query.order(sort === "shootout" ? "shootout_xp" : sort, { ascending: false, nullsFirst: false }).order("template_id", { ascending: true })
     const limit = Math.min(Math.max(q.limit ?? 48, 1), 96)
     const offset = Math.max(q.offset ?? 0, 0)
-    const { data, error, count } = await boundedRead(query.range(offset, offset + limit - 1), "flow-items/ballerz")
+    const { data, error, count } = await boundedRead(query.range(offset, offset + limit - 1), "flow-items/ballerz", { isAnswer: (e) => isPageBeyondTheEnd(e, offset) })
     if (isPageBeyondTheEnd(error, offset)) return { ok: true, value: { rows: [], total: null } }
     if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
     return { ok: true, value: { rows: (data as Array<Record<string, unknown>>).map(ballerRow), total: typeof count === "number" ? count : null } }

@@ -10,7 +10,9 @@
 import { unstable_cache } from "next/cache"
 import { cspAllowsStoredHost } from "@/lib/media/stored-host-census"
 import { supabaseAdmin } from "@/lib/supabase"
-import { boundedRead } from "@/lib/api/bounded-read"
+// Every bounded read in this file is the LOGGED one: these readers hand a failure back as
+// `{ ok: false }` and their callers do not log it (lib/api/logged-bounded-read.ts).
+import { loggedBoundedRead as boundedRead } from "@/lib/api/logged-bounded-read"
 import { MFL_COLLECTION_ID, TRANSFER_MAX_USD } from "@/lib/flow-items/registry"
 import type { Read } from "@/lib/flow-items/read"
 

@@ -1,7 +1,9 @@
 // lib/flow-items/sneakerz-best-read.ts — the server read behind sneakerz-best.ts (2026-12-24).
 
 import { unstable_cache } from "next/cache"
-import { boundedRead } from "@/lib/api/bounded-read"
+// Every bounded read in this file is the LOGGED one: these readers hand a failure back as
+// `{ ok: false }` and their callers do not log it (lib/api/logged-bounded-read.ts).
+import { loggedBoundedRead as boundedRead } from "@/lib/api/logged-bounded-read"
 import { supabaseAdmin } from "@/lib/supabase"
 import { parseGearGroups, type GearGroups } from "@/lib/flow-items/sneakerz-best"
 import type { Read } from "@/lib/flow-items/read"

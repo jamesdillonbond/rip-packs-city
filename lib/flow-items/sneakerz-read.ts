@@ -7,7 +7,9 @@
 // as Ballerz'.
 
 import { supabaseAdmin } from "@/lib/supabase"
-import { boundedRead } from "@/lib/api/bounded-read"
+// Every bounded read in this file is the LOGGED one: these readers hand a failure back as
+// `{ ok: false }` and their callers do not log it (lib/api/logged-bounded-read.ts).
+import { loggedBoundedRead as boundedRead } from "@/lib/api/logged-bounded-read"
 import { BALLERZ_COLLECTION_ID } from "@/lib/flow-items/registry"
 import { isPageBeyondTheEnd } from "@/lib/api/page-beyond-the-end"
 import type { Read } from "@/lib/flow-items/read"
@@ -97,7 +99,7 @@ export async function readSneakerz(q: SneakerzQuery = {}): Promise<Read<{ rows: 
         : query.order("sneaker_number", { ascending: true }).order("template_id", { ascending: true })
     const limit = Math.min(Math.max(q.limit ?? 48, 1), 96)
     const offset = Math.max(q.offset ?? 0, 0)
-    const { data, error, count } = await boundedRead(query.range(offset, offset + limit - 1), "flow-items/sneakerz")
+    const { data, error, count } = await boundedRead(query.range(offset, offset + limit - 1), "flow-items/sneakerz", { isAnswer: (e) => isPageBeyondTheEnd(e, offset) })
     if (isPageBeyondTheEnd(error, offset)) return { ok: true, value: { rows: [], total: null } }
     if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
     return { ok: true, value: { rows: (data as Array<Record<string, unknown>>).map(sneakerRow), total: typeof count === "number" ? count : null } }

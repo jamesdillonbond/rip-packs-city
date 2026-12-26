@@ -10,7 +10,9 @@
 // rather than "$0"; nothing exists before the first day recorded.
 
 import { supabaseAdmin } from "@/lib/supabase"
-import { boundedRead } from "@/lib/api/bounded-read"
+// Every bounded read in this file is the LOGGED one: these readers hand a failure back as
+// `{ ok: false }` and their callers do not log it (lib/api/logged-bounded-read.ts).
+import { loggedBoundedRead as boundedRead } from "@/lib/api/logged-bounded-read"
 import { compValueForPlayer, readPlayerComps, type PlayerComps, type Read } from "@/lib/flow-items/read"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
