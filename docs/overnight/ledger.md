@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-26 · 3:43 PM PT — 🗄 DATA — Trevor's binder loaded into his physical collection from 32 page photos: 259 cards, 219 lines (Cowork cloud, Trevor 3:39 PM PT: "Here's the first 20 pages", then "And here's another 12 pages")
+
+- **What.** One `import_raw_card_claims` call for his account: added 219, skipped 0. 259 copies of 202 cards, 43 of them reverse holo, $99.01 at the set printing's market price. The table was empty before (cleared 3:32 PM PT). A guard on the four totals and on the empty table refused the first run, because number 089 in Trick or Trade 2023 is both Drifloon and Sinistea; the second run excluded Sinistea.
+- **Not added.** Five Japanese cards (s8b 036 and 085, s6a 052, sv1S 019 and 062): `tcg_singles` holds no Japanese Pokemon sets.
+- **Reading reverse holos from a photo.** The set-code box is white on a reverse holo and black on a normal card. Mega Evolution-era reverses show no pattern, so the box is the tell.
+- **Revert:** delete his `physical_card_claims` rows with `added_via = 'import'` created at this time; there were no others.
+
 ### 2026-12-26 · 3:33 PM PT — 🗄 DATA — Trevor's remaining 27 physical cards cleared; he is taking fresh photos of the whole binder (Cowork cloud, Trevor 3:32 PM PT: "Clear them all out and I'll take fresh photos of them all")
 - **What.** The 27 `physical_card_claims` rows added from that morning's binder photos were deleted from his own account, after a copy was saved. The table is empty.
 - **Sealed, 3:37 PM PT** ("I've opened that pack, so clear that out too"): his one sealed row, Perfect Order Booster Bundle (one copy, no price paid), was deleted as well. Undo: add it again on `/cards`.
