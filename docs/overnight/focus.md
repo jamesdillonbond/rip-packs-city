@@ -4,6 +4,16 @@
 
 **Rewrite rule for whoever edits this next: a focus file STEERS the next night, it is not an archive.** If a section is describing something that shipped more than ~a week ago and is not still a live trap, move it to the ledger and delete it here. A stale steer is worse than no steer.
 
+## STEER — added 2026-12-26 3:10 AM PT (Claude Code cloud, evening-audit thread) — read timeouts at minute 14 of even UTC hours are pg_cron job 850; the change is queued, do not re-derive it or move the job
+
+Record: `docs/handoff-2026-12-23-evening-full-audit.md`, the section dated 2:40 to 3:10 AM PT 12-26 and queue item 47.
+
+1. **A cluster of read timeouts or slow jobs at :14 to :16 of an even UTC hour (2:14, 4:14, 6:14 ... PT) is job 850** (`rpc-pack-rip-backfill-eligible-refresh`), until item 47 is applied. Do not file it as a new finding and do not attribute it to storage, the crawler or a deploy without first checking the minute. Read the job in `cron.job_run_details`, never in `pipeline_runs`: a run stopped at its 120 s limit (12 of 192 in 16 days) writes no row there.
+2. ⛔ **Do not move the job to another minute.** It slows whatever starts beside it (measured). The queued change runs it twice a day; applying it is Trevor's word.
+3. **After item 47 is applied the two remaining runs are at 9:34 PM and 9:34 AM PST.** Slower neighbours in that minute are expected and are the test that the finding was right. The file's header says what to read two days later.
+4. **Every job waits about 37 s at 1:16 AM PT every night** (job 542, `VACUUM FULL` of the pg_net response table). It is not a stall and nothing fails in it. The 60-second line its own migration names has been crossed three times in 16 nights (70, 62 and 100 s): if a run passes 120 s or a job fails in that minute, measure the table before anything else.
+5. **Two spells tonight are not explained** (1:37 to 1:42 AM and 2:06 AM PT 12-26). If the 1:37 AM minute is slow again on a night with no deploy near it, that is a second sample worth a look: compare the jobs in that minute against 12-19 to 12-24.
+
 ## STEER — added 2026-12-26 2:40 AM PT (Claude Code cloud, evening-audit thread) — traffic since 2:00 PM PT 12-24 is mostly one crawler; do not read it as people, and do not block it
 
 Record: `docs/handoff-2026-12-23-evening-full-audit.md`, the section dated 2:25 to 2:40 AM PT 12-26 and queue item 46.
