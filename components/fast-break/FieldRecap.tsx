@@ -95,7 +95,10 @@ export default function FieldRecap({
         Finished {modeName} nights: lineups entered, and how many met the night&apos;s target.
       </p>
       <div style={{ overflowX: "auto", marginTop: 10 }}>
-        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+        {/* rpc-fb-recap-table (app/rpc-tokens.css): at phone width the four columns were crushed to
+            their narrowest (a row ran ~180px, the section 1,626px at 390px). There the table keeps
+            a 420px minimum and scrolls sideways in this wrapper, like the site's other tables. */}
+        <table className="rpc-fb-recap-table" style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead>
             <tr>
               <th scope="col" style={TH}>Night</th>
@@ -130,7 +133,9 @@ export default function FieldRecap({
                   ) : (
                     <>
                       <strong>{n.clearedPct}%</strong>
-                      <span style={{ color: "var(--rpc-text-secondary)" }}>
+                      {/* Under the percentage on a phone (app/rpc-tokens.css): beside it, this
+                          nowrap column took the width the Target column needs. */}
+                      <span className="rpc-fb-cleared-count" style={{ color: "var(--rpc-text-secondary)" }}>
                         {" "}
                         ({n.cleared.toLocaleString("en-US")} of {n.scored.toLocaleString("en-US")})
                       </span>

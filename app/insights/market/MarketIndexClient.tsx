@@ -22,6 +22,7 @@ import Link from "next/link"
 import { FreshnessStamp } from "@/components/insights/FreshnessStamp"
 import { usdSignFirst } from "@/lib/usd-format"
 import { marketIndexConfig, otherMarketIndexes, type MarketIndexCollection } from "@/lib/insights/market-index-collections"
+import ClampOnPhone from "@/components/ui/ClampOnPhone"
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://www.rippackscity.com"
 
@@ -412,6 +413,8 @@ export default function MarketIndexClient({ initialRows, initialFetchedAt, loadE
       <section className="rpc-mk-hero">
         <div className="rpc-mk-eyebrow">RPC Insights · Public</div>
         <h1 className="rpc-mk-h1">{isPinnacle ? "The RPC Index · Disney Pinnacle" : isAllDay ? "The RPC Index · NFL All Day" : "The RPC Index"}</h1>
+        {/* Description only: three lines and "More" on a phone. */}
+        <ClampOnPhone testId="market-index-intro">
         {isPinnacle ? (
           <p className="rpc-mk-lede">
             Disney Pinnacle&apos;s blended price is set by <strong>Open Edition pins, which dominate by volume</strong>
@@ -438,6 +441,7 @@ export default function MarketIndexClient({ initialRows, initialFetchedAt, loadE
             Common moments are <em>actually</em> doing.
           </p>
         )}
+        </ClampOnPhone>
         <div className="rpc-mk-meta-row">
           <span className="rpc-mk-meta">
             Updated <FreshnessStamp iso={fetchedAt} />

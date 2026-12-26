@@ -8,12 +8,14 @@
 //   · pack page: the name before the 260px art (it began at 642px)
 //   · "Explore the <collection> catalog": two links per row (16 links were ~960px)
 //   · challenge board: a phone lists three entries and a "Show all" (20 entries were 24,664px)
+//   · four descriptive board intros: three lines and "More" on a phone (ClampOnPhone)
+//   · Fast Break recap: the cleared count under the percentage; Sets with no wallet: no blank screen
 // The Market fold and grid default, the Squeeze fold and the Panini explanation are pinned in
 // their own component test files. jsdom has no layout: the rules are read from the stylesheet,
 // the structure from the source or a render, and the pixels were measured on the live site.
 import { describe, it, expect, afterEach, vi } from "vitest"
-import { render, cleanup } from "@testing-library/react"
-import { readFileSync } from "node:fs"
+import { render, cleanup, fireEvent } from "@testing-library/react"
+import { readFileSync, readdirSync } from "node:fs"
 import { stripComments } from "../scripts/lib/strip-comments.mjs"
 
 vi.mock("next/link", () => ({
@@ -23,6 +25,7 @@ vi.mock("next/link", () => ({
 }))
 
 import Breadcrumbs from "@/components/entity/Breadcrumbs"
+import ClampOnPhone from "@/components/ui/ClampOnPhone"
 
 afterEach(cleanup)
 
@@ -160,7 +163,12 @@ describe("phone filter fold: the rules behind the Market tab and the Squeeze boa
   it("phone: a closed fold is hidden, an open one is not, and the button is a 44px target", () => {
     expect(phone).toContain('.rpc-phone-fold[data-open="false"]{display:none;}')
     expect(phone).not.toMatch(/\.rpc-phone-fold\[data-open="true"\]\{[^}]*display:none/)
-    expect(phone).toMatch(/\.rpc-phone-fold-toggle\{display:inline-flex;align-items:center;min-height:44px;\}/)
+    expect(phone).toMatch(/\.rpc-phone-fold-toggle\{display:inline-flex;align-items:center;min-height:44px;text-transform:uppercase;\}/)
+    // The binder's bar: search first, the button beside the league chips. Phone-only orders.
+    expect(phone).toContain(".rpc-binder-filter-search{order:-2;}")
+    expect(phone).toMatch(/\.rpc-binder-filters-toggle\{order:-1;/)
+    expect(rest).not.toContain("rpc-binder-filter-search")
+    expect(rest).not.toContain("rpc-binder-filters-toggle")
   })
 })
 
@@ -178,5 +186,103 @@ describe("challenge board: a phone lists three entries, then Show all", () => {
     expect(body).toMatch(/\{entries\.map\(\(e\) => \(\s*<section key=\{e\.case_id\}/)
     // The entry count line is outside the list: folding never changes how many entries it says.
     expect(src.slice(0, at)).toMatch(/\{entry_count\} \{entry_count === 1 \? "entry" : "entries"\}/)
+  })
+})
+
+// ── Later the same night: what a third audit (28 more pages) found ─────────────────────────
+
+describe("ClampOnPhone: a long intro is three lines and a More button on a phone", () => {
+  it("renders its children whole, and the button flips the state it names", () => {
+    const { getByTestId, container } = render(
+      <ClampOnPhone testId="intro">
+        <p>What the board is, at length.</p>
+      </ClampOnPhone>,
+    )
+    const box = getByTestId("intro")
+    expect(box.classList.contains("rpc-clamp")).toBe(true)
+    expect(box.getAttribute("data-open")).toBe("false")
+    // The paragraph is the wrapper's FIRST child: the phone rule clamps `> p:first-child`.
+    expect(box.firstElementChild?.tagName).toBe("P")
+    expect(container.textContent).toContain("What the board is, at length.")
+    const btn = getByTestId("intro-toggle")
+    expect(btn.getAttribute("aria-expanded")).toBe("false")
+    expect(btn.textContent).toMatch(/^More/)
+    fireEvent.click(btn)
+    expect(box.getAttribute("data-open")).toBe("true")
+    expect(btn.getAttribute("aria-expanded")).toBe("true")
+    expect(btn.textContent).toMatch(/^Less/)
+    fireEvent.click(btn)
+    expect(box.getAttribute("data-open")).toBe("false")
+  })
+
+  it("the clamp is a phone rule on the closed state only; a desktop has no clamp and no button", () => {
+    expect(phone).toContain('.rpc-clamp[data-open="false"]>p:first-child{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;}')
+    expect(phone).not.toMatch(/\.rpc-clamp\[data-open="true"\]/)
+    expect(phone).toMatch(/\.rpc-clamp-toggle\{display:inline-flex;/)
+    expect(rest).toContain(".rpc-clamp-toggle{display:none;}")
+    expect(rest).not.toContain("-webkit-line-clamp:3;overflow:hidden;}.rpc-clamp-toggle")
+    expect(rest).not.toMatch(/\.rpc-clamp\[data-open/)
+    // Clamped, never display:none: a crawler and a screen reader read the whole paragraph.
+    expect(tokens).not.toMatch(/\.rpc-clamp(\[|>)[^{]*\{[^}]*display:none/)
+  })
+
+  it("three descriptive intros use it, and each wraps exactly its paragraph", () => {
+    const read = (f: string) => stripComments(readFileSync(f, "utf8"))
+    for (const [file, firstWords] of [
+      ["app/insights/autographs/AutographsBoardClient.tsx", "Every signed NBA Top Shot and NFL All Day edition"],
+      ["app/insights/market/MarketIndexClient.tsx", "is a sub-$1 number because"],
+      ["app/insights/trade-in-or-sell/page.tsx", "Some NBA Top Shot Moments count for more"],
+    ] as const) {
+      const src = read(file)
+      const open = src.indexOf("<ClampOnPhone")
+      const close = src.indexOf("</ClampOnPhone>")
+      expect(open, file).toBeGreaterThan(-1)
+      expect(close, file).toBeGreaterThan(open)
+      expect((src.match(/<ClampOnPhone/g) ?? []).length, file).toBe(1)
+      expect(src.slice(open, close), file).toContain(firstWords)
+      // Nothing but the paragraph(s) of the intro: no heading, no figure, no link row inside.
+      expect(src.slice(open, close), file).not.toMatch(/<h1|<h2|<table|<section|<a |<Link/)
+    }
+  })
+
+  it("a disclosure or a caution is never inside the clamp", () => {
+    const read = (f: string) => stripComments(readFileSync(f, "utf8"))
+    // Courtyard: its description is short enough on a phone (a clamp saved 25px), and its
+    // past-results line (not odds, not advice) is a disclosure: neither is behind a button.
+    expect(read("app/insights/gacha/GachaClient.tsx")).not.toContain("ClampOnPhone")
+    // The trade-in boards and the deals board carry their caution in the intro itself
+    // ("confirm eligibility in the Top Shot app", what the board excludes), so they are not
+    // clamped at all. If one of these starts using the clamp, its caution has to move out first.
+    for (const dir of ["app/insights/trade-in", "app/insights/trade-in-auctions", "app/insights/deals"]) {
+      const files = readdirSync(dir).filter((f) => /\.tsx$/.test(f))
+      expect(files.length, dir).toBeGreaterThan(0)
+      for (const f of files) expect(read(`${dir}/${f}`), `${dir}/${f}`).not.toContain("ClampOnPhone")
+    }
+  })
+})
+
+describe("Fast Break recap: readable rows on a phone", () => {
+  it("the count is a class the phone rule turns into a block", () => {
+    const src = stripComments(readFileSync("components/fast-break/FieldRecap.tsx", "utf8"))
+    expect(src).toMatch(/<span className="rpc-fb-cleared-count" style=\{\{ color: "var\(--rpc-text-secondary\)" \}\}>\s*\{" "\}\s*\(\{n\.cleared\.toLocaleString/)
+    expect(phone).toContain(".rpc-fb-cleared-count{display:block;}")
+    expect(rest).toContain(".rpc-fb-cleared-count{display:inline;}")
+    // …and the table keeps a minimum width there, scrolling inside its own wrapper.
+    expect(phone).toContain(".rpc-fb-recap-table{min-width:420px;}")
+    expect(rest).not.toContain("rpc-fb-recap-table")
+    const wrap = src.indexOf('<div style={{ overflowX: "auto", marginTop: 10 }}>')
+    expect(wrap).toBeGreaterThan(-1)
+    expect(src.slice(wrap, wrap + 500).replace(/\s+/g, " ")).toContain('<table className="rpc-fb-recap-table"')
+  })
+})
+
+describe("Sets tab with no wallet: no blank screen above the catalog links", () => {
+  it("the no-wallet branch has no full-screen minimum; the loaded branch keeps it", () => {
+    const src = stripComments(readFileSync("app/(collections)/[collection]/sets/CollectionSetsClient.tsx", "utf8"))
+    const at = src.indexOf('data-testid="sets-no-wallet"')
+    expect(at).toBeGreaterThan(-1)
+    const tag = src.slice(src.lastIndexOf("<div", at), src.indexOf(">", at))
+    expect(tag).not.toMatch(/minHeight/)
+    expect(src.slice(src.indexOf("NO WALLET LOADED"))).toMatch(/minHeight: "100vh"/)
   })
 })

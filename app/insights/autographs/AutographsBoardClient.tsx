@@ -26,6 +26,7 @@ import { fetchJson } from "@/lib/analytics/fetch-json"
 import { FreshnessStamp } from "@/components/insights/FreshnessStamp"
 import { usdSignFirst } from "@/lib/usd-format"
 import { onTablistKeyDown } from "@/lib/a11y/tablist-keys"
+import ClampOnPhone from "@/components/ui/ClampOnPhone"
 
 function fmtUsd(n: number | null): string {
   const neg = usdSignFirst(n, fmtUsd); if (neg !== null) return neg
@@ -137,6 +138,8 @@ export default function AutographsBoardClient({
           {/* Panini assets are Cards, never Moments (Trevor, 2026-11-25); the heading follows the open tab. */}
           {collection === "panini_blockchain" ? "Autograph Cards" : "Autographed Moments"}
         </h1>
+        {/* Description only (no caution in it): three lines and "More" on a phone. */}
+        <ClampOnPhone testId="autographs-intro">
         {collection === "panini_blockchain" ? (
           <p style={{ color: "var(--rpc-text-secondary)", maxWidth: 760, fontSize: 15, lineHeight: 1.5 }}>
             Every autograph card Panini has printed on chain: its lowest live ask and what it has traded for. Panini
@@ -152,6 +155,7 @@ export default function AutographsBoardClient({
             traded for.
           </p>
         )}
+        </ClampOnPhone>
       </header>
 
       <div role="tablist" onKeyDown={onTablistKeyDown} tabIndex={-1} aria-label="Collection" style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>

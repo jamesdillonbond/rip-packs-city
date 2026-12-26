@@ -1695,6 +1695,13 @@ tr[class*="rpc-holo-"]::after { content: none !important; }
 .rpc-phone-fold { display: contents; }
 .rpc-phone-fold-toggle { display: none; }
 .rpc-mkt-player-label { margin-left: 12px; }
+/* A long intro paragraph, three lines and a "More" button on a phone
+   (components/ui/ClampOnPhone.tsx). Desktop: no clamp, no button. */
+.rpc-clamp-toggle { display: none; }
+/* Fast Break "How the field did" (components/fast-break/FieldRecap.tsx): on a phone the
+   "(322 of 2,078)" count sits under the percentage and the table keeps a minimum width, so the
+   Target column is readable; the table scrolls sideways inside its wrapper. */
+.rpc-fb-cleared-count { display: inline; }
 /* "Explore the <collection> catalog" links (components/entity/PopularOnCollection.tsx). */
 .rpc-popular-grid {
   display: grid;
@@ -1710,9 +1717,36 @@ tr[class*="rpc-holo-"]::after { content: none !important; }
     display: inline-flex;
     align-items: center;
     min-height: 44px;
+    text-transform: uppercase;
   }
+  /* Binder filter bar: the search box first, then the Filters button beside the league chips;
+     the selects the button opens follow them. */
+  .rpc-binder-filter-search { order: -2; }
+  .rpc-binder-filters-toggle { order: -1; justify-content: center; }
   .rpc-mkt-player-label { margin-left: 0; }
   .rpc-popular-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .rpc-clamp[data-open="false"] > p:first-child {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+  }
+  .rpc-clamp-toggle {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 0;
+    background: none;
+    border: 0;
+    color: var(--rpc-text-secondary);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .rpc-fb-cleared-count { display: block; }
+  .rpc-fb-recap-table { min-width: 420px; }
   .rpc-pack-art { margin-inline: auto; max-width: 100%; }
   /* Breadcrumb: one line, and the current page (the heading beneath it) is not drawn. */
   .rpc-crumbs { flex-wrap: nowrap; overflow: hidden; }

@@ -394,7 +394,10 @@ export default function CollectionSetsClient({ collection, browseSlot = null }: 
 
   if (wallet === null && !loading) {
     return (
-      <div style={{ background: colors.bg, minHeight: "100vh" }}>
+      // No full-screen minimum here (2026-12-25): with no wallet loaded this branch is three lines
+      // and a button, and a 100vh floor left a blank screen between it and the catalog links
+      // under it on a phone. The loaded branch below keeps its floor.
+      <div style={{ background: colors.bg }} data-testid="sets-no-wallet">
         <div style={{ maxWidth: 1440, margin: "0 auto", padding: "24px 24px 60px" }}>
           {/* This no-wallet branch is what SERVER-RENDERS: `wallet` starts null, so a
               crawler (and the first paint) gets this markup, not the main return below —

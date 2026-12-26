@@ -9,6 +9,7 @@
 
 import Link from "next/link"
 import TradeInOrSellClient from "./TradeInOrSellClient"
+import ClampOnPhone from "@/components/ui/ClampOnPhone"
 
 export const revalidate = 3600
 
@@ -22,11 +23,14 @@ export default function TradeInOrSellPage() {
         <h1 style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: "clamp(28px, 5vw, 44px)", letterSpacing: "0.5px", textTransform: "uppercase", margin: "6px 0 10px", lineHeight: 1.02 }}>
           Trade In or Sell?
         </h1>
+        {/* Description only: three lines and "More" on a phone. */}
+        <ClampOnPhone testId="trade-in-or-sell-intro">
         <p style={{ color: "var(--rpc-text-secondary)", maxWidth: 760, fontSize: 15, lineHeight: 1.5 }}>
           Some NBA Top Shot Moments count for more in a Top Shot trade-in than they would sell for. Enter your Top Shot username or wallet
           and see, for every Moment you hold, what Top Shot This and the trade-in auctions count it at beside what you&apos;d keep selling it
           at today&apos;s lowest ask &mdash; with the Moments worth more traded in first.
         </p>
+        </ClampOnPhone>
       </header>
 
       <TradeInOrSellClient />
