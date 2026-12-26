@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-26 · 10:52 AM PT — 🩹 CODE + 📝 TESTS — Every All Day edition page says what changed in its supply since the ledger began: "No burns or pack opens since Dec 11", or "Since Dec 11: 0 burned · 2 unsealed from packs" (Claude cloud, scheduled task trig_017y6TrjvsBs2cCeUo9im1Gq)
+
+- **Lanes healthy:** supply ledger (pg_cron 999) 15/15 succeeded in 15 days, one day per PT day 12-11 → 12-26 (16 days, 6 tier rows each, every run `ok`, 5,599 of 5,599 editions covered); floor-ask history (1006) 15/15 succeeded, one day per day 12-11 → 12-25 (4,706 → 4,786 editions; 12-26 runs at 8:23 PM PT). `get_allday_version_premiums()` 88 rows (55 on 12-11).
+- **Shipped:** `lib/allday/edition-supply-since.ts` (two bounded service-role reads, earliest + latest row of `allday_supply_edition_changes`) and a line under the Market Cap tile on All Day edition pages, own Suspense. Premise checked: the first ledger day holds 5,599 rows = the writer's `rows_total`. A failed read, an edition absent from the ledger (591 of 6,190), or a count that moved the impossible way renders nothing. Measured 12-26: 0 editions burned anything in the 15 days; 258 had net pack opens.
+- **Tests:** `__tests__/allday-edition-supply-since.test.ts` (11; a planted "failed read → no-burns line" reds 3). tsc clean; lint:ratchet 150 = baseline; 631 related test files green.
+- **Revert:** `git revert` the commit "All Day edition page: supply since the ledger began"; no DB change.
+
 ### 2026-12-26 · 10:36 AM PT — 🗄 DB + 📝 TESTS — A quest's cost counts real listings before RPC's estimates; "Lock Up an Ultimate" reads $380, not $125 (Claude cloud thread, Trevor 10:34 AM PT: "Put it live")
 
 - **What was wrong.** The cheapest Moment for a step was picked by `COALESCE(low_ask, fmv_usd)`, so an estimate for a Moment nobody is selling could beat every listing. The card said $125.00 "at today's lowest asks" for `298:9698` (Skyline, LA Clippers, 1 of 1, 0 listed). On Top Shot's own marketplace at about 10:30 AM PT the cheapest listed NBA Ultimate was $380 (`211:8249`, Bob Pettit); the cheaper listed Ultimates are all WNBA, which the quest's wording leaves out. Found by the 12-25 launch read.
