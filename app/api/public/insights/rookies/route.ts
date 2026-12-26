@@ -35,12 +35,19 @@
 //   limit=<1..100>                 default 100
 //
 // CACHE: 5-minute s-maxage.
+//
+// 2026-12-25: the header figures (cohort stats) come from the stored board copy when it holds them and they
+// were read in the last thirty minutes (lib/insights/rookie-cohort-stats.ts, read its header). Before that
+// this route built the list view twice at once on every request, and the header read passed the 8 s bound 11
+// times in 7 days, failing the whole answer. With no usable stored figures the view is read live, as before.
+// `meta.fetched_at` is never newer than the header figures, so "Updated ..." on the page stays true.
 
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin as supabase } from "@/lib/supabase";
 import { boardUnavailable } from "@/lib/insights/board-error";
 import { boundedRead } from "@/lib/api/bounded-read";
 import { ownLookup } from "@/lib/safe-lookup";
+import { readStoredRookieCohortStats } from "@/lib/insights/rookie-cohort-stats";
 
 const VALID_SORTS = new Set(["gmv", "lock", "avg_price", "sales", "mint_one"]);
 // Each class names its views explicitly — never a template over the param.
@@ -90,9 +97,22 @@ export async function GET(req: NextRequest) {
     q = q.order("max_mint_one_sale_usd", { ascending: false, nullsFirst: false });
   q = q.limit(limit);
 
+  // The header figures: stored if there are usable ones, otherwise the view, live. `readAt` is null for a
+  // live read (it happened now). Never rejects: a failed live read is carried as `error`, the object intact.
+  const readStats = async (): Promise<{ stats: unknown; readAt: number | null; error: unknown }> => {
+    const stored = await readStoredRookieCohortStats(statsView);
+    if (stored) return { stats: stored.stats, readAt: stored.readAt, error: null };
+    const live = await boundedRead(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (supabase as any).from(statsView).select("*").limit(1),
+      `api/public/insights/rookies/${statsView}`
+    );
+    if (live.error) return { stats: null, readAt: null, error: live.error };
+    return { stats: live.data?.[0] ?? null, readAt: null, error: null };
+  };
+
   const [statsRes, indexRes] = await Promise.all([
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    boundedRead((supabase as any).from(statsView).select("*").limit(1), `api/public/insights/rookies/${statsView}`),
+    readStats(),
     boundedRead(q, `api/public/insights/rookies/${indexView}`),
   ]);
 
@@ -103,15 +123,22 @@ export async function GET(req: NextRequest) {
     return boardUnavailable(indexRes.error, "insights/rookies/index");
   }
 
-  const elapsedMs = Date.now() - startedAt;
+  const now = Date.now();
+  const elapsedMs = now - startedAt;
   const res = NextResponse.json({
     meta: {
-      fetched_at: new Date().toISOString(),
+      // Stored header figures carry the time they were read; the list was read now. The older of the two.
+      fetched_at: new Date(statsRes.readAt === null ? now : Math.min(now, statsRes.readAt)).toISOString(),
       sources: [statsView, indexView],
+      // Which read the header figures came from: "stored" (the board copy the refresh writes) or "view"
+      // (read at request time). Nothing else says whether the stored path is in use: both of its ways out
+      // are silent by design, so a rejected select or a changed payload shape would read the view on every
+      // request with no log line. One uncached request shows it.
+      cohort_stats_from: statsRes.readAt === null ? "view" : "stored",
       elapsed_ms: elapsedMs,
       filters: { class: cohortClass, sort, limit },
     },
-    cohort_stats: statsRes.data?.[0] ?? null,
+    cohort_stats: statsRes.stats,
     rows: indexRes.data ?? [],
   });
 

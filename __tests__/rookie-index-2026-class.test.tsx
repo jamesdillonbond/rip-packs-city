@@ -13,6 +13,9 @@ import { render, cleanup, fireEvent, waitFor } from "@testing-library/react"
 const tables: Record<string, { data: any; error: any }> = {}
 const fromCalls: string[] = []
 
+/** The rookie views the route touched, sorted (the stored board copy it also asks is not one of them). */
+const rookieViews = () => fromCalls.filter((t) => t.includes("rookie")).sort()
+
 vi.mock("@/lib/supabase", () => {
   const make = (table: string) => {
     fromCalls.push(table)
@@ -77,12 +80,16 @@ describe("GET /api/public/insights/rookies?class=", () => {
     const body = await res.json()
     expect(body.rows[0].player_name).toBe("Darryn Peterson")
     expect(body.meta.filters.class).toBe("2026")
-    expect(fromCalls.sort()).toEqual(["topshot_2026_rookie_cohort_stats", "topshot_2026_rookie_index"])
+    // 2026-12-25: the route asks the stored board copy for the header figures first
+    // (lib/insights/rookie-cohort-stats.ts). This fake has no usable copy, so the view is read as before.
+    // What this case pins is unchanged: of the rookie VIEWS, only the 2026 ones.
+    expect(rookieViews()).toEqual(["topshot_2026_rookie_cohort_stats", "topshot_2026_rookie_index"])
+    expect(fromCalls.filter((t) => !t.includes("rookie"))).toEqual(["public_board_snapshots"])
   })
 
   it("no class param still answers the 2025 class", async () => {
     await GET(req(base))
-    expect(fromCalls.sort()).toEqual(["topshot_2025_rookie_cohort_stats", "topshot_2025_rookie_index"])
+    expect(rookieViews()).toEqual(["topshot_2025_rookie_cohort_stats", "topshot_2025_rookie_index"])
   })
 
   it("an unknown class is a 400, never a silent 2025 answer", async () => {
