@@ -14,6 +14,7 @@ import { cache } from "react"
 import { supabaseAdmin } from "@/lib/supabase"
 import { apiReadTimeoutMs } from "@/lib/api/bounded-read"
 import { withQueryDeadline } from "@/lib/analytics/rpc-with-retry"
+import { keptReader } from "@/lib/analytics/kept-read"
 import type { CandySetBrandIndex } from "@/lib/candy/brand-groups"
 
 export type CandyPropertyHeading = "leagues" | "entertainment"
@@ -97,14 +98,74 @@ export function toCandyPropertyBoard(data: unknown): CandyPropertyBoard | null {
   return { properties, setProperty, unplacedCollections: num(d.unplaced_collections) ?? 0 }
 }
 
+// THE BOARD IS KEPT FOR AN HOUR (2026-12-25).
+//
+// `get_candy_property_board` walks every Candy collection, edition, ask and 90 days of sales to count them
+// per brand: 28,098 blocks a call, 0.9 s on average and up to 24.7 s (pg_stat_statements, 5,915 calls since
+// 11-26). Until now every caller asked the database, under the 8 s API bound. In the 9 hours to 8 PM PT on
+// 12-25 that failed three times, each a few minutes after a deploy, and each failure took the "League or
+// brand" bar off a visitor's Market tab. The answer is a list of brands and their counts; it does not change
+// from one minute to the next.
+//
+// So the production read goes through lib/analytics/kept-read.ts (read its header first):
+//   - an answer read in the last BOARD_KEEP_SECONDS is served as it is, with no database read;
+//   - an older one is still served, up to BOARD_MAX_AGE_MS, while one refresh runs behind the request. A
+//     refresh that fails leaves the kept answer in place, so a slow database after a deploy costs nothing
+//     a visitor can see;
+//     (That is a route handler, /api/candy-properties. A page render whose result is itself cached, /leagues
+//     and the Candy overview, WAITS for the refresh, up to the 8 s bound, and is handed the kept answer only
+//     if the refresh failed: next 16, unstable-cache.js, `willConsumerServerCache`. Same outcome for the
+//     visitor, and the page never caches a board older than the one it could have had.)
+//   - past BOARD_MAX_AGE_MS the request waits for a fresh read, and a failed one is a failed read
+//     (`{ ok: false }`), exactly as before. `lastAnswerMs` is NOT set: no surface that shows this board shows
+//     when it was read, so an answer older than that is never put in a failure's place.
+//
+// BOARD_KEEP_SECONDS is no smaller than the `revalidate` of either page that reads the board (the Candy
+// overview's layout, 3600, and /leagues, 1800) on purpose: `unstable_cache` lowers a prerendered page's
+// revalidate to its own when that is smaller (next 16, unstable-cache.js, the `prerender` cases), and this
+// change is not meant to make any page render more often. Pinned in
+// __tests__/candy-property-board-kept.test.ts against both files.
+//
+// A caller that hands in its own `db` (the tests) reads through it and keeps nothing.
+export const BOARD_KEEP_SECONDS = 3600
+export const BOARD_MAX_AGE_MS = 2 * 60 * 60 * 1000
+
+interface KeptBoard {
+  board: CandyPropertyBoard
+  /** When this answer was read, ms. Stamped once, by the read; never restamped. */
+  readAt: number
+}
+
+/** One database read. Throws on a failed read AND on an answer of the wrong shape, so neither is ever kept. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export async function readCandyPropertyBoard(db: any = supabaseAdmin): Promise<CandyPropertyBoardRead> {
+async function readBoardOrThrow(db: any): Promise<KeptBoard> {
+  const { data, error } = await withQueryDeadline<unknown>(db.rpc("get_candy_property_board"), "candy/property-board", apiReadTimeoutMs())
+  if (error) throw new Error(typeof error.message === "string" && error.message ? error.message : "the read returned an error")
+  const board = toCandyPropertyBoard(data)
+  if (!board) throw new Error("the answer is not a property board")
+  return { board, readAt: Date.now() }
+}
+
+const keptBoard = keptReader<KeptBoard>({
+  // Bump when CandyPropertyBoard's shape changes: nothing else retires a kept copy.
+  cacheKey: "candy-property-board-v1",
+  label: "candy/property-board",
+  keepSeconds: BOARD_KEEP_SECONDS,
+  maxAgeMs: BOARD_MAX_AGE_MS,
+  read: () => readBoardOrThrow(supabaseAdmin),
+  readAtMs: (v) => (v && typeof v.readAt === "number" && Number.isFinite(v.readAt) ? v.readAt : null),
+})
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function readCandyPropertyBoard(db?: any): Promise<CandyPropertyBoardRead> {
   try {
-    const { data, error } = await withQueryDeadline<unknown>(db.rpc("get_candy_property_board"), "candy/property-board", apiReadTimeoutMs())
-    if (error) return { ok: false, board: null }
-    const board = toCandyPropertyBoard(data)
-    return board ? { ok: true, board } : { ok: false, board: null }
-  } catch {
+    const kept = db === undefined ? await keptBoard("all") : await readBoardOrThrow(db)
+    // A kept copy is JSON that came back from a store: check it again before calling it a board.
+    if (!kept || !kept.board || !Array.isArray(kept.board.properties)) throw new Error("the kept answer is not a property board")
+    return { ok: true, board: kept.board }
+  } catch (e) {
+    // The cause was dropped here until 12-25, so the route's log line said only that the read failed.
+    console.error(`[candy/property-board] read failed: ${e instanceof Error ? e.message : String(e)}`)
     return { ok: false, board: null }
   }
 }

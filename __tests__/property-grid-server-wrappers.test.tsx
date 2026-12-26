@@ -17,6 +17,18 @@ vi.mock("next/link", () => ({
     <a href={href} data-testid={rest["data-testid"]}>{children}</a>
   ),
 }))
+// 2026-12-25: the Candy board is read through lib/analytics/kept-read.ts, which wraps the read in
+// `unstable_cache`. Outside a Next request that function throws before the read runs, which this file
+// would see as "a failed read renders nothing" passing for the wrong reason and the good-read case
+// failing. The stand-in keeps NOTHING and runs the read every time, so each case below still gets
+// exactly the read it set up. What is kept, and for how long, is pinned in
+// candy-property-board-kept.test.ts.
+vi.mock("next/cache", () => ({
+  unstable_cache:
+    (fn: (...a: unknown[]) => Promise<unknown>) =>
+    (...args: unknown[]) =>
+      fn(...args),
+}))
 vi.mock("@/lib/supabase", () => ({
   supabaseAdmin: {
     rpc: async (name: string) => {

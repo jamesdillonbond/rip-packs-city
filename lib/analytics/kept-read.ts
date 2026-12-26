@@ -4,6 +4,9 @@
 // liquidity panel (lib/analytics/liquidity-distribution.ts) and, since
 // 2026-12-25, the sales summary (lib/analytics/sales-summary.ts): reads that cost
 // 6 to 20 s, or time out, whenever the database has not served them recently.
+// Also, since the evening of 2026-12-25, the Candy league / brand board
+// (lib/candy/properties.ts), which sets no `lastAnswerMs`: no page that shows it
+// shows when it was read.
 //
 // WHAT `unstable_cache` DOES, read from its source (next 16,
 // server/web/spec-extension/unstable-cache.js), not from its name:
