@@ -141,6 +141,8 @@ const SORT_OPTIONS: { value: SortOption; label: string }[] = [
 
 // Rows rendered per page (SHOW MORE adds another page).
 const SNIPER_PAGE = 100;
+/** A phone lists deals as cards (~170px each): a page of 100 was 18,587px on UFC Strike. */
+const SNIPER_PAGE_PHONE = 25;
 
 // Collections whose /api/sniper-feed honours `team` over the full pool.
 const SERVER_TEAM_FILTER = new Set(["nba-top-shot", "nfl-all-day"]);
@@ -975,9 +977,13 @@ function SniperMomentsBody() {
   // resets whenever the board or a filter changes (keyed, not reset in an
   // effect), and always reaches a deep-linked (highlighted) deal.
   const pageKey = `${feedKey}|${search}|${showVerifiedOnly}|${afterFeesOnly}|${ownedFilter}|${boardFilterOpts.team}|${studioFilter}|${chaserOnly}|${ufcCard.active}`;
-  const [pageSel, setPageSel] = useState<{ key: string; n: number }>({ key: pageKey, n: SNIPER_PAGE });
+  // `n: null` = no "show more" yet, so the first page follows the layout: 25 cards on a
+  // phone, 100 rows on a desktop. (`isMobile` is false on the server render and settles
+  // after hydration; a stored 100 would have kept a phone at 100.)
+  const pageStep = isMobile ? SNIPER_PAGE_PHONE : SNIPER_PAGE;
+  const [pageSel, setPageSel] = useState<{ key: string; n: number | null }>({ key: pageKey, n: null });
   const highlightedIndex = highlightedId ? visibleDeals.findIndex((d) => sniperRowId(d) === highlightedId) : -1;
-  const shownCount = Math.max(pageSel.key === pageKey ? pageSel.n : SNIPER_PAGE, highlightedIndex + 1);
+  const shownCount = Math.max(pageSel.key === pageKey && pageSel.n != null ? pageSel.n : pageStep, highlightedIndex + 1);
   const shownDeals = visibleDeals.slice(0, shownCount);
 
   // How many listings pass every OTHER filter and are hidden solely by the
@@ -1613,7 +1619,7 @@ function SniperMomentsBody() {
         )}
 
         {visibleDeals.length > 0 && isMobile && (
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-2" data-testid="sniper-cards">
             {shownDeals.map((deal) => {
               return (
                 <div key={`m-${deal.source}-${sniperRowId(deal)}-${deal.listingResourceID}`} role="presentation" onClick={(e) => { const t = e.target as HTMLElement; if (t.closest("a,button")) return; router.push(dealHref(deal)); }} className="rpc-card p-3 flex flex-col gap-1.5 cursor-pointer">
@@ -2295,9 +2301,10 @@ function SniperMomentsBody() {
             <span>SHOWING {shownDeals.length} OF {visibleDeals.length}</span>
             <button
               className="rpc-chip min-h-[44px]"
-              onClick={() => setPageSel({ key: pageKey, n: shownDeals.length + SNIPER_PAGE })}
+              data-testid="sniper-show-more"
+              onClick={() => setPageSel({ key: pageKey, n: shownDeals.length + pageStep })}
             >
-              SHOW {Math.min(SNIPER_PAGE, visibleDeals.length - shownDeals.length)} MORE
+              SHOW {Math.min(pageStep, visibleDeals.length - shownDeals.length)} MORE
             </button>
           </div>
         )}

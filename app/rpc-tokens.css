@@ -1707,6 +1707,12 @@ tr[class*="rpc-holo-"]::after { content: none !important; }
 .rpc-fb-recap-table thead th { padding-bottom: 6px; }
 .rpc-fb-recap-table [data-col="cleared"] { padding-right: 0; }
 .rpc-fb-cleared-count { display: inline; }
+/* Sniper tier tabs (2026-12-26): no box of their own on a desktop, so the row wraps as it did. */
+.rpc-sn-tiers { display: contents; }
+/* One control drawn per width (2026-12-26): a long chip list on a desktop, a select on a phone.
+   Both are in the DOM; `.rpc-on-phone` is not drawn on a desktop and `.rpc-off-phone` is not
+   drawn on a phone (!important: the chip rows set display inline). */
+.rpc-on-phone { display: none; }
 /* "Explore the <collection> catalog" links (components/entity/PopularOnCollection.tsx). */
 .rpc-popular-grid {
   display: grid;
@@ -1765,6 +1771,15 @@ tr[class*="rpc-holo-"]::after { content: none !important; }
   .rpc-sn-actions { gap: 8px; }
   .rpc-sn-actions .rpc-chip { padding-left: 8px; padding-right: 8px; }
   .rpc-sn-actions .rpc-btn-ghost { padding-left: 10px; padding-right: 10px; min-width: 40px; text-align: center; }
+  /* Sniper tier tabs: one row that scrolls sideways, FILTERS fixed at its end. */
+  .rpc-sn-tier-row { flex-wrap: nowrap; }
+  .rpc-sn-tiers { display: flex; gap: 4px; flex: 1 1 0; min-width: 0; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .rpc-sn-tiers::-webkit-scrollbar { display: none; }
+  .rpc-sn-tiers .rpc-chip, .rpc-sn-filters-toggle { flex: 0 0 auto; white-space: nowrap; }
+  .rpc-on-phone { display: block; }
+  .rpc-off-phone { display: none !important; }
+  /* Sniper stats strip: the gap between figures is not also the gap between wrapped lines. */
+  .rpc-sn-stats { gap: 2px 14px; }
   .rpc-fb-cleared-count { display: block; }
   /* One grid for the whole table, so the header and every night share its three columns. */
   .rpc-fb-recap-table { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; }

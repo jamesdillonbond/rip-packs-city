@@ -93,6 +93,7 @@ import { lastSeasonTurn } from "@/lib/flow-items/mfl-season"
 import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import ShowMoreItems from "@/components/ui/ShowMoreItems"
 import { readSneakerzSummary } from "@/lib/flow-items/sneakerz-read"
+import ClampOnPhone from "@/components/ui/ClampOnPhone"
 
 /** Median sale by rating × position group — the comparable-sales ladder Players are priced from. */
 function CompLadder({ rows }: { rows: CompRow[] }) {
@@ -699,11 +700,21 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
     <div data-item-grain={collection.id}>
       <section className="rpc-card" style={card}>
         <h2 style={h2}>{isMfl ? "MFL on RPC" : "BALLERZ on RPC"}</h2>
-        <p style={muted}>
-          {isMfl
-            ? "Every MFL Player, Club and Pack is one of a kind, so there is no edition price. RPC tracks every sale on Dapper's marketplace, prices a Player by recent sales of Players with the same rating and position, and a Club by recent sales of Clubs in its division."
-            : "Every Baller is one of a kind: a basketball avatar with its own team, look and four ratings. RPC carries every minted Baller, finds the wallets that hold them, and records every sale on Dapper's marketplace since December 29, 2025, and on OpenSea for Ballerz bridged to Flow EVM. Ballerz are not priced: there are too few recent sales to price one fairly."}
-        </p>
+        {/* A phone shows three lines of the description and "More" (63 words were 187px above the
+            first figure on Ballerz). What is NOT there, that Ballerz carry no price, is its own
+            line after the fold, never behind the button. */}
+        <ClampOnPhone testId="item-overview-intro">
+          <p style={muted}>
+            {isMfl
+              ? "Every MFL Player, Club and Pack is one of a kind, so there is no edition price. RPC tracks every sale on Dapper's marketplace, prices a Player by recent sales of Players with the same rating and position, and a Club by recent sales of Clubs in its division."
+              : "Every Baller is one of a kind: a basketball avatar with its own team, look and four ratings. RPC carries every minted Baller, finds the wallets that hold them, and records every sale on Dapper's marketplace since December 29, 2025, and on OpenSea for Ballerz bridged to Flow EVM."}
+          </p>
+        </ClampOnPhone>
+        {isMfl ? null : (
+          <p style={{ ...muted, marginTop: 8 }} data-fact="ballerz-not-priced">
+            Ballerz are not priced: there are too few recent sales to price one fairly.
+          </p>
+        )}
         {turnAt ? (
           <p style={{ ...muted, marginTop: 8 }} data-fact="season-turn">
             {`MFL's season turned on ${shortDatePt(turnAt)}: every Player aged a year. Ages on Player pages count that year.`}

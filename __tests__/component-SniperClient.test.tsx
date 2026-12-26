@@ -787,6 +787,26 @@ describe("SniperClient — rows render in pages of 100 (2026-09-29)", () => {
     expect(screen.queryByText(/SHOWING/)).toBeNull()
   })
 
+  // 2026-12-26 (phone design pass): a phone draws each deal as a ~170px card, so a page of
+  // 100 was 18,587px on UFC Strike. A phone pages by 25; the count shown stays honest.
+  it("a phone shows 25 of 250, says so, and SHOW MORE adds the next 25", async () => {
+    const width = window.innerWidth
+    Object.defineProperty(window, "innerWidth", { value: 390, configurable: true, writable: true })
+    try {
+      warm = { data: feed({ deals: many(250) }), loading: false, error: null, refresh: vi.fn() }
+      render(<SniperClient />)
+      const cards = () => screen.getByTestId("sniper-cards").children.length
+      await waitFor(() => expect(cards()).toBe(25))
+      expect(rows()).toBe(0)
+      expect(screen.getByText(/SHOWING 25 OF 250/)).toBeTruthy()
+      fireEvent.click(screen.getByRole("button", { name: /SHOW 25 MORE/ }))
+      await waitFor(() => expect(cards()).toBe(50))
+      expect(screen.getByText(/SHOWING 50 OF 250/)).toBeTruthy()
+    } finally {
+      Object.defineProperty(window, "innerWidth", { value: width, configurable: true, writable: true })
+    }
+  })
+
   it("a deep-linked deal beyond the first page is still rendered", async () => {
     searchParams = new URLSearchParams("highlight=F180")
     window.history.replaceState(null, "", "/nba-top-shot/sniper?highlight=F180")

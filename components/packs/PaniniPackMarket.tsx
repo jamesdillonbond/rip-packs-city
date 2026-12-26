@@ -156,6 +156,9 @@ function Tile({ label, value, sub, lead }: { label: string; value: string; sub?:
   )
 }
 
+/** On a phone, more sport chips than this ("All" included) are one select instead. */
+const SPORT_CHIPS_AS_SELECT_OVER = 8
+
 function Note({ children }: { children: React.ReactNode }) {
   return <div style={{ fontFamily: mono, fontSize: 12, lineHeight: 1.6, color: "var(--rpc-text-muted)" }}>{children}</div>
 }
@@ -368,6 +371,7 @@ export function capPackCards<T extends { id: string }>(shown: T[], opts: { open:
 export default function PaniniPackMarket() {
   const [data, setData] = useState<PaniniPackMarketResponse | null>(null)
   const [failed, setFailed] = useState(false)
+  const [methodOpen, setMethodOpen] = useState(false)
   // Sport filter (2026-10-03): the secondary pack listings brought in ~350 pack pages across five
   // sports; one undifferentiated list stopped being readable. "" = all sports.
   const [sport, setSport] = useState("")
@@ -452,13 +456,33 @@ export default function PaniniPackMarket() {
       <h2 style={{ fontFamily: display, fontWeight: 900, fontSize: 24, letterSpacing: "0.04em", textTransform: "uppercase", color: "var(--rpc-text-primary)", margin: "0 0 6px" }}>
         Panini — Pack Market
       </h2>
+      {/* 2026-12-26 (phone design pass): 160 words, 307px on a phone above the first pack. Every
+          sentence is kept and a desktop reads them in the same order. On a phone the one sentence
+          that is METHOD (how each kind of pack is modeled) sits behind "How pack EV is modeled";
+          what the figures are and how to read them (typical pull first; the mean is indicative,
+          not a sale price) stay drawn.  The id and test id do not begin "panini-pack-":
+          that prefix is how this file's pack cards are found. */}
       <Note>
         Sealed Panini NFT packs, bought and sold on Panini&apos;s own marketplace. Prices and supply are Panini&apos;s market
-        stats as of RPC&apos;s last walk. Pack EV is modeled for the standard Hobby and FOTL packs from their odds, with each card at its
-        latest FMV — some of those FMVs rest on old sales or on asks alone — and for other packs from the contents Panini guarantees on
-        the pack page, priced from those cards&apos; recent sales; packs with a choice or range of contents, or too few card sales, show
-        market stats and say so. Read the typical pull first: it adds up the median card for each slot in the pack — a stand-in for an ordinary pack, not a simulated median pack. The mean is dragged up by chase cards most
-        packs never contain, and it is priced off FMV on a listing-fed index, so it is indicative pull value, not what the cards would sell for.
+        stats as of RPC&apos;s last walk.{" "}
+        <span className="rpc-phone-fold" id="pack-ev-method-note" data-open={methodOpen ? "true" : "false"}>
+          Pack EV is modeled for the standard Hobby and FOTL packs from their odds, with each card at its
+          latest FMV — some of those FMVs rest on old sales or on asks alone — and for other packs from the contents Panini guarantees on
+          the pack page, priced from those cards&apos; recent sales; packs with a choice or range of contents, or too few card sales, show
+          market stats and say so.{" "}
+        </span>
+        Read the typical pull first: it adds up the median card for each slot in the pack — a stand-in for an ordinary pack, not a simulated median pack. The mean is dragged up by chase cards most
+        packs never contain, and it is priced off FMV on a listing-fed index, so it is indicative pull value, not what the cards would sell for.{" "}
+        <button
+          type="button"
+          className="rpc-clamp-toggle"
+          data-testid="pack-ev-method-toggle"
+          aria-expanded={methodOpen}
+          aria-controls="pack-ev-method-note"
+          onClick={() => setMethodOpen((o) => !o)}
+        >
+          {methodOpen ? <>Hide the method &#9652;</> : <>How pack EV is modeled &#9662;</>}
+        </button>
       </Note>
 
       <div style={{ marginTop: 12 }}>
@@ -483,8 +507,26 @@ export default function PaniniPackMarket() {
         <>
           <PaniniProductStrip collection="panini-blockchain" slug={one.slug} name={one.name} state={one.state} clear={one.clear} />
           {!one.slug ? <PaniniScopeBar scope={scope} counts={scopeCounts} total={data.products.length} /> : null}
+          {/* A long list of sports is one select on a phone (2026-12-26): 17 chips wrapped to
+              seven rows there, about 330px above the first pack. Both controls are rendered and
+              the stylesheet draws one (`.rpc-off-phone` / `.rpc-on-phone`), so nothing waits on
+              a measurement. A short list stays chips at every width. */}
+          {sports.length > 1 && !scope.index && !one.slug && sports.length + 1 > SPORT_CHIPS_AS_SELECT_OVER ? (
+            <select
+              aria-label="Filter packs by sport"
+              className="rpc-filter-select rpc-on-phone"
+              data-testid="panini-sport-select"
+              value={sport}
+              onChange={(e) => setSport(e.target.value)}
+              style={{ marginTop: 16, width: "100%", minHeight: 44 }}
+            >
+              {[["", data.products.length] as [string, number], ...sports].map(([key, n]) => (
+                <option key={key || "all"} value={key}>{key ? sportLabel(key) : "All"} · {n}</option>
+              ))}
+            </select>
+          ) : null}
           {sports.length > 1 && !scope.index && !one.slug ? (
-            <div role="group" aria-label="Filter packs by sport" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 16 }}>
+            <div role="group" aria-label="Filter packs by sport" className={sports.length + 1 > SPORT_CHIPS_AS_SELECT_OVER ? "rpc-off-phone" : undefined} style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 16 }}>
               {[["", data.products.length] as [string, number], ...sports].map(([key, n]) => (
                 <button
                   key={key || "all"}

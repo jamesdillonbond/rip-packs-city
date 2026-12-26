@@ -4,7 +4,7 @@ import { render, cleanup, screen, fireEvent } from "@testing-library/react"
 
 vi.mock("@/components/filters/LeagueFilter", () => ({ default: () => null }))
 
-import SniperFilterBar from "@/components/sniper/SniperFilterBar"
+import SniperFilterBar, { TIER_TABS_AS_SELECT_OVER } from "@/components/sniper/SniperFilterBar"
 
 // Pins the sniper filter bar's control-to-callback WIRING and its per-collection
 // visibility rules. The component holds no state — every input reports through a
@@ -135,6 +135,64 @@ describe("SniperFilterBar — mobile", () => {
     expect(screen.queryByPlaceholderText("e.g. LeBron")).toBeNull()
     // gear button shows the count of active filters (minDiscount, maxPrice, search = 3)
     expect(screen.getByText(/FILTERS \(3\)/)).toBeTruthy()
+  })
+})
+
+// 2026-12-26 (phone design pass): wrapped, Top Shot's six tier tabs took two 44px rows on a
+// phone and Pinnacle's fourteen variants 284px. The tabs are one sideways-scrolling group with
+// FILTERS outside it (so it can never scroll off the screen); a long list is one select.
+describe("SniperFilterBar — tier tabs on a phone (2026-12-26)", () => {
+  const VARIANTS = ["all", "Standard", "Digital Display", "Golden", "Silver Sparkle", "Brushed Silver", "Luxe Marble", "Colored Enamel", "Apex"]
+
+  it("a short list is one group of tabs, each saying whether it is pressed, with FILTERS outside the group", () => {
+    const { props, cb } = makeProps({ isMobile: true, showFilters: false, tierTab: "rare" })
+    render(<SniperFilterBar {...props} />)
+    const group = screen.getByTestId("sniper-tier-tabs")
+    expect(group.className).toBe("rpc-sn-tiers")
+    expect(group.getAttribute("role")).toBe("group")
+    expect(group.getAttribute("aria-label")).toBe("Tier")
+    const tabs = Array.from(group.querySelectorAll("button"))
+    expect(tabs.map((b) => b.textContent)).toEqual(["all", "rare", "legendary"])
+    expect(tabs.map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "true", "false"])
+    const toggle = screen.getByTestId("sniper-filters-toggle")
+    expect(group.contains(toggle)).toBe(false)
+    expect(toggle.parentElement).toBe(group.parentElement)
+    expect(group.parentElement!.className).toContain("rpc-sn-tier-row")
+    expect(toggle.className).toContain("rpc-sn-filters-toggle")
+    expect(toggle.getAttribute("aria-expanded")).toBe("false")
+    expect(screen.queryByTestId("sniper-tier-select")).toBeNull()
+    fireEvent.click(tabs[2])
+    expect(cb.onTierChange).toHaveBeenCalledWith("legendary")
+  })
+
+  it("a long list is one select on a phone: every choice in it, and a pick reaches the same callback", () => {
+    expect(VARIANTS.length).toBe(TIER_TABS_AS_SELECT_OVER + 1)
+    const { props, cb } = makeProps({ isMobile: true, isPinnacle: true, collectionSlug: "disney-pinnacle", showFilters: false, tabs: VARIANTS, tierTab: "Golden" })
+    render(<SniperFilterBar {...props} />)
+    const select = screen.getByTestId("sniper-tier-select") as HTMLSelectElement
+    expect(select.getAttribute("aria-label")).toBe("Variant")
+    expect(select.value).toBe("Golden")
+    expect(Array.from(select.options).map((o) => o.value)).toEqual(VARIANTS)
+    expect(select.options[0].textContent).toBe("All variants")
+    expect(screen.queryByTestId("sniper-tier-tabs")).toBeNull()
+    expect(screen.queryByRole("button", { name: "Apex" })).toBeNull()
+    // FILTERS still sits beside it.
+    expect(screen.getByTestId("sniper-filters-toggle").parentElement).toBe(select.parentElement)
+    fireEvent.change(select, { target: { value: "Apex" } })
+    expect(cb.onTierChange).toHaveBeenCalledWith("Apex")
+  })
+
+  it("a list at the limit stays tabs on a phone, and a long list stays tabs on a desktop", () => {
+    const atLimit = makeProps({ isMobile: true, showFilters: false, tabs: VARIANTS.slice(0, TIER_TABS_AS_SELECT_OVER) })
+    const first = render(<SniperFilterBar {...atLimit.props} />)
+    expect(first.queryByTestId("sniper-tier-select")).toBeNull()
+    expect(first.getByTestId("sniper-tier-tabs").querySelectorAll("button").length).toBe(TIER_TABS_AS_SELECT_OVER)
+    first.unmount()
+    const desktop = makeProps({ isMobile: false, isPinnacle: true, collectionSlug: "disney-pinnacle", tabs: VARIANTS })
+    const second = render(<SniperFilterBar {...desktop.props} />)
+    expect(second.queryByTestId("sniper-tier-select")).toBeNull()
+    expect(second.getByTestId("sniper-tier-tabs").querySelectorAll("button").length).toBe(VARIANTS.length)
+    expect(second.queryByTestId("sniper-filters-toggle")).toBeNull()
   })
 })
 

@@ -5,6 +5,7 @@
 // extraction of the primary-filters row, the tier/variant quick tabs, and the
 // advanced-filters row. All state stays in the page; this component reads values
 // and reports changes through the callback props below. No data-fetch logic here.
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import LeagueFilter, { type LeagueValue } from "@/components/filters/LeagueFilter";
 import FilterSelect from "@/components/filters/FilterSelect";
@@ -12,6 +13,9 @@ import { variantColor } from "@/lib/sniper/helpers";
 import { getEntityLabels } from "@/lib/entity-labels";
 import type { SortOption } from "@/lib/sniper/types";
 import { accentText } from "@/lib/accent-text"
+
+/** On a phone, more tier / variant tabs than this (the "all" tab included) become one select. */
+export const TIER_TABS_AS_SELECT_OVER = 8;
 
 export default function SniperFilterBar(props: {
   isMobile: boolean;
@@ -92,6 +96,20 @@ export default function SniperFilterBar(props: {
     copyLinkMsg, onCopyLink, alertHref,
   } = props;
   const labels = getEntityLabels(collectionSlug);
+  // The tier tabs scroll sideways on a phone. A tier picked from a link (?tier=ultimate) can
+  // start off the row's right edge; bring the pressed tab into the row. This moves the row
+  // only, never the page, and does nothing on a desktop (the wrapper has no box there).
+  const tiersRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = tiersRef.current;
+    if (!box || box.clientWidth === 0 || box.scrollWidth <= box.clientWidth) return;
+    const on = box.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!on) return;
+    const b = box.getBoundingClientRect();
+    const r = on.getBoundingClientRect();
+    if (r.left < b.left) box.scrollLeft -= b.left - r.left + 8;
+    else if (r.right > b.right) box.scrollLeft += r.right - b.right + 8;
+  }, [tierTab, tabs.length]);
 
   return (
     <>
@@ -187,12 +205,33 @@ export default function SniperFilterBar(props: {
       </div>
       )}
 
-      {/* Tier / Variant quick tabs */}
-      <div className="flex items-center gap-1 mb-4 flex-wrap">
+      {/* Tier / Variant quick tabs. On a phone the tabs are one row that scrolls sideways
+          (`.rpc-sn-tiers`) with FILTERS fixed at its end, never off the screen: wrapped, six
+          Top Shot tiers took two 44px rows and Pinnacle's variants more (2026-12-26). On a
+          desktop the wrapper is `display: contents` and the row wraps as before. A long list
+          (Pinnacle's 14 variants: 284px of chips, or 1,485px of sideways scroll) is the phone's
+          own picker instead, every choice one tap away. */}
+      <div className="rpc-sn-tier-row flex items-center gap-1 mb-4 flex-wrap">
+        {isMobile && tabs.length > TIER_TABS_AS_SELECT_OVER ? (
+          <select
+            aria-label={isPinnacle ? "Variant" : "Tier"}
+            value={tierTab}
+            onChange={(e) => onTierChange(e.target.value)}
+            className="rpc-filter-select"
+            data-testid="sniper-tier-select"
+            style={{ minHeight: 44, flex: "1 1 0", minWidth: 0 }}
+          >
+            {tabs.map((t) => (
+              <option key={t} value={t}>{t === "all" ? (isPinnacle ? "All variants" : "All tiers") : t}</option>
+            ))}
+          </select>
+        ) : (
+        <div ref={tiersRef} className="rpc-sn-tiers" role="group" aria-label={isPinnacle ? "Variant" : "Tier"} data-testid="sniper-tier-tabs">
         {tabs.map((t) => (
           <button
             key={t}
             onClick={() => onTierChange(t)}
+            aria-pressed={tierTab === t}
             className={`rpc-chip min-h-[44px] ${tierTab === t ? "active" : ""}`}
             style={tierTab === t
               ? { textTransform: "uppercase", background: `${accent}1A`, borderColor: `${accent}66`, color: isPinnacle && t !== "all" ? accentText(variantColor(t)) : accentText(accent) }
@@ -201,10 +240,14 @@ export default function SniperFilterBar(props: {
             {t}
           </button>
         ))}
+        </div>
+        )}
         {isMobile && (
           <button
             onClick={onToggleFilters}
-            className="rpc-chip min-h-[44px]"
+            aria-expanded={showFilters}
+            data-testid="sniper-filters-toggle"
+            className="rpc-chip rpc-sn-filters-toggle min-h-[44px]"
             style={showFilters ? { background: `${accent}1A`, borderColor: `${accent}66`, color: accentText(accent) } : undefined}
           >
             {"⚙ FILTERS" + (function() {

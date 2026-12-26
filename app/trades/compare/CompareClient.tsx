@@ -18,6 +18,7 @@ import { MAX_ITEMS_PER_SIDE } from "@/lib/trade-room/valuation"
 import { fmvBasis } from "@/lib/fmv-basis"
 import { seriesDisplay } from "@/lib/series-label"
 import { call, card, btn, btnPrimary, DISPLAY, errorOf, fmtUsd, label, MONO, muted } from "../trade-ui"
+import ClampOnPhone from "@/components/ui/ClampOnPhone"
 
 type Coverage = { indexed: number; on_chain: number | null; complete: boolean | null }
 type Side = {
@@ -250,10 +251,13 @@ export default function CompareClient() {
     <main id="content" style={{ maxWidth: 1100, margin: "0 auto", padding: "24px 16px 120px", display: "flex", flexDirection: "column", gap: 16 }}>
       <div>
         <h1 style={{ fontFamily: DISPLAY, textTransform: "uppercase", margin: "0 0 4px", fontSize: 28 }}>Compare collections</h1>
+        {/* Three lines and "More" on a phone: 75 words were 189px above the two username boxes. */}
+        <ClampOnPhone testId="compare-intro">
         <p style={{ ...muted, margin: 0, fontSize: 14 }}>
           Enter two NBA Top Shot usernames and pick a collection — Top Shot, NFL All Day or LaLiga Golazos (one Dapper account holds all three). You&apos;ll see the duplicates each collector holds in editions the other doesn&apos;t own — checked on chain just now, so locked
           Moments and Moments listed for sale are left out — priced with RPC&apos;s FMV, never a single asking price. One copy of every edition always stays with its owner.
         </p>
+        </ClampOnPhone>
       </div>
 
       <form onSubmit={submit} style={{ ...card, display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>

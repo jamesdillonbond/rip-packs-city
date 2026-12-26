@@ -20,6 +20,12 @@ import UfcFightCardPanel from "@/components/ufc/UfcFightCard"
 import UfcAptosActivityPanel from "@/components/ufc/UfcAptosActivity"
 import { pctOffForAsk } from "@/lib/market-format"
 import { ALLDAY_ISSUANCE_ENDED_LABEL } from "@/lib/allday-final-supply"
+import ShowMoreItems from "@/components/ui/ShowMoreItems"
+
+/** News & Updates on a phone: this many items, then "Show all". */
+const NEWS_ON_PHONE = 3
+/** A list this short is shown whole (a button to reveal one more item saves nothing). */
+const NEWS_SHOWN_WHOLE_UP_TO = 4
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -851,7 +857,17 @@ export default function CollectionOverviewClient({
             <div style={{ width: 6, height: 6, borderRadius: "50%", background: accent }} />
             <span className="rpc-label">News &amp; Updates</span>
           </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          {/* A phone lists the newest three, then "Show all": Pinnacle's eleven items were
+              1,382px of the overview there (All Day's six, 768px), above Team checklists and
+              Tools. A list of four or fewer is shown whole. A desktop lists them all. */}
+          <ShowMoreItems
+            as="div"
+            style={{ display: "flex", flexDirection: "column", gap: 10 }}
+            initial={collectionObj.news.length > NEWS_SHOWN_WHOLE_UP_TO ? NEWS_ON_PHONE : collectionObj.news.length}
+            mobileOnly
+            noun="updates"
+            testId="overview-news"
+          >
             {collectionObj.news.map((n, i) => (
               <a
                 key={i}
@@ -873,7 +889,7 @@ export default function CollectionOverviewClient({
                 </div>
               </a>
             ))}
-          </div>
+          </ShowMoreItems>
         </section>
       )}
 

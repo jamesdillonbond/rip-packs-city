@@ -55,7 +55,9 @@ export default function SniperStatsBar(props: {
   const relativeBoard = relative != null && stats.total === 0;
   return (
     <div style={{ borderBottom: "1px solid var(--rpc-border)", background: "var(--rpc-surface-raised)", padding: "8px 16px" }}>
-      <div className="rpc-mono flex items-center gap-6 flex-wrap" style={{ maxWidth: "var(--max-width)", margin: "0 auto", color: "var(--rpc-text-muted)" }}>
+      {/* `.rpc-sn-stats`: on a phone the 24px gap between figures also sat between the
+          wrapped lines, so five figures and the stamp were 115px tall; the rows close up there. */}
+      <div className="rpc-sn-stats rpc-mono flex items-center gap-6 flex-wrap" data-testid="sniper-stats" style={{ maxWidth: "var(--max-width)", margin: "0 auto", color: "var(--rpc-text-muted)" }}>
         {relativeBoard ? (
           relative.state === "ok" ? (
             <span><span style={{ color: "var(--rpc-text-primary)", fontWeight: 600 }}>{relative.count}{relative.capped ? "+" : ""}</span> tier-median deals</span>

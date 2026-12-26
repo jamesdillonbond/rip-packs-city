@@ -356,6 +356,36 @@ describe("Sniper tab: the four actions fit one phone line, and nothing loses its
   })
 })
 
+// 12-26 9:47 AM, "Keep going". The first deal on a phone was at 751px on Top Shot (824 on
+// Pinnacle): two rows of tier tabs (92px; Pinnacle's variants 284px) and a stats strip whose 24px
+// gap between figures also sat between its wrapped lines (115px). Measured with these rules on
+// the live page: 659px on Top Shot, 729 at 320px (was 869).
+describe("Sniper tab: tier tabs are one phone row and the stats strip closes up", () => {
+  const bar = stripComments(readFileSync("components/sniper/SniperFilterBar.tsx", "utf8"))
+  const stats = stripComments(readFileSync("components/sniper/SniperStatsBar.tsx", "utf8"))
+
+  it("the tabs scroll sideways inside their own box on a phone, and have no box on a desktop", () => {
+    expect(bar).toContain('<div className="rpc-sn-tier-row flex items-center gap-1 mb-4 flex-wrap">')
+    expect(phone).toContain(".rpc-sn-tier-row{flex-wrap:nowrap;}")
+    expect(phone).toMatch(/\.rpc-sn-tiers\{display:flex;gap:4px;flex:110;min-width:0;overflow-x:auto;scrollbar-width:none;[^}]*\}/)
+    expect(phone).toContain(".rpc-sn-tiers.rpc-chip,.rpc-sn-filters-toggle{flex:00auto;white-space:nowrap;}")
+    expect(rest).toContain(".rpc-sn-tiers{display:contents;}")
+    expect(rest).not.toContain("rpc-sn-tier-row")
+    expect(rest).not.toContain("rpc-sn-filters-toggle")
+  })
+
+  it("a tier picked from a link is brought into the row by moving the row, never the page", () => {
+    expect(bar).toMatch(/box\.scrollLeft [-+]= /)
+    expect(bar).not.toContain("scrollIntoView")
+  })
+
+  it("the stats strip keeps its 24px between figures on a desktop and closes its lines on a phone", () => {
+    expect(stats).toContain('className="rpc-sn-stats rpc-mono flex items-center gap-6 flex-wrap"')
+    expect(phone).toContain(".rpc-sn-stats{gap:2px14px;}")
+    expect(rest).not.toContain("rpc-sn-stats")
+  })
+})
+
 describe("Sets tab with no wallet: no blank screen above the catalog links", () => {
   it("the no-wallet branch has no full-screen minimum; the loaded branch keeps it", () => {
     const src = stripComments(readFileSync("app/(collections)/[collection]/sets/CollectionSetsClient.tsx", "utf8"))
