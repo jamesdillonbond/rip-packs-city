@@ -25,3 +25,14 @@ In a quiet window, read `cron.job_run_details` for the 8:30 to 8:40 AM PT 12-26 
 
 - `rpc-topshot-split-followup` deadlock at 2:15 PM PT 12-25 (already in the 12-25 2:35 PM PT and 12-26 11:33 PM PT filings). Next run 2:15 PM PT today.
 - `pinnacle-catalog-floor-refresh` 5:45 AM PT tick: ok=false, 0 rows. Cause: Atlas SearchEditions HTTP 403 (a Cloudflare challenge) at offset 700. The five previous ticks were ok with about 2,900 rows each, and `pinnacle_render_floor_stale_hours` is 6.9 (breach 30). Re-file only if the 11:45 AM PT tick also fails.
+
+## Added 8:40 AM PT by the design-pass session (Cowork cloud) — a deploy landed in the same minutes
+
+A fact this filing does not list, offered as a candidate and not as the cause:
+
+- This session pushed code commit `03728cb6e` at 8:29 AM PT (phone design pass, ledger 12-26 8:29 AM PT). The new build was serving by 8:36 AM PT. A production deploy empties the page cache, so the first few hundred page views after it are fresh database renders (pacing rule 1, `docs/reference/autonomous-tasks.md`).
+- From 8:36 to 8:39 AM PT this session then loaded about 25 pages one at a time to check the change (the two trade-in boards, Below FMV, Fast Break, Sniper, a binder).
+- The read before the push: 1 statement-timeout kill in the prior 65 minutes, against 0, 5 and 1 on the three days before; no other deploy in the prior 30 minutes.
+- At 8:39 AM PT the database showed 1 session waiting on IO and 2 active. The spell was over.
+
+So the comparison this filing asks for should also ask whether the same minute on 12-19 to 12-25 had a deploy just before it. If the autovacuum and the refresh pair up on days with no deploy, the deploy is not needed to explain it.
