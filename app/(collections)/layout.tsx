@@ -34,7 +34,6 @@ export default async function CollectionLayout(props: any) {
            title row stays in the page for screen readers and crawlers (it is the tab pages' h1) but
            takes no room. Measured at 390 px on /nba-top-shot/overview: content began at 532 px, now ~400. */
         @media(max-width:640px){
-          .rpc-coll-ticker[data-ticker-status="live"]{display:none!important;}
           .rpc-coll-crumb{display:none!important;}
           .rpc-coll-titlerow{position:absolute!important;width:1px;height:1px;padding:0!important;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
         }

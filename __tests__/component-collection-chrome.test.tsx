@@ -31,6 +31,18 @@ vi.mock("@/components/CollectionHeading", () => ({
   ),
 }))
 
+// A closed market, on demand. CLOSED_MARKETS is empty today (UFC reopened on Aptos, 11-26), and
+// the ticker now renders ONLY for a closed market, so its one surviving branch needs one.
+const market = vi.hoisted(() => ({ closedSlug: null as string | null }))
+vi.mock("@/lib/market-closed", async (orig) => {
+  const actual = await orig<typeof import("@/lib/market-closed")>()
+  return {
+    ...actual,
+    closedMarket: (slug: string | null | undefined) =>
+      slug && slug === market.closedSlug ? { closedOn: "2026-05-13", venue: "UFC Strike" } : actual.closedMarket(slug),
+  }
+})
+
 import { CollectionTicker, CollectionBanner } from "@/components/collection-chrome"
 import { getCollection, type Collection } from "@/lib/collections"
 
@@ -38,41 +50,46 @@ const TOPSHOT = getCollection("nba-top-shot")!
 const UFC = getCollection("ufc")! // carries a BETA badge in the registry
 const PANINI = getCollection("panini-blockchain")! // chain: "panini"
 
-afterEach(() => cleanup())
+afterEach(() => {
+  cleanup()
+  market.closedSlug = null
+})
 
-describe("CollectionTicker — items + marquee doubling", () => {
-  it("renders a collection's own ticker items, each doubled for a seamless loop", () => {
-    const { container } = render(<CollectionTicker collection={TOPSHOT} />)
-    // The LIVE pill anchors the ticker.
-    expect(container.textContent).toContain("LIVE")
-    // nba-top-shot has 5 mapped items; the marquee renders [...items, ...items].
-    const spans = container.querySelectorAll("span")
-    expect(spans.length).toBe(10)
-    // A representative item appears (and appears twice, from the doubling).
-    const analyzerCount = Array.from(spans).filter((s) =>
-      s.textContent?.includes("COLLECTION ANALYZER"),
-    ).length
-    expect(analyzerCount).toBe(2)
-  })
-
-  it("keeps each collection's distinct copy (Golazos uses the ⚽ set)", () => {
+// ⚠ INVERTED 2026-12-25 (Trevor: "Do it all", on "keep it on desktop or drop it everywhere").
+// These three pinned the feature-blurb marquee: a collection's own five lines, doubled; Golazos's
+// own copy; a generic line for an unmapped collection. The bar is gone for every trading
+// collection, at every width, and the per-collection lists were deleted with it.
+describe("CollectionTicker — a trading collection has no ticker", () => {
+  it("renders nothing for a trading collection, mapped or not", () => {
     const golazos = getCollection("laliga-golazos")!
-    const { container } = render(<CollectionTicker collection={golazos} />)
-    expect(container.textContent).toContain("⚽")
-    expect(container.textContent).toContain("100x-floor")
+    const unknown = { ...TOPSHOT, id: "totally-unmapped-collection", label: "Mystery" } as Collection
+    for (const c of [TOPSHOT, golazos, PANINI, unknown]) {
+      const { container } = render(<CollectionTicker collection={c} />)
+      expect(container.innerHTML, c.id).toBe("")
+      cleanup()
+    }
   })
 
-  // INVERTED 2026-10-10 — this pinned the fallback to Top Shot's item set, so
-  // an unmapped collection (the registry's "rwa") rendered Top Shot's
-  // badge-filter copy under its own name. It now gets the honest generic line —
-  // still never an empty marquee.
-  it("an unmapped collection id gets the generic line, never Top Shot's items", () => {
-    const unknown = { ...TOPSHOT, id: "totally-unmapped-collection", label: "Mystery" } as Collection
-    const { container } = render(<CollectionTicker collection={unknown} />)
+  it("the feature-blurb lists are gone from the source, not just unrendered", async () => {
+    const { readFileSync } = await import("node:fs")
+    const src = readFileSync("components/collection-chrome.tsx", "utf8")
+    expect(src).not.toContain("TICKER_ITEMS")
+    expect(src).not.toMatch(/COLLECTION ANALYZER|PACK EV CALCULATOR|COLLECTOR INTELLIGENCE/)
+    // No "LIVE" pill either: a closed market's label is the only one left to draw.
+    expect(src).not.toMatch(/>\s*LIVE\s*</)
+  })
+
+  it("a closed market keeps its bar: the fact, doubled for a seamless loop, and no feature blurb", () => {
+    market.closedSlug = "ufc"
+    const { container } = render(<CollectionTicker collection={UFC} />)
+    const bar = container.querySelector(".rpc-coll-ticker")!
+    expect(bar.getAttribute("data-ticker-status")).toBe("notice")
+    expect(container.textContent).toContain("CLOSED")
+    expect(container.textContent).toContain("UFC STRIKE MARKET CLOSED 13 MAY 2026")
     const spans = container.querySelectorAll("span")
-    expect(spans.length).toBe(2) // one generic item, doubled
-    expect(container.textContent).toContain("MYSTERY — COLLECTOR INTELLIGENCE")
-    expect(container.textContent).not.toContain("COLLECTION ANALYZER")
+    expect(spans.length).toBe(8) // four closed-market lines, doubled
+    expect(Array.from(spans).filter((x) => x.getAttribute("aria-hidden") === "true").length).toBe(4)
+    expect(container.textContent).not.toMatch(/\bLIVE\b/)
   })
 })
 
@@ -150,19 +167,5 @@ describe("CollectionBanner — composition", () => {
     expect(getByTestId("switcher")).toBeTruthy()
     expect(getByTestId("tab-bar")).toBeTruthy()
     expect(Array.from(container.querySelectorAll("a")).some((a) => a.getAttribute("href")?.startsWith("/login"))).toBe(false)
-  })
-})
-
-// 2026-09-25: the Candy ticker carried "WALLET + PACK TOOLS — coming behind this
-// overview" after both tabs shipped, and a platform comparative ("the highest
-// sales-backed share") that the headline metric had falsified. Pin the ABSENCE.
-describe("Candy MLB ticker makes no claim its tabs or metrics contradict", () => {
-  it("no 'coming' line for a tool that exists, no platform-wide comparative", async () => {
-    const { readFileSync } = await import("node:fs")
-    const src = readFileSync("components/collection-chrome.tsx", "utf8")
-    const block = /"candy-mlb": \[([\s\S]*?)\]/.exec(src)?.[1] ?? ""
-    expect(block.length).toBeGreaterThan(0)
-    expect(block).not.toMatch(/coming/i)
-    expect(block).not.toMatch(/highest|best on the platform|most on the platform/i)
   })
 })

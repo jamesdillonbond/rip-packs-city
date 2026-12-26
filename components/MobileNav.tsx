@@ -7,8 +7,9 @@ import { readRecordedLastCollection, subscribeLastCollection } from "@/lib/activ
 import { getCollection, type CollectionPage } from "@/lib/collections";
 import { accentText } from "@/lib/accent-text";
 import { IA_GROUPS, MOBILE_GROUP_IDS, collectionPageAddress, type IaGroupId } from "@/lib/ia";
+import SiteMenu, { MOBILE_NAV_HEIGHT } from "@/components/SiteMenu";
 
-const NAV_HEIGHT = 60;
+const NAV_HEIGHT = MOBILE_NAV_HEIGHT;
 const ICON_SIZE = 22;
 
 // ⭐ RE-SLOTTED 2026-09-28 (Trevor's call): HOME · MY BINDER · MARKET · SNIPER.
@@ -30,6 +31,14 @@ const ICON_SIZE = 22;
 // are one family of stroke SVGs now, drawn in `currentColor`, so the whole tab
 // turns red.
 
+// ⭐ RE-SLOTTED 2026-12-25 (Trevor, 7:19 PM PT: "Do it all", on "should the menu take that slot
+// instead of sitting in the header"): MENU · MY BINDER · MARKET · PACKS · INSIGHTS. HOME
+// duplicated the logo at the top of every page. In a month of use (30 days to 12-25) the trade
+// room, the Trade Block and Compare had no engaged visitor, Alerts 2 and Help 1: on a phone they
+// were reachable only from the footer. MENU is not a destination: it opens the site menu sheet
+// (components/SiteMenu.tsx: every group and page of lib/ia.ts, and a Home link), stays on screen
+// under the open sheet, and closes it on a second tap.
+//
 // Which tab owns the current route — by DESTINATION, not by string coincidence.
 //
 // ⚠ The pre-09-12 rule was `segments[1] === key`, and it (a) lit nothing on most
@@ -57,13 +66,13 @@ const BINDER_PAGES = new Set(["collection"]);
 const MARKET_PAGES = new Set(["market", "sniper", "hot-floors"]);
 const PACKS_PAGES = new Set(["packs", "pack-sniper"]);
 
-export type MobileTab = "home" | "market" | "packs" | "insights" | "binder";
+/** A DESTINATION tab. MENU is not one: it is a button, and no route makes it the current page. */
+export type MobileTab = "market" | "packs" | "insights" | "binder";
 
 /** A registry group the bar renders as a tab (MOBILE_GROUP_IDS; Trade is not one). */
 type MobileGroupTab = Extract<MobileTab, IaGroupId>;
 
 export function activeTabFor(pathname: string, pageSegment: string, isCollectionRoute: boolean): MobileTab | null {
-  if (pathname === "/") return "home";
   if (pathname === "/sniper" || pathname === "/market") return "market";
   if (pathname === "/insights" || pathname.startsWith("/insights/")) return "insights";
   if (!isCollectionRoute) return null;
@@ -81,10 +90,10 @@ const stroke = {
   strokeLinejoin: "round" as const,
 };
 
-function TabIcon({ tab }: { tab: MobileTab }) {
+function TabIcon({ tab }: { tab: MobileTab | "menu" }) {
   return (
     <svg width={ICON_SIZE} height={ICON_SIZE} viewBox="0 0 24 24" aria-hidden="true" focusable="false" {...stroke}>
-      {tab === "home" && <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />}
+      {tab === "menu" && <path d="M4 6.5h16M4 12h16M4 17.5h16" />}
       {tab === "binder" && (
         <>
           <rect x="6" y="3" width="14" height="18" rx="2" />
@@ -105,6 +114,40 @@ function TabIcon({ tab }: { tab: MobileTab }) {
         </>
       )}
     </svg>
+  );
+}
+
+// ⚠ The tap target is the ELEMENT box, not the bar. Measured 2026-08-22
+// at 390x844, tabs hugging their glyph were as small as 26x32 — under
+// the 44px floor (WCAG 2.5.5) in both axes. Stretch to the bar's height,
+// share its width, and keep a 44px minimum. Do not swap to a fixed
+// height — alignSelf:stretch stays correct if NAV_HEIGHT moves.
+function tabStyle(color: string): React.CSSProperties {
+  return {
+    flex: "1 1 0",
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
+    justifyContent: "center",
+    alignSelf: "stretch",
+    minWidth: 44,
+    gap: 3,
+    textDecoration: "none",
+    color: accentText(color),
+    transition: "color var(--transition-fast)",
+    padding: "0 6px",
+  };
+}
+
+// ⚠ Never `--rpc-text-ghost` for a tab at rest: it measures 1.80 : 1 against the
+// nav's `--rpc-surface`. `--rpc-text-secondary` measures 6.25 : 1 and is
+// theme-aware. (`--rpc-text-muted` is 4.08 — under the 4.5 floor.)
+const TAB_ON = "var(--rpc-red)";
+const TAB_OFF = "var(--rpc-text-secondary)";
+
+function TabLabel({ children, strong }: { children: React.ReactNode; strong: boolean }) {
+  return (
+    <span style={{ fontSize: 10, letterSpacing: "0.06em", fontWeight: strong ? 800 : 600, whiteSpace: "nowrap" }}>{children}</span>
   );
 }
 
@@ -146,9 +189,9 @@ export default function MobileNav() {
   // never point a tab at auth-gated /dashboard (a login wall from the first
   // tap, R36).
   const tabs: { key: MobileTab; label: string; href: string; page?: CollectionPage }[] = [
-    { key: "home", label: "HOME", href: "/" },
-    // ⭐ 2026-11-07 (Trevor, 8:01 AM PT): MY BINDER sits second, between HOME and
-    // MARKET — the personal page first, then the header's groups in header order.
+    // ⭐ 2026-11-07 (Trevor, 8:01 AM PT): MY BINDER sits second, before MARKET —
+    // the personal page first, then the header's groups in header order. (The
+    // first slot was HOME until 12-25; it is the MENU button, drawn below.)
     { key: "binder", label: "MY BINDER", href: `/${collection}/collection`, page: "collection" },
     // 2026-11-07 (handoff 11-06 item 27 residue): the group tabs come FROM the
     // registry (lib/ia.ts MOBILE_GROUP_IDS → IA_GROUPS), in its order, with the
@@ -189,47 +232,35 @@ export default function MobileNav() {
       }}
       className="rpc-mobile-nav"
     >
+      {/* MENU: a button, not a link. It opens the site menu sheet, which ends above this bar, so
+          the tab stays in reach and a second tap closes the sheet. Its visible text is its name. */}
+      <SiteMenu
+        trigger={({ open, toggle, controls }) => (
+          <button
+            type="button"
+            data-site-menu-button
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            aria-controls={controls}
+            onClick={toggle}
+            style={{ ...tabStyle(open ? TAB_ON : TAB_OFF), background: "none", border: "none", cursor: "pointer", font: "inherit" }}
+          >
+            <TabIcon tab="menu" />
+            <TabLabel strong={open}>MENU</TabLabel>
+          </button>
+        )}
+      />
       {tabs.map((tab) => {
         const isActive = activeTab === tab.key;
-        // ⚠ Never `--rpc-text-ghost` here: it measures 1.80 : 1 against the
-        // nav's `--rpc-surface`. `--rpc-text-secondary` measures 6.25 : 1 and is
-        // theme-aware. (`--rpc-text-muted` is 4.08 — under the 4.5 floor.)
-        const color = isActive ? "var(--rpc-red)" : "var(--rpc-text-secondary)";
+        const color = isActive ? TAB_ON : TAB_OFF;
         const inner = (
           <>
             <TabIcon tab={tab.key} />
-            <span
-              style={{
-                fontSize: 10,
-                letterSpacing: "0.06em",
-                fontWeight: isActive ? 800 : 600,
-                whiteSpace: "nowrap",
-              }}
-            >
-              {tab.label}
-            </span>
+            <TabLabel strong={isActive}>{tab.label}</TabLabel>
           </>
         );
 
-        // ⚠ The tap target is the ELEMENT box, not the bar. Measured 2026-08-22
-        // at 390x844, tabs hugging their glyph were as small as 26x32 — under
-        // the 44px floor (WCAG 2.5.5) in both axes. Stretch to the bar's height,
-        // share its width, and keep a 44px minimum. Do not swap to a fixed
-        // height — alignSelf:stretch stays correct if NAV_HEIGHT moves.
-        const baseStyle: React.CSSProperties = {
-          flex: "1 1 0",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          alignSelf: "stretch",
-          minWidth: 44,
-          gap: 3,
-          textDecoration: "none",
-          color: accentText(color),
-          transition: "color var(--transition-fast)",
-          padding: "0 6px",
-        };
+        const baseStyle = tabStyle(color);
 
         // A collection-scoped tab (MY BINDER, PACKS) whose
         // collection lacks that page renders inert rather than linking to a page that does not

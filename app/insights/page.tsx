@@ -683,9 +683,11 @@ export default async function InsightsIndexPage() {
 
       <section className="rpc-ins-hero">
         <div className="rpc-ins-eyebrow">Rip Packs City · Public Insights</div>
-        <h1 className="rpc-ins-h1">Things Top Shot won&apos;t tell you.</h1>
+        {/* 2026-12-25 (Trevor: "Do it all"): was "Things Top Shot won't tell you." over boards for nine
+            collections. The words are the Insights group's own job line in lib/ia.ts. */}
+        <h1 className="rpc-ins-h1">What the marketplaces won&apos;t tell you.</h1>
         <p className="rpc-ins-lede">
-          Boards built from the data the marketplaces don&apos;t show you.
+          Boards built from real sales, listings and pack pulls.
           Free, no signup.
         </p>
         <InsightsWalletSearch />

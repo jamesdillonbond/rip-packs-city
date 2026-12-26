@@ -4,7 +4,6 @@ import RpcLogo from "@/components/RpcLogo"
 import TopNav from "@/components/TopNav"
 import ThemeToggle from "@/components/ThemeToggle"
 import GlobalSearch from "@/components/search/GlobalSearch"
-import SiteMenu from "@/components/SiteMenu"
 
 // Site-wide sticky header (no collection dependency). Extracted from the
 // (collections) group layout so top-level routes OUTSIDE that group — e.g.
@@ -23,12 +22,11 @@ export default function GlobalSiteHeader() {
         <TopNav />
         <div style={{ flex: 1 }} />
         <GlobalSearch />
-        {/* 2026-12-25: under 768 px the theme switch moves into the menu sheet (and stays in the
-            footer), and the menu button takes its place at the end of the row: the whole site map,
-            which a phone could reach only from the footer (components/SiteMenu.tsx). */}
+        {/* 2026-12-25: under 768 px the theme switch is in the menu sheet (and the footer), not in
+            this row. The menu itself opens from the phone bar's first tab (components/MobileNav.tsx);
+            it sat here as a button for three deploys that day, until Trevor's call moved it. */}
         <span className="rpc-gsh-theme" style={{ display: "inline-flex" }}><ThemeToggle /></span>
         <SignOutButton />
-        <SiteMenu />
       </div>
       {/* 2026-11-09: the row was overflow:hidden (07-05), and the TopNav hover
           menus are absolutely positioned BELOW it (top:100%), so every menu

@@ -12,25 +12,31 @@
 // engaged browsers on every device by the demand read), and over the same 30 days the trade room,
 // the Trade Block and Compare had no engaged visitor on any device, Alerts 2 and Help 1.
 //
-// WHAT. A menu button in the site header, drawn under 768 px only, that opens a full-screen
-// sheet: the collections, then every job group from lib/ia.ts with its pages, then Help, the
-// theme switch and the account doors. It renders FROM the registry, like the header, the phone
-// bar and the footer, so a page added to a group is in this menu with no edit here.
+// WHAT. A full-screen sheet: the collections, then every job group from lib/ia.ts with its pages,
+// then Home, Help, the theme switch and the account doors. It renders FROM the registry, like the
+// header, the phone bar and the footer, so a page added to a group is in this menu with no edit here.
 //
-// It is a dialog (useModalA11y: focus moves in, Tab stays in, Escape closes, focus returns to
-// the button). Choosing a link closes it; so does a route change.
+// WHERE IT OPENS FROM. The phone bar's first tab, MENU (components/MobileNav.tsx), since Trevor's
+// call of 12-25 7:19 PM PT ("the menu take that slot instead of sitting in the header"; the slot
+// was HOME, which duplicated the logo). This component draws no button of its own: the caller
+// passes `trigger`, and gets the open state and a toggle. For its first three deploys it was a
+// button in the site header.
 //
-// ⚠ THE SHEET IS PORTALED TO <body>, and that is load-bearing. The button lives in the site
-// header, which is position: sticky with z-index 100, and that makes the header a stacking
-// context: a sheet rendered inside it is ranked against the rest of the page as 100, whatever
-// z-index it carries itself. On the first deploy (12-25, read on the live site at 390 px) the
-// phone bar (z-index 200) and the concierge launcher (9000) were painted over the open menu.
-// jsdom has no stacking, so no unit test can see this; the test pins that the sheet is not a
-// descendant of the element the menu is mounted in.
+// The sheet stops above the phone bar, so the bar stays on screen: MENU shows as the open tab and
+// a second tap closes the sheet. It is a dialog (useModalA11y: focus moves in, Tab stays in,
+// Escape closes, focus returns to the trigger). Choosing a link closes it; so does a route change.
+//
+// ⚠ THE SHEET IS PORTALED TO <body>, and that is load-bearing. Its trigger lives inside chrome
+// that is its own stacking context (the phone bar is position: fixed with z-index 200; the site
+// header it first lived in is sticky with z-index 100), and a sheet rendered inside such an
+// element is ranked against the rest of the page as that element, whatever z-index it carries
+// itself. On the first deploy (12-25, read on the live site at 390 px) the phone bar and the
+// concierge launcher were painted over the open menu. jsdom has no stacking, so no unit test can
+// see this; the test pins that the sheet is not a descendant of the element the menu is mounted in.
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { useCallback, useEffect, useId, useState, useSyncExternalStore } from "react"
+import { useCallback, useEffect, useId, useState, useSyncExternalStore, type ReactNode } from "react"
 import { createPortal } from "react-dom"
 import { getSupabaseBrowser } from "@/lib/auth/supabase-client"
 import { getCollection, listedCollections } from "@/lib/collections"
@@ -41,20 +47,29 @@ import { useModalA11y } from "@/lib/hooks/useModalA11y"
 import { signinHref, signupHref } from "@/components/auth/AccountCta"
 import ThemeToggle from "@/components/ThemeToggle"
 
+/** The phone bar's height. components/MobileNav.tsx draws the bar at this height; the sheet ends above it. */
+export const MOBILE_NAV_HEIGHT = 60
+
+export type SiteMenuTrigger = {
+  /** True while the sheet is open on this page. */
+  open: boolean
+  /** Opens the sheet, or closes it when it is open. */
+  toggle: () => void
+  /** The sheet's id while it is open, for aria-controls. */
+  controls: string | undefined
+}
+
 const noRecord = () => null
 
 const CSS = `
-.rpc-site-menu-btn{display:none;align-items:center;justify-content:center;flex-shrink:0;width:36px;height:36px;
-  border:1px solid var(--rpc-border);border-radius:8px;background:var(--rpc-surface);color:var(--rpc-text-primary);cursor:pointer;position:relative;}
-@media (max-width:767.98px){
-  .rpc-site-menu-btn{display:inline-flex;}
-}
+/* The sheet ends where the phone bar begins (the bar is the only place it opens from), so the
+   bar's MENU tab stays in reach to close it. */
 /* Above everything else on the page, the concierge launcher included. The launcher is zIndex 9999
    in components/SupportChat.tsx, not the --z-chat token (9000) this number was first set against:
    on the second deploy it still floated over the open menu. Pinned against that file by test. */
-.rpc-site-menu{position:fixed;inset:0;z-index:10000;background:var(--rpc-black);color:var(--rpc-text-primary);
+.rpc-site-menu{position:fixed;inset:0 0 calc(${MOBILE_NAV_HEIGHT}px + env(safe-area-inset-bottom, 0px)) 0;z-index:10000;background:var(--rpc-black);color:var(--rpc-text-primary);
   overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
-  padding:0 16px calc(24px + env(safe-area-inset-bottom));}
+  padding:0 16px 24px;}
 .rpc-site-menu-top{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;height:56px;
   background:var(--rpc-black);border-bottom:1px solid var(--rpc-border);margin:0 -16px;padding:0 16px;}
 .rpc-site-menu-title{font-family:var(--font-display);font-weight:900;font-size:20px;letter-spacing:0.06em;text-transform:uppercase;}
@@ -79,7 +94,7 @@ const CSS = `
 .rpc-site-menu-foot a.rpc-site-menu-primary{padding:0 16px;border-radius:6px;background:var(--rpc-red-fill);font-weight:700;}
 `
 
-export default function SiteMenu() {
+export default function SiteMenu({ trigger }: { trigger: (t: SiteMenuTrigger) => ReactNode }) {
   const pathname = usePathname() ?? "/"
   // The sheet is open ON a page: the path it was opened on. A route change (a link inside it, the
   // back button, a redirect) closes it, and it stays closed on the way back: the stored path is
@@ -140,23 +155,11 @@ export default function SiteMenu() {
 
   return (
     <>
-      <style>{CSS}</style>
-      <button
-        type="button"
-        className="rpc-site-menu-btn rpc-tap44"
-        aria-label="Menu"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-controls={open ? sheetId : undefined}
-        data-site-menu-button
-        onClick={() => setOpenOn(pathname)}
-      >
-        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-          <path d="M2 4.5h14M2 9h14M2 13.5h14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-        </svg>
-      </button>
+      {trigger({ open, toggle: () => setOpenOn(open ? null : pathname), controls: open ? sheetId : undefined })}
       {open ? createPortal(
         <div id={sheetId} ref={sheetRef} role="dialog" aria-modal="true" aria-label="Site menu" className="rpc-site-menu" tabIndex={-1} data-site-menu>
+          {/* The sheet's own rules travel with the sheet: closed, the menu renders its trigger and nothing else. */}
+          <style>{CSS}</style>
           <div className="rpc-site-menu-top">
             <span className="rpc-site-menu-title">Menu</span>
             <button type="button" className="rpc-site-menu-close" aria-label="Close menu" onClick={close}>
@@ -221,6 +224,10 @@ export default function SiteMenu() {
                 </Link>
               </>
             )}
+            {/* The phone bar's HOME tab gave its slot to this menu; the logo and this link go home. */}
+            <Link href="/" prefetch={false} onClick={close} data-site-menu-home>
+              Home
+            </Link>
             <Link href="/help/new-to-collecting" prefetch={false} onClick={close}>
               New to collecting
             </Link>

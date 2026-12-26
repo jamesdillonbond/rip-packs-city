@@ -38,17 +38,14 @@ describe("overview About copy agrees with the FMV method", () => {
 })
 
 // Same pass, the collection ticker (components/collection-chrome.tsx), rendered on every tab.
-describe("collection ticker names each collection's real mechanism", () => {
+// 2026-12-25: the feature ticker was removed (Trevor: "Do it all"), and its per-collection
+// lists with it. The two cases here read those lists (Pinnacle's sniper line; "every edition
+// priced"). What is left to pin is that the claims cannot come back through this file.
+describe("the collection chrome carries no feature-blurb copy to go false", () => {
   const chrome = stripComments(readFileSync(join(process.cwd(), "components/collection-chrome.tsx"), "utf8"))
-  const pinnacle = chrome.slice(chrome.indexOf('"disney-pinnacle": ['), chrome.indexOf('"laliga-golazos": ['))
-  it("Pinnacle's sniper is not described as relative deal scoring (that is Golazos's)", () => {
-    expect(pinnacle.length).toBeGreaterThan(100)
-    expect(pinnacle).not.toMatch(/relative deal scoring/i)
-  })
-  it("no ticker claims every edition is priced from sales alone, or that Golazos coverage is growing", () => {
-    expect(chrome).not.toMatch(/every edition priced from real secondary sales/i)
-    // 2026-11-09: no ticker line may claim a price on EVERY edition or card — the Candy catalogue
-    // widened on 11-08 and most of its editions have never sold.
+  it("has no ticker list, and none of the claims the lists once made", () => {
+    expect(chrome).not.toContain("TICKER_ITEMS")
+    expect(chrome).not.toMatch(/relative deal scoring/i)
     expect(chrome).not.toMatch(/every edition priced|FMV on every card/i)
     expect(chrome).not.toMatch(/COVERAGE — growing/)
   })

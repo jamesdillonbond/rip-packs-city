@@ -1680,6 +1680,13 @@ tr[class*="rpc-holo-"]::after { content: none !important; }
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
   }
+  /* A player page (the only --240 hero) keeps two columns at phone width: a 96px portrait beside
+     the name. Stacked, the portrait was a 240px square above the name, which began at 585px on a
+     390px screen; side by side the name is at 329 (read on the live page, rules injected, 12-25). */
+  .rpc-entity-hero.rpc-entity-hero--240 {
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 14px;
+  }
 }
 
 /* Edition page hero (2026-12-25, phone design pass). Desktop is unchanged: the slab
@@ -1737,6 +1744,45 @@ tr[class*="rpc-holo-"]::after { content: none !important; }
     order: 2;
   }
   .rpc-edition-stats {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+  }
+}
+
+/* Dashboard quick links (Market, Sniper, Insights, Alerts, Trades, My offers): chips under the
+   totals. They were 11px text links under the chart. */
+.rpc-dash-quick-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--rpc-border);
+  border-radius: 999px;
+  background: var(--rpc-surface);
+  color: var(--rpc-text-secondary);
+  text-decoration: none;
+  transition: color var(--transition-fast), border-color var(--transition-fast);
+}
+.rpc-dash-quick-link:hover,
+.rpc-dash-quick-link:focus-visible {
+  color: var(--rpc-text-primary);
+  border-color: var(--rpc-text-muted);
+}
+@media (max-width: 640px) {
+  .rpc-dash-quick-link {
+    min-height: 44px;
+    padding: 0 14px;
+  }
+}
+
+/* Pack history's summary tiles (purchased, ripped, sealed, sold, spent, proceeds, ripped value, net). */
+.rpc-packhist-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+@media (max-width: 640px) {
+  .rpc-packhist-stats {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 8px;
   }

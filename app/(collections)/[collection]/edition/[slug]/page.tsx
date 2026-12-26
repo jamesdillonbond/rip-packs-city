@@ -1191,13 +1191,6 @@ export default async function EditionPage(
         </div>
       </section>
 
-      {/* ── Upstream prose ──────────────────────────────────────────────── */}
-      {editionDescription && (
-        <p style={{ margin: "12px 2px 0", fontSize: 14, lineHeight: 1.65, color: "var(--rpc-text-secondary)", maxWidth: 760 }}>
-          {editionDescription}
-        </p>
-      )}
-
       {/* ── Parallel tier switcher (top of hero) ─────────────────────────── */}
       {/* Prominent quick-jump between parallel printings of the same play; the
           fuller "Parallel Printings" card grid stays lower on the page. */}
@@ -1414,6 +1407,16 @@ export default async function EditionPage(
           />
         )}
       </section>
+
+      {/* ── Upstream prose ──────────────────────────────────────────────────────
+          2026-12-25: moved from above the price tiles to below them. A month of use says an
+          edition page is a landing for its price (138 landings, 119 of them one page); on a
+          phone this paragraph was 12 lines between the Moment and the first number. */}
+      {editionDescription && (
+        <p style={{ margin: "12px 2px 0", fontSize: 14, lineHeight: 1.65, color: "var(--rpc-text-secondary)", maxWidth: 760 }}>
+          {editionDescription}
+        </p>
+      )}
 
       {/* ── Value estimate for a thin parallel (2026-09-30) ─────────────────
           NOT the FMV and never presented as one: its own label, its basis in

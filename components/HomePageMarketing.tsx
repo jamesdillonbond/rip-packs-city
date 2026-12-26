@@ -9,7 +9,6 @@ import RpcLogo from "@/components/RpcLogo";
 import GlobalSearch from "@/components/search/GlobalSearch";
 import SiteFooter from "@/components/SiteFooter";
 import PinwheelDivider from "@/components/visual/PinwheelDivider";
-import SiteMenu from "@/components/SiteMenu";
 import HomeFmvPreview from "@/components/HomeFmvPreview";
 import LiveChallengeBanner from "@/components/challenges/LiveChallengeBanner";
 import { publishedCollections } from "@/lib/collections";
@@ -90,9 +89,8 @@ function HomeHeader() {
               not /dashboard: /dashboard is gated and bounced through proxy.ts. */}
           <AccountCta surface="home_header" size="md" />
         </nav>
-        {/* 2026-12-25: at phone width every link in the nav above is hidden; the menu button is the
-            way to the rest of the site (components/SiteMenu.tsx; drawn under 768 px only). */}
-        <SiteMenu />
+        {/* 2026-12-25: at phone width every link in the nav above is hidden; the way to the rest of
+            the site is the phone bar's MENU tab (components/MobileNav.tsx). */}
       </div>
     </header>
   );
@@ -126,6 +124,10 @@ export function coveringSentence(labels: string[]): string {
 // Neither told a visitor something they could use or check, and at phone width they were two
 // screens between the search box and the first thing to tap. The page was 11 screens at 390 px.
 
+// 2026-12-25 (Trevor: "Do it all"): seven bullets became four. The three that went (liquidity
+// ratings, deal sniping, the set bottleneck finder) are tools, and this section's heading is
+// "A price you can check": what is left is what the price is built from. The tools are one tap
+// away in the cards above and in the menu.
 const DEPTH_BULLETS: Array<{ icon: string; copy: string }> = [
   { icon: "◈", copy: "Outlier-filtered FMV with distributional shape (p10 / p50 / p90)." },
   // Deep-audit R105 (2026-09-18): this bullet once read "1-of-1 = 12×, low serials = 4.5×, last mint =
@@ -138,10 +140,7 @@ const DEPTH_BULLETS: Array<{ icon: string; copy: string }> = [
   // /99 Rare, 10.2× on a 15,000 Common, 12.8× on a /25 Legendary) — so a flat number is false for
   // most editions. Pinned by __tests__/homepage-serial-premium-copy-matches-the-model.test.ts.
   { icon: "▲", copy: "Special-serial premiums fitted to real sales — #1, perfect-mint and jersey-match serials, each priced by tier and mint size, not one flat multiplier." },
-  { icon: "≋", copy: "Liquidity ratings on every edition based on 30-day depth." },
-  { icon: "⚡", copy: "Real-time deal sniping on Top Shot." },
   { icon: "✦", copy: "Badge-aware pricing — Top Shot Debut, Rookie Year, Championship, Fresh." },
-  { icon: "◉", copy: "Set bottleneck finder — cheapest path to completion." },
   // NOT "buy / skip recommendations": RPC does not make buy/sell calls — the
   // concierge system prompt bans that phrasing outright. What actually ships is
   // the typical-pull median alongside EV-vs-retail, which is the honest claim.
@@ -245,18 +244,14 @@ export default function HomePageMarketing() {
           .rpc-home-trophy-grid{grid-template-columns:1fr;gap:24px;}
           .rpc-home-trust-grid{grid-template-columns:1fr;gap:14px;}
           .rpc-home-nav a{display:none;}
-          /* This header hides its nav links at 768 px and under; the menu button's own rule starts
-             just below 768, so the one width in between (an iPad held upright) gets it here. */
-          .rpc-home-header-inner .rpc-site-menu-btn{display:inline-flex;}
           /* Every link in the nav is hidden here, so the nav is an empty box that still takes a gap. */
           .rpc-home-nav{display:none !important;}
           .rpc-home-header-inner{padding:0 14px;}
           .rpc-home-hero{min-height:auto !important;justify-content:flex-start !important;padding-top:40px;padding-bottom:48px;}
         }
-        /* 2026-12-25: with the menu button in the row, the logo, the handle, the search box and the
-           button ran 30 px past a 320 px screen and the page scrolled sideways (caught by
-           e2e/mobile-layout.spec.ts on the first deploy). The handle is decorative beside the logo;
-           the site header on every other page drops it at phone width too. */
+        /* 2026-12-25: the handle is decorative beside the logo; the site header on every other page
+           drops it at phone width too. (It was first dropped here to fit a menu button into the row
+           at 320 px; the button has since moved to the phone bar.) */
         @media (max-width:480px){
           .rpc-home-header-label{display:none;}
           .rpc-home-header-inner{gap:8px !important;}
@@ -569,9 +564,8 @@ export default function HomePageMarketing() {
                   maxWidth: 460,
                 }}
               >
-                Pin your 6 best Moments from any collection, add a caption to each, and get a page
-                and social card of your own — rippackscity.com/profile/<span style={{ color: "var(--rpc-text-primary)" }}>you</span>/trophy-case.
-                Post it on X or drop it in Discord; the card unfurls with your slabs on it.
+                Pin your 6 best Moments from any collection and get a page and social card of your
+                own to post on X or drop in Discord.
               </p>
               <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
                 <Link

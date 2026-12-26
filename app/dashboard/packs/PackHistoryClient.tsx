@@ -627,7 +627,10 @@ export default function PackHistoryClient() {
             {/* Coverage is computed once in `packCoverage` (module scope, unit
                 tested) because the collection tabs below publish the SAME
                 subtraction and must withhold with these tiles, not after them. */}
-            <section style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 10 }}>
+            {/* The grid is .rpc-packhist-stats in app/rpc-tokens.css: two across at phone width, where
+                auto-fit at 180px gave one tile per row (940px of eight tiles on a signed-in account,
+                read 12-25; two across is 664). */}
+            <section className="rpc-packhist-stats">
                   <PacksPurchasedStat
                     purchased={t.packs_purchased}
                     primary={t.primary_drops}

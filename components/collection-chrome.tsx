@@ -13,101 +13,24 @@ import { CollectionTabBar } from "@/components/collection-tab-bar"
 import CollectionSwitcher from "@/components/CollectionSwitcher"
 import CollectionHeading from "@/components/CollectionHeading"
 import { tickerItems, tickerStatusLabel, TICKER_STATUS_LIVE } from "@/lib/collection/closed-market-chrome"
-import { ownLookup } from "@/lib/safe-lookup"
 import { accentText } from "@/lib/accent-text"
 
-// ── Ticker ─────────────────────────────────────────────────────────────────────
-const TICKER_ITEMS: Record<string, string[]> = {
-  "nba-top-shot": [
-    "⚡ COLLECTION ANALYZER — FMV + marketplace asks + badge intel",
-    "⚡ PACK EV CALCULATOR — expected value vs price",
-    "⚡ SNIPER — real-time deals below FMV",
-    "⚡ BADGE FILTERS — filter any view by Top Shot Debut · Fresh · Rookie Year",
-    "⚡ SET TRACKER — completion + bottleneck finder",
-  ],
-  "nfl-all-day": [
-    "⚡ COLLECTION ANALYZER — FMV + marketplace asks + badge intel",
-    "⚡ PACK EV CALCULATOR — expected value vs drop price",
-    "⚡ SNIPER — live deals below FMV",
-    "⚡ BADGE FILTERS — Debut · Rookie Year · Rookie Mint, on any view",
-    "⚡ SET TRACKER — completion progress + bottleneck finder",
-  ],
-  "disney-pinnacle": [
-    "✨ COLLECTION ANALYZER — FMV + active listing prices",
-    "✨ SNIPER — pins listed below their recent sales",
-    "✨ MARKET — sortable feed of every listing, filter by variant",
-    "✨ ANALYTICS — tier + franchise volume trends",
-    // 2026-10-22: was "THIN-VOLUME MODEL — relative deal scoring", which is the GOLAZOS sniper's
-    // mechanism; Pinnacle's discounts against FMV and refuses a one-sale price as an anchor
-    // (lib/sniper/pinnacle.ts).
-    "✨ THIN-SALE GUARD — a price drop needs 3 recent sales behind it",
-  ],
-  "laliga-golazos": [
-    "⚽ COLLECTION ANALYZER — relative deal scoring + FMV",
-    "⚽ SNIPER — floor deals with 100x-floor outlier filter",
-    "⚽ MARKET — sort every listing by discount, price, or recency",
-    "⚽ ANALYTICS — tier + club volume trends",
-    // 2026-10-22: was "growing" — Golazos HIGH/MEDIUM has sat at ~1 % for weeks by design (an
-    // illiquid market is labelled, not forced; roadmap §2).
-    "⚽ FMV — from real Flow sales where Golazos trades; thin editions labelled",
-  ],
-  "ufc": [
-    // 2026-11-26: UFC reopened on Aptos. "below market" was false by construction — UFC FMV is
-    // capped at the live Aptos ask, so nothing sits below it (lib/sniper/ufc-aptos.ts).
-    "⚡ TWO CHAINS — Flow and Aptos holdings, sales and asks, each tagged",
-    "⚡ SNIPER — every live Aptos ask on Rarible against RPC FMV",
-    "⚡ BINDER — search a Flow or Aptos wallet; one total across both",
-  ],
-  // 2026-09-25: two lines here had gone false. "The highest sales-backed share
-  // on the platform" read 18.4% HIGH/MEDIUM against Top Shot's 55.1% (a floor
-  // dump on 09-20/21 made recent sales disagree), and "wallet + pack tools —
-  // coming" sat on every tab after both tabs had shipped. The list now names
-  // tools that exist and makes no comparative a later reading can falsify.
-  "candy-mlb": [
-    // 2026-10-22: was "every edition priced from real secondary sales" — Candy also prices from a
-    // confirmed live ask, and no Candy sale has been indexed since 10-11 (#58).
-    // 2026-11-09: "every edition priced" and "FMV on every card" went false on 11-08, when every
-    // legacy Candy collection was catalogued: 190 of ~22.8k Candy editions carry a price (a Candy
-    // edition is priced once it has a sale). The lines now say what a price is built from.
-    // 2026-12-06: the section has been "Candy" since 11-26 (nine brands), but this ticker still said
-    // "CANDY MLB" and offered a "100-player checklist" on every DC, NASCAR and Getty page. The MLB-only
-    // tools now say which set they cover; the cheapest-ask line is new that day (OpenSea asks got a link).
-    "⚾ CANDY ON SOLANA — MLB, DC, NASCAR and six more brands; prices come from each edition's own secondary sales or a confirmed ask",
-    "⚾ COLLECTION ANALYZER — paste a Solana wallet to see every card, with FMV where one exists",
-    "⚾ CHEAPEST ASK — edition pages link the lowest confirmed listing on Magic Eden or OpenSea",
-    "⚾ SET TRACKER — 2026 MLB Base Series: 100-player checklist + cost to finish from live asks",
-    "⚾ PACK MARKET — 2026 MLB Base Series packs: confirmed floor, recent pack sales and pull value",
-    "⚾ LIVE BOARD — floors, asks and 24h sales on the 2026 MLB Base Series insights board",
-  ],
-  // 2026-09-25 — rewritten at publish. The old four described the OpenSea
-  // Ethereum bridge plane RPC holds zero rows from (a live "MARKET SNIPER —
-  // OpenSea floor", five sports, a "coming soon" analyzer). Panini's published
-  // tabs are the WC Prizm plane; every line names a tool that exists.
-  "panini-blockchain": [
-    // 2026-12-24: led with one product (Prizm World Cup) on every NBA, NFL and Rolling Stones page.
-    "🃏 BROWSE PANINI — World Cup, NBA, NFL, WNBA, racing, WWE, The Rolling Stones and more, by league and product",
-    "🃏 MARKET — lowest confirmed ask per edition vs FMV",
-    "🃏 SQUEEZE BOARD — which cards are still sealed in packs",
-    "🃏 LISTING-BASED COVERAGE — a floor, not a census",
-  ],
-}
-
+// ── Ticker ────────────────────────────────────────────────────────────────────
+//
+// 2026-12-25 (Trevor: "Do it all", on "keep it on desktop or drop it everywhere"): the scrolling
+// bar of feature blurbs is gone at every width. For a trading collection it repeated five lines
+// about the site's own tools above every page; the tabs under it already name those tools. It was
+// hidden at phone width earlier the same day. The per-collection blurb lists went with it.
+//
+// A CLOSED market's bar stays, because there it states a fact (the venue closed, on what date,
+// and that every price below is a final one). Its copy comes from lib/collection/closed-market-chrome.ts.
 export function CollectionTicker({ collection }: { collection: Collection }) {
-  // ⛔ Every string in this bar is server-rendered on EVERY tab, and the lists
-  // above are written for a venue that is trading. On a closed market both the
-  // pill and the items are replaced — see lib/collection/closed-market-chrome.ts
-  // for the production measurement that prompted it.
-  // No Top Shot fallback: a collection without its own list (e.g. "rwa")
-  // rendered Top Shot's badge-filter copy under its own name (2026-10-10).
-  const liveItems = ownLookup(TICKER_ITEMS, collection.id) ?? [`⚡ ${collection.label.toUpperCase()} — COLLECTOR INTELLIGENCE`]
-  const items = tickerItems(collection.id, liveItems)
   const statusLabel = tickerStatusLabel(collection.id)
+  if (statusLabel === TICKER_STATUS_LIVE) return null
+  const items = tickerItems(collection.id, [])
   const doubled = [...items, ...items]
   return (
-    // 2026-12-25 (phone design pass): on a phone this bar is 28 px of feature blurbs above the page a
-    // visitor came for. A trading collection's bar is hidden at phone width (the rule is in
-    // app/(collections)/layout.tsx); a CLOSED market's bar stays, because there it states a fact.
-    <div className="rpc-coll-ticker" data-ticker-status={statusLabel === TICKER_STATUS_LIVE ? "live" : "notice"} style={{ background: "var(--rpc-surface)", borderBottom: "1px solid rgba(224,58,47,0.2)", overflow: "hidden", height: 28, display: "flex", alignItems: "center" }}>
+    <div className="rpc-coll-ticker" data-ticker-status="notice" style={{ background: "var(--rpc-surface)", borderBottom: "1px solid rgba(224,58,47,0.2)", overflow: "hidden", height: 28, display: "flex", alignItems: "center" }}>
       {/* brand-exception: white pill text on the red pill — theme-independent.
           ⛔ The label is DERIVED, never the literal "LIVE": on a closed market
           this pill was asserting a trading venue in brand red at the top of

@@ -36,7 +36,16 @@ vi.mock("@/lib/auth/supabase-client", () => ({
   },
 }))
 
-import SiteMenu from "@/components/SiteMenu"
+import SiteMenu, { MOBILE_NAV_HEIGHT, type SiteMenuTrigger } from "@/components/SiteMenu"
+
+// The menu draws no button of its own since 12-25 7:19 PM PT (it opens from the phone bar's MENU
+// tab). This is the smallest trigger a caller could pass.
+const testTrigger = ({ open, toggle, controls }: SiteMenuTrigger) => (
+  <button type="button" data-site-menu-button aria-haspopup="dialog" aria-expanded={open} aria-controls={controls} onClick={toggle}>
+    Menu
+  </button>
+)
+const Menu = () => <SiteMenu trigger={testTrigger} />
 import { IA_GROUPS, resolveHref, visibleGroups, visibleItems, DEFAULT_COLLECTION } from "@/lib/ia"
 import { listedCollections } from "@/lib/collections"
 
@@ -51,7 +60,7 @@ beforeEach(() => {
 afterEach(cleanup)
 
 async function mount() {
-  const utils = render(<SiteMenu />)
+  const utils = render(<Menu />)
   // Let the auth read settle.
   await act(async () => {
     await Promise.resolve()
@@ -67,21 +76,48 @@ const itemHrefs = (_c: HTMLElement, group: string) =>
   Array.from(document.querySelectorAll(`[data-site-menu-section="${group}"] [data-site-menu-item]`)).map((a) => a.getAttribute("href"))
 
 describe("SiteMenu — closed", () => {
-  it("renders the button and no sheet, and says so to a screen reader", async () => {
+  it("renders the caller's trigger and no sheet, and says so to a screen reader", async () => {
     const { container } = await mount()
     expect(sheet(container)).toBeNull()
     expect(button(container).getAttribute("aria-expanded")).toBe("false")
-    expect(button(container).getAttribute("aria-label")).toBe("Menu")
+    expect(button(container).getAttribute("aria-controls")).toBeNull()
     expect(container.querySelectorAll("a").length).toBe(0)
   })
 
-  it("the button is drawn under 768 px only", async () => {
+  it("draws no button of its own: the only button outside the sheet is the caller's", async () => {
     const { container } = await mount()
-    const css = (container.querySelector("style")?.textContent ?? "").replace(/\s+/g, "")
-    expect(css).toMatch(/\.rpc-site-menu-btn\{display:none;/)
-    expect(css).toContain("@media(max-width:767.98px){.rpc-site-menu-btn{display:inline-flex;}}")
-    // Nothing else in the sheet's own stylesheet turns the button on.
-    expect((css.match(/\.rpc-site-menu-btn\{[^}]*display:inline-flex/g) ?? []).length).toBe(1)
+    expect(container.querySelectorAll("button").length).toBe(1)
+    expect(container.querySelector("button")).toBe(button(container))
+    // Closed, it renders the trigger and nothing else: no stylesheet of its own in the caller's markup.
+    expect(container.querySelector("style")).toBeNull()
+  })
+
+  it("the trigger is a toggle: a second press closes the sheet it opened", async () => {
+    const { container } = await mount()
+    fireEvent.click(button(container))
+    expect(sheet()).toBeTruthy()
+    expect(button(container).getAttribute("aria-controls")).toBe(sheet()!.id)
+    fireEvent.click(button(container))
+    expect(sheet()).toBeNull()
+    expect(button(container).getAttribute("aria-expanded")).toBe("false")
+  })
+
+  // The bar is the only place the menu opens from, and its MENU tab is how a thumb closes it.
+  it("the sheet ends where the phone bar begins, so the bar stays on screen under it", async () => {
+    const { container } = await mount()
+    fireEvent.click(button(container))
+    const css = (sheet()!.querySelector("style")?.textContent ?? "").replace(/\s+/g, "")
+    expect(MOBILE_NAV_HEIGHT).toBe(60)
+    expect(css).toContain(`.rpc-site-menu{position:fixed;inset:00calc(${MOBILE_NAV_HEIGHT}px+env(safe-area-inset-bottom,0px))0;z-index:10000;`)
+    expect(css).not.toMatch(/\.rpc-site-menu\{position:fixed;inset:0;/)
+  })
+
+  it("has a Home link, now that the bar has no HOME tab", async () => {
+    const { container } = await mount()
+    fireEvent.click(button(container))
+    const home = sheet()!.querySelector("[data-site-menu-home]") as HTMLAnchorElement
+    expect(home.getAttribute("href")).toBe("/")
+    expect(home.textContent?.trim()).toBe("Home")
   })
 })
 
@@ -214,11 +250,11 @@ describe("SiteMenu — closing", () => {
     fireEvent.click(button(container))
     expect(sheet(container)).toBeTruthy()
     mockPath = "/market"
-    rerender(<SiteMenu />)
+    rerender(<Menu />)
     expect(sheet(container)).toBeNull()
     // …and does not spring back open on the way back.
     mockPath = "/insights"
-    rerender(<SiteMenu />)
+    rerender(<Menu />)
     expect(sheet(container)).toBeNull()
   })
 

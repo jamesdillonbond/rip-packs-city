@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach, vi } from "vitest"
-import { render, cleanup, act } from "@testing-library/react"
+import { render, cleanup, act, fireEvent } from "@testing-library/react"
 import { readFileSync, readdirSync, statSync } from "node:fs"
 import { join } from "node:path"
 
@@ -40,7 +40,9 @@ describe("MobileNav", () => {
     expect(bar(container).querySelector("[aria-disabled='true']")).toBeNull()
   })
 
-  // ⭐ RE-SLOTTED 2026-11-07 (Trevor): HOME · MY BINDER · MARKET · PACKS · INSIGHTS.
+  // ⭐ RE-SLOTTED 2026-12-25 (Trevor, 7:19 PM PT): MENU · MY BINDER · MARKET · PACKS · INSIGHTS.
+  // MENU is a button that opens the site menu sheet; HOME, which duplicated the logo, gave it the slot.
+  // Before that, 2026-11-07 (Trevor): HOME · MY BINDER · MARKET · PACKS · INSIGHTS.
   // Before that, 2026-11-06 (IA Phase 2, Trevor): HOME · MARKET · PACKS ·
   // INSIGHTS · MY BINDER — the header's groups in the header's order (lib/ia.ts
   // MOBILE_GROUP_IDS — Trade is not in it: no public hub a phone visitor needs
@@ -49,12 +51,12 @@ describe("MobileNav", () => {
   it("renders the five tabs, in order", () => {
     const { container } = render(<MobileNav />)
     const labels = Array.from(bar(container).children)
-      .filter((c) => c.tagName === "A" || c.tagName === "SPAN")
+      .filter((c) => c.tagName === "A" || c.tagName === "SPAN" || c.tagName === "BUTTON")
       .map((c) => (c.textContent ?? "").trim())
-    // 2026-11-07 (Trevor, 8:01 AM PT): MY BINDER second, between HOME and MARKET.
-    expect(labels).toEqual(["HOME", "MY BINDER", "MARKET", "PACKS", "INSIGHTS"])
+    // 2026-11-07 (Trevor, 8:01 AM PT): MY BINDER second, before MARKET.
+    expect(labels).toEqual(["MENU", "MY BINDER", "MARKET", "PACKS", "INSIGHTS"])
     // and that literal is exactly the registry: the bar must never drift from MOBILE_GROUP_IDS
-    expect(labels).toEqual(["HOME", "MY BINDER", ...MOBILE_GROUP_IDS.map((id) => id.toUpperCase())])
+    expect(labels).toEqual(["MENU", "MY BINDER", ...MOBILE_GROUP_IDS.map((id) => id.toUpperCase())])
   })
 
   // 2026-11-07 (handoff 11-06 item 27 residue): the group tabs are MAPPED from
@@ -75,9 +77,9 @@ describe("MobileNav", () => {
       const { default: Mapped } = await import("@/components/MobileNav")
       const { container } = render(<Mapped />)
       const labels = Array.from(bar(container).children)
-        .filter((c) => c.tagName === "A" || c.tagName === "SPAN")
+        .filter((c) => c.tagName === "A" || c.tagName === "SPAN" || c.tagName === "BUTTON")
         .map((c) => (c.textContent ?? "").trim())
-      expect(labels).toEqual(["HOME", "MY BINDER", "BOARDS", "MARKET"])
+      expect(labels).toEqual(["MENU", "MY BINDER", "BOARDS", "MARKET"])
       expect(tab(container, "BOARDS").getAttribute("href")).toBe("/insights/deals")
     } finally {
       vi.doUnmock("@/lib/ia")
@@ -98,10 +100,42 @@ describe("MobileNav", () => {
     try { localStorage.removeItem("rpc_last_collection") } catch {}
   })
 
-  it("renders no sheet or dialog — every tab is a destination", () => {
+  // ⚠ INVERTED 2026-12-25 (Trevor's call). Since 09-28 this read "renders no sheet or dialog —
+  // every tab is a destination": the two sheets the bar had then (SEARCH, COLLECTIONS) duplicated
+  // chrome already on the page. The MENU tab is the one button, and what it opens is not a copy of
+  // anything a phone shows: under 768 px the header's menus are not drawn.
+  it("has exactly one button, MENU, first in the bar; at rest it renders no sheet", () => {
     const { container } = render(<MobileNav />)
-    expect(container.querySelector('[role="dialog"]')).toBeNull()
-    expect(bar(container).querySelector("button")).toBeNull()
+    expect(document.querySelector('[role="dialog"]')).toBeNull()
+    const buttons = Array.from(bar(container).querySelectorAll("button"))
+    expect(buttons.length).toBe(1)
+    const menu = buttons[0]
+    expect(bar(container).firstElementChild).toBe(menu)
+    expect((menu.textContent ?? "").trim()).toBe("MENU")
+    expect(menu.getAttribute("aria-haspopup")).toBe("dialog")
+    expect(menu.getAttribute("aria-expanded")).toBe("false")
+    // Named by its visible text: no aria-label to drift from it.
+    expect(menu.getAttribute("aria-label")).toBeNull()
+    // It is never "the current page": no route makes a button the place you are.
+    expect(menu.getAttribute("aria-current")).toBeNull()
+    expect(menu.style.color).toBe("var(--rpc-text-secondary)")
+  })
+
+  it("MENU opens the site menu sheet outside the bar, turns red while it is open, and closes it on a second tap", () => {
+    const { container } = render(<MobileNav />)
+    const menu = bar(container).querySelector("button") as HTMLButtonElement
+    fireEvent.click(menu)
+    const sheet = document.querySelector('[data-site-menu][role="dialog"]') as HTMLElement
+    expect(sheet).toBeTruthy()
+    expect(bar(container).contains(sheet)).toBe(false)
+    expect(menu.getAttribute("aria-expanded")).toBe("true")
+    expect(menu.getAttribute("aria-controls")).toBe(sheet.id)
+    expect(menu.style.color).toBe("var(--rpc-red-text)")
+    // The way home the HOME tab used to be.
+    expect(sheet.querySelector('a[data-site-menu-home][href="/"]')).toBeTruthy()
+    fireEvent.click(menu)
+    expect(document.querySelector("[data-site-menu]")).toBeNull()
+    expect(menu.getAttribute("aria-expanded")).toBe("false")
   })
 
   // ⭐ RE-PINNED 2026-09-28 (Trevor): My Binder is the WALLET page — one
@@ -146,9 +180,12 @@ describe("MobileNav", () => {
     expect(hrefs(container)).not.toContain("/nba-top-shot/collection")
   })
 
-  it("gives the bar a way home", () => {
+  // ⚠ INVERTED 2026-12-25: "gives the bar a way home". HOME duplicated the logo at the top of
+  // every page; home is the logo and the menu sheet's Home link (pinned above).
+  it("has no HOME tab: no tab of the bar links to the home page", () => {
     const { container } = render(<MobileNav />)
-    expect(hrefs(container)).toContain("/")
+    expect(hrefs(container)).not.toContain("/")
+    expect(tab(container, "HOME")).toBeUndefined()
   })
 
   // An emoji ignores `color`, so with the old 🏠 🔍 ⚡ 👤 🗂 set the active
@@ -193,7 +230,7 @@ describe("MobileNav — thin collections", () => {
     expect(hrefs(container)).not.toContain("/ufc/market")
     expect(hrefs(container)).not.toContain("/ufc/packs")
     expect(hrefs(container)).not.toContain("/nba-top-shot/packs")
-    expect(hrefs(container)).toEqual(expect.arrayContaining(["/", "/ufc/collection", "/market", "/insights"]))
+    expect(hrefs(container)).toEqual(expect.arrayContaining(["/ufc/collection", "/market", "/insights"]))
     const inert = Array.from(bar(container).querySelectorAll("[aria-disabled='true']"))
     expect(inert.map((e) => (e.textContent ?? "").trim())).toEqual(["PACKS — not available for Strike"])
     // the reason is spoken, not only hovered: sr-only text, not just `title`
@@ -226,8 +263,9 @@ describe("MobileNav — thin collections", () => {
 // whose href was the MARKET page — tapping the active tab left. The map is by
 // DESTINATION: a route lights the tab whose href lands there, or none.
 describe("MobileNav — which tab owns the route", () => {
-  it("lights Home on the homepage", () => {
-    expect(activeTabFor("/", "", false)).toBe("home")
+  // 2026-12-25: was "lights Home on the homepage". No tab leads home any more, so none is lit there.
+  it("lights nothing on the homepage", () => {
+    expect(activeTabFor("/", "", false)).toBeNull()
   })
 
   it("lights Market on both hubs (Sniper is the Market group's page) and Insights on its hub", () => {
@@ -293,7 +331,7 @@ describe("MobileNav — which tab owns the route", () => {
     const html = bar(container).innerHTML
     expect(html).not.toContain("--rpc-text-ghost")
     expect(tab(container, "MARKET").style.color).toBe("var(--rpc-red-text)")
-    expect(tab(container, "HOME").style.color).toBe("var(--rpc-text-secondary)")
+    expect(tab(container, "PACKS").style.color).toBe("var(--rpc-text-secondary)")
   })
 
   it("pads the BAR itself for the home indicator, not just the body", () => {
@@ -310,15 +348,14 @@ describe("MobileNav — the active tab is announced, not just coloured", () => {
     nav.pathname = "/nba-top-shot/collection"
     const { container } = render(<MobileNav />)
     expect(tab(container, "MY BINDER").getAttribute("aria-current")).toBe("page")
-    expect(tab(container, "HOME").getAttribute("aria-current")).toBeNull()
+    expect(tab(container, "MARKET").getAttribute("aria-current")).toBeNull()
     expect(tab(container, "PACKS").getAttribute("aria-current")).toBeNull()
   })
 
-  it("marks HOME on the homepage and nothing else", () => {
+  it("marks nothing on the homepage: no tab leads there", () => {
     nav.pathname = "/"
     const { container } = render(<MobileNav />)
-    expect(tab(container, "HOME").getAttribute("aria-current")).toBe("page")
-    expect(bar(container).querySelectorAll('[aria-current="page"]').length).toBe(1)
+    expect(bar(container).querySelectorAll('[aria-current="page"]').length).toBe(0)
   })
 
   it("marks nothing on a page no tab leads to", () => {

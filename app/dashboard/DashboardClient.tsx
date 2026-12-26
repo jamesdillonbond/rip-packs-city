@@ -1250,6 +1250,51 @@ function ProfilePageInner() {
           />
         </section>
 
+        {/* ── Quick links (IA Phase 1): one row, not promo cards. The two
+            cards that lived here ("Set up alerts", "Trade Moments") were feature
+            discovery aimed at someone already signed in; the header owns that
+            now. Sniper keeps `data-tour-anchor="sniper-nav-link"` because the
+            first-run tour's last step points at it on THIS page.
+            2026-12-25: the row sits directly under the totals (it was under the
+            chart, as 11px text), its links are chips, and Market and Insights
+            lead it. In 30 days to 12-25, of about 120 moves out of the dashboard
+            36 left the site and 4 reached Market, Sniper or an Insights board. */}
+        <div className="rpc-dash-quick" style={{ display: "flex", flexWrap: "wrap", gap: "8px 10px", alignItems: "center", fontFamily: monoFont, fontSize: 11, letterSpacing: "0.08em", textTransform: "uppercase" }}>
+          <Link href="/market" className="rpc-dash-quick-link">Market</Link>
+          <Link href="/nba-top-shot/sniper" data-tour-anchor="sniper-nav-link" className="rpc-dash-quick-link">Sniper</Link>
+          <Link href="/insights" className="rpc-dash-quick-link">Insights</Link>
+          <Link href="/alerts" className="rpc-dash-quick-link">Alerts</Link>
+          <Link href="/trades" className="rpc-dash-quick-link">Trades</Link>
+        {(() => {
+          const flow = wallets.find((w) => /^0x[0-9a-fA-F]{16}$/.test(String(w.wallet_addr ?? "")))?.wallet_addr ?? null
+          // "My offers" (#12361): the analytics Offers card's Open view for this wallet.
+          // tab=portfolio is the tab that card renders on; #offers is its section id.
+          // No Flow wallet → no link (never a wallet-connect prompt).
+          return flow ? (
+            <>
+              <Link
+                href={`/nba-top-shot/analytics?wallet=${encodeURIComponent(flow)}&tab=portfolio#offers`}
+                className="rpc-dash-quick-link"
+              >
+                My offers
+              </Link>
+              <Link
+                href={`/insights/trade-in?wallet=${encodeURIComponent(flow)}`}
+                style={{ ...quickLinkStyle, color: "var(--rpc-red-text)", textDecoration: "none" }}
+              >
+                Top Shot This trade-in value
+              </Link>
+              <Link
+                href={`/insights/trade-in-auctions?wallet=${encodeURIComponent(flow)}`}
+                style={{ ...quickLinkStyle, color: "var(--rpc-red-text)", textDecoration: "none" }}
+              >
+                Trade-in auction bid value
+              </Link>
+            </>
+          ) : null
+        })()}
+        </div>
+
         {/* Value / 30D (2026-11-22): nightly snapshots — moments and, apart, sealed packs. */}
         {!walletsFailed && wallets.length > 0 ? <ValueHistoryCard /> : null}
 
@@ -1290,46 +1335,6 @@ function ProfilePageInner() {
             </button>
           </div>
         ) : null}
-        {/* ── Quick links (IA Phase 1): one text row, not promo cards. The two
-            cards that lived here ("Set up alerts", "Trade Moments") were feature
-            discovery aimed at someone already signed in; the header owns that
-            now. Sniper keeps `data-tour-anchor="sniper-nav-link"` because the
-            first-run tour's last step points at it on THIS page. */}
-        <div className="rpc-dash-quick" style={{ display: "flex", flexWrap: "wrap", gap: "6px 16px", alignItems: "center", fontFamily: monoFont, fontSize: 11, letterSpacing: "0.08em", textTransform: "uppercase" }}>
-          <span style={{ color: "var(--rpc-text-muted)" }}>Tools</span>
-          <Link href="/nba-top-shot/sniper" data-tour-anchor="sniper-nav-link" style={quickLinkStyle}>Sniper</Link>
-          <Link href="/alerts" style={quickLinkStyle}>Alerts</Link>
-          <Link href="/trades" style={quickLinkStyle}>Trades</Link>
-        {(() => {
-          const flow = wallets.find((w) => /^0x[0-9a-fA-F]{16}$/.test(String(w.wallet_addr ?? "")))?.wallet_addr ?? null
-          // "My offers" (#12361): the analytics Offers card's Open view for this wallet.
-          // tab=portfolio is the tab that card renders on; #offers is its section id.
-          // No Flow wallet → no link (never a wallet-connect prompt).
-          return flow ? (
-            <>
-              <Link
-                href={`/nba-top-shot/analytics?wallet=${encodeURIComponent(flow)}&tab=portfolio#offers`}
-                style={quickLinkStyle}
-              >
-                My offers
-              </Link>
-              <Link
-                href={`/insights/trade-in?wallet=${encodeURIComponent(flow)}`}
-                style={{ ...quickLinkStyle, color: "var(--rpc-red-text)", textDecoration: "none" }}
-              >
-                Top Shot This trade-in value
-              </Link>
-              <Link
-                href={`/insights/trade-in-auctions?wallet=${encodeURIComponent(flow)}`}
-                style={{ ...quickLinkStyle, color: "var(--rpc-red-text)", textDecoration: "none" }}
-              >
-                Trade-in auction bid value
-              </Link>
-            </>
-          ) : null
-        })()}
-        </div>
-
         {/* 2026-11-30: what shipped lately (expires per item) — see NewOnRpcStrip.tsx.
             2026-12-06: moved here from above the totals. Up there it took the top
             221 px of the dashboard, ahead of the member's own numbers, and in two

@@ -2773,6 +2773,23 @@ describe("DashboardClient — tabs (IA Phase 1)", () => {
     expect(screen.getByRole("link", { name: /^sniper$/i }).getAttribute("data-tour-anchor")).toBe("sniper-nav-link")
     expect(screen.getByRole("link", { name: /^alerts$/i }).getAttribute("href")).toBe("/alerts")
     expect(screen.getByRole("link", { name: /^trades$/i }).getAttribute("href")).toBe("/trades")
+    // 2026-12-25: the strip leads with Market and Insights, its links are chips, and it sits
+    // between the totals and the value chart (it was 11px text under the chart; in a month of
+    // use 4 of about 120 moves out of the dashboard reached Market, Sniper or an Insights board).
+    const strip = document.querySelector(".rpc-dash-quick") as HTMLElement
+    // (this file's next/link stand-in keeps href and data-* only, so the links are read by position;
+    // the chip class is pinned from the source in phone-design-pass-2026-12-25.test.tsx)
+    const chips = Array.from(strip.querySelectorAll("a")).map((a) => [a.textContent?.trim(), a.getAttribute("href")])
+    expect(chips.slice(0, 5)).toEqual([
+      ["Market", "/market"],
+      ["Sniper", "/nba-top-shot/sniper"],
+      ["Insights", "/insights"],
+      ["Alerts", "/alerts"],
+      ["Trades", "/trades"],
+    ])
+    expect(strip.textContent).not.toMatch(/^Tools/)
+    const stats = document.querySelector('[data-tour-anchor="portfolio-stats"]') as HTMLElement
+    expect(stats.compareDocumentPosition(strip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it("the Trophy Cases tab shows the grid and the public-profile card; Settings shows the favourites", async () => {
