@@ -595,6 +595,32 @@ The Phase 1 surface is read-plane only. Agent execution / writes / on-chain tran
     has a transition on padding: measure a width change after it settles, not in the same tick.
   - A page-level `minHeight: 100vh` around an empty state leaves a blank screen above whatever
     follows it on a phone (the Sets tab with no wallet).
+  - **A row of choice chips on a phone** (12-26): up to eight choices are one row that scrolls
+    sideways, with any button that is not a choice (FILTERS) outside the scrolling box so it
+    cannot leave the screen (`.rpc-sn-tiers`, the Sniper's tier tabs). More than eight is the
+    phone's own picker, a `<select>`: Pinnacle's fourteen variants were 284px of chips, and a
+    scrolling row of them is 1,485px wide. Where the component already knows it is on a phone,
+    branch there; where it does not, render both and let the stylesheet draw one
+    (`.rpc-on-phone` / `.rpc-off-phone`, the Panini Packs sport filter), so nothing waits on a
+    measurement. Mark the pressed chip with `aria-pressed`.
+  - **A wrapping row's `gap` is also the gap between its lines.** `gap-6` on the Sniper stats
+    strip put 24px between three wrapped lines on a phone (115px for six short figures). Give
+    a strip that wraps a row gap of its own on a phone (`.rpc-sn-stats`).
+  - **A phone pages a card list by 25** wherever a desktop pages a table by 100 (the binder
+    12-25, the Sniper 12-26). Keep the stored page count `null` until "show more" is pressed,
+    so the first page follows the layout once the width is known.
+  - **A method sentence can fold inside its paragraph.** Wrap it in
+    `<span className="rpc-phone-fold" data-open=…>` and put a `.rpc-clamp-toggle` button at
+    the paragraph's end that names what it opens ("How pack EV is modeled"). A desktop reads
+    the paragraph whole and in order. Only method folds: what the figures are, and any line
+    on how far to trust them, stays drawn (the Panini pack note, 307px to 205).
+  - **A dated list on a page that is not about it** (News & Updates on a collection overview)
+    shows its newest three on a phone and a "Show all N". Four or fewer are shown whole.
+  - **Find the wording, do not guess at it.** The 12-26 sweep: load every route in
+    `e2e/smoke.spec.ts` at 390px (two at a time, pacing rules apply) and list each run of
+    prose of 28 words or more (inline-only children, sentence punctuation) with its height
+    and position. It found the five blocks above; a first version that counted any
+    childless `div` reported card grids as prose, so test the detector on a page you know.
   - Pinned by `__tests__/phone-design-pass-2026-12-25.test.tsx` and
     `phone-design-pass-round-three-2026-12-25.test.tsx`; the pixels are read with
     `scripts/qa/mobile-sweep.mjs`.
