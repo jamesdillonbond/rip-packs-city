@@ -54,6 +54,8 @@ Once granted: start at 10, read the lanes for a day, then try 5. Revert is setti
 
 These three are one question, and it is not mine or a guard's to settle: **does Top Shot regard RPC as a tool its builder rules apply to as written, or as an independent analytics site that reads the same data?** Only Top Shot can answer, and only Trevor can ask.
 
+**4. Commercial use (added 2026-12-27, not decided).** The landing page, `nbatopshot.com/build`, carries a line the context file does not: "Free for personal and non-commercial projects." The 12-18 review read only the context file, so this was missed. RPC is free to use today, but it sits under Rip Packs City LLC and has a Pro checkout in the code (`app/api/stripe/checkout`). Whether RPC counts as non-commercial is Top Shot's to say; the note below now asks. The same page's sample Discord digest says "No price alerts and no deal signals", which is closer to item 2 than anything in the context file.
+
 ### What would change the answer
 
 - Top Shot tells Trevor a feature is outside what it allows: change or remove that feature, and say so in the ledger.
@@ -70,10 +72,11 @@ These three are one question, and it is not mine or a guard's to settle: **does 
 
 > Hi — I run Rip Packs City (rippackscity.com), an independent analytics site for Top Shot collectors. I read your builder page and have moved our Top Shot reads onto the documented API, with a User-Agent that names us (RipPacksCity/1.0) and a "Data from NBA Top Shot" credit on the site.
 >
-> Three things we do go further than the page's rules describe, and I'd rather ask than assume:
+> Four things about us go further than the page's rules describe, and I'd rather ask than assume:
 > 1. We publish our own fair-market-value estimate for each edition, and portfolio and market totals built on it. Method is public and every page says it is not investment advice.
 > 2. We list asks below our estimate ("Sniper", "Pack Sniper") and can email a collector when one appears. Nothing is automated: people buy on Top Shot by hand. We never tell anyone to buy.
 > 3. Where we have no username for a wallet we show a shortened address.
+> 4. Your builder page says the data is free for personal and non-commercial projects. RPC is free to use today and is run through a small LLC. Does that fit, and what would we need from you if we ever charged for a feature?
 >
 > Are those fine as they are? If any isn't, tell me what you'd want changed and I'll change it. Also happy to pace our requests however suits you: we average about one request every five seconds, in bursts on the minute.
 >
