@@ -34,7 +34,7 @@ export default function PlayHub({ collection, accent }: { collection: string; ac
       key: "fast-break",
       title: "Fast Break",
       blurb:
-        "Tonight's Fast Break targets and the five players plus Captain from your wallet most likely to clear them — with uses left per Moment.",
+        "Tonight's Fast Break targets and the five players from your wallet most likely to clear them — with uses left per Moment.",
       href: `/${collection}/fast-break`,
       live: true,
       icon: "⚡",

@@ -28,6 +28,8 @@ import {
 import TeamLogo from "@/components/entity/TeamLogo"
 import { fetchFollowedPlayers } from "@/lib/fan-teams/followed-players"
 import FollowedPlayers from "@/components/entity/FollowedPlayers"
+import FollowedNewEditions from "@/components/entity/FollowedNewEditions"
+import TonightCard from "@/components/dashboard/TonightCard"
 import { isExhibitionTeamSlug } from "@/lib/team-denylist"
 import { franchiseHubPath } from "@/lib/franchise-hub"
 import { chainKindForDbChain, isValidAddressForChain } from "@/lib/address"
@@ -61,6 +63,9 @@ export default async function MyTeamsPage() {
   const { wallet, ok: walletOk } = await fetchBoundWallet(session, user.id)
   const followed = await fetchFollowedPlayers(session)
 
+  // 2026-12-27: asked only when a followed player can be on Top Shot (a Pinnacle character cannot).
+  const showsNewEditions = followed.players.some((p) => p.collection === null || p.collection === "nba-top-shot")
+
   // ⚠ A FAILED read must not tell a collector they follow nothing. Zero teams
   // renders "Follow a team to build your hub" with two suggestions — right for
   // a new account, and an invitation to start over for someone who follows six.
@@ -86,6 +91,7 @@ export default async function MyTeamsPage() {
     return (
       <div>
         <PageHeading />
+        <div style={{ marginBottom: 18 }}><TonightCard explain /></div>
         <div className="rpc-card" style={{ padding: 28, textAlign: "center" }}>
           <div style={{ fontFamily: "var(--font-display)", fontSize: 22, fontWeight: 800, marginBottom: 8 }}>
             Follow a team to build your hub
@@ -99,6 +105,7 @@ export default async function MyTeamsPage() {
           </div>
         </div>
         <FollowedPlayers players={followed.players} ok={followed.ok} />
+        {showsNewEditions && <FollowedNewEditions explain />}
       </div>
     )
   }
@@ -132,6 +139,7 @@ export default async function MyTeamsPage() {
   return (
     <div>
       <PageHeading />
+      <div style={{ marginBottom: 18 }}><TonightCard explain /></div>
       {/* ⚠ `walletOk &&` is load-bearing: an unread wallet is not an absent one,
           and this copy tells its owner to add the wallet they already added.
           Omitting the prompt understates — the safe direction — where asserting
@@ -168,6 +176,7 @@ export default async function MyTeamsPage() {
         </section>
       ))}
       <FollowedPlayers players={followed.players} ok={followed.ok} />
+      {showsNewEditions && <FollowedNewEditions explain />}
     </div>
   )
 }

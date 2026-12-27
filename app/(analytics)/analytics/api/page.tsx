@@ -3,6 +3,7 @@ import Link from "next/link"
 import { Globe2 } from "lucide-react"
 import { analyticsMetadata, ANALYTICS_BASE_URL } from "@/lib/analytics/seo"
 import { jsonLdScript } from "@/lib/seo/json-ld-script"
+import AiPromptList from "@/components/analytics/AiPromptList"
 
 export const metadata: Metadata = analyticsMetadata({
   title: "Public API — Programmatic Access to Rip Packs City Analytics",
@@ -134,6 +135,18 @@ export default function ApiPage() {
           </code>
           .
         </p>
+      </Section>
+
+      <Section title="Use it with your AI">
+        <p className="mb-4 text-sm text-[color:var(--rpc-text-secondary)] leading-relaxed">
+          Copy a prompt into Claude, ChatGPT or a coding agent and it builds the rest from
+          RPC&apos;s free data. To connect an AI agent to RPC directly, sign in and{" "}
+          <Link href="/dashboard/api-keys" prefetch={false} className="text-emerald-400 underline underline-offset-2 hover:text-emerald-300">
+            create a key
+          </Link>
+          .
+        </p>
+        <AiPromptList />
       </Section>
 
       <Section title="Endpoints">

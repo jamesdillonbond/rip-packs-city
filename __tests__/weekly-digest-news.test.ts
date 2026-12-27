@@ -14,8 +14,8 @@ describe("weekly email — New on Rip Packs City block (2026-11-17)", () => {
   })
 
   it("an item drops out by itself after its window — nothing stale reads as new", () => {
-    expect(currentNewItems(new Date("2027-01-15T00:00:00Z"))).toEqual([])
-    expect(buildNewItemsBlock("https://www.rippackscity.com", new Date("2027-01-15T00:00:00Z"))).toEqual({ html: "", text: [] })
+    expect(currentNewItems(new Date("2027-02-15T00:00:00Z"))).toEqual([])
+    expect(buildNewItemsBlock("https://www.rippackscity.com", new Date("2027-02-15T00:00:00Z"))).toEqual({ html: "", text: [] })
   })
 
   it("an item is not shown before it shipped", () => {

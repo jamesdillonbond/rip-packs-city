@@ -50,6 +50,8 @@ import { momentSubjectName } from "@/lib/entity-href"
 import FirstAlertPrompt from "@/components/alerts/FirstAlertPrompt";
 import ChallengeProgressNudge from "@/components/profile/ChallengeProgressNudge";
 import NewOnRpcStrip from "@/components/dashboard/NewOnRpcStrip";
+import TonightCard from "@/components/dashboard/TonightCard";
+import FollowedNewEditions from "@/components/entity/FollowedNewEditions";
 import UnclaimedRewardCard from "@/components/profile/UnclaimedRewardCard";
 import { accentText } from "@/lib/accent-text"
 
@@ -1294,6 +1296,13 @@ function ProfilePageInner() {
           ) : null
         })()}
         </div>
+
+        {/* 2026-12-27: today's NBA games with the member's Moments, then new editions of players
+            they follow. Each draws only when it has something to show. They are here as well as on
+            /my-teams because that page had one member view in the 30 days to 12-27; this one had 38
+            members. */}
+        {!walletsFailed && wallets.length > 0 ? <TonightCard /> : null}
+        {!heroFormShown ? <FollowedNewEditions /> : null}
 
         {/* Value / 30D (2026-11-22): nightly snapshots — moments and, apart, sealed packs. */}
         {!walletsFailed && wallets.length > 0 ? <ValueHistoryCard /> : null}
