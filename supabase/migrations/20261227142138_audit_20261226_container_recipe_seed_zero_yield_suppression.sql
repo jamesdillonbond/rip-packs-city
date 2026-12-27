@@ -1,5 +1,7 @@
 -- audit_20261226_container_recipe_seed_zero_yield_suppression -- BUILT 2026-12-26 ~4:08 PM PT (Claude Code
--- cloud, evening-audit thread). NOT APPLIED: waits for Trevor's word (handoff queue item 56).
+-- cloud, evening-audit thread). APPLIED 2026-12-27 6:21 AM PT as version 20261227142138 by the Cowork audit
+-- thread (Trevor 6:20 AM PT, asked whether to apply the queued changes: "Do what you think is best"). Handoff
+-- queue item 56. Read back: 1 row, reason 780 characters, added_by as written below.
 --
 -- WHAT. The Sentinel's Zero-Yield Lanes arm named `topshot-container-recipe-seed` at the 4:04 PM PT sweep on
 -- 12-26 (last_find 12-19, 162 runs and 0 written in the 7-day window, 9 found in the 30-day baseline).
