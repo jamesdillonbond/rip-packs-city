@@ -59,7 +59,7 @@ export default function AnonSaveCollectionCta(props: {
         <strong style={{ color: "var(--rpc-text-primary)" }}>Is this your collection?</strong>{" "}
         Keep it with a free account: it loads here on every visit, and a weekly email shows how its value moved.
       </span>
-      <Link
+      <Link prefetch={false}
         href={signupHref(saveReturnPath(pathname, props.wallet))}
         onClick={() => trackFunnelEvent({ eventType: "signin_click", surface: "binder_save_signup" })}
         // brand-exception: white label on the red CTA button — theme-independent

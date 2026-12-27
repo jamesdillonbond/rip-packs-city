@@ -168,7 +168,7 @@ export default async function ProfileEntryPage() {
         </ul>
         {/* 48px tall: clears the 44px tap-target floor this repo measures in
             e2e/mobile-layout.spec.ts, in BOTH axes, at every width. */}
-        <Link
+        <Link prefetch={false}
           href="/login?next=%2Fdashboard"
           className="rpc-mono"
           style={{

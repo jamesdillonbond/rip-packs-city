@@ -109,7 +109,7 @@ export default function RootRouteError({
         >
           Reload
         </button>
-        <Link
+        <Link prefetch={false}
           href="/"
           style={{
             padding: "10px 18px",

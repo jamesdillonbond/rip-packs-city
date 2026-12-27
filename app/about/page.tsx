@@ -135,13 +135,13 @@ function PageHeader() {
           gap: 16,
         }}
       >
-        <Link
+        <Link prefetch={false}
           href="/"
           style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none" }}
         >
           <RpcLogo size={32} />
         </Link>
-        <Link
+        <Link prefetch={false}
           href="/"
           style={{
             marginLeft: "auto",

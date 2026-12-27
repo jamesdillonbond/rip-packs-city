@@ -252,7 +252,7 @@ export default async function FastBreakPage(props: {
         <div style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--rpc-text-secondary)", lineHeight: 1.6, marginBottom: 16 }}>
           Lineups, use counters, and run progress live on your account. Connect a Top Shot wallet after signing in to start building.
         </div>
-        <Link href="/login" className="rpc-btn-primary" style={{ display: "inline-block", textDecoration: "none" }}>
+        <Link prefetch={false} href="/login" className="rpc-btn-primary" style={{ display: "inline-block", textDecoration: "none" }}>
           Sign in
         </Link>
       </div>

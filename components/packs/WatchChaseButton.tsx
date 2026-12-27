@@ -89,7 +89,7 @@ export default function WatchChaseButton({ distId, tier, tierLabel }: { distId: 
       {msg && (
         <p role={msg.kind === 'err' ? 'alert' : 'status'} className={'mt-2 ' + (msg.kind === 'err' ? 'text-[color:var(--rpc-danger-text)]' : 'text-[color:var(--rpc-text-secondary)]')}>
           {msg.text}
-          {msg.kind === 'auth' && <> <Link href="/login" className="underline">Sign in</Link></>}
+          {msg.kind === 'auth' && <> <Link prefetch={false} href="/login" className="underline">Sign in</Link></>}
           {msg.kind === 'ok' && <> <Link href="/alerts" className="underline">Alerts page</Link></>}
         </p>
       )}

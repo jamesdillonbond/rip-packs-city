@@ -228,7 +228,7 @@ export default function WalletSoldMomentsView({ collection, wallet: walletProp, 
           Sale history is part of your personal dashboard — it&apos;s available for wallets verified on your
           own account.
         </div>
-        <Link href="/login" className="rpc-chip" style={{ marginTop: 4, color: accentText(accent), borderColor: accent }}>Sign in →</Link>
+        <Link prefetch={false} href="/login" className="rpc-chip" style={{ marginTop: 4, color: accentText(accent), borderColor: accent }}>Sign in →</Link>
       </div>
     )
   }

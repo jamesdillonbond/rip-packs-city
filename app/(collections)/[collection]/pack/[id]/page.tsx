@@ -505,7 +505,7 @@ function PackLifecycleView({
           marginBottom: "var(--space-md)",
         }}
       >
-        <Link href="/" style={{ color: "inherit", textDecoration: "none" }}>
+        <Link prefetch={false} href="/" style={{ color: "inherit", textDecoration: "none" }}>
           Rip Packs City
         </Link>
         <span aria-hidden style={{ margin: "0 8px", color: "var(--rpc-text-muted)" }}>›</span>

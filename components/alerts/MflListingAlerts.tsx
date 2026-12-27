@@ -99,7 +99,7 @@ export default function MflListingAlerts({ page }: { page: "market" | "alerts" }
       <p style={{ ...muted, margin: "0 0 10px" }}>Hear when a Player like this is newly listed on MFL at your price or less. RPC reads the listings twice a day, late afternoon and late evening Pacific time.</p>
 
       {state.kind === "signed-out" ? (
-        <p style={muted}><Link href="/login?next=%2Fmfl%2Fmarket%23listings" style={{ textDecoration: "underline" }}>Sign in</Link>{" to set one."}</p>
+        <p style={muted}><Link prefetch={false} href="/login?next=%2Fmfl%2Fmarket%23listings" style={{ textDecoration: "underline" }}>Sign in</Link>{" to set one."}</p>
       ) : state.kind === "failed" ? (
         <p role="alert" style={{ color: "var(--rpc-warning-text)" }}>{"Couldn't load your price alerts just now. This says nothing about which are on. "}<button type="button" style={linkButton} onClick={() => { setState({ kind: "loading" }); setReload((k) => k + 1) }}>Try again</button></p>
       ) : (

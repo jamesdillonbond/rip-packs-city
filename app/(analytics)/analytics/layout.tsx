@@ -31,7 +31,7 @@ function SiteHeader() {
       className="sticky top-0 z-50 border-b border-[color:var(--rpc-border-subtle)] bg-[var(--rpc-header-bg)] backdrop-blur"
     >
       <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-4 px-5">
-        <Link href="/" className="flex flex-shrink-0 items-center gap-2.5 no-underline">
+        <Link prefetch={false} href="/" className="flex flex-shrink-0 items-center gap-2.5 no-underline">
           <RpcLogo size={32} />
           <span
             className="hidden sm:block text-[7px] tracking-widest text-[color:var(--rpc-red-text)]"

@@ -183,7 +183,7 @@ export default function ChallengeBoardClient({ slug }: { slug: string }) {
   if (state.kind === "missing") {
     return (
       <div style={{ fontFamily: monoFont, fontSize: 12, color: "var(--rpc-text-muted)" }}>
-        There&rsquo;s no Trophy Case Challenge here. <Link href="/">Back home</Link>
+        There&rsquo;s no Trophy Case Challenge here. <Link prefetch={false} href="/">Back home</Link>
       </div>
     )
   }
@@ -255,7 +255,7 @@ export default function ChallengeBoardClient({ slug }: { slug: string }) {
       <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap", marginBottom: 28 }}>
         {open && viewer === "signed-out" ? (
           <>
-            <Link
+            <Link prefetch={false}
               href={challengeSignupHref(slug)}
               onClick={() => trackFunnelEvent({ eventType: "signin_click", surface: "challenge_board_signup" })}
               style={{
@@ -267,7 +267,7 @@ export default function ChallengeBoardClient({ slug }: { slug: string }) {
             >
               Create a free account to enter
             </Link>
-            <Link
+            <Link prefetch={false}
               href={challengeSigninHref(slug)}
               onClick={() => trackFunnelEvent({ eventType: "signin_click", surface: "challenge_board" })}
               style={{ fontFamily: monoFont, fontSize: 11, letterSpacing: "0.08em", color: "var(--rpc-text-secondary)" }}
@@ -316,7 +316,7 @@ export default function ChallengeBoardClient({ slug }: { slug: string }) {
           <span data-rpc-challenge-opens style={{ display: "inline-flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
             <span style={{ fontFamily: monoFont, fontSize: 12, color: "var(--rpc-text-primary)" }}>Opens {formatOpensAt(opensAt)}</span>
             {viewer === "signed-out" && (
-              <Link
+              <Link prefetch={false}
                 href={challengeSignupHref(slug)}
                 onClick={() => trackFunnelEvent({ eventType: "signin_click", surface: "challenge_board_signup" })}
                 style={{

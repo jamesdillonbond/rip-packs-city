@@ -349,7 +349,7 @@ export default async function FmvMethodologyPage() {
 
       <div style={FOOTNOTE}>
         Last updated: November 2026. ·{" "}
-        <Link href="/" style={{ color: "var(--rpc-text-muted)" }}>
+        <Link prefetch={false} href="/" style={{ color: "var(--rpc-text-muted)" }}>
           Back to home
         </Link>
       </div>

@@ -127,7 +127,7 @@ export default function TrophyCaseShareClient({
             gap: 16,
           }}
         >
-          <Link href="/" style={{ display: "flex", alignItems: "center", textDecoration: "none" }}>
+          <Link prefetch={false} href="/" style={{ display: "flex", alignItems: "center", textDecoration: "none" }}>
             <RpcLogo size={30} />
           </Link>
           <div style={{ flex: 1 }} />

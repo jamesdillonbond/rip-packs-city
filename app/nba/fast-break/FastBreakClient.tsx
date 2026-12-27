@@ -608,7 +608,7 @@ export default function FastBreakClient() {
             color: "var(--rpc-text-muted)",
           }}
         >
-          <Link href="/" style={{ color: "var(--rpc-text-muted)", textDecoration: "underline" }}>
+          <Link prefetch={false} href="/" style={{ color: "var(--rpc-text-muted)", textDecoration: "underline" }}>
             ← Back to Rip Packs City
           </Link>
         </div>
@@ -652,7 +652,7 @@ function FastBreakHeader() {
           gap: 12,
         }}
       >
-        <Link
+        <Link prefetch={false}
           href="/"
           style={{
             fontFamily: "var(--font-display)",

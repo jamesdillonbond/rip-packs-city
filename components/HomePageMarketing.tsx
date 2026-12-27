@@ -44,7 +44,7 @@ function HomeHeader() {
           gap: 16,
         }}
       >
-        <Link
+        <Link prefetch={false}
           href="/"
           style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none", flexShrink: 0 }}
         >
@@ -308,7 +308,7 @@ export default function HomePageMarketing() {
             knows what their binder is worth wants the ACCOUNT — saved wallet,
             trophy case, FMV alerts — and the hero only offered the search. */}
         <div className="rpc-home-hero-cta" style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10, marginTop: 4 }}>
-          <Link
+          <Link prefetch={false}
             href="/login?intent=signup"
             onClick={() => trackFunnelEvent({ eventType: "signin_click", surface: "home_hero_signup" })}
             style={{
@@ -568,7 +568,7 @@ export default function HomePageMarketing() {
                 own to post on X or drop in Discord.
               </p>
               <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
-                <Link
+                <Link prefetch={false}
                   href="/login?intent=signup"
                   onClick={() => trackFunnelEvent({ eventType: "signin_click", surface: "home_trophy_case" })}
                   style={{
@@ -674,7 +674,7 @@ export default function HomePageMarketing() {
           <p className="rpc-home-sub">
             Look-ups and every Insights board need no account. A free account saves your wallet, your alerts and your history.
           </p>
-          <Link
+          <Link prefetch={false}
             href="/login?intent=signup"
             onClick={() => trackFunnelEvent({ eventType: "signin_click", surface: "home_pricing" })}
             style={{

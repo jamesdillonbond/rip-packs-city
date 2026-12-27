@@ -143,7 +143,7 @@ export default async function RoadToTheRingPage(props: {
         <div style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--rpc-text-secondary)", lineHeight: 1.6, marginBottom: 16 }}>
           Tier progress, lock ROI per moment, and nightly Pick allocations live on your account.
         </div>
-        <Link href="/login" className="rpc-btn-primary" style={{ display: "inline-block", textDecoration: "none" }}>
+        <Link prefetch={false} href="/login" className="rpc-btn-primary" style={{ display: "inline-block", textDecoration: "none" }}>
           Sign in
         </Link>
       </div>

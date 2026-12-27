@@ -511,7 +511,7 @@ export default async function SharePage(props: { params: Promise<{ wallet: strin
                 /login — sign-in wording for a visitor with no account, and no way
                 back to this wallet afterwards. Same destination as the two
                 sign-up buttons on this page. */}
-            <Link
+            <Link prefetch={false}
               href={`/login?intent=signup&next=${encodeURIComponent(`/share/${wallet}`)}`}
               style={{
                 display: "inline-block",

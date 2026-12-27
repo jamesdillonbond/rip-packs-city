@@ -191,7 +191,7 @@ export default function EarlyAccessClient() {
         </p>
         <p style={{ fontSize: 12, lineHeight: 1.6, color: "var(--rpc-text-muted)", marginBottom: 28 }}>
           Just want to jump in?{" "}
-          <Link href="/login" style={{ color: "var(--rpc-text-primary)", textDecoration: "underline" }}>
+          <Link prefetch={false} href="/login" style={{ color: "var(--rpc-text-primary)", textDecoration: "underline" }}>
             Sign in with a magic link →
           </Link>
         </p>
@@ -431,7 +431,7 @@ function SuccessCard({ duplicate }: { duplicate: boolean }) {
           ? "We already have your details — your collection is pre-warming. Sign in any time to see it."
           : "We're pre-warming your collection now. Sign in with your email and your analytics will be ready."}
       </div>
-      <Link
+      <Link prefetch={false}
         href="/login"
         style={{
           display: "inline-block",
@@ -461,7 +461,7 @@ function SuccessCard({ duplicate }: { duplicate: boolean }) {
           color: "var(--rpc-text-muted)",
         }}
       >
-        <Link href="/" style={{ color: "var(--rpc-text-muted)" }}>← Back to home</Link>
+        <Link prefetch={false} href="/" style={{ color: "var(--rpc-text-muted)" }}>← Back to home</Link>
       </div>
     </div>
   )

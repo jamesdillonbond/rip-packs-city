@@ -140,7 +140,7 @@ export default function AnonCollectionValueCta(props: {
       ) : null}
       <span style={{ fontSize: 13, color: "var(--rpc-text-secondary)" }}>
         Want it tracked every week?{" "}
-        <Link
+        <Link prefetch={false}
           href={signupHref(pathname)}
           onClick={() => trackFunnelEvent({ eventType: "signin_click", surface: `${props.surface}_signup` })}
           style={{ color: "var(--rpc-text-primary)", fontWeight: 700, textDecoration: "underline" }}

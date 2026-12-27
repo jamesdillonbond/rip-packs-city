@@ -413,7 +413,7 @@ export default function RewardsPage() {
             }}
           >
             <p style={{ marginTop: 0 }}>Sign in to view your rewards.</p>
-            <Link
+            <Link prefetch={false}
               href="/login?next=/rewards"
               style={{
                 display: "inline-block",

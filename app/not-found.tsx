@@ -115,7 +115,7 @@ export default function NotFound() {
         ))}
       </nav>
 
-      <Link
+      <Link prefetch={false}
         href="/"
         style={{
           marginTop: 8,

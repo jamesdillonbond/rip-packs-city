@@ -46,6 +46,9 @@ export default function Breadcrumbs({ items }: { items: Crumb[] }) {
             {c.href && !isLast ? (
               <Link
                 href={c.href}
+                // The "Home" item is not prefetched (2026-12-26): / checks for a session on every
+                // request, so its prefetch is a function call that returns none of the page.
+                prefetch={c.href === "/" ? false : undefined}
                 style={{ color: "var(--rpc-text-secondary)", textDecoration: "none", whiteSpace: "nowrap" }}
               >
                 {c.name}

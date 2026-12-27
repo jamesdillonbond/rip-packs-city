@@ -470,7 +470,7 @@ export default function WalletPacksView({ collection, wallet: walletProp, wallet
           Pack buy prices, rips, and realized P&amp;L are part of your personal dashboard. Sign in to view the
           full pack history for this wallet.
         </div>
-        <Link href="/login" className="rpc-chip" style={{ marginTop: 4, color: accentText(accent), borderColor: accent }}>
+        <Link prefetch={false} href="/login" className="rpc-chip" style={{ marginTop: 4, color: accentText(accent), borderColor: accent }}>
           Sign in →
         </Link>
       </div>

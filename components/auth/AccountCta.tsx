@@ -14,6 +14,13 @@
 // creation); "Sign in" sits beside it as plain text for the returning user.
 //
 // `next` returns the visitor to the page they were reading after the link.
+//
+// Neither link is prefetched (2026-12-26). /login is rendered per request (its
+// title depends on `?next=`) and has no loading boundary, so a prefetch returns
+// the route tree and none of the page: 199 bytes for /login, 234 with
+// `intent=signup&next=…`, read on production. Each header carries both links
+// with its own `next`, so every signed-out page view paid two function calls
+// for nothing. Pinned tree-wide in links-to-the-login-and-home-pages-are-not-prefetched.
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
@@ -41,7 +48,7 @@ export default function AccountCta(props: {
   const md = props.size === "md"
   return (
     <span style={{ display: "inline-flex", alignItems: "center", gap: md ? 12 : 8, flexShrink: 0 }}>
-      <Link
+      <Link prefetch={false}
         href={signinHref(pathname)}
         onClick={() => trackFunnelEvent({ eventType: "signin_click", surface: props.surface })}
         className="rpc-tap44 rpc-account-cta-signin"
@@ -57,7 +64,7 @@ export default function AccountCta(props: {
       >
         Sign in
       </Link>
-      <Link
+      <Link prefetch={false}
         href={signupHref(pathname)}
         // `signin_click` is the DB-checked event type (funnel_events CHECK); the
         // surface suffix tells the two pills apart without a new type.

@@ -13,7 +13,9 @@ export default function GlobalSiteHeader() {
   return (
     <header style={{ background: "var(--rpc-header-bg)", borderBottom: "1px solid var(--rpc-border-subtle)", position: "sticky", top: 0, zIndex: 100 }}>
       <div className="rpc-gsh-row" style={{ maxWidth: 1440, margin: "0 auto", padding: "0 20px", height: 56, display: "flex", alignItems: "center", gap: 16, overflowX: "clip", overflowY: "visible" }}>
-        <Link href="/" className="rpc-tap44" style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0, textDecoration: "none" }}>
+        {/* Not prefetched (2026-12-26): / checks for a session on every request, so its prefetch is a
+            function call that returns 158 bytes and none of the page. */}
+        <Link prefetch={false} href="/" className="rpc-tap44" style={{ display: "flex", alignItems: "center", gap: 10, flexShrink: 0, textDecoration: "none" }}>
           <RpcLogo size={36} />
           <div className="rpc-gsh-label">
             <div style={{ fontSize: 9, fontFamily: "var(--font-mono)", letterSpacing: "0.2em", color: "var(--rpc-red-text)" }}>@RIPPACKSCITY</div>

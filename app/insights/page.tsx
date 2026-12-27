@@ -764,7 +764,7 @@ export default async function InsightsIndexPage() {
       <section className="rpc-ins-footer">
         <div className="rpc-ins-footer-text">
           More analytics behind the login (free):{" "}
-          <Link href="/login" className="rpc-ins-footer-link">
+          <Link prefetch={false} href="/login" className="rpc-ins-footer-link">
             sign in →
           </Link>
         </div>

@@ -445,7 +445,7 @@ export default function ProfileClient(props: {
       {/* NAV */}
       <header style={{ background: "var(--rpc-header-bg)", borderBottom: "1px solid var(--rpc-border)", position: "sticky", top: 0, zIndex: 100, backdropFilter: "blur(20px)" }}>
         <div style={{ maxWidth: 1440, margin: "0 auto", padding: "0 24px", height: 56, display: "flex", alignItems: "center", gap: 20 }}>
-          <Link href="/" style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none" }}>
+          <Link prefetch={false} href="/" style={{ display: "flex", alignItems: "center", gap: 10, textDecoration: "none" }}>
             <RpcLogo size={32} />
           </Link>
           <div style={{ flex: 1 }} />

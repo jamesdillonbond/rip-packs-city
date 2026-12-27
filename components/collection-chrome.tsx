@@ -73,7 +73,7 @@ export function CollectionBanner({ collection }: { collection: Collection }) {
             and crawlers only (it carries the tab pages' <h1>), so the page's own content starts ~110 px
             higher. Rules: app/(collections)/layout.tsx. */}
         <div className="rpc-coll-crumb" style={{ padding: "10px 0 0", display: "flex", alignItems: "center", gap: 6 }}>
-          <Link href="/" className="rpc-tap44" style={{ fontSize: 10, fontFamily: "var(--font-mono)", color: "var(--rpc-text-muted)", letterSpacing: "0.1em", textDecoration: "none" }}>RPC</Link>
+          <Link prefetch={false} href="/" className="rpc-tap44" style={{ fontSize: 10, fontFamily: "var(--font-mono)", color: "var(--rpc-text-muted)", letterSpacing: "0.1em", textDecoration: "none" }}>RPC</Link>
           <span style={{ color: "var(--rpc-text-muted)", fontSize: 10 }}>›</span>
           <span style={{ fontSize: 10, fontFamily: "var(--font-mono)", color: "var(--rpc-text-secondary)", letterSpacing: "0.1em" }}>{collection.label}</span>
         </div>

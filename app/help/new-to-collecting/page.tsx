@@ -369,7 +369,7 @@ export default function NewToCollectingPage() {
               tab — for example <Link href="/nba-top-shot/collection" style={LINK}>NBA Top Shot</Link>.
             </li>
             <li>
-              <strong>Make a free account</strong> (<Link href="/login?intent=signup" style={LINK}>sign up with your email</Link>, no
+              <strong>Make a free account</strong> (<Link prefetch={false} href="/login?intent=signup" style={LINK}>sign up with your email</Link>, no
               password) and save your Dapper username, Solana address (Candy), Aptos address (UFC Strike) and Panini username on your{" "}
               <Link href="/dashboard" style={LINK}>dashboard</Link>. Your binder then totals everything you own across every
               collection, and you can set alerts, watchlists and trophy cases.
@@ -408,7 +408,7 @@ export default function NewToCollectingPage() {
               Ready?
             </h2>
             <p style={{ ...P, margin: 0 }}>
-              <Link href="/login?intent=signup" style={LINK}>Create a free account</Link> to save your collection, or keep browsing the{" "}
+              <Link prefetch={false} href="/login?intent=signup" style={LINK}>Create a free account</Link> to save your collection, or keep browsing the{" "}
               <Link href="/market" style={LINK}>Market</Link>. More questions? See <Link href="/help" style={LINK}>Help &amp; contact</Link>.
             </p>
           </section>

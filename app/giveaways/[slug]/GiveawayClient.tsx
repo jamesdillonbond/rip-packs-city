@@ -426,7 +426,7 @@ export default function GiveawayClient({ slug }: { slug: string }) {
             </div>
           ) : (
             <p style={{ margin: 0 }}>
-              <Link href={`/login?next=${encodeURIComponent(`/giveaways/${drop.slug}`)}`} style={{ color: "var(--rpc-red-text)" }}>
+              <Link prefetch={false} href={`/login?next=${encodeURIComponent(`/giveaways/${drop.slug}`)}`} style={{ color: "var(--rpc-red-text)" }}>
                 Sign in to claim a pack
               </Link>
               <span style={muted}> · free, no purchase necessary.</span>

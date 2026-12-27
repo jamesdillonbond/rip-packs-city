@@ -392,7 +392,7 @@ export default function CompareClient() {
                 </div>
                 {room.kind === "signin" && (
                   <div role="alert" style={{ fontSize: 13 }}>
-                    <Link href={`/login?next=${encodeURIComponent(planUrl ?? "/trades/compare")}`}>Sign in</Link> to start a trade room. Your trade stays in this page&apos;s link.
+                    <Link prefetch={false} href={`/login?next=${encodeURIComponent(planUrl ?? "/trades/compare")}`}>Sign in</Link> to start a trade room. Your trade stays in this page&apos;s link.
                   </div>
                 )}
                 {room.kind === "unplanned" && (

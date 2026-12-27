@@ -146,7 +146,7 @@ export default function SaveToCollectionCTA({ wallet, owner }: { wallet: string;
   if (state.kind === "signed-out") {
     return (
       <span role="status" style={noteStyle}>
-        Your session ended. <Link href="/login" style={linkStyle}>Sign in again</Link> to save this wallet.
+        Your session ended. <Link prefetch={false} href="/login" style={linkStyle}>Sign in again</Link> to save this wallet.
       </span>
     )
   }

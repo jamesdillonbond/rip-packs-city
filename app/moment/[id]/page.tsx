@@ -792,7 +792,7 @@ export default async function MomentPage(
           marginBottom: 8,
         }}
       >
-        <Link href="/" style={{ color: "inherit", textDecoration: "none" }}>
+        <Link prefetch={false} href="/" style={{ color: "inherit", textDecoration: "none" }}>
           RIP PACKS CITY
         </Link>
         <span style={{ margin: "0 8px" }}>·</span>
@@ -1794,7 +1794,7 @@ function PinnacleDisambiguation({ renders }: { renders: PinnacleRender[] }) {
             marginBottom: 8,
           }}
         >
-          <Link href="/" style={{ color: "inherit", textDecoration: "none" }}>
+          <Link prefetch={false} href="/" style={{ color: "inherit", textDecoration: "none" }}>
             RIP PACKS CITY
           </Link>
           <span style={{ margin: "0 8px" }}>·</span>

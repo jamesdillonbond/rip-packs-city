@@ -62,7 +62,9 @@ export default function AnalyticsBreadcrumb() {
             {last ? (
               <span className="text-[color:var(--rpc-text-primary)]">{c.label}</span>
             ) : (
-              <Link href={c.href} className="hover:text-red-400 transition-colors">
+              // "Home" is not prefetched (2026-12-26): / is rendered per request and its prefetch
+              // returns none of the page.
+              <Link href={c.href} prefetch={c.href === "/" ? false : undefined} className="hover:text-red-400 transition-colors">
                 {c.label}
               </Link>
             )}

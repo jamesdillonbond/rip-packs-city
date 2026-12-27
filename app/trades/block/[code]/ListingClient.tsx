@@ -78,7 +78,7 @@ export default function ListingClient({ code }: { code: string }) {
             ) : (
               <section style={card}>
                 <p style={{ margin: 0, fontSize: 14 }}>
-                  <Link href={`/login?next=${encodeURIComponent(`/trades/block/${code}`)}`}>Sign in</Link> to propose a trade.
+                  <Link prefetch={false} href={`/login?next=${encodeURIComponent(`/trades/block/${code}`)}`}>Sign in</Link> to propose a trade.
                 </p>
               </section>
             )
