@@ -26,6 +26,15 @@ const FOOTER_GROUP_CSS = `
 }
 `;
 
+// ⚠ EVERY <Link> IN THIS FILE CARRIES prefetch={false} (2026-12-26). The footer is about 60 links under
+// every page. With Next's default, each one is fetched as soon as the footer scrolls into view: measured
+// on production 5:05 to 5:20 PM PT 12-26, one visitor's 763 page views came with about 650 requests for
+// EACH footer route (every Insights board, /about, /help, /leagues, /teams, each collection's overview),
+// roughly 60 requests a page view, and that visitor was 86 % of all requests while the month's included
+// request allowance was used up. prefetch={false} changes nothing a crawler or a screen reader sees: the
+// <a href> is in the server HTML either way, so the internal-link equity this footer exists for is
+// untouched. What it costs: a click on a footer link waits for a normal navigation.
+// Pinned in __tests__/component-SiteFooter.test.tsx. The header's links are a separate decision.
 // IA Phase 2 (2026-11-06): the footer renders the same job groups the header
 // does, from lib/ia.ts — public items only (the footer is anon-facing and a
 // server component), collection-scoped hrefs resolved to the default
@@ -174,7 +183,7 @@ export default function SiteFooter() {
           return (
             <FooterLinkGroup key={g.id} label={g.label} groupId={g.id}>
               {visibleItems(g, false).map((l) => (
-                <Link key={l.href} href={resolveHref(l.href, DEFAULT_COLLECTION, l.page)} style={FOOTER_LINK_STYLE}>
+                <Link prefetch={false} key={l.href} href={resolveHref(l.href, DEFAULT_COLLECTION, l.page)} style={FOOTER_LINK_STYLE}>
                   {l.label}
                 </Link>
               ))}
@@ -184,7 +193,7 @@ export default function SiteFooter() {
 
         <FooterLinkGroup label="Insights">
           {INSIGHTS_LINKS.map((l) => (
-            <Link key={l.href} href={l.href} style={FOOTER_LINK_STYLE}>
+            <Link prefetch={false} key={l.href} href={l.href} style={FOOTER_LINK_STYLE}>
               {l.label}
             </Link>
           ))}
@@ -192,7 +201,7 @@ export default function SiteFooter() {
 
         <FooterLinkGroup label="Collections">
           {collectionLinks.map((l) => (
-            <Link key={l.href} href={l.href} style={FOOTER_LINK_STYLE}>
+            <Link prefetch={false} key={l.href} href={l.href} style={FOOTER_LINK_STYLE}>
               {l.label}
             </Link>
           ))}
@@ -219,24 +228,24 @@ export default function SiteFooter() {
             browser for one render. */}
         <span suppressHydrationWarning>&copy; {footerCopyrightYear()} RIP PACKS CITY</span>
         <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
-          <Link href="/about" style={{ color: "var(--rpc-text-secondary)", textDecoration: "none" }}>ABOUT</Link>
+          <Link prefetch={false} href="/about" style={{ color: "var(--rpc-text-secondary)", textDecoration: "none" }}>ABOUT</Link>
           {/* HELP (2026-10-24): FAQ + the contact email, which until then lived
               only inside /privacy and /terms. */}
-          <Link href="/help" style={{ color: "var(--rpc-text-secondary)", textDecoration: "none" }}>HELP &amp; CONTACT</Link>
+          <Link prefetch={false} href="/help" style={{ color: "var(--rpc-text-secondary)", textDecoration: "none" }}>HELP &amp; CONTACT</Link>
           {/* 2026-11-27: beginner's guide (collectibles, blockchains, wallets, funding). */}
-          <Link href="/help/new-to-collecting" style={{ color: "var(--rpc-text-secondary)", textDecoration: "none" }}>NEW TO COLLECTING</Link>
+          <Link prefetch={false} href="/help/new-to-collecting" style={{ color: "var(--rpc-text-secondary)", textDecoration: "none" }}>NEW TO COLLECTING</Link>
           {/* PRICING left the footer 2026-09-07 (Trevor): it was the site's #1
               internal-link target (27,566 links in Search Console) for a page
               that says the product is free. The page stays live for the
               upgrade_url paths that name it; it is just no longer advertised. */}
-          <Link href="/legal/fmv-methodology" style={{ color: "var(--rpc-text-secondary)", textDecoration: "none" }}>FMV METHODOLOGY</Link>
-          <Link href="/terms" style={{ color: "var(--rpc-text-secondary)", textDecoration: "none" }}>TERMS</Link>
+          <Link prefetch={false} href="/legal/fmv-methodology" style={{ color: "var(--rpc-text-secondary)", textDecoration: "none" }}>FMV METHODOLOGY</Link>
+          <Link prefetch={false} href="/terms" style={{ color: "var(--rpc-text-secondary)", textDecoration: "none" }}>TERMS</Link>
           {/* 2026-11-20 → 2026-12-20: /privacy promises a material change is
               "flagged on the home page", and this link carried a dated "updated"
               suffix for the email open-tracking disclosure. The window ended, so the
               suffix was dropped 2026-12-24. Flag the next material change here
               the same way, with an end date. */}
-          <Link href="/privacy" style={{ color: "var(--rpc-text-secondary)", textDecoration: "none" }}>PRIVACY</Link>
+          <Link prefetch={false} href="/privacy" style={{ color: "var(--rpc-text-secondary)", textDecoration: "none" }}>PRIVACY</Link>
         </div>
       </div>
 
@@ -259,7 +268,7 @@ export default function SiteFooter() {
       >
         FMV is for informational purposes only — not investment advice. Marketplaces are
         volatile; past prices do not predict future prices. {" "}
-        <Link href="/legal/fmv-methodology" style={{ color: "var(--rpc-text-muted)", textDecoration: "underline", textDecorationStyle: "dotted" }}>
+        <Link prefetch={false} href="/legal/fmv-methodology" style={{ color: "var(--rpc-text-muted)", textDecoration: "underline", textDecorationStyle: "dotted" }}>
           How is FMV calculated?
         </Link>
       </div>
@@ -284,7 +293,7 @@ export default function SiteFooter() {
         Top Shot Moment, listing, sale and pack data: Data from NBA Top Shot. FMV and other
         estimates are Rip Packs City&apos;s own. Rip Packs City is independent and is not
         affiliated with or endorsed by NBA Top Shot or Dapper Labs.{" "}
-        <Link href="/about" style={{ color: "var(--rpc-text-muted)", textDecoration: "underline", textDecorationStyle: "dotted" }}>
+        <Link prefetch={false} href="/about" style={{ color: "var(--rpc-text-muted)", textDecoration: "underline", textDecorationStyle: "dotted" }}>
           About RPC
         </Link>
       </div>

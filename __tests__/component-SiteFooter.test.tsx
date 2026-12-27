@@ -89,6 +89,33 @@ describe("SiteFooter — staged boards are never linked site-wide", () => {
   })
 })
 
+describe("SiteFooter — no footer link is fetched before it is clicked", () => {
+  // 2026-12-26: about 60 links under every page, each fetched when the footer scrolls into view, was
+  // roughly 60 requests a page view (the measurement is in the component's header note). jsdom cannot
+  // see a prefetch, so this reads the source: every <Link> tag carries prefetch={false}.
+  const src = stripComments(readFileSync("components/SiteFooter.tsx", "utf8"))
+  const tags = src.match(/<Link\b[^>]*>/g) ?? []
+
+  it("finds the footer's link tags (so the next assertion inspects something)", () => {
+    // Three mapped lists (job groups, Insights, collections) and the fixed legal/help links.
+    expect(tags.length).toBeGreaterThanOrEqual(11)
+  })
+
+  it("carries prefetch={false} on every one of them", () => {
+    const prefetching = tags.filter((t) => !/\bprefetch=\{false\}/.test(t))
+    expect(prefetching).toEqual([])
+  })
+
+  it("still puts every link in the server HTML as a plain anchor with its href", () => {
+    const { container } = render(<SiteFooter />)
+    const all = hrefs(container)
+    expect(all.length).toBeGreaterThan(40)
+    expect(all.every((h) => h.startsWith("/") || h.startsWith("http") || h.startsWith("mailto:"))).toBe(true)
+    expect(all).toContain("/insights/market-cap")
+    expect(all).toContain("/about")
+  })
+})
+
 describe("SiteFooter — collection links come from the registry", () => {
   it("links every published collection's overview, and no unpublished one", () => {
     const { container } = render(<SiteFooter />)
