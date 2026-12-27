@@ -15,7 +15,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 ### 2026-12-26 · 6:20 PM PT — 🗑 artifacts + 📝 DOCS — 12 dashboard artifacts deleted from claude.ai; RPC Live Health and Deploys and Cost kept (Cowork cloud, audit thread, Trevor 6:18 PM PT: "delete the 12")
 
 - **Deleted:** Rewards Console, Pack Lifecycle, Panini Prizm Squeeze, Candy Chain Two Onboarding, Trade-In Value Finder, Rookie Supply Ladder, My Wallet Portfolio, QA Scorecard, Traction, Tracked Wallet FMV Confidence, Set Challenge ROI, RPC Pack Board. The artifact list recorded an open by Trevor on one of them (QA Scorecard, 10-20).
-- **Not changed:** the eleven sources under `docs/cowork-skills/`, their tests, known-issues #114, and the artifact sections of the monitor, nightly and surface QA prompts. A steer at the top of `focus.md` tells unattended runs not to republish or re-file them.
+- **Not changed:** the eleven sources under `docs/cowork-skills/`, their tests, known-issues #114, and the artifact sections of the monitor, nightly and surface QA prompts. A steer at the top of `focus.md` tells unattended runs not to republish or re-file them. What is left (three laptop-tied prompts, then the sources and two skills) is `docs/handoff-2026-12-26-dashboard-retirement.md`, OPEN.
 - **Revert:** republish a source with the Artifact tool (it gets a new link); RPC Pack Board had no source and cannot be brought back. Docs: `git revert` this commit.
 
 
