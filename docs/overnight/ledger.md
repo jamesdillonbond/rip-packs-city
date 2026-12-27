@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-27 · 10:28 AM PT — 📌 scheduled tasks — The audit thread's three task changes, on Trevor's word (10:16 AM PT: "Do it all"; Cowork cloud, audit thread)
+
+- **Switched off** `trig_0198qMCB6JCuncCBFmMKR16q` (connector-less first copy of tonight's 10:40 PM day read; its copy `trig_01TrTupaSzYvu4HUUzondPg1` runs).
+- **Created** `trig_01Hnuy5fJhAT13cGSDMvMhWp`, "RPC follow-up: close-out checks for the Dec 26 audit thread (Dec 31)", once Thu 12-31 1:30 PM PT, cloud, standalone, read-only apart from one docs commit. Checks: `docs/handoff-2026-12-27-audit-thread-close.md`.
+- **Deleted** `trig_016DEUrdofMsixe4FTwTRf2u` (switched-off, connector-less first copy of the 12-27 10:20 AM read; never ran). Its replacement `trig_017uyxd3bAvjXtuhs9mYs6tE` ran 10:20 to 10:23 AM PT, SUCCEEDED.
+- **Revert.** Switch `trig_0198qMCB6JCuncCBFmMKR16q` back on and `trig_01TrTupaSzYvu4HUUzondPg1` off; switch `trig_01Hnuy5fJhAT13cGSDMvMhWp` off. The deleted task cannot be restored and is not needed.
+
+
 ### 2026-12-27 · 9:44 AM PT — 📌 scheduled tasks + 📝 DOCS — Tonight's 10:40 PM day read recreated with database access; the audit thread is closed and its open items are in one handoff (Cowork cloud, audit thread; Trevor 9:41 AM PT: "Work through anything still unresolved from this thread…")
 
 - **Task.** "RPC follow-up: a day's read of the three Dec 26 night changes" `trig_0198qMCB6JCuncCBFmMKR16q` (evening-audit thread, 12:05 AM PT) had no connectors. Recreated as `trig_01TrTupaSzYvu4HUUzondPg1`: same time (10:40 PM PT 12-27), same prompt read back, plus a dated addendum (how to attach the repo, which connectors to use, items 52 to 54 applied at 8:25 AM). ⚠ The first copy is still ON: the switch-off was refused by the auto-mode check and waits on Trevor.
