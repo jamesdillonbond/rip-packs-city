@@ -62,7 +62,7 @@ type Lookup =
   | { state: "done"; read: string; cards: Card[]; byName?: boolean; more?: boolean; tooMany?: boolean; chosen?: string | null }
   | { state: "error"; message: string }
 
-const GAME_LABEL: Record<ScanGame, string> = { pokemon: "Pokémon", one_piece: "One Piece", lorcana: "Lorcana", riftbound: "Riftbound" }
+const GAME_LABEL: Record<ScanGame, string> = { pokemon: "Pokémon", pokemon_jp: "Pokémon Japan", one_piece: "One Piece", lorcana: "Lorcana", riftbound: "Riftbound" }
 const mono: React.CSSProperties = { fontFamily: "var(--font-mono)" }
 const muted: React.CSSProperties = { ...mono, fontSize: 12, color: "var(--rpc-text-muted)" }
 const btn = (primary = false): React.CSSProperties => ({

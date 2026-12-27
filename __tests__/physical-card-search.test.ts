@@ -11,7 +11,7 @@ const bump = vi.fn()
 vi.mock("@/lib/supabase", () => ({
   supabaseAdmin: { from: () => {
     const b: Record<string, unknown> = {}
-    for (const m of ["select", "eq", "or", "order", "limit"]) b[m] = (...a: unknown[]) => { ops.push({ m, a }); return b }
+    for (const m of ["select", "eq", "neq", "or", "order", "limit"]) b[m] = (...a: unknown[]) => { ops.push({ m, a }); return b }
     b.then = (ok: (r: unknown) => unknown, no: (e: unknown) => unknown) => Promise.resolve(read()).then(ok, no)
     return b
   } },
@@ -62,6 +62,16 @@ describe("GET /api/physical/search", () => {
     expect(await (await search("charizard base", "&game=pokemon")).json()).toEqual({ ok: true, cards: [], more: false, too_many: false })
     expect(ops.filter((o) => o.m === "or").map((o) => o.a[0])).toEqual([wordFilter("charizard"), wordFilter("base")])
     expect(ops.find((o) => o.m === "eq")?.a).toEqual(["game", "pokemon"])
+    expect(ops.some((o) => o.m === "neq")).toBe(false)
+  })
+  it("no game picked leaves Japanese Pokémon out; picking it finds them", async () => {
+    read.mockResolvedValue({ data: [], error: null })
+    ops.length = 0
+    await search("sobble")
+    expect(ops.find((o) => o.m === "neq")?.a).toEqual(["game", "pokemon_jp"])
+    ops.length = 0
+    await search("sobble", "&game=pokemon_jp")
+    expect(ops.find((o) => o.m === "eq")?.a).toEqual(["game", "pokemon_jp"])
   })
   it("a full pool says it was cut; a failed read and a used-up limit are errors", async () => {
     read.mockResolvedValueOnce({ data: Array.from({ length: SEARCH_POOL }, (_, i) => row(String(i), "Pikachu", 1)), error: null })

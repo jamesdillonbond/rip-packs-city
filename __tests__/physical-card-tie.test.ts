@@ -71,6 +71,18 @@ describe("two cards, one number", () => {
   })
 })
 
+describe("Japanese cards", () => {
+  const jp = (id: string, name: string, code: string) => card(id, name, code, "2021-12-03", code, { game: "pokemon_jp" })
+  it("tells two sets apart by the code, in any case and with look-alike letters", () => {
+    const two = [jp("a", "Sobble", "S8b"), jp("b", "Scorbunny", "SV1S")]
+    for (const [foot, id] of [["s8b E 036/184", "a"], ["S88 036/184", "a"], ["s8bE 036/184", "a"], ["G svIS 036/184", "b"]]) expect(settle(two, { foot, upper: "" })).toBe(id)
+    expect(settle(two, { foot: "036/184", upper: "" })).toBeNull()
+  })
+  it("asks about the mirror foil, which prints the same line", () => {
+    expect(settle([jp("n", "Sobble", "S8b"), jp("m", "Sobble (Mirror Holofoil)", "S8b")], { foot: "s8b E 036/184", upper: "" })).toBeNull()
+  })
+})
+
 describe("whichCard", () => {
   it("reads the name only when the foot has not settled it", async () => {
     const upper = vi.fn(async () => "Floragato")

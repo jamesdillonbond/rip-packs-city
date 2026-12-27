@@ -13,7 +13,7 @@ import { SCAN_GAMES, type ScanGame } from "@/lib/physical/card-scan"
 const MATCH_BATCH = 250
 const SAVE_BATCH = 500
 const FIRST = 8
-const GAME_LABEL: Record<ScanGame, string> = { pokemon: "Pokémon", one_piece: "One Piece", lorcana: "Lorcana", riftbound: "Riftbound" }
+const GAME_LABEL: Record<ScanGame, string> = { pokemon: "Pokémon", pokemon_jp: "Pokémon Japan", one_piece: "One Piece", lorcana: "Lorcana", riftbound: "Riftbound" }
 const SOURCE_LABEL = { tcgplayer: "TCGplayer app export", collectr: "Collectr export", other: "CSV" } as const
 
 type Step =

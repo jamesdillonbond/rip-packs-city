@@ -1,6 +1,6 @@
 // app/api/physical/search/route.ts
 //
-// GET ?q=<words>&game=<pokemon|one_piece|lorcana|riftbound> → { ok, cards } — name search over the TCGCSV card
+// GET ?q=<words>&game=<one of SCAN_GAMES> → { ok, cards } — name search over the TCGCSV card
 // catalogue (2026-12-24). Every word must appear in the card's name, set, number or set code. Same preview switch as the
 // scanner. A failed read is an error status; an empty list means a clean read with no match.
 
@@ -30,7 +30,8 @@ export async function GET(req: NextRequest) {
   let read = supabaseAdmin
     .from("tcg_singles")
     .select("id, game, group_name, set_code, name, card_number, rarity, image_url, tcgplayer_url, tcg_single_prices(sub_type, market_usd, priced_on)")
-  if (game) read = read.eq("game", game)
+  // No game picked = every game but Japanese Pokémon, whose cards carry the same English names (2026-12-26).
+  read = game ? read.eq("game", game) : read.neq("game", "pokemon_jp")
   for (const w of words) read = read.or(wordFilter(w))
   const { data, error } = await boundedRead(read.order("id", { ascending: true }).limit(SEARCH_POOL), "api/physical/search")
   if (error) return apiErrorResponse(error, "api/physical/search", "Card search failed. Try again.")

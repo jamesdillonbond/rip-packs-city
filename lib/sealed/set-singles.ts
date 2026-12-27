@@ -2,7 +2,7 @@
 //
 // What is inside a set's packs, for /sealed/set/<id> (2026-12-24): the dearest single cards and, where a pull-rate study
 // is on file, what a pack's hits average against the pack's own price. Three states: "none" (the catalogue has no single
-// cards for the set — Magic, Japanese Pokémon), "failed" (the page says so; the sealed prices above it stand on their
+// cards for the set — Magic), "failed" (the page says so; the sealed prices above it stand on their
 // own), "ok".
 //
 // Read straight from the TCGCSV tables (no database function): a set is at most a few hundred cards. The arithmetic is

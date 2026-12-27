@@ -50,6 +50,13 @@ function codesRead(cards: TiedCard[], text: string): Set<string> {
   const out = new Set<string>()
   for (const c of cards) {
     const code = c.set_code ?? ""
+    // Japanese codes are mixed case with a digit ("sv1S", "s8b"), and the reader swaps 1/I, 5/S and 8/B: whole words only,
+    // with the regulation mark after them at most ("s8bE").
+    if (c.game === "pokemon_jp") {
+      const want = flat(code)
+      if (want.length >= 2 && text.split(/[^A-Za-z0-9+]+/).some((w) => flat(w) === want || flat(w.replace(/[D-K]$/, "")) === want)) out.add(code)
+      continue
+    }
     if (!/^[A-Z0-9]{3}$/.test(code) || !/[A-Z]/.test(code)) continue
     if (c.game === "pokemon" && !((c.released_on ?? "") >= CODES_FROM)) continue
     if (new RegExp(`(?<![A-Za-z0-9])[D-K]?${code}(?=\\s|$|[•.\\-]|[EeIa][NnMmHI]{0,2}(?![A-Za-z]))`).test(text)) out.add(code)

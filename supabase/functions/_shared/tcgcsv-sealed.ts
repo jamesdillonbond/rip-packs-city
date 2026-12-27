@@ -249,9 +249,10 @@ export function pickTarget<C extends { game: string; category_id: number | null 
 /**
  * Games whose singles are kept. Pokémon EN first; widened 2026-12-22 to One Piece, Lorcana and Riftbound for the card
  * scanner (each prints a set code + number the scan can match). Magic is held back deliberately: several times the
- * volume of the others combined.
+ * volume of the others combined. Japanese Pokémon since 2026-12-26 (Trevor: "Keep going and do it all"): its numbers
+ * overlap the English ones, so the card lookups leave it out unless it is asked for (match_tcg_card, match_tcg_card_any).
  */
-export const SINGLES_GAMES: readonly string[] = ["pokemon", "one_piece", "lorcana", "riftbound"]
+export const SINGLES_GAMES: readonly string[] = ["pokemon", "pokemon_jp", "one_piece", "lorcana", "riftbound"]
 
 export type SingleFields = { card_number: string | null; rarity: string | null }
 

@@ -270,7 +270,7 @@ describe("singles (2026-12-20)", () => {
     expect(singlePriceRow({ productId: 7, marketPrice: 12.5, subTypeName: "" }, ids, "2026-12-20")).toMatchObject({ single_id: "s7", sub_type: "Normal", market_usd: 12.5, low_usd: null, priced_on: "2026-12-20" })
   })
   it("keeps singles for the games the card scanner reads (2026-12-22); Magic held back on volume", () => {
-    expect([...SINGLES_GAMES]).toEqual(["pokemon", "one_piece", "lorcana", "riftbound"])
+    expect([...SINGLES_GAMES]).toEqual(["pokemon", "pokemon_jp", "one_piece", "lorcana", "riftbound"])
     expect(SINGLES_GAMES).not.toContain("magic")
   })
   it("singlesToday: recent sets nightly, older dated sets on Sundays, undated catch-alls never", () => {

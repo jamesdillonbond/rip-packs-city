@@ -5,6 +5,7 @@
  * The scanner never recognises artwork: every game it covers prints a short identity line, and that line plus the
  * TCGCSV catalogue is enough to name the card (or a handful of candidates the person taps by picture):
  *   Pokémon   "SSP EN 122/191"  (older cards print only "122/191" — number-only candidates)   tcg_singles.set_code SSP
+ *   Pokémon Japan "s8b E 036/184", "G sv1S 019/078 C"  (the regulation mark is before or after the code)
  *   One Piece "OP01-002"        (the number carries its set)
  *   Lorcana   "158/204 • EN • 1" (the trailing 1 is the set number = TCGCSV abbreviation)
  *   Riftbound "OGN • 001/298"
@@ -13,8 +14,10 @@
  * Pure — no network.
  */
 
-export type ScanGame = "pokemon" | "one_piece" | "lorcana" | "riftbound"
-export const SCAN_GAMES: readonly ScanGame[] = ["pokemon", "one_piece", "lorcana", "riftbound"]
+export type ScanGame = "pokemon" | "pokemon_jp" | "one_piece" | "lorcana" | "riftbound"
+/** Japanese Pokémon is a game of its own: its sets reuse English numbers (019/078 is in both), so "any game" leaves it out
+ *  unless the card's own Japanese set code was read. */
+export const SCAN_GAMES: readonly ScanGame[] = ["pokemon", "pokemon_jp", "one_piece", "lorcana", "riftbound"]
 
 export type ScanCandidate = {
   game: ScanGame | null // null = any game
@@ -48,6 +51,26 @@ export function parseCardText(raw: string, gameHint?: ScanGame | null): ScanCand
     if (!out.some((o) => o.game === cc.game && o.setCode === cc.setCode && numberKey(o.number) === numberKey(cc.number))) out.push(cc)
   }
 
+  // Pokémon Japan: s8b E 036/184, sv1S 019/078. No English card prints a code with a digit in it beside its number, so this
+  // is read whatever game is picked. With Japan picked, codes with no digit (svK) and digits read as letters (svIS) count too.
+  // The code never runs into the number's digits: "M037/159" is an English mark stuck to 037/159 (2 of 768 test reads).
+  const jpNumber = `\\s*[•.\\-]?\\s*(?:[D-K]\\s*)?(${D}{1,3})\\s*/\\s*(${D}{2,3})(?![0-9])`
+  for (const m of text.matchAll(new RegExp(`(?<![A-Za-z0-9])((?:SV|SM|XY|BW|CP|S|M)[1-9][0-9]?(?![0-9OoIl|!])[A-Z+]{0,2})${jpNumber}`, "gi"))) {
+    const code = m[1].toUpperCase()
+    const number = `${digits(m[2])}/${digits(m[3])}`
+    push({ game: "pokemon_jp", setCode: code, number, how: "set_code" })
+    // The regulation mark run into the code ("s8bE"): the code without it is tried next.
+    if (/[D-K]$/.test(code)) push({ game: "pokemon_jp", setCode: code.slice(0, -1), number, how: "set_code" })
+  }
+  if (gameHint === "pokemon_jp") {
+    for (const m of text.matchAll(new RegExp(`(?<![A-Za-z0-9])((?:SV|SM|XY|BW|CP|S|M)[A-Z]{1,3})${jpNumber}`, "gi"))) {
+      const code = m[1].toUpperCase()
+      const number = `${digits(m[2])}/${digits(m[3])}`
+      push({ game: "pokemon_jp", setCode: code, number, how: "set_code" })
+      const asDigit = code.replace(/^(SV|SM|XY|BW|CP|S|M)[IL]/, (_x, a: string) => `${a}1`).replace(/^(SV|SM|XY|BW|CP|S|M)O/, (_x, a: string) => `${a}0`)
+      if (asDigit !== code) push({ game: "pokemon_jp", setCode: asDigit, number, how: "set_code" })
+    }
+  }
   // One Piece: OP01-002, ST10-001, EB02-061, PRB01-001, P-001. The rarity mark is printed right after the number, so a
   // read runs on ("OP02-105GO", "OP08-047R2"), and a word can run into it ("PiratesOP05-059"). The shape is enough.
   for (const m of text.matchAll(/((?:[O0]P|ST|EB|PRB)\s?[0-9OoIl]{2}|(?<![A-Za-z0-9])P)\s*-\s*([0-9OoIl|]{3})/gi)) {

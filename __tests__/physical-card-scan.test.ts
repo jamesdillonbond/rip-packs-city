@@ -9,6 +9,27 @@ describe("parseCardText", () => {
     const c = parseCardText("G SSP EN 122/191 ©2024 Pokémon")
     expect(c[0]).toEqual({ game: "pokemon", setCode: "SSP", number: "122/191", how: "set_en" })
   })
+  it("a Japanese set code is read whatever game is picked, with the regulation mark on either side or run into it", () => {
+    const sobble = { game: "pokemon_jp", setCode: "S8B", number: "036/184", how: "set_code" }
+    for (const t of ["s8b E 036/184", "s8b 036/184", "s8bE 036/184", "S8B • 036/184"]) {
+      expect(parseCardText(t).some((c) => JSON.stringify(c) === JSON.stringify(sobble))).toBe(true)
+      expect(parseCardText(t, "pokemon_jp").some((c) => JSON.stringify(c) === JSON.stringify(sobble))).toBe(true)
+    }
+    expect(parseCardText("G sv1S 019/078 C ©2023 Pokémon")[0]).toMatchObject({ game: "pokemon_jp", setCode: "SV1S", number: "019/078" })
+    // What the page shows and sends for the lookup reads back as the same card.
+    expect(parseCardText(cardLine("G sv1S 019/078 C"))[0]).toEqual(parseCardText("G sv1S 019/078 C")[0])
+  })
+  it("a code read as letters counts only when Japan was picked; a bare number stays with the game picked", () => {
+    expect(parseCardText("G svIS 019/078", "pokemon_jp").map((c) => c.setCode)).toEqual(["SVIS", "SV1S", null])
+    expect(parseCardText("svIS 019/078").some((c) => c.game === "pokemon_jp")).toBe(false)
+    expect(parseCardText("019/078", "pokemon_jp")).toEqual([{ game: "pokemon_jp", setCode: null, number: "019/078", how: "number_only" }])
+    expect(parseCardText("019/078")[0].game).toBeNull()
+  })
+  it("no English line is taken for a Japanese one", () => {
+    for (const t of ["G SSP EN 122/191 ©2024 Pokémon", "J CRI EN 025/086", "SV001/SV122", "SV49/SV94", "TG01/TG30", "SM211", "SWSH050", "XY111", "OP05-059", "158/204 • EN • 1", "OGN • 001/298", "4/102", "MEE EN 006", "M037/159 When your", "M012/159 itssweet", "S1O2/189"]) {
+      expect(parseCardText(t).filter((c) => c.game === "pokemon_jp")).toEqual([])
+    }
+  })
   it("One Piece code carries its set", () => {
     expect(parseCardText("OP01-002 SR")[0]).toEqual({ game: "one_piece", setCode: null, number: "OP01-002", how: "one_piece" })
     expect(parseCardText("OPO1-OO2")[0].number).toBe("OP01-002")
