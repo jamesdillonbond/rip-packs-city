@@ -1,53 +1,51 @@
 {
-  "generated_at_pt": "2026-12-26 ~1:20 AM PT (scheduled overnight pass, review + docs only)",
-  "generated_at_utc": "2026-12-26T09:20Z",
-  "pass": "GREEN with one board-timing breach (public_board_slow_count 1, v_topshot_parallel_premiums), security [] x4, stalled []. 0 shipped (idle: collision with a live session holding a code push + routed-to-trevor). Handoff docs/handoff-2026-12-26-overnight-pass.md",
+  "generated_at_pt": "2026-12-27 ~1:05 AM PT (scheduled overnight pass, review + docs only)",
+  "pass": "GREEN, security [] x4, stalled [], trust 44/44 ok, public_board_slow_count 0. 0 shipped (idle: routed-to-trevor / routed-to-claude-code). Handoff docs/handoff-2026-12-27-overnight-pass.md",
   "shipped": 0,
   "reverted": 0,
-  "idle": "collision / routed-to-trevor. Oldest routed: wmc prune backlog watch 10 nights.",
-  "watches": "(1) All Day published 0.864 vs naive 0.833. (2) wmc prune backlog not re-measured. (3) Top Shot HIGH ratio 0.941 vs naive 0.955. (4) v_topshot_parallel_premiums slow on the liveness sweep (8.5 s).",
-  "verdict": "GREEN at 1:05 AM PT. Prod deploy 93db48e READY (dpl_J24aEstoodnPBeiw6kzMpdECAXcw).",
+  "idle": "routed. Oldest routed: Plan usage and wmc prune backlog watch, 11 nights.",
+  "verdict": "GREEN at 1:02 AM PT. Prod deploy f9c9b01 READY (dpl_Hw5rcH7NY5qD89P46ofBcy9NiWYa).",
   "fmv_accuracy_r125": {
     "nba_top_shot": {
-      "published_ratio": 0.95,
-      "published_abs_err_pct": 14.8,
-      "naive_ratio": 1.0,
-      "naive_abs_err_pct": 13.0,
-      "published_high_ratio": 0.941,
-      "naive_high_ratio": 0.955
+      "published_ratio": 0.955,
+      "published_abs_err_pct": 13.5,
+      "naive_ratio": 1,
+      "naive_abs_err_pct": 12.4,
+      "published_high_ratio": 0.947,
+      "naive_high_ratio": 1
     },
     "nfl_all_day": {
-      "published_ratio": 0.864,
-      "published_abs_err_pct": 20.0,
-      "naive_ratio": 0.833,
-      "naive_abs_err_pct": 23.1
+      "published_ratio": 0.889,
+      "published_abs_err_pct": 20,
+      "naive_ratio": 0.867,
+      "naive_abs_err_pct": 24
     }
   },
   "fmv_high_med": {
     "nba_top_shot": {
-      "HIGH": 1899,
-      "MEDIUM": 5710,
+      "HIGH": 1937,
+      "MEDIUM": 5672,
       "sum": 7609
     },
     "panini_blockchain": {
-      "HIGH": 2697,
-      "MEDIUM": 29277,
-      "sum": 31974
+      "HIGH": 2683,
+      "MEDIUM": 29354,
+      "sum": 32037
     },
     "nfl_all_day": {
-      "HIGH": 146,
+      "HIGH": 150,
       "MEDIUM": 1555,
-      "sum": 1701
+      "sum": 1705
     },
     "disney_pinnacle": {
-      "HIGH": 489,
-      "MEDIUM": 548,
-      "sum": 1037
+      "HIGH": 496,
+      "MEDIUM": 600,
+      "sum": 1096
     },
     "candy_mlb": {
       "HIGH": 2,
-      "MEDIUM": 154,
-      "sum": 156
+      "MEDIUM": 148,
+      "sum": 150
     },
     "laliga_golazos": {
       "HIGH": 0,
@@ -61,22 +59,21 @@
     }
   },
   "editions_by_collection": {
-    "candy_mlb": 22012,
+    "candy_mlb": 22013,
     "ufc_strike": 625,
     "nfl_all_day": 6190,
     "nba_top_shot": 15691,
     "laliga_golazos": 575,
-    "panini_blockchain": 77564
+    "panini_blockchain": 77836
   },
-  "db_size_mb": 78136,
+  "db_size_mb": 74942,
   "unmapped_sales_open": 1057,
   "sentinel_ts_uuid_editions_48h": 0,
-  "client_errors_24h": 0,
   "statement_timeout_errors_pipeline_runs_24h": {
-    "tonight": 22,
-    "prev_24h": 25,
+    "tonight": 10,
+    "prev_24h": 22,
     "note": "no spell"
   },
-  "vercel_error_groups_24h": 50,
-  "deltas_vs_prev": "FMV HIGH+MED: nba 7618->7609, panini 31662->31974, nfl 1700->1701, pinnacle 1023->1037, candy 162->156, golazos 9->9. Editions panini +696. db 77859->78136 MB. unmapped 1058->1057."
+  "vercel_error_groups_3h": 21,
+  "deltas_vs_prev": "FMV HIGH+MED: nba 7609->7609, panini 31974->32037, nfl 1701->1705, pinnacle 1037->1096, candy 156->150, golazos 9->9. Editions panini +272. db 78136->74942 MB. unmapped 1057->1057."
 }

@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-27 · 1:05 AM PT — 📝 DOCS — Overnight pass: GREEN, 0 shipped (routed); handoff, metrics (scheduled overnight pass, cloud)
+
+- Security [] x4, stalled [], trust 44/44 ok, board slow 0, prod `f9c9b01` READY. Statement-timeout kills 10 vs 22 the day before. Top Shot published 0.955 vs naive 1.000; All Day 0.889 vs 0.867. DB 78,136 → 74,942 MB. New queue item: `candy/property-board` 8 s timeouts (4 in 3 h). Handoff: `docs/handoff-2026-12-27-overnight-pass.md`. Revert: docs only, `git revert` this commit.
+
 ### 2026-12-26 · 11:50 PM PT — 🩹 CODE — The MFL Market's listings panel is kept between renders and starts with the Player list, not after it (about 280 renders an hour each re-read 50,000 blocks to answer the same question) (Claude Code cloud, evening-audit thread, Trevor 8:05 PM PT 12-26: "Keep going")
 
 - **The 10:48 PM entry below, measured.** Four refresh runs on the new code (10:52, 11:07, 11:22 and 11:37 PM PT): all ok, 15.1 s, 27.1 s, 10.2 s and 29.1 s; the stored Drops board after each has its price-and-supply read marked ok and the same three Top Shot drops with a supply line; no `[pack-dist/observed-as-of]` line from the job since the deploy (read 11:39 PM PT). CI on `22bf17194`: 27 passed, 0 failed, 3 skipped. No as-of read has run past 8 s inside the job yet, so the 20 s wait itself is still proven by tests only.
