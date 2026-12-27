@@ -29,11 +29,19 @@ const PINS = [
     migration: "supabase/migrations/20261226154804_audit_20261226_match_topshot_players_gate_reads_names_not_the_sync_stamp.sql",
   },
   {
-    // Added 2026-12-26. The census's stats run also stores each wallet's eleven best-rated Player ids, best first, and
-    // clears them with best_overall.
+    // Added 2026-12-27 (its own pin). The stats run reads the Player ratings once and hash-joins the held ids; ten
+    // census states compared column by column with the body it replaced (kept in the pin as ref_mfl_refresh_squad_stats).
+    fn: "mfl_refresh_squad_stats",
+    test: "supabase/tests/mfl_refresh_squad_stats.sql",
+    migration: "supabase/migrations/20261227195405_audit_20261227_mfl_squad_stats_reads_the_ratings_once.sql",
+  },
+  {
+    // Added 2026-12-26; re-pointed 2026-12-27 with the body above. The census's stats run also stores each wallet's
+    // eleven best-rated Player ids, best first, and clears them with best_overall; this file checks the Club owner
+    // panel against them.
     fn: "mfl_refresh_squad_stats",
     test: "supabase/tests/mfl_club_owner_top_eleven.sql",
-    migration: "supabase/migrations/20261226154858_audit_20261226_mfl_club_owner_reads_stored_top_eleven.sql",
+    migration: "supabase/migrations/20261227195405_audit_20261227_mfl_squad_stats_reads_the_ratings_once.sql",
   },
   {
     // Added 2026-12-26. A Club's owner panel reads the stored eleven only when the stats run is at or after the wallet's

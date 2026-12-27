@@ -1,5 +1,18 @@
 -- audit_20261227_mfl_squad_stats_reads_the_ratings_once
 --
+-- APPLIED 2026-12-27 11:54:05 AM PT (Claude Code cloud, evening-audit thread); production recorded it as
+-- version 20261227195405. Read back at once: the stored body is this file's (same length, 3,775, and the
+-- same fingerprint once whitespace is folded), the three settings are present, and who may run it is as
+-- before (anon no, authenticated no, service_role yes).
+-- ONE RUN BY HAND right after, 11:54:49 AM PT (explain analyze of the call, as postgres): 4.0 s; 666,500
+-- blocks (626,916 found in memory, 39,584 read; 1.2 s spent in reads). Most of the blocks found in memory
+-- are the WRITE side, which this file does not change: every rated wallet's row is re-written each run,
+-- and each re-written row re-enters the index on player_ids. Then, on one snapshot, the rows that run
+-- stored were compared with the REPLACED joins computed over all 4,419 rated wallets: 0 differing, 0
+-- unmatched, all 4,419 stamped by the run; the summary row was written (88,569 Players, 0 unread, 10 best).
+-- The pages that run read had been read twice in the fifteen minutes before, so 4.0 s is not what a run
+-- on a cold table takes. The first census run on this body is 12-28 4:07 AM PT.
+--
 -- Queue item 50 of docs/handoff-2026-12-23-evening-full-audit.md, on Trevor's "Take care of all of this"
 -- of 2026-12-27 ~11:32 AM PT. Written 2026-12-27 (Claude Code cloud, evening-audit thread).
 --

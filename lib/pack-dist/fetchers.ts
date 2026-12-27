@@ -115,7 +115,8 @@ const PACK_READ_TIMEOUT_MS = 5_000
 // the dist was a heap fetch because the index did not carry `pack_nft_id` (and the
 // All Day view's `sealed_at`). Fixed by covering indexes, not by budget:
 // `20261004145000` (idx_pack_rips_dist_agg_v4) and `20261004150500`
-// (idx_pack_rips_priced_id, the realized-EV leg). Judge a 5 s budget on COLD
+// (idx_pack_rips_priced_id, the realized-EV leg; since 2026-12-27 only its wider
+// successor idx_pack_rips_priced_id_pulled, 20261226160516). Judge a 5 s budget on COLD
 // blocks read, never on a warm timing.
 
 /**

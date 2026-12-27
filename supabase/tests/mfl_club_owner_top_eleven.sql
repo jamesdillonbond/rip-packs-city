@@ -20,9 +20,10 @@
 --   5. A wallet whose rated Players all lose their rating has its ids cleared with best_overall.
 --   6. The stats run's own answer keeps its three keys.
 --
--- The two functions below are VERBATIM from the committed migration
+-- get_mfl_club_owner below is VERBATIM from the committed migration
 -- (supabase/migrations/20261226154858_audit_20261226_mfl_club_owner_reads_stored_top_eleven.sql).
--- __tests__/db-invariants-drift-guard.test.ts fails CI on drift.
+-- mfl_refresh_squad_stats below is VERBATIM from the newer migration that re-wrote how it reads (2026-12-27,
+-- see the note at its block). __tests__/db-invariants-drift-guard.test.ts names both and fails CI on drift.
 --
 -- ⚠ The two declaration lines say `CREATE OR REPLACE FUNCTION` in capitals, here and in the migration,
 -- on purpose. The drift guard, scripts/check-db-pin-staleness.mjs and
@@ -266,7 +267,7 @@ $$;
 -- Before the migration there is no top11_ids column: the old stats run works as it does today.
 create temp table old_run_t as select public.mfl_refresh_squad_stats() as r;
 
--- ── The migration's statements, in its order (lines 85 to 230) ──
+-- ── The 12-26 migration's statements, in its order; the stats function block is the 12-27 body ──
 set local lock_timeout = '3s';
 
 alter table public.mfl_wallet_holdings add column if not exists top11_ids bigint[];
@@ -274,28 +275,42 @@ alter table public.mfl_wallet_holdings add column if not exists top11_ids bigint
 comment on column public.mfl_wallet_holdings.top11_ids is
   'Ids of the wallet''s eleven best-rated Players, best first, as ranked by mfl_refresh_squad_stats at stats_at (fewer when under eleven are rated; NULL when none is rated or the run has not reached the wallet). get_mfl_club_owner reads them only when stats_at >= checked_at.';
 
+-- 2026-12-27: this block is the stats run AS IT IS NOW (it reads the Player ratings once; migration
+-- 20261227195405_audit_20261227_mfl_squad_stats_reads_the_ratings_once.sql), not the 12-26 body
+-- this file was written with. What it stores is unchanged (supabase/tests/mfl_refresh_squad_stats.sql
+-- compares the two bodies), so every claim above is now checked against the body production runs.
 -- >>> BEGIN verbatim mfl_refresh_squad_stats (keep byte-identical to the migration) >>>
 CREATE OR REPLACE FUNCTION public.mfl_refresh_squad_stats()
 returns jsonb
 language plpgsql
 security invoker
 set search_path = public
--- Measured on prod 12-06: 10.2 s cold, 4.5 s warm (~400k joins). service_role's own limit is 30 s;
--- a function-level timeout applies through PostgREST only when HIGHER, which this is.
+-- service_role's own limit is 30 s; a function-level timeout applies through PostgREST only when HIGHER,
+-- which this is.
 set statement_timeout = '90s'
+-- flow_items is read whole, in page order, twice. Through an index it is read one page at a time.
+set enable_indexscan = off
 as $$
 declare
   v_now timestamptz := now();
   v_squads integer;
   v_pool jsonb;
 begin
-  with p as (
-    select w.address, f.overall, f.nft_id,
-           row_number() over (partition by w.address order by f.overall desc, f.nft_id) as rn
+  with ratings as materialized (
+    -- Every rated Player, read once.
+    select f.nft_id, f.overall
+    from flow_items f
+    where f.collection_id = '46701f87-dc58-4edd-b38a-7b44d7acf6d4' and f.kind = 'player' and f.overall is not null
+  ), held as materialized (
+    select w.address, pid
     from mfl_wallet_holdings w
     cross join lateral unnest(w.player_ids) as pid
-    join flow_items f on f.collection_id = '46701f87-dc58-4edd-b38a-7b44d7acf6d4' and f.kind = 'player' and f.nft_id = pid
-    where w.players > 0 and w.address <> '0xff8d2bbed8164db0' and f.overall is not null
+    where w.players > 0 and w.address <> '0xff8d2bbed8164db0'
+  ), p as (
+    select h.address, r.overall, r.nft_id,
+           row_number() over (partition by h.address order by r.overall desc, r.nft_id) as rn
+    from held h
+    join ratings r on r.nft_id = h.pid
   ), agg as (
     select address, max(overall) as best, count(*) filter (where overall >= 85) as n85,
            round(avg(overall) filter (where rn <= 11), 2) as top11, count(*) as rated,
@@ -317,13 +332,18 @@ begin
      set best_overall = null, top11_avg = null, rated_85_plus = null, rated_players = null, top11_ids = null, stats_at = v_now
    where stats_at is distinct from v_now and (best_overall is not null or rated_players is not null or top11_ids is not null);
 
-  with d as (
+  with d as materialized (
     select w.checked_at, pid
     from mfl_wallet_holdings w cross join lateral unnest(w.player_ids) as pid
     where w.address = '0xff8d2bbed8164db0'
+  ), items as materialized (
+    -- Every Player, rated or not, read once.
+    select f.nft_id, f.name, f.overall, f.positions
+    from flow_items f
+    where f.collection_id = '46701f87-dc58-4edd-b38a-7b44d7acf6d4' and f.kind = 'player'
   ), j as (
     select d.checked_at, d.pid, f.name, f.overall, f.positions
-    from d left join flow_items f on f.collection_id = '46701f87-dc58-4edd-b38a-7b44d7acf6d4' and f.kind = 'player' and f.nft_id = d.pid
+    from d left join items f on f.nft_id = d.pid
   )
   select jsonb_build_object(
     'checked_at', max(checked_at),

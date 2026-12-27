@@ -1,5 +1,9 @@
 -- audit_20261227_drop_idx_pack_rips_priced_id
 --
+-- APPLIED 2026-12-27 11:54:22 AM PT (Claude Code cloud, evening-audit thread); production recorded it as
+-- version 20261227195422. Read back at once: the old index is gone and idx_pack_rips_priced_id_pulled is
+-- valid.
+--
 -- Queue item 51 of docs/handoff-2026-12-23-evening-full-audit.md, on Trevor's "Take care of all of this"
 -- of 2026-12-27 ~11:32 AM PT. Written 2026-12-27 (Claude Code cloud, evening-audit thread).
 --
