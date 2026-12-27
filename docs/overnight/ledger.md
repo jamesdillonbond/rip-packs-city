@@ -12,6 +12,9 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-27 · 8:20 AM PT — 📝 docs — X drops report archived (scheduled X draft task)
+- `docs/social/posts/2026-12-27/` (README + rpc-sun-1.png): 12 new drops (Panini Flawless WC Dutch auction hand-added; Pinnacle Holiday Princess/Pixar draws, capsules, Daily Chance; Deck the Hoops Chase). Revert: git rm the folder.
+
 ### 2026-12-27 · 6:21 AM PT — 🗄 DB — The Sentinel stops naming the Top Shot box-and-case recipe seeder between drops (one suppression row; queue item 56) (Cowork cloud, audit thread; Trevor 6:20 AM PT: "Do what you think is best")
 
 - **Applied:** `20261227142138_audit_20261226_container_recipe_seed_zero_yield_suppression` (built by the evening-audit thread 12-26, moved from `docs/pending-sql/`). One row in `pipeline_zero_yield_suppressions` for `topshot-container-recipe-seed`. Read before: last run 6:20 AM PT ok, containers 3, pending 0. Read back: 1 row, reason 780 characters (equal to the file). The cadence watch and the trust arm `topshot_container_missing_recipe_count` still watch the lane.
