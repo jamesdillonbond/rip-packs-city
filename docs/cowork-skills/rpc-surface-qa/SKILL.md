@@ -59,8 +59,9 @@ every artifact id, every specific URL and what it must show, every grep pattern 
 lives in `references/surface-checklist.md`. Read it before starting; it is the source of truth
 for *what* to check.** This body is the *how* and *why*.
 
-1. **Artifact freshness + brand.** Read each live dashboard artifact (since 2026-10-20 the estate
-   is claude.ai artifacts — the URL map is in known-issues #114, the sources are
+1. **Artifact freshness + brand.** Read each live dashboard artifact (since 2026-12-26 there are
+   two, `rpc-live-health` and `rpc-deploys-and-cost`; the others were deleted on Trevor's word and
+   a missing one is not a finding — the URL map is in known-issues #114, the sources are
    `docs/cowork-skills/<name>.html`; `Artifact` `action:"list"` gives the truth). For each:
    confirm embedded queries reference **current** DB objects (verify object existence against the
    live DB in one query rather than eyeballing), flag hardcoded prose numbers/statuses that have

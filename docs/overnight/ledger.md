@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-26 · 6:29 PM PT — 🗑 DOCS — The eleven deleted dashboards' sources are removed and two skills describe a two-dashboard estate (Cowork cloud, audit thread, laptop linked; follows Trevor's "delete the 12")
+
+- **Removed:** eleven `docs/cowork-skills/<name>.html` sources (list in `docs/handoff-2026-12-26-dashboard-retirement.md`). Five remain, two of them live (`rpc-live-health`, `rpc-deploys-and-cost`).
+- **Changed:** `rpc-artifact-ops/SKILL.md`, `rpc-surface-qa/SKILL.md`, `rpc-surface-qa/references/surface-checklist.md` (both bundles repacked), `docs/reference/topshot-ownership-index.md`, the steer in `focus.md`.
+- **Checked:** bundle guard 11 match; failure-handling audit exit 0; 22 tests in three files pass (docs links, helper guard, bundles); `ci:guards` 6 of 6. Docs-only, no deploy.
+- **Not done:** the stored prompts of the monitor, nightly pass and surface QA (reason and what to do instead in the handoff); Trevor has to save the two repacked skills again.
+- **Revert:** `git revert` this commit restores the sources and the skill text; a restored source has no live page until it is published again.
+
+
 ### 2026-12-26 · 6:20 PM PT — 🗑 artifacts + 📝 DOCS — 12 dashboard artifacts deleted from claude.ai; RPC Live Health and Deploys and Cost kept (Cowork cloud, audit thread, Trevor 6:18 PM PT: "delete the 12")
 
 - **Deleted:** Rewards Console, Pack Lifecycle, Panini Prizm Squeeze, Candy Chain Two Onboarding, Trade-In Value Finder, Rookie Supply Ladder, My Wallet Portfolio, QA Scorecard, Traction, Tracked Wallet FMV Confidence, Set Challenge ROI, RPC Pack Board. The artifact list recorded an open by Trevor on one of them (QA Scorecard, 10-20).

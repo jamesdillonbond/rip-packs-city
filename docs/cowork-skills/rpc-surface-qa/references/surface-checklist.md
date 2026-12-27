@@ -5,16 +5,18 @@ objects are current) each run — every count and id here is a dated sample, not
 
 ## Part 1 — Artifacts (live dashboards)
 
-**Since 2026-10-20 (#114) the estate is 11 claude.ai artifacts**, ported from the legacy desktop
-Cowork store. The URL map is in `docs/reference/known-issues.md` #114; the source of each is
+**Since 2026-12-26 the estate is TWO claude.ai artifacts: `rpc-live-health` and
+`rpc-deploys-and-cost`.** Trevor had the other dashboards deleted that day ("delete the 12": he does
+not open them) and their sources removed from the repo. ⛔ A dashboard that is missing from
+`Artifact` `action:"list"`, or a name in #114 with no live page and no source, is NOT a finding, and
+none of them is to be rebuilt or republished. The estate was ported from the legacy desktop
+Cowork store on 2026-10-20 (#114). The URL map is in `docs/reference/known-issues.md` #114 (only those two URLs are live); the source of each is
 `docs/cowork-skills/<name>.html` (flat, so the helper guard test covers it). `Artifact`
 `action:"list"` returns the current set; `action:"read"` with a URL returns the published page.
 The legacy desktop copies still exist (only in the desktop sidebar; `list_legacy_live_artifacts`
 from a session linked to Trevor's computer) but are superseded — do not refresh them.
 
-The 11: `rpc-qa-scorecard`, `rpc-live-health`, `rpc-deploys-and-cost`, `rpc-my-wallet`,
-`rpc-rewards-console`, `candy-chain-two-onboarding-v2`, `rpc-panini-squeeze-v2`,
-`rpc-set-challenge-roi`, `rpc-pack-lifecycle`, `rpc-tracked-fmv-confidence`, `rpc-traction`.
+The 2: `rpc-live-health`, `rpc-deploys-and-cost`.
 
 For each:
 
@@ -41,10 +43,8 @@ numbers. Chart.js/canvas hex literals are the documented allowed exception.
 **Refresh only for a genuine inaccuracy:** edit the repo source, publish it with the `Artifact` tool
 (the artifact's `url`), `cmp` the published file against the repo copy, commit + ledger. The
 long-deferred items were fixed in the 2026-10-20 port — do not re-chase: the `pinnacle_fmv_snapshots`
-footer prose (`rpc-live-health`, `rpc-my-wallet`), the `get_wallet_squeeze` label (now
-`get_wallet_squeeze_exposure`), the QA scorecard sentinel predicate (fixed 09-25), and the QA
-scorecard offer card (retitled "Serial-grain chain bids", informational, never ranked; it no longer
-names the dead offers-sweep or claims a self-clear, and throws when its count is missing).
+footer prose (`rpc-live-health`). The other items in that list belonged to dashboards deleted on
+2026-12-26.
 
 ⚠ A first open in a browser waits on a per-connector consent prompt ("Continue"); a QA pass cannot
 click it on Trevor's behalf. Report such a page as "not live-verified", not as broken.
