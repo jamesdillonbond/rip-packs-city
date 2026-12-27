@@ -12,6 +12,18 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-27 · 8:25 AM PT — 🗄 DB — Four queued changes applied: the lapsed cadence exemption retired, and the MFL Player list, the Top Shot "opens as of" count and the Ballerz team header each read a fraction of what they did (queue items 57, 52, 53, 54) (Cowork cloud, audit thread; Trevor 6:20 AM PT: "Do what you think is best", 8:23 AM PT: "Im here")
+
+- **Built and tested by the evening-audit thread on 12-26; applied here unchanged, each guarded on the live body.** Files moved from `docs/pending-sql/` to `supabase/migrations/` under the versions production recorded.
+- **57** `20261227162424_audit_20261226_retire_lapsed_sold_pack_opener_names_cadence_bridge`: one row out of `cadence_exempt_lanes`; 1 left (`candy-wallet-refresh`). Expect Cadence Collapse to clear at the next sweep unless a lane is really below cadence.
+- **52** `20261227162452_audit_20261226_mfl_player_catalog_rating_range` (`get_mfl_player_catalog`): ceiling 60 reads 1,885 blocks in 69 ms; 121,078 blocks and 3.4 s on 12-26.
+- **53** `20261227162511_audit_20261226_confirmed_opens_reads_mints_first` (`topshot_confirmed_opens_as_of`): drop 8433 reads 3,285 blocks (1,613 from disk, 0.69 s cold); 82,811 on 12-26.
+- **54** `20261227162532_audit_20261226_ballerz_team_summary_probes_per_baller` (`get_ballerz_team_summary` + `ballerz_templates_team_idx`, valid, 544 kB): Chicago Squid reads 2,395 blocks in 23 ms warm; 12,780 on 12-26. The file predicted 1,500 to 1,800; the body alone reads 1,297, the rest is the call.
+- **Read back for all three functions:** `md5(prosrc)` equals the body in the committed file; one overload; anon false, authenticated false, service_role true (unchanged).
+- **Not yet read:** a day of `pg_stat_statements` blocks per call, and the three `[flow-items/...]` / `[pack-dist/observed-as-of]` failed-read lines in the Vercel log.
+- **Revert:** 52, 53, 54: re-apply the previous body named in each file's REVERT line (54 also `DROP INDEX IF EXISTS public.ballerz_templates_team_idx;`). 57: the INSERT in its file.
+
+
 ### 2026-12-27 · 8:20 AM PT — 📝 docs — X drops report archived (scheduled X draft task)
 - `docs/social/posts/2026-12-27/` (README + rpc-sun-1.png): 12 new drops (Panini Flawless WC Dutch auction hand-added; Pinnacle Holiday Princess/Pixar draws, capsules, Daily Chance; Deck the Hoops Chase). Revert: git rm the folder.
 
