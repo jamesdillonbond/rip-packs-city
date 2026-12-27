@@ -1,5 +1,7 @@
 -- audit_20261226_retire_lapsed_sold_pack_opener_names_cadence_bridge -- BUILT 2026-12-26 ~5:15 PM PT (Claude
--- Code cloud, evening-audit thread). NOT APPLIED: waits for Trevor's word (handoff queue item 57).
+-- Code cloud, evening-audit thread). APPLIED 2026-12-27 8:24 AM PT as version 20261227162424 by the
+-- Cowork audit thread (Trevor 6:20 AM PT: "Do what you think is best"; 8:23 AM PT: "Im here"). Handoff queue item 57.
+-- Read back: 1 exemption left (candy-wallet-refresh).
 --
 -- WHAT. One row out of cadence_exempt_lanes: the bridge for `sold-pack-opener-names`, review_by 2026-12-26.
 --

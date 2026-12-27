@@ -1,5 +1,7 @@
 -- audit_20261226_ballerz_team_summary_probes_per_baller — BUILT 2026-12-26 ~12:45 PM PT (Claude Code cloud,
--- evening-audit thread). NOT APPLIED: waits for Trevor's word (handoff queue item 54).
+-- evening-audit thread). APPLIED 2026-12-27 8:25 AM PT as version 20261227162532 by the
+-- Cowork audit thread (Trevor 6:20 AM PT: "Do what you think is best"; 8:23 AM PT: "Im here"). Handoff queue item 54.
+-- Read back: md5(prosrc) 08dcdad8235bfed6884eaa3467ccad9e = this file's body; anon=false authenticated=false service_role=true; ballerz_templates_team_idx valid, 544 kB; Chicago Squid reads 2,395 blocks in 23 ms warm (12,780 before; above the 1,500 to 1,800 this file predicted: the body alone reads 1,297).
 --
 -- WHAT. get_ballerz_team_summary (newest body: 20261206211953) answers the header of a Ballerz team page
 -- (/ballerz/team/<name>): how many Ballerz the team has, their average and best rating, how many are

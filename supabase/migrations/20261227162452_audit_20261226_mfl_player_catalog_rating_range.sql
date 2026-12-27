@@ -1,5 +1,7 @@
 -- audit_20261226_mfl_player_catalog_rating_range — BUILT 2026-12-26 ~11:45 AM PT (Claude Code cloud,
--- evening-audit thread). NOT APPLIED: waits for Trevor's word (handoff queue item 52).
+-- evening-audit thread). APPLIED 2026-12-27 8:24 AM PT as version 20261227162452 by the
+-- Cowork audit thread (Trevor 6:20 AM PT: "Do what you think is best"; 8:23 AM PT: "Im here"). Handoff queue item 52.
+-- Read back: md5(prosrc) caf56a91e123ce02313869f6d241fad7 = this file's body; anon=false authenticated=false service_role=true; ceiling 60 reads 1,885 blocks in 69 ms (121,078 blocks, 3.4 s before).
 --
 -- WHAT. get_mfl_player_catalog (20261206235257) lists MFL Players in rating order for the Market tab.
 -- Its two rating bounds were written `(p_min_overall is null or x.overall >= p_min_overall)`. A SQL

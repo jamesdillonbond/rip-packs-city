@@ -1,5 +1,7 @@
 -- audit_20261226_confirmed_opens_reads_mints_first — BUILT 2026-12-26 ~11:45 AM PT (Claude Code cloud,
--- evening-audit thread). NOT APPLIED: waits for Trevor's word (handoff queue item 53).
+-- evening-audit thread). APPLIED 2026-12-27 8:25 AM PT as version 20261227162511 by the
+-- Cowork audit thread (Trevor 6:20 AM PT: "Do what you think is best"; 8:23 AM PT: "Im here"). Handoff queue item 53.
+-- Read back: md5(prosrc) 3e50111df5be8fa8f41a83998af2d785 = this file's body; anon=false authenticated=false service_role=true; drop 8433 reads 3,285 blocks, 0.69 s with 1,613 from disk (82,811 blocks before).
 --
 -- WHAT. topshot_confirmed_opens_as_of (20261103022129) counts a Top Shot drop's opens, up to a stamp,
 -- that a primary source confirms: Dapper's pack index (pack_nft_identity) OR the on-chain Minted event
