@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-26 · 5:24 PM PT — ⚙️ EDGE + 🗄 DATA — `ingest-tcgcsv-sealed` v14 live; every dated Japanese Pokemon set filled (Cowork cloud, Trevor 5:04 PM PT: "Keep going and do it all")
+
+- **Deploy.** `edge-fn-deploy` run 52036208456: v14, drift check clean.
+- **Fill.** Four calls of jobid 1020's own command with `?all_eras=1` between its ticks (5:17 to 5:24 PM), after setting only `pokemon_jp` back to cursor 0. All ok, 464/464. `pokemon_jp` now 30,323 cards in 439 sets with 29,112 prices; both tables 48 MB (34 before). No temp job was made, and all six games read `done`.
+- **After.** Trevor's collection unchanged at 264 cards, $99.86. 019/078 with no game still answers Slowpoke only. CI on 56a8cd0 green, Vercel deployed.
+- **Watch.** 12-27 is the first Sunday walk with every game's old sets plus Japan (about four more ticks of a 30-tick window). The 12-28 scanner check reads the catalogue.
+- **Revert:** drop `pokemon_jp` from `SINGLES_GAMES` and redeploy. The cards can stay; five of them are Trevor's.
+
 ### 2026-12-26 · 5:10 PM PT — 🗄 DB + 🩹 CODE + ⚙️ EDGE — Japanese Pokemon cards: nightly prices, every set, and a scanner that keeps them apart from English (Cowork cloud, Trevor 5:04 PM PT: "Keep going and do it all")
 
 - **DB.** Migration `20261227010958`: `match_tcg_card` and `match_tcg_card_any` leave `pokemon_jp` out when no game is named. Read after: 019/078 with no game = Slowpoke only; with `pokemon_jp` = Wiglett. ACL unchanged (anon and authenticated false).
