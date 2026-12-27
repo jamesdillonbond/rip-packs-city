@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-26 · 5:10 PM PT — 🗄 DB + 🩹 CODE + ⚙️ EDGE — Japanese Pokemon cards: nightly prices, every set, and a scanner that keeps them apart from English (Cowork cloud, Trevor 5:04 PM PT: "Keep going and do it all")
+
+- **DB.** Migration `20261227010958`: `match_tcg_card` and `match_tcg_card_any` leave `pokemon_jp` out when no game is named. Read after: 019/078 with no game = Slowpoke only; with `pokemon_jp` = Wiglett. ACL unchanged (anon and authenticated false).
+- **Code.** "Pokémon Japan" is a game in the scanner, name search and CSV import. A Japanese set code ("s8b E 036/184", "sv1S 019/078") is read whatever game is picked. Name search with no game picked leaves Japan out. The importer now takes Japanese lines when the file or the collector names Pokemon Japan (replaces this afternoon's product-id rule).
+- **Checked on real reads.** Old and new parser on the 12-25 bench (768 OCR texts, with and without a game): the first version misread two English cards ("M037/159" as set M03); fixed, 0 of 1,528 differ.
+- **Edge.** `SINGLES_GAMES` gains `pokemon_jp` (`ingest-tcgcsv-sealed`): recent sets nightly, every dated set on Sundays. Deploy and the one-off fill are logged in the next entry.
+- **Revert:** the function bodies in `20261223025047` and `20261223033321`; `git revert` the code commit after this one, then redeploy `ingest-tcgcsv-sealed`.
+
 ### 2026-12-26 · 4:28 PM PT — 🩹 CODE — Collection Overview pages take their first frame from a copy stored once an hour: the heavy stats read ran inside the page render and timed out after deploys (Claude Code cloud, evening-audit thread, Trevor 11:15 AM PT 12-26: "Keep going")
 
 - **Why.** Each collection Overview page fills its headline numbers on the server from `get_collection_stats`, under an 8 s bound, inside the render. A deploy empties the page cache, so the first renders after it all run that read at once. The page's failed-seed line was logged 34 times in the 23 hours to 3:15 PM PT (28 on `/disney-pinnacle/overview`, 4 on `/nba-top-shot/overview`, 2 on `/nfl-all-day/overview`), on more than twenty deployments, each one a read past the bound. A failed seed is empty, and the page is cached for an hour, so a crawler then got dashes as the page's first frame for up to an hour. (A visitor's browser re-reads on arrival, so their numbers came a moment later.) The read itself: 78,288 blocks for Disney Pinnacle at 3:01 PM PT, 1.77 s on a quiet database.
