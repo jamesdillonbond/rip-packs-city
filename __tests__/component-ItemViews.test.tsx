@@ -27,6 +27,8 @@ const reads = {
   pulls: vi.fn(),
   search: vi.fn(),
   listStatus: vi.fn(),
+  listQuery: vi.fn(),
+  listReadAt: null as string | null,
   squads: vi.fn(),
   listBoard: vi.fn(),
   age: vi.fn(),
@@ -64,6 +66,19 @@ vi.mock("@/lib/flow-items/mfl-browse", async (orig) => {
 })
 // 2026-12-26: the Market's team filter reads its header through the kept reader.
 vi.mock("@/lib/flow-items/ballerz-team", () => ({ readBallerzTeamKept: (...a: unknown[]) => reads.team(...a) }))
+// 2026-12-26: the Market's listings panel reads through lib/flow-items/mfl-listings-kept.ts, which
+// keeps the answer for the panel's two unfiltered views. The keep has its own suite
+// (lib-flow-items-mfl-listings-kept); here the panel's two reads run for every render, so each
+// test below sets what the database answers and nothing carries over from the test before it.
+// `reads.listReadAt` stands for a kept answer's time.
+vi.mock("@/lib/flow-items/mfl-listings-kept", () => ({
+  readMflListings: async (q: { minOverall: number | null; maxOverall: number | null; maxAge: number | null }) => {
+    reads.listQuery(q)
+    const status = await reads.listStatus()
+    const board = status.ok && status.value.walkIsRecent ? await reads.listBoard({ minOverall: q.minOverall, maxOverall: q.maxOverall, maxAge: q.maxAge, limit: 50 }) : null
+    return { status, board, readAt: reads.listReadAt }
+  },
+}))
 vi.mock("@/lib/flow-items/read", async (orig) => {
   const actual = await orig<typeof import("@/lib/flow-items/read")>()
   return {
@@ -144,6 +159,8 @@ beforeEach(() => {
   reads.listStatus.mockResolvedValue({ ok: true, value: { walkFinishedAt: null, walkIsRecent: false, open: null, openWithAge: null } })
   reads.listBoard.mockReset()
   reads.listBoard.mockResolvedValue({ ok: true, value: { rows: [], matched: 0 } })
+  reads.listQuery.mockReset()
+  reads.listReadAt = null
   reads.age.mockResolvedValue({ ok: true, value: null })
   reads.holder.mockResolvedValue({ ok: false, error: "not mocked" })
   reads.pool.mockResolvedValue({ ok: true, value: null })
@@ -666,6 +683,74 @@ describe("2026-12-06 — MFL listings board and current age (read in a browser f
     expect(out).toContain('data-state="empty"')
     expect(out).toContain("every age")
     expect(out).toContain("Read from MFL&#x27;s marketplace 3 h ago")
+  })
+
+  // 2026-12-26: the panel's reads go through one reader that keeps the unfiltered views.
+  it("the page asks the listings reader with the panel's own filters, and none of the Player list's", async () => {
+    await html(ItemMarket({ collection: mfl, searchParams: { cmin: "55", cmax: "55", cpos: "cb" } }))
+    expect(reads.listQuery.mock.calls).toEqual([[{ minOverall: null, maxOverall: null, maxAge: 28 }]])
+    reads.listQuery.mockClear()
+    await html(ItemMarket({ collection: mfl, searchParams: { lmin: "80", lmax: "84", lage: "all" } }))
+    expect(reads.listQuery.mock.calls).toEqual([[{ minOverall: 80, maxOverall: 84, maxAge: null }]])
+  })
+
+  it("a kept answer's read time is printed under the rows and under an empty board; an answer read for this request prints none", async () => {
+    reads.listStatus.mockResolvedValue(recent)
+    reads.listBoard.mockResolvedValue({ ok: true, value: { rows: [row], matched: 1 } })
+    reads.listReadAt = new Date(Date.now() - 7 * 60_000).toISOString()
+    const kept = await html(ItemMarket({ collection: mfl, searchParams: {} }))
+    expect(kept).toContain("List read 7 min ago.")
+    expect(kept).toContain(`data-listings-read-at="${reads.listReadAt}"`)
+    // The marketplace read's own time is still there, beside it: two different times.
+    expect(kept).toContain("Read from MFL&#x27;s marketplace 3 h ago")
+
+    reads.listBoard.mockResolvedValue({ ok: true, value: { rows: [], matched: 0 } })
+    const empty = await html(ItemMarket({ collection: mfl, searchParams: {} }))
+    expect(empty).toContain('data-state="empty"')
+    expect(empty).toContain("List read 7 min ago.")
+
+    reads.listReadAt = null
+    const direct = await html(ItemMarket({ collection: mfl, searchParams: { lmin: "80" } }))
+    expect(direct).not.toContain("List read")
+    expect(direct).not.toContain("data-listings-read-at")
+  })
+
+  it("no read time is printed where no list is shown: no marketplace read, one too old, a failed read", async () => {
+    reads.listReadAt = new Date(Date.now() - 7 * 60_000).toISOString()
+    expect(await html(ItemMarket({ collection: mfl, searchParams: {} }))).not.toContain("List read")
+    reads.listStatus.mockResolvedValue({ ok: true, value: { walkFinishedAt: new Date(Date.now() - 50 * 3_600_000).toISOString(), walkIsRecent: false, open: null, openWithAge: null } })
+    expect(await html(ItemMarket({ collection: mfl, searchParams: {} }))).not.toContain("List read")
+    reads.listStatus.mockResolvedValue({ ok: false, error: "timeout" })
+    expect(await html(ItemMarket({ collection: mfl, searchParams: {} }))).not.toContain("List read")
+  })
+
+  it("the listings panel is asked WITH the Player list, not after it: a list that never answers does not hold it back", async () => {
+    let answerList: (v: unknown) => void = () => {}
+    reads.catalog.mockClear()
+    reads.listStatus.mockClear()
+    reads.catalog.mockImplementation(() => new Promise((res) => { answerList = res }))
+    const page = html(ItemMarket({ collection: mfl, searchParams: {} }))
+    // Let everything that can run without the list's answer run.
+    for (let i = 0; i < 20; i++) await Promise.resolve()
+    expect(reads.catalog).toHaveBeenCalledTimes(1)
+    expect(reads.listQuery).toHaveBeenCalledTimes(1)
+    expect(reads.listStatus).toHaveBeenCalledTimes(1)
+    answerList({ ok: true, value: { rows: [], hasMore: false, page: 1 } })
+    expect(await page).toContain('data-state="no-walk"')
+  })
+
+  it("a Player list that fails is logged once with the filters it was asked with; one that answers logs nothing", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    try {
+      const said = () => warn.mock.calls.map((c) => String(c[0])).filter((m) => m.includes("[flow-items/mfl-player-catalog] list not shown for"))
+      await html(ItemMarket({ collection: mfl, searchParams: { cmin: "55", cmax: "55", cpos: "cb", cpage: "3" } }))
+      expect(said()).toEqual([])
+      reads.catalog.mockResolvedValue({ ok: false, error: "[flow-items/mfl-player-catalog] read exceeded 8000ms" })
+      await html(ItemMarket({ collection: mfl, searchParams: { cmin: "55", cmax: "55", cpos: "cb", cpage: "3" } }))
+      expect(said()).toEqual(['[flow-items/mfl-player-catalog] list not shown for {"min":55,"max":55,"pos":"CB","age":null,"page":3}'])
+    } finally {
+      warn.mockRestore()
+    }
   })
 
   it("a Player's current age shows when RPC has read it; unread or a failed read shows no age at all", async () => {

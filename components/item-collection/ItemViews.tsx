@@ -43,8 +43,6 @@ import {
   readMflSquadBoard,
   type SquadBoard,
   type UnpulledPool,
-  readListingsStatus,
-  readListingBoard,
   readPlayerAge,
   readMflPlayerHolder,
   readMflPlayerCatalog,
@@ -78,6 +76,7 @@ import {
   type ClubRow,
   type PackReturnRow,
 } from "@/lib/flow-items/read"
+import { readMflListings } from "@/lib/flow-items/mfl-listings-kept"
 import { FLOW_ITEM_UNITS, type FlowItemKind } from "@/lib/flow-items/registry"
 import { itemHref, itemSubtitle, shortAddress, shortDatePt, timeAgo } from "@/lib/flow-items/format"
 import { card, field, grid, h2, muted, Pager, PastTheEnd, SalesTable, Stat, Unavailable } from "@/components/item-collection/ItemParts"
@@ -476,9 +475,11 @@ function mflPlayerHref(playerId: number): string {
  * never conflated: RPC has not read the marketplace · its last read is too old · the read is
  * current and nothing matches · rows.
  */
-function ListingBoard({ status, board, maxAge, hrefFor }: {
+function ListingBoard({ status, board, readAt, maxAge, hrefFor }: {
   status: Read<ListingsStatus>
   board: Read<{ rows: ListingBoardRow[]; matched: number }> | null
+  /** When a kept answer was read (lib/flow-items/mfl-listings-kept.ts); null for one read for this request. */
+  readAt?: string | null
   maxAge: number | null
   hrefFor: (p: Record<string, string | number | null>) => string
 }) {
@@ -498,6 +499,7 @@ function ListingBoard({ status, board, maxAge, hrefFor }: {
   const foot = (
     <p style={{ ...muted, fontSize: 12, marginTop: 8 }}>
       {`Read from MFL's marketplace ${timeAgo(st.walkFinishedAt)}${st.open !== null ? `: ${formatCount(st.open)} Players listed in the last ${LISTINGS_HORIZON_DAYS} days` : ""}. Older listings are not read. A listing can sell or be taken down before RPC's next read. Each is compared with the middle half of what Players with the same rating and position sold for in the last 30 days (recently pulled Players with other recent pulls), with at least ${LISTING_BOARD_MIN_COMPS} sales. Where there are enough sales, a recently pulled Player is compared with recent pulls of the same rating and age at mint instead. Older Players sell for less at the same rating, so a range marked "for age" has been lowered by what Players of that age sold for; no range is raised for a young Player; showing ${ageNote}. `}
+      {readAt ? <span data-listings-read-at={readAt}>{`List read ${timeAgo(readAt)}. `}</span> : null}
       {ageToggle}
     </p>
   )
@@ -1099,16 +1101,21 @@ async function MflPlayers({ cid, searchParams }: { cid: string; searchParams: SP
   const cpos = MFL_POSITIONS.find((x) => x === cposRaw) ?? null
   const cage = intOrNull(one(searchParams.cage))
   const cpage = Math.max(1, intOrNull(one(searchParams.cpage)) ?? 1)
-  const [found, listStatus, catalog, catComps] = await Promise.all([
+  // The listings panel (its status and, when the marketplace read is recent, its rows) starts WITH
+  // the Player list, not after it (2026-12-26): it depends on nothing the list returns, and waiting
+  // for a list that ran to its 8 s limit made the page wait 16 s for two panels that both failed.
+  // With the panel's own filters untouched it is served from a kept answer (lib/flow-items/mfl-listings-kept.ts).
+  const [found, listings, catalog, catComps] = await Promise.all([
     q ? searchItems(cid, q, 30) : Promise.resolve(null),
-    readListingsStatus(),
+    readMflListings({ minOverall: lmin, maxOverall: lmax, maxAge: lage }),
     readMflPlayerCatalog({ minOverall: cmin, maxOverall: cmax, position: cpos, maxAgeAtMint: cage, page: cpage }),
     readPlayerComps(30),
   ])
+  // Which filters a failed list was asked with: the read's own failure line cannot say, and the
+  // rating bounds, the position and the age each cost the database differently.
+  if (!catalog.ok) console.warn(`[flow-items/mfl-player-catalog] list not shown for ${JSON.stringify({ min: cmin, max: cmax, pos: cpos, age: cage, page: cpage })}`)
   // Both must be read to price a row: a failed freshness read would price a fresh pull as an old Player.
   const catFresh = catalog.ok && catComps.ok ? await readFreshPlayers(catalog.value.rows.map((r) => r.nft_id)) : null
-  // The board is read only when there is a current census to read it from.
-  const board = listStatus.ok && listStatus.value.walkIsRecent ? await readListingBoard({ minOverall: lmin, maxOverall: lmax, maxAge: lage, limit: 50 }) : null
   const href = (p: Record<string, string | number | null>) => {
     const u = new URLSearchParams()
     const merged = { lmin, lmax, lage: lageRaw === "all" ? "all" : (intOrNull(lageRaw) ?? null), cmin, cmax, cpos, cage, cpage: null, ...p }
@@ -1177,7 +1184,7 @@ async function MflPlayers({ cid, searchParams }: { cid: string; searchParams: SP
         <button type="submit" className="rpc-chip">Apply</button>
       </form>
       <MflListingAlerts page="market" />
-      <ListingBoard status={listStatus} board={board} maxAge={lage} hrefFor={(p) => `${href(p)}#listings`} />
+      <ListingBoard status={listings.status} board={listings.board} readAt={listings.readAt} maxAge={lage} hrefFor={(p) => `${href(p)}#listings`} />
     </section>
     </>
   )
