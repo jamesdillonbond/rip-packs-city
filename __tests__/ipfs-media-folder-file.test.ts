@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { proxyIpfsImageUrl, proxyIpfsUrl, proxyIpfsUrlAbsolute } from "@/lib/ipfs-media"
 import { GET } from "@/app/api/public/ipfs-media/[cid]/route"
+import { resetWinnerMemory } from "@/lib/media/ipfs-gateway-memory"
 
 // BALLERZ art (2026-11-29) is a FILE INSIDE A FOLDER CID: `<gateway>/ipfs/<dir-cid>/<n>.png`.
 // The proxy helpers used to keep only the CID, so the proxy fetched the FOLDER, not the picture.
@@ -30,7 +31,11 @@ const reqWith = (f: string | null) =>
 function streamOf(text: string): ReadableStream<Uint8Array> {
   return new ReadableStream<Uint8Array>({ start(c) { c.enqueue(new TextEncoder().encode(text)); c.close() } })
 }
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  // One request to a fresh instance per test: the route remembers which gateway served a CID.
+  resetWinnerMemory()
+})
 
 describe("route: ?f= is held to the SSRF standard of the CID", () => {
   it.each(["../x.png", "a/b.png", "x.png?y=1", "%2e%2e", "", "a".repeat(65) + ".png", "x.toolongext"])(
@@ -43,7 +48,30 @@ describe("route: ?f= is held to the SSRF standard of the CID", () => {
       expect(spy).not.toHaveBeenCalled()
     },
   )
+  // RE-PINNED 2026-12-26. This test used to answer 200 from every gateway and read the URLs of all four.
+  // A folder file now starts at Filebase alone (the route's FOLDER_FILE_GATEWAY note), so with that stub
+  // one URL is fetched and "every gateway" would be asserted over a list of one. The property is still
+  // exercised: Filebase says no here, which is what sends the same path to the other three.
   it("fetches <gateway>/<cid>/<file> on every gateway, Filebase included", async () => {
+    const urls: string[] = []
+    vi.stubGlobal("fetch", vi.fn(async (u: string) => {
+      urls.push(u)
+      const refused = u.startsWith("https://ipfs.filebase.io/")
+      return {
+        ok: !refused,
+        status: refused ? 404 : 200,
+        body: refused ? { cancel: async () => {} } : streamOf("png"),
+        headers: { get: (): string | null => (refused ? null : "image/png") },
+      }
+    }))
+    const res = await GET(reqWith("8333.png"), ctx(DIR))
+    expect(res.status).toBe(200)
+    expect(new Set(urls.map((u) => new URL(u).host))).toEqual(
+      new Set(["ipfs.dapperlabs.com", "gateway.pinata.cloud", "ipfs.io", "ipfs.filebase.io"]),
+    )
+    for (const u of urls) expect(u.endsWith(`/ipfs/${DIR}/8333.png`)).toBe(true)
+  })
+  it("and asks Filebase first, alone, when Filebase has the file", async () => {
     const urls: string[] = []
     vi.stubGlobal("fetch", vi.fn(async (u: string) => {
       urls.push(u)
@@ -51,9 +79,7 @@ describe("route: ?f= is held to the SSRF standard of the CID", () => {
     }))
     const res = await GET(reqWith("8333.png"), ctx(DIR))
     expect(res.status).toBe(200)
-    expect(urls.length).toBeGreaterThan(0)
-    for (const u of urls) expect(u.endsWith(`/ipfs/${DIR}/8333.png`)).toBe(true)
-    expect(urls.some((u) => u.startsWith("https://ipfs.filebase.io/"))).toBe(true)
+    expect(urls).toEqual([`https://ipfs.filebase.io/ipfs/${DIR}/8333.png`])
   })
   it("with no ?f= fetches the bare CID, as before", async () => {
     const urls: string[] = []

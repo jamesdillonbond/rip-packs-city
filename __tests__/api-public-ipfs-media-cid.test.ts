@@ -10,6 +10,7 @@ import { join } from "node:path"
 // fault.
 
 import { GET } from "@/app/api/public/ipfs-media/[cid]/route"
+import { resetWinnerMemory } from "@/lib/media/ipfs-gateway-memory"
 
 const ctx = (cid: string) => ({ params: Promise.resolve({ cid }) })
 const req = {} as any
@@ -35,6 +36,11 @@ function streamOf(text: string): ReadableStream<Uint8Array> {
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  // Every test here is one request to an instance that has served nothing yet. The route remembers
+  // which gateway served a CID (2026-12-26) and these tests share one CID, so without this the
+  // second test would ask one gateway where it means to race four.
+  // __tests__/ipfs-media-remembered-gateway.test.ts covers the remembered path.
+  resetWinnerMemory()
 })
 
 describe("GET /api/public/ipfs-media/[cid]", () => {

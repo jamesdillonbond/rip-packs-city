@@ -36,6 +36,12 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { isServableMediaType } from "@/lib/media/servable-media-type";
+import {
+  HEDGE_DELAY_MS,
+  forgetWinner,
+  preferredGatewayIndex,
+  rememberWinner,
+} from "@/lib/media/ipfs-gateway-memory";
 
 export const runtime = "edge";
 
@@ -114,6 +120,15 @@ const GATEWAYS = [
 // Objects at or below this stream through us and cache at the edge; above it we
 // redirect. 8 MB sits between the largest size proven to cache (4.03 MB) and the
 // smallest proven not to (16.75 MB), leaving margin under Vercel's ceiling.
+// ⭐ 2026-12-26: A FILE INSIDE A FOLDER CID (`?f=`) STARTS AT FILEBASE, ALONE.
+// The 11-29 probe above found filebase the only gateway that serves a folder path (the others answered
+// 403, 429 or a bot challenge). Twelve hours of production `ok` lines read 12-26 about 4:50 PM PT agree:
+// the two folder CIDs behind the Error bursts were served 1,100 times, 1,100 of them by filebase, and
+// filebase served 3,164 of all 3,190 images. A fresh instance has no memory of a CID, and a burst of
+// first requests on one (9 Error lines inside 150 ms at 4:34 PM PT, four minutes after a deploy) would
+// otherwise still race four gateways each. What this instance has learned about a CID wins over this
+// rule, and a "no" or a silence from filebase starts the other gateways exactly as for a remembered one.
+const FOLDER_FILE_GATEWAY = "https://ipfs.filebase.io/ipfs/";
 const MAX_PROXY_BYTES = 8 * 1024 * 1024;
 
 // Time budget for the upstream to send us HEADERS. Deliberately well UNDER the
@@ -251,15 +266,47 @@ export async function GET(
     base: string;
     /** The status it ANSWERED with, or null when it never answered at all. */
     status: number | null;
-    reason: "abort_timeout" | "transport" | "not_ok";
+    reason: "abort_timeout" | "transport" | "not_ok" | "not_asked";
     name: string;
   };
+
+  // ⭐ 2026-12-26: THE GATEWAY THAT LAST SERVED THIS CID IS ASKED FIRST, ALONE
+  // (lib/media/ipfs-gateway-memory.ts carries the measurement). With no memory of the CID
+  // every gateway starts at once, exactly as before. With one, only that gateway starts; the
+  // others wait at `gate`, which opens when the remembered gateway says no, or after
+  // HEDGE_DELAY_MS without an answer, or when the race is over (they then end without ever
+  // being asked). The headers deadline above still covers the whole request, so the worst
+  // case is unchanged: this is NOT the sequential fallback the note at `Promise.any` warns
+  // against, because nothing waits for a gateway's own timeout.
+  const remembered = preferredGatewayIndex(cid, GATEWAYS.length);
+  const folderDefault = file === null ? -1 : GATEWAYS.indexOf(FOLDER_FILE_GATEWAY);
+  const preferred = remembered ?? (folderDefault >= 0 ? folderDefault : undefined);
+  /** Why one gateway was asked first: this instance served the CID before, or the folder rule. */
+  const preferredFrom = remembered !== undefined ? "memory" : preferred !== undefined ? "folder" : "none";
+  let openGate: () => void = () => {};
+  const gate = new Promise<void>((resolve) => {
+    openGate = resolve;
+  });
+  let raceOver = false;
+  const hedgeTimer = preferred === undefined ? undefined : setTimeout(openGate, HEDGE_DELAY_MS);
+  /** Which gateways a request was actually sent to. */
+  const asked: boolean[] = GATEWAYS.map(() => false);
 
   // A loser's 2xx body, recorded SYNCHRONOUSLY the moment its attempt settles, so
   // the loser loop below can cancel it BEFORE aborting (see that loop's note).
   const settledBodies: (ReadableStream<Uint8Array> | undefined)[] = GATEWAYS.map(() => undefined);
 
   const attempts = GATEWAYS.map(async (base, i) => {
+    // No `await` on the no-memory path: every fetch then starts synchronously inside this
+    // map, as it always has.
+    if (preferred !== undefined && i !== preferred) {
+      await gate;
+      if (raceOver) {
+        const failure: GatewayFailure = { base, status: null, reason: "not_asked", name: "not_asked" };
+        throw failure;
+      }
+    }
+    asked[i] = true;
     let res: Response;
     try {
       res = await fetch(`${base}${target}`, {
@@ -287,6 +334,8 @@ export async function GET(
         reason: controllers[i].signal.aborted ? "abort_timeout" : "transport",
         name: err instanceof Error ? err.name : "unknown",
       };
+      // The remembered gateway could not be reached: the others start now, not at the hedge.
+      if (i === preferred) openGate();
       throw failure;
     }
     if (!res.ok || !res.body) {
@@ -294,6 +343,8 @@ export async function GET(
       // here is the gateway's own, not ours, and no timeout change can move it.
       res.body?.cancel().catch(() => {});
       const failure: GatewayFailure = { base, status: res.status, reason: "not_ok", name: "not_ok" };
+      // The remembered gateway said no: the others start now, not at the hedge.
+      if (i === preferred) openGate();
       throw failure;
     }
     // `body` is returned NARROWED, not re-read downstream: the check above is
@@ -319,6 +370,10 @@ export async function GET(
     winner = await Promise.any(attempts);
   } catch (agg) {
     clearTimeout(phaseTimer);
+    clearTimeout(hedgeTimer);
+    // Nothing served this CID, so what was remembered for it is worth nothing: the next
+    // request races every gateway again.
+    forgetWinner(cid);
     // `AggregateError.errors` preserves the input order, so `failures[0]` is the
     // PRIMARY gateway's outcome.
     const failures: GatewayFailure[] = (agg as AggregateError)?.errors ?? [];
@@ -364,7 +419,14 @@ export async function GET(
     return new NextResponse(null, { status: answered?.status ?? 502 });
   }
 
-  // Won. Stop the losers before they stream anything to us.
+  // Won. A gateway still waiting at the gate is never asked: mark the race over BEFORE the
+  // gate opens, so it ends there. Then remember who served this CID for the next request.
+  raceOver = true;
+  clearTimeout(hedgeTimer);
+  openGate();
+  rememberWinner(cid, winner.index);
+
+  // Stop the losers before they stream anything to us.
   let losersAborted = 0;
   let losersCancelled = 0;
   // ⚠ A LOSER THAT ALREADY ANSWERED 2xx HOLDS AN UNREAD BODY. Aborting its
@@ -428,8 +490,23 @@ export async function GET(
   // wait or a failure. Measure first which gateway wins (the `ok` line names it; Vercel's log search cannot
   // count by it, its query matches tokens), because it costs latency on every image the first gateway
   // does not have.
+  //
+  // ⭐ 2026-12-26 (evening): THAT IDEA IS BUILT, keyed by CID, not by a fixed "usual winner" (see `preferred`
+  // near the top of GET and lib/media/ipfs-gateway-memory.ts). The count asked for above was taken by
+  // searching the `ok` line's tokens over 12 hours: 3,190 images served, 3,164 of them by filebase; two
+  // folder CIDs alone were 1,100 of those, every one from filebase.
+  // A CID this instance has served asks one gateway and aborts nothing, so those requests cannot print the
+  // Error line; a first request for a CID still races and still aborts three. It does NOT fix the emitter.
+  // A file inside a folder CID starts at filebase without any memory (FOLDER_FILE_GATEWAY above), so a
+  // burst of first requests on a fresh instance stops nothing either.
+  // READ IT on the `ok` line: `asked=1` is a request that stopped nothing; `asked=4 first=<host>` is a
+  // first gateway that said no or stayed silent past the hedge; `from=` says why that gateway was first
+  // (`memory`, `folder`, or `none` with `first=all` for a race). An Error line on a request whose `ok` line
+  // says `asked=1` would refute the record above that names the abort as the emitter.
   for (let i = 0; i < controllers.length; i += 1) {
     if (i === winner.index) continue;
+    // Never asked (it was still waiting at the gate): nothing to cancel and nothing to abort.
+    if (!asked[i]) continue;
     const settled = settledBodies[i];
     if (settled) {
       settled.cancel().catch(() => {});
@@ -519,7 +596,7 @@ export async function GET(
   // file's SIZE CEILING note was written for. It was previously indistinguishable
   // from a small cached image.
   console.log(
-    `[ipfs-media] ok cid=${cid} gateway=${gateway} type=${contentType} hasLength=${rawLength != null} bytes=${rawLength ?? "unknown"} elapsedMs=${Date.now() - startedMs} aborted=${losersAborted} cancelled=${losersCancelled}`,
+    `[ipfs-media] ok cid=${cid} gateway=${gateway} type=${contentType} hasLength=${rawLength != null} bytes=${rawLength ?? "unknown"} elapsedMs=${Date.now() - startedMs} aborted=${losersAborted} cancelled=${losersCancelled} asked=${asked.filter(Boolean).length} first=${preferred === undefined ? "all" : new URL(GATEWAYS[preferred]).host} from=${preferredFrom}`,
   );
 
   // ⚠ THE `ok` LINE ABOVE RECORDS A DECISION, NOT AN OUTCOME — it is written
