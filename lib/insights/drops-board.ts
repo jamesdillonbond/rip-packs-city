@@ -11,7 +11,7 @@ import { COLLECTION_UUID_BY_SLUG } from "@/lib/collections"
 import { fetchContainerContents } from "@/lib/pack-dist/fetchers"
 import { atlasTierCounts } from "@/lib/pack-dist/tier-counts"
 import { getPackBookFreshness } from "@/lib/packs/pack-deals"
-import { asOfObservedFloors } from "@/lib/pack-dist/observed-as-of"
+import { asOfObservedFloorsDetailed } from "@/lib/pack-dist/observed-as-of"
 import { detectHoldingPack, isEvSnapshotStale, isSurvivorBiased } from "@/lib/pack-dist-verdict"
 import { DROP_CORRECTIONS, MANUAL_DROPS, type DropCorrection, type ManualDrop } from "@/lib/insights/manual-drops"
 
@@ -81,11 +81,20 @@ export interface DropsBoard {
   ev_read_ok?: boolean
 }
 
+export interface DropsBoardOptions {
+  /**
+   * How long to wait for each "opens as of the summary's stamp" read, in ms (lib/pack-dist/observed-as-of.ts,
+   * "HOW LONG TO WAIT"). Unset: that read's default, the budget for a read a visitor is waiting on. Set only
+   * by the refresh job, which nobody waits on.
+   */
+  asOfTimeoutMs?: number
+}
+
 const ATLAS_COLLECTIONS = new Set<PackCalendarDrop["collection"]>(["nba_top_shot", "nfl_all_day", "laliga_golazos", "disney_pinnacle"])
 const onPackBook = (d: PackCalendarDrop) => ATLAS_COLLECTIONS.has(d.collection) && d.kind !== "open_edition" && d.kind !== "trade_in"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export async function fetchDropsBoard(sb: any, now = new Date(), fetchImpl: typeof fetch = fetch, manual: ManualDrop[] = MANUAL_DROPS, corrections: DropCorrection[] = DROP_CORRECTIONS): Promise<DropsBoard> {
+export async function fetchDropsBoard(sb: any, now = new Date(), fetchImpl: typeof fetch = fetch, manual: ManualDrop[] = MANUAL_DROPS, corrections: DropCorrection[] = DROP_CORRECTIONS, opts: DropsBoardOptions = {}): Promise<DropsBoard> {
   const cal = await fetchPackCalendar(sb, now, fetchImpl, manual, corrections)
   const ids = cal.drops.filter(onPackBook).map((d) => d.dist_id)
   const live = new Set<string>()
@@ -98,7 +107,7 @@ export async function fetchDropsBoard(sb: any, now = new Date(), fetchImpl: type
   const [packEvOk, containerOk, factsOk] = await Promise.all([
     attachTopShotEv(sb, drops, now),
     attachContainerValues(sb, drops),
-    attachSupplyAndResale(sb, drops, now),
+    attachSupplyAndResale(sb, drops, now, undefined, opts),
   ])
   const evReadOk = packEvOk && containerOk && factsOk
   return {
@@ -345,8 +354,15 @@ export function dropResaleFrom(r: AskRow | undefined, now: Date, bookFrozen: boo
 
 // Top Shot drops with a page (packs, boxes, cases): attach supply and resale. Returns false when a read
 // failed — the drops still list and the page says some figures were not loaded; nothing is guessed.
+//
+// 2026-12-26: that includes the read of a drop's opens up to its summary's own stamp. Until then a failed one
+// kept the all-time floor (right: unknown never admits), the drop stated no supply, and this returned TRUE:
+// a drop still being opened lost its supply line with nothing said. 13 times in 23 hours inside the
+// refresh job, whose stored board is what the page serves until the next build. Now such a drop is
+// counted and the answer is false, so the page's own line ("Some pack figures (values, supply or resale)
+// were not loaded this time") is shown. What could be read is still attached.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export async function attachSupplyAndResale(sb: any, drops: DropsBoardItem[], now: Date, bookFrozen: () => Promise<boolean> = async () => (await getPackBookFreshness("nba-top-shot")).frozen): Promise<boolean> {
+export async function attachSupplyAndResale(sb: any, drops: DropsBoardItem[], now: Date, bookFrozen: () => Promise<boolean> = async () => (await getPackBookFreshness("nba-top-shot")).frozen, opts: DropsBoardOptions = {}): Promise<boolean> {
   const want = drops.filter((d) => d.collection === "nba_top_shot" && d.page_live && d.kind !== "trade_in")
   if (!want.length) return true
   const ids = want.map((d) => d.dist_id)
@@ -371,12 +387,16 @@ export async function attachSupplyAndResale(sb: any, drops: DropsBoardItem[], no
     // open whose drop was only inferred must never overrule Dapper. A failed re-read keeps the
     // all-time count (unknown never admits).
     const observedAll = new Map(((meta.data ?? []) as { dist_id: string; observed_packs_opened: number | string | null }[]).map((r) => [String(r.dist_id), r.observed_packs_opened]))
-    const floors = await asOfObservedFloors(sb, atlasRows, observedAll)
+    const { floors, unchecked } = await asOfObservedFloorsDetailed(sb, atlasRows, observedAll, 64, opts.asOfTimeoutMs === undefined ? {} : { timeoutMs: opts.asOfTimeoutMs })
     for (const d of want) {
       const sup = dropSupplyFrom(atlasBy.get(d.dist_id), floors.get(d.dist_id) ?? null, now)
       if (sup) d.supply = sup
       const rs = dropResaleFrom(askBy.get(d.dist_id), now, frozen)
       if (rs) d.resale = rs
+    }
+    if (unchecked.length > 0) {
+      console.warn(`[drops-board] supply: ${unchecked.length} of ${want.length} drop(s) could not be checked against the opens seen by their summary's stamp; no supply stated for them`)
+      return false
     }
     return true
   } catch (e) {

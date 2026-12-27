@@ -59,6 +59,16 @@ export const maxDuration = 60
 
 const PIPELINE_NAME = "refresh-insights-cache"
 
+// How long this job waits for the Drops board's "opens as of the summary's stamp" read
+// (lib/pack-dist/observed-as-of.ts, "HOW LONG TO WAIT"). A page waits 8 s; this job is the only caller
+// nobody is waiting on. 2026-12-26: that read ran past 8 s here 13 times in 23 hours, each time leaving a
+// drop still being opened without its supply line in the stored board. On the runs where it failed the
+// read began 4 to 7 s in (its failure line came 12.3 to 14.9 s after the request began), so one that uses
+// all of this ends by about 27 s. Every board is built side by side, so the run is as long as its slowest
+// part: the longest of the 192 runs before this was 32.0 s. Keep it at or under half of `maxDuration`
+// (pinned in __tests__/drops-board-as-of-wait.test.ts).
+const DROPS_AS_OF_WAIT_MS = 20_000
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const BUILDERS: Record<BoardCacheKey, () => Promise<any>> = {
   deals: () => fetchDealsDefault(),
@@ -73,7 +83,7 @@ const BUILDERS: Record<BoardCacheKey, () => Promise<any>> = {
   autographs: () => fetchAutographsDefault(),
   "parallel-premiums": () => fetchParallelPremiumsDefault(),
   "allday-squeeze": () => fetchAllDaySqueezeDefault(),
-  drops: () => fetchDropsDefault(),
+  drops: () => fetchDropsDefault({ asOfTimeoutMs: DROPS_AS_OF_WAIT_MS }),
   "market-cap": () => fetchMarketCapDefault(),
   "allday-serial-premiums": () => fetchAllDaySerialPremiumsDefault(),
   "allday-version-premiums": () => fetchAllDayVersionPremiumsDefault(),

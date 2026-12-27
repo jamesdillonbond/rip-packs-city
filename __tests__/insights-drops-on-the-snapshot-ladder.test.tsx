@@ -7,11 +7,14 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 import { renderToStaticMarkup } from "react-dom/server"
 
-const st = vi.hoisted(() => ({ impl: async (): Promise<unknown> => ({}) }))
+const st = vi.hoisted(() => ({ impl: async (): Promise<unknown> => ({}), args: [] as unknown[][] }))
 vi.mock("@/lib/supabase", () => ({ supabaseAdmin: {} }))
 vi.mock("@/lib/insights/drops-board", async (orig) => ({
   ...(await orig<typeof import("@/lib/insights/drops-board")>()),
-  fetchDropsBoard: () => st.impl(),
+  fetchDropsBoard: (...a: unknown[]) => {
+    st.args.push(a)
+    return st.impl()
+  },
 }))
 
 const ladder = vi.hoisted(() => ({ keys: [] as string[], result: null as null | { payload: Record<string, unknown>; source: string } }))
@@ -51,6 +54,7 @@ async function page(): Promise<string> {
 
 beforeEach(() => {
   st.impl = async () => board()
+  st.args = []
   ladder.keys = []
   ladder.result = null
 })
@@ -62,6 +66,17 @@ describe("fetchDropsDefault", () => {
     expect(r.rowCount).toBe(1)
     expect(r.payload.board?.drops).toHaveLength(1)
     expect(r.payload.fetchedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/)
+  })
+
+  // 2026-12-26: the refresh job passes a longer wait for one slow read; a page's live read passes none.
+  it("passes its options to the board builder as the LAST argument and changes nothing else", async () => {
+    await fetchDropsDefault()
+    await fetchDropsDefault({ asOfTimeoutMs: 20_000 })
+    expect(st.args).toHaveLength(2)
+    // the five arguments before it stay at their defaults (undefined), so `now`, the fetch, the manual drops
+    // and the corrections are the builder's own
+    expect(st.args[0].slice(1)).toEqual([undefined, undefined, undefined, undefined, {}])
+    expect(st.args[1].slice(1)).toEqual([undefined, undefined, undefined, undefined, { asOfTimeoutMs: 20_000 }])
   })
 
   it("a calendar with an unread source is still ok — its disclosure travels in the payload", async () => {

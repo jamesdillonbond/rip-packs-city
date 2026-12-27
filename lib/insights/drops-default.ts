@@ -17,16 +17,20 @@
 // the reader falls back to the last snapshot under its own `fetchedAt`.
 
 import { supabaseAdmin } from "@/lib/supabase"
-import { fetchDropsBoard, type DropsBoard } from "@/lib/insights/drops-board"
+import { fetchDropsBoard, type DropsBoard, type DropsBoardOptions } from "@/lib/insights/drops-board"
 import type { BoardLiveResult } from "@/lib/insights/board-cache"
 
 export type DropsPayload = { board: DropsBoard | null; fetchedAt: string | null }
 
-export async function fetchDropsDefault(): Promise<BoardLiveResult<DropsPayload>> {
+/**
+ * `opts` is for the refresh job only (it waits longer for one slow read; see DropsBoardOptions). A page's
+ * live read passes nothing and keeps the visitor's budget.
+ */
+export async function fetchDropsDefault(opts: DropsBoardOptions = {}): Promise<BoardLiveResult<DropsPayload>> {
   // Stamped before the read: when we asked, carried only on the ok branch (R95).
   const askedAt = new Date().toISOString()
   try {
-    const board = await fetchDropsBoard(supabaseAdmin)
+    const board = await fetchDropsBoard(supabaseAdmin, undefined, undefined, undefined, undefined, opts)
     return { payload: { board, fetchedAt: askedAt }, ok: true, rowCount: board.drops.length }
   } catch (e) {
     return {

@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest"
+import { afterEach, describe, it, expect, vi } from "vitest"
 import { asOfObservedFloors, asOfObservedFloorsDetailed, observedOpensAsOf } from "@/lib/pack-dist/observed-as-of"
 import { atlasTierCounts } from "@/lib/pack-dist/tier-counts"
 
@@ -104,5 +104,114 @@ describe("asOfObservedFloorsDetailed names the rows it could not check", () => {
     const a = await asOfObservedFloors(fakeDb({ lag: 700, down: "err" }).db, args[0], args[1])
     const b = await asOfObservedFloorsDetailed(fakeDb({ lag: 700, down: "err" }).db, args[0], args[1])
     expect(Array.from(a.entries())).toEqual(Array.from(b.floors.entries()))
+  })
+})
+
+// 2026-12-26: how long ONE read is waited for. The default bound is the budget for a read a visitor waits
+// on; the insights refresh job is the one caller nobody waits on, and the read ran past the default there 13
+// times in 23 hours. The wait is the only thing that changes: same function, same arguments, same answer.
+describe("timeoutMs: how long one read is waited for", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.restoreAllMocks()
+  })
+
+  // A database that answers `n` after `ms`, and counts its reads.
+  function slowDb(ms: number, n = 924) {
+    const calls: string[] = []
+    const db = {
+      rpc: (_name: string, args: { p_dist_id: string }) => {
+        calls.push(args.p_dist_id)
+        return new Promise((resolve) => setTimeout(() => resolve({ data: n, error: null }), ms))
+      },
+    }
+    return { db, calls }
+  }
+  const STAMP = "2026-11-02T02:33:00Z"
+  const quiet = () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {})
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    return { error: () => error.mock.calls.map((c) => String(c[0])), warn: () => warn.mock.calls.map((c) => String(c[0])) }
+  }
+
+  it("an answer that arrives after the default wait is lost; the same answer inside a longer wait is kept", async () => {
+    vi.stubEnv("API_DB_READ_TIMEOUT_MS", "15")
+    const log = quiet()
+    expect(await observedOpensAsOf(slowDb(80).db, "lag", STAMP)).toBeNull()
+    expect(log.error()).toEqual(["[pack-dist/observed-as-of] read failed (RPC_READ_TIMEOUT): [pack-dist/observed-as-of] read exceeded 15ms"])
+    expect(await observedOpensAsOf(slowDb(80).db, "lag", STAMP, { timeoutMs: 2_000 })).toBe(924)
+    // the longer wait logged nothing more: one line, from the first read
+    expect(log.error()).toHaveLength(1)
+  })
+
+  it("the longer wait is still a bound: a read that never answers ends at it, and the line says which bound", async () => {
+    const log = quiet()
+    const never = { rpc: () => new Promise(() => {}) }
+    expect(await observedOpensAsOf(never, "lag", STAMP, { timeoutMs: 25 })).toBeNull()
+    expect(log.error()).toEqual(["[pack-dist/observed-as-of] read failed (RPC_READ_TIMEOUT): [pack-dist/observed-as-of] read exceeded 25ms"])
+  })
+
+  it("a wait that is not a positive number is ignored: the default bound applies, never an endless or a zero wait", async () => {
+    quiet()
+    const BAD = [0, -5, Number.NaN, Number.POSITIVE_INFINITY, "2000" as unknown as number, null as unknown as number]
+    // Not a ZERO wait. A timer handed 0, a negative, NaN or Infinity fires at once, which would lose an answer
+    // that arrives well inside the default bound (20 ms here, against a 400 ms default).
+    vi.stubEnv("API_DB_READ_TIMEOUT_MS", "400")
+    for (const bad of BAD) expect(await observedOpensAsOf(slowDb(20).db, "lag", STAMP, { timeoutMs: bad })).toBe(924)
+    // Not a LONGER wait either: an answer that arrives after the default bound is lost under every one of them.
+    vi.stubEnv("API_DB_READ_TIMEOUT_MS", "15")
+    for (const bad of BAD) expect(await observedOpensAsOf(slowDb(80).db, "lag", STAMP, { timeoutMs: bad })).toBeNull()
+  })
+
+  it("a failed read says WHICH drop, once, as a warning; an answer and a missing stamp say nothing", async () => {
+    const log = quiet()
+    const down = { rpc: () => Promise.resolve({ data: null, error: { code: "57014", message: "canceling statement due to statement timeout" } }) }
+    expect(await observedOpensAsOf(down, "6409", STAMP)).toBeNull()
+    expect(log.warn()).toEqual([`[pack-dist/observed-as-of] no count for drop "6409" as of ${STAMP}: the read failed`])
+    // the failed read's own line is still written, at error level, exactly once
+    expect(log.error()).toEqual(["[pack-dist/observed-as-of] read failed (57014): canceling statement due to statement timeout"])
+    expect(await observedOpensAsOf(slowDb(0).db, "6409", STAMP)).toBe(924)
+    expect(await observedOpensAsOf(down, "6409", null)).toBeNull()
+    // an answer that is not a number is not a failed read: null, and no line names the drop
+    expect(await observedOpensAsOf({ rpc: () => Promise.resolve({ data: "many", error: null }) }, "6409", STAMP)).toBeNull()
+    expect(log.warn()).toHaveLength(1)
+    expect(log.error()).toHaveLength(1)
+  })
+
+  it("a drop id that is not plain text cannot break the line or the answer", async () => {
+    const log = quiet()
+    const down = { rpc: () => Promise.resolve({ data: null, error: { message: "boom" } }) }
+    const odd = 'x"' + String.fromCharCode(10) + "y".repeat(200)
+    expect(await observedOpensAsOf(down, odd, STAMP)).toBeNull()
+    expect(log.warn()).toHaveLength(1)
+    // one line, bounded, and the id's own quote and line break are escaped
+    expect(log.warn()[0].split(String.fromCharCode(10))).toHaveLength(1)
+    expect(log.warn()[0].length).toBeLessThan(160)
+    expect(log.warn()[0]).toContain('no count for drop "x\\"\\nyyy')
+  })
+
+  it("the floors pass the wait to EVERY read they make, and make the same reads", async () => {
+    vi.stubEnv("API_DB_READ_TIMEOUT_MS", "15")
+    quiet()
+    const rows = [row("ok", 719, 18), row("a", 719, 18), row("b", 719, 18)]
+    const all = new Map<string, number>([["ok", 701], ["a", 705], ["b", 705]])
+    // default wait: both slow reads are lost, both drops unchecked
+    const short = slowDb(80, 700)
+    const lost = await asOfObservedFloorsDetailed(short.db, rows, all)
+    expect(lost.unchecked).toEqual(["a", "b"])
+    expect(lost.floors.get("a")).toBe(705)
+    // longer wait: both answers kept, nothing unchecked, and the admitted row is still never asked
+    const long = slowDb(80, 700)
+    const kept = await asOfObservedFloorsDetailed(long.db, rows, all, 64, { timeoutMs: 2_000 })
+    expect(kept.unchecked).toEqual([])
+    expect(kept.floors.get("a")).toBe(700)
+    expect(kept.floors.get("b")).toBe(700)
+    expect(long.calls).toEqual(short.calls)
+    expect(long.calls).toEqual(["a", "b"])
+    // the floors-only form passes it too
+    const viaFloors = await asOfObservedFloors(slowDb(80, 700).db, rows, all, 64, { timeoutMs: 2_000 })
+    expect(Array.from(viaFloors.entries())).toEqual(Array.from(kept.floors.entries()))
+    const viaFloorsShort = await asOfObservedFloors(slowDb(80, 700).db, rows, all)
+    expect(viaFloorsShort.get("a")).toBe(705)
   })
 })

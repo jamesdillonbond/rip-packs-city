@@ -137,6 +137,7 @@ vi.mock("@/lib/insights/parallel-premiums-default", () => ({
 }))
 
 import { POST, GET } from "@/app/api/cron/refresh-insights-cache/route"
+import { fetchDropsDefault } from "@/lib/insights/drops-default"
 
 const req = (auth?: string) =>
   ({
@@ -213,6 +214,14 @@ describe("POST /api/cron/refresh-insights-cache", () => {
     expect(rec.rpcCalls[0].args.p_ok).toBe(true)
     expect(rec.rpcCalls[0].args.p_error).toContain("first-mint")
     expect(rec.rpcCalls[0].args.p_extra.warmed).toBe(25)
+  })
+
+  // 2026-12-26: this job is the one caller nobody waits on, so it waits longer than a page does for the
+  // Drops board's "opens as of" read (13 reads past the page's 8 s here in 23 hours).
+  it("builds the Drops board with the longer wait for its opens-as-of read", async () => {
+    vi.mocked(fetchDropsDefault).mockClear()
+    await POST(req("Bearer test-token"))
+    expect(vi.mocked(fetchDropsDefault).mock.calls).toEqual([[{ asOfTimeoutMs: 20_000 }]])
   })
 
   it("GET works the same as POST (both auth-gated)", async () => {

@@ -4,7 +4,7 @@
 //   - Top Shot values pass the pack page's own gates (fresh snapshot, coverage, survivor bias,
 //     holding/sentinel rows), and no verdict against retail is produced;
 //   - a failed value read is reported (ev_read_ok false), never as "no value".
-import { describe, it, expect, beforeEach } from "vitest"
+import { afterEach, describe, it, expect, beforeEach, vi } from "vitest"
 import { pinArtForTitle, buildPaniniDrops, paniniStoreUrl, type PinArtRow, type PaniniDropSourceRow } from "@/lib/insights/pack-calendar"
 import { dropEvFromRow, attachTopShotEv, attachContainerValues, type PackEvRow, type DropsBoardItem } from "@/lib/insights/drops-board"
 
@@ -320,11 +320,47 @@ describe("attachSupplyAndResale", () => {
     expect(await attachSupplyAndResale(sb, [a], now, async () => false)).toBe(true)
     expect(a.supply).toBeUndefined()
   })
-  it("a failed as-of re-read keeps the all-time floor (unknown never admits)", async () => {
+  // INVERTED 2026-12-26. This test asserted `true` here: a drop whose opens-as-of read failed stated no
+  // supply and the board was told every figure had loaded. The floor rule is unchanged (unknown never admits);
+  // what changed is that the board now hears about it, so the page's "not loaded this time" line is shown.
+  it("a failed as-of re-read keeps the all-time floor (unknown never admits) AND is reported as a figure not loaded", async () => {
     confirmedAsOf = null
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    try {
+      const a = { ...drop }
+      expect(await attachSupplyAndResale(sb, [a], now, async () => false)).toBe(false)
+      expect(a.supply).toBeUndefined()
+      // what could be read is still attached: the resale ask does not depend on the failed read
+      expect(a.resale?.ask).toBe(13.25)
+      expect(warn.mock.calls.map((c) => String(c[0]))).toContain(
+        "[drops-board] supply: 1 of 1 drop(s) could not be checked against the opens seen by their summary's stamp; no supply stated for them",
+      )
+    } finally {
+      vi.restoreAllMocks()
+    }
+  })
+  it("a drop that IS refuted at its own stamp is an answer, not an unread figure: no supply, and true", async () => {
+    confirmedAsOf = 1600
     const a = { ...drop }
     expect(await attachSupplyAndResale(sb, [a], now, async () => false)).toBe(true)
     expect(a.supply).toBeUndefined()
+  })
+  it("one unchecked drop does not cost the others their supply", async () => {
+    const other = { ...drop, dist_id: "8963" } as DropsBoardItem
+    tables.topshot_atlas_dists = { data: [ATLAS, { ...ATLAS, dist_id: "8963" }], error: null }
+    tables.pack_table_rows = { data: [{ dist_id: "8962", observed_packs_opened: 1513 }, { dist_id: "8963", observed_packs_opened: 1500 }], error: null }
+    confirmedAsOf = null
+    vi.spyOn(console, "warn").mockImplementation(() => {})
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    try {
+      const a = { ...drop }
+      expect(await attachSupplyAndResale(sb, [a, other], now, async () => false)).toBe(false)
+      expect(a.supply).toBeUndefined()
+      expect(other.supply).toEqual({ minted: 2000, sealed: 488, as_of: "2026-12-08T13:36:00Z" })
+    } finally {
+      vi.restoreAllMocks()
+    }
   })
   it("a summary the all-time count already admits is not re-read", async () => {
     tables.pack_table_rows = { data: [{ dist_id: "8962", observed_packs_opened: 1500 }], error: null }
@@ -338,6 +374,35 @@ describe("attachSupplyAndResale", () => {
     expect(await attachSupplyAndResale(sb, [b], now, async () => true)).toBe(true)
     expect(b.supply?.minted).toBe(2000)
     expect(b.resale).toBeUndefined()
+  })
+  // 2026-12-26: the refresh job waits longer for the opens-as-of read than a page does.
+  describe("asOfTimeoutMs", () => {
+    const slowSb = (ms: number) => ({
+      ...sb,
+      rpc: (_fn: string, args: { p_dist_id: string; p_at: string }) => {
+        rpcCalls.push(args)
+        return new Promise((resolve) => setTimeout(() => resolve({ data: 1512, error: null }), ms))
+      },
+    })
+    afterEach(() => {
+      vi.unstubAllEnvs()
+      vi.restoreAllMocks()
+    })
+    it("with no option the read gets the default wait: a slow answer is lost and the drop is unchecked", async () => {
+      vi.stubEnv("API_DB_READ_TIMEOUT_MS", "15")
+      vi.spyOn(console, "warn").mockImplementation(() => {})
+      vi.spyOn(console, "error").mockImplementation(() => {})
+      const a = { ...drop }
+      expect(await attachSupplyAndResale(slowSb(80), [a], now, async () => false)).toBe(false)
+      expect(a.supply).toBeUndefined()
+    })
+    it("with the option the same slow answer is waited for: supply stated, nothing unread", async () => {
+      vi.stubEnv("API_DB_READ_TIMEOUT_MS", "15")
+      const a = { ...drop }
+      expect(await attachSupplyAndResale(slowSb(80), [a], now, async () => false, { asOfTimeoutMs: 2_000 })).toBe(true)
+      expect(a.supply).toEqual({ minted: 2000, sealed: 488, as_of: "2026-12-08T13:36:00Z" })
+      expect(rpcCalls).toEqual([{ p_dist_id: "8962", p_at: "2026-12-08T13:36:00Z" }])
+    })
   })
   it("a failed read returns false and attaches nothing", async () => {
     tables.pack_ask_state = { data: null, error: { message: "timeout" } }

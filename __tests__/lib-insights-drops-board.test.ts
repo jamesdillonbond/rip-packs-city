@@ -1,5 +1,13 @@
-import { describe, it, expect } from "vitest"
+import { describe, it, expect, vi } from "vitest"
 import { fetchDropsBoard, orderDrops, dropStatusLine, type DropsBoardItem } from "@/lib/insights/drops-board"
+
+// The resale book's freshness is read through the real database client, which in a test has nowhere to go:
+// each board build waited about 7 s for it (measured 2026-12-26). Nothing here is about that read, so it
+// answers "not frozen" at once; its own tests are in pack-deals.test.ts.
+vi.mock("@/lib/packs/pack-deals", async (orig) => ({
+  ...(await orig<typeof import("@/lib/packs/pack-deals")>()),
+  getPackBookFreshness: async () => ({ lastChangedAt: null, chainSalesSince: null, frozen: false }),
+}))
 
 const NOW = new Date("2026-11-08T23:00:00Z") // Sun 3 PM PT
 
@@ -65,6 +73,57 @@ describe("fetchDropsBoard", () => {
         [],
       ),
     ).rejects.toThrow(/pack_distributions: timeout/)
+  })
+})
+
+// 2026-12-26: the refresh job's longer wait for a drop's "opens as of" read reaches the read through here.
+describe("fetchDropsBoard: the opens-as-of wait", () => {
+  // 8916 has a pack page. Dapper's summary says 1,512 of 2,000 opened; RPC has seen 1,513 all-time, which
+  // refutes it until the count is re-read up to the summary's own stamp (1,512). That re-read answers in 80 ms.
+  function slowSb() {
+    const base = fakeSb({
+      atlas_pack_market_state: { data: state },
+      atlas_pack_market: { data: atlas },
+      panini_pack_drops: { data: panini },
+      pack_distributions: { data: [{ dist_id: "8916" }] },
+      topshot_atlas_dists: { data: [{ dist_id: "8916", summary_fetched_at: "2026-11-08T22:30:00Z", unopened_count: 488, total_pack_count: 2000, remaining_by_tier: { c: 1464 }, original_by_tier: { c: 6000 } }] },
+      pack_table_rows: { data: [{ dist_id: "8916", observed_packs_opened: 1513 }] },
+    })
+    const asked: string[] = []
+    return {
+      asked,
+      sb: {
+        from: base.from,
+        rpc: (name: string, args?: { p_dist_id?: string }) => {
+          if (name !== "topshot_confirmed_opens_as_of") return base.rpc()
+          asked.push(String(args?.p_dist_id))
+          return new Promise((resolve) => setTimeout(() => resolve({ data: 1512, error: null }), 80))
+        },
+      },
+    }
+  }
+  const supplyOf = (b: { drops: DropsBoardItem[] }) => b.drops.find((d) => d.dist_id === "8916")?.supply
+
+  it("with no options the read gets a page's wait; with the job's wait the same slow answer is kept", async () => {
+    vi.stubEnv("API_DB_READ_TIMEOUT_MS", "15")
+    vi.spyOn(console, "warn").mockImplementation(() => {})
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    try {
+      const short = slowSb()
+      const page = await fetchDropsBoard(short.sb, NOW, candyOk, [])
+      expect(short.asked).toEqual(["8916"])
+      expect(supplyOf(page)).toBeUndefined()
+      // the board says a figure was not loaded
+      expect(page.ev_read_ok).toBe(false)
+
+      const long = slowSb()
+      const job = await fetchDropsBoard(long.sb, NOW, candyOk, [], undefined, { asOfTimeoutMs: 2_000 })
+      expect(long.asked).toEqual(["8916"])
+      expect(supplyOf(job)).toEqual({ minted: 2000, sealed: 488, as_of: "2026-11-08T22:30:00Z" })
+    } finally {
+      vi.unstubAllEnvs()
+      vi.restoreAllMocks()
+    }
   })
 })
 
