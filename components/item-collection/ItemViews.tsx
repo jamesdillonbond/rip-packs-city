@@ -493,8 +493,8 @@ function ListingBoard({ status, board, maxAge, hrefFor }: {
   if (!board || !board.ok) return <Unavailable what="MFL listings" />
   const ageNote = maxAge === null ? "every age" : `age ${maxAge} and under`
   const ageToggle = maxAge === null
-    ? <Link href={hrefFor({ lage: null })}>{`Show age ${LISTING_BOARD_DEFAULT_MAX_AGE} and under`}</Link>
-    : <Link href={hrefFor({ lage: "all" })}>Show every age</Link>
+    ? <Link prefetch={false} href={hrefFor({ lage: null })}>{`Show age ${LISTING_BOARD_DEFAULT_MAX_AGE} and under`}</Link>
+    : <Link prefetch={false} href={hrefFor({ lage: "all" })}>Show every age</Link>
   const foot = (
     <p style={{ ...muted, fontSize: 12, marginTop: 8 }}>
       {`Read from MFL's marketplace ${timeAgo(st.walkFinishedAt)}${st.open !== null ? `: ${formatCount(st.open)} Players listed in the last ${LISTINGS_HORIZON_DAYS} days` : ""}. Older listings are not read. A listing can sell or be taken down before RPC's next read. Each is compared with the middle half of what Players with the same rating and position sold for in the last 30 days (recently pulled Players with other recent pulls), with at least ${LISTING_BOARD_MIN_COMPS} sales. Where there are enough sales, a recently pulled Player is compared with recent pulls of the same rating and age at mint instead. Older Players sell for less at the same rating, so a range marked "for age" has been lowered by what Players of that age sold for; no range is raised for a young Player; showing ${ageNote}. `}
@@ -741,7 +741,7 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
                   />
                 )
                 return door ? (
-                  <Link key={k} href={mflViewHref(door.view)} data-mfl-door={door.view} style={{ display: "block", color: "inherit", textDecoration: "none" }}>{stat}</Link>
+                  <Link key={k} prefetch={false} href={mflViewHref(door.view)} data-mfl-door={door.view} style={{ display: "block", color: "inherit", textDecoration: "none" }}>{stat}</Link>
                 ) : stat
               })}
               {!isMfl && ballerFacets?.ok ? <Stat label="Ballerz minted" value={formatCount(ballerFacets.value.total)} caption={`${formatCount(ballerFacets.value.teams.length)} teams`} /> : null}
@@ -822,7 +822,7 @@ export async function ItemOverview({ collection }: { collection: Collection }) {
         ) : (
           <SalesTable rows={recent.value.rows} urlSlug={collection.id} initial={isMfl ? 8 : undefined} />
         )}
-        <p style={{ ...muted, marginTop: 8 }}><Link href={isMfl ? mflViewHref("sales") : `/${collection.id}/market`}>{isMfl ? "All sales →" : "Browse the catalog →"}</Link></p>
+        <p style={{ ...muted, marginTop: 8 }}><Link prefetch={false} href={isMfl ? mflViewHref("sales") : `/${collection.id}/market`}>{isMfl ? "All sales →" : "Browse the catalog →"}</Link></p>
       </section>
 
       {top.ok && top.value.rows.length > 0 ? (
@@ -1042,7 +1042,7 @@ async function MflPacksView() {
           <h2 style={h2}>What MFL Packs returned</h2>
           <p style={{ ...muted, marginBottom: 12 }}>
             {"Openings in the last 30 days, each valued at what recently pulled Players with the same rating and position sold for — the Players MFL delivered for that opening. Openings RPC couldn't match to their Players are left out. A Club Pack always holds one Division 10 Club — see "}
-            <Link href="/mfl/market?view=clubs#club-prices">Club prices by division</Link>
+            <Link prefetch={false} href="/mfl/market?view=clubs#club-prices">Club prices by division</Link>
             {". Past openings, not odds."}
           </p>
           {packReturns.ok ? <PackReturns rows={packReturns.value} resale={packResale} /> : <Unavailable what="Pack returns" />}
@@ -1052,7 +1052,7 @@ async function MflPacksView() {
         <h2 style={h2}>Not pulled yet</h2>
         {pool.ok ? <UnpulledPoolPanel pool={pool.value} /> : <Unavailable what="the Players not pulled yet" />}
       </section>
-      <p style={muted}><Link href="/mfl/market?view=sales&kind=pack">Every Pack sale →</Link></p>
+      <p style={muted}><Link prefetch={false} href="/mfl/market?view=sales&kind=pack">Every Pack sale →</Link></p>
     </>
   )
 }
@@ -1151,7 +1151,7 @@ async function MflPlayers({ cid, searchParams }: { cid: string; searchParams: SP
       <div role="group" aria-label="Rating band" style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 12 }}>
         {RATING_BANDS.map((b) => {
           const on = cmin === b.min && cmax === b.max
-          return <Link key={b.label} href={`${href({ cmin: on ? null : b.min, cmax: on ? null : b.max })}#catalog`} aria-current={on ? "true" : undefined} className="rpc-chip" style={{ minHeight: 36, display: "inline-flex", alignItems: "center", textDecoration: "none", fontSize: 12, ...(on ? { color: "var(--rpc-text-primary)", borderColor: "var(--rpc-text-secondary)" } : {}) }}>{b.label}</Link>
+          return <Link key={b.label} prefetch={false} href={`${href({ cmin: on ? null : b.min, cmax: on ? null : b.max })}#catalog`} aria-current={on ? "true" : undefined} className="rpc-chip" style={{ minHeight: 36, display: "inline-flex", alignItems: "center", textDecoration: "none", fontSize: 12, ...(on ? { color: "var(--rpc-text-primary)", borderColor: "var(--rpc-text-secondary)" } : {}) }}>{b.label}</Link>
         })}
       </div>
       {!catalog.ok ? <Unavailable what="the Player catalog" /> : catalog.value.rows.length === 0 && cpage > 1 ? (
@@ -1308,7 +1308,7 @@ export async function ItemDetail({ collection, kind, nftId }: { collection: Coll
           <div className="rpc-label">{`${collection.label} ${unit} · #${nftId}`}</div>
           <h1 style={{ ...h2, fontSize: 26, margin: "6px 0 8px" }}>{title}</h1>
           {it ? <p style={muted}>{itemSubtitle(kind, it.overall, it.positions, it.division)}{age ? <span data-fact="age" title={`MFL's own figure, read ${timeAgo(age.readAt)}${age.turnsSince > 0 ? ", plus a year for each season turn since" : ""}.`}>{` · Age ${age.age}`}</span> : ageRead_ ? <span data-fact="age" data-age-stale="true">{` · Age ${ageRead_.readAge} when read ${shortDatePt(ageRead_.readAt)}`}</span> : null}</p> : null}
-          {packType ? <p style={muted} data-fact="pack-type">{"Pack type: "}<Link href={packTypeHref(packType.id)}>{packType.name}</Link></p> : null}
+          {packType ? <p style={muted} data-fact="pack-type">{"Pack type: "}<Link prefetch={false} href={packTypeHref(packType.id)}>{packType.name}</Link></p> : null}
           {rarity && it?.overall != null ? (
             <p style={muted} data-fact="rating-rarity">{`${formatCount(rarity.atOrAbove)} of the ${formatCount(rarity.playersRead)} Players RPC has read on chain are rated ${it.overall} or higher; ${formatCount(rarity.same)} are rated exactly ${it.overall}.`}</p>
           ) : null}
@@ -1330,8 +1330,8 @@ export async function ItemDetail({ collection, kind, nftId }: { collection: Coll
           {item.ok && !it && !opened ? <p style={muted}>{kind === "player" ? "RPC has not read this Player from the chain yet." : "RPC has not read this item's details yet; it appears here once it trades."}</p> : null}
           {opened ? <p style={muted} data-state="opened">{`${opened.template_name ? `This ${opened.template_name}` : "This Pack"} was opened ${timeAgo(opened.opened_at)} (${shortDatePt(opened.opened_at)}) and no longer exists on chain.`}</p> : null}
           {clubMoveRead?.ok && clubMoveRead.value ? <p style={muted} data-fact="division-move">{clubMoveText(clubMoveRead.value)}</p> : null}
-          {isMfl && kind === "club" && it?.division != null ? <p style={muted}><Link href={clubsHref({ division: it.division })}>{`More Division ${it.division} Clubs`}</Link></p> : null}
-          {isMfl && kind === "player" && it?.overall != null ? <p style={muted}><Link href={`/mfl/market?cmin=${it.overall}&cmax=${it.overall}${it.positions?.[0] ? `&cpos=${encodeURIComponent(it.positions[0])}` : ""}#catalog`}>{`Other ${it.positions?.[0] ? `${it.positions[0]} ` : ""}Players rated ${it.overall}`}</Link></p> : null}
+          {isMfl && kind === "club" && it?.division != null ? <p style={muted}><Link prefetch={false} href={clubsHref({ division: it.division })}>{`More Division ${it.division} Clubs`}</Link></p> : null}
+          {isMfl && kind === "player" && it?.overall != null ? <p style={muted}><Link prefetch={false} href={`/mfl/market?cmin=${it.overall}&cmax=${it.overall}${it.positions?.[0] ? `&cpos=${encodeURIComponent(it.positions[0])}` : ""}#catalog`}>{`Other ${it.positions?.[0] ? `${it.positions[0]} ` : ""}Players rated ${it.overall}`}</Link></p> : null}
           {kind === "player" ? (
             <div style={{ marginTop: 12 }}>
               {compsFailed ? <Unavailable what="comparable sales" /> : comp ? (
@@ -1386,7 +1386,7 @@ export async function ItemDetail({ collection, kind, nftId }: { collection: Coll
             <ul style={{ ...muted, margin: 0, paddingLeft: 18 }}>
               {opened.players.map((pl) => (
                 <li key={pl.nft_id}>
-                  <Link href={itemHref("mfl", "player", pl.nft_id)}>{pl.name ?? `Player #${pl.nft_id}`}</Link>
+                  <Link prefetch={false} href={itemHref("mfl", "player", pl.nft_id)}>{pl.name ?? `Player #${pl.nft_id}`}</Link>
                   {pl.overall !== null ? ` · ${itemSubtitle("player", pl.overall, pl.positions, null)}` : " · rating not read"}
                 </li>
               ))}

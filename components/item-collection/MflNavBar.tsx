@@ -20,6 +20,10 @@ export function MflNavRow({ active, accent }: { active: MflView | null; accent: 
         return (
           <Link
             key={v}
+            // Not prefetched (2026-12-26). Each cell opens /mfl/market, a page rendered per request with
+            // no loading boundary, so a prefetch returns only the route tree (739 bytes, read on
+            // production) and saves a click nothing. It did cost four requests on every MFL page view.
+            prefetch={false}
             href={mflViewHref(v)}
             aria-current={on ? "page" : undefined}
             className="rpc-card"
