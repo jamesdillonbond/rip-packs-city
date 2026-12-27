@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-27 · 1:26 PM PT — 📄 DOCS — Search Console read of the Baller sitemap: 42 of 9,902 indexed, no defect (Claude Code cloud, scheduled task `trig_0131PCJqH99WTGzbAVz7Dgzh`, read-only)
+
+- **Read ~1:22 PM PT in Trevor's Chrome; nothing changed or submitted in Search Console.** Pages filtered to `/sitemap/9.xml` (report last update 12/24): **42 indexed, 9,860 not indexed** — Discovered – currently not indexed 8,272, Crawled – currently not indexed 1,588. No site-caused reason is listed for that sitemap.
+- **Performance, pages containing `/ballerz/`, 12-13 to 12-26:** 0 clicks, 0 impressions (same range unfiltered: 3 clicks, 80 impressions).
+- **No code, database or setting changed.** Block written under "Next" in `docs/strategy/collections/ballerz.md`. Seen and not investigated: property-wide indexed pages read 47.2K against 63.5K on 12-20.
+- **Revert.** `git revert` the commit titled "docs: Search Console read of the Baller sitemap, 12-27" (docs only).
+
 ### 2026-12-27 · 12:44 PM PT — 🗄 DB + 🖥 CODE — Today's NBA games with your Moments, new Top Shot editions of followed players, and copyable AI prompts on /analytics/api (Cowork cloud; Trevor 12:00 PM PT: "Do it all", after "What can we use from this?" about nbatopshot.com/build)
 
 - **DB.** `20261227200817_audit_20261227_tonight_moments_and_followed_new_editions` (applied 12:08 PM PT): two new service-role-only functions, `get_tonight_players_held(wallets, teams)` and `get_followed_new_editions(user, days)`. No table or existing function changed. Read back: anon false, authenticated false, service_role true; no anon-execute violation.

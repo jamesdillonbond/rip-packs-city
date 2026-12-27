@@ -119,7 +119,7 @@ DB: migration `20261224155321` (`get_ballerz_trait_board`, `get_similar_ballerz`
 - Sale history back to the 2021 drop: Dune only, and **not before the mid-February credit cycle (~Feb 13)**. January's credits go to the every-wallet pack history (Trevor, 12-18: about 3,300 of 4,000, other Dune work waits until February). Size it with a one-day probe first; #264 (02-14) needs about 50 of that cycle.
 - Follow a team or a look: tell a collector when one is listed on OpenSea. Worth building only if asks grow past two.
 - MFL on Flow EVM can reuse `evm-node.ts` if that lane is ever built.
-- **Scheduled, outside any chat:** 12-28, 10:17 AM PT, the first automatic mornings of the holder census with its stored boards and of the rebuilt EVM read (`trig_01JKAM3DCcPsvCdeqwJX7zYf`; it was the "still blocked by flowscan?" task, rewritten 12-24 because that fix shipped). 12-27, 1:20 PM PT, the Search Console read of the Baller sitemap (`trig_0131PCJqH99WTGzbAVz7Dgzh`).
+- **Scheduled, outside any chat:** 12-28, 10:17 AM PT, the first automatic mornings of the holder census with its stored boards and of the rebuilt EVM read (`trig_01JKAM3DCcPsvCdeqwJX7zYf`; it was the "still blocked by flowscan?" task, rewritten 12-24 because that fix shipped). 12-27, 1:20 PM PT, the Search Console read of the Baller sitemap (`trig_0131PCJqH99WTGzbAVz7Dgzh`). **Ran 12-27: 42 of 9,902 indexed; block at the end of this file.**
 
 ## Holder census (2026-12-06)
 
@@ -157,7 +157,7 @@ The 11-28 plan waited on Dune for a Gaia Deposit history to learn (a) who holds 
 
 1. ~~Holder census.~~ Done 12-06 without Dune: **9,793 of 9,902 located** after the checkpoint read (see "Every account with Gaia storage"); the 109 left are described under "The 109 not found". Earlier the same day: 2,261 were unlocated and a Dune Gaia Deposit history was the planned route. The 12-16 scheduled task (`trig_01Gm5GcD6GC8Gf2VAuSXoVFU`) now only reports the located count for Ballerz and spends its Dune credits on MFL history.
 2. ~~A Baller page keyed by (set, template).~~ Done 12-06.
-3. ~~Baller pages in the sitemap.~~ Done 12-06 (segment 9). The Search Console read is scheduled: `trig_01JeQgvDXXn47L6QhY4YpHZA`, Sun 12-20 1:20 PM PT, needs Trevor's computer (Chrome); **Read 12-20 — block below.**
+3. ~~Baller pages in the sitemap.~~ Done 12-06 (segment 9). The Search Console read is scheduled: `trig_01JeQgvDXXn47L6QhY4YpHZA`, Sun 12-20 1:20 PM PT, needs Trevor's computer (Chrome); **Read 12-20 — block below.** **Read 12-27 — second block below: 42 of 9,902 indexed.**
 4. ~~Team header and "closest to a full team".~~ Done 12-06 (catalog `?team=`, binder). A team page opened from a binder (`?team=…&wallet=0x…`) outlines the Ballerz that wallet holds.
 5. ~~Concierge: Baller by number, holders.~~ Done 12-06; tried in the live chat signed in, correct.
 6. If sales resume: price by trait comparables (team rarity, ratings) the way MFL Players are priced by rating. Watch non-Dapper venues first — a Gaia Withdraw count settles "dead market vs blind venue" (see the 11-28 scan). **Measured 12-06:** 480 random 250-block windows between blocks 137,390,342 and 172,646,056 (120,000 blocks, 0.34 % of the year) held 0 `Gaia.Deposit` events, while the same read finds the known 04-22 deposit. Gaia NFTs are barely moving on Cadence. ⚠ Corrected the same afternoon: that sample cannot see Flow EVM, where a bridged Baller trades with no Cadence event; RPC was blind to 3 OpenSea sales and 17 EVM-held Ballerz until the EVM lane (see "Flow EVM and OpenSea"). Quiet still holds; "not hidden" did not.
@@ -182,3 +182,16 @@ The 11-28 plan waited on Dune for a Gaia Deposit history to learn (a) who holds 
 **Verdict: no RPC defect, nothing changed.** The pages Google has crawled are fetchable, indexable and self-canonical; "Crawled – currently not indexed" and "unknown" are Google's queue and quality choice two weeks in, not a robots, canonical, redirect or soft-404 fault.
 
 **Submitted 12-20 ~3:02 PM PT (Trevor: "Do it"):** `https://www.rippackscity.com/sitemap/9.xml` is now a submitted sitemap of its own in Search Console — "Sitemap submitted successfully"; the row reads Type Sitemap, submitted and last read Dec 20, Success, **9,902 discovered pages**. The index `/sitemap.xml` is untouched. Nothing in the repo changed. **Open:** the Pages report filtered to segment 9 fills in over a few days; that read (indexed vs not indexed, reasons with counts) is scheduled outside this thread: `trig_0131PCJqH99WTGzbAVz7Dgzh`, Sun 12-27 1:20 PM PT, fresh session, needs Trevor's computer (Chrome); it writes its own dated block here.
+
+### Search Console read — 2026-12-27 (~1:22 PM PT, scheduled task, read-only)
+
+**Search Console (Trevor's Chrome, property `rippackscity.com`; nothing changed, nothing submitted).** The Pages filter menu now lists `https://www.rippackscity.com/sitemap/9.xml` under "Filter to Sitemaps", and the filtered report has data (report last update 12/24).
+
+- **Pages, filtered to `/sitemap/9.xml`: 42 indexed, 9,860 not indexed** (shown as 9.86K; the two reasons add to 9,860, and 42 + 9,860 = 9,902, every URL in the sitemap).
+- **Not-indexed reasons, both "Google systems", validation Not Started:** Discovered – currently not indexed **8,272** · Crawled – currently not indexed **1,588**. No other reason is listed for this sitemap: no robots block, 404, redirect, soft 404, 5xx or duplicate-canonical row.
+- **Performance, pages containing `/ballerz/`, 12-13 to 12-26 (14 days): 0 clicks, 0 impressions.** Control, same range with no page filter: 3 clicks, 80 impressions property-wide, so the zero is a read, not an empty report. The 3 impressions in the 12-20 read fell around 12-11 to 12-12, before this window.
+- **Property-wide Pages report (all collections, last update 12/24):** 47.2K indexed, 128K not indexed (12-20 read: 63.5K and 115K). Discovered 63,329 · Crawled 52,194 · Blocked by robots.txt 4,899 · Not found (404) 3,867 · Alternate page with proper canonical tag 2,572 · Excluded by noindex 798 · Page with redirect 533 · Duplicate, Google chose different canonical 99 · Duplicate without user-selected canonical 29 · Server error (5xx) 19 · Soft 404 1. None of the site-caused rows appears under the segment 9 filter, so none is a Baller URL. The 16K drop in indexed pages is outside this task and was not investigated.
+
+**Verdict: no RPC defect, nothing changed.** Google has crawled 1,630 of the 9,902 (42 + 1,588) and kept 42; the other 8,272 are known and not yet crawled. Both reasons are Google's queue and choice. Not re-scheduled by this run.
+
+⚠ **Reading trap:** right after the sitemap filter is chosen, the page's text still returns the unfiltered table (128K / 47.2K / 11 reasons) while the screen shows the filtered one. Read the filtered figures from a screenshot, and check the two reasons add up to the header.
