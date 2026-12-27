@@ -1,7 +1,19 @@
 -- audit_20261227_panini_league_page_reads_stored_totals
 --
 -- 2026-12-27 (Claude Code cloud, evening-audit thread; queue item 43, database half; Trevor 12-27
--- ~11:32 AM PT: "Take care of all of this"). Written about 12:15 PM PT; not applied when this was written.
+-- ~11:32 AM PT: "Take care of all of this"). Written about 12:15 PM PT.
+--
+-- APPLIED 2026-12-27 12:35:10 PM PT, recorded as version 20261227203510. Read back the same minute:
+--   the three function bodies live are the three in this file (lengths 3,494 / 5,758 / 3,052, same
+--   whitespace-normalised md5); the first refresh wrote 8,702 rows in 0.7 s (17 leagues, 7,817 players or
+--   subjects, 868 teams), one read time for all; job 1089 at minute 35 as postgres; the watch row is in.
+--   All 17 leagues answer from the stored rows, and for all 17 both lists equal a fresh per-card
+--   computation (825 player rows at limit 50, 530 team rows at limit 60; one snapshot, 12:36 PM).
+--   Six reads (the NFL, NBA and World Cup pages, both reads each): 3,403 blocks in all, 23 ms, every
+--   block in memory. That is about 570 blocks a read where the two were 113,563 and 79,300.
+--   NOT read yet when this was written: the job's first run on its own schedule (1:35 PM PT).
+--   service_role holds this project's default table privileges on the new table as on every other
+--   (the GRANT below adds nothing to them); the route code only reads it.
 --
 -- WHAT WAS MEASURED (all times PT)
 --   A Panini league or brand page (/panini-blockchain/property/<slug>) makes two reads. Each joins every

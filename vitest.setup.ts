@@ -115,7 +115,20 @@ process.env.NEXT_RUNTIME ||= "nodejs"
 // one request, held on globalThis until it settles. A test whose fetch double
 // never resolves (to pin a loading state) would otherwise hand that pending
 // request to the next test's callers.
-import { afterEach as __afterEach } from "vitest"
+import { afterEach as __afterEach, beforeEach as __beforeEach } from "vitest"
 __afterEach(() => {
   delete (globalThis as Record<string, unknown>).__rpcProfileMeInflight
+})
+
+// ── BROWSER-STYLE TESTS START WITH A SESSION COOKIE NAME IN THE JAR ────────
+// Since 2026-12-27 lib/auth/profile-me-client.ts makes no /api/profile/me request when
+// document.cookie names no Supabase session cookie (a visitor without one cannot be signed
+// in). A jsdom test starts with an EMPTY jar, so every test whose fetch double answers a
+// signed-in user would be answered "signed out" without its double ever being asked. Each
+// test therefore starts as "may be signed in: ask the server", which is what they all
+// assumed before. The skip's own tests
+// (__tests__/profile-me-client-skips-without-a-session-cookie.test.ts) clear the jar.
+// Node-environment tests have no document and are untouched.
+__beforeEach(() => {
+  if (typeof document !== "undefined") document.cookie = "sb-vitest-auth-token=1; path=/"
 })

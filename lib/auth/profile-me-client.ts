@@ -25,6 +25,55 @@
 // even when a test re-imports modules, and it is keyed on the fetch function:
 // a caller passing its own fetchImpl never shares another caller's request.
 
+// ── NO SESSION COOKIE, NO REQUEST (2026-12-27) ─────────────────────────────
+// A visitor with no Supabase session cookie cannot be signed in: the route's only
+// credential is that cookie (getCurrentUser reads it and nothing else), and it
+// answers `{ user: null }`. Asking anyway cost one function call on every
+// signed-out page view: 613 in ten minutes on 12-26, 580 of them one crawler.
+//
+// THE PREMISE IS THAT PAGE SCRIPT CAN SEE THE COOKIE. @supabase/ssr writes
+// `sb-<project ref>-auth-token` (chunked `.0`, `.1` on a large session) with
+// httpOnly FALSE, and every writer here (proxy.ts, /api/auth/verify-code,
+// /api/auth/callback, lib/auth/supabase-server.ts) passes the library's options
+// through unchanged; the browser client (lib/auth/supabase-client.ts) reads the
+// same cookie from document.cookie. Checked 12-27 with the real library and a
+// local Chromium: the page lists the cookie after sign-in, lists nothing before
+// it or after sign-out, and does NOT list an HttpOnly control cookie.
+// `__tests__/profile-me-client-skips-without-a-session-cookie.test.ts` runs the
+// library and fails if the cookie ever becomes HttpOnly, because this skip would
+// then show every member as signed out.
+//
+// Deliberately loose in ONE direction only: ANY cookie whose name starts `sb-`
+// and contains `-auth-token` makes the request (a stale or foreign cookie costs a
+// call and gets the server's answer). Only a jar with no such name skips. Where
+// the cookie jar cannot be read at all, the server is asked.
+
+/** Pure: does this `document.cookie` string name a Supabase session cookie? Names only; no value is read. */
+export function namesSessionCookie(cookieString: string): boolean {
+  return cookieString.split(";").some((part) => {
+    const name = part.split("=")[0].trim()
+    return name.startsWith("sb-") && name.includes("-auth-token")
+  })
+}
+
+function knownSignedOut(): boolean {
+  try {
+    if (typeof document === "undefined") return false
+    const jar = document.cookie
+    return typeof jar === "string" && !namesSessionCookie(jar)
+  } catch {
+    return false // a sandboxed frame can refuse the read: ask the server
+  }
+}
+
+/** The route's own signed-out answer (app/api/profile/me/route.ts), made here. A fresh one per caller. */
+function signedOutAnswer(): Response {
+  return new Response(JSON.stringify({ user: null }), {
+    status: 200,
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+  })
+}
+
 type Slot = { fetchImpl: typeof fetch; p: Promise<Response> }
 
 const KEY = "__rpcProfileMeInflight"
@@ -34,6 +83,7 @@ function slot(): Slot | undefined {
 }
 
 export function fetchProfileMe(fetchImpl: typeof fetch = fetch): Promise<Response> {
+  if (knownSignedOut()) return Promise.resolve(signedOutAnswer())
   let s = slot()
   if (!s || s.fetchImpl !== fetchImpl) {
     const p = fetchImpl("/api/profile/me", { cache: "no-store", credentials: "include" })

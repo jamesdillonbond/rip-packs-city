@@ -29,6 +29,26 @@ const PINS = [
     migration: "supabase/migrations/20261226154804_audit_20261226_match_topshot_players_gate_reads_names_not_the_sync_stamp.sql",
   },
   {
+    // Added 2026-12-27 (its first pin). One pass over every Panini league's cards, stored per player and per team;
+    // a run that fails, is killed or finds no card leaves the stored rows as they were and says ok = false.
+    fn: "refresh_panini_property_totals",
+    test: "supabase/tests/panini_property_totals.sql",
+    migration: "supabase/migrations/20261227203510_audit_20261227_panini_league_page_reads_stored_totals.sql",
+  },
+  {
+    // Added 2026-12-27 (its first pin). "Top players" comes from the stored rows while the league's own row is under
+    // three hours old, else from the per-card read; eight leagues at eleven limits compared with the body it replaced.
+    fn: "get_panini_property_page",
+    test: "supabase/tests/panini_property_totals.sql",
+    migration: "supabase/migrations/20261227203510_audit_20261227_panini_league_page_reads_stored_totals.sql",
+  },
+  {
+    // Added 2026-12-27 (its first pin). The same for the teams, nations and clubs list.
+    fn: "get_panini_property_groups",
+    test: "supabase/tests/panini_property_totals.sql",
+    migration: "supabase/migrations/20261227203510_audit_20261227_panini_league_page_reads_stored_totals.sql",
+  },
+  {
     // Added 2026-12-27 (its own pin). The stats run reads the Player ratings once and hash-joins the held ids; ten
     // census states compared column by column with the body it replaced (kept in the pin as ref_mfl_refresh_squad_stats).
     fn: "mfl_refresh_squad_stats",
