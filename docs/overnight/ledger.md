@@ -12,6 +12,16 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-26 · 6:44 PM PT — 🩹 CODE — MFL section row and catalog links are not prefetched: a prefetch of a per-request page returns 739 bytes of route tree and none of the page (Claude Code cloud, evening-audit thread, Trevor 11:15 AM PT 12-26: "Keep going")
+
+- **Why.** After the footer stopped prefetching (5:41 PM entry below), the crawl of MFL Player pages cost 12.4 requests a page view (5:46 to 5:51 PM PT, 284 pages, 3,519 requests, by route). 4.8 of them were `/[collection]/market.rsc`: the four cells of the MFL section row plus the "Other Players rated N" link. Read on production at 6:00 PM PT, one request: `/mfl/market?view=sales` asked with `RSC: 1` and `Next-Router-Prefetch: 1` answered 200 with 739 bytes, the route tree only. The Market and item segments have no `loading.tsx`, so there is no loading frame in it either.
+- **What.** `prefetch={false}` on the row in `components/item-collection/MflNavBar.tsx` and on eleven links in `components/item-collection/ItemViews.tsx` (the Market view links, the rating chips, "More Division N Clubs", "Other Players rated N", the pack type link, a Club's squad list).
+- **What does not change.** Every link is still an anchor with its href in the server HTML. The two links to `/insights/mfl-player-prices` keep prefetching: that page is served from the CDN, so its prefetch does carry the page. The header's group links are not touched.
+- **What it costs.** Nothing measurable for a visitor: the prefetch held none of the page, so the click made the same request either way.
+- **Checked.** New test `__tests__/mfl-links-to-per-request-pages-are-not-prefetched.test.ts` (4 tests; a link in those two files may prefetch only if it is on a short allowed list); two planted defects, one in each file, both caught and the files restored byte for byte; the six test files that name either component pass (128 tests); full preflight passed on the pushed tree.
+- **Read next.** `vercel.cdn_request.count` by `route` for the Chrome/145 user agent over five minutes after the deploy: `/[collection]/market.rsc` should fall from 4.8 a Player page view to about zero and the total from 12.4 to about 7.6. If it does not, this entry's reading is wrong and needs a correcting entry.
+- **Revert.** `git revert` the commit titled "MFL section row and catalog links are not prefetched". No database change.
+
 ### 2026-12-26 · 6:29 PM PT — 🗑 DOCS — The eleven deleted dashboards' sources are removed and two skills describe a two-dashboard estate (Cowork cloud, audit thread, laptop linked; follows Trevor's "delete the 12")
 
 - **Removed:** eleven `docs/cowork-skills/<name>.html` sources (list in `docs/handoff-2026-12-26-dashboard-retirement.md`). Five remain, two of them live (`rpc-live-health`, `rpc-deploys-and-cost`).
