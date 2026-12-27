@@ -114,7 +114,9 @@ describe("the wiring", () => {
     expect(freshMsFor("mfl-player-prices")).toBeGreaterThan(60 * 60 * 1000)
     expect(freshMsFor("mfl-player-prices")).toBeLessThan(BOARD_SNAPSHOT_STALE_CEILING_MS)
     const cron = src("app", "api", "cron", "refresh-insights-cache", "route.ts")
-    expect(cron).toMatch(/"mfl-player-prices":\s*\(\)\s*=>\s*fetchMflPlayerPricesDefault\(\)/)
+    // 2026-12-27: the job passes its own longer wait for the ladders (__tests__/mfl-ladders-job-wait.test.ts
+    // pins the argument); what this case holds is WHICH builder the key is warmed with.
+    expect(cron).toMatch(/"mfl-player-prices":\s*\(\)\s*=>\s*fetchMflPlayerPricesDefault\(/)
   })
 
   it("the page reads through the ladder, stored copy first, and no longer runs the ladders itself", async () => {

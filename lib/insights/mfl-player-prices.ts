@@ -119,10 +119,15 @@ export const EMPTY_MFL_PLAYER_PRICES: MflPlayerPrices = {
 }
 
 /** Throws only when nothing at all was read: one failed part is that part's null, not the board's outage. */
-export async function fetchMflPlayerPrices(now: number = Date.now()): Promise<MflPlayerPrices> {
+export async function fetchMflPlayerPrices(now: number = Date.now(), opts: { laddersTimeoutMs?: number } = {}): Promise<MflPlayerPrices> {
   // readPlayerCompsLive, not readPlayerComps: this board shows WHEN its prices were read, so it reads the
   // database and never the stored hourly ladders (2026-12-26, lib/flow-items/player-comps-store.ts).
-  const [comps, ages, daily] = await Promise.all([readPlayerCompsLive(PRICE_DAYS), readMflAgeMultipliers(), readMflDailyActivity(PRICE_DAYS)])
+  const [comps, ages, daily] = await Promise.all([
+    // `laddersTimeoutMs` comes from the warm job only (lib/flow-items/read.ts, LiveLadderOptions); a page passes none.
+    readPlayerCompsLive(PRICE_DAYS, Date.now, { timeoutMs: opts.laddersTimeoutMs }),
+    readMflAgeMultipliers(),
+    readMflDailyActivity(PRICE_DAYS),
+  ])
   if (!comps.ok && !ages.ok && !daily.ok) throw new Error(`mfl player prices: ${comps.error}`)
   // readPlayerCompsLive answers [] when only the age ladder failed; the ladder is never truly empty while Players sell.
   const byAge = comps.ok && comps.value.freshByAge?.length ? comps.value.freshByAge : null

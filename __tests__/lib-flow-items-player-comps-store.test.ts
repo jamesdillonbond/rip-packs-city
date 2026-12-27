@@ -127,7 +127,8 @@ describe("fetchMflPlayerCompsDefault: only a complete database read is stored", 
   it("a complete read is stored with the time the database was asked, and what it stores reads back", async () => {
     live.fn.mockResolvedValue({ read: { ok: true, value: comps() }, complete: true, readAt })
     const r = await fetchMflPlayerCompsDefault()
-    expect(live.fn).toHaveBeenCalledWith(30)
+    // The 30-day window; called with no wait of its own, it passes none on (2026-12-27: the job names one).
+    expect(live.fn).toHaveBeenCalledWith(30, expect.any(Function), { timeoutMs: undefined })
     expect(r).toEqual({ payload: { comps: comps(), days: 30, fetchedAt: "2026-12-26T22:37:00.000Z" }, ok: true, rowCount: 4 })
     // Round trip: the writer's payload is exactly what the reader accepts.
     expect(parseStoredPlayerComps(JSON.parse(JSON.stringify(r.payload)))).toEqual(comps())

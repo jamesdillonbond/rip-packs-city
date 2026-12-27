@@ -25,11 +25,12 @@ export type MflPlayerPricesPayload = {
   fetchedAt: string | null
 }
 
-export async function fetchMflPlayerPricesDefault(): Promise<BoardLiveResult<MflPlayerPricesPayload>> {
+/** `laddersTimeoutMs`: the warm job's longer wait for the three ladders. A page's live read passes nothing. */
+export async function fetchMflPlayerPricesDefault(opts: { laddersTimeoutMs?: number } = {}): Promise<BoardLiveResult<MflPlayerPricesPayload>> {
   // Stamped before the reads: when we asked, carried only on the ok branch (R95).
   const askedAt = new Date().toISOString()
   try {
-    const prices = await fetchMflPlayerPrices()
+    const prices = await fetchMflPlayerPrices(Date.now(), opts)
     const notRead = unreadParts(prices)
     if (notRead.length > 0) {
       return { payload: { prices, fetchedAt: null }, ok: false, rowCount: null, error: `not read: ${notRead.join(", ")}` }

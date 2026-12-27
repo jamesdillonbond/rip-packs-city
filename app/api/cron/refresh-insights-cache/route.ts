@@ -69,6 +69,14 @@ const PIPELINE_NAME = "refresh-insights-cache"
 // (pinned in __tests__/drops-board-as-of-wait.test.ts).
 const DROPS_AS_OF_WAIT_MS = 20_000
 
+// How long this job waits for each of the three MFL price ladders (lib/flow-items/read.ts, LiveLadderOptions).
+// Both MFL boards below read the same three, so they pass the SAME wait and share one read. Under a page's
+// 8 s the hourly copy failed to refresh on 15 of 31 attempts (3:30 PM PT 12-26 to 10:22 AM PT 12-27), up to
+// four ticks running, and while the copy is past its fresh line every MFL Player page reads the ladders
+// itself. The reads begin when the run does, so one that uses all of this ends by about 21 s. Same ceiling
+// as the wait above: at or under half of `maxDuration` (pinned in __tests__/mfl-ladders-job-wait.test.ts).
+const MFL_LADDERS_WAIT_MS = 20_000
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const BUILDERS: Record<BoardCacheKey, () => Promise<any>> = {
   deals: () => fetchDealsDefault(),
@@ -95,8 +103,8 @@ const BUILDERS: Record<BoardCacheKey, () => Promise<any>> = {
   "set-squeeze": () => fetchSetSqueezeDefault(),
   "pinnacle-pack-reality": () => fetchPinnaclePackRealityDefault(),
   "trade-in": () => fetchTradeInDefault(),
-  "mfl-player-prices": () => fetchMflPlayerPricesDefault(),
-  "mfl-player-comps": () => fetchMflPlayerCompsDefault(),
+  "mfl-player-prices": () => fetchMflPlayerPricesDefault({ laddersTimeoutMs: MFL_LADDERS_WAIT_MS }),
+  "mfl-player-comps": () => fetchMflPlayerCompsDefault({ laddersTimeoutMs: MFL_LADDERS_WAIT_MS }),
 }
 
 async function run(request: NextRequest) {

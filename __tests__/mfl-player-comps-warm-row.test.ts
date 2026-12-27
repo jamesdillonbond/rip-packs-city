@@ -34,7 +34,8 @@ describe("the stored MFL price ladders are warmed under the key the reader asks 
 
   it("the warm job builds that key with the ladder builder", () => {
     const route = src("app/api/cron/refresh-insights-cache/route.ts")
-    expect(route).toMatch(/"mfl-player-comps":\s*\(\)\s*=>\s*fetchMflPlayerCompsDefault\(\)/)
+    // 2026-12-27: called with the job's longer wait (pinned in __tests__/mfl-ladders-job-wait.test.ts).
+    expect(route).toMatch(/"mfl-player-comps":\s*\(\)\s*=>\s*fetchMflPlayerCompsDefault\(/)
     expect(route).toMatch(/import \{ fetchMflPlayerCompsDefault \} from "@\/lib\/flow-items\/player-comps-default"/)
   })
 
@@ -43,7 +44,8 @@ describe("the stored MFL price ladders are warmed under the key the reader asks 
     expect(builder).toContain("readPlayerCompsLiveDetailed(")
     expect(builder).not.toMatch(/\breadPlayerComps\(/)
     const board = src("lib/insights/mfl-player-prices.ts")
-    expect(board).toContain("readPlayerCompsLive(PRICE_DAYS)")
+    // The database reader, whatever wait it is given (2026-12-27: the job's wait is passed down as a third argument).
+    expect(board).toMatch(/\breadPlayerCompsLive\(PRICE_DAYS[,)]/)
     expect(board).not.toMatch(/\breadPlayerComps\(/)
   })
 })

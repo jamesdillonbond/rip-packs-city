@@ -27,9 +27,10 @@ const unread = (error: string): BoardLiveResult<MflPlayerCompsPayload> => ({
   error,
 })
 
-export async function fetchMflPlayerCompsDefault(): Promise<BoardLiveResult<MflPlayerCompsPayload>> {
+/** `laddersTimeoutMs`: the warm job's wait for each ladder (it is this function's only caller). */
+export async function fetchMflPlayerCompsDefault(opts: { laddersTimeoutMs?: number } = {}): Promise<BoardLiveResult<MflPlayerCompsPayload>> {
   try {
-    const { read, complete, readAt } = await readPlayerCompsLiveDetailed(PLAYER_COMPS_STORED_DAYS)
+    const { read, complete, readAt } = await readPlayerCompsLiveDetailed(PLAYER_COMPS_STORED_DAYS, Date.now, { timeoutMs: opts.laddersTimeoutMs })
     if (!read.ok) return unread(read.error)
     if (!complete) return unread("not read: the fresh-pull age ladder")
     const c = read.value

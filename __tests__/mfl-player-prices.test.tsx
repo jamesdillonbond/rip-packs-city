@@ -60,7 +60,10 @@ describe("the read", () => {
     h.comps.mockClear()
     await fetchMflPlayerPrices(NOW)
     expect(h.comps).toHaveBeenCalledTimes(1)
-    expect(h.comps).toHaveBeenCalledWith(30)
+    // The 30-day window, from the database. 2026-12-27: the refresh job may pass a longer wait for the
+    // ladders as a third argument; a caller that names none (a page, this call) passes none on.
+    expect(h.comps.mock.calls[0][0]).toBe(30)
+    expect(h.comps.mock.calls[0][2]).toEqual({ timeoutMs: undefined })
     expect(h.storedFirst).not.toHaveBeenCalled()
   })
 

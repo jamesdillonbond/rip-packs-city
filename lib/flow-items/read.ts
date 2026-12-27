@@ -79,9 +79,9 @@ export interface CompRow {
   p90_usd: number
 }
 
-export async function readCompLadder(days = 30): Promise<Read<CompRow[]>> {
+export async function readCompLadder(days = 30, timeoutMs?: number): Promise<Read<CompRow[]>> {
   try {
-    const { data, error } = await boundedRead(db.rpc("get_mfl_comp_ladder", { p_days: days }), "flow-items/comp-ladder")
+    const { data, error } = await boundedRead(db.rpc("get_mfl_comp_ladder", { p_days: days }), "flow-items/comp-ladder", timeoutMs)
     if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
     return {
       ok: true,
@@ -263,7 +263,9 @@ export const PLAYER_COMPS_TTL_MS = 10 * 60_000
 // hourly copy (live: false) answers page reads only; the warm job and the board that stamps a read
 // time (readPlayerCompsLive) never take it, or a stored copy would be re-stored under a new time.
 const playerCompsCache = new Map<number, { at: number; value: PlayerComps; live: boolean }>()
-const playerCompsInflight = new Map<number, Promise<LivePlayerComps>>()
+// Keyed by window AND wait (`inflightKey`): a visitor's read never joins the warm job's longer one, nor the job a visitor's.
+const playerCompsInflight = new Map<string, Promise<LivePlayerComps>>()
+const inflightKey = (days: number, timeoutMs: number | undefined) => `${days}:${timeoutMs ?? "default"}`
 let storedPlayerCompsInflight: Promise<StoredPlayerComps | null> | null = null
 
 /** Tests only: forget cached ladders. */
@@ -281,30 +283,43 @@ export interface LivePlayerComps {
   readAt: number
 }
 
+/** How long a live ladder read may take. Omitted = a visitor's wait (the bounded read's own default). */
+export interface LiveLadderOptions {
+  /**
+   * The wait for EACH of the three ladders. Only the warm job passes one (it has nobody waiting on it):
+   * __tests__/mfl-ladders-job-wait.test.ts walks the tree for any other caller. Measured 2026-12-27,
+   * 10:34 AM PT, twelve minutes after the last read: the age ladder took 5.5 s, 5,282 of its 17,876
+   * blocks from disk. The job reads it once an hour beside twenty-two other boards, and under a
+   * visitor's 8 s it failed on 15 of 31 attempts in 19 hours.
+   */
+  timeoutMs?: number
+}
+
 /**
  * The ladders from the DATABASE: this instance's own read inside PLAYER_COMPS_TTL_MS, or a new one.
  * Never the stored hourly copy. For the warm job, which writes that copy, and for the board that
  * shows when its prices were read.
  */
-export async function readPlayerCompsLiveDetailed(days = 30, now: () => number = Date.now): Promise<LivePlayerComps> {
+export async function readPlayerCompsLiveDetailed(days = 30, now: () => number = Date.now, opts: LiveLadderOptions = {}): Promise<LivePlayerComps> {
   const hit = playerCompsCache.get(days)
   if (hit && hit.live && now() - hit.at < PLAYER_COMPS_TTL_MS) return { read: { ok: true, value: hit.value }, complete: true, readAt: hit.at }
-  const pending = playerCompsInflight.get(days)
+  const key = inflightKey(days, opts.timeoutMs)
+  const pending = playerCompsInflight.get(key)
   if (pending) return pending
   const readAt = now()
-  const p = readPlayerCompsUncached(days)
+  const p = readPlayerCompsUncached(days, opts.timeoutMs)
     .then(({ read, complete }) => {
       if (read.ok && complete) playerCompsCache.set(days, { at: now(), value: read.value, live: true })
       return { read, complete, readAt }
     })
-    .finally(() => playerCompsInflight.delete(days))
-  playerCompsInflight.set(days, p)
+    .finally(() => playerCompsInflight.delete(key))
+  playerCompsInflight.set(key, p)
   return p
 }
 
 /** Both ladders from the database, or ok:false if EITHER failed. See readPlayerCompsLiveDetailed. */
-export async function readPlayerCompsLive(days = 30, now: () => number = Date.now): Promise<Read<PlayerComps>> {
-  return (await readPlayerCompsLiveDetailed(days, now)).read
+export async function readPlayerCompsLive(days = 30, now: () => number = Date.now, opts: LiveLadderOptions = {}): Promise<Read<PlayerComps>> {
+  return (await readPlayerCompsLiveDetailed(days, now, opts)).read
 }
 
 function storedPlayerComps(): Promise<StoredPlayerComps | null> {
@@ -347,8 +362,8 @@ export async function readPlayerComps(days = 30, now: () => number = Date.now): 
   return live
 }
 
-async function readPlayerCompsUncached(days: number): Promise<{ read: Read<PlayerComps>; complete: boolean }> {
-  const [all, split, byAge] = await Promise.all([readCompLadder(days), readSplitCompLadder(days), readFreshAgeLadder(days)])
+async function readPlayerCompsUncached(days: number, timeoutMs?: number): Promise<{ read: Read<PlayerComps>; complete: boolean }> {
+  const [all, split, byAge] = await Promise.all([readCompLadder(days, timeoutMs), readSplitCompLadder(days, timeoutMs), readFreshAgeLadder(days, timeoutMs)])
   if (!all.ok) return { read: all, complete: false }
   if (!split.ok) return { read: split, complete: false }
   return {
@@ -366,9 +381,9 @@ async function readPlayerCompsUncached(days: number): Promise<{ read: Read<Playe
   }
 }
 
-async function readFreshAgeLadder(days: number): Promise<Read<AgeCompRow[]>> {
+async function readFreshAgeLadder(days: number, timeoutMs?: number): Promise<Read<AgeCompRow[]>> {
   try {
-    const { data, error } = await boundedRead(db.rpc("get_mfl_fresh_age_ladder", { p_days: days, p_fresh_days: FRESH_DAYS }), "flow-items/fresh-age-ladder")
+    const { data, error } = await boundedRead(db.rpc("get_mfl_fresh_age_ladder", { p_days: days, p_fresh_days: FRESH_DAYS }), "flow-items/fresh-age-ladder", timeoutMs)
     if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
     return {
       ok: true,
@@ -383,11 +398,12 @@ async function readFreshAgeLadder(days: number): Promise<Read<AgeCompRow[]>> {
   }
 }
 
-async function readSplitCompLadder(days: number): Promise<Read<Array<CompRow & { fresh: boolean }>>> {
+async function readSplitCompLadder(days: number, timeoutMs?: number): Promise<Read<Array<CompRow & { fresh: boolean }>>> {
   try {
     const { data, error } = await boundedRead(
       db.rpc("get_mfl_comp_ladder_fresh", { p_days: days, p_fresh_days: FRESH_DAYS }),
       "flow-items/comp-ladder-fresh",
+      timeoutMs,
     )
     if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
     return {
