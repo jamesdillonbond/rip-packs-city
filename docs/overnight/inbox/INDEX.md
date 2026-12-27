@@ -36,7 +36,7 @@ failure it documents.
 
 ## 2026-12-27 — 1 filing
 
-- [Daytime monitor 12-26 5:30 PM PT — MFL player catalog and wallet pack value still time out in clusters right after a deploy](2026-12-27T0205Z-rpc-daytime-monitor-5-30-pm-pt-mfl-catalog-and-wallet-pack-value-time-out-after-each-deploy.md)
+- [↪ MEASURED 12-26 6:20 PM PT (two causes, both already queued for Trevor as handoff items 52 and 55; no new fix) — Daytime monitor 12-26 5:30 PM PT — MFL player catalog and wallet pack value still time out in clusters right after a deploy](2026-12-27T0205Z-rpc-daytime-monitor-5-30-pm-pt-mfl-catalog-and-wallet-pack-value-time-out-after-each-deploy.md)
 
 ## 2026-12-26 — 3 filings
 
