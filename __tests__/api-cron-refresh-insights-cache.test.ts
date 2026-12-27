@@ -20,6 +20,12 @@ vi.mock("@/lib/supabase", () => {
   return { supabaseAdmin: admin, supabase: admin }
 })
 
+// The Overview seeds ride this job too; they are pinned in cron-refresh-insights-cache-collection-stats-seeds.test.ts.
+// Stubbed here so this file's recorder holds the boards' reads and writes only.
+vi.mock("@/lib/collection-stats/seed-warm", () => ({
+  warmCollectionStatsSeeds: async () => ({ population: 0, ages_known: true, attempted: [], stored: [], failed: [], deferred: 0, oldest_age_min: null, stale: [], never_stored: [] }),
+}))
+
 // The builders are exercised on their own in lib-insights-boards.test.ts; here we
 // stub them so the cron test drives warm/log behavior deterministically.
 vi.mock("@/lib/insights/boards", () => ({

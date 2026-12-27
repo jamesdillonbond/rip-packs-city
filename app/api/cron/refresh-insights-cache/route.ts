@@ -52,6 +52,7 @@ import { fetchUnderpricedSerialsDefault } from "@/lib/insights/underpriced-seria
 import { fetchAllDayScarcityDefault } from "@/lib/insights/allday-scarcity-default"
 import { fetchSetSqueezeDefault } from "@/lib/insights/set-squeeze-default"
 import { bearerMatches } from "@/lib/auth/bearer-secret"
+import { warmCollectionStatsSeeds, type SeedWarmResult } from "@/lib/collection-stats/seed-warm"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 60
@@ -120,9 +121,13 @@ async function run(request: NextRequest) {
       return age != null && age < b.warmEveryMs - 2 * 60 * 1000
     }).map((b) => b.key),
   )
-  const results = await Promise.all(
-    WARM_BOARDS.filter(({ key }) => !notDue.has(key)).map(({ key }) => warmBoard(key, BUILDERS[key]))
-  )
+  // 2026-12-26: beside the boards, the collection Overview pages' stored first frames
+  // (lib/collection-stats/seed-warm.ts): a few due collections a tick, side by side with the boards so the
+  // run is no longer than its slowest part.
+  const [results, seeds] = await Promise.all([
+    Promise.all(WARM_BOARDS.filter(({ key }) => !notDue.has(key)).map(({ key }) => warmBoard(key, BUILDERS[key]))),
+    warmSeedsSafely(),
+  ])
 
   const okCount = results.filter((r) => r.ok).length
   const rowsWritten = okCount
@@ -159,7 +164,10 @@ async function run(request: NextRequest) {
   // the cron ticks reliably, it is the work inside that fails). So this makes the
   // row honest and greppable; it does not yet page anyone. Adding a
   // pipeline_cadence_watchlist entry would NOT help for the same reason.
-  const ok = warmedSomething && stale.length === 0
+  // A stored Overview seed past its own two-hour line means its hourly write has stopped landing: the same
+  // kind of fact as a board past the ceiling, so it fails the run the same way. A single failed seed read
+  // does not (the page reads live when its copy ages out); it is named in p_error and `extra`.
+  const ok = warmedSomething && stale.length === 0 && seeds.stale.length === 0
 
   try {
     await (supabaseAdmin as any).rpc("log_pipeline_run", {
@@ -172,12 +180,14 @@ async function run(request: NextRequest) {
       // The staleness verdict leads, because it is the one an operator can act
       // on; the per-tick reasons follow, since a single failed warm is routine.
       p_error:
-        stale.length || failed.length
+        stale.length || failed.length || seeds.stale.length || seeds.failed.length
           ? [
               ...stale.map(
                 (a) => `STALE ${a.key}: snapshot ${Math.round((a.ageMs ?? 0) / 60000)}min old`
               ),
+              ...seeds.stale.map((r) => `STALE collection-stats:${r.slug}: stored copy ${r.age_min}min old`),
               ...failed.map((r) => `${r.key}${r.error ? `: ${r.error}` : ""}`),
+              ...seeds.failed.map((r) => `collection-stats:${r.slug}: ${r.why}`),
             ].join("; ")
           : null,
       p_extra: {
@@ -196,6 +206,8 @@ async function run(request: NextRequest) {
           age_min: Math.round((a.ageMs ?? 0) / 60000),
         })),
         never_warmed: neverWarmed.map((a) => a.key),
+        // The Overview seeds, whole: which were attempted, which writes were confirmed, which failed and why.
+        collection_stats_seeds: seeds,
         snapshot_age_min: Object.fromEntries(
           ages.map((a) => [a.key, a.ageMs == null ? null : Math.round(a.ageMs / 60000)])
         ),
@@ -215,7 +227,34 @@ async function run(request: NextRequest) {
     boards: results,
     stale_boards: stale.map((a) => ({ key: a.key, age_min: Math.round((a.ageMs ?? 0) / 60000) })),
     never_warmed: neverWarmed.map((a) => a.key),
+    // Slugs only: the reasons can carry a driver's message and stay in pipeline_runs.
+    collection_stats_seeds: {
+      attempted: seeds.attempted,
+      stored: seeds.stored,
+      failed: seeds.failed.map((r) => r.slug),
+      deferred: seeds.deferred,
+      stale: seeds.stale.map((r) => r.slug),
+    },
   })
+}
+
+/** The seed warm never throws by contract; if it ever does, the boards' run still logs, and says so. */
+async function warmSeedsSafely(): Promise<SeedWarmResult> {
+  try {
+    return await warmCollectionStatsSeeds()
+  } catch (e) {
+    return {
+      population: 0,
+      ages_known: false,
+      attempted: [],
+      stored: [],
+      failed: [{ slug: "*", why: `threw: ${e instanceof Error ? e.message : String(e)}` }],
+      deferred: 0,
+      oldest_age_min: null,
+      stale: [],
+      never_stored: [],
+    }
+  }
 }
 
 export async function POST(request: NextRequest) {

@@ -16,7 +16,8 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import { supabaseAdmin } from "@/lib/supabase"
 import { boundedRead } from "@/lib/api/bounded-read"
 // The recent-sale share answers "no figure" when its read fails; nothing logged that (lib/api/logged-bounded-read.ts).
-import { loggedBoundedRead } from "@/lib/api/logged-bounded-read"
+import { loggedBoundedRead, logFailedRead } from "@/lib/api/logged-bounded-read"
+import { SEED_FRESH_MS, SEED_STALE_CEILING_MS, readStoredSeed, seedForFirstFrame } from "@/lib/collection-stats/seed-store"
 import { readPaniniCoverage } from "@/lib/panini/coverage"
 import { readUfcAptosSupplyTotals } from "@/lib/ufc-aptos-supply"
 import { readUfcAptosSupplyBoards } from "@/lib/ufc-aptos-supply-boards"
@@ -38,12 +39,15 @@ export async function readCollectionStats(
   client: SupabaseClient,
   normalizedSlug: string,
   where: string,
+  /** Budget for the heavy function only. Omitted: the page bound. The hourly warm job passes a longer one. */
+  rpcTimeoutMs?: number,
 ): Promise<CollectionStatsRead> {
   try {
-    const { data, error } = await boundedRead(
-      (client as any).rpc("get_collection_stats", { p_slug: normalizedSlug }),
-      where + "/get_collection_stats",
-    )
+    const rpc = (client as any).rpc("get_collection_stats", { p_slug: normalizedSlug })
+    const { data, error } =
+      rpcTimeoutMs === undefined
+        ? await boundedRead(rpc, where + "/get_collection_stats")
+        : await boundedRead(rpc, where + "/get_collection_stats", rpcTimeoutMs)
     if (error) return { ok: false, kind: "unavailable", error }
 
     if (data && typeof data === "object" && !Array.isArray(data) && (data as any).error) {
@@ -222,8 +226,25 @@ export async function readRecentSaleShare(
  * (`server-page-data-access-ratchet`, `insights-server-pages-bound-their-reads`),
  * because a page-level client is a page-level read nobody's coverage sees.
  */
-export function readCollectionStatsForPage(collectionUrlSlug: string, where = "overview/page"): Promise<CollectionStatsRead> {
-  return readCollectionStats(supabaseAdmin, normalizeStatsSlug(collectionUrlSlug), where)
+export async function readCollectionStatsForPage(
+  collectionUrlSlug: string,
+  where = "overview/page",
+  now: number = Date.now(),
+): Promise<CollectionStatsRead> {
+  const slug = normalizeStatsSlug(collectionUrlSlug)
+  // 2026-12-26: the first frame comes from the copy the warm job stores hourly (seed-store.ts says why and
+  // what is withheld from it). The heavy read runs in the render only when no fresh copy exists.
+  const stored = await readStoredSeed(slug, now)
+  if (stored && stored.ageMs <= SEED_FRESH_MS) return { ok: true, stats: seedForFirstFrame(stored) }
+  const live = await readCollectionStats(supabaseAdmin, slug, where)
+  if (live.ok || live.kind === "not_found") return live
+  // The live read FAILED. An older copy (bounded) is a better first frame than em-dashes; the failure is
+  // still a failure, so it is logged here: the page logs only a seed it could not fill at all.
+  if (stored && stored.ageMs <= SEED_STALE_CEILING_MS) {
+    logFailedRead(`${where}/stats-live-served-stored-copy-${Math.round(stored.ageMs / 60_000)}min-old`, live.error)
+    return { ok: true, stats: seedForFirstFrame(stored) }
+  }
+  return live
 }
 
 /** The RPC answers its own slug (`ufc_strike`) for the `ufc` alias; either names UFC. */
