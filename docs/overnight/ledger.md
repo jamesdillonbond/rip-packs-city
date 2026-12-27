@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-26 · 6:20 PM PT — 🗑 artifacts + 📝 DOCS — 12 dashboard artifacts deleted from claude.ai; RPC Live Health and Deploys and Cost kept (Cowork cloud, audit thread, Trevor 6:18 PM PT: "delete the 12")
+
+- **Deleted:** Rewards Console, Pack Lifecycle, Panini Prizm Squeeze, Candy Chain Two Onboarding, Trade-In Value Finder, Rookie Supply Ladder, My Wallet Portfolio, QA Scorecard, Traction, Tracked Wallet FMV Confidence, Set Challenge ROI, RPC Pack Board. The artifact list recorded an open by Trevor on one of them (QA Scorecard, 10-20).
+- **Not changed:** the eleven sources under `docs/cowork-skills/`, their tests, known-issues #114, and the artifact sections of the monitor, nightly and surface QA prompts. A steer at the top of `focus.md` tells unattended runs not to republish or re-file them.
+- **Revert:** republish a source with the Artifact tool (it gets a new link); RPC Pack Board had no source and cannot be brought back. Docs: `git revert` this commit.
+
+
 ### 2026-12-26 · 6:16 PM PT — 📌 scheduled tasks + 📝 DOCS — The Fast Break injury check is tied to Trevor's computer; one follow-up recreated with database access; seven dead one-time tasks deleted (Cowork cloud, audit thread, Trevor 5:56 PM PT: "Do it all")
 
 - **Injury check.** Trevor turned on "Require this computer" on `trig_01LcaoLQxVHgev5Xzf8ZQKHW` at 6:14 PM PT; read back with `bound_device`, prompt, times and model unchanged. `docs/handoff-2026-12-26-fast-break-chrome-binding.md` reads DONE and its steer is out of `focus.md`. Not yet read: a scheduled run that opened Top Shot.
