@@ -4032,3 +4032,10 @@ Two lessons from the 12-26 change that made 79 rethrows keep their error code.
 
 The push run on `fb49a1483` (four migrations) ended "cancelled": `DB invariants (SQL)` hit its 10-minute limit. Its log showed `actions/checkout`'s git fetch taking 561 s; the tests then passed 319 of 378 files in 50 s before the limit cut them off. `gh run rerun <id> --failed` passed in 3.5 minutes. Before reading a cancelled DB job as a hung migration, find the largest gap between two log timestamps; a normal run of that job is about three minutes.
 
+## jsdom tests start with a session cookie; a signed-out test has to clear it (2026-12-27, PT)
+
+`lib/auth/profile-me-client.ts` answers "signed out" without a request when `document.cookie` names no Supabase session cookie. The first local run after that change failed 62 jsdom tests that stub `fetch` for `/api/profile/me`: jsdom starts with an empty cookie jar, so the stub was never reached. `vitest.setup.ts` now sets `sb-vitest-auth-token=1` in a `beforeEach` whenever `document` exists, so the default test browser looks signed in. Node-environment tests have no `document` and are untouched.
+
+- **A test of the signed-out path has to replace the jar itself** (`vi.stubGlobal("document", { cookie: "" })`, as `__tests__/profile-me-client-skips-without-a-session-cookie.test.ts` does). A test that asserts "no request was made" without doing so is asserting against a signed-in browser.
+- **Prove such a test with the cookie present:** it should fail. One that passes either way is not testing the skip.
+- **A change to `vitest.setup.ts` makes the pre-push hook run the whole suite, about 11 minutes.** That is longer than one 10-minute tool call: the push carries on in the background and finishes by itself. Do not start a second push while it runs.
