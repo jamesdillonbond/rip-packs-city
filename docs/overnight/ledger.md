@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-27 · 9:44 AM PT — 📌 scheduled tasks + 📝 DOCS — Tonight's 10:40 PM day read recreated with database access; the audit thread is closed and its open items are in one handoff (Cowork cloud, audit thread; Trevor 9:41 AM PT: "Work through anything still unresolved from this thread…")
+
+- **Task.** "RPC follow-up: a day's read of the three Dec 26 night changes" `trig_0198qMCB6JCuncCBFmMKR16q` (evening-audit thread, 12:05 AM PT) had no connectors. Recreated as `trig_01TrTupaSzYvu4HUUzondPg1`: same time (10:40 PM PT 12-27), same prompt read back, plus a dated addendum (how to attach the repo, which connectors to use, items 52 to 54 applied at 8:25 AM). ⚠ The first copy is still ON: the switch-off was refused by the auto-mode check and waits on Trevor.
+- **Not created:** a one-time 12-31 follow-up for this thread's open checks (refused by the same check). The checks are written out in `docs/handoff-2026-12-27-audit-thread-close.md`.
+- **Docs.** That handoff (new); lessons in `docs/reference/autonomous-tasks.md`, `tooling-gotchas.md`, `testing-and-ci.md`; the evening-audit handoff names the new task id.
+- **Revert.** Task: switch `trig_01TrTupaSzYvu4HUUzondPg1` off. Docs: `git revert` this commit.
+
+
 ### 2026-12-27 · 8:25 AM PT — 🗄 DB — Four queued changes applied: the lapsed cadence exemption retired, and the MFL Player list, the Top Shot "opens as of" count and the Ballerz team header each read a fraction of what they did (queue items 57, 52, 53, 54) (Cowork cloud, audit thread; Trevor 6:20 AM PT: "Do what you think is best", 8:23 AM PT: "Im here")
 
 - **Built and tested by the evening-audit thread on 12-26; applied here unchanged, each guarded on the live body.** Files moved from `docs/pending-sql/` to `supabase/migrations/` under the versions production recorded.
