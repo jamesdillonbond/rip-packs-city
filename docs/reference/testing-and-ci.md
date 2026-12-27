@@ -4028,3 +4028,7 @@ Two lessons from the 12-26 change that made 79 rethrows keep their error code.
 - ⚠ **A codemod that inserts after the last line starting with `import` will land inside or below a Cadence script.** Six of 61 files have such a line far below the import block: a late import, or the `import X from 0x…` line of a Cadence script in a template string. One insertion landed inside a function and `tsc` caught it; five landed at top level in odd places and compiled. Insert after the LEADING import block only, then check every rewritten file for the new import below its first statement, and confirm the diff holds only the intended lines. The compile is not that check.
 - ⚠ **A test that pins a spelling fails on a correct rewrite.** `saturation-throttle-reads-its-error` and `concierge-big-nights` matched `throw new Error(` literally. Both were re-pinned on the property (the failed read is thrown, by either constructor) and one gained a not-match for a bare `throw throttleErr`, so the property is still exercised.
 
+## A cancelled `DB invariants (SQL)` job can be the checkout, not the tests (2026-12-27)
+
+The push run on `fb49a1483` (four migrations) ended "cancelled": `DB invariants (SQL)` hit its 10-minute limit. Its log showed `actions/checkout`'s git fetch taking 561 s; the tests then passed 319 of 378 files in 50 s before the limit cut them off. `gh run rerun <id> --failed` passed in 3.5 minutes. Before reading a cancelled DB job as a hung migration, find the largest gap between two log timestamps; a normal run of that job is about three minutes.
+

@@ -2743,3 +2743,8 @@ The pre-push hook takes about two minutes on a code push. On 12-26 another sessi
 
 - Compare the ranks for equality first and subtract only when they differ.
 - **The unit test of the picker could not see it:** its fixture was `["a", "b", "c"]`, already in the order the bug produces. A test of ordering needs a fixture whose intended order differs from every incidental one (alphabetical, insertion, numeric). The test that caught it used the real registry, where the intended order is not alphabetical.
+
+## An `apply_migration` that deletes rows waits for Trevor, and a missed prompt blocks the tool for the rest of the turn (2026-12-27)
+
+A migration whose body holds a `DELETE` makes the Supabase connector ask Trevor to confirm on screen. On 12-27 at 6:22 AM PT nobody answered: the call timed out after 120 s, nothing was applied, and the connector refused any further `apply_migration` in that turn, so three unrelated function migrations queued behind it could not be sent either. An `INSERT` and three `CREATE OR REPLACE FUNCTION` migrations went through with no prompt. So: send the non-deleting migrations FIRST, send a deleting one only when Trevor has said he is at the screen, and read the table back after a timeout before concluding anything (the row was still there). To prove a transcribed function body equals its file, compare `md5(prosrc)` with the md5 of the text between the dollar quotes of the committed file, computed locally before the apply.
+
