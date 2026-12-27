@@ -1,6 +1,6 @@
 # Handoff — tie the Fast Break injury check to Trevor's PC (for Cowork, run from the PC)
 
-**Status: OPEN.** Written 2026-12-26, 3:10 PM PT, by the cloud run of the task itself. Asked for by Trevor, 2026-12-26 about 3:04 PM PT: "Hand that off to cowork to handle and pick up next time I run it from pc".
+**Status: DONE, 2026-12-26 6:14 PM PT.** Trevor turned on "Require this computer" on the existing task `trig_01LcaoLQxVHgev5Xzf8ZQKHW` himself in the desktop app (step 1's shortcut); no replacement was made. Read back 6:16 PM PT: `bound_device` present, prompt, times and model (`claude-opus-5-6`) unchanged, enabled. Step 6 done from a Cowork cloud chat at 6:13 PM PT in his Chrome: Top Shot signed in, Classic and Pro lineups readable, all five starters and the bench locked in both, nothing changed. Not yet read: a scheduled run that opened Top Shot (first one 6:42 PM PT 12-26). Tried first from that chat and refused: a `requires_local_device` copy (`conversation_not_bound`, deleted before it ran) and a prompt rewrite of a laptop-tied task (`needs_device_approval`). Originally written 2026-12-26, 3:10 PM PT, by the cloud run of the task itself. Asked for by Trevor, 2026-12-26 about 3:04 PM PT: "Hand that off to cowork to handle and pick up next time I run it from pc".
 
 **Who picks this up:** the next Cowork conversation Trevor opens in the Claude desktop app on the PC where his Chrome is signed in to Top Shot. ⛔ Cloud and unattended runs (nightly pass, daytime monitor) skip it: they cannot do it, and it needs his approval on screen.
 

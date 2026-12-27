@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-26 · 6:16 PM PT — 📌 scheduled tasks + 📝 DOCS — The Fast Break injury check is tied to Trevor's computer; one follow-up recreated with database access; seven dead one-time tasks deleted (Cowork cloud, audit thread, Trevor 5:56 PM PT: "Do it all")
+
+- **Injury check.** Trevor turned on "Require this computer" on `trig_01LcaoLQxVHgev5Xzf8ZQKHW` at 6:14 PM PT; read back with `bound_device`, prompt, times and model unchanged. `docs/handoff-2026-12-26-fast-break-chrome-binding.md` reads DONE and its steer is out of `focus.md`. Not yet read: a scheduled run that opened Top Shot.
+- **Dec 27 follow-up.** "RPC follow-up: overnight read of the Dec 26 database changes" was created at 10:17 AM PT with no connectors. New copy `trig_017uyxd3bAvjXtuhs9mYs6tE` (same prompt and time, Supabase attached); the original `trig_016DEUrdofMsixe4FTwTRf2u` is off, not deleted.
+- **Deleted, none with a completed run:** `trig_01UBptzd1ZDXGBEEZxHXS5hG`, `trig_01YTPsZGZDUYLijGXqBgXVo9`, `trig_01RMg6KD7pCZEkCVc1JWVLGW`, `trig_01BhhvsqaVGffj6E1ZFfeXYs`, `trig_019hBpsmn2o25V4dzNJTjHx7`, `trig_01ExVG7VZAvKeBCNcPRa2C9g`, `trig_01UFxTwhxqGPTtCjPmJsSfrU` (the 12-14 Dune backfill of pre-floor All Day pack mints that never ran; its prompt is kept in the audit doc).
+- **Record:** Project doc `claude/audit-2026-12-26-tasks-skills-artifacts-pipelines.md`.
+- **Revert:** docs, `git revert` this commit. Tasks: turn `trig_016DEUrdofMsixe4FTwTRf2u` on and `trig_017uyxd3bAvjXtuhs9mYs6tE` off; the deletions cannot be undone; the computer tie is Trevor's switch in the desktop app.
+
+
 ### 2026-12-26 · 6:12 PM PT — 🩹 CODE + 🗄 DB — A Panini card RPC knows only from a sale leads the next import run; 19 older ones queued (Claude cloud thread, Trevor 6:01 PM PT: "Put it live")
 
 - **Why.** A sale can name a card on neither walk list (catalogue, held, grid), so nobody opened its page and the sale stayed nameless and off Top Sales. 14 cards since 12-01 were seen as a sale before RPC had them, at most 6 in a day.
