@@ -491,6 +491,52 @@ describe("GET /api/cron/panini-ingest — multi-product walk scope", () => {
     expect(j.complete).toBe(true)
   })
 
+  // ── SOLD-BUT-UNCATALOGUED (2026-12-26) ────────────────────────────────────
+  it("a card known only from a sale leads the walk, ahead of critical and held cards, once", async () => {
+    st.total = 3
+    st.baseMs = Date.now() - 8 * 86_400_000 // every catalogue row is past the critical line
+    st.products = { data: [{ set_id: 2332, name: "WC", walk_cards: true }, { set_id: 1828, name: null, walk_cards: true }], error: null }
+    st.hotSold = ["packcard-2332_1_0_1", "packcard-1783_1_2_3", "packcard-1828_348521_9088482_1", "packcard-1828_348521_9088482_1"]
+    st.holdings = [{ psku: "packcard-1828_348521_9088482_1" }, { psku: "packcard-1828_1_1_1" }]
+    const j = await (await GET(req())).json()
+    expect(j.priority_pskus[0]).toBe("packcard-1828_348521_9088482_1")
+    expect(j.pskus[0]).toBe("packcard-1828_348521_9088482_1")
+    for (const list of [j.priority_pskus, j.pskus] as string[][]) {
+      expect(list.filter((p) => p === "packcard-1828_348521_9088482_1")).toHaveLength(1)
+      expect(list).not.toContain("packcard-1783_1_2_3") // product not admitted: never widened
+      expect(new Set(list).size).toBe(list.length)
+    }
+    expect(j.sold_uncatalogued).toBe(1)
+    expect(j.held_uncatalogued).toBe(1)
+    expect(j.complete).toBe(true)
+  })
+
+  it("a flood of sold, uncatalogued cards leads with 50 and leaves the rest to alternate with aged cards", async () => {
+    st.total = 100
+    st.baseMs = Date.now() - 5.5 * 86_400_000 // aged, not critical
+    st.hotSold = Array.from({ length: 80 }, (_, i) => `packcard-2332_9_${i}_9`)
+    const j = await (await GET(req())).json()
+    const p = j.priority_pskus as string[]
+    expect(p.slice(0, 50).every((x) => x.startsWith("packcard-2332_9_"))).toBe(true)
+    expect(p[50]).toBe("packcard-2332_1_0_1")
+    expect(p.slice(50, 110).filter((x) => x.startsWith("packcard-2332_1_"))).toHaveLength(30)
+    expect(j.sold_uncatalogued).toBe(80)
+    expect(j.held_uncatalogued).toBe(0)
+  })
+
+  it("a failed sold read, or the hot child's own list, adds nothing", async () => {
+    st.total = 3
+    st.hotError = { message: "57014" }
+    const f = await (await GET(req())).json()
+    expect(f.sold_uncatalogued).toBe(0)
+    expect(f.pskus).toHaveLength(3)
+    st.hotError = null
+    st.hotSold = ["packcard-2332_9_1_9"]
+    const h = await (await GET(req("?focus=1&hot=1"))).json()
+    expect(h.hot).toBe(true)
+    expect(h.priority_pskus).not.toContain("packcard-2332_9_1_9")
+  })
+
   it("a failed holdings read serves the catalogue alone, says so, and does not touch `complete`", async () => {
     st.total = 3
     st.holdingsError = { message: "canceling statement due to statement timeout" }

@@ -49,7 +49,7 @@ import { bearerMatches } from "@/lib/auth/bearer-secret";
 import { normalizePaniniPackDrops } from "@/lib/panini/pack-drops";
 import { parseChallengePayload } from "@/lib/panini/challenges";
 import { measuredPointsPerCard, parseCraftingPayload } from "@/lib/panini/crafting";
-import { selectHotPskus, PANINI_HOT_SOLD_DAYS } from "@/lib/chains/panini/hot-walk";
+import { selectHotPskus, selectSoldUncatalogued, PANINI_HOT_SOLD_DAYS } from "@/lib/chains/panini/hot-walk";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -1077,9 +1077,11 @@ export async function GET(req: NextRequest) {
         .range(from, to),
     { pageSize: 1000, maxPages: WALK_ORDER_MAX_PAGES, label: `${PIPELINE}/walk-order-held` },
   );
-  const heldNew: string[] = [];
+  // SOLD-BUT-UNCATALOGUED (2026-12-26, lib/chains/panini/hot-walk.ts): cards RPC knows only from a sale.
+  const soldNew = selectSoldUncatalogued({ sold: hotRes.ids, catalogued, walkSet, catalogueComplete: !paged.truncated });
+  const heldNew: string[] = [...soldNew.rest];
   if (!heldRes.error) {
-    const seenHeld = new Set<string>();
+    const seenHeld = new Set<string>([...soldNew.first, ...soldNew.rest]);
     for (const r of heldRes.rows) {
       const ps = typeof r.psku === "string" ? r.psku : null;
       if (!ps || seenHeld.has(ps) || catalogued.has(ps)) continue;
@@ -1122,7 +1124,7 @@ export async function GET(req: NextRequest) {
     if (t !== undefined && Number.isFinite(t) && t >= criticalCutoff) break;
     nCritical++;
   }
-  const priority: string[] = agedPriority.slice(0, nCritical);
+  const priority: string[] = [...soldNew.first, ...agedPriority.slice(0, nCritical)];
   // MODELED slice (constants above): right after the critical list. inScope is stalest-first across
   // every product, so the first row fresher than the line ends the scan. Only admitted products
   // (inScope), so a bootstrap run stays narrowed. Not duplicated into the interleave below.
@@ -1150,7 +1152,8 @@ export async function GET(req: NextRequest) {
 
   const focusSports = [...new Set(prod.rows.filter((r) => focusIds.includes(Number(r.set_id)) && r.last_grid_sport).map((r) => String(r.last_grid_sport)))];
   const rows = trim ? inScope.slice(0, trim) : inScope;
-  const pskus = hotMode ? [] : trim ? [...heldNew, ...rows.map((r) => r.external_id)].slice(0, trim) : [...heldNew, ...rows.map((r) => r.external_id)];
+  const queued = [...soldNew.first, ...heldNew, ...rows.map((r) => r.external_id)];
+  const pskus = hotMode ? [] : trim ? queued.slice(0, trim) : queued;
   return NextResponse.json({
     walk_set_ids: walkSetIds,
     // Non-empty = this run is narrowed to newly admitted products with no catalogue yet (above).
@@ -1189,7 +1192,9 @@ export async function GET(req: NextRequest) {
     order: "last_seen_at_asc",
     count: pskus.length,
     // Held by a walked collector, in an admitted product, with no catalogue row yet — queued first.
-    held_uncatalogued: heldNew.length,
+    held_uncatalogued: heldNew.length - soldNew.rest.length,
+    // Sold in the last 30 days, in a walked product, with no catalogue row yet: served first of all.
+    sold_uncatalogued: soldNew.first.length + soldNew.rest.length,
     // Catalogue editions older than PANINI_AGED_PRIORITY_DAYS served in priority_pskus (after the held).
     aged_priority: agedPriority.length,
     // Of those, editions >= PANINI_AGED_CRITICAL_DAYS old, served ahead of the held/aged interleave.

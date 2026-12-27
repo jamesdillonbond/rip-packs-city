@@ -52,3 +52,32 @@ export function selectHotPskus(opts: {
   }
   return out;
 }
+
+export const PANINI_SOLD_UNCATALOGUED_CAP = 50;
+
+/**
+ * SOLD-BUT-UNCATALOGUED (2026-12-26). A sale can name a card RPC has never read: it sits on neither walk
+ * list (the catalogue, held cards, the grid), so nothing opened its page and the sale stayed nameless and
+ * off Top Sales. Measured: 24 such sales since 09-28, up to $5,555. `sold` is the 30-day sold list the
+ * route already reads, so finding them costs no extra query.
+ *
+ * `first` (capped) leads the whole walk; `rest` joins the held list, so a flood, or pages that never
+ * answer, cannot take a run over. Returns nothing on a truncated catalogue: absence proves nothing there.
+ */
+export function selectSoldUncatalogued(opts: {
+  sold: readonly string[];
+  catalogued: ReadonlySet<string>;
+  walkSet: ReadonlySet<number>;
+  catalogueComplete: boolean;
+  cap?: number;
+}): { first: string[]; rest: string[] } {
+  if (!opts.catalogueComplete) return { first: [], rest: [] };
+  const all: string[] = [];
+  for (const ps of new Set(opts.sold)) {
+    if (opts.catalogued.has(ps)) continue;
+    const sid = pskuSetId(ps);
+    if (sid !== null && opts.walkSet.has(sid)) all.push(ps);
+  }
+  const cap = opts.cap ?? PANINI_SOLD_UNCATALOGUED_CAP;
+  return { first: all.slice(0, cap), rest: all.slice(cap) };
+}

@@ -5,7 +5,7 @@
  * lists at the start of a run.
  */
 import { describe, it, expect } from "vitest"
-import { selectHotPskus } from "@/lib/chains/panini/hot-walk"
+import { selectHotPskus, selectSoldUncatalogued } from "@/lib/chains/panini/hot-walk"
 
 const H = 3_600_000
 const NOW = Date.parse("2026-12-06T20:00:00Z")
@@ -42,5 +42,19 @@ describe("selectHotPskus", () => {
     expect(selectHotPskus({ rows, sold: all, admitted, nowMs: NOW, cap: 2 })).toEqual([rows[3].external_id, rows[4].external_id])
     expect(selectHotPskus({ rows, sold: new Set(), admitted, nowMs: NOW })).toEqual([])
     expect(selectHotPskus({ rows, sold: all, admitted, nowMs: NOW, cap: 0 })).toEqual([])
+  })
+})
+
+describe("selectSoldUncatalogued — cards RPC knows only from a sale", () => {
+  const base = { sold: ["packcard-2332_1_1_1", "packcard-2332_1_2_1", "packcard-9_1_1_1", "junk"], catalogued: new Set(["packcard-2332_1_1_1"]), walkSet: new Set([2332]) }
+  it("keeps only a card with no catalogue row, in a walked product", () => {
+    expect(selectSoldUncatalogued({ ...base, catalogueComplete: true })).toEqual({ first: ["packcard-2332_1_2_1"], rest: [] })
+  })
+  it("a truncated catalogue proves no absence, so it serves nothing", () => {
+    expect(selectSoldUncatalogued({ ...base, catalogueComplete: false })).toEqual({ first: [], rest: [] })
+  })
+  it("loses no card past the cap", () => {
+    const sold = ["packcard-2332_1_5_1", "packcard-2332_1_6_1", "packcard-2332_1_7_1"]
+    expect(selectSoldUncatalogued({ ...base, sold, catalogueComplete: true, cap: 2 })).toEqual({ first: sold.slice(0, 2), rest: sold.slice(2) })
   })
 })
