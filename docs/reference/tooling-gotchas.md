@@ -2736,3 +2736,10 @@ The pre-push hook takes about two minutes on a code push. On 12-26 another sessi
 - A ledger-only upstream commit is not a deploy and does not restart the one-push-an-hour clock. A code commit does: re-read the production deployment list before pushing after one.
 - Do not shorten the window by skipping the hook. Retry; the third push landed.
 
+
+## A sort comparator that subtracts must never be handed two infinities (2026-12-26)
+
+`pickDueSeeds` (`lib/collection-stats/seed-warm.ts`) ranks a collection whose copy was never stored as `Infinity` so it sorts ahead of any age. The first draft compared with `(b.age ?? Infinity) - (a.age ?? Infinity) || a.slug.localeCompare(b.slug)`. For two never-stored rows that is `Infinity - Infinity`, which is `NaN`; `NaN || x` is `x`, so the tie fell through to the name and the first tick after a deploy would have refreshed the collections in alphabetical order, not the registry's (Top Shot first). Without the `||` fallback the comparator would have returned `NaN`, which `Array.prototype.sort` treats as "equal" in V8 today and is not specified to.
+
+- Compare the ranks for equality first and subtract only when they differ.
+- **The unit test of the picker could not see it:** its fixture was `["a", "b", "c"]`, already in the order the bug produces. A test of ordering needs a fixture whose intended order differs from every incidental one (alphabetical, insertion, numeric). The test that caught it used the real registry, where the intended order is not alphabetical.
