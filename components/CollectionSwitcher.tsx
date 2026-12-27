@@ -109,7 +109,9 @@ export default function CollectionSwitcher({ activeCollectionId }: CollectionSwi
             // rpc-tap44: the pills measured 30px tall on 5 routes. They ARE the
             // cross-collection navigation, so the hit area goes to the floor;
             // the aria-disabled sibling above is not interactive and needs none.
-            <Link key={col.id} href={targetPath} className="rpc-tap44" style={chipStyle}>
+            // Not prefetched (2026-12-26): each pill opens another collection's tab page, which is
+            // rendered per request, so its prefetch returns the route tree and none of the page.
+            <Link key={col.id} href={targetPath} prefetch={false} className="rpc-tap44" style={chipStyle}>
               <span style={{ fontSize: 13 }}>{col.icon}</span>
               {col.shortLabel}
             </Link>

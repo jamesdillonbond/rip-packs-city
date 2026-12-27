@@ -103,6 +103,9 @@ export default function TopNav() {
       <div className="rpc-topnav-group">
         <Link
           href={`/${current.id}/overview`}
+          // Not prefetched (2026-12-26): a collection page is rendered per request, so its prefetch
+          // returns the route tree and none of the page.
+          prefetch={false}
           aria-label={`Collection: ${current.shortLabel}. Switch collection`}
           data-tour-anchor="collection-switcher"
           className="rounded-full md:px-2 lg:px-3 py-1 mr-1 whitespace-nowrap font-semibold text-xs tracking-wide"
@@ -128,6 +131,10 @@ export default function TopNav() {
           <div key={g.id} className="rpc-topnav-group">
             <Link
               href={resolveHref(g.href, collectionId, g.page)}
+              // A hub that lives inside a collection (Packs) is rendered per request: its prefetch
+              // carries none of the page, so it is off. The site-wide hubs (/market, /insights) are
+              // served from the CDN and their prefetch carries the page, so they keep the default.
+              prefetch={g.href.includes("{collection}") ? false : undefined}
               aria-current={active ? "page" : undefined}
               data-ia-group={g.id}
               className={

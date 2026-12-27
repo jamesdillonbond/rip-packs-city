@@ -287,6 +287,10 @@ export default function MobileNav() {
           <Link
             key={tab.key}
             href={tab.href}
+            // A tab with a `page` opens a page inside a collection (MY BINDER, PACKS). Those are
+            // rendered per request, so a prefetch returns the route tree and none of the page: off.
+            // MARKET and INSIGHTS open CDN-served hubs whose prefetch carries the page: default.
+            prefetch={tab.page ? false : undefined}
             // Colour alone is invisible to a screen reader and to anyone who
             // cannot separate #e03a2f from 55% white.
             aria-current={isActive ? "page" : undefined}

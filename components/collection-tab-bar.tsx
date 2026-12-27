@@ -53,6 +53,11 @@ export function CollectionTabBar({ collection }: { collection: Collection }) {
           <Link
             key={page}
             href={href}
+            // Not prefetched (2026-12-26). Every tab opens a page rendered per request with no loading
+            // boundary, so a prefetch returns only the route tree (730 to 741 bytes, probed on fifteen
+            // tab addresses) and none of the page: a function call per tab per page view that makes
+            // the tap no faster.
+            prefetch={false}
             role="tab"
             aria-selected={isActive}
             className="rpc-coll-tab"

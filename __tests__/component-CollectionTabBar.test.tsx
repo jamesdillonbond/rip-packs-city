@@ -5,7 +5,9 @@ import { render, cleanup } from "@testing-library/react"
 // Stub next/link → anchor; usePathname is driven per-test via a hoisted mock.
 const { pathnameMock } = vi.hoisted(() => ({ pathnameMock: vi.fn() }))
 vi.mock("next/link", () => ({
-  default: ({ children, href, ...props }: any) => <a href={href} {...props}>{children}</a>,
+  // `prefetch` is a next/link prop, not an anchor attribute: surfaced as data-prefetch (the tabs carry
+  // prefetch={false} since 2026-12-26; pinned in collection-chrome-links-to-per-request-pages-are-not-prefetched).
+  default: ({ children, href, prefetch, ...props }: any) => <a href={href} data-prefetch={String(prefetch)} {...props}>{children}</a>,
 }))
 vi.mock("next/navigation", () => ({ usePathname: () => pathnameMock() }))
 
