@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-27 · 6:21 AM PT — 🗄 DB — The Sentinel stops naming the Top Shot box-and-case recipe seeder between drops (one suppression row; queue item 56) (Cowork cloud, audit thread; Trevor 6:20 AM PT: "Do what you think is best")
+
+- **Applied:** `20261227142138_audit_20261226_container_recipe_seed_zero_yield_suppression` (built by the evening-audit thread 12-26, moved from `docs/pending-sql/`). One row in `pipeline_zero_yield_suppressions` for `topshot-container-recipe-seed`. Read before: last run 6:20 AM PT ok, containers 3, pending 0. Read back: 1 row, reason 780 characters (equal to the file). The cadence watch and the trust arm `topshot_container_missing_recipe_count` still watch the lane.
+- **Not applied:** item 57 (the lapsed `sold-pack-opener-names` exemption): the confirmation prompt for its DELETE went unanswered and the call timed out; the row is unchanged, so Cadence Collapse stays at WARN. Items 52, 53 and 54 were not sent.
+- **Expect:** the Zero-Yield Lanes warning gone from the 7:04 AM PT sweep.
+- **Revert:** `DELETE FROM public.pipeline_zero_yield_suppressions WHERE pipeline = 'topshot-container-recipe-seed';`
+
+
 ### 2026-12-27 · 1:05 AM PT — 📝 DOCS — Overnight pass: GREEN, 0 shipped (routed); handoff, metrics (scheduled overnight pass, cloud)
 
 - Security [] x4, stalled [], trust 44/44 ok, board slow 0, prod `f9c9b01` READY. Statement-timeout kills 10 vs 22 the day before. Top Shot published 0.955 vs naive 1.000; All Day 0.889 vs 0.867. DB 78,136 → 74,942 MB. New queue item: `candy/property-board` 8 s timeouts (4 in 3 h). Handoff: `docs/handoff-2026-12-27-overnight-pass.md`. Revert: docs only, `git revert` this commit.
