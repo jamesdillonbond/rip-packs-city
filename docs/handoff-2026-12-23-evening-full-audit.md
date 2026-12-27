@@ -111,6 +111,8 @@ Four commits: the 8:31 PM migration's file, two re-pinned SQL tests and the year
 
 **Error lines, three hours to 6:02 PM PT, by page.** `/mfl/market` 14 (item 52), two image-proxy paths 16 (previous deploys, see above), `/api/public/wallet-packs` 6 (the one 348-pack wallet, item 55), `/api/analytics/fmv/liquidity-distribution` 2, `/api/public/wallet-intel` 2, `/ballerz/market` 2, Candy and Pinnacle overview 2 each (before the first stored copy existed), three Ballerz team pages 1 each (item 54), four Top Shot pack pages and one All Day pack page 1 each, three Ballerz and three MFL item pages 1 or 2 each. Statement-timeout kills in `pipeline_runs` since 8 AM: 7, unchanged since the morning.
 
+**One 8-second "timeout" is not the read's cost (6:28 PM PT).** `get_mfl_last_age_turn` timed out once in six hours (4:53 PM, one MFL Player page). The function is one `max()` over a small table: 415,129 calls, 1 ms on average, 9 blocks, 216 ms at its slowest ever. So that line records a moment when the request could not get its answer back in 8 s, not a slow query; the database half has no fix to make. The `region=lhr1` on the line is the visitor's edge location, not where the function ran (`architecture-notes.md`, "Function region = database region"); I checked that before reading anything into it.
+
 **The daytime monitor filed the same two timeouts at 6:01 PM PT** (`docs/overnight/inbox/2026-12-27T0205Z-…`, "time out in clusters right after a deploy"). Answered in the filing at 6:20 PM with the split it asked for: the Player list read is heavy by itself and is asked for mostly by PerplexityBot and GPTBot (5 of 11 within ten minutes of a deploy, 6 not; item 52 is the fix), and the pack total is one share address (4 of 6 just after a deploy, because that is when the share page's kept copy is empty; item 55).
 
 **Sentinel.** 5:04 and 6:04 PM sweeps WARN, 36 checks, 0 critical, the same two warnings (items 56 and 57).
@@ -281,7 +283,7 @@ At about 10:25 AM PT I asked whether to create a firewall Challenge rule for the
 ### For Trevor
 
 1. Items 52 and 53: say the word and I apply both and read them back.
-2. The follow-up task "RPC follow-up: overnight read of the Dec 26 database changes (Dec 27)" still has no Supabase connector. It runs at 10:20 AM PT 12-27 and cannot read the database without one. A cloud session cannot attach it; it is added on the task's page.
+2. The follow-up task "RPC follow-up: overnight read of the Dec 26 database changes (Dec 27)" still has no Supabase connector. It runs at 10:20 AM PT 12-27 and cannot read the database without one. A cloud session cannot attach it; it is added on the task's page. **✅ CLOSED 12-26 5:58 PM PT by another session** (ledger, the 6:17 PM "scheduled-task cleanup" entry): a copy with the same prompt and time and the Supabase connector attached now exists (`trig_017uyxd3bAvjXtuhs9mYs6tE`), and the original is switched off, not deleted. Read back from the task list at 6:21 PM: the copy is on for 10:20 AM PT 12-27 with Supabase among its connectors. Nothing for Trevor to do here.
 
 ## 7:43 to 9:15 AM PT 12-26: Trevor's "Fix it all"; all eight queued database changes applied and read back; the smoke-test route gated; rethrown read errors keep their code; three database tests added
 
