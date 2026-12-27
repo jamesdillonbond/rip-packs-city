@@ -1,17 +1,12 @@
--- NOT APPLIED. Three corrections to 20261227200817 (audit_20261227_tonight_moments_and_followed_new_editions).
--- A first version was sent 2026-12-27 ~12:15 PM PT: a DELETE needs Trevor's yes in the chat, none came in 120 s,
--- and nothing changed. Waiting on his answer.
+-- audit_20261227_tonight_players_held_uses_the_covering_index
 --
+-- Two corrections to get_tonight_players_held (20261227200817). Trevor 2026-12-27 2:53 PM PT: "Do it all".
 -- 1. COST. `held` did not say `player_name is not null`, so the planner could not use the partial covering index
---    idx_wmc_topshot_fb_wallet_cover. Same 16,313-Moment wallet, 2026-12-27: 14,345 blocks as applied, 1,426 with the
---    line (1,344 player names both ways). First load took 7.8 s against the route's 8 s limit; 0.33 to 0.37 s once in memory.
---    held_total then counts named Moments only, which is what the card can match.
--- 2. SLUG. "nikola-jokic" (canonical) instead of "nikola-joki-". Both pages open.
--- 3. ALIAS. Removes the nba_player_aliases row that migration added by mistake ('luguentzdort' -> the "Lu Dort" row,
---    last synced 2026-05-06). The ESPN feed carries him as "Luguentz Dort" (espn_id 4397020, Atlanta). It changes no
---    answer meanwhile: the readers take the direct name match first.
+--    idx_wmc_topshot_fb_wallet_cover. Same 16,313-Moment wallet, 2026-12-27: 14,345 blocks without the line, 1,426 with
+--    it (1,344 player names both ways). held_total then counts named Moments only, which is what the card can match.
+-- 2. SLUG. "nikola-jokic" (the canonical page) instead of "nikola-joki-".
 --
--- Revert: re-run the get_tonight_players_held body in 20261227200817. The alias row should not return.
+-- Revert: re-run the get_tonight_players_held body in 20261227200817.
 
 create or replace function public.get_tonight_players_held(p_wallets text[], p_teams text[])
 returns jsonb
@@ -53,9 +48,3 @@ as $function$
         order by t.moments desc, t.full_name), '[]'::jsonb) from tonight t));
 $function$;
 -- anon-exec: unchanged (get_tonight_players_held) - CREATE OR REPLACE of an existing fn; ACL preserved, anon=false read 2026-12-27.
-
-delete from public.nba_player_aliases a
- using public.nba_players np
- where a.alias_normalized = 'luguentzdort'
-   and a.nba_player_id = np.id
-   and np.full_name_normalized = 'ludort';
