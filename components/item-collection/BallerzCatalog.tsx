@@ -5,7 +5,8 @@
 
 import Link from "next/link"
 import { formatCount } from "@/lib/format"
-import { BALLERZ_SORTS, readBallerz, readBallerzFacets, readBallerzTeam, readHeldBallerTemplates } from "@/lib/flow-items/read"
+import { BALLERZ_SORTS, readBallerz, readBallerzFacets, readHeldBallerTemplates } from "@/lib/flow-items/read"
+import { readBallerzTeamKept } from "@/lib/flow-items/ballerz-team"
 import { readBallerzTraitBoard } from "@/lib/flow-items/ballerz-traits-read"
 import { readSneakerz } from "@/lib/flow-items/sneakerz-read"
 import { sneakerTeamFor } from "@/lib/flow-items/streetball-gear"
@@ -39,7 +40,8 @@ export async function BallerzCatalog({ searchParams, page }: { searchParams: SP;
   const [list, facets, teamHead, teamSneakerz, traitBoard] = await Promise.all([
     readBallerz({ team, body, role, number, hair, face, accessory, jersey, min: mins, sort, limit: per, offset: (page - 1) * per }),
     readBallerzFacets(),
-    team ? readBallerzTeam(team) : Promise.resolve(null),
+    // 2026-12-26: the kept reader. ?team= is the visitor's text; a name no Baller is on is never kept.
+    team ? readBallerzTeamKept(team) : Promise.resolve(null),
     // 2026-12-11: Sneakerz in this team's colors (a Streetball team match for its Ballerz).
     team ? readSneakerz({ team: sneakerTeamFor(team), limit: 1 }) : Promise.resolve(null),
     readBallerzTraitBoard(),

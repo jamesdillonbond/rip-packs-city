@@ -1090,9 +1090,15 @@ export interface BallerzTeam {
   located: number
   holders: number
   top: Array<{ holder_address: string; username: string | null; ballerz: number }>
+  /** When this answer was read from the database (ISO). Set by the kept reader, lib/flow-items/ballerz-team.ts; the header prints it. */
+  read_at?: string
 }
 
-/** One team's header, or { ok: true, value: null } when no minted Baller is on a team of that name. */
+/**
+ * One team's header, or { ok: true, value: null } when no minted Baller is on a team of that name.
+ * ONE read of the database, never kept. Pages call `readBallerzTeamKept` (lib/flow-items/ballerz-team.ts),
+ * which keeps the last answer and reads through this.
+ */
 export async function readBallerzTeam(team: string): Promise<Read<BallerzTeam | null>> {
   try {
     const { data, error } = await boundedRead(db.rpc("get_ballerz_team_summary", { p_team: team }), "flow-items/ballerz-team")

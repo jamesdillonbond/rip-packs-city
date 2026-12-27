@@ -285,6 +285,19 @@ describe("BallerzTeamHeader (2026-12-06)", () => {
     expect(out).toContain("0xf9a5…a4f4")
   })
 
+  it("says when a kept header was read, and says nothing where the answer carries no time (2026-12-26)", async () => {
+    const readAt = new Date(Date.now() - 3 * 3_600_000).toISOString()
+    const out = await html(<BallerzTeamHeader team={{ ok: true, value: { ...team, read_at: readAt } }} />)
+    expect(out).toContain(`data-team-read-at="${readAt}"`)
+    expect(out).toContain("Wallet figures read 3 h ago.")
+    // The time is also there when no Baller of the team is in a wallet RPC knows.
+    const none = await html(<BallerzTeamHeader team={{ ok: true, value: { ...team, located: 0, holders: 0, top: [], read_at: readAt } }} />)
+    expect(none).toContain("Wallet figures read 3 h ago.")
+    const bare = await html(<BallerzTeamHeader team={{ ok: true, value: team }} />)
+    expect(bare).not.toContain("Wallet figures read")
+    expect(bare).not.toContain("data-team-read-at")
+  })
+
   it("three states: none located says so, a failed read says so, an unknown team renders nothing", async () => {
     const none = await html(<BallerzTeamHeader team={{ ok: true, value: { ...team, located: 0, holders: 0, top: [] } }} />)
     expect(none).toContain('data-state="none-located"')

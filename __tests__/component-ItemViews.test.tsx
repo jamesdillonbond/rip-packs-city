@@ -62,6 +62,8 @@ vi.mock("@/lib/flow-items/mfl-browse", async (orig) => {
     readClubMove: (...a: unknown[]) => browse.move(...a),
   }
 })
+// 2026-12-26: the Market's team filter reads its header through the kept reader.
+vi.mock("@/lib/flow-items/ballerz-team", () => ({ readBallerzTeamKept: (...a: unknown[]) => reads.team(...a) }))
 vi.mock("@/lib/flow-items/read", async (orig) => {
   const actual = await orig<typeof import("@/lib/flow-items/read")>()
   return {
@@ -96,7 +98,6 @@ vi.mock("@/lib/flow-items/read", async (orig) => {
     readBallerz: (...a: unknown[]) => reads.ballerz(...a),
     readBallerzFacets: (...a: unknown[]) => reads.facets(...a),
     readBallerzSummary: (...a: unknown[]) => reads.summary(...a),
-    readBallerzTeam: (...a: unknown[]) => reads.team(...a),
     readHeldBallerTemplates: (...a: unknown[]) => reads.held(...a),
     readBallerzHolderBoard: (...a: unknown[]) => reads.board(...a),
     readBallerAsks: async () => ({ ok: true, value: [] }),

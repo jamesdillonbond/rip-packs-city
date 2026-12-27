@@ -8,7 +8,8 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { formatCount } from "@/lib/format"
-import { readBallerz, readBallerzTeam, type BallerRow, type Read } from "@/lib/flow-items/read"
+import { readBallerz, type BallerRow, type Read } from "@/lib/flow-items/read"
+import { readBallerzTeamKept } from "@/lib/flow-items/ballerz-team"
 import { readSneakerz } from "@/lib/flow-items/sneakerz-read"
 import { ballerHref } from "@/lib/flow-items/format"
 import { sneakerTeamFor } from "@/lib/flow-items/streetball-gear"
@@ -171,7 +172,7 @@ export async function BallerzTeamRoute({ slug }: { slug: string }) {
 export async function BallerzTeamPage({ team }: { team: string }) {
   const [board, head, top, rare, sneakerz, streetball] = await Promise.all([
     readBallerzTraitBoard(),
-    readBallerzTeam(team),
+    readBallerzTeamKept(team),
     readBallerz({ team, sort: "overall", limit: 12 }),
     readBallerz({ team, sort: "rarity", limit: 6 }),
     readSneakerz({ team: sneakerTeamFor(team), limit: 1 }),

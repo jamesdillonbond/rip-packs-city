@@ -10,7 +10,9 @@ vi.mock("next/cache", () => ({ unstable_cache: (fn: unknown) => fn }))
 vi.mock("@/lib/supabase", () => ({ supabaseAdmin: {} }))
 vi.mock("@/lib/flow-items/ballerz-traits-read", () => ({ readBallerzTraitBoard: () => m.board(), readSimilarBallerz: vi.fn(), ballerzTeamFromSlug: (x: string) => m.slug(x) }))
 vi.mock("@/lib/flow-items/streetball", async (o) => ({ ...(await o<typeof import("@/lib/flow-items/streetball")>()), readStreetballSummary: () => m.summary() }))
-vi.mock("@/lib/flow-items/read", async (o) => ({ ...(await o<typeof import("@/lib/flow-items/read")>()), readBallerzTeam: () => m.team(), readBallerz: (q: unknown) => m.ballerz(q) }))
+vi.mock("@/lib/flow-items/read", async (o) => ({ ...(await o<typeof import("@/lib/flow-items/read")>()), readBallerz: (q: unknown) => m.ballerz(q) }))
+// 2026-12-26: the team page reads its header through the kept reader.
+vi.mock("@/lib/flow-items/ballerz-team", () => ({ readBallerzTeamKept: () => m.team() }))
 vi.mock("@/lib/flow-items/sneakerz-read", async (o) => ({ ...(await o<typeof import("@/lib/flow-items/sneakerz-read")>()), readSneakerz: () => m.sneakerz() }))
 
 import { BallerzTeamPage, BallerzTeamRoute, LookFilters, BallerzTeamsTab, BallerzTraits, BallerzTraitsTab, lookSpread, SimilarBallerz } from "@/components/item-collection/BallerzTraitViews"

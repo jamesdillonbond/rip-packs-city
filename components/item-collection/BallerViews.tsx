@@ -493,6 +493,8 @@ export function BallerzTeamHeader({ team, sneakerz, page = false }: { team: Read
       ) : (
         <p style={{ ...muted, marginTop: 8 }} data-state="none-located">RPC has not found any of this team&apos;s Ballerz in a wallet it knows.</p>
       )}
+      {/* 2026-12-26: the header is kept between visits (lib/flow-items/ballerz-team.ts), so it says when it was read. */}
+      {t.read_at ? <p style={{ ...muted, marginTop: 4 }} data-team-read-at={t.read_at}>{`Wallet figures read ${timeAgo(t.read_at)}.`}</p> : null}
     </div>
   )
 }
