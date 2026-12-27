@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-26 · 10:43 PM PT — 📌 scheduled tasks + 📝 DOCS — Sealed product check moved to Opus 5.6; the missed 9:43 PM Fast Break sync run by hand (Cowork cloud, audit thread, laptop linked; Trevor 10:42 PM PT: "Do it all")
+
+- **Laptop off about 6:31 to 10:05 PM PT.** Held meanwhile: the 6:42 PM Fast Break injury check (`device_absent`; the hold cleared by itself and a catch-up run fired 10:14 PM) and the 9:43 PM Fast Break sync (no catch-up seen, so fired by hand 10:42 PM PT). The Windows lanes resumed by themselves: active listings 10:05 PM, Panini import from 10:11 PM, MFL API read 10:19 PM.
+- **Model:** `Sealed product profit restock check` `claude-opus-5-5` → `claude-opus-5-6`. A model change on a laptop-tied task is still refused from a chat linked to that laptop; detail in `docs/reference/autonomous-tasks.md`, 12-21 note.
+- **Read, no change:** the 5:15 AM pull ran every day 12-20 to 12-26 (`pull-main-ff.log`: 12-26 pulled 3, `behind=0`, `exit=0`). UFC Aptos red runs are the known Geomi credit cap (declined 12-16; refreshes Dec 31 4 PM PT). The gacha lane waits on the Dune cycle reset (Jan 13 4 PM PT), not on a worker redeploy.
+- **Revert:** `update_trigger` with `model: claude-opus-5-5` on the sealed check. Docs: `git revert` this commit.
+
+
 ### 2026-12-26 · 9:46 PM PT — 🩹 CODE — The Ballerz team header keeps its last answer and says when it was read (40 "couldn't load" headers in 23 hours, on 21 team pages and the Market's team filter) (Claude Code cloud, evening-audit thread, Trevor 8:05 PM PT 12-26: "Keep going")
 
 - **The 8:46 PM entry below, measured.** On its deploy, 8:51 to 8:56 PM PT, by route for the crawl's user agent: 293 Player page views and about 5.1 requests a page view (6.4 before, 5.0 predicted). From 8:56 to 9:06 PM the crawl read 549 pages and asked for the home page and the login page 0 times (580 and 189 in the ten minutes before the push). Other visitors sent 4 such requests where they had sent 173. CI, Smoke Tests, E2E DOM Smoke and the Cadence type-check passed on that commit.
