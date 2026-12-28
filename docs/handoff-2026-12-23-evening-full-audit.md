@@ -93,6 +93,32 @@ Four commits: the 8:31 PM migration's file, two re-pinned SQL tests and the year
 - Pre-push: `npm run preflight` exit 0 on the final tree (9 steps, including the component coverage gate and 342 database test files); 0 statement-timeout kills since 5:13 PM; no other session had deployed since 8:16 PM.
 - CI on `581d7dab1` (read 9:25 PM): 26 checks passed, 3 skipped, 0 failed.
 
+## 10:40 to 10:50 PM PT 12-27: a day's read of the three 12-26 night changes and the MFL ladder wait; all four better than before
+
+Scheduled follow-up (`trig_01TrTupaSzYvu4HUUzondPg1`), read-only; nothing changed but this section and the session bullet. **None of the four numbers is worse than its "before".** Log window: 12:41 AM to 10:41 PM PT 12-27 (22 h). Three database functions were replaced at about 8:25 AM PT inside it (items 52, 53, 54), so counts are split there where they can be: 7.7 h before, 14.3 h after.
+
+| Change | Before | After |
+|---|---|---|
+| A. Ballerz headers a visitor did not get | 40 in 23 h | 5 in 22 h: 5 before 8:25 AM, 0 after |
+| B. Failed "opens as of" reads in the refresh job | 13 in 23 h | 0 in 22 h |
+| C. MFL listings functions, calls an hour | about 280 each | 12.1 each (Player list, the control: 268) |
+| D. MFL price ladder copy, failed refreshes | 15 of 31 | 0 of 12, longest gap 60 minutes |
+
+**A. Ballerz header.** `header not shown for`: 3 on `/ballerz/market`, 1 each on the Boston Rulers and Los Angeles Knives pages, between 4:19 and 8:13 AM PT, all with no answer kept yet. The header read itself ran past 8 s 11 times (9 before 8:25 AM; 2 after, at 8:35 AM and 10:18 PM). The 6 that cost no header were refreshes behind a request. No line of the `fresh read for … failed; serving the answer read` kind was written: every visit that waited on an answer more than 6 hours old got a fresh one. Two of the 11 are logged under an MFL Player page's path, not a Ballerz one (8:35 AM and 10:18 PM); why was not looked into.
+
+**B. Drops refresh.** `observed-as-of` matched 26 lines, all Sentinel's own reports; none from the job, before or after 8:25 AM. 88 runs, 0 failed, median 16.6 s, longest 30.8 s, so none near 60 s. Stored board at 10:37 PM: `ev_read_ok` true, 34 drops, 3 with a supply line, as on 12-26. That flag is read for the current copy only. How many reads used the longer wait (8 to 20 s) is not logged, so the drop to 0 cannot be divided between the wait and item 53.
+
+**C. MFL Market listings.** Counters from 12:04 AM to 10:42 PM PT (22.6 h, not reset since 08-11): status 274 calls, board 273, Player list 6,073.
+- `listings not shown`: 0. No visitor was left without the panel by a failed read of a kept view.
+- Behind the kept answer the board read still runs past 8 s: 15 failed reads (36 log lines: each failure writes its own line and one more for every request whose refresh it was), 5 before 8:25 AM and 10 after, about 0.7 an hour in both halves. `get_mfl_listing_board_v2` was not among the functions replaced. The status read failed once (5:29 AM).
+- `list not shown for` (the Player list, visitor sees it fail): 17, of which 16 before 8:25 AM and 1 after (4:59 PM), which fits item 52. All 17 carry a `max` and a `pos`, none an `age`; 5 are on a page above 1 (10, 10, 25, 27, 29). In 16 of 17 `min` equals `max`.
+
+**D. MFL ladder wait, 11:22 AM to 10:42 PM PT.** `mfl-player-comps` and `mfl-player-prices`: 12 attempts each, 0 failed, one an hour. The same query over 3:27 PM 12-26 to 11:22 AM 12-27 gives 15 of 31, so the two halves are counted the same way. The job ran 46 times in the window, 0 failed, longest 30.7 s, none past 45 s. Log lines with `ladder`: 0, so no `read exceeded 20000ms` and no `8000ms`; the same search from 12:41 to 11:22 AM finds 24, all in the job at 8000 ms. Twelve attempts is a small sample.
+
+**Other errors on these pages.** `/mfl/market`: 2 error lines of another kind, the Clubs read (`mfl-clubs`) past 8 s at 4:23 and 4:42 PM PT. Ballerz team pages: none.
+
+**Not checked.** No page was opened. Lines from the 12-26 deploys to 12:41 AM PT are outside the log window. pg_stat_statements counts finished calls only, so a call the database cancelled is not in C's rates.
+
 ## 3:13 to 3:25 PM PT 12-27: thread closed — what was settled at the end, what is open and whose it is, where the follow-ups live
 
 **Status: this thread is closed** (Claude Code cloud, the "evening-audit thread", running since 5:13 PM PT 12-23). Trevor, about 3:13 PM PT 12-27: "Work through anything still unresolved from this thread, ensure any scheduled tasks live outside this thread, then update any relevant documentation and memories before I archive this thread". Nothing in code or the database changed in this last stretch: it is reads, one docs commit and one memory update.
