@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-28 · 1:05 AM PT — 📄 DOCS — Overnight pass: GREEN, nothing shipped (scheduled, cloud clone; review + docs only)
+
+- **Health.** Security `[]` x4, stalled `[]`, trust 44 of 44 ok, `public_board_slow_count` 0, kills 8 in 24 h (10 the day before). Prod `f1303fe` READY. Vercel 10 error groups in 3 h, 1 or 2 each, all tracked.
+- **Read, not a fault.** `topshot-store-sales` 69 and `atlas-pack-market` 55 failures in 24 h: 3 to 17 an hour out of 60 runs, spread through the day (Atlas challenge base rate on two every-minute lanes).
+- **Queue.** 8 items carried (oldest: Plan usage and wmc prune watch, 12 nights); `v_topshot_parallel_premiums` watch closed (slow count 0 two nights). Inbox `2026-12-27T1640Z` is covered by item 54 of the 8:25 AM PT 12-27 entry.
+- **Revert.** `git revert` the commit titled "docs: overnight pass 2026-12-28" (docs and metrics only).
+
 ### 2026-12-27 · 3:05 PM PT — 🗄 DB + 🖥 CODE — Today's games card reads a third of the blocks, the mistaken Lu Dort name match is deleted, and a daily Discord post is built and switched OFF (Cowork cloud; Trevor 2:53 PM PT: "Do it all")
 
 - **DB 1.** `20261227225401_audit_20261227_tonight_players_held_uses_the_covering_index`: `get_tonight_players_held` gains the one line that lets it use the covering index. Whole function, same wallets: 4,911 blocks and 90 ms, all in memory; before, 14,683 blocks a call and a mean of 2,322 ms over 6 production calls. The two times are not like for like (warm against mixed); the blocks are. Same answer on the sample. Body read back equal to the file by md5; anon and authenticated still cannot run it.
