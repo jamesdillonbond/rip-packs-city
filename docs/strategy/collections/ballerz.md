@@ -120,6 +120,8 @@ DB: migration `20261224155321` (`get_ballerz_trait_board`, `get_similar_ballerz`
 - Follow a team or a look: tell a collector when one is listed on OpenSea. Worth building only if asks grow past two.
 - MFL on Flow EVM can reuse `evm-node.ts` if that lane is ever built.
 - **Scheduled, outside any chat:** 12-28, 10:17 AM PT, the first automatic mornings of the holder census with its stored boards and of the rebuilt EVM read (`trig_01JKAM3DCcPsvCdeqwJX7zYf`; it was the "still blocked by flowscan?" task, rewritten 12-24 because that fix shipped). 12-27, 1:20 PM PT, the Search Console read of the Baller sitemap (`trig_0131PCJqH99WTGzbAVz7Dgzh`). **Ran 12-27: 42 of 9,902 indexed; block at the end of this file.**
+- **Ran 12-28, ~10:25 AM PT (read-only): all four checks pass, nothing needs doing.** Both jobs ran by themselves every morning 12-25 to 12-28, one ok run each: the census at 3:17 AM PT (9,776 Ballerz and 20,594 Sneakerz read, 0 failed batches, `trait_board_values` 159) and the EVM read at 3:37 AM PT (225 tokens in a complete list, 17 Ballerz and 135 Sneakerz on EVM, 0 transfers, 0 sales, about 3 s). The three stored boards were rebuilt today at 3:21 AM PT; located 9,753 Ballerz and 20,594 Sneakerz, the same as 12-24.
+- Same run: the mute on the `ballerz-evm-logs` cursor alert still rests on true facts (watchlist row active, cursor moved today 3:37 AM PT). `/ballerz/overview` and `/ballerz/traits`, signed out, rendered DOM: both holder tables and the Face table (17) are filled and no panel reports a failed read. Not done: the Project handoff doc, no Projects tool in that session.
 
 ## Holder census (2026-12-06)
 
