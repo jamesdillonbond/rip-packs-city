@@ -3,15 +3,17 @@
 Trevor, 6:47 PM PT: "Keep looking at how we can build physical cards into the product. Also, I really like the 'scan
 your cards to claim them into your profile' type of approach."
 
-> **Status, 2026-12-25 12 AM PT (thread closed).** Live for Trevor's account only (`PHYSICAL_SCAN=users`): scan one card, a
+> **Status, 2026-12-28 ~10:30 AM PT (scheduled check).** Live for Trevor's account only (`PHYSICAL_SCAN=users`): scan one card, a
 > stack or a slab label; search by name; import and export; printings; set checklists; packs opened; sealed products;
-> an opt-in public section; slab disputes. **12-25 afternoon:** his first nine real cards saved from his phone, all right,
-> none typed, which passes the scan test. Cards that share a number now settle themselves (last section).
+> an opt-in public section; slab disputes. The scan test passed 12-25 (nine cards, all right, none typed; 49 scanned in all,
+> later cleared at his request). **His collection now:** 264 cards on 224 lines, all loaded 12-26 from binder-page photos;
+> no slabs, no sealed products, no packs opened, public section not switched on. The catalogue's first all-era Sunday
+> (12-27) ran clean for all six games.
 > **Waiting on Trevor:** TCGplayer's say-so (draft in the Project doc `claude/tcgplayer-permission-note-2026-12-24.md`, not
-> sent), which decides whether this opens to everyone (`PHYSICAL_SCAN=1`), and `PSA_API_TOKEN` in Vercel.
-> **Never tested for real:** a real PSA answer, a real TCGplayer or Collectr export file, and the
-> signed-in pages on the live site other than the scanner. The dated sections below are the record; the newest is last. A scheduled check on
-> 12-28 reads all of this and reports.
+> sent as of 12-28), which decides whether this opens to everyone (`PHYSICAL_SCAN=1`), and `PSA_API_TOKEN` in Vercel
+> (still absent 12-28).
+> **Never tested for real:** a real PSA answer, a real TCGplayer or Collectr export file, a real Japanese scan, and the
+> signed-in pages on the live site other than the scanner. The dated sections below are the record; the newest is last.
 
 ## What is built (as first written, 12-22; the later sections win)
 
@@ -243,3 +245,30 @@ All 49 cards Trevor scanned on 12-25 and 12-26 were saved with no printing, thou
 - **Japanese Pokemon** is `game = 'pokemon_jp'` (TCGCSV category 85): 30,323 cards in 439 dated sets, 1996 on, filled 12-26. Recent sets refresh nightly, every dated set on Sundays, as English does. Undated promo groups stay out.
 - **Japan is kept apart from English**, because its sets reuse English numbers (019/078 is Slowpoke and Wiglett). With no game picked, number lookups and name search leave Japan out; a Japanese set code read off the card ("s8b E 036/184") or "Pokémon Japan" picked brings it in. In S8b the mirror foil is its own product, "(Mirror Holofoil)", with the same line, so the page asks.
 - **Not tested on a real Japanese scan yet.** The reader is proven on English cards; the Japanese code rules are tested on typed text only.
+
+### ~10:30 AM PT 12-28 — scheduled check
+
+Read-only. Nothing was changed in code or data.
+
+1. **Catalogue: healthy.** `tcg_singles` on 12-28: pokemon 27,861 (26,940 with a set code; oldest set 1999-01-09),
+   one_piece 7,664, lorcana 3,652, riftbound 1,815, and pokemon_jp 30,323 (25,574 with a set code; 1996 on). Every game at or
+   above its 12-22 count, every game updated Sunday 12-27 between 1:07 and 2:57 PM PT. `sealed_ingest_state`: all six games
+   (magic included) `done` for snapshot 12-27, no error. No leftover `zz-rpc-tcgcsv-%` job (0). Newest six
+   `sealed-tcgcsv-ingest` runs (12-27, 5:07 to 5:57 PM PT): all `ok`, `all_eras: true`, "all resolved categories done for
+   2026-12-27", nothing unmatched.
+2. **Saved by Trevor:** 224 card lines, 264 copies, all `raw` via `import` (12-26, 3:43 to 3:46 PM PT, from his binder
+   photos). **No `scan` rows now** — not a fault: the 49 scanned on 12-25/26 were cleared at his request 12-26 9:05 AM
+   (ledger). No slabs, so nothing verified. `physical_sealed_holdings` 0, `physical_openings` 0,
+   `physical_profile_settings` 0. One account has rows.
+3. **PSA: `PSA_API_TOKEN` is absent** from the project's env vars (production included). No graded rows, so no slab
+   check has run; the parser (`readPsaBody`) is still unproven on a real PSA answer.
+4. **Errors (Vercel, past 5 days, the ten card routes):** none on any `/cards` or `/api/physical/*` route. On `/sealed`,
+   the known line "[sealed] board bound [sealed/sealed_board] read exceeded 10000ms" appears **23 times** between 12-21
+   8:36 PM and 12-25 7:09 AM PT, with 19 companion "revalidating cache ... Error: board" lines (the same background
+   refresh failing; the page keeps its last good copy). That is about six a day over those days, more than the "once on
+   12-21, once on 12-24" in the brief, but **none since 12-25 7:09 AM PT** (three days quiet). Not changed: the failures
+   stopped without a fix and fell in the busy-database days; if it comes back, the read behind `sealed_board` is the
+   thing to cost (blocks a call), not the timeout.
+5. **Trevor's three items:** the scan test is done (12-25). Sending the TCGplayer note: not found in his Sent mail for
+   the past week, so still open. The PSA token: still open.
+
