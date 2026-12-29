@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-29 · 8:03 AM PT — 🗄 DATA — 423 Top Shot packs get their Moment count, so their EV stops pricing a whole pack as one Moment (approved by Trevor)
+
+- **What:** `pack_distributions.metadata.number_of_pack_slots` was a JSON null on 425 packs, which the EV refresh reads as 1. Filled 423 (170 from opened packs, 253 from Atlas's own counts; range 1 to 8). Two have neither source and stay null.
+- **Takes effect** at the 8:25 AM tick of `rpc-atlas-pack-ev`. Before, dist 8548 (2026 NBA Finals Standard, 6 Moments) read $1.40 against a $18.70 ask.
+- **Not done:** part 2 of `docs/pending-sql/20261228-topshot-pack-slots-null-key-backfill.sql`, the hourly function change that stops a new null from being skipped, is still waiting.
+- **Revert:** `UPDATE pack_distributions SET metadata = metadata - 'slots_source' - 'slots_filled_on' || '{"number_of_pack_slots": null}'::jsonb WHERE metadata->>'slots_filled_on' = '2026-12-28';`
+
 ### 2026-12-29 · 3:44 AM PT — The concierge's all-collections price search finds Candy items with no player
 
 - `search_across_collections` matched Candy editions on `player_name` only. It now also matches `editions.name` (Candy only: every other collection's editions have players, All Day's 36 draft vouchers aside) and returns that name as `item`. 102 ms for "Batman" on production. A name matching more than 150 editions is still reported as capped.

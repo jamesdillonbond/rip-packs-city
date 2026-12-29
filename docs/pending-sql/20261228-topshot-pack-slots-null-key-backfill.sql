@@ -1,4 +1,4 @@
--- PREPARED 2026-12-28, NOT RUN: a data write that needs the operator's yes.
+-- PART 1 RUN 2026-12-29 8:01 AM PT with Trevor's yes (423 rows). PART 2 NOT APPLIED, still needs a yes.
 --
 -- WHY. refresh_atlas_pack_ev multiplies a pool's value by metadata->>'number_of_pack_slots', default 1.
 -- fill_topshot_pack_slots_from_atlas (hourly) fills the count only when the KEY IS ABSENT. 425 Top Shot
