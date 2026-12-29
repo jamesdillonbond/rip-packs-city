@@ -66,6 +66,7 @@ import {
   showCalibrated as computeShowCalibrated,
   deriveGrailPremium,
 } from "@/lib/pack-dist-verdict"
+import { hasEnoughRecentSales } from "@/lib/insights/pack-market-board"
 // The data-access layer moved to lib/ (2026-08-13) so it lands inside the primary
 // coverage gate — `app/**/page.tsx` is measured by neither gate — and so each
 // fetcher can report `ok: false` on a query failure instead of returning an empty
@@ -2580,7 +2581,7 @@ async function PackStreamedTop({
   const pmRetail = num(packMarket?.retail_price)
   const pmRatio = num(packMarket?.secondary_vs_retail_ratio)
   const showPackMarket = pmSales !== null && pmSales > 0 && (pmMedian90 !== null || pmLast !== null)
-  const pmVerdict = deriveSealedResaleVerdict(pmRatio)
+  const pmVerdict = deriveSealedResaleVerdict(hasEnoughRecentSales(pmSales90) ? pmRatio : null)
 
   return (
     <>

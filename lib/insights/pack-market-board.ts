@@ -31,6 +31,13 @@ import { withPagedBoardBudget } from "@/lib/insights/board-page-fetch"
 
 /** Minimum sales for a pack's resale signal to be considered stable. */
 export const MIN_SALES = 5
+/**
+ * Sales in the last 90 days behind a pack's "vs retail" figure before it is ranked or judged.
+ * ⚠ 2026-12-28: MIN_SALES counts LIFETIME sales, while the ratio is a 90-DAY median. All Day packs with
+ * thousands of old sales and one recent one were ranked on that one: 21 of the board's 27 ranked rows,
+ * the "5.17×" leader (one $150 sale) among them.
+ */
+export const MIN_RATIO_SALES_90D = 3
 /** Below this share of retail a pack is ranked as trading at a DISCOUNT. */
 export const DISCOUNT_MAX_RATIO = 0.85
 /** Above this share of retail a pack is ranked as trading at a PREMIUM. */
@@ -104,6 +111,11 @@ const EMPTY: Omit<PackMarketBuckets, "ok"> = {
   lastSaleAt: null,
 }
 
+/** Does this pack's 90-day median rest on enough sales to compare it with retail? Unknown count = no. */
+export function hasEnoughRecentSales(n90: number | string | null | undefined): boolean {
+  return (num(n90) ?? 0) >= MIN_RATIO_SALES_90D
+}
+
 /**
  * Rank one board's sealed-pack rows into discount / premium / most-traded.
  *
@@ -116,7 +128,7 @@ export function bucketPackMarketRows(rows: PackMarketRow[]): Omit<PackMarketBuck
   // ⚠ A pack with no retail price has no ratio to rank BY — including it would
   // put an unrankable row in a ranking. It still counts toward `qualifying` and
   // can still appear in mostTraded, which is ordered by sales rather than price.
-  const priced = rows.filter((r) => (num(r.retail_price) ?? 0) > 0 && ratio(r) != null)
+  const priced = rows.filter((r) => (num(r.retail_price) ?? 0) > 0 && ratio(r) != null && hasEnoughRecentSales(r.n_sales_90d))
   const discount = priced
     .filter((r) => (ratio(r) ?? 1) < DISCOUNT_MAX_RATIO)
     .sort((a, b) => (ratio(a) ?? 9) - (ratio(b) ?? 9))

@@ -42,13 +42,15 @@ describe("GET /api/public/insights/topshot-pack-market", () => {
 
   it("buckets discount and premium dists by secondary_vs_retail_ratio", async () => {
     state.data = [
-      { dist_id: "d1", retail_price: 100, secondary_vs_retail_ratio: 0.5, n_sales: 20, last_sale_at: "2026-07-10" },
-      { dist_id: "d2", retail_price: 100, secondary_vs_retail_ratio: 1.6, n_sales: 40, last_sale_at: "2026-07-11" },
+      { dist_id: "thin", retail_price: 100, secondary_vs_retail_ratio: 0.1, n_sales: 9, n_sales_90d: 1, last_sale_at: null },
+      { dist_id: "d1", retail_price: 100, secondary_vs_retail_ratio: 0.5, n_sales: 20, n_sales_90d: 10, last_sale_at: "2026-07-10" },
+      { dist_id: "d2", retail_price: 100, secondary_vs_retail_ratio: 1.6, n_sales: 40, n_sales_90d: 10, last_sale_at: "2026-07-11" },
     ]
     const res = await GET(req())
     expect(res.status).toBe(200)
     const body = await res.json()
-    expect(body.market.qualifying_dists).toBe(2)
+    expect(body.market.qualifying_dists).toBe(3)
+    expect(body.market.biggest_discount.map((r: any) => r.dist_id), "one sale in 90 days is not a median").not.toContain("thin")
     expect(body.market.biggest_discount[0].dist_id).toBe("d1")
     expect(body.market.biggest_premium[0].dist_id).toBe("d2")
     expect(body.market.most_traded[0].dist_id).toBe("d2") // most n_sales first
@@ -70,11 +72,11 @@ describe("GET /api/public/insights/topshot-pack-market", () => {
   it("coerces string/blank/NaN numerics via num() and keeps premium (retail-null) dists out of the priced buckets", async () => {
     state.data = [
       // string numerics -> coerced; a real discount
-      { dist_id: "s1", retail_price: "100", secondary_vs_retail_ratio: "0.5", n_sales: "12", drop_size: "", depletion_pct: "not-a-number", last_sale_at: "2026-07-01" },
+      { dist_id: "s1", retail_price: "100", secondary_vs_retail_ratio: "0.5", n_sales: "12", n_sales_90d: 10, drop_size: "", depletion_pct: "not-a-number", last_sale_at: "2026-07-01" },
       // premium pack: retail NULL + ratio NULL -> excluded from discount/premium, present in most_traded
-      { dist_id: "p1", retail_price: null, secondary_vs_retail_ratio: null, n_sales: 99, last_sale_at: null },
+      { dist_id: "p1", retail_price: null, secondary_vs_retail_ratio: null, n_sales: 99, n_sales_90d: 10, last_sale_at: null },
       // priced but within [0.85,1.15] -> in neither discount nor premium bucket
-      { dist_id: "n1", retail_price: 50, secondary_vs_retail_ratio: 1.0, n_sales: 5, last_sale_at: "2026-07-05" },
+      { dist_id: "n1", retail_price: 50, secondary_vs_retail_ratio: 1.0, n_sales: 5, n_sales_90d: 10, last_sale_at: "2026-07-05" },
     ]
     const res = await GET(req())
     expect(res.status).toBe(200)

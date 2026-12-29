@@ -86,7 +86,8 @@ function MarketTable({ rows, accent, showRatio }: { rows: PackMarketRow[]; accen
             {showRatio ? (
               <th scope="col" style={{ padding: "6px 10px", fontWeight: 600, textAlign: "right" }}>vs retail</th>
             ) : null}
-            <th scope="col" style={{ padding: "6px 10px", fontWeight: 600, textAlign: "right" }}>Sales</th>
+            <th scope="col" style={{ padding: "6px 10px", fontWeight: 600, textAlign: "right" }}>Sales 90d</th>
+            <th scope="col" style={{ padding: "6px 10px", fontWeight: 600, textAlign: "right" }}>Sales all time</th>
             <th scope="col" style={{ padding: "6px 10px", fontWeight: 600, textAlign: "right" }}>Opened</th>
           </tr>
         </thead>
@@ -109,6 +110,7 @@ function MarketTable({ rows, accent, showRatio }: { rows: PackMarketRow[]; accen
                 {showRatio ? (
                   <td style={{ padding: "8px 10px", textAlign: "right", color: accentText(accent), fontWeight: 700 }}>{fmtRatio(num(r.secondary_vs_retail_ratio))}</td>
                 ) : null}
+                <td style={{ padding: "8px 10px", textAlign: "right", color: "var(--rpc-text-secondary)" }}>{fmtCount(num(r.n_sales_90d))}</td>
                 <td style={{ padding: "8px 10px", textAlign: "right", color: "var(--rpc-text-secondary)" }}>{fmtCount(num(r.n_sales))}</td>
                 <td style={{ padding: "8px 10px", textAlign: "right", color: "var(--rpc-text-muted)" }}>{opened != null ? `${opened.toFixed(opened >= 10 ? 0 : 1)}%` : "—"}</td>
               </tr>
@@ -165,7 +167,8 @@ export default async function AllDayPackMarketPage() {
         <p style={{ margin: 0, fontFamily: "var(--font-mono)", fontSize: 13, color: "var(--rpc-text-secondary)", lineHeight: 1.55, maxWidth: 720 }}>
           What a <strong>sealed</strong> NFL All Day pack actually trades for — and whether it resells above or below the
           price it dropped at. We roll up the complete on-chain secondary sale history of sealed packs and rank them by
-          discount-to-retail, resale premium, and trading volume. Only packs with 5+ secondary sales qualify.
+          discount-to-retail, resale premium, and trading volume. Only packs with 5+ secondary sales
+          qualify, and a pack is compared with retail only when 3 or more sold in the last 90 days.
         </p>
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
           <span style={{ fontFamily: "var(--font-mono)", fontSize: 10, letterSpacing: "0.1em", textTransform: "uppercase", color: "var(--rpc-text-muted)", border: "1px solid var(--rpc-border)", borderRadius: 999, padding: "3px 10px" }}>
@@ -197,7 +200,7 @@ export default async function AllDayPackMarketPage() {
           />
           <Bucket
             title="Most traded"
-            blurb="The most liquid sealed-pack markets by total secondary sales — where the resale price is the most reliable read."
+            blurb="The most liquid sealed-pack markets by total secondary sales, all time. A dash means none sold in the last 90 days."
             rows={mostTraded}
             accent="var(--rpc-text-primary)"
             showRatio={false}
@@ -224,7 +227,7 @@ export default async function AllDayPackMarketPage() {
         <p style={{ margin: 0 }}>
           Method: secondary resale of <strong>sealed</strong> packs only, from the complete on-chain sale
           history via <code>v_allday_pack_market</code>. Median 90d is the trailing-90-day median secondary price; vs
-          retail = median 90d ÷ the pack&rsquo;s original drop price (reward/airdrop packs with $0 retail have no ratio and
+          retail = median 90d ÷ the pack&rsquo;s original drop price, from 3 or more sales (reward/airdrop packs with $0 retail have no ratio and
           appear only under Most traded). Prices in USD. Opened % is the authoritative complete depletion across
           all minted packs.
         </p>

@@ -7,6 +7,7 @@ import {
   PREMIUM_MIN_RATIO,
   RANK_LIMIT,
   MIN_SALES,
+  MIN_RATIO_SALES_90D,
   num,
   type PackMarketRow,
 } from "@/lib/insights/pack-market-board"
@@ -27,7 +28,7 @@ function row(p: Partial<PackMarketRow> & { dist_id: string }): PackMarketRow {
     retail_price: 10,
     opened_pct: null,
     n_sales: 10,
-    n_sales_90d: null,
+    n_sales_90d: 10,
     last_sale_price: null,
     last_sale_at: null,
     median_price_90d: null,
@@ -93,6 +94,21 @@ describe("bucketPackMarketRows", () => {
     ])
     expect(b.discount.map((r) => r.dist_id)).toEqual(["priced"])
     expect(b.qualifying, "every row counts toward the market's size").toBe(5)
+  })
+
+  // 2026-12-28: "Rookie Debut: Premium Chance Hit VI" led the All Day board at 5.17x on ONE $150 sale,
+  // because the 5-sale bar counts lifetime sales and the ratio is a 90-day median.
+  it("never ranks a pack whose 90-day median rests on fewer than 3 sales, however many it has sold in its life", () => {
+    const b = bucketPackMarketRows([
+      row({ dist_id: "one-recent", n_sales: 15983, n_sales_90d: 1, secondary_vs_retail_ratio: 5.17 }),
+      row({ dist_id: "one-recent-low", n_sales: 756, n_sales_90d: MIN_RATIO_SALES_90D - 1, secondary_vs_retail_ratio: 0.1 }),
+      row({ dist_id: "unknown", n_sales_90d: null, secondary_vs_retail_ratio: 0.1 }),
+      row({ dist_id: "enough", n_sales_90d: String(MIN_RATIO_SALES_90D), secondary_vs_retail_ratio: 0.4 }),
+      row({ dist_id: "enough-high", n_sales_90d: 10, secondary_vs_retail_ratio: 1.56 }),
+    ])
+    expect(b.discount.map((r) => r.dist_id)).toEqual(["enough"])
+    expect(b.premium.map((r) => r.dist_id)).toEqual(["enough-high"])
+    expect(b.mostTraded[0].dist_id, "it is still a traded pack").toBe("one-recent")
   })
 
   it("ranks mostTraded over ALL rows, including the unpriced ones", () => {

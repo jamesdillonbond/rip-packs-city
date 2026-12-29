@@ -12,13 +12,14 @@
 // Top Shot's own site never surfaces cleanly.
 //
 // Gating: n_sales >= 5 so the resale signal is stable. Discount/premium buckets
-// require a real retail price (reward/airdrop packs have retail 0 → null ratio,
+// require 3+ sales in 90 days and a real retail price (reward/airdrop packs have retail 0 → null ratio,
 // so they only appear in the most-traded bucket).
 //
 // CACHE: 5-minute s-maxage (the sales backfill cron runs */3, the view is a
 // cheap index-driven rollup — 5m is well inside the freshness window).
 
 import { NextRequest, NextResponse } from "next/server";
+import { hasEnoughRecentSales, MIN_RATIO_SALES_90D } from "@/lib/insights/pack-market-board";
 import { boardUnavailable } from "@/lib/insights/board-error";
 import { supabaseAdmin as supabase } from "@/lib/supabase";
 import { fetchAllPaged } from "@/lib/supabase-paginate";
@@ -87,7 +88,7 @@ export async function GET(_req: NextRequest) {
 
   // Discount/premium buckets require a real retail price → a non-null ratio.
   const priced = rows.filter(
-    (r) => (r.retail_price ?? 0) > 0 && r.secondary_vs_retail_ratio != null
+    (r) => (r.retail_price ?? 0) > 0 && r.secondary_vs_retail_ratio != null && hasEnoughRecentSales(r.n_sales_90d)
   );
 
   const biggestDiscount = priced
@@ -125,7 +126,7 @@ export async function GET(_req: NextRequest) {
       last_sale_at: lastSaleAt,
       sources: ["v_allday_pack_market"],
       elapsed_ms: elapsedMs,
-      filters: { min_sales: MIN_SALES },
+      filters: { min_sales: MIN_SALES, min_ratio_sales_90d: MIN_RATIO_SALES_90D },
     },
     market: {
       qualifying_dists: rows.length,
