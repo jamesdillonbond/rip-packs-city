@@ -79,10 +79,10 @@ describe("MarketIndexClient — NFL All Day", () => {
     expect(decodeURIComponent(href)).toContain("/insights/allday-market")
   })
 
-  it("Top Shot (the default) is unchanged: Fandom plotted, no Uncommon", () => {
+  it("Top Shot (the default): Fandom plotted, no Uncommon, no Ultimate", () => {
     const { container } = render(<MarketIndexClient initialRows={rows} initialFetchedAt="2026-07-31T00:00:00Z" />)
     const legend = [...container.querySelectorAll(".rpc-mk-legend-btn")].map((b) => b.textContent?.trim())
-    expect(legend).toEqual(["LEGENDARY", "RARE", "FANDOM", "COMMON", "ULTIMATE"])
+    expect(legend).toEqual(["LEGENDARY", "RARE", "FANDOM", "COMMON"])
     expect(decodeURIComponent(container.querySelector(".rpc-mk-share-btn")?.getAttribute("href") ?? "")).toMatch(/\/insights\/market(?!-)/)
   })
 })

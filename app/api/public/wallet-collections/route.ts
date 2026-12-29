@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
         .map(async (c) => {
           const uuid = getCollectionUuid(c.id)
           if (!uuid) return null
-          const { data, error } = await boundedRead<any>(
+          const { data, error } = await boundedRead(
             client
               .from("wallet_moments_cache")
               .select("collection_id")

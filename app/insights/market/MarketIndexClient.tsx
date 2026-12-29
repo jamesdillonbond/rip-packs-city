@@ -22,6 +22,7 @@ import Link from "next/link"
 import { FreshnessStamp } from "@/components/insights/FreshnessStamp"
 import { usdSignFirst } from "@/lib/usd-format"
 import { marketIndexConfig, otherMarketIndexes, type MarketIndexCollection } from "@/lib/insights/market-index-collections"
+import { MIN_WINDOW_SALES, TREND_WINDOW_DAYS, tierTrend, windowLevel, type TrendDay } from "@/lib/insights/market-index-trend"
 import ClampOnPhone from "@/components/ui/ClampOnPhone"
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://www.rippackscity.com"
@@ -111,11 +112,11 @@ function commonShare(rows: Row[], tier = "COMMON"): number | null {
 }
 
 function buildSeries(rows: Row[], plotTiers: readonly string[]): Built {
-  const byTier: Record<string, Map<string, { median: number | null; volume: number | null }>> = {}
+  const byTier: Record<string, Map<string, { median: number | null; volume: number | null; sales: number }>> = {}
   for (const r of rows) {
     const t = (r.tier ?? "").toUpperCase()
     if (!byTier[t]) byTier[t] = new Map()
-    byTier[t].set(r.d, { median: num(r.median_px), volume: num(r.volume_usd) })
+    byTier[t].set(r.d, { median: num(r.median_px), volume: num(r.volume_usd), sales: num(r.sales) ?? 0 })
   }
 
   // Date spine = ALL rows (present on every day with any sale); fall back to
@@ -135,45 +136,36 @@ function buildSeries(rows: Row[], plotTiers: readonly string[]): Built {
 
   // The most recent date in range, used as the anchor for "30d change".
   const latestDate = dates[dates.length - 1] ?? null
-  const target30 = latestDate
-    ? new Date(new Date(latestDate).getTime() - 30 * 86_400_000).toISOString().slice(0, 10)
-    : null
 
   for (const tier of plotTiers) {
     const m = byTier[tier]
     const pts: TierPoint[] = []
+    let trend: { level: number | null; change30d: number | null } = { level: null, change30d: null }
     if (m) {
       // Ordered list of (date, median) the tier actually traded.
       const ordered = [...m.entries()]
-        .filter(([d, v]) => v.median != null && xIndex.has(d))
+        .filter(([d, v]) => v.median != null && v.sales > 0 && xIndex.has(d))
         .sort((a, b) => (a[0] < b[0] ? -1 : 1))
-      const base = ordered.length ? (ordered[0][1].median as number) : null
-      for (const [d, v] of ordered) {
-        const median = v.median as number
-        pts.push({
-          d,
-          median,
-          index: base && base > 0 ? (median / base) * 100 : 100,
-          xi: xIndex.get(d) as number,
-        })
+      const days: TrendDay[] = ordered.map(([d, v]) => ({ d, median: v.median as number, sales: v.sales }))
+      const levels = days.map((x) => ({ d: x.d, median: windowLevel(days, x.d).level as number }))
+      // Base 100 = the first 7 days of the window, not whatever happened to sell on day one.
+      const first = days[0] ? new Date(Date.parse(`${days[0].d}T00:00:00Z`) + (TREND_WINDOW_DAYS - 1) * 86_400_000).toISOString().slice(0, 10) : null
+      const base = first ? windowLevel(days, first).level : null
+      for (const { d, median } of levels) {
+        // The first days have no full 7-day price yet; the line starts where one exists.
+        if (first && d < first && levels.some((l) => l.d >= first)) continue
+        pts.push({ d, median, index: base && base > 0 ? (median / base) * 100 : 100, xi: xIndex.get(d) as number })
       }
+      trend = tierTrend(days, latestDate)
     }
     series[tier] = pts
 
     // Headline metrics.
     const latest = pts.length ? pts[pts.length - 1] : null
-    let change30d: number | null = null
-    if (latest && target30 && m) {
-      // Find the traded day on/closest-after the 30d-ago target.
-      const prior = pts.find((p) => p.d >= target30)
-      if (prior && prior.median > 0 && prior.d !== latest.d) {
-        change30d = ((latest.median - prior.median) / prior.median) * 100
-      }
-    }
     headline[tier] = {
-      latestMedian: latest ? latest.median : null,
+      latestMedian: trend.level,
       latestIndex: latest ? latest.index : null,
-      change30d,
+      change30d: trend.change30d,
     }
   }
 
@@ -478,7 +470,7 @@ export default function MarketIndexClient({ initialRows, initialFetchedAt, loadE
                 </div>
                 <div className="rpc-mk-card-index">{h.latestIndex != null ? Math.round(h.latestIndex) : "—"}</div>
                 <div className="rpc-mk-card-sub">
-                  median {fmtUsd(h.latestMedian)}
+                  7-day price {fmtUsd(h.latestMedian)}
                 </div>
                 <div className={`rpc-mk-card-chg ${up ? "rpc-mk-up" : "rpc-mk-down"}`}>
                   {fmtPctChange(h.change30d)} <span className="rpc-mk-chg-cap">30d</span>
@@ -532,8 +524,9 @@ export default function MarketIndexClient({ initialRows, initialFetchedAt, loadE
         <div className="rpc-mk-method">
           <h3 className="rpc-mk-h3">Methodology</h3>
           <p>
-            Each tier&apos;s <strong>index</strong> = that day&apos;s median sale
-            price ÷ the median on the first day of the window × 100. Indexing
+            Each tier&apos;s <strong>index</strong> = its 7-day price (the median sale over the last 7 days, each day
+            weighted by its sales) ÷ the same price over the first 7 days of the window × 100. The 30-day change compares
+            two 7-day prices, and is left blank when either week had fewer than {MIN_WINDOW_SALES} sales. Indexing
             removes the absolute-price gap between tiers so a Common and a
             Legendary can share one chart and you read <em>momentum</em>, not
             dollars.
@@ -574,9 +567,11 @@ export default function MarketIndexClient({ initialRows, initialFetchedAt, loadE
             <>
               <p>
                 Built from <strong>real secondary-market sales only</strong>{" "}
-                (price &gt; $0), rolled up daily. Thin tiers (Ultimate rarely
-                trades) appear as sparse points — we never zero-fill a day with no
-                sales, so the line simply connects the days that traded.
+                (price &gt; $0), rolled up daily; we never zero-fill a day with no sales. <strong>Ultimate is not
+                shown:</strong>{" "}
+                {loadError
+                  ? "it trades too rarely for an index."
+                  : <>it traded {fmtInt(tierSales(rows, "ULTIMATE"))} {tierSales(rows, "ULTIMATE") === 1 ? "time" : "times"} in this window, mostly different Moments, so a day&apos;s median would be which one sold, not a price level.</>}
               </p>
               <p>
                 <strong>Why no single &ldquo;Top Shot price&rdquo;:</strong> the

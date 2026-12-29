@@ -20,7 +20,7 @@ const og = vi.hoisted(() => ({ urls: [] as string[], el: null as unknown }))
 vi.mock("@/lib/og/og-fetch", () => ({
   ogFetch: (url: string) => {
     og.urls.push(url)
-    return Promise.resolve({ ok: true, json: async () => ({ rows: [{ d: "2026-10-01", tier: "UNCOMMON", median_px: 0.3, volume_usd: 5 }, { d: "2026-10-01", tier: "ALL", median_px: 0.2, volume_usd: 90 }] }) })
+    return Promise.resolve({ ok: true, json: async () => ({ rows: [{ d: "2026-10-01", tier: "UNCOMMON", sales: 9, median_px: 0.3, volume_usd: 5 }, { d: "2026-10-01", tier: "ALL", sales: 9, median_px: 0.2, volume_usd: 90 }] }) })
   },
 }))
 vi.mock("@/lib/og/brand-fonts", () => ({

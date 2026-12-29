@@ -13,7 +13,7 @@
 // COUNT (~450 of ~550 daily sales), so the all-market median is sub-$1 and a
 // single "Top Shot is worth $X" figure is actively misleading — the same trap
 // as quoting a face-value 200x pack EV. The compelling, honest read is a
-// per-tier NORMALIZED index (frontend: index = median_px / median_px[base_day]
+// per-tier NORMALIZED index (frontend: index = 7-day price / first 7-day price, lib/insights/market-index-trend.ts
 // * 100, base = each tier's earliest day in range) shown as a multi-line
 // trend, plus a daily $-volume bar from the ALL row.
 //

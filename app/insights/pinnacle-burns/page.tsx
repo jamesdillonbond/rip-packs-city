@@ -160,7 +160,7 @@ export default async function PinnacleBurnsPage() {
     { label: "Pins burned", value: n(d.burned), note: d.first_burn_at ? `since ${fmtBoardDay(d.first_burn_at)}` : "" },
     { label: "Last 24 hours", value: d.burned_24h == null ? "—" : n(d.burned_24h), note: d.burned_24h == null ? "still reading the chain" : "" },
     { label: "Collectors", value: n(d.wallets), note: "wallets that burned a pin" },
-    { label: "Value at today's FMV", value: fmtBoardUsd(d.fmv_usd), note: d.priced < d.burned ? `${n(d.burned - d.priced)} burned pins have no price and aren't included` : "" },
+    { label: "Value at today's FMV", value: fmtBoardUsd(d.fmv_usd), note: d.priced < d.burned ? d.burned - d.priced === 1 ? "1 burned pin has no price and isn't included" : `${n(d.burned - d.priced)} burned pins have no price and aren't included` : "" },
   ]
   return (
     <div style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 18px 64px", display: "flex", flexDirection: "column", gap: 18 }}>

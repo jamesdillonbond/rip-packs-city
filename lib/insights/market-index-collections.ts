@@ -46,7 +46,9 @@ export const MARKET_INDEX_CONFIG: Record<MarketIndexCollection, MarketIndexConfi
   "nba-top-shot": {
     label: "Top Shot",
     view: "topshot_market_index_daily",
-    plotTiers: ["LEGENDARY", "RARE", "FANDOM", "COMMON", "ULTIMATE"],
+    // ULTIMATE is left out on purpose: 86 sales on 57 of 119 days (measured 12-28), one a day and mostly different
+    // Moments, so it headlined "+809%" off two single sales. The page says so.
+    plotTiers: ["LEGENDARY", "RARE", "FANDOM", "COMMON"],
     validTiers: ["ALL", "COMMON", "FANDOM", "RARE", "LEGENDARY", "ULTIMATE", "UNKNOWN"],
     tierHex: TIER_HEX,
     path: "/insights/market",

@@ -16,6 +16,7 @@ import { boardEmptyCopy } from "@/lib/og/board-empty-copy"
 import { brandFonts, brandFamilies, ogCacheHeaders } from "@/lib/og/brand-fonts"
 import { ogFetch } from "@/lib/og/og-fetch"
 import { usdSignFirst } from "@/lib/usd-format"
+import { tierTrend, type TrendDay } from "@/lib/insights/market-index-trend"
 import { isMarketIndexCollection, marketIndexConfig, type MarketIndexCollection } from "@/lib/insights/market-index-collections"
 
 export const runtime = "nodejs"
@@ -24,6 +25,7 @@ export const dynamic = "force-dynamic"
 type Row = {
   d: string
   tier: string
+  sales: number | string | null
   median_px: number | string | null
   volume_usd: number | string | null
 }
@@ -61,9 +63,7 @@ export async function GET(req: NextRequest) {
   const known = rawCollection == null || isMarketIndexCollection(rawCollection)
   const collection: MarketIndexCollection = rawCollection != null && isMarketIndexCollection(rawCollection) ? rawCollection : "nba-top-shot"
   const cfg = marketIndexConfig(collection)
-  // Four cards: the collection's plotted tiers without Ultimate (Top Shot plots it on the board, but it trades too
-  // rarely for a headline card).
-  const PLOT_TIERS = cfg.plotTiers.filter((t) => t !== "ULTIMATE")
+  const PLOT_TIERS = cfg.plotTiers
   const TIER_HEX = cfg.tierHex
 
   type Head = { tier: string; median: number | null; change: number | null }
@@ -80,34 +80,23 @@ export async function GET(req: NextRequest) {
       fetched = true
       const j = await r.json()
       const rows: Row[] = Array.isArray(j?.rows) ? j.rows : []
-      // Per-tier latest median + value ~30d earlier.
-      const byTier = new Map<string, { d: string; m: number }[]>()
+      // Per-tier 7-day price and its change against the 7 days ending 30 days earlier.
+      const byTier = new Map<string, TrendDay[]>()
       let allDates: string[] = []
       for (const row of rows) {
         const t = (row.tier ?? "").toUpperCase()
         const m = num(row.median_px)
         if (m != null) {
           if (!byTier.has(t)) byTier.set(t, [])
-          byTier.get(t)!.push({ d: row.d, m })
+          byTier.get(t)!.push({ d: row.d, median: m, sales: num(row.sales) ?? 0 })
         }
         if (t === "ALL") allDates.push(row.d)
       }
       allDates = allDates.sort()
       const latestDate = allDates[allDates.length - 1] ?? null
-      const target30 = latestDate
-        ? new Date(new Date(latestDate).getTime() - 30 * 86_400_000).toISOString().slice(0, 10)
-        : null
       heads = PLOT_TIERS.map((t) => {
-        const arr = (byTier.get(t) ?? []).sort((a, b) => (a.d < b.d ? -1 : 1))
-        const latest = arr.length ? arr[arr.length - 1] : null
-        let change: number | null = null
-        if (latest && target30) {
-          const prior = arr.find((p) => p.d >= target30)
-          if (prior && prior.m > 0 && prior.d !== latest.d) {
-            change = ((latest.m - prior.m) / prior.m) * 100
-          }
-        }
-        return { tier: t, median: latest ? latest.m : null, change }
+        const trend = tierTrend(byTier.get(t) ?? [], latestDate)
+        return { tier: t, median: trend.level, change: trend.change30d }
       })
       // 7d total volume from ALL rows.
       const allVol = rows
@@ -204,7 +193,7 @@ export async function GET(req: NextRequest) {
             color: "rgba(255,255,255,0.55)",
           }}
         >
-          <div style={{ display: "flex" }}>Median secondary sale · tier-segmented</div>
+          <div style={{ display: "flex" }}>7-day median sale · tier-segmented</div>
           <div style={{ display: "flex" }}>{`rippackscity.com${cfg.path}`}</div>
         </div>
       </div>
