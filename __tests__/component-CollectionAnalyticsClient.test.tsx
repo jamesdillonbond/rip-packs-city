@@ -994,6 +994,19 @@ describe("CollectionAnalyticsClient — portfolio tab", () => {
     expect(document.body.textContent).toContain("100%")
   })
 
+  it("All Day's split unread: the total stays and the card says the split did not load, never \"single source\"", async () => {
+    routes["/api/market-analytics"] = () =>
+      json(200, {
+        ...MARKET,
+        daily: [{ date: "2026-08-01", marketplace: "nflallday", saleCount: 11, volume: 10 }],
+        degraded: ["saleKindSplit"],
+      })
+    render(<CollectionAnalyticsClient />)
+    await waitFor(() => expect(document.body.textContent).toMatch(/load the split by listings, accepted offers and pack buybacks/))
+    expect(document.body.textContent).toContain("11 sales")
+    expect(screen.queryByText("single source")).toBeNull()
+  })
+
   it("renders a multi-source breakdown", async () => {
     routes["/api/market-analytics"] = () =>
       json(200, {

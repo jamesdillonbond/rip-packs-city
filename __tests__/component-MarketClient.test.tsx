@@ -377,17 +377,31 @@ describe("MarketClient — results", () => {
     expect(document.body.textContent).toContain("PAGE 1 / 10+")
   })
 
-  it("Disney Pinnacle's rows are pins: its count says PINS, and it shows no dead Variant control (2026-12-23)", async () => {
+  it("Disney Pinnacle's rows are pins, and its Variant chips filter by variant (2026-12-28)", async () => {
     PARAMS.collection = "disney-pinnacle"
     try {
       render(<MarketClient />)
       await waitFor(() => expect(document.body.textContent).toContain("1 OF 137 PINS"))
       expect(document.body.textContent).not.toContain("EDITIONS")
-      // Pinnacle has no tier filter. The label used to print beside a dash ("VARIANT —"),
-      // which read as a control that failed to load.
+      // The label used to print beside a dash ("VARIANT —"): a control with nothing in it.
       const labels = Array.from(document.querySelectorAll("span.rpc-label")).map((e) => e.textContent)
-      expect(labels).not.toContain("Variant")
-      expect(labels).toContain("Sort")
+      expect(labels).toContain("Variant")
+      expect(screen.queryByRole("button", { name: "Limited Edition" })).toBeNull()
+      fireEvent.click(screen.getByRole("button", { name: "Silver Sparkle" }))
+      await waitFor(() => expect(fetchMock.mock.calls.some((c) => String(c[0]).includes("tier=Silver+Sparkle"))).toBe(true))
+    } finally {
+      PARAMS.collection = "nba-top-shot"
+    }
+  })
+
+  it("Candy has its own five rarity chips, and a table row shows the card's serial (2026-12-28)", async () => {
+    PARAMS.collection = "candy-mlb"
+    try {
+      marketResponse = () => json(200, market({ listings: [LISTING({ serialNumber: 1234, circulationCount: 2500 })] }))
+      render(<MarketClient />)
+      await waitFor(() => expect(screen.getByRole("button", { name: "EPIC" })).toBeTruthy())
+      expect(screen.queryByRole("button", { name: "ULTIMATE" })).toBeNull()
+      await waitFor(() => expect(document.body.textContent).toContain("#1,234 / 2,500"))
     } finally {
       PARAMS.collection = "nba-top-shot"
     }

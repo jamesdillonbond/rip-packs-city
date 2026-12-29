@@ -31,6 +31,8 @@ import { seriesDisplay } from "@/lib/series-label"
 import { momentSubjectHref, pinnacleRenderHref, editionRouteHref, momentSubjectName, setEntityHref } from "@/lib/entity-href"
 import { getEntityLabels } from "@/lib/entity-labels"
 import { COLLECTION_TIERS } from "@/lib/collection-tiers"
+import { PINNACLE_VARIANTS } from "@/lib/pinnacle/variants"
+import { PINNACLE_VARIANT_COLORS } from "@/lib/pinnacle/pinnacleTypes"
 import { useMarketFilterOptions } from "@/lib/hooks/useMarketFilterOptions"
 import type { MarketFacets } from "@/lib/market/facets"
 import { parseList, fmtDiscount, resolveListingUrl, fmtUsd, TIER_COLORS, tierColor, ownLockLabel } from "@/lib/market-format"
@@ -591,7 +593,9 @@ function MarketInner() {
   const thinVolume = healthRow?.thin_volume === true
 
   // ── Filter dropdown options (lib/hooks/useMarketFilterOptions.ts) ────
-  const availableTiers = COLLECTION_TIERS[collectionId] ?? []
+  // Pinnacle's are its variants: the API reads them from the same `tier` parameter.
+  const isPinnacle = isPinnacleUrlSlug(collectionId)
+  const availableTiers: readonly string[] = isPinnacle ? PINNACLE_VARIANTS : COLLECTION_TIERS[collectionId] ?? []
   const baseListings = useMemo(() => data?.listings ?? [], [data])
   const { setOptions, seriesOptions, teamOptions, badgeOptions, playerSuggestions } = useMarketFilterOptions({
     collectionUuid: resolvedCollectionUuid,
@@ -722,12 +726,12 @@ function MarketInner() {
       >
         {/* Row 1: tier chips + sort + view toggle */}
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-          {/* 2026-12-23: a collection with no tier filter (Pinnacle, Candy) printed the label and a
+          {/* 2026-12-23: a collection with no tier filter printed the label and a
               dash, "VARIANT —", which read as a control that had failed to load. No options, no label. */}
           {availableTiers.length === 0 ? null : <span className="rpc-label">{getEntityLabels(collectionId).tier}</span>}
           {availableTiers.map(t => {
             const on = tiersSel.includes(t)
-            const color = TIER_COLORS[t] ?? "var(--rpc-text-muted)"
+            const color = isPinnacle ? PINNACLE_VARIANT_COLORS[t] ?? "#9CA3AF" : TIER_COLORS[t] ?? "var(--rpc-text-muted)"
             return (
               <button
                 key={t}
@@ -1197,6 +1201,8 @@ function ListingTable({ listings, accent, momentUrl, editionStats, showOwnedColu
 }) {
   const router = useRouter()
   const showBadges = collectionHasBadges(collectionUrlSlug)
+  // Candy's rows are single listed cards (see rowNoun), so each one has its own serial.
+  const showSerial = collectionUrlSlug === "candy-mlb"
   return (
     <div className="rpc-card" style={{ padding: 0, overflow: "auto" }}>
       <table style={{ width: "100%", borderCollapse: "collapse", fontFamily: "var(--font-mono)", fontSize: 11 }}>
@@ -1208,7 +1214,7 @@ function ListingTable({ listings, accent, momentUrl, editionStats, showOwnedColu
             <th scope="col" style={th}>Set</th>
             {showBadges && <th scope="col" style={th}>Badges</th>}
             <th scope="col" style={{ ...th, textAlign: "right" }}># Listed</th>
-            <th scope="col" style={{ ...th, textAlign: "right" }}>Mint</th>
+            <th scope="col" style={{ ...th, textAlign: "right" }}>{showSerial ? "Serial / Mint" : "Mint"}</th>
             {showOwnedColumn && <th scope="col" style={{ ...th, textAlign: "right" }}>{collectionHasLocking(collectionUrlSlug) ? "Own / Lock" : "Own"}</th>}
             <th scope="col" style={{ ...th, textAlign: "right" }}>Floor Ask</th>
             <th scope="col" style={{ ...th, textAlign: "right" }}>FMV</th>
@@ -1319,6 +1325,7 @@ function ListingTable({ listings, accent, momentUrl, editionStats, showOwnedColu
                   {l.listedCount != null ? l.listedCount.toLocaleString("en-US") : "—"}
                 </td>
                 <td style={{ ...td, textAlign: "right", color: "var(--rpc-text-muted)" }}>
+                  {showSerial && l.serialNumber != null ? <span style={{ color: "var(--rpc-text-primary)" }}>#{l.serialNumber.toLocaleString("en-US")}{" / "}</span> : null}
                   {l.circulationCount != null ? l.circulationCount.toLocaleString("en-US") : "—"}
                 </td>
                 {showOwnedColumn && (

@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest"
+import fs from "node:fs"
 import { pageSource } from "./helpers/page-source"
 
 // Source guard for the failed-vs-empty split on the per-collection Analytics tab.
@@ -312,8 +313,12 @@ describe("market-analytics sub-panels distinguish a failed panel from an empty o
     const KNOWN = new Set([
       "topSales", "tierAnalytics", "topEditions", "dailyTierVolume",
       "badgePremium", "seriesAnalytics", "dailySeriesVolume", "playerSearch",
+      "saleKindSplit",
     ])
     const unknown = [...new Set(keys)].filter((k) => !KNOWN.has(k))
     expect(unknown, `panel key(s) the route never emits: ${unknown.join(", ")}`).toEqual([])
+    // The list above is a copy, so also ask the route itself for each key.
+    const route = fs.readFileSync("app/api/market-analytics/route.ts", "utf8")
+    expect([...new Set(keys)].filter((k) => !route.includes(`"${k}"`))).toEqual([])
   })
 })

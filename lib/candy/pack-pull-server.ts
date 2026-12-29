@@ -5,7 +5,7 @@
 // per 30 minutes for everyone (20,000 simulated packs a product); the asks are read fresh and fail on their own.
 // `{ ok:false }` = the card read failed: the caller says so, never "this pack has no pull value".
 
-import { unstable_cache } from "next/cache"
+import { keptReader } from "@/lib/analytics/kept-read"
 import { supabaseAdmin } from "@/lib/supabase"
 import { boundedRead } from "@/lib/api/bounded-read"
 import { packAskUrl, packVenueLabel } from "@/lib/candy/pack-ask"
@@ -61,7 +61,20 @@ export async function computeCandyPackPulls(db: Db): Promise<Record<string, Cand
   return out
 }
 
-const cachedPulls = unstable_cache(() => computeCandyPackPulls(supabaseAdmin), ["candy-pack-pulls-v2"], { revalidate: 1800, tags: ["candy-pack-pulls"] })
+// 2026-12-28: past this age the kept values are worked out again before they are served. `unstable_cache` alone hands
+// a request-time caller (the packs route, the concierge) an answer of any age and refreshes behind it, and a pack's
+// value is a price claim with no time printed beside it.
+export const CANDY_PACK_VALUE_MAX_AGE_MS = 2 * 60 * 60_000
+const keptPulls = keptReader<{ pulls: Record<string, CandyPackPull>; readAt: number }>({
+  // Bump when CandyPackPull changes shape: nothing else retires a kept copy.
+  cacheKey: "candy-pack-pulls-v3",
+  label: "candy/pack-pulls",
+  keepSeconds: 1800,
+  maxAgeMs: CANDY_PACK_VALUE_MAX_AGE_MS,
+  read: async () => ({ pulls: await computeCandyPackPulls(supabaseAdmin), readAt: Date.now() }),
+  readAtMs: (v) => (typeof v?.readAt === "number" ? v.readAt : null),
+})
+const cachedPulls = async () => (await keptPulls("all")).pulls
 
 export async function readCandyPackPulls(opts: { setSlug?: string; db?: Db; pulls?: () => Promise<Record<string, CandyPackPull>> } = {}): Promise<CandyPackPullsRead> {
   const db: Db = opts.db ?? supabaseAdmin

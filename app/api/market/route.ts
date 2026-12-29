@@ -312,6 +312,10 @@ async function fetchPinnacleModernListings(
       // Only surface renders whose floor is currently maintained — a stale floor
       // whose listing has since been pulled shouldn't render as a live market row.
       .gte("floor_ask_updated_at", new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString())
+    // The variant ("Golden"), which this row reports as its tier. Until 2026-12-28 it was accepted and ignored: a
+    // `?tier=Golden` link opened the whole board. The caller upper-cases it, so the match ignores case; a typed
+    // % or _ is a literal.
+    if (filters.tier && filters.tier !== "all") q = q.ilike("variant", filters.tier.replace(/[\\%_]/g, "\\$&"))
     if (filters.maxPrice > 0) q = q.lte("floor_ask", filters.maxPrice)
     // ⚠ `ilike %name%` and NOT `.in("set_name", …)`. `pinnacle_catalog.set_name`
     // carries stray leading/trailing whitespace on 22 of its 169 distinct names

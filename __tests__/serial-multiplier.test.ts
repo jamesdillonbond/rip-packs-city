@@ -40,6 +40,13 @@ describe("sniperSerialMultiplier (sniper display signal)", () => {
     })
   })
 
+  it("a 1-of-1 keeps the #1 badge and takes NO premium, whatever the jersey", () => {
+    for (const jersey of [null, 1, 23]) {
+      expect(sniperSerialMultiplier(1, 1, jersey)).toEqual({ mult: 1, signal: "#1", isSpecial: true })
+    }
+    expect(sniperSerialMultiplier(1, 2, null).mult).toBe(8)
+  })
+
   it("flags a jersey-match serial", () => {
     expect(sniperSerialMultiplier(23, 1000, 23)).toEqual({
       mult: 2.5,

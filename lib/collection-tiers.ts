@@ -38,6 +38,10 @@ export const COLLECTION_TIERS: Record<string, readonly string[]> = {
   // Panini WC Prizm (published 2026-09-25). Measured live that day over the
   // bridged editions: LEGENDARY 2,871 · RARE 1,367 · COMMON 499 · ULTIMATE 357.
   "panini-blockchain": ["COMMON", "RARE", "LEGENDARY", "ULTIMATE"],
+  // Candy, measured 2026-12-28 over the Market's own rows (5,238 listings): COMMON 1,431 · UNCOMMON 1,081 ·
+  // RARE 966 · LEGENDARY 688 · EPIC 548. The other 524 have no tier at source (NASCAR and other sets that print
+  // none, "Unique", "Reward"), so no chip reaches them and none claims to.
+  "candy-mlb": ["COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY"],
   // Pinnacle scarcity is expressed as variant_type, not tier — both surfaces
   // render a variant picker instead, so an empty tier list is correct.
   "disney-pinnacle": [],

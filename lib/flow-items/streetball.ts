@@ -22,7 +22,7 @@
 // Three states: a failed script THROWS (callers render "couldn't read"); a read that succeeded
 // with no games is a real zero.
 
-import { unstable_cache } from "next/cache"
+import { keptReader } from "@/lib/analytics/kept-read"
 import { runScript } from "@/lib/flow-items/chain"
 
 export const STREETBALL_ADDRESS = "0xaf49000bf75fe955"
@@ -452,16 +452,27 @@ async function readSummaryUncached(): Promise<StreetballSummary> {
   return parseSummary(raw, new Date().toISOString())
 }
 
-// 30 minutes: the boards move at most a few racks a day. A failed read THROWS, so unstable_cache
-// never stores it (it caches resolved values only).
-const cachedSummary = unstable_cache(readSummaryUncached, ["ballerz-streetball-summary-v4"], { revalidate: 1800, tags: ["ballerz-streetball"] })
+// 30 minutes: the boards move at most a few racks a day. A failed read THROWS, so it is never kept.
+// 2026-12-28: a kept summary past STREETBALL_MAX_AGE_MS is read again before it is served. `unstable_cache` alone
+// handed back one of ANY age to a request-time caller (the concierge, the holdings route) and refreshed behind it,
+// so after a quiet night the first question got yesterday's champions as today's.
+export const STREETBALL_MAX_AGE_MS = 2 * 60 * 60_000
+const keptSummary = keptReader<StreetballSummary>({
+  // Bump when StreetballSummary changes shape: nothing else retires a kept copy.
+  cacheKey: "ballerz-streetball-summary-v5",
+  label: "flow-items/streetball-summary",
+  keepSeconds: 1800,
+  maxAgeMs: STREETBALL_MAX_AGE_MS,
+  read: () => readSummaryUncached(),
+  readAtMs: (s) => { const t = Date.parse(s?.readAt ?? ""); return Number.isFinite(t) ? t : null },
+})
 
 export type StreetballRead = { ok: true; value: StreetballSummary } | { ok: false; error: string }
 
 /** The Streetball summary (counts, every daily-board rack, Rumble champions), cached 30 min. Never throws. */
 export async function readStreetballSummary(): Promise<StreetballRead> {
   try {
-    return { ok: true, value: await cachedSummary() }
+    return { ok: true, value: await keptSummary("all") }
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) }
   }

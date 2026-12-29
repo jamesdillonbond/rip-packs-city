@@ -24,6 +24,7 @@ import { OG_FETCH_TIMEOUT_MS } from "@/lib/og/og-fetch"
 import { isTeamSubject } from "@/lib/player-route"
 import { ogPlayerNoun } from "@/lib/entity-labels"
 import { paniniPageNounsFor } from "@/lib/panini/label-set"
+import { candySubjectWordFor } from "@/lib/candy/page-nouns"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -84,8 +85,9 @@ export async function GET(req: NextRequest) {
   const editions = detail.edition_count != null ? Number(detail.edition_count) : null
   // Panini only: the product decides the noun (never throws; a failed read is the sports noun).
   const paniniNouns = collection === "panini-blockchain" ? await paniniPageNounsFor("player_name", detail.name) : null
+  const subjectWord = paniniNouns?.subjectWord ?? (collection === "candy-mlb" ? await candySubjectWordFor(detail.name) : null)
   const paniniLabelSet = paniniNouns?.labelSet ?? null
-  const noun = ogPlayerNoun({ isCharacter, teamSubject, labelSet: paniniLabelSet, subjectWord: paniniNouns?.subjectWord ?? null })
+  const noun = ogPlayerNoun({ isCharacter, teamSubject, labelSet: paniniLabelSet, subjectWord })
   return renderEntityOg({
     eyebrow: forHub
       ? (noun ? `${noun} HUB` : "HUB")

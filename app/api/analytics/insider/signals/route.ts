@@ -10,6 +10,7 @@
 
 import { NextResponse } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
+import { oneRowPerSweep, type SweepLike } from "@/lib/insider/one-row-per-sweep"
 import type {
   InsiderAlertRow,
   InsiderBuybackRow,
@@ -31,10 +32,11 @@ export async function GET() {
     const [alertsRes, buybacksRes, announcementsRes] = await Promise.all([
       (supabaseAdmin as any)
         .from("topshot_insider_alerts")
-        .select("id, alert_type, title, summary, severity, generated_at, expires_at")
+        .select("id, alert_type, title, summary, severity, generated_at, expires_at, evidence_jsonb")
         .or(`expires_at.is.null,expires_at.gt.${nowIso}`)
         .order("generated_at", { ascending: false })
-        .limit(5),
+        // More than the 5 shown: repeats of one sweep are dropped after the read.
+        .limit(30),
       (supabaseAdmin as any)
         .from("topshot_insider_buybacks")
         .select(
@@ -68,7 +70,9 @@ export async function GET() {
     if (buybacksRes.error) console.log("[analytics/insider] buybacks_error", buybacksRes.error.message)
     if (announcementsRes.error) console.log("[analytics/insider] announcements_error", announcementsRes.error.message)
 
-    const alerts: InsiderAlertRow[] = (alertsRes.data ?? []) as InsiderAlertRow[]
+    const alerts: InsiderAlertRow[] = oneRowPerSweep((alertsRes.data ?? []) as Array<InsiderAlertRow & SweepLike>)
+      .slice(0, 5)
+      .map(({ evidence_jsonb: _evidence, ...a }) => a)
     let buybacks: InsiderBuybackRow[] = ((buybacksRes.data ?? []) as any[]).map((r) => {
       const edition = Array.isArray(r.editions) ? r.editions[0] : r.editions
       return {

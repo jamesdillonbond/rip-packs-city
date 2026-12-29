@@ -18,9 +18,14 @@ import { supabaseAdmin } from "@/lib/supabase"
 import { getCurrentUser } from "@/lib/auth/supabase-server"
 import { apiErrorResponse } from "@/lib/api-error"
 import { boundedRead } from "@/lib/api/bounded-read"
+import { oneRowPerSweep } from "@/lib/insider/one-row-per-sweep"
 import { INSIDER_DETECTOR_DB_SLUGS, insiderDetectorDbSlug } from "@/lib/insider/detector-collections"
 
 export const dynamic = "force-dynamic"
+
+// The RPC's own ceiling. The whole pool is read, because a repeat of a sweep is dropped after the read: asking for
+// `limit` rows would leave the panel short whenever some of them are the same burst.
+const POOL = 50
 
 export async function GET(req: NextRequest) {
   const url = new URL(req.url)
@@ -47,12 +52,12 @@ export async function GET(req: NextRequest) {
     }
     const { data, error } = await boundedRead((supabaseAdmin as any).rpc(
       "get_insider_signals_top_n",
-      { p_collection_slug: dbSlug, p_limit: limit }
+      { p_collection_slug: dbSlug, p_limit: POOL }
     ), "api/insider-signals/get_insider_signals_top_n")
     if (error) {
       return apiErrorResponse(error, "api/insider-signals")
     }
-    return NextResponse.json({ ok: true, alerts: data ?? [], collection: dbSlug })
+    return NextResponse.json({ ok: true, alerts: oneRowPerSweep((data ?? []) as any[]).slice(0, limit), collection: dbSlug })
   }
 
   // Legacy no-param pool read — preserved for components/InsiderSignals.tsx
@@ -74,5 +79,5 @@ export async function GET(req: NextRequest) {
     return apiErrorResponse(error, "api/insider-signals")
   }
 
-  return NextResponse.json({ ok: true, alerts: data ?? [] })
+  return NextResponse.json({ ok: true, alerts: oneRowPerSweep((data ?? []) as any[]) })
 }

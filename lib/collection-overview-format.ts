@@ -49,6 +49,9 @@ export function minutesSince(iso: string | null | undefined): number | null {
 
 export type Freshness = { color: string; label: string; loading?: boolean }
 
+/** How a collection's prices are written: only "continuous" is held to the 30/60-minute buckets. */
+export type FmvCadence = "continuous" | "sale-driven" | "three-hourly" | "on-change"
+
 /** Freshness pill state. Loading and frozen-market (ARCHIVED) short-circuit
  * before the age buckets: < 30m LIVE, < 60m DELAYED, else OUTDATED; unknown age
  * (null) → UNKNOWN. */
@@ -56,7 +59,7 @@ export function freshnessFromAge(
   minutes: number | null,
   loading: boolean,
   frozenMarket = false,
-  cadence: "continuous" | "sale-driven" | "three-hourly" = "continuous",
+  cadence: FmvCadence = "continuous",
 ): Freshness {
   if (loading) return { color: "var(--rpc-text-muted)", label: "Loading…", loading: true }
   // Sale-driven FMV (Candy MLB, 2026-09-06): snapshots are written when a sale
@@ -80,6 +83,14 @@ export function freshnessFromAge(
   if (cadence === "three-hourly" && !frozenMarket) {
     if (minutes == null) return { color: "var(--rpc-text-muted)", label: "UNKNOWN" }
     if (minutes < 4 * 60) return { color: "var(--rpc-text-muted)", label: "3-HOURLY" }
+    return { color: "var(--rpc-red-text)", label: "OUTDATED" }
+  }
+  // On-change FMV (LaLiga Golazos, 2026-12-28): the recalc looks every 20 minutes and writes only where a sale or an
+  // ask moved a price. Over the 14 days before, half the writes were over 39 minutes apart, the longest gap was 12 h,
+  // and the pill was red 49 % of the time on a healthy lane. A full day with nothing written is a fault, and is red.
+  if (cadence === "on-change" && !frozenMarket) {
+    if (minutes == null) return { color: "var(--rpc-text-muted)", label: "UNKNOWN" }
+    if (minutes < 24 * 60) return { color: "var(--rpc-text-muted)", label: "ON CHANGE" }
     return { color: "var(--rpc-red-text)", label: "OUTDATED" }
   }
   // Frozen-by-design markets (UFC Strike migrated to Aptos; the Flow market has

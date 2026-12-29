@@ -135,7 +135,7 @@ describe("SniperStatsBar", () => {
       <SniperStatsBar stats={stats({ total: 0, hot: 0, badge: 0, special: 0, avgDiscount: 0 })} isPinnacle={false} isAllDay={false} ownedCount={0} lastRefreshed={null} feedState="ok" relative={{ state: "ok", count: 50 }} />
     )
     const txt = container.textContent!
-    expect(txt).toMatch(/50\s*tier-median deals/)
+    expect(txt).toMatch(/50\s*editions asked under their tier's median/)
     expect(txt).not.toMatch(/50\+/)
     expect(txt).not.toMatch(/\b0\s*deals/)
     expect(txt).not.toContain("hot (40%+)")
@@ -149,8 +149,8 @@ describe("SniperStatsBar", () => {
       <SniperStatsBar stats={stats({ total: 0, hot: 0, badge: 0, special: 0, avgDiscount: 0 })} isPinnacle={false} isAllDay={false} ownedCount={0} lastRefreshed={null} feedState="ok" relative={{ state: "ok", count: 50, capped: true }} />
     )
     const txt = container.textContent!
-    expect(txt).toMatch(/50\+\s*tier-median deals/)
-    expect(txt).not.toMatch(/50\s+tier-median deals/)
+    expect(txt).toMatch(/50\+\s*editions asked under/)
+    expect(txt).not.toMatch(/50\s+editions asked under/)
   })
 
   it("while the tier-median read is loading or failed, states no count", () => {
@@ -159,7 +159,7 @@ describe("SniperStatsBar", () => {
         <SniperStatsBar stats={stats({ total: 0, hot: 0, badge: 0, special: 0, avgDiscount: 0 })} isPinnacle={false} isAllDay={false} ownedCount={0} lastRefreshed={null} feedState="ok" relative={{ state, count: 0 }} />
       )
       const txt = container.textContent!
-      expect(txt).toMatch(state === "loading" ? /Loading tier-median deals/ : /Tier-median deals unavailable/)
+      expect(txt).toMatch(state === "loading" ? /Loading asks/ : /Asks unavailable/)
       expect(txt).not.toMatch(/\b0\s*(tier-median )?deals/)
       expect(txt).not.toContain("% off")
       cleanup()

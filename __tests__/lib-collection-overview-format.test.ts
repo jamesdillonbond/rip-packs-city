@@ -74,4 +74,12 @@ describe("collection-overview-format — freshnessFromAge", () => {
     expect(freshnessFromAge(13 * 60, false, false, "three-hourly").label).toBe("OUTDATED")
     expect(freshnessFromAge(null, false, false, "three-hourly").label).toBe("UNKNOWN")
   })
+
+  it("on-change prices are not a fault for a quiet day, and are one past it", () => {
+    expect(freshnessFromAge(12 * 60, false, false, "on-change").label).toBe("ON CHANGE")
+    expect(freshnessFromAge(12 * 60, false, false, "on-change").color).not.toContain("red")
+    expect(freshnessFromAge(24 * 60, false, false, "on-change").label).toBe("OUTDATED")
+    expect(freshnessFromAge(24 * 60, false, false, "on-change").color).toContain("red")
+    expect(freshnessFromAge(null, false, false, "on-change").label).toBe("UNKNOWN")
+  })
 })

@@ -157,11 +157,11 @@ const COLLECTION_ABOUT: Record<string, AboutBlock[]> = {
     },
     {
       title: "The Golazos Ecosystem",
-      body: "Golazos runs a clean four-tier structure (Legendary, Rare, Uncommon, Fandom) across every edition and set. Because volume is lighter than Top Shot, floor pricing matters — RPC measures relative value against the floor so you can see which moments are priced correctly and which aren't.",
+      body: "Golazos has four tiers: Legendary, Rare, Uncommon and Common. Because volume is lighter than Top Shot, floor pricing matters — RPC measures relative value against the floor so you can see which moments are priced correctly and which aren't.",
     },
     {
       title: "Deals Relative to Market",
-      body: "The Golazos sniper uses relative deal scoring rather than raw FMV discount — comparing each live ask against the edition's recent median sale. A 100x-floor outlier filter keeps stray high asks from distorting the signal.",
+      body: "Golazos sells too rarely for a discount to FMV to say much, so its sniper compares each live ask with the median ask of the same tier. Asks above 100 times the tier's floor are left out, so a stray high listing can't make the rest look cheap.",
     },
   ],
   "candy-mlb": [
@@ -358,7 +358,9 @@ export default function CollectionOverviewClient({
   const salesUntracked = stats?.sales_tracked === false
   // Disney Pinnacle's FMV recomputes every 3 hours (since 2026-10-09) — a cadence, not a fault.
   const threeHourlyFmv = collection === "disney-pinnacle"
-  const freshness = freshnessFromAge(fmvAge, showLoading, frozenMarket, saleDrivenFmv ? "sale-driven" : threeHourlyFmv ? "three-hourly" : "continuous")
+  // LaLiga Golazos trades so rarely that hours pass with no price to change (measured in freshnessFromAge).
+  const cadence = saleDrivenFmv ? "sale-driven" : threeHourlyFmv ? "three-hourly" : collection === "laliga-golazos" ? "on-change" : "continuous"
+  const freshness = freshnessFromAge(fmvAge, showLoading, frozenMarket, cadence)
   // 2026-10-29 sweep: /ufc-strike/overview read "FMV Data Age: just now" beside "ARCHIVED".
   // The writers still re-stamp UFC snapshots (166 rows in 3 days), so the newest write is
   // minutes old while every price is a closing value from 13 May 2026. On a closed market
@@ -732,7 +734,8 @@ export default function CollectionOverviewClient({
             )}
           </div>
 
-          {!closed && <div style={{ display: "flex", gap: 16, justifyContent: "center", marginTop: 14 }}>
+          {/* The colour key belongs to the clock-driven pill only. */}
+          {!closed && cadence === "continuous" && <div style={{ display: "flex", gap: 16, justifyContent: "center", marginTop: 14 }}>
             {[
               { tone: "#34D399", label: "< 30 min" },
               { tone: "#F59E0B", label: "30\u201360 min" },

@@ -404,11 +404,14 @@ function MarketplaceBreakdownCard({
   rows,
   loading,
   failed,
+  splitFailed,
   period,
 }: {
   rows: Array<{ marketplace: string; volume: number; transactions: number }>
   loading: boolean
   failed: boolean
+  /** All Day only: the totals were read, the split by listing / offer / buyback was not. */
+  splitFailed: boolean
   period: string
 }) {
   const enriched = enrichMarketplaceRows(rows)
@@ -434,7 +437,9 @@ function MarketplaceBreakdownCard({
           <div className="flex flex-wrap items-center gap-3">
             <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: enriched[0].color }} />
             <span className="text-sm font-semibold text-[color:var(--rpc-text-primary)]">{enriched[0].label}</span>
-            <span className="text-[10px] uppercase tracking-widest text-[color:var(--rpc-text-muted)]">single source</span>
+            {splitFailed ? null : (
+              <span className="text-[10px] uppercase tracking-widest text-[color:var(--rpc-text-muted)]">single source</span>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-4 text-[11px] text-[color:var(--rpc-text-secondary)]">
             <span>Volume {fmt(enriched[0].volume)}</span>
@@ -443,6 +448,11 @@ function MarketplaceBreakdownCard({
             <span className="text-[color:var(--rpc-text-muted)]">·</span>
             <span style={{ color: accentText(enriched[0].color) }} className="font-bold">100%</span>
           </div>
+          {splitFailed ? (
+            <p className="w-full text-xs text-[color:var(--rpc-text-muted)]">
+              Couldn&rsquo;t load the split by listings, accepted offers and pack buybacks for this period. The total includes all three.
+            </p>
+          ) : null}
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -1461,7 +1471,7 @@ function AnalyticsInner() {
           })()}
 
           <div className="space-y-6">
-            <MarketplaceBreakdownCard rows={marketplaceBreakdown} loading={marketPending} failed={marketFailed} period={marketData?.period ?? "30d"} />
+            <MarketplaceBreakdownCard rows={marketplaceBreakdown} loading={marketPending} failed={marketFailed} splitFailed={panelFailed(marketData, "saleKindSplit")} period={marketData?.period ?? "30d"} />
 
             {/* Volume by Tier */}
             <section className="rounded-xl border border-[color:var(--rpc-border)] bg-[var(--rpc-surface)] p-4">

@@ -415,6 +415,41 @@ describe("GET /api/market-analytics — All Day sale kinds", () => {
     expect(body.daily.map((d: { marketplace: string }) => d.marketplace)).toEqual(["allday_listing", "allday_offer_fill"])
     expect(body.totals.totalSales).toBe(11)
   })
+  it("⛔ a split that FAILS costs the split, not the page: the plain daily read answers and the failure is named", async () => {
+    install({
+      "rpc:get_allday_daily_sale_kind_volume": { data: null, error: { message: "canceling statement due to statement timeout" } },
+      "rpc:get_daily_marketplace_volume": { data: [{ day: "2026-10-25", marketplace: "nflallday", sale_count: 11, volume_usd: 10 }], error: null },
+    })
+    const res = await GET(req("https://t/api/market-analytics?collection=nfl-all-day&period=ytd"))
+    const body = await res.json()
+    expect(res.status).toBe(200)
+    expect(body.totals).toEqual({ totalSales: 11, totalVolume: 10 })
+    expect(body.degraded).toEqual(["saleKindSplit"])
+    expect(res.headers.get("Cache-Control")).toBe("no-store")
+  })
+  it("both All Day reads failing is still an error, never a zero", async () => {
+    install({
+      "rpc:get_allday_daily_sale_kind_volume": { data: null, error: { message: "timeout" } },
+      "rpc:get_daily_marketplace_volume": { data: null, error: { message: "timeout" } },
+    })
+    const res = await GET(req("https://t/api/market-analytics?collection=nfl-all-day&period=ytd"))
+    expect(res.status).toBe(500)
+  })
+  it("a split that never answers is given up on, not waited for", async () => {
+    vi.useFakeTimers()
+    try {
+      install({ "rpc:get_daily_marketplace_volume": { data: [{ day: "2026-10-25", marketplace: "nflallday", sale_count: 11, volume_usd: 10 }], error: null } })
+      const sb = state.sb as { rpc: (name: string, args?: unknown) => unknown }
+      const real = sb.rpc.bind(sb)
+      state.sb = { ...sb, rpc: (name: string, args?: unknown) =>
+        name === "get_allday_daily_sale_kind_volume" ? new Promise(() => {}) : real(name, args) }
+      const pending = GET(req("https://t/api/market-analytics?collection=nfl-all-day&period=ytd"))
+      await vi.advanceTimersByTimeAsync(8_001)
+      const body = await (await pending).json()
+      expect(body.totals.totalSales).toBe(11)
+      expect(body.degraded).toEqual(["saleKindSplit"])
+    } finally { vi.useRealTimers() }
+  })
   it("Top Shot keeps the marketplace RPC", async () => {
     install({ "rpc:get_daily_marketplace_volume": { data: [{ day: "2026-10-25", marketplace: "topshot", sale_count: 2, volume_usd: 3 }], error: null } })
     const body = await (await GET(req("https://t/api/market-analytics?collection=nba-top-shot&period=30d"))).json()

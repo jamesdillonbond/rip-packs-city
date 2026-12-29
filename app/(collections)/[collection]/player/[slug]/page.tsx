@@ -24,6 +24,7 @@ import { playerPagePath, isTeamSubject } from "@/lib/player-route"
 import { parsePlayerHubSlug } from "@/lib/player-hub"
 import { getEntityLabels } from "@/lib/entity-labels"
 import { paniniPageNounsFor } from "@/lib/panini/label-set"
+import { candySubjectWordFor } from "@/lib/candy/page-nouns"
 import { Section, SectionUnavailable, StatCell, RECENT_LOW_TOTAL_LABEL, fmvTotalSub, recentLowTotalSub, fmtCount, fmtUsd, relTime } from "@/components/entity/_shared"
 import EditionsGridPaginated, { type EditionTile } from "@/components/entity/EditionsGridPaginated"
 import { buildPlayerSetCards } from "@/lib/player-page-view"
@@ -412,7 +413,9 @@ export async function generateMetadata(props: { params: Promise<{ collection: st
   if (!detail) return NOT_FOUND_METADATA
   // Same cache()'d read the page body makes (lib/panini/label-set.ts): no second round trip.
   const paniniNouns = collection === "panini-blockchain" ? await paniniPageNounsFor("player_name", detail.name) : null
-  return playerPageMetadata(detail as unknown as Record<string, unknown>, collection, slug, paniniNouns?.labelSet ?? null, paniniNouns?.subjectWord ?? null)
+  // Candy (2026-12-28): a NASCAR page is a driver's; its brand says so.
+  const subjectWord = paniniNouns?.subjectWord ?? (collection === "candy-mlb" ? await candySubjectWordFor(detail.name) : null)
+  return playerPageMetadata(detail as unknown as Record<string, unknown>, collection, slug, paniniNouns?.labelSet ?? null, subjectWord)
 }
 
 // ── Page ────────────────────────────────────────────────────────────────────
@@ -442,8 +445,10 @@ export default async function PlayerPage(props: { params: Promise<{ collection: 
   // A sports line's league may call its people something else: a Racing page is a
   // Driver's, a WWE page a Superstar's (2026-12-24, same cached reads).
   const paniniNouns = collection === "panini-blockchain" ? await paniniPageNounsFor("player_name", detail.name) : null
+  // Candy (2026-12-28): a NASCAR page is a driver's; its brand says so.
+  const subjectWord = paniniNouns?.subjectWord ?? (collection === "candy-mlb" ? await candySubjectWordFor(detail.name) : null)
   const paniniLabelSet = paniniNouns?.labelSet ?? null
-  const labels = getEntityLabels(collection, paniniLabelSet, paniniNouns?.subjectWord ?? null)
+  const labels = getEntityLabels(collection, paniniLabelSet, subjectWord)
   const isCharacter = detail.is_character === true || paniniLabelSet === "entertainment" || paniniLabelSet === "music"
   // Panini (entity pages opened 2026-09-27): no `sales` rows, and the bridge has
   // no floor source, so floor_total_usd is the FMV total restated (COALESCE in

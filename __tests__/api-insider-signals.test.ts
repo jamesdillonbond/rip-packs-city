@@ -96,21 +96,42 @@ describe("GET /api/insider-signals — legacy pool read (authed)", () => {
   })
 })
 
+const row = (id: string) => ({ id, alert_type: "unusual_edition_volume", evidence_jsonb: {} })
+const sweep = (id: string, buyer: string, first: string, last: string, moments: number) => ({
+  id,
+  alert_type: "floor_sweep",
+  generated_at: last,
+  evidence_jsonb: { buyer_address: buyer, collection_slug: "nba_top_shot", first_buy: first, last_buy: last, moments },
+})
+
 describe("GET /api/insider-signals — limit + slug handling", () => {
-  it("defaults the limit to 8 when absent or unparseable", async () => {
-    await GET(req("https://t/api/insider-signals?collection=nba-top-shot"))
-    expect(state.rpcArgs.p_limit).toBe(8)
-    await GET(req("https://t/api/insider-signals?collection=nba-top-shot&limit=abc"))
-    expect(state.rpcArgs.p_limit).toBe(8)
+  const got = async (q: string) => (await (await GET(req(`https://t/api/insider-signals?collection=nba-top-shot${q}`))).json()).alerts
+
+  it("returns 8 when the limit is absent or unparseable", async () => {
+    state.rpc = { data: Array.from({ length: 50 }, (_, i) => row(`r${i}`)), error: null }
+    expect(await got("")).toHaveLength(8)
+    expect(await got("&limit=abc")).toHaveLength(8)
   })
 
   it("clamps the limit to [1, 50]", async () => {
-    await GET(req("https://t/api/insider-signals?collection=nba-top-shot&limit=999"))
-    expect(state.rpcArgs.p_limit).toBe(50)
-    await GET(req("https://t/api/insider-signals?collection=nba-top-shot&limit=0"))
-    expect(state.rpcArgs.p_limit).toBe(1)
-    await GET(req("https://t/api/insider-signals?collection=nba-top-shot&limit=-5"))
-    expect(state.rpcArgs.p_limit).toBe(1)
+    state.rpc = { data: Array.from({ length: 50 }, (_, i) => row(`r${i}`)), error: null }
+    expect(await got("&limit=999")).toHaveLength(50)
+    expect(await got("&limit=0")).toHaveLength(1)
+    expect(await got("&limit=-5")).toHaveLength(1)
+  })
+
+  // 2026-12-28: the overview listed one buyer's burst twice, as 244 and as 119 Moments.
+  it("one burst takes one of the slots, and the freed slot goes to the next signal", async () => {
+    state.rpc = {
+      data: [
+        sweep("full", "0xa", "2026-12-29T04:48:30Z", "2026-12-29T04:54:18Z", 244),
+        sweep("early", "0xa", "2026-12-29T04:48:30Z", "2026-12-29T04:53:58Z", 119),
+        row("next"),
+      ],
+      error: null,
+    }
+    expect((await got("&limit=2")).map((a: any) => a.id)).toEqual(["full", "next"])
+    expect(state.rpcArgs.p_limit).toBe(50) // the whole pool, or a repeat would leave the panel short
   })
 
   it("maps ufc -> ufc_strike (the DB slug the detectors run against)", async () => {

@@ -60,9 +60,9 @@ export default function SniperStatsBar(props: {
       <div className="rpc-sn-stats rpc-mono flex items-center gap-6 flex-wrap" data-testid="sniper-stats" style={{ maxWidth: "var(--max-width)", margin: "0 auto", color: "var(--rpc-text-muted)" }}>
         {relativeBoard ? (
           relative.state === "ok" ? (
-            <span><span style={{ color: "var(--rpc-text-primary)", fontWeight: 600 }}>{relative.count}{relative.capped ? "+" : ""}</span> tier-median deals</span>
+            <span><span style={{ color: "var(--rpc-text-primary)", fontWeight: 600 }}>{relative.count}{relative.capped ? "+" : ""}</span> editions asked under their tier&apos;s median</span>
           ) : (
-            <span role="status">{relative.state === "loading" ? "Loading tier-median deals…" : "Tier-median deals unavailable"}</span>
+            <span role="status">{relative.state === "loading" ? "Loading asks…" : "Asks unavailable"}</span>
           )
         ) : (
           <span><span style={{ color: "var(--rpc-text-primary)", fontWeight: 600 }}>{stats.total}</span> {asksBoard ? "listed asks" : "deals"}</span>

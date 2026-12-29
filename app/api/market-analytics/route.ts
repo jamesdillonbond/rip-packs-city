@@ -45,6 +45,39 @@ function getStartDate(period: string): string {
   }
 }
 
+// How long All Day's sale-kind split gets before the plain daily read answers in its place.
+const SALE_KIND_SPLIT_MS = 8_000
+
+type DailyRead = { data: any[] | null; error: { message: string } | null }
+
+/**
+ * All Day's daily volume. The split by how a sale happened reads `source`, which no index carries, so it visits
+ * every sale: over "This year" (280,134 sales on 12-28) it ran past the 30 s limit, two of two, and the whole
+ * request answered 500. The plain daily read has the same totals from an index alone (1.2 s). So a split that fails
+ * or runs long costs the split, not the page; `split: false` says so.
+ */
+async function readAllDayDaily(startIso: string, collectionId: string): Promise<DailyRead & { split: boolean }> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<DailyRead>((resolve) => {
+    timer = setTimeout(
+      () => resolve({ data: null, error: { message: `no answer in ${SALE_KIND_SPLIT_MS} ms` } }),
+      SALE_KIND_SPLIT_MS,
+    )
+  })
+  const split = (await Promise.race([
+    (supabaseAdmin as any).rpc("get_allday_daily_sale_kind_volume", { p_start_iso: startIso }),
+    late,
+  ])) as DailyRead
+  clearTimeout(timer)
+  if (!split.error) return { ...split, split: true }
+  console.log("[market-analytics] saleKindSplit:", split.error.message)
+  const plain = (await (supabaseAdmin as any).rpc("get_daily_marketplace_volume", {
+    p_collection_id: collectionId,
+    p_start_iso: startIso,
+  })) as DailyRead
+  return { ...plain, split: false }
+}
+
 export async function GET(req: NextRequest) {
   const collectionSlug = req.nextUrl.searchParams.get("collection") || "nba-top-shot"
   const period = req.nextUrl.searchParams.get("period") || "30d"
@@ -87,12 +120,13 @@ export async function GET(req: NextRequest) {
     // Breakdown was one row. All Day splits the SAME sales rows by how the sale happened (listing purchase /
     // accepted offer / pack buyback) — totals identical to get_daily_marketplace_volume (16,223 / $14,367.98 over
     // the 30 days to 10-26 from both).
-    const { data: rows, error } = isPinnacle
+    // 2026-12-28: when that split cannot be read, the plain daily read answers and `degraded` names "saleKindSplit".
+    const degraded: string[] = []
+    const allDay = collectionSlug === "nfl-all-day" ? await readAllDayDaily(startIso, collectionId) : null
+    const { data: rows, error } = allDay
+      ? allDay
+      : isPinnacle
       ? await (supabaseAdmin as any).rpc("get_daily_marketplace_volume_pinnacle", {
-          p_start_iso: startIso,
-        })
-      : collectionSlug === "nfl-all-day"
-      ? await (supabaseAdmin as any).rpc("get_allday_daily_sale_kind_volume", {
           p_start_iso: startIso,
         })
       : await (supabaseAdmin as any).rpc("get_daily_marketplace_volume", {
@@ -104,6 +138,8 @@ export async function GET(req: NextRequest) {
       console.error("[market-analytics] daily RPC error:", error.message)
       return NextResponse.json({ error: "Query failed" }, { status: 500 })
     }
+
+    if (allDay && !allDay.split) degraded.push("saleKindSplit")
 
     let totalSales = 0
     let totalVolume = 0
@@ -160,7 +196,6 @@ export async function GET(req: NextRequest) {
     // key named here and keeps the true empty state for one that is not. (This
     // comment said "half the fix — the client still renders an errored panel as
     // an empty one" until 2026-12-24; the client half has since shipped.)
-    const degraded: string[] = []
     function panel(key: string, res: { data?: unknown; error?: unknown } | null | undefined): unknown[] {
       const err = res?.error as { message?: string } | null | undefined
       if (err) {

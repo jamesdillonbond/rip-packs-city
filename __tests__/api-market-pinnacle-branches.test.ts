@@ -77,6 +77,23 @@ describe("GET /api/market — Pinnacle edition path", () => {
     expect(r.discount).toBeNull() // no fmv -> no discount
   })
 
+  // Until 2026-12-28 `?tier=Golden` was accepted and ignored: the whole board came back as if it had matched.
+  it("asks the catalog for the picked variant, one read each for two, and none without a pick", async () => {
+    const asked: unknown[][] = []
+    const spied = () => {
+      const sb = makeSupabaseFixture(threeRenders() as never) as unknown as { from: (t: string) => Record<string, (...a: unknown[]) => unknown> }
+      state.sb = new Proxy(sb, { get: (t, p) => p !== "from" ? (t as never)[p] : (table: string) => {
+        const q = t.from(table); const real = q.ilike
+        q.ilike = (...a: unknown[]) => { if (table === "pinnacle_catalog") asked.push(a); return real.apply(q, a) }
+        return q
+      } })
+    }
+    spied(); await GET(req(`https://t/api/market?collectionId=${PINNACLE}`))
+    expect(asked).toEqual([])
+    spied(); await GET(req(`https://t/api/market?collectionId=${PINNACLE}&tier=Golden,100%25_x`))
+    expect(asked).toEqual([["variant", "GOLDEN"], ["variant", "100\\%\\_X"]])
+  })
+
   it.each([
     ["price_asc", ["p2", "p1", "p3"]],
     ["price_desc", ["p3", "p1", "p2"]],

@@ -1,4 +1,5 @@
 "use client";
+import { PINNACLE_VARIANTS } from "@/lib/pinnacle/variants";
 import React from "react";
 
 import { useEffect, useState, useCallback, useRef, useMemo } from "react";
@@ -117,17 +118,8 @@ const REFRESH_INTERVAL = 30;
 // meant UFC Strike rendered common/uncommon/fandom/rare/legendary/ultimate — five
 // chips that can never match, leaving 515 of its 518 editions unfilterable (UFC is
 // CONTENDER 460 / CHALLENGER 55 / FANDOM 2 / CHAMPION 1). Fixed 2026-08-01.
-// ⚠ Disney Pinnacle's list was hand-written and WRONG (fixed 2026-09-27): it
-// carried "Limited Edition" — an EDITION TYPE, not a variant, so that chip
-// matched nothing — and omitted Silver Sparkle, Luxe Marble, Color Splash,
-// Embellished Enamel and Radiant Chrome (with Silver Sparkle alone 320 listed
-// renders). This is `pinnacle_catalog.variant`, every value with a live listing,
-// most-listed first (measured 2026-09-27; Genesis had none listed).
-export const PINNACLE_VARIANT_TABS = [
-  "all", "Standard", "Digital Display", "Golden", "Silver Sparkle", "Brushed Silver",
-  "Luxe Marble", "Colored Enamel", "Color Splash", "Embellished Enamel", "Radiant Chrome",
-  "Quartis", "Quinova", "Xenith", "Apex",
-] as const;
+// Disney Pinnacle's are its variants (lib/pinnacle/variants.ts, shared with the Market).
+export const PINNACLE_VARIANT_TABS = ["all", ...PINNACLE_VARIANTS] as const;
 type TierTab = string;
 
 const SORT_OPTIONS: { value: SortOption; label: string }[] = [
@@ -1387,11 +1379,16 @@ function SniperMomentsBody() {
         {isGolazos && !loading && (relativeDeals !== null || golazosFallbackOwnsEmpty) && (
           <div style={{ marginBottom: 24 }} data-testid="sniper-relative-board">
             <div className="rpc-hud" style={{ marginBottom: 12, borderColor: `${accent}66`, color: accentText(accent), fontSize: "var(--text-sm)", fontFamily: "var(--font-mono)" }}>
-              DEALS BASED ON TIER MEDIAN PRICING (LIMITED SALES DATA)
+              {/* 2026-12-28: this said DEALS over 200 asks, none of them below its FMV and 146 above twice it.
+                  Golazos sells for a fraction of what is asked, so "under the tier's median ask" is not a discount. */}
+              LOWEST ASK PER EDITION, RANKED AGAINST THE MEDIAN ASK OF ITS TIER. THIS IS NOT A DISCOUNT TO FMV.
+              {!relativeFailed && !!relativeDeals?.length && relativeDeals.every((d) => Number(d.fmv_usd) > 0 && Number(d.ask_price) >= Number(d.fmv_usd)) && (
+                <div data-testid="relative-none-below-fmv" style={{ marginTop: 4 }}>None of the asks listed here is below its FMV right now.</div>
+              )}
             </div>
             <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 260px", gap: 16 }}>
               <div className="rpc-card" style={{ padding: 12, overflow: "auto" }}>
-                <div className="rpc-label" style={{ marginBottom: 8 }}>RELATIVE DEALS · TIER MEDIAN</div>
+                <div className="rpc-label" style={{ marginBottom: 8 }}>LOWEST ASKS BY TIER</div>
                 {relativeLoading || relativeDeals === null ? (
                   <div className="rpc-skeleton" style={{ width: "100%", height: 80 }} />
                 ) : relativeFailed ? (
@@ -1411,8 +1408,9 @@ function SniperMomentsBody() {
                         <th scope="col" style={{ padding: "6px 8px" }}>SET</th>
                         <th scope="col" style={{ padding: "6px 8px" }}>TIER</th>
                         <th scope="col" style={{ padding: "6px 8px", textAlign: "right" }}>ASK</th>
-                        <th scope="col" style={{ padding: "6px 8px", textAlign: "right" }}>TIER MED</th>
-                        <th scope="col" style={{ padding: "6px 8px", textAlign: "right" }}>Δ</th>
+                        <th scope="col" style={{ padding: "6px 8px", textAlign: "right" }}>FMV</th>
+                        <th scope="col" style={{ padding: "6px 8px", textAlign: "right" }}>TIER MEDIAN ASK</th>
+                        <th scope="col" style={{ padding: "6px 8px", textAlign: "right" }}>UNDER MEDIAN</th>
                         <th scope="col" style={{ padding: "6px 8px" }}></th>
                       </tr>
                     </thead>
@@ -1420,6 +1418,7 @@ function SniperMomentsBody() {
                       {relativeDeals.map((d, idx) => {
                         const ask = Number(d.ask_price ?? 0);
                         const med = Number(d.tier_median ?? 0);
+                        const fmv = Number(d.fmv_usd ?? 0);
                         const disc = Number(d.discount_pct ?? 0);
                         return (
                           <tr key={idx} style={{ borderTop: "1px solid var(--rpc-border)" }}>
@@ -1430,8 +1429,9 @@ function SniperMomentsBody() {
                             <td style={{ padding: "6px 8px", color: "var(--rpc-text-muted)" }}>{d.set_name ?? "—"}</td>
                             <td style={{ padding: "6px 8px", color: accentText(accent), textTransform: "uppercase" }}>{d.tier ?? "—"}</td>
                             <td style={{ padding: "6px 8px", textAlign: "right" }}>${ask.toFixed(2)}</td>
+                            <td style={{ padding: "6px 8px", textAlign: "right" }}>{fmv > 0 ? `$${fmv.toFixed(2)}` : "—"}</td>
                             <td style={{ padding: "6px 8px", textAlign: "right", color: "var(--rpc-text-muted)" }}>${med.toFixed(2)}</td>
-                            <td style={{ padding: "6px 8px", textAlign: "right", color: accentText("#00e882") }}>{disc}%</td>
+                            <td style={{ padding: "6px 8px", textAlign: "right", color: "var(--rpc-text-muted)" }}>{disc}%</td>
                             <td style={{ padding: "6px 8px" }}>
                               {(() => {
                                 // The SAME dead-link filter every other listing link uses

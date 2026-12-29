@@ -10,6 +10,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest"
 // been answering `count: 0, deals: []` for the other five. `book` is that read's answer.
 
 const state: { data: any; error: any } = { data: [], error: null }
+const rpcArgs: { last: any } = { last: null }
 const book: { data: any; error: any; reads: number; filters: string[] } = { data: [{ edition_id: "e1" }], error: null, reads: 0, filters: [] }
 
 vi.mock("@/lib/supabase", () => {
@@ -22,7 +23,7 @@ vi.mock("@/lib/supabase", () => {
   }
   return {
     supabaseAdmin: {
-      rpc: async () => ({ data: state.data, error: state.error }),
+      rpc: async (_n: string, args: any) => { rpcArgs.last = args; return { data: state.data, error: state.error } },
       from: (t: string) => { book.filters.push(`from ${t}`); return chain },
     },
   }
@@ -60,6 +61,21 @@ describe("GET /api/relative-deals", () => {
     expect(body.count).toBe(1)
     expect(body.deals).toHaveLength(1)
     expect(book.reads).toBe(0)
+  })
+
+  // 2026-12-28: twenty listed copies of one edition were twenty "deals".
+  it("answers one row per edition, its cheapest ask, and the limit counts editions", async () => {
+    state.data = [
+      { edition_key: "7", nft_id: "a", ask_price: 1.4 },
+      { edition_key: "7", nft_id: "b", ask_price: 1.5 },
+      { edition_key: "9", nft_id: "c", ask_price: 2 },
+      { edition_key: "7", nft_id: "d", ask_price: 3 },
+      { edition_key: "11", nft_id: "e", ask_price: 3 },
+    ]
+    const read = async (q: string) => (await (await GET(req(`https://t/api/relative-deals?collection=laliga-golazos${q}`))).json()).deals.map((d: any) => d.nft_id)
+    expect(await read("")).toEqual(["a", "c", "e"])
+    expect(await read("&limit=2")).toEqual(["a", "c"])
+    expect(rpcArgs.last.p_limit).toBe(1000) // the listings, not the editions asked for
   })
 
   it("500s on an RPC error", async () => {

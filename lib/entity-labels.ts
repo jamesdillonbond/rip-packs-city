@@ -121,7 +121,7 @@ export function getEntityLabels(collectionUrlSlug: string, labelSet?: PaniniLabe
     return withSubjectWord(PANINI_SPORTS, subjectWord)
   }
   // Candy MLB sells cards too (Trevor, 2026-11-25: "use "cards" for panini and candy").
-  if (collectionUrlSlug === "candy-mlb") return PANINI_SPORTS
+  if (collectionUrlSlug === "candy-mlb") return withSubjectWord(PANINI_SPORTS, subjectWord)
   if (collectionUrlSlug === "ufc" || collectionUrlSlug === "ufc-strike") return UFC
   return SPORTS
 }

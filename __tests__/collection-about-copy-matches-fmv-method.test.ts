@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { stripComments } from "../scripts/lib/strip-comments.mjs"
+import { COLLECTION_TIERS } from "@/lib/collection-tiers"
 
 /**
  * 2026-10-22: the overview About panels claimed FMV never uses asks ("never ask prices", "not ask
@@ -31,6 +32,16 @@ describe("overview About copy agrees with the FMV method", () => {
   })
   it("CONTROL: the methodology page still describes pricing from a listing", () => {
     expect(method).toContain("Priced from a listing.")
+  })
+  // 2026-12-28: the Golazos panel named a Fandom tier it has never had (its fourth is Common, 125 editions) and said
+  // its sniper reads "the edition's recent median sale". get_relative_deals compares asks with the tier's median ask.
+  it("Golazos names its own four tiers, and the comparison its sniper makes", () => {
+    const golazos = block.slice(block.indexOf('"laliga-golazos"'), block.indexOf('"candy-mlb"'))
+    expect(golazos.length).toBeGreaterThan(300)
+    expect(golazos).not.toMatch(/fandom/i)
+    expect(golazos).not.toMatch(/median sale/i)
+    for (const t of COLLECTION_TIERS["laliga-golazos"]) expect(golazos).toMatch(new RegExp(t, "i"))
+    expect(golazos).toContain("median ask of the same tier")
   })
   it("no sniper promise of a primary market it does not read", () => {
     expect(block).not.toMatch(/pack-era primary market/i)

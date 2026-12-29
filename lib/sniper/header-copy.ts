@@ -36,6 +36,9 @@ export const SNIPER_SUBTITLE_PINNACLE = "PRICE DROPS — PINS LISTED BELOW THEIR
 /** UFC Strike (2026-11-26): every live Aptos ask, not "deals below FMV" — UFC FMV is capped at the live ask. */
 export const SNIPER_SUBTITLE_UFC_APTOS = "EVERY APTOS ASK ON RARIBLE — AGAINST RPC FMV"
 
+/** LaLiga Golazos (2026-12-28): nothing is listed below FMV there; the board ranks asks against their tier. */
+export const SNIPER_SUBTITLE_GOLAZOS = "LOWEST ASKS FOR THEIR TIER — WITH RPC FMV BESIDE EACH"
+
 /**
  * Subtitle for the Sniper header.
  *
@@ -57,5 +60,6 @@ export function sniperSubtitle(collectionUrlSlug: string, isPinnacle: boolean): 
     )
   }
   if (collectionUrlSlug === "ufc" || collectionUrlSlug === "ufc-strike") return SNIPER_SUBTITLE_UFC_APTOS
+  if (collectionUrlSlug === "laliga-golazos") return SNIPER_SUBTITLE_GOLAZOS
   return isPinnacle ? SNIPER_SUBTITLE_PINNACLE : SNIPER_SUBTITLE_DEFAULT
 }

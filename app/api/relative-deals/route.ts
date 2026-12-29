@@ -17,6 +17,22 @@ import { hasOpenEditionBook, NO_EDITION_BOOK } from "@/lib/market/edition-book"
 
 export const dynamic = "force-dynamic"
 
+// The RPC ranks LISTINGS, cheapest first inside a tier, so an edition with twenty copies listed took twenty rows.
+// Read 2026-12-28 on Golazos: 1,000 rows were 273 editions, and 200 rows held none asked below its own FMV. The
+// answer is one row per edition, its cheapest ask; the pool is read wide because the repeats go after the read.
+const LISTING_POOL = 1000
+
+function cheapestPerEdition(rows: any[]): any[] {
+  const seen = new Set<string>()
+  return rows.filter((r) => {
+    const key = r?.edition_key
+    if (key == null) return true
+    if (seen.has(String(key))) return false
+    seen.add(String(key))
+    return true
+  })
+}
+
 export async function GET(req: NextRequest) {
   const slug = req.nextUrl.searchParams.get("collection") ?? ""
   const minDiscountRaw = req.nextUrl.searchParams.get("minDiscount")
@@ -42,13 +58,13 @@ export async function GET(req: NextRequest) {
   const { data, error } = await boundedRead(supabaseAdmin.rpc("get_relative_deals", {
     p_collection_id: collectionId,
     p_min_discount: minDiscount,
-    p_limit: limit,
+    p_limit: LISTING_POOL,
   }), "api/relative-deals/get_relative_deals")
   if (error) {
     return apiErrorResponse(error, "api/relative-deals")
   }
 
-  const deals = Array.isArray(data) ? data : []
+  const deals = cheapestPerEdition(Array.isArray(data) ? data : []).slice(0, limit)
   // An empty ranking has two meanings: no ask sits under its tier median, or there is no book to
   // rank (Top Shot, Pinnacle, UFC Strike, Panini and Candy on 2026-12-04). Only the first is
   // "0 deals"; the second is refused, and a probe that fails is a failed read, not either answer.

@@ -20,6 +20,8 @@ const LIVE_TIERS: Record<string, string[]> = {
   // metadata, public.ufc_chain_set_metadata). The old pin (CONTENDER / CHALLENGER /
   // FANDOM / CHAMPION) matched the DB, but the DB tiers were fabricated by RPC from
   // edition size — "live" must mean the chain, not our own invented copy.
+  // Measured 2026-12-28 on mv_candy_market_board; 524 of 5,238 listings have no tier.
+  "candy-mlb": ["COMMON", "UNCOMMON", "RARE", "LEGENDARY", "EPIC"],
   ufc: ["COMMON", "UNCOMMON", "RARE", "EPIC", "CHAMPION", "ULTIMATE", "FANDOM"],
 }
 

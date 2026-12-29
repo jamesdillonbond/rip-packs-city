@@ -3,7 +3,7 @@
 // Server read behind lib/candy/issue-packs.ts (2026-12-24): one 30-minute answer for every DC single-comic pack.
 // null = the read failed: the caller leaves the figure out or says so, never "this pack has no value".
 
-import { unstable_cache } from "next/cache"
+import { keptReader } from "@/lib/analytics/kept-read"
 import { supabaseAdmin } from "@/lib/supabase"
 import { boundedRead } from "@/lib/api/bounded-read"
 import { toIssuePacks, type IssuePack } from "@/lib/candy/issue-packs"
@@ -20,7 +20,17 @@ export async function computeIssuePacks(db: Db): Promise<IssuePack[]> {
   return packs
 }
 
-const cached = unstable_cache(() => computeIssuePacks(supabaseAdmin), ["candy-issue-packs-v1"], { revalidate: 1800, tags: ["candy-pack-pulls"] })
+// Never served past two hours old (2026-12-28), for the reason given in lib/candy/pack-pull-server.ts.
+const kept = keptReader<{ packs: IssuePack[]; readAt: number }>({
+  // Bump when IssuePack changes shape: nothing else retires a kept copy.
+  cacheKey: "candy-issue-packs-v2",
+  label: "candy/issue-packs",
+  keepSeconds: 1800,
+  maxAgeMs: 2 * 60 * 60_000,
+  read: async () => ({ packs: await computeIssuePacks(supabaseAdmin), readAt: Date.now() }),
+  readAtMs: (v) => (typeof v?.readAt === "number" ? v.readAt : null),
+})
+const cached = async () => (await kept("all")).packs
 
 export async function readIssuePacks(load: () => Promise<IssuePack[]> = cached): Promise<IssuePack[] | null> {
   try {

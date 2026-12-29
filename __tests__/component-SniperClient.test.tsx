@@ -1076,6 +1076,8 @@ describe("SniperClient — the populated relative-deals table", () => {
 
     expect(await screen.findByText(/Vinicius Jr/i)).toBeTruthy()
     expect(screen.queryByText(/Benchmark data may be too thin/i)).toBeNull()
+    // Asked 12 against an FMV of 30: this one IS below FMV, so nothing may say that none is.
+    expect(screen.queryByTestId("relative-none-below-fmv")).toBeNull()
   })
 })
 
@@ -1103,6 +1105,16 @@ describe("SniperClient — the Golazos tier-median board owns the empty state (2
     })
     render(<SniperClient />)
   }
+
+  // 2026-12-28: asks at two to six times FMV were listed as "deals", 94 % off, with no FMV beside them.
+  it("an ask above FMV shows that FMV, is called no deal, and the board says none is below", async () => {
+    mount(() => ({ ok: true, status: 200, json: async () => ({ deals: [{ ...row, ask_price: 12, fmv_usd: 4.25 }] }) }))
+    await screen.findByText(/Vinicius Jr/i)
+    const board = screen.getByTestId("sniper-relative-board")
+    expect(board.textContent).toContain("$4.25")
+    expect(screen.getByTestId("relative-none-below-fmv")).toBeTruthy()
+    expect(board.textContent).not.toMatch(/\bdeals?\b/i)
+  })
 
   it("with tier-median deals listed, nothing says the floor is quiet", async () => {
     mount(() => ({ ok: true, status: 200, json: async () => ({ deals: [row] }) }))
