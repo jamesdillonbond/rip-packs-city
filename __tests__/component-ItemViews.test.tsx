@@ -275,6 +275,22 @@ describe("ItemMarket", () => {
     expect(out).not.toContain('data-fact="rating-filter-coverage"')
   })
 
+  it("MFL sales: the open list never counts every sale, and still offers the next page (2026-12-29)", async () => {
+    const full = Array.from({ length: 50 }, (_, i) => ({ ...sale, nft_id: i + 1, transaction_hash: `t${i}` }))
+    reads.sales.mockResolvedValue({ ok: true, value: { rows: full, total: null } })
+    for (const searchParams of [{ view: "sales" }, { view: "sales", kind: "club" }]) {
+      reads.sales.mockClear()
+      const out = await html(ItemMarket({ collection: mfl, searchParams }))
+      expect(reads.sales.mock.calls[0][1]).toMatchObject({ count: false })
+      expect(out).toContain("Older →")
+      expect(out).not.toContain(" total<")
+    }
+    // CONTROL: a filtered list reads few rows, so it keeps its total.
+    reads.sales.mockClear()
+    await html(ItemMarket({ collection: mfl, searchParams: { view: "sales", kind: "player", min: "85" } }))
+    expect(reads.sales.mock.calls[0][1]).toMatchObject({ count: true })
+  })
+
   it("MFL sales: a rating filter says older sales without a recorded rating are left out (2026-12-18); no filter, no note", async () => {
     reads.sales.mockResolvedValue({ ok: true, value: { rows: [], total: 0 } })
     const filtered = await html(ItemMarket({ collection: mfl, searchParams: { kind: "player", min: "85" } }))

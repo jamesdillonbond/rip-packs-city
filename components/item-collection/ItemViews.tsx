@@ -1199,7 +1199,10 @@ async function MflSales({ cid, searchParams }: { cid: string; searchParams: SP }
   const max = intOrNull(one(searchParams.max))
   const sort = one(searchParams.sort) === "price" ? "price" : "recent"
   const per = 50
-  const res = await readSales(cid, { kind, minOverall: min, maxOverall: max, sort, limit: per, offset: (page - 1) * per, days: sort === "price" ? 30 : undefined })
+  // 2026-12-29: no total on the open list. Counting walked every MFL sale on each view (2.5 s on average, 28 s at
+  // worst); the pager works from a full page. A rating or 30-day filter still counts: it reads few rows.
+  const narrowed = min != null || max != null || sort === "price"
+  const res = await readSales(cid, { kind, minOverall: min, maxOverall: max, sort, limit: per, offset: (page - 1) * per, days: sort === "price" ? 30 : undefined, count: narrowed })
   const href = (p: Record<string, string | number | null>) => {
     const u = new URLSearchParams({ view: "sales" })
     for (const [k, v] of Object.entries({ kind, min, max, sort: sort === "recent" ? null : sort, page: null, ...p })) if (v !== null && v !== undefined && v !== "") u.set(k, String(v))
