@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-28 · 5:10 PM PT — 🖥 CODE — The X top-sales image retries a dead arweave.net art link on Candy's own gateway, and a Candy comic card shows a short title (scheduled X draft task; Trevor 12-28: "Yes do that")
+
+- `scripts/social/x-image.mjs`: `imageData()` retries a failed `arweave.net/<tx>` read at `permaweb.candy.io/<tx>` (the same file) before a card goes name-only — the 8 AM Monday image had a blank Superman (1939-2011) #1 tile. A card with no player splits its set at the first "(" into title + set, so "Superman" is no longer cut off. Tested with arweave forced to 404 (art still found) and a non-arweave failure (still null). Script-only; no DB, no route. Revert: `git revert` the commit "social: x-image retries dead arweave art on Candy gateway".
+
 ### 2026-12-28 · 1:05 AM PT — 📄 DOCS — Overnight pass: GREEN, nothing shipped (scheduled, cloud clone; review + docs only)
 
 - **Health.** Security `[]` x4, stalled `[]`, trust 44 of 44 ok, `public_board_slow_count` 0, kills 8 in 24 h (10 the day before). Prod `f1303fe` READY. Vercel 10 error groups in 3 h, 1 or 2 each, all tracked.
