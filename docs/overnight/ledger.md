@@ -16,6 +16,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 - **What:** `pack_distributions.metadata.number_of_pack_slots` was a JSON null on 425 packs, which the EV refresh reads as 1. Filled 423 (170 from opened packs, 253 from Atlas's own counts; range 1 to 8). Two have neither source and stay null.
 - **Takes effect** at the 8:25 AM tick of `rpc-atlas-pack-ev`. Before, dist 8548 (2026 NBA Finals Standard, 6 Moments) read $1.40 against a $18.70 ask.
+- **Checked after the 8:25 AM tick:** 204 of the 213 packs with a live EV were re-priced; dist 8548 went $1.40 → $8.38 (opened packs average $10.47). Median EV over ask 0.082 → 0.134, highest 0.80, none positive.
 - **Not done:** part 2 of `docs/pending-sql/20261228-topshot-pack-slots-null-key-backfill.sql`, the hourly function change that stops a new null from being skipped, is still waiting.
 - **Revert:** `UPDATE pack_distributions SET metadata = metadata - 'slots_source' - 'slots_filled_on' || '{"number_of_pack_slots": null}'::jsonb WHERE metadata->>'slots_filled_on' = '2026-12-28';`
 
