@@ -184,21 +184,12 @@ async function runMonitor(): Promise<NextResponse> {
   }
 
   try {
-    const [latestFmvRes, latestSaleRes, editionsCountRes, orphanSetRes, orphanPlayerRes] =
+    const [latestFmvRes, editionsCountRes, orphanSetRes, orphanPlayerRes] =
       await Promise.all([
         supabaseAdmin
           .from("fmv_snapshots")
           .select("computed_at")
           .order("computed_at", { ascending: false })
-          .limit(1),
-        supabaseAdmin
-          .from("sales")
-          .select("sold_at")
-          .gte(
-            "sold_at",
-            new Date(Date.now() - LAST_SALE_WINDOW_DAYS * 86400_000).toISOString()
-          )
-          .order("sold_at", { ascending: false })
           .limit(1),
         supabaseAdmin
           .from("editions")
@@ -225,8 +216,22 @@ async function runMonitor(): Promise<NextResponse> {
     const staleMinutes = Math.round((now - latestFmvMs) / 60000);
     const isStale = staleMinutes > STALE_THRESHOLD_MINUTES;
 
-    const latestSaleAt = latestSaleRes.data?.[0]?.sold_at ?? null;
-    // NOTE: null here now means "no sale inside LAST_SALE_WINDOW_DAYS", NOT
+    // 2026-12-28: read ONLY when FMV is stale, the one case its answer is used. It ran on every tick and
+    // was the whole cost of the route (median 18 s), and 28 of 160 ticks hit the 30 s limit — a failed
+    // read this route then described as "none in the last 2d".
+    const latestSaleRes = isStale
+      ? await supabaseAdmin
+          .from("sales")
+          .select("sold_at")
+          .gte(
+            "sold_at",
+            new Date(Date.now() - LAST_SALE_WINDOW_DAYS * 86400_000).toISOString()
+          )
+          .order("sold_at", { ascending: false })
+          .limit(1)
+      : null;
+    const latestSaleAt = latestSaleRes?.data?.[0]?.sold_at ?? null;
+    // NOTE: with last_sale_status "read", null here means "no sale inside LAST_SALE_WINDOW_DAYS", NOT
     // "unknown" and NOT "no sales ever" — the read is deliberately bounded (see
     // the constant). Callers get last_sale_window_days alongside so the two are
     // distinguishable; every message below says "in Nd" rather than implying an
@@ -234,8 +239,15 @@ async function runMonitor(): Promise<NextResponse> {
     const lastSaleAge = latestSaleAt
       ? Math.round((now - new Date(latestSaleAt).getTime()) / 60000)
       : null;
+    const lastSaleStatus: "not_needed" | "failed" | "read" = !latestSaleRes
+      ? "not_needed"
+      : latestSaleRes.error
+        ? "failed"
+        : "read";
     const lastSaleText =
-      lastSaleAge != null
+      lastSaleStatus === "failed"
+        ? "unknown (the read failed)"
+        : lastSaleAge != null
         ? `${lastSaleAge} min ago`
         : `none in the last ${LAST_SALE_WINDOW_DAYS}d`;
 
@@ -278,7 +290,7 @@ async function runMonitor(): Promise<NextResponse> {
       });
     } else {
       console.log(
-        `[stale-fmv-monitor] OK — FMV ${staleMinutes} min old, ${totalEditions ?? "unknown"} editions, last sale ${lastSaleText}`
+        `[stale-fmv-monitor] OK — FMV ${staleMinutes} min old, ${totalEditions ?? "unknown"} editions`
       );
     }
 
@@ -317,10 +329,12 @@ async function runMonitor(): Promise<NextResponse> {
       fmv_staleness_minutes: staleMinutes,
       fmv_threshold_minutes: STALE_THRESHOLD_MINUTES,
       total_editions: totalEditions,
-      // null = no sale inside the window below, NOT "unknown". Ship the window
-      // with the value so a consumer can tell those apart.
+      // null + status "read" = no sale inside the window below. Ship the window and the
+      // status with the value so a consumer can tell the cases apart.
       last_sale_age_minutes: lastSaleAge,
       last_sale_window_days: LAST_SALE_WINDOW_DAYS,
+      // "not_needed" = FMV is fresh, so nothing was read; "failed" = the read failed.
+      last_sale_status: lastSaleStatus,
       // null = the check could not be evaluated (NOT "ok", NOT "violated").
       data_integrity_ok: dataIntegrityOk,
       data_integrity_checked: integrityChecked,

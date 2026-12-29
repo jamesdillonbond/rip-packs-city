@@ -136,6 +136,20 @@ export function gachaCohortsQueryId(env: Record<string, string | undefined> = pr
   return v && /^\d+$/.test(v) ? v : null
 }
 
+/**
+ * Days a run must ask for so the newest stored pull date and today's newest CLOSED one (8 days ago, UTC) leave no gap.
+ * 2026-12-28: the lane sat on Dune's spent monthly credits from 12-14 to 01-14, and a run always asked for 3 days, so
+ * the four weeks in between would never have been loaded. Never fewer than requested; MAX_DAYS_BACK still caps it.
+ */
+export function daysBackToCloseGap(requested: number, newestStored: string | null, now: Date): number {
+  if (!newestStored) return requested
+  const newest = Date.parse(`${newestStored.slice(0, 10)}T00:00:00Z`)
+  if (!Number.isFinite(newest)) return requested
+  const newestClosed = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - 8 * 86_400_000
+  const missing = Math.round((newestClosed - newest) / 86_400_000)
+  return Math.min(MAX_DAYS_BACK, Math.max(requested, missing))
+}
+
 /** Clamp a requested days_back to [1, MAX_DAYS_BACK]; anything unparseable is the daily default. */
 export function clampDaysBack(raw: string | null | undefined): number {
   const n = Number(raw)

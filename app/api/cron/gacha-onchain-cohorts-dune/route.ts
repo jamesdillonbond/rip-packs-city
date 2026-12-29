@@ -3,7 +3,8 @@
 // The Dune lane behind the public on-chain gacha returns board (/insights/gacha), Courtyard first. PUBLIC POLYGON DATA
 // ONLY — no platform API (docs/strategy/features/gacha-and-vaulted-cards.md).
 //
-//   POST /api/cron/gacha-onchain-cohorts-dune              daily: the last DAILY_DAYS_BACK closed pull dates
+//   POST /api/cron/gacha-onchain-cohorts-dune              daily: the last DAILY_DAYS_BACK closed pull dates,
+//                                                          or back to the newest stored one if that is further
 //   POST /api/cron/gacha-onchain-cohorts-dune?days_back=60 one-time backfill (clamped to MAX_DAYS_BACK)
 //   Auth: Bearer ${INGEST_SECRET_TOKEN} or ${CRON_SECRET}
 //
@@ -24,7 +25,7 @@ import { NextRequest, NextResponse, after } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
 import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat"
 import { readDuneBudget, logDuneBudgetStop, recordDuneUsage } from "@/lib/dune/budget"
-import { clampDaysBack, COHORT_FLOOR, gachaCohortsQueryId, normalizeCohortRow, type GachaCohortRow } from "@/lib/dune/gacha-onchain-cohorts"
+import { clampDaysBack, COHORT_FLOOR, daysBackToCloseGap, gachaCohortsQueryId, normalizeCohortRow, type GachaCohortRow } from "@/lib/dune/gacha-onchain-cohorts"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 800
@@ -70,7 +71,8 @@ async function logRun(startedAt: string, ok: boolean, found: number, written: nu
 async function run(req: NextRequest) {
   if (!authed(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   const url = new URL(req.url)
-  const daysBack = clampDaysBack(url.searchParams.get("days_back"))
+  const requestedDaysBack = clampDaysBack(url.searchParams.get("days_back"))
+  let daysBack = requestedDaysBack
   const startedAt = new Date().toISOString()
   await writeInvocationHeartbeat({ pipeline: PIPELINE, startedAtMs: Date.parse(startedAt) })
 
@@ -96,6 +98,18 @@ async function run(req: NextRequest) {
     return NextResponse.json({ ok: budget.read === "ok", skipped: "budget", reason: stopReason }, { status: 202 })
   }
 
+  // An unreadable newest date stops the run: asking for 3 days across a gap is how the gap becomes permanent.
+  const { data: newestRows, error: newestErr } = await supabaseAdmin
+    .from("gacha_onchain_cohorts")
+    .select("pull_date")
+    .order("pull_date", { ascending: false })
+    .limit(1)
+  if (newestErr) {
+    await logRun(startedAt, false, 0, 0, `newest stored pull date: ${newestErr.message}`, { days_back: daysBack })
+    return NextResponse.json({ ok: false, error: "newest_pull_date_unreadable" }, { status: 503 })
+  }
+  daysBack = daysBackToCloseGap(requestedDaysBack, (newestRows?.[0]?.pull_date as string | undefined) ?? null, new Date())
+
   const proxy = (path: string, init?: RequestInit) =>
     fetch(`${proxyUrl.replace(/\/+$/, "")}${path}`, {
       ...init,
@@ -106,7 +120,7 @@ async function run(req: NextRequest) {
 
   after(async () => {
     const t0 = Date.now()
-    const extra: Record<string, unknown> = { query_id: queryId, days_back: daysBack }
+    const extra: Record<string, unknown> = { query_id: queryId, days_back: daysBack, days_back_requested: requestedDaysBack }
     let found = 0
     let written = 0
     let unparsed = 0

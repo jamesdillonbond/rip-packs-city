@@ -6,9 +6,9 @@ import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest"
 // before any DB/upstream work. Tokens are set below so the handler exercises its
 // real comparison branch (the route module is imported dynamically afterwards).
 //
-// Success path is SYNCHRONOUS: after auth, the route awaits a Promise.all of 5
-// reads (@supabase/supabase-js createClient) — latest FMV computed_at, latest
-// sale sold_at, and three editions count(*)s — then returns 200 with a computed
+// Success path is SYNCHRONOUS: after auth, the route awaits a Promise.all of 4
+// reads (@supabase/supabase-js createClient) — latest FMV computed_at and three
+// editions count(*)s, plus the latest sale when FMV is stale — then returns 200 with a computed
 // staleness verdict. The createClient stub is a self-referential chain whose
 // thenable resolves a fixture supplying BOTH the latest-row data ({ computed_at,
 // sold_at }) and count:0, so a recent computed_at drives status:"ok" and 0
@@ -16,11 +16,12 @@ import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest"
 // stubbed inert (only the stale branch would call it).
 
 const RECENT_ISO = new Date().toISOString()
+const OLD_ISO = new Date(Date.now() - 200 * 60_000).toISOString() // past the 45 min threshold
 // Records every .gte() so the bounded-window assertion below can inspect it.
 const gteCalls: Array<{ col: string; val: string }> = []
 // The five Promise.all reads share one thenable; `resState` lets a test either
 // return a single default for every read, OR a sequenced queue (in read order:
-// latestFmv, latestSale, editionsCount, orphanSet, orphanPlayer) so distinct
+// latestFmv, editionsCount, orphanSet, orphanPlayer, then latestSale only when stale) so distinct
 // count/data/error/throw outcomes can be driven per read.
 const resState: { def: any; queue: any[] | null; i: number } = {
   def: { data: [{ computed_at: RECENT_ISO, sold_at: RECENT_ISO }], count: 0, error: null },
@@ -48,6 +49,8 @@ const sbChain: any = {
 vi.mock("@supabase/supabase-js", () => ({ createClient: () => sbChain }))
 const opsAlert = vi.hoisted(() => ({ sendOpsAlert: vi.fn(async () => {}) }))
 vi.mock("@/lib/ops-alert", () => opsAlert)
+
+const alertText = () => String((opsAlert.sendOpsAlert.mock.calls as unknown as Array<[{ text: string }]>)[0]?.[0]?.text)
 
 function resetRes() {
   resState.def = { data: [{ computed_at: RECENT_ISO, sold_at: RECENT_ISO }], count: 0, error: null }
@@ -110,6 +113,7 @@ describe("GET /api/cron/stale-fmv-monitor — success path (fresh FMV, clean int
 describe("stale-fmv-monitor — the latest-sale read stays bounded", () => {
   it("applies a sold_at lower bound so partition pruning can work", async () => {
     gteCalls.length = 0
+    resState.def = { data: [{ computed_at: OLD_ISO, sold_at: OLD_ISO }], count: 0, error: null } // stale: the read runs
     await mod.GET(makeReq({ method: "GET", auth: "Bearer test-ingest-token" }))
 
     const soldAtBound = gteCalls.find((c) => c.col === "sold_at")
@@ -159,7 +163,6 @@ describe("GET /api/cron/stale-fmv-monitor — degrade + alert branches", () => {
   it("500s when the latest-FMV read returns an error", async () => {
     resState.queue = [
       { data: null, count: null, error: { message: "fmv read boom" } }, // latestFmv
-      { data: [{ sold_at: RECENT_ISO }], count: null, error: null },
       { data: null, count: 0, error: null },
       { data: null, count: 0, error: null },
       { data: null, count: 0, error: null },
@@ -179,7 +182,6 @@ describe("GET /api/cron/stale-fmv-monitor — degrade + alert branches", () => {
   it("reports data_integrity_ok:false when editions are missing a set/player", async () => {
     resState.queue = [
       { data: [{ computed_at: RECENT_ISO }], count: null, error: null }, // latestFmv fresh
-      { data: [{ sold_at: RECENT_ISO }], count: null, error: null }, // latestSale
       { data: null, count: 24000, error: null }, // total editions
       { data: null, count: 2, error: null }, // orphan set > 0
       { data: null, count: 0, error: null }, // orphan player
@@ -205,7 +207,6 @@ describe("GET /api/cron/stale-fmv-monitor — degrade + alert branches", () => {
   it("reports data_integrity_ok:null — never true — when an orphan count FAILS", async () => {
     resState.queue = [
       { data: [{ computed_at: RECENT_ISO }], count: null, error: null }, // latestFmv fresh
-      { data: [{ sold_at: RECENT_ISO }], count: null, error: null }, // latestSale
       { data: null, count: 24000, error: null }, // total editions
       { data: null, count: null, error: { message: "canceling statement due to statement timeout" } }, // orphan set FAILED
       { data: null, count: 0, error: null }, // orphan player
@@ -228,7 +229,6 @@ describe("GET /api/cron/stale-fmv-monitor — degrade + alert branches", () => {
     // "unknown", or the monitor stops being able to say anything is fine.
     resState.queue = [
       { data: [{ computed_at: RECENT_ISO }], count: null, error: null },
-      { data: [{ sold_at: RECENT_ISO }], count: null, error: null },
       { data: null, count: 24000, error: null },
       { data: null, count: 0, error: null },
       { data: null, count: 0, error: null },
@@ -242,7 +242,6 @@ describe("GET /api/cron/stale-fmv-monitor — degrade + alert branches", () => {
   it("a failed TOTAL-editions count is unknown, not zero", async () => {
     resState.queue = [
       { data: [{ computed_at: RECENT_ISO }], count: null, error: null },
-      { data: [{ sold_at: RECENT_ISO }], count: null, error: null },
       { data: null, count: null, error: { message: "statement timeout" } }, // total editions FAILED
       { data: null, count: 0, error: null },
       { data: null, count: 0, error: null },
@@ -257,16 +256,41 @@ describe("GET /api/cron/stale-fmv-monitor — degrade + alert branches", () => {
 
   it("carries last_sale_age_minutes:null when no sale landed inside the window", async () => {
     resState.queue = [
-      { data: [{ computed_at: RECENT_ISO }], count: null, error: null }, // latestFmv fresh
-      { data: [], count: null, error: null }, // latestSale — none in window
+      { data: [{ computed_at: OLD_ISO }], count: null, error: null }, // latestFmv stale
       { data: null, count: 24000, error: null },
       { data: null, count: 0, error: null },
       { data: null, count: 0, error: null },
+      { data: [], count: null, error: null }, // latestSale — none in window
     ]
     const res = await mod.GET(makeReq({ method: "GET", auth: "Bearer test-ingest-token" }))
     const body = await res.json()
-    expect(body.status).toBe("ok")
+    expect(body.status).toBe("stale")
     expect(body.last_sale_age_minutes).toBeNull()
+    expect(body.last_sale_status).toBe("read")
+    expect(alertText()).toContain("Last sale none in the last 2d")
+  })
+
+  // 2026-12-28: 28 of 160 ticks hit the 30 s limit on this read, and the page would have said "none in the last 2d".
+  it("a FAILED last-sale read is reported as unknown, never as no sales", async () => {
+    resState.queue = [
+      { data: [{ computed_at: OLD_ISO }], count: null, error: null },
+      { data: null, count: 24000, error: null },
+      { data: null, count: 0, error: null },
+      { data: null, count: 0, error: null },
+      { data: null, count: null, error: { message: "canceling statement due to statement timeout" } },
+    ]
+    const res = await mod.GET(makeReq({ method: "GET", auth: "Bearer test-ingest-token" }))
+    const body = await res.json()
+    expect(body.last_sale_status).toBe("failed")
+    expect(alertText()).toContain("unknown (the read failed)")
+    expect(alertText()).not.toContain("none in the last")
+  })
+
+  it("does not read sales at all while FMV is fresh", async () => {
+    gteCalls.length = 0
+    const res = await mod.GET(makeReq({ method: "GET", auth: "Bearer test-ingest-token" }))
+    expect((await res.json()).last_sale_status).toBe("not_needed")
+    expect(gteCalls).toEqual([])
   })
 
   it("500s (status:'error') when a read rejects, hitting the outer catch", async () => {

@@ -45,6 +45,9 @@ export function weekLabel(weekStart: string): string {
   const f = (x: Date) => x.toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" })
   return `${f(d)} – ${f(e)}`
 }
+function dayLabel(date: string): string {
+  return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" })
+}
 function fmtPt(iso: string | null): string {
   if (!iso) return "—"
   return new Date(iso).toLocaleString("en-US", { timeZone: "America/Los_Angeles", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " PT"
@@ -91,7 +94,7 @@ export default function GachaClient({ board, failed = false }: { board: GachaBoa
       {!failed && board.weeks.length > 0 ? (
         <section aria-labelledby="gacha-weeks-h" style={{ marginBottom: 28 }}>
           <h2 id="gacha-weeks-h" style={h2}>By week</h2>
-          <p style={sub}>Pull dates in UTC, Monday to Sunday. A week still filling in is marked; its return is not the headline.</p>
+          <p style={sub}>Pull dates in UTC, Monday to Sunday. A week still filling in is marked; its return is not the headline.{board.lastPullDate ? ` Loaded through ${dayLabel(board.lastPullDate)}.` : ""}</p>
           <div style={{ overflowX: "auto" }}>
             <table style={table}>
               <thead>
@@ -204,7 +207,7 @@ function WeekRow({ w }: { w: GachaWeek }) {
     <tr style={rowStyle}>
       <td style={{ ...td, color: "var(--rpc-text-primary)" }}>
         {weekLabel(w.week_start)}
-        {w.complete ? null : <div style={{ fontSize: 10, color: "var(--rpc-text-muted)" }}>{w.days} of 7 days so far</div>}
+        {w.complete ? null : <div style={{ fontSize: 10, color: "var(--rpc-text-muted)" }}>{w.days} of 7 days loaded</div>}
       </td>
       <td style={tdR}>{fmtInt(w.cards_pulled)}</td>
       <td style={tdR}>{fmtUsd(w.usdc_paid)}</td>

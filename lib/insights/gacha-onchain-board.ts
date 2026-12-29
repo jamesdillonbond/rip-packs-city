@@ -76,6 +76,8 @@ export interface GachaBoard {
   priceOther: (Omit<GachaPricePoint, "price_usd"> & { price_usd: null; points: number }) | null
   /** The complete weeks the price table covers, newest first. */
   priceWeeks: string[]
+  /** Newest pull date held (YYYY-MM-DD), or null. */
+  lastPullDate: string | null
   /** Newest computed_at across the rows read, or null. */
   computedAt: string | null
 }
@@ -110,8 +112,10 @@ export function normalizeWeeklyRow(raw: Record<string, unknown>): GachaWeeklyRow
 export function buildGachaBoard(rows: GachaWeeklyRow[]): GachaBoard {
   const byWeek = new Map<string, GachaWeek>()
   let computedAt: string | null = null
+  let lastPullDate: string | null = null
   for (const r of rows) {
     if (r.computed_at && (!computedAt || r.computed_at > computedAt)) computedAt = r.computed_at
+    if (r.last_pull_date && (!lastPullDate || r.last_pull_date > lastPullDate)) lastPullDate = r.last_pull_date
     let w = byWeek.get(r.week_start)
     if (!w) {
       w = { week_start: r.week_start, days: 0, complete: false, cards_pulled: 0, usdc_paid: 0, cards_sold_back_7d: 0, usdc_back_7d: 0, return_pct: null, sold_back_share: null, relayer_cards: 0, unpaid_cards: 0 }
@@ -169,7 +173,7 @@ export function buildGachaBoard(rows: GachaWeeklyRow[]): GachaBoard {
     p.return_pct = ratio(p.usdc_back_7d, p.usdc_paid)
     p.sold_back_share = ratio(p.cards_sold_back_7d, p.cards_pulled)
   }
-  return { weeks, latestComplete: completeWeeks[0] ?? null, prices, priceOther, priceWeeks, computedAt }
+  return { weeks, latestComplete: completeWeeks[0] ?? null, prices, priceOther, priceWeeks, lastPullDate, computedAt }
 }
 
 /** Monday of the week `weeksBack` weeks before `now` (UTC dates; the view's weeks are date_trunc('week')). */

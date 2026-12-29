@@ -38,7 +38,7 @@ const board = buildGachaBoard([
   row({ price_usd: 2, cards_pulled: 1000, usdc_paid: 2000, cards_sold_back_7d: 900, usdc_back_7d: 1400 }),
   row({ price_usd: 71.1, cards_pulled: 2, usdc_paid: 142.2, cards_sold_back_7d: 2, usdc_back_7d: 100 }),
   row({ path: "relayer", price_usd: 0, cards_pulled: 15607, usdc_paid: null, cards_sold_back_7d: null, usdc_back_7d: null }),
-  row({ week_start: "2026-12-07", days: 2, usdc_back_7d: 1102676 }),
+  row({ week_start: "2026-12-07", days: 2, last_pull_date: "2026-12-08", usdc_back_7d: 1102676 }),
 ])
 const EMPTY = buildGachaBoard([])
 
@@ -73,7 +73,9 @@ describe("GachaClient — figures", () => {
     // (830,677 + 1,400) / (1,102,676 + 2,000) = 75.3 %
     expect(t).toContain("Paid back within 7 days, Nov 30 – Dec 6")
     expect(t).toContain("75.3%")
-    expect(t).toContain("2 of 7 days so far")
+    expect(t).toContain("2 of 7 days loaded")
+    // says where the records stop, so a paused refresh cannot read as a current board
+    expect(t).toContain("Loaded through Dec 8.")
     expect(t).toContain("15,607")
   })
   it("groups small price points into one 'Other prices' row", () => {

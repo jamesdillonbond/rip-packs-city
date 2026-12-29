@@ -14,7 +14,7 @@ import { errorKeepingCode } from "@/lib/error-keeping-code"
 // The writer runs once a day.
 export const revalidate = 3600
 
-const EMPTY: GachaBoard = { weeks: [], latestComplete: null, prices: [], priceOther: null, priceWeeks: [], computedAt: null }
+const EMPTY: GachaBoard = { weeks: [], latestComplete: null, prices: [], priceOther: null, priceWeeks: [], lastPullDate: null, computedAt: null }
 
 export default async function GachaPage() {
   const { data: board, ok } = await fetchBoardForPage<GachaBoard>("Courtyard pull returns", EMPTY, async (db) => {

@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest"
 import {
   clampDaysBack,
   DAILY_DAYS_BACK,
+  daysBackToCloseGap,
   GACHA_COHORTS_SQL,
   gachaCohortsQueryId,
   MAX_DAYS_BACK,
@@ -47,6 +48,17 @@ describe("normalizeCohortRow", () => {
     expect(normalizeCohortRow(ret({ cards_pulled: 1.5 }))).toBeNull()
     expect(normalizeCohortRow(ret({ path: "other" }))).toBeNull()
     expect(normalizeCohortRow(ret({ pull_date: "Dec 5" }))).toBeNull()
+  })
+})
+
+describe("daysBackToCloseGap", () => {
+  const now = new Date("2027-01-14T10:53:00Z") // the newest closed pull date is 01-06
+  it("covers a pause, keeps the daily default, and never exceeds the cap", () => {
+    expect(daysBackToCloseGap(3, "2026-12-07", now)).toBe(30)
+    expect(daysBackToCloseGap(3, "2027-01-05", now)).toBe(3)
+    expect(daysBackToCloseGap(45, "2026-12-07", now)).toBe(45)
+    expect(daysBackToCloseGap(3, "2026-01-01", now)).toBe(MAX_DAYS_BACK)
+    expect(daysBackToCloseGap(3, null, now)).toBe(3)
   })
 })
 

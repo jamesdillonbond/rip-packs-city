@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
   afterCbs: [] as Array<() => unknown>,
   rpc: {} as Record<string, (args: Record<string, unknown>) => { data: unknown; error: { message: string } | null }>,
   rpcCalls: [] as Array<{ name: string; args: Record<string, unknown> }>,
+  newest: { data: [] as Array<{ pull_date: string }> | null, error: null as { message: string } | null },
   upserts: [] as Array<{ table: string; rows: Array<Record<string, unknown>>; onConflict?: string }>,
   upsertResult: null as null | ((rows: unknown[]) => { data: unknown; error: { message: string } | null }),
 }))
@@ -35,6 +36,7 @@ vi.mock("@/lib/supabase", () => ({
       return h ? h(args) : { data: null, error: null }
     },
     from: (table: string) => ({
+      select: () => ({ order: () => ({ limit: async () => state.newest }) }),
       upsert: (rows: Array<Record<string, unknown>>, opts?: { onConflict?: string }) => ({
         select: async () => {
           state.upserts.push({ table, rows, onConflict: opts?.onConflict })
@@ -126,6 +128,7 @@ beforeEach(() => {
   process.env.DUNE_PROXY_SECRET = "s"
   process.env.GACHA_COHORTS_QUERY_ID = "9400001"
   state.afterCbs.length = 0
+  state.newest = { data: [], error: null }
   state.rpc = { dune_budget_status: () => ({ data: BUDGET_OK, error: null }) }
   state.rpcCalls = []
   state.upserts = []
@@ -260,5 +263,22 @@ describe("gacha-onchain-cohorts-dune — walk", () => {
     await runDeferred()
     expect(logArgs().p_ok).toBe(false)
     expect(logArgs().p_error).toMatch(/returned 1 of 2/)
+  })
+  it("asks for every closed day since the newest stored one, not just the daily 3", async () => {
+    const d = new Date(Date.now() - 28 * 86_400_000).toISOString().slice(0, 10)
+    state.newest = { data: [{ pull_date: d }], error: null }
+    const calls = stubProxy({ results: results([ret()]) })
+    await mod.POST(req("?days_back=3"))
+    await runDeferred()
+    expect(JSON.parse(calls.find((c) => c.url.includes("/execute"))?.body ?? "{}").query_parameters.days_back).toBe(20)
+    expect(logArgs().p_extra).toMatchObject({ days_back: 20, days_back_requested: 3 })
+  })
+  it("stops, spending nothing, when the newest stored date cannot be read", async () => {
+    state.newest = { data: null, error: { message: "statement timeout" } }
+    const calls = stubProxy({})
+    const res = await mod.POST(req(""))
+    expect(res.status).toBe(503)
+    expect(calls).toEqual([])
+    expect(logArgs().p_ok).toBe(false)
   })
 })
