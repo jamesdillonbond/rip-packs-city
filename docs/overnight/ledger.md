@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-29 · 3:44 AM PT — The concierge's all-collections price search finds Candy items with no player
+
+- `search_across_collections` matched Candy editions on `player_name` only. It now also matches `editions.name` (Candy only: every other collection's editions have players, All Day's 36 draft vouchers aside) and returns that name as `item`. 102 ms for "Batman" on production. A name matching more than 150 editions is still reported as capped.
+- **Revert:** `git revert` the code commit below this entry. No database change.
+
 ### 2026-12-29 · 3:34 AM PT — Searching the Candy market finds comics and tickets: "Batman" had 1,005 live asks and answered "no listings"
 
 - **The gap:** 4,540 of 7,488 live Candy asks (61 %) are items with no player. The Market's search box and the concierge's listing tool matched `player_name` only, so none of them could be found by name.
