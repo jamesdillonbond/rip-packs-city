@@ -306,7 +306,13 @@ describe("GET /api/market-analytics — degraded panels are named, not silently 
     // attempted was read — not merely the absence of a key.
     install(base)
     const res = await GET(req(url))
-    expect(res.headers.get("Cache-Control")).toContain("s-maxage=300")
+    // 30 days and longer are shared for 30 minutes; a week keeps the 5-minute copy (2026-12-29).
+    expect(res.headers.get("Cache-Control")).toBe("public, s-maxage=1800, stale-while-revalidate=3600")
+    const week = await GET(req(url.replace("period=30d", "period=7d")))
+    expect(week.headers.get("Cache-Control")).toBe("public, s-maxage=300, stale-while-revalidate=120")
+    // Early January: the year is days old, and it is still the "this year" window.
+    const ytd = await GET(req(url.replace("period=30d", "period=ytd")))
+    expect(ytd.headers.get("Cache-Control")).toContain("s-maxage=1800")
     const body = await res.json()
     expect(body.degraded).toEqual([])
     expect(Array.isArray(body.topSales)).toBe(true)

@@ -12,6 +12,11 @@ import { ownLookup } from "@/lib/safe-lookup"
 
 const COLLECTION_UUID_MAP = COLLECTION_UUID_BY_SLUG
 
+// A full answer is about eight reads of the same window's sales (~4 s and ~62k blocks each on a busy
+// collection), and half an hour of new sales barely moves a month's totals. So a window this long is shared
+// for 30 minutes, not 5 (2026-12-29).
+const LONG_WINDOW_DAYS = 30
+
 function periodToDays(period: string): number {
   switch (period) {
     case "7d": return 7
@@ -347,7 +352,11 @@ export async function GET(req: NextRequest) {
     // next ~7 minutes (2026-10-09): degraded responses are not cached.
     response.headers.set(
       "Cache-Control",
-      degraded.length > 0 ? "no-store" : "public, s-maxage=300, stale-while-revalidate=120"
+      degraded.length > 0
+        ? "no-store"
+        : periodToDays(period) >= LONG_WINDOW_DAYS || period === "ytd" || period === "all"
+          ? "public, s-maxage=1800, stale-while-revalidate=3600"
+          : "public, s-maxage=300, stale-while-revalidate=120"
     )
 
     return response
