@@ -579,7 +579,8 @@ function rpcBrowseFilterArgs(f: {
 function applyBrowseFilters(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   q: any,
-  cols: { set: string; player: string; price: string; series?: string },
+  /** `item`: a second name column searched with the player, for boards whose rows can have no player (Candy comics). */
+  cols: { set: string; player: string; price: string; series?: string; item?: string },
   f: { sets: string[]; seriesList: string[]; player: string; minPrice: number },
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ): any {
@@ -596,7 +597,11 @@ function applyBrowseFilters(
   else if (f.sets.length > 1) {
     q = q.or(postgrestOrIlike(cols.set, f.sets))
   }
-  if (f.player) q = q.ilike(cols.player, `%${f.player}%`)
+  if (f.player) {
+    q = cols.item
+      ? q.or([cols.player, cols.item].map((c) => postgrestOrIlike(c, [f.player])).join(","))
+      : q.ilike(cols.player, `%${f.player}%`)
+  }
   if (cols.series && f.seriesList.length > 0) q = q.in(cols.series, f.seriesList)
   return q
 }
@@ -694,7 +699,9 @@ async function fetchCandyMarketListings(
   if (reSeenSince) q = q.gte("last_seen_at", reSeenSince)
   if (filters.tier && filters.tier !== "all") q = q.eq("tier", filters.tier.toUpperCase())
   if (filters.maxPrice > 0) q = q.lte("ask_usd", filters.maxPrice)
-  q = applyBrowseFilters(q, { set: "set_name", player: "player_name", price: "ask_usd" }, filters)
+  // 2026-12-29: 4,540 of 7,488 live Candy asks were comics, tickets and collectibles with no player, so
+  // "Batman" (1,005 asks) answered "no listings". The item's own name is searched too.
+  q = applyBrowseFilters(q, { set: "set_name", player: "player_name", price: "ask_usd", item: "edition_name" }, filters)
 
   // Sort is pushed to Postgres so the limit below takes the RIGHT rows, not an
   // arbitrary 500 that the client then sorts into a wrong answer.
@@ -774,6 +781,7 @@ async function fetchCandyMarketListings(
     // /candy-mlb/edition/mike-trout and showed the base card's edition stats.
     edition_key: r.external_id ?? null,
     player_name: r.player_name ?? null,
+    item_name: r.edition_name ?? null,
     team_name: r.team_name ?? null,
     set_name: r.set_name ?? r.edition_name ?? null,
     series_name: null,
@@ -981,6 +989,8 @@ async function fetchModernListings(
   // search can be retried accent-tolerantly and re-checked exactly (#207,
   // lib/market/player-match.ts). Rows carry the matched name as `player_name`.
   const nameOf = (r: { player_name?: string | null }) => r.player_name
+  // Candy also matches the item's own name (see applyBrowseFilters `item`), so the fold checks both.
+  const candyNameOf = (r: { player_name?: string | null; item_name?: string | null }) => [r.player_name, r.item_name].filter(Boolean).join(" ")
   if (collectionId === PANINI_COLLECTION_ID_FOR_DISPATCH) {
     return withAccentFallback(filters.player, (player) => fetchPaniniMarketListings({
       tier: filters.tier, maxPrice: filters.maxPrice, sortBy: filters.sortBy, limit: filters.limit,
@@ -993,7 +1003,7 @@ async function fetchModernListings(
       tier: filters.tier, maxPrice: filters.maxPrice, sortBy: filters.sortBy, limit: filters.limit,
       sets: filters.sets, seriesList: filters.seriesList, player, minPrice: filters.minPrice,
       candyProperty: filters.candyProperty ?? null,
-    }), nameOf, Math.max(filters.limit, 500)) // the arm's window (see withAccentFallback)
+    }), candyNameOf, Math.max(filters.limit, 500)) // the arm's window (see withAccentFallback)
   }
   if (collectionId === PINNACLE_COLLECTION_ID_FOR_DISPATCH) {
     return withAccentFallback(filters.player, (player) => fetchPinnacleModernListings(collectionId, {
@@ -1508,6 +1518,8 @@ export async function GET(req: NextRequest) {
           flowId: r.flow_id,
           momentId: r.moment_id,
           playerName: r.player_name,
+          // The item's own name, only where there is no player to name it by.
+          itemName: r.player_name ? null : (r.item_name ?? null),
           teamName: r.team_name,
           setName: r.set_name,
           seriesName: r.series_name,

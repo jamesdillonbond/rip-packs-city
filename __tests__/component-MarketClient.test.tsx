@@ -407,6 +407,18 @@ describe("MarketClient — results", () => {
     }
   })
 
+  it("a Candy comic, which has no player, is named and links to its own page (2026-12-29)", async () => {
+    PARAMS.collection = "candy-mlb"
+    try {
+      marketResponse = () => json(200, market({ listings: [LISTING({ playerName: null, teamName: null, itemName: "Batman Gotham by Gaslight", setName: "Batman: Gotham by Gaslight #1", editionKey: "dc:batman:rare" })] }))
+      render(<MarketClient />)
+      const name = await screen.findByText("Batman Gotham by Gaslight")
+      expect(name.closest("a")?.getAttribute("href")).toContain("/candy-mlb/edition/")
+    } finally {
+      PARAMS.collection = "nba-top-shot"
+    }
+  })
+
   it("a collection WITH tiers still shows the tier label and its chips", async () => {
     render(<MarketClient />)
     await waitFor(() => expect(document.body.textContent).toContain("1 OF 137 EDITIONS"))

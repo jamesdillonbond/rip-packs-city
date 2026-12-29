@@ -25,6 +25,7 @@
 //     routes return is dropped here before it reaches the model.
 //   · RPC is read-only: links to the tabs and to Magic Eden; never an offer to buy.
 
+import { postgrestOrIlike } from "@/lib/postgrest-or-ilike"
 import type { DcPackList } from "@/lib/candy/dc-pack-rows"
 import { readCandyPackValues } from "@/lib/candy/pack-pull-server"
 import { toWalletSealedPacks, withPackValues } from "@/lib/candy/wallet-sealed-packs"
@@ -390,7 +391,11 @@ export async function readCandyDealsForConcierge(
       .select("external_id,player_name,edition_name,tier,circulation_count,serial_number,ask_usd,fmv_usd,discount_pct,last_seen_at,venue_url")
       .gte("last_seen_at", since)
       .gt("ask_usd", 0)
-    if (player) q = q.ilike("player_name", `%${player.replace(/[%_]/g, (c: string) => "\\" + c)}%`)
+    // The item's own name too: 61 % of live Candy asks (comics, tickets) have no player (2026-12-29).
+    if (player) {
+      const typed = [player.replace(/[%_]/g, (c: string) => "\\" + c)]
+      q = q.or(`${postgrestOrIlike("player_name", typed)},${postgrestOrIlike("edition_name", typed)}`)
+    }
     const maxPrice = Number(input.maxPrice)
     if (Number.isFinite(maxPrice) && maxPrice > 0) q = q.lte("ask_usd", maxPrice)
     const tier = input.tier ? String(input.tier).trim().toUpperCase() : ""
@@ -405,6 +410,7 @@ export async function readCandyDealsForConcierge(
       const ask = num(r.ask_usd)
       const fmv = num(r.fmv_usd)
       return {
+        // null for a comic, ticket or collectible: `printing` is its name.
         player: r.player_name,
         printing: r.edition_name,
         serial: num(r.serial_number),

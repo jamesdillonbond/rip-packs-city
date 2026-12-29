@@ -132,6 +132,8 @@ type Listing = {
   flowId: string | null
   momentId: string | null
   playerName: string | null
+  /** The item's own name when it has no player (a Candy comic or ticket). */
+  itemName?: string | null
   teamName: string | null
   setName: string | null
   seriesName: string | null
@@ -1108,7 +1110,7 @@ function ListingCard({ listing, accent, momentUrl, editionStats, showOwned, coll
       </div>
       <div style={{ padding: "10px 12px", display: "flex", flexDirection: "column", gap: 4 }}>
         <div style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 13, color: "var(--rpc-text-primary)", letterSpacing: "0.02em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-          {momentSubjectName(listing.playerName, listing.teamName, listing.setName)}
+          {momentSubjectName(listing.playerName, listing.teamName, listing.itemName ?? listing.setName)}
         </div>
         <div className="rpc-mono" style={{ fontSize: 10, color: "var(--rpc-text-muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", letterSpacing: "0.04em" }}>
           <span style={{ color: accentText(dot) }}>{tier || "—"}</span>
@@ -1275,8 +1277,12 @@ function ListingTable({ listings, accent, momentUrl, editionStats, showOwnedColu
                     >
                       {l.playerName}
                     </Link>
+                  ) : l.itemName && l.editionKey && entityLinks ? (
+                    <Link href={editionRouteHref(collectionUrlSlug, l.editionKey)} prefetch={false} style={{ color: "inherit", textDecoration: "none" }}>
+                      {l.itemName}
+                    </Link>
                   ) : (
-                    "—"
+                    l.itemName ?? "—"
                   )}
                   </span>
                   </div>

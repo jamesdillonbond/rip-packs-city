@@ -212,6 +212,16 @@ describe("readCandyDealsForConcierge", () => {
     expect(r.deals).toEqual([])
     expect(r.closest_to_fmv[0].ask_vs_fmv_pct).toBe(10)
   })
+  it("a name search covers items with no player: a Batman comic is found by its own name", async () => {
+    const seen: string[] = []
+    const q: Record<string, unknown> = {}
+    for (const m of ["select", "gte", "gt", "lte", "eq", "order"]) q[m] = () => q
+    q.or = (f: string) => { seen.push(f); return q }
+    q.range = async () => ({ data: [{ ...row(15, 10), player_name: null, edition_name: "Batman 1" }], error: null })
+    const r = JSON.parse(await readCandyDealsForConcierge({ from: () => q, rpc: async () => ({ data: null, error: null }) }, BASE, { player: "Batman" }))
+    expect(seen).toEqual(['player_name.ilike."*Batman*",edition_name.ilike."*Batman*"'])
+    expect(r.closest_to_fmv[0].printing).toBe("Batman 1")
+  })
   it("a failed read is an error, never 'no deals'", async () => {
     expect(JSON.parse(await readCandyDealsForConcierge(db(null, { message: "x" }), BASE, {})).status).toBe("error")
   })

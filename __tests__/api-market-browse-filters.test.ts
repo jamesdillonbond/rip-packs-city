@@ -133,10 +133,23 @@ describe("/api/market — the modern arms honour the filters the UI shows as act
     // `player_name` — different names, same helper. A second copy of this logic
     // is how the two would drift.
     expect(calls.filters["gte:ask_usd"]).toBe(5)
-    expect(calls.filters["ilike:player_name"]).toBe("%Judge%")
+    expect(calls.filters["or"]).toBe('player_name.ilike."*Judge*",edition_name.ilike."*Judge*"')
     expect(calls.filters["ilike:set_name"]).toBe("%S1%")
     // …and the exact pass still decides, on Candy too.
     expect(body.listings.map((l: any) => l.setName)).toEqual(["S1"])
+  })
+
+  it("Candy finds an item with no player by its own name, and the row carries that name (2026-12-29)", async () => {
+    const { GET } = await import("@/app/api/market/route")
+    const CANDY = "209ade70-32c5-4470-bc7c-4793d660f713"
+    calls.rows = [
+      { token_mint: "m1", edition_id: "e1", external_id: "k1", player_name: null, edition_name: "Batman Gotham by Gaslight", set_name: "Batman: Gotham by Gaslight #1", ask_usd: 9, tier: "RARE" },
+      { token_mint: "m2", edition_id: "e2", external_id: "k2", player_name: "Soto", edition_name: "Soto - PINK", set_name: "S2", ask_usd: 9, tier: "COMMON" },
+    ]
+    const body = await (await GET({ nextUrl: new URL(`https://t/api/market?collectionId=${CANDY}&player=batman`) } as any)).json()
+    expect(calls.filters["or"]).toContain('edition_name.ilike."*batman*"')
+    expect(calls.filters["ilike:player_name"]).toBeUndefined()
+    expect(body.listings.map((l: any) => [l.playerName, l.itemName])).toEqual([[null, "Batman Gotham by Gaslight"], ["Soto", null]])
   })
 
   it("Candy is offered NO series filter — the board has no such column", async () => {
