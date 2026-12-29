@@ -712,6 +712,30 @@ const PINS = [
     migration: "supabase/migrations/20261222033901_audit_20261221_pack_sales_sold_at.sql",
   },
   {
+    // 2026-12-28: a saved wallet's purchase history, paged by sale time; a page of anyone else's rows writes nothing.
+    fn: "run_atlas_wallet_purchase_lane",
+    test: "supabase/tests/atlas_wallet_purchase_lane.sql",
+    migration: "supabase/migrations/20261229023702_audit_20261228_wallet_purchase_history_from_atlas.sql",
+  },
+  {
+    // 2026-12-28: writes money. Never touches a priced row; the newest purchase of a held item is its cost.
+    fn: "apply_atlas_wallet_purchases",
+    test: "supabase/tests/atlas_wallet_purchase_lane.sql",
+    migration: "supabase/migrations/20261229023702_audit_20261228_wallet_purchase_history_from_atlas.sql",
+  },
+  {
+    // 2026-12-28: a Dapper delivery is a $0 pull, a gift gets a date and no price.
+    fn: "apply_atlas_ownership_stage",
+    test: "supabase/tests/atlas_wallet_purchase_lane.sql",
+    migration: "supabase/migrations/20261229023702_audit_20261228_wallet_purchase_history_from_atlas.sql",
+  },
+  {
+    // 2026-12-28: which saved wallets are walked, and the weekly re-open.
+    fn: "seed_atlas_wallet_purchase_walks",
+    test: "supabase/tests/atlas_wallet_purchase_lane.sql",
+    migration: "supabase/migrations/20261229023702_audit_20261228_wallet_purchase_history_from_atlas.sql",
+  },
+  {
     // Added 2026-10-09. The one pg_net page request + request row, shared by the
     // dispatcher and the drain's retry.
     fn: "atlas_supply_request_page",
