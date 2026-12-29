@@ -7,8 +7,9 @@
 -- net -$40 across the catalog. The market-cap figure barely moves; the movers and 24h changes are where it shows.
 --
 -- Run it only after every edition has a 1.9.0 snapshot (the first full pass; about 7 AM PT 12-29).
+-- DEADLINE: before Monday 2027-01-04, 8:35 AM PT, when the weekly email compares each collection with a week earlier.
 -- An edition that also SOLD between the two snapshots is left out: that step may be the market.
--- 1.9.1 (All Day) needs the same once it has been through a full pass: swap the version, collection and release time.
+-- 1.9.1 (All Day) has its own file: 20261229-fmv-restatements-allday-1-9-1.sql.
 -- Dry run: replace the INSERT line with SELECT count(*).
 -- REVERT: DELETE FROM public.fmv_restatements WHERE source = 'audit_20261229_topshot_fmv_1_9_0';
 INSERT INTO public.fmv_restatements (source, collection_slug, ext_id, old_fmv_usd, new_fmv_usd, restated_at)

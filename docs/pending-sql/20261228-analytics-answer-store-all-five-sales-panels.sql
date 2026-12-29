@@ -8,6 +8,11 @@
 -- minute with), so the schedule was cut to every 20 minutes at 11:18 PM. This file adds four more reads for every
 -- window and collection: expect the first fill to take about two days at that pace. Do not speed the job up for it.
 
+-- THE ORDER OF WORK CHANGED (added 12-29, 2:25 AM PT). The live function always takes never-filled keys first. During
+-- tonight's first fill that held the hourly liquidity answer from 9:29 PM to past 2 AM; it stops being served at three
+-- hours, so at 1:39 AM a visitor's panel read live and timed out (it showed the 9:29 PM answer). This file's fill is
+-- days long and would have done the same for days. The refresher below orders by how far past its own limit an answer is.
+
 -- 2026-12-28: the stored Analytics answers cover ALL FIVE Sales panels, not only the summary.
 --
 -- WHY: /analytics/sales asks for five things at once and waits for all of them. Read one at a time on production
@@ -96,14 +101,18 @@ BEGIN
   LOOP
     EXIT WHEN clock_timestamp() - v_t0 > make_interval(secs => p_budget_seconds);
 
-    -- The answer that has been out of date longest; a key that failed waits an hour for its next try.
+    -- The answer furthest past ITS OWN age limit: an hourly one two hours old goes before a daily one 30 hours old.
+    -- A key never filled counts as one and a half times its limit, so a long first fill moves on without holding the
+    -- others past the age at which they stop being served (twice the limit or more).
+    -- A key that failed waits an hour for its next try.
     SELECT q.* INTO k
       FROM analytics_answer_keys() q
       LEFT JOIN analytics_answer_store s ON s.kind = q.kind AND s.key = q.key
      WHERE (s.computed_at IS NULL OR s.computed_at < clock_timestamp() - q.max_age
             OR s.period_start IS DISTINCT FROM q.period_start)
        AND (s.last_error IS NULL OR s.last_attempt_at < clock_timestamp() - interval '1 hour')
-     ORDER BY s.computed_at + q.max_age ASC NULLS FIRST, q.kind, q.key
+     ORDER BY COALESCE(extract(epoch FROM clock_timestamp() - s.computed_at) / extract(epoch FROM q.max_age), 1.5) DESC,
+              q.kind, q.key
      LIMIT 1;
     EXIT WHEN NOT FOUND;
 
