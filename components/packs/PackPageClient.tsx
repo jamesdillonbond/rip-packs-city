@@ -367,6 +367,7 @@ export default function PackPageClient({ collection, tiers, title, accent = 'var
     // 2026-11-14 (packs review): the WHOLE board, page by page — lib/packs/fetch-all-pack-rows.ts.
     return fetchAllPackRows<ApiRow, ApiResponse & { error?: string }>(async (offset, limit) => {
       const params = new URLSearchParams({ collection, sort: serverSort, limit: String(limit), offset: String(offset) })
+      if (offset > 0) params.set('count', '0') // only the first page's total is read
       if (tier !== 'all') params.set('tier', tier)
       if (search) params.set('search', search)
       const res = await fetch('/api/packs?' + params.toString())

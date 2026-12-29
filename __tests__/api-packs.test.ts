@@ -9,13 +9,14 @@ import { describe, it, expect, beforeEach, vi } from "vitest"
 // collection with no secondary merge query) asserting the {rows,total,
 // collection_slug} response shape.
 
+const selects: Array<{ table: string; opts: unknown }> = []
 const tables: Record<string, { data: any; count?: any; error?: any }> = {}
 
 vi.mock("@supabase/supabase-js", () => {
   const builder = (table: string) => {
     const payload = () => tables[table] ?? { data: [], count: 0, error: null }
     const b: any = {
-      select: () => b,
+      select: (_c: string, opts?: unknown) => { selects.push({ table, opts }); return b },
       eq: () => b,
       in: () => b,
       ilike: () => b,
@@ -35,6 +36,7 @@ import { GET } from "@/app/api/packs/route"
 const req = (url: string) => ({ nextUrl: new URL(url), url }) as any
 
 beforeEach(() => {
+  selects.length = 0
   for (const k of Object.keys(tables)) delete tables[k]
 })
 
@@ -85,6 +87,20 @@ describe("GET /api/packs", () => {
       expect(res.status).toBeGreaterThanOrEqual(500)
       expect((await res.json()).rows).toBeUndefined()
     })
+  })
+
+  it("count=0 reads the page without counting, and says the total is unknown (2026-12-29)", async () => {
+    tables.pack_table_rows = { data: [{ dist_id: "1", title: "A" }], count: null, error: null }
+    const res = await GET(req("https://t/api/packs?collection=laliga-golazos&limit=1000&offset=1000&count=0"))
+    const body = await res.json()
+    expect(body.rows).toHaveLength(1)
+    expect(body.total).toBeNull()
+    expect(selects.find((s) => s.table === "pack_table_rows")!.opts).toBeUndefined()
+    // CONTROL: every other caller still gets an exact total.
+    selects.length = 0
+    tables.pack_table_rows = { data: [{ dist_id: "1", title: "A" }], count: 41, error: null }
+    expect((await (await GET(req("https://t/api/packs?collection=laliga-golazos"))).json()).total).toBe(41)
+    expect(selects.find((s) => s.table === "pack_table_rows")!.opts).toEqual({ count: "exact" })
   })
 
   it("returns an empty result set with the collection echoed back", async () => {

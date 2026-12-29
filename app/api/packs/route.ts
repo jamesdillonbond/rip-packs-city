@@ -8,7 +8,7 @@ import { boundedRead } from "@/lib/api/bounded-read"
 import { isPageBeyondTheEnd } from "@/lib/api/page-beyond-the-end"
 import { POOL_SKEW_COLUMNS, askHeavyPct, poolMixMeasuredFlat, type PoolSkewRow } from "@/lib/packs/pool-skew"
 
-// GET /api/packs?collection=<slug>&sort=<key>&tier=<tier>&search=<q>&limit=<n>
+// GET /api/packs?collection=<slug>&sort=<key>&tier=<tier>&search=<q>&limit=<n>&offset=<n>&count=0
 //
 // Reads from the `pack_table_rows` view — the unified pack catalog shared by
 // Top Shot, All Day, and Golazos. Returns PackTable-ready rows.
@@ -58,6 +58,10 @@ export async function GET(req: NextRequest) {
   const offsetRaw = parseInt(url.searchParams.get("offset") ?? "0", 10)
   const offset = Number.isFinite(offsetRaw) ? Math.min(Math.max(offsetRaw, 0), 100_000) : 0
 
+  // 2026-12-29: `count=0` skips the exact total. Counting costs ~19k blocks on top of the page's ~30k, and the
+  // board only reads the FIRST page's total, so it asks for pages 2+ without one.
+  const wantCount = url.searchParams.get("count") !== "0"
+
   if (!ALLOWED_COLLECTIONS.has(collection)) {
     return NextResponse.json(
       { error: "collection must be one of: " + Array.from(ALLOWED_COLLECTIONS).join(", ") },
@@ -84,7 +88,7 @@ export async function GET(req: NextRequest) {
   }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const readPage = (titleFilter: (q: any) => any) =>
-    titleFilter(scoped(supabase.from("pack_table_rows").select("*", { count: "exact" })))
+    titleFilter(scoped(supabase.from("pack_table_rows").select("*", wantCount ? { count: "exact" } : undefined)))
       .order(column, { ascending, nullsFirst })
       // A UNIQUE tiebreak: the sort column has ties (most All Day rows have no value_ratio), and
       // paging over ties without one repeats and skips rows across pages.
@@ -353,7 +357,8 @@ export async function GET(req: NextRequest) {
   return NextResponse.json(
     {
       rows,
-      total: count ?? (rows.length ?? 0),
+      // Not counted is null (unknown), never this page's row count.
+      total: wantCount ? (count ?? (rows.length ?? 0)) : null,
       collection_slug: collection,
       // 2026-11-14: true when Top Shot's calibration read failed — the EV shown is the MODELED one.
       calibration_unavailable: calibrationUnavailable,
