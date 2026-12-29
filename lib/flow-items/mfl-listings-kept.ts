@@ -67,7 +67,10 @@ import {
   type Read,
 } from "@/lib/flow-items/read"
 
-export const LISTINGS_KEEP_SECONDS = 600
+// 2026-12-28: half an hour, was ten minutes. The board reads about 43,000 blocks, and refreshing it six times an
+// hour logged 114 errors on /mfl/market in 23 hours while no visitor was refused ("listings not shown": 0). The
+// marketplace itself is read twice a day, and the foot prints when the list was read.
+export const LISTINGS_KEEP_SECONDS = 1800
 export const LISTINGS_MAX_AGE_MS = 60 * 60_000
 export const LISTINGS_LAST_ANSWER_MS = 6 * 60 * 60_000
 /** The rows the Market asks for, kept or not. */

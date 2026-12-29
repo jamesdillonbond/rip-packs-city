@@ -116,32 +116,40 @@ export default function SalesDashboard({
     setLoading(true)
     const qs = buildQs(window, activeCollections)
 
-    const calls = [
-      fetchJson(`/api/analytics/sales/summary?${qs}`),
-      fetchJson(`/api/analytics/sales/timeseries?${qs}`),
-      fetchJson(`/api/analytics/sales/leaderboard?role=buyer&min_volume=100&${qs}`),
-      fetchJson(`/api/analytics/sales/leaderboard?role=seller&min_volume=100&${qs}`),
-      fetchJson(`/api/analytics/sales/top-moves?limit=20&${qs}`),
-    ]
+    // 2026-12-28: each panel shows its own answer as it lands. The page used to wait for all five, so the
+    // figures already read sat behind the slowest board (30 s on a long window), and until then the PREVIOUS
+    // window's figures stayed on screen under the new window's label. Null is "not answered yet".
+    setLoadFailed(false)
+    setSummary(null)
+    setTimeseries(null)
+    setTopBuyers(null)
+    setTopSellers(null)
+    setTopMoves(null)
 
-    Promise.all(calls)
-      .then(([s, ts, tb, tse, tm]) => {
-        if (cancelled) return
-        // ⚠ Was `fetch(...).then((r) => r.json())` with no status check, then
-        // `setSummary(s as XResponse | null)`. A failing route answers with a
-        // well-formed JSON envelope, so the parse SUCCEEDS and the ERROR OBJECT
-        // reached state — and an error object is TRUTHY, so the
-        // `summary ? ... : "—"` guard below took its DATA branch and called
-        // formatUsd(undefined) -> "$0", formatNumber(undefined) -> "0".
-        // The em-dash fallback existed to prevent exactly that and was
-        // unreachable. Writing null on failure is what makes it work again.
-        setLoadFailed([s, ts, tb, tse, tm].some((r) => !r.ok))
-        setSummary(s.ok ? (s.json as any) : null)
-        setTimeseries(ts.ok ? (ts.json as any) : null)
-        setTopBuyers(tb.ok ? (tb.json as any) : null)
-        setTopSellers(tse.ok ? (tse.json as any) : null)
-        setTopMoves(tm.ok ? (tm.json as any) : null)
-        setRefreshedAt(new Date().toISOString())
+    // ⚠ Was `fetch(...).then((r) => r.json())` with no status check, then
+    // `setSummary(s as XResponse | null)`. A failing route answers with a
+    // well-formed JSON envelope, so the parse SUCCEEDS and the ERROR OBJECT
+    // reached state — and an error object is TRUTHY, so the
+    // `summary ? ... : "—"` guard below took its DATA branch and called
+    // formatUsd(undefined) -> "$0", formatNumber(undefined) -> "0".
+    // The em-dash fallback existed to prevent exactly that and was
+    // unreachable. Leaving null on failure is what makes it work again.
+    const panel = async (path: string, set: (v: any) => void) => {
+      const r = await fetchJson(path)
+      if (cancelled) return
+      if (r.ok) set(r.json)
+      else setLoadFailed(true)
+    }
+
+    Promise.all([
+      panel(`/api/analytics/sales/summary?${qs}`, setSummary),
+      panel(`/api/analytics/sales/timeseries?${qs}`, setTimeseries),
+      panel(`/api/analytics/sales/leaderboard?role=buyer&min_volume=100&${qs}`, setTopBuyers),
+      panel(`/api/analytics/sales/leaderboard?role=seller&min_volume=100&${qs}`, setTopSellers),
+      panel(`/api/analytics/sales/top-moves?limit=20&${qs}`, setTopMoves),
+    ])
+      .then(() => {
+        if (!cancelled) setRefreshedAt(new Date().toISOString())
       })
       .catch(() => {
         // soft-fail — components render their own empty states
@@ -199,7 +207,7 @@ export default function SalesDashboard({
         title={title ?? "Sales Analytics"}
         subtitle={
           subtitle ??
-          `Live secondary-market activity across ${SALES_COLLECTIONS_PHRASE}. Data refreshes every 10 minutes.`
+          `Live secondary-market activity across ${SALES_COLLECTIONS_PHRASE}.${window === "l7" || window === "l30" || window === "l90" ? " Data refreshes every 10 minutes." : ""}`
         }
         collections={isPinned ? [] : ALL_COLLECTIONS}
         activeCollections={activeCollections}
@@ -207,6 +215,16 @@ export default function SalesDashboard({
         window={window}
         onWindowChange={setWindow}
       />
+      {/* The sales functions read `sales` from Jan 1 2025 (SALES_SUMMARY_FLOOR_ISO, lib/analytics/window.ts)
+          and Pinnacle's own table in full, so "All time" needs saying for everything but Pinnacle alone. */}
+      {window === "all" && !(activeCollections.length === 1 && activeCollections[0] === "pinnacle") ? (
+        <p data-testid="sales-all-time-note" className="text-xs text-[color:var(--rpc-text-muted)]">
+          All time covers sales since January 1, 2025
+          {activeCollections.length === 0 || activeCollections.includes("pinnacle")
+            ? ", and Pinnacle sales since December 2024."
+            : "."}
+        </p>
+      ) : null}
 
       <section className="grid gap-3 grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <KpiCard

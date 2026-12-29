@@ -21,6 +21,7 @@ vi.mock("@/components/analytics/FilterBar", () => ({
   default: ({ onWindowChange, subtitle, collections }: { onWindowChange: (w: string) => void; subtitle?: string; collections?: Array<{ key: string; label: string }> }) => (
     <>
       <button data-testid="win-7" onClick={() => onWindowChange("l7")}>7d</button>
+      <button data-testid="win-all" onClick={() => onWindowChange("all")}>all</button>
       <p data-testid="fb-subtitle">{subtitle}</p>
       <ul>{(collections ?? []).map((c) => <li key={c.key} data-testid="fb-chip">{c.label}</li>)}</ul>
     </>
@@ -117,6 +118,37 @@ describe("SalesDashboard", () => {
     fireEvent.click(screen.getByTestId("win-7"))
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(10))
     expect(fetchMock.mock.calls.slice(5).every((c) => String(c[0]).includes("l7"))).toBe(true)
+  })
+
+  // 2026-12-28: the page waited for all five reads, and showed the old window's figures under the new label.
+  it("shows the summary as soon as it lands, while a slower board is still loading", async () => {
+    const answer = routeFetch()
+    vi.stubGlobal("fetch", vi.fn((url: string) => (String(url).includes("/sales/leaderboard") ? new Promise(() => {}) : answer(url))))
+    render(<SalesDashboard />)
+    await waitFor(() => expect(kpi("Sale count")?.textContent).not.toBe("—"))
+  })
+
+  it("never shows the previous window's figures under the new window", async () => {
+    render(<SalesDashboard />)
+    await waitFor(() => expect(kpi("Sale count")?.textContent).not.toBe("—"))
+    vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})))
+    fireEvent.click(screen.getByTestId("win-7"))
+    await waitFor(() => expect(kpi("Sale count")?.textContent).toBe("—"))
+  })
+
+  it("says where All time starts, except for Pinnacle alone, whose sales are read in full", async () => {
+    render(<SalesDashboard />)
+    expect(screen.queryByTestId("sales-all-time-note")).toBeNull()
+    fireEvent.click(screen.getByTestId("win-all"))
+    expect(screen.getByTestId("sales-all-time-note").textContent).toContain("since January 1, 2025, and Pinnacle sales since December 2024")
+    cleanup()
+    render(<SalesDashboard collection="topshot" />)
+    fireEvent.click(screen.getByTestId("win-all"))
+    expect(screen.getByTestId("sales-all-time-note").textContent).toBe("All time covers sales since January 1, 2025.")
+    cleanup()
+    render(<SalesDashboard collection="pinnacle" />)
+    fireEvent.click(screen.getByTestId("win-all"))
+    expect(screen.queryByTestId("sales-all-time-note")).toBeNull()
   })
 
   it("scopes to a pinned collection (no collection chips, query carries the collection)", async () => {

@@ -17,6 +17,7 @@ import {
   parseListingPrice,
   extractBadgeSlugs,
   BADGE_LABELS,
+  discountFloorForSort,
   sortSniperDeals,
   mergeDedupeByEditionKey,
 } from "@/lib/sniper/feed-helpers";
@@ -1709,7 +1710,7 @@ async function computeAllDaySniperFeed(opts: {
     const adTeams = teamLabels ? Array.from(teamLabels) : ["all"];
     const adReads = await Promise.all(adTeams.map((t) => boundedRead(
       (supabase as any).rpc("get_allday_sniper_deals", {
-        p_min_discount: minDiscount,
+        p_min_discount: discountFloorForSort(minDiscount, opts.sortBy),
         p_max_price: maxPrice,
         p_rarity: rarity === "all" ? "all" : rarity,
         p_team: t,
@@ -2212,7 +2213,7 @@ async function computeSniperFeed(opts: {
     const rpcTeams = team === "all" ? ["all"] : Array.from(teamLabels ?? [team]);
     const rpcReads = await Promise.all(rpcTeams.map((t) => boundedRead(
       (supabase as any).rpc("get_topshot_sniper_deals", {
-        p_min_discount: minDiscount,
+        p_min_discount: discountFloorForSort(minDiscount, sortBy),
         p_max_price: maxPrice,
         p_rarity: rarity === "all" ? "all" : rarity,
         p_team: t,

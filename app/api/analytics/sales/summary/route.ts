@@ -2,8 +2,8 @@
 //
 // analytics_sales_summary(p_start_at, p_end_at, p_collections): totals,
 // percentile spread, prior-period deltas, and per-collection / per-marketplace
-// roll-ups. Each answer the Analytics pages ask for is kept (an hour at most)
-// and carries the time it was read (`as_of`); why, and the rules that keep a
+// roll-ups. Each answer the Analytics pages ask for is kept (an hour at most;
+// a window longer than 90 days comes from the database's stored answers) and carries the time it was read (`as_of`); why, and the rules that keep a
 // kept answer honest: lib/analytics/sales-summary.ts.
 //
 // Query params:

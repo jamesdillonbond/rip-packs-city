@@ -199,7 +199,7 @@ describe("the Market's unfiltered listings panel is kept between renders", () =>
   it("past an hour the render waits for a fresh read and gets it", async () => {
     db({ status: statusRow(T0 - HOUR), board: { data: [boardRow(9)], error: null } })
     const m = await load()
-    expect(m.LISTINGS_KEEP_SECONDS).toBe(600)
+    expect(m.LISTINGS_KEEP_SECONDS).toBe(1800)
     expect(m.LISTINGS_MAX_AGE_MS).toBe(HOUR)
     await m.readMflListings(UNFILTERED)
 

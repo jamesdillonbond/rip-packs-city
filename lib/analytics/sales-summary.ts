@@ -21,6 +21,13 @@
 //  - A window that ends "now" ends at the time of the read. A kept answer for
 //    the last 7 days is the 7 days before its `as_of`, which is what the stamp
 //    on screen says.
+//  - The windows longer than 90 days (2026-12-28) come from the database's own
+//    stored answers first (analytics_answer_store, refreshed by pg_cron every
+//    twelve hours; a closed year every three days). Read live they are one to
+//    four million sales: "All time" took 55.6 s against a 30 s limit, so it
+//    failed every time. A stored answer carries the time it was read, and is
+//    not a "last answer": nothing failed. With none young enough the read is
+//    live, as before.
 //  - Only what the Analytics pages ask for is kept: a known window, and every
 //    collection or ONE collection key the registry knows. Anything else is read
 //    directly, so made-up keys cannot fill the cache. 7 windows by 10 = 70 keys
@@ -86,6 +93,25 @@ async function readFromDatabase(window: LoanWindow, collections: string[] | null
   return { ...body, as_of: new Date().toISOString() }
 }
 
+/** Read whole years or more; the database keeps these answers (see the header). */
+export const STORED_WINDOWS: readonly LoanWindow[] = ["ytd", "y2026", "y2025", "all"]
+
+/** The database's stored answer for a long window, or null when it has none it would still serve. */
+async function readStored(window: LoanWindow, collections: string[] | null): Promise<SalesSummaryResponse | null> {
+  const { data, error } = await rpcWithRetry<unknown>(supabaseAdmin, "analytics_sales_summary_stored", {
+    p_window: window,
+    p_collection: collections?.[0] ?? ALL,
+  })
+  if (error) {
+    console.warn(`[analytics/sales/summary] stored answer unreadable, reading live: ${error.message}`)
+    return null
+  }
+  if (!isPayload(data) || readAtMs(data) === null) return null
+  const range = windowRange(window)
+  const endISO = range.endISO ?? data.as_of ?? null
+  return priorPeriodPredatesSalesFloor(range.startISO, endISO) ? { ...data, prior_period: null } : data
+}
+
 const reader = keptReader<SalesSummaryResponse>({
   cacheKey: "analytics-sales-summary-v1",
   label: "analytics/sales/summary",
@@ -100,7 +126,8 @@ const reader = keptReader<SalesSummaryResponse>({
 })
 
 /** True for an answer past its last day: the reader only hands one back when the fresh read failed. */
-export function isLastAnswer(v: { as_of?: unknown }, nowMs: number): boolean {
+export function isLastAnswer(v: { as_of?: unknown; source?: unknown }, nowMs: number): boolean {
+  if (v.source === "stored") return false
   const at = readAtMs(v)
   return at !== null && nowMs - at > MAX_KEPT_AGE_MS
 }
@@ -120,7 +147,11 @@ export function keptKeyFor(window: LoanWindow, collections: string[] | null): st
  * Kept up to MAX_KEPT_AGE_MS for a request the Analytics pages make, freshly read otherwise. When the read
  * fails: the last answer if it is inside LAST_ANSWER_MS (see `isLastAnswer`), otherwise it throws.
  */
-export function readSalesSummary(window: LoanWindow, collections: string[] | null): Promise<SalesSummaryResponse> {
+export async function readSalesSummary(window: LoanWindow, collections: string[] | null): Promise<SalesSummaryResponse> {
   const key = keptKeyFor(window, collections)
+  if (key !== null && STORED_WINDOWS.includes(window)) {
+    const stored = await readStored(window, collections)
+    if (stored) return stored
+  }
   return key === null ? readFromDatabase(window, collections) : reader(key)
 }

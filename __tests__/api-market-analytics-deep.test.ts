@@ -129,7 +129,7 @@ describe("GET /api/market-analytics — comparison", () => {
   it("surfaces the period comparison payload when comparison=true", async () => {
     install({
       "rpc:get_daily_marketplace_volume": { data: [], error: null },
-      "rpc:get_period_comparison": {
+      "rpc:get_period_comparison_stored": {
         data: { current: 100, prior: 80, pct_change: 25 },
         error: null,
       },
@@ -144,7 +144,7 @@ describe("GET /api/market-analytics — comparison", () => {
   it("nulls periodComparison when the comparison RPC errors (degrades honestly)", async () => {
     install({
       "rpc:get_daily_marketplace_volume": { data: [], error: null },
-      "rpc:get_period_comparison": { data: null, error: { message: "cmp fail" } },
+      "rpc:get_period_comparison_stored": { data: null, error: { message: "cmp fail" } },
     })
 
     const body = await (
@@ -169,7 +169,7 @@ describe("GET /api/market-analytics — period windows", () => {
   it("accepts the 'all' period end-to-end (getStartDate + periodToDays 'all' branches)", async () => {
     install({
       "rpc:get_daily_marketplace_volume": { data: [], error: null },
-      "rpc:get_period_comparison": { data: { pct: 0 }, error: null },
+      "rpc:get_period_comparison_stored": { data: { pct: 0 }, error: null },
     })
     const res = await GET(
       req("https://t/api/market-analytics?collection=nba-top-shot&period=all&comparison=true"),
@@ -184,7 +184,7 @@ describe("GET /api/market-analytics — period windows", () => {
   it("accepts the 'ytd' period end-to-end (computed start + periodToDays 'ytd' branch)", async () => {
     install({
       "rpc:get_daily_marketplace_volume": { data: [], error: null },
-      "rpc:get_period_comparison": { data: null, error: null },
+      "rpc:get_period_comparison_stored": { data: null, error: null },
     })
     const res = await GET(
       req("https://t/api/market-analytics?collection=nba-top-shot&period=ytd&comparison=true"),
@@ -199,7 +199,7 @@ describe("GET /api/market-analytics — period windows", () => {
   it("falls through to the 30-day default for an unrecognized period (getStartDate + periodToDays defaults)", async () => {
     install({
       "rpc:get_daily_marketplace_volume": { data: [], error: null },
-      "rpc:get_period_comparison": { data: null, error: null },
+      "rpc:get_period_comparison_stored": { data: null, error: null },
     })
     const res = await GET(
       req("https://t/api/market-analytics?collection=nba-top-shot&period=weird&comparison=true"),
@@ -334,7 +334,7 @@ describe("GET /api/market-analytics — degraded panels are named, not silently 
   })
 
   it("lists a failed period comparison too, so one field answers what we could not read", async () => {
-    install({ ...base, "rpc:get_period_comparison": { data: null, error: { message: "boom" } } })
+    install({ ...base, "rpc:get_period_comparison_stored": { data: null, error: { message: "boom" } } })
     const body = await (
       await GET(req("https://t/api/market-analytics?collection=nba-top-shot&period=30d&comparison=true"))
     ).json()

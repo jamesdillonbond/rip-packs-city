@@ -3,7 +3,7 @@
 // Per-collection roll-ups of editions bucketed by liquidity_rating (L5..L1
 // plus a 'cold' bucket for editions with no rating), from
 // analytics_liquidity_distribution(p_collections). Each collection's answer is
-// kept (an hour at most) and carries the time it was read (`as_of`); why, and
+// kept (four hours at most) and carries the time it was read (`as_of`); why, and
 // the rules that keep a kept answer honest: lib/analytics/liquidity-distribution.ts.
 //
 // Query params:

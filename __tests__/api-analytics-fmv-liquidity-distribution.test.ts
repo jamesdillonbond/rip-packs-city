@@ -70,7 +70,7 @@ describe("GET /api/analytics/fmv/liquidity-distribution", () => {
     expect(res.status).toBe(200)
     expect((await res.json()).rows).toHaveLength(1)
     await GET(req())
-    expect(rpc.calls.map((c) => c.name)).toEqual(["analytics_liquidity_distribution", "analytics_liquidity_distribution"])
+    expect(rpc.calls.map((c) => c.name)).toEqual(["analytics_liquidity_distribution_stored", "analytics_liquidity_distribution_stored"])
     expect(rpc.calls.map((c) => c.args)).toEqual([{ p_collections: ["topshot"] }, { p_collections: null }])
   })
 

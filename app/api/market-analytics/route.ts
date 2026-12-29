@@ -282,7 +282,10 @@ export async function GET(req: NextRequest) {
       const days = periodToDays(period)
       const cmpRes = isPinnacle
         ? await (supabaseAdmin as any).rpc("pinnacle_period_comparison", { p_days: days })
-        : await (supabaseAdmin as any).rpc("get_period_comparison", {
+        : // 2026-12-28: a period of 120 days or more is answered from a stored copy up to a day old (it carries
+          // `as_of`); live, "this year" reads two years of sales and died at the 30 s limit on Top Shot and
+          // All Day. Shorter periods are the same live read as before.
+          await (supabaseAdmin as any).rpc("get_period_comparison_stored", {
             p_collection_id: collectionId,
             p_days: days,
           })

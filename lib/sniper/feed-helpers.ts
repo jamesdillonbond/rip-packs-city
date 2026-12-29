@@ -75,6 +75,23 @@ export interface SortableDeal {
 }
 
 /**
+ * The minimum discount to ask the deal functions for, given the sort.
+ *
+ * "Most Expensive" and "Highest FMV" must sort the DEALS, not the book. The two
+ * functions (get_allday_sniper_deals, get_topshot_sniper_deals) sort and THEN cap,
+ * so with no floor those sorts read only the dearest listings, and none of those is
+ * below FMV. Read live 2026-12-28 under Most Expensive: All Day 200 rows, 0 below
+ * FMV, while the book held 19 deals; Top Shot 1,000 rows, 0 below, 184 deals.
+ *
+ * 0.1 is the smallest discount their one-decimal rounding tells from "at FMV".
+ * A minimum the visitor picked always wins; every other sort is left alone.
+ */
+export function discountFloorForSort(minDiscount: number, sortBy: string): number {
+  if (minDiscount > 0) return minDiscount
+  return sortBy === "price_desc" || sortBy === "fmv_desc" ? 0.1 : minDiscount
+}
+
+/**
  * Sort deals in place by the requested key, mirroring the feed's contract:
  *   price_asc | price_desc | fmv_desc | serial_asc | listed_desc,
  * with any other value (including the default "discount") sorting by descending

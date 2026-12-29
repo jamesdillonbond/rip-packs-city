@@ -430,3 +430,21 @@ describe("sniper-feed ?league= decides by the team label first", () => {
     expect(teams).toEqual(new Set([MYSTICS, "Denver Nuggets"]))
   })
 })
+
+// 2026-12-28: get_topshot_sniper_deals sorts and THEN caps. With no floor on the discount, Most Expensive
+// read the 1,000 dearest editions and not one of them was below FMV, while 184 deals existed.
+describe("Most Expensive and Highest FMV sort the deals, not the book (Top Shot)", () => {
+  it.each([
+    ["price_desc", "", 0.1],
+    ["fmv_desc", "", 0.1],
+    ["price_desc", "&minDiscount=20", 20],
+    ["price_asc", "", 0],
+    ["discount", "", 0],
+  ])("sort %s%s asks for a discount of at least %s", async (sortBy, extra, want) => {
+    fx.rpcCalls.length = 0
+    await GET(new Request(`https://t/api/sniper-feed?collection=nba-top-shot&sortBy=${sortBy}${extra}`))
+    const asked = fx.rpcCalls.filter((c) => c.name === "get_topshot_sniper_deals").map((c) => c.args.p_min_discount)
+    expect(asked.length).toBeGreaterThan(0)
+    for (const v of asked) expect(v).toBe(want)
+  })
+})

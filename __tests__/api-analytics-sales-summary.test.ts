@@ -15,6 +15,8 @@ import { describe, it, expect, beforeEach, vi } from "vitest"
 //   - only a known window with every collection or one known key is kept.
 
 const rpc: { data: any; error: any; throws?: boolean; calls: any[] } = { data: null, error: null, calls: [] }
+// What analytics_sales_summary_stored answers for a long window; null is "nothing young enough".
+const stored: { data: any; error: any; calls: any[] } = { data: null, error: null, calls: [] }
 
 // `kept.value` set: what `unstable_cache` does with something kept, however old:
 // hand it back at once and read again behind the request. Unset: nothing is kept.
@@ -32,6 +34,10 @@ vi.mock("next/cache", () => ({
 vi.mock("@/lib/supabase", () => ({
   supabaseAdmin: {
     rpc: async (name: string, args: any) => {
+      if (name === "analytics_sales_summary_stored") {
+        stored.calls.push(args)
+        return { data: stored.data, error: stored.error }
+      }
       rpc.calls.push({ name, args })
       if (rpc.throws) throw new Error("connection reset")
       return { data: rpc.data, error: rpc.error }
@@ -53,6 +59,9 @@ beforeEach(() => {
   rpc.error = null
   rpc.throws = false
   rpc.calls = []
+  stored.data = null
+  stored.error = null
+  stored.calls = []
   kept.value = undefined
   kept.asked = []
   vi.spyOn(console, "error").mockImplementation(() => {})
@@ -235,5 +244,58 @@ describe("GET /api/analytics/sales/summary", () => {
     expect(isLastAnswer(keptAnswer(MAX_KEPT_AGE_MS / 60_000 + 1, 1) as never, now)).toBe(true)
     expect(isLastAnswer({ total_sales: 1, prior_period: null } as never, now)).toBe(false)
     expect(isLastAnswer({ total_sales: 1, prior_period: null, as_of: "not a time" } as never, now)).toBe(false)
+  })
+})
+
+// 2026-12-28: "All time", 2026 and YTD ran 30 s and failed every time (one to four million sales read live).
+describe("GET /api/analytics/sales/summary — the long windows' stored answers", () => {
+  it("serves the stored answer, with its own time, and reads nothing live", async () => {
+    stored.data = { total_sales: 4_000_000, prior_period: null, as_of: minutesAgo(11 * 60), source: "stored" }
+    for (const [qs, args] of [
+      ["?window=all", { p_window: "all", p_collection: "all" }],
+      ["?window=ytd&collections=nba_top_shot", { p_window: "ytd", p_collection: "topshot" }],
+    ] as const) {
+      stored.calls = []
+      const res = await GET(req(qs))
+      const body = await res.json()
+      expect(body.total_sales).toBe(4_000_000)
+      expect(body.as_of).toBe(stored.data.as_of)
+      // Nothing failed: an answer this old is not a stand-in, so it is not marked or kept short as one.
+      expect(body.last_answer).toBeUndefined()
+      expect(res.headers.get("Cache-Control")).toBe(LONG)
+      expect(stored.calls).toEqual([args])
+    }
+    expect(rpc.calls).toEqual([])
+  })
+
+  it("reads live when nothing is stored, when the store cannot be read, and when its answer is unusable or undated", async () => {
+    rpc.data = { total_sales: 7 }
+    for (const [data, error] of [
+      [null, null],
+      [null, { message: "boom" }],
+      [{ total_sales: "4" }, null],
+      [{ total_sales: 4 }, null],
+    ]) {
+      stored.data = data
+      stored.error = error
+      rpc.calls = []
+      const body = await (await GET(req("?window=all"))).json()
+      expect(body.total_sales).toBe(7)
+      expect(rpc.calls).toHaveLength(1)
+    }
+  })
+
+  it("never asks the store for a short window or a combination of collections", async () => {
+    rpc.data = { total_sales: 7 }
+    for (const qs of ["?window=l7", "?window=l30", "?window=l90", "?window=all&collections=topshot,allday"]) await GET(req(qs))
+    expect(stored.calls).toEqual([])
+    expect(rpc.calls).toHaveLength(4)
+  })
+
+  it("drops a stored comparison whose earlier period starts before the floor, and keeps one that does not", async () => {
+    const prior = { total_sales: 1911 }
+    stored.data = { total_sales: 9, prior_period: prior, as_of: minutesAgo(60), source: "stored" }
+    expect((await (await GET(req("?window=y2025"))).json()).prior_period).toBeNull()
+    expect((await (await GET(req("?window=y2026"))).json()).prior_period).toEqual(prior)
   })
 })

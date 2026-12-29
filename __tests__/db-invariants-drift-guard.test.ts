@@ -78,6 +78,42 @@ const PINS = [
     migration: "supabase/migrations/20261226155126_audit_20261225_panini_pack_ev_model_stored_row.sql",
   },
   {
+    // Added 2026-12-28 (new). The long Analytics windows as start and end.
+    fn: "analytics_answer_window",
+    test: "supabase/tests/analytics_answer_store.sql",
+    migration: "supabase/migrations/20261229052007_audit_20261228_analytics_answer_store.sql",
+  },
+  {
+    // Added 2026-12-28 (new). Which slow Analytics answers are stored, and how old each may get.
+    fn: "analytics_answer_keys",
+    test: "supabase/tests/analytics_answer_store.sql",
+    migration: "supabase/migrations/20261229052007_audit_20261228_analytics_answer_store.sql",
+  },
+  {
+    // Added 2026-12-28 (new). Refreshes the most overdue stored answers; a failed read leaves the stored one.
+    fn: "refresh_analytics_answer_store",
+    test: "supabase/tests/analytics_answer_store.sql",
+    migration: "supabase/migrations/20261229052007_audit_20261228_analytics_answer_store.sql",
+  },
+  {
+    // Added 2026-12-28 (new). The stored sales summary for a long window, or NULL.
+    fn: "analytics_sales_summary_stored",
+    test: "supabase/tests/analytics_answer_store.sql",
+    migration: "supabase/migrations/20261229052007_audit_20261228_analytics_answer_store.sql",
+  },
+  {
+    // Added 2026-12-28 (new). The stored comparison for a period of 120 days or more, else the live read.
+    fn: "get_period_comparison_stored",
+    test: "supabase/tests/analytics_answer_store.sql",
+    migration: "supabase/migrations/20261229052007_audit_20261228_analytics_answer_store.sql",
+  },
+  {
+    // Added 2026-12-28 (new). The stored liquidity rows up to three hours old, else the live read.
+    fn: "analytics_liquidity_distribution_stored",
+    test: "supabase/tests/analytics_answer_store.sql",
+    migration: "supabase/migrations/20261229052007_audit_20261228_analytics_answer_store.sql",
+  },
+  {
     // Added 2026-12-25 (new). Runs the Analytics pack-summary walk once and stores the answer; a failed walk leaves the row.
     fn: "refresh_analytics_packs_summary_store",
     test: "supabase/tests/analytics_packs_summary_store.sql",

@@ -639,6 +639,21 @@ describe("All Day team pick covers the franchise", () => {
     for (const [n, p] of rpc.mock.calls) if (n === "get_allday_sniper_deals") expect(p.p_player).toBeUndefined()
   })
 
+  // 2026-12-28: the RPC sorts, then caps. Unfloored, these two sorts read 200 listings and 0 deals.
+  it.each([
+    ["price_desc", "", 0.1],
+    ["fmv_desc", "", 0.1],
+    ["price_desc", "&minDiscount=20", 20],
+    ["price_asc", "", 0],
+    ["discount", "", 0],
+  ])("sort %s%s asks the RPC for a discount of at least %s", async (sortBy, extra, want) => {
+    rpc.mockImplementation(franchiseRpc())
+    await GET(get(`?collection=nfl-all-day&sortBy=${sortBy}${extra}`))
+    const asked = rpc.mock.calls.filter(([n]) => n === "get_allday_sniper_deals").map(([, p]) => p.p_min_discount)
+    expect(asked.length).toBeGreaterThan(0)
+    for (const v of asked) expect(v).toBe(want)
+  })
+
   it("a failed franchise lookup falls back to the exact label and reports the board as narrowed", async () => {
     rpc.mockImplementation(franchiseRpc({ team_franchise_slugs: () => ({ data: null, error: { message: "boom" } }) }))
     const body = await (await GET(get(teamQs))).json()
