@@ -172,6 +172,7 @@ import { fetchPaniniEditionAsk, fetchPaniniEditionSerials } from "@/lib/panini/e
 import { readPaniniSaleRecord, paniniPricingBasis, withPaniniSaleBasis, stripPaniniTiers } from "@/lib/concierge/panini-sale-record";
 import { paniniEditionUrl } from "@/lib/panini/edition-url";
 import { isSqueezeCollection, SQUEEZE_LABEL, SQUEEZE_RANKING_MIN_MINT, type SqueezeCollection } from "@/lib/insights/squeeze-collections";
+import { TEAM_SQUEEZE_READ_ROWS, rankedTeamSqueeze } from "@/lib/entity/team-squeeze-rank";
 import { readSqueezeCheck, readWalletScanState } from "@/lib/insights/squeeze-check";
 import { boundedRead } from "@/lib/api/bounded-read";
 import { TROPHY_COLLECTIONS } from "@/lib/insights/trophy-collections";
@@ -7570,9 +7571,9 @@ async function executeToolInner(
       }
 
       if (part === "squeeze") {
-        const { data, error } = await (supabase as any).rpc("get_team_squeeze", { p_collection_id: uuid, p_team_slug: teamSlug, p_limit: limit });
+        const { data, error } = await (supabase as any).rpc("get_team_squeeze", { p_collection_id: uuid, p_team_slug: teamSlug, p_limit: TEAM_SQUEEZE_READ_ROWS });
         if (error) return JSON.stringify({ status: "error", message: safeApiError(error, "team squeeze unavailable").error });
-        const rows = (Array.isArray(data) ? data : []) as Array<Record<string, any>>;
+        const rows = rankedTeamSqueeze((Array.isArray(data) ? data : []) as Array<Record<string, any>>, limit);
         if (rows.length === 0) return JSON.stringify({ status: "no_results", part, team: teamName, collectionId: slug, team_url: teamUrl, franchise, message: "No squeeze rows for this team." });
         return JSON.stringify({
           status: "ok",
@@ -7595,7 +7596,7 @@ async function executeToolInner(
             low_ask_indexed_usd: r.low_ask != null ? Number(r.low_ask) : null,
             edition_url: r.route_slug ? editionUrlFor(slug, String(r.route_slug)) : null,
           })),
-          note: "Most-squeezed first: squeeze_pct = share of circulation burned or challenge-locked; effectively_buyable = copies neither burned nor locked. low_ask_indexed_usd is a snapshot, not a live ask.",
+          note: "Most-squeezed first, 1-of-1s left out (one copy is always 0% or 100%): squeeze_pct = share of circulation burned or challenge-locked; effectively_buyable = copies neither burned nor locked. low_ask_indexed_usd is a snapshot, not a live ask.",
         });
       }
 

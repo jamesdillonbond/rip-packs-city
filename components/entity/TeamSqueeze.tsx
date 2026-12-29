@@ -37,7 +37,7 @@ export default function TeamSqueeze({ collectionUrlSlug, rows }: { collectionUrl
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
       <div className="rpc-mono" style={{ fontSize: 10, color: "var(--rpc-text-muted)", marginBottom: 8 }}>
-        Ranked by effective-supply squeeze (locked + burned). Fewer buyable copies = tighter supply.
+        Ranked by effective-supply squeeze (locked + burned), 1-of-1s left out. Fewer buyable copies = tighter supply.
       </div>
       {/* 2026-10-24 (feedback 11373): the % and the "N / M" had no explanation on
           the page — a reader had to ask the concierge. One line, always visible. */}

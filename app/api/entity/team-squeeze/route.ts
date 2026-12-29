@@ -10,6 +10,7 @@ import { NextResponse } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
 import { getCollectionByUrlSlug } from "@/lib/collection-slug"
 import { apiErrorResponse } from "@/lib/api-error"
+import { TEAM_SQUEEZE_READ_ROWS, rankedTeamSqueeze } from "@/lib/entity/team-squeeze-rank"
 import { boundedRead } from "@/lib/api/bounded-read"
 
 export const runtime = "nodejs"
@@ -29,10 +30,10 @@ export async function GET(req: Request) {
   const { data, error } = await boundedRead(supa.rpc("get_team_squeeze", {
     p_collection_id: coll.id,
     p_team_slug: teamSlug,
-    p_limit: limit,
+    p_limit: TEAM_SQUEEZE_READ_ROWS,
   }), "api/entity/team-squeeze/get_team_squeeze")
   if (error) return apiErrorResponse(error, "api/entity/team-squeeze")
-  return NextResponse.json(data ?? [])
+  return NextResponse.json(Array.isArray(data) ? rankedTeamSqueeze(data as { circulation?: number | null }[], limit) : (data ?? []))
 }
 
 function clamp(n: number, lo: number, hi: number): number {

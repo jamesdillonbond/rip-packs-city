@@ -26,6 +26,7 @@ import TeamHero, { type TeamNextGame } from "@/components/entity/TeamHero"
 import TeamChecklist from "@/components/entity/TeamChecklist"
 import TeamActivity, { type ActivityRow } from "@/components/entity/TeamActivity"
 import TeamSets, { type SetRow } from "@/components/entity/TeamSets"
+import { TEAM_SQUEEZE_READ_ROWS, rankedTeamSqueeze } from "@/lib/entity/team-squeeze-rank"
 import TeamSqueeze, { type SqueezeRow } from "@/components/entity/TeamSqueeze"
 import { Suspense } from "react"
 import MarketCapTile from "@/components/entity/MarketCapTile"
@@ -121,7 +122,8 @@ async function fetchSets(collectionId: string, slug: string): Promise<{ rows: Se
 }
 
 async function fetchSqueeze(collectionId: string, slug: string, limit: number): Promise<SqueezeRow[]> {
-  return sectionRows<SqueezeRow>("team squeeze", "get_team_squeeze", { p_collection_id: collectionId, p_team_slug: slug, p_limit: limit })
+  const rows = await sectionRows<SqueezeRow>("team squeeze", "get_team_squeeze", { p_collection_id: collectionId, p_team_slug: slug, p_limit: TEAM_SQUEEZE_READ_ROWS })
+  return rankedTeamSqueeze(rows, limit)
 }
 
 async function fetchNextGame(collectionId: string, slug: string): Promise<TeamNextGame | null> {
