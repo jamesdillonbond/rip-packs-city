@@ -511,6 +511,16 @@ describe("2026-12-06 — transfers, pack type names, search, recent pulls", () =
     expect(COMP_CLAIM_MIN_SALES).toBeGreaterThan(COMP_MIN_SALES)
   })
 
+  it("readSales looks names up by kind AND id, the order of the table's key (2026-12-29)", async () => {
+    const sale = (kind: string, nft_id: number) => ({ kind, nft_id, price_usd: 5, is_primary: false })
+    state.queue.push({ data: [sale("player", 7), sale("club", 7), sale("player", 9)], error: null, count: 3 })
+    state.queue.push({ data: [{ kind: "player", nft_id: 7, name: "A", image_url: null, team: null }, { kind: "club", nft_id: 7, name: "B", image_url: null, team: null }], error: null })
+    const r = await readSales(MFL_COLLECTION_ID)
+    expect(r.ok && r.value.rows.map((x) => x.name)).toEqual(["A", "B", null])
+    expect(called("in")).toContainEqual(["kind", ["player", "club"]])
+    expect(called("in")).toContainEqual(["nft_id", [7, 9]])
+  })
+
   it("readSales flags a transfer row and names an unread Pack by its mint's pack type", async () => {
     state.queue.push({ data: [
       { kind: "player", nft_id: "7", price_usd: "0.01", venue: "dapper_offers_v2", is_primary: false, sold_at: "t", transaction_hash: "h" },

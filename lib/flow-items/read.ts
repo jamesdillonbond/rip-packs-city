@@ -590,8 +590,11 @@ async function readItemNames(collectionId: string, keys: Array<{ kind: string; n
   if (keys.length === 0) return out
   try {
     const ids = [...new Set(keys.map((k) => k.nft_id))]
+    // The key is (collection_id, kind, nft_id): without `kind` each lookup walked the whole collection's
+    // index (~5,000 blocks for a page of sales, against ~50 with it; 2026-12-29).
+    const kinds = [...new Set(keys.map((k) => k.kind))]
     const { data } = await boundedRead(
-      db.from("flow_items").select("kind,nft_id,name,image_url,team:traits->>team").eq("collection_id", collectionId).in("nft_id", ids),
+      db.from("flow_items").select("kind,nft_id,name,image_url,team:traits->>team").eq("collection_id", collectionId).in("kind", kinds).in("nft_id", ids),
       "flow-items/names",
     )
     for (const r of (data ?? []) as Array<{ kind: string; nft_id: number; name: string | null; image_url: string | null; team: string | null }>) {
