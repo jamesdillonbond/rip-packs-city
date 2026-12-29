@@ -54,6 +54,9 @@ const SUPPRESSED: Record<string, string> = {
   // every request is also recorded in atlas_ondemand_requests (fn 'auction-bids:nba'), which the arm joins.
   topshot_store_reads: "dispatch identity recorded in atlas_ondemand_requests (fn store-sales:nba), which the arm joins",
   topshot_atlas_auction_bids: "dispatch identity recorded in atlas_ondemand_requests (fn auction-bids:nba), which the arm joins",
+  // 2026-12-28: request_id is the IN-FLIGHT mark of a wallet's purchase walk, cleared on collect. Every request is
+  // recorded in atlas_ondemand_requests (fn 'wallet_purchases:<product>') in the same loop that marks the walk.
+  atlas_wallet_purchase_walks: "dispatch identity recorded in atlas_ondemand_requests (fn wallet_purchases:<product>), which the arm joins",
 }
 
 function lanes() {

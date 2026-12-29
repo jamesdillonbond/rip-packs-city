@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-28 · 7:02 PM PT — 🧪 TEST + 🗄 DB — First live results of the 6:50 PM entry; the 4xx guard is told where the new lane records its requests; four sold Moments get their purchase rows (Cowork cloud; Trevor: "Do it all")
+
+- **CI.** `50362d4` was red on one test of 9,017: `atlas-pgnet-lanes-are-attributed-by-the-4xx-arm` did not know `atlas_wallet_purchase_walks`. Attribution already worked: the lane writes each request to `atlas_ondemand_requests`, which the alert joins (39 of 39 dispatched were there). A suppression with that reason was added, as for `atlas_ownership_stage`. My preflight ran before the migration existed, which is why it did not see it.
+- **Pricing, 6:48 PM run (first on 1.9.0).** 51:2006 went from $0.30 to $1.17. The market had moved too: 74 sales in the 6 PM hour, the last ones $1.90 to $2.00, live ask $1.89. The model said $1.89; the offer rule (`_bidpull`) moved it toward the $1 open offer because the grade was LOW (sales spread 0.43 against the 0.35 ceiling, prices from $0.10 to $2.00 in the window). Both rules predate this change and were left alone. 18 editions in that run had a burst counted once per buyer.
+- **Purchase lane, first 23 minutes (to 7:00 PM).** 23 runs, 0 failed, 1 request retried, slowest 22 s: 1,063 purchases priced ($14,425.38), 5,313 pack pulls at $0, 3,048 dates with no price. 10 of 73 walks that need a read are done.
+- **By hand.** Four `moment_acquisitions` rows for the reporter's Herbert Jones copies that sold today (#667, #1007, #5279, #9214), from our own `sales`; the lane covers held items only. Feedback row 14866 logged as `in_progress`, no email stored.
+- **Revert.** Test: `git revert`. Rows: `DELETE FROM moment_acquisitions WHERE id IN ('370325ca-97db-42f3-a906-66a2d5946069','c5ebf4bf-329d-4423-8d97-5a6133a94e7d','27433fa6-c131-412f-99e7-b9b03279485c','199e5f45-acf8-4682-84ca-2b3ee30148c1')`; `DELETE FROM support_conversations WHERE id = 14866`.
+
 ### 2026-12-28 · 6:50 PM PT — 🖥 CODE + 🗄 DB — Top Shot FMV counts a burst of buyers instead of deleting it (1.9.0); every saved wallet gets its paid prices and acquired dates from Top Shot's own free history (Cowork cloud; a collector's report; Trevor 6:05 PM: "Do it all", 6:17 PM: "make sure we have the price paid and date acquired on this moment, along with all others")
 
 - **The report.** Herbert Jones S3 Base (51:2006) at $0.30 FMV under five sales of $0.85 to $1.00, in basketballpurposes' binder, with no paid price and no date.
