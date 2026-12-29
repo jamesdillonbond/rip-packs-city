@@ -781,6 +781,7 @@ function WalletMomentsBody() {
   function loadWalletSummary(trimmed: string, changed = false) {
     setWalletSummaryLoading(true)
     const summaryCollectionId = ownLookup(COLLECTION_UUID_BY_SLUG, collectionSlug) ?? ""
+    // hydration-safe: runs after a search or a live check, only makes a request address, never rendered
     fetch("/api/wallet-summary?wallet=" + encodeURIComponent(trimmed) + "&collection=" + encodeURIComponent(collectionSlug) + (summaryCollectionId ? "&collection_id=" + encodeURIComponent(summaryCollectionId) : "") + (changed ? "&changed=" + Date.now() : ""))
       .then(function(r) { return r.ok ? r.json() : null })
       .then(function(json) {
