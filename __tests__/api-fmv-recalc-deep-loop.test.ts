@@ -37,6 +37,7 @@ vi.mock("@/lib/pipeline-chain", () => ({
 const { POST } = await import("@/app/api/fmv-recalc/route")
 
 const TOPSHOT = "95f28a17-224a-4025-96ad-adf8a4c63bfd"
+const ALLDAY = "dee28451-5d62-409e-a1ad-a83f763ac070"
 
 function req(body: Record<string, unknown> = {}): NextRequest {
   return new NextRequest("https://t/api/fmv-recalc", {
@@ -89,6 +90,8 @@ function sale(price: number, serial: number, ageDays: number) {
     serial_number: serial,
   }
 }
+
+const adSale = (price: number, serial: number, ageDays: number) => ({ ...sale(price, serial, ageDays), collection_id: ALLDAY })
 
 const EDITION_META = {
   data: [
@@ -270,6 +273,8 @@ describe("fmv-recalc deferred sweep — happy path", () => {
   // 2026-10-21 live sweep: /nfl-all-day/edition/1047 read "10 sales in the last 30 days" over 32
   // listed — the published count was taken AFTER the wash-trade filter. The filter still shapes the
   // PRICE; the published count is every in-window market sale.
+  // 2026-12-28: Top Shot no longer drops a burst (one sale per buyer instead), so the two tests below run on All Day,
+  // where the filter still removes it.
   it("publishes every in-window market sale as sales_count_30d, wash-clustered ones included", async () => {
     const t0 = Date.now() - 2 * 24 * 60 * 60 * 1000
     const at = (ms: number) => new Date(t0 + ms).toISOString()
@@ -279,11 +284,11 @@ describe("fmv-recalc deferred sweep — happy path", () => {
       sales_market: {
         data: [
           // a 3-in-10-minutes sweep (the wash filter drops all three from pricing) …
-          { edition_id: "ed-1", collection_id: TOPSHOT, price_usd: 8, sold_at: at(0), serial_number: 310 },
-          { edition_id: "ed-1", collection_id: TOPSHOT, price_usd: 8, sold_at: at(60_000), serial_number: 320 },
-          { edition_id: "ed-1", collection_id: TOPSHOT, price_usd: 8, sold_at: at(120_000), serial_number: 330 },
+          { edition_id: "ed-1", collection_id: ALLDAY, price_usd: 8, sold_at: at(0), serial_number: 310 },
+          { edition_id: "ed-1", collection_id: ALLDAY, price_usd: 8, sold_at: at(60_000), serial_number: 320 },
+          { edition_id: "ed-1", collection_id: ALLDAY, price_usd: 8, sold_at: at(120_000), serial_number: 330 },
           // … and five spread-out sales
-          sale(8, 300, 1), sale(8, 400, 5), sale(8, 500, 9), sale(8, 600, 14), sale(8, 700, 18),
+          adSale(8, 300, 1), adSale(8, 400, 5), adSale(8, 500, 9), adSale(8, 600, 14), adSale(8, 700, 18),
         ],
         error: null,
       },
@@ -314,11 +319,11 @@ describe("fmv-recalc deferred sweep — happy path", () => {
       sales_market: {
         data: [
           // the NEWEST trading is a 3-in-10-minutes sweep, 1 day ago …
-          { edition_id: "ed-1", collection_id: TOPSHOT, price_usd: 8, sold_at: at(0), serial_number: 310 },
-          { edition_id: "ed-1", collection_id: TOPSHOT, price_usd: 8, sold_at: at(60_000), serial_number: 320 },
-          { edition_id: "ed-1", collection_id: TOPSHOT, price_usd: 8, sold_at: at(120_000), serial_number: 330 },
+          { edition_id: "ed-1", collection_id: ALLDAY, price_usd: 8, sold_at: at(0), serial_number: 310 },
+          { edition_id: "ed-1", collection_id: ALLDAY, price_usd: 8, sold_at: at(60_000), serial_number: 320 },
+          { edition_id: "ed-1", collection_id: ALLDAY, price_usd: 8, sold_at: at(120_000), serial_number: 330 },
           // … over five spread-out sales 6–22 days old
-          sale(8, 300, 6), sale(8, 400, 9), sale(8, 500, 13), sale(8, 600, 17), sale(8, 700, 22),
+          adSale(8, 300, 6), adSale(8, 400, 9), adSale(8, 500, 13), adSale(8, 600, 17), adSale(8, 700, 22),
         ],
         error: null,
       },
@@ -336,6 +341,52 @@ describe("fmv-recalc deferred sweep — happy path", () => {
     expect(snaps[0].days_since_sale).toBe(1)
     // the price's evidence is the post-filter set, whose newest sale is 6 days old
     expect(snaps[0].basis_days_since_sale).toBe(6)
+  })
+
+  // 2026-12-28, a collector's report: a busy Top Shot edition published the median of its few quiet sales while the
+  // burst it was really trading in was thrown away.
+  const burst = (minutesAgo: number, price: number, serial: number, buyer: string | null) => ({
+    edition_id: "ed-1", collection_id: TOPSHOT, price_usd: price,
+    sold_at: new Date(Date.now() - minutesAgo * 60_000).toISOString(), serial_number: serial, buyer_address: buyer,
+  })
+  const priceOf = async (rows: unknown[]) => {
+    const { inserted } = instrument({
+      pipeline_runs: { data: null, error: null },
+      "rpc:fmv_recalc_edition_page": { data: [{ edition_id: "ed-1" }], error: null },
+      sales_market: { data: rows, error: null },
+      editions: EDITION_META,
+      edition_offers: { data: [], error: null },
+      fmv_snapshots: { data: [], error: null },
+      ...QUIET_TAIL,
+    })
+    await POST(req())
+    await runDeferred()
+    return inserted.fmv_snapshots ?? []
+  }
+  const quiet = [sale(1, 300, 6), sale(1, 400, 9), sale(1, 500, 13)]
+
+  it("Top Shot: a burst of different buyers sets the price", async () => {
+    const snaps = await priceOf([
+      ...quiet, burst(20, 3, 310, "0xa"), burst(19, 3, 320, "0xb"), burst(18, 3, 330, "0xc"), burst(17, 3, 340, "0xd"),
+    ])
+    expect(snaps).toHaveLength(1)
+    expect(Number(snaps[0].fmv_usd)).toBe(3)
+    expect(snaps[0].basis_days_since_sale).toBe(0)
+  })
+
+  it("Top Shot: one buyer sweeping four copies counts once and cannot set the price alone", async () => {
+    const snaps = await priceOf([
+      ...quiet, burst(20, 3, 310, "0xa"), burst(19, 3, 320, "0xa"), burst(18, 3, 330, "0xa"), burst(17, 3, 340, "0xa"),
+    ])
+    expect(snaps).toHaveLength(1)
+    expect(Number(snaps[0].fmv_usd)).toBe(1)
+    expect(snaps[0].sales_count_30d).toBe(7) // the published count is still every sale
+  })
+
+  it("Top Shot: an edition whose only sales are one burst is priced, not skipped", async () => {
+    const snaps = await priceOf([burst(20, 3, 310, "0xa"), burst(19, 3, 320, "0xb"), burst(18, 3, 330, "0xc")])
+    expect(snaps).toHaveLength(1)
+    expect(Number(snaps[0].fmv_usd)).toBe(3)
   })
 
   // 2026-09-25: Candy's confirmed live ask joins the ask-CEILING (Trevor's
@@ -946,7 +997,6 @@ describe("fmv-recalc 90d catch-up seed (offset 0)", () => {
   })
 
   it("enumerates BOTH Top Shot and All Day, seeding an All Day zero-30d edition off its 90d floor", async () => {
-    const ALLDAY = "dee28451-5d62-409e-a1ad-a83f763ac070"
     const { inserted, rpcCalls } = instrument({
       pipeline_runs: { data: null, error: null },
       "rpc:fmv_recalc_edition_page": { data: [{ edition_id: "ed-main" }], error: null },
@@ -1277,7 +1327,6 @@ describe("fmv-recalc ASK-fallback + backfill steps", () => {
   })
 
   it("writes the All Day ASK floor from a live floor_ask", async () => {
-    const ALLDAY = "dee28451-5d62-409e-a1ad-a83f763ac070"
     const { inserted } = instrument(
       fallbackFixtures(
         QS({ 2: [{ edition_id: "ed-ad-1", collection_id: ALLDAY, floor_ask: 8 }] }),

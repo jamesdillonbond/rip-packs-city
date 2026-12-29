@@ -114,7 +114,9 @@ export const FMV_RECENT_MIN_N = 3
 // ── 1.8.3 (2026-10-18): labels only — that recent sale must be one the PRICE can
 // use (survives the grail-spike dampener); a stripped spike no longer earns MEDIUM.
 // The algo_version every fmv-recalc snapshot is stamped with; the OG cards print it.
-export const FMV_ALGO_VERSION = "1.8.3"
+// ── 1.9.0 (2026-12-28): Top Shot counts one sale per buyer inside a burst instead of
+// dropping the whole burst (oneVotePerBuyerInBursts, below).
+export const FMV_ALGO_VERSION = "1.9.0"
 
 export function medianOfMostRecent(sales: DatedSale[], n: number): number {
   if (sales.length === 0 || n <= 0) return 0
@@ -162,6 +164,80 @@ export function isPremiumSerial(serial: number | null, circ: number | null, jers
   if (circ != null && circ > 0 && serial === circ) return true
   if (jersey != null && jersey > 0 && serial === jersey) return true
   return serial <= lowSerialThreshold(circ, absoluteBand)
+}
+
+// ── Sale bursts: 3+ sales of one edition inside 10 minutes ──────────────────────────
+export const BURST_WINDOW_MS = 10 * 60 * 1000
+export const BURST_MIN_SALES = 3
+
+export interface BuyerSale extends SerialSale {
+  buyer: string | null
+}
+
+// Indices of every sale that sits in a burst. `sorted` must be oldest first.
+export function burstIndices(sorted: DatedSale[]): Set<number> {
+  const inBurst = new Set<number>()
+  for (let i = 0; i < sorted.length; i++) {
+    const windowEnd = sorted[i].soldAt.getTime() + BURST_WINDOW_MS
+    let end = i
+    while (end < sorted.length && sorted[end].soldAt.getTime() <= windowEnd) end++
+    if (end - i >= BURST_MIN_SALES) for (let j = i; j < end; j++) inBurst.add(j)
+  }
+  return inBurst
+}
+
+// One sale per buyer inside each burst; every sale outside a burst is kept.
+//
+// Why (2026-12-28, a collector's report): fmv-recalc dropped EVERY sale in a burst as a
+// suspected wash trade without looking at who traded, so the busier an edition got, the less
+// of its market the price could see. Herbert Jones S3 Base (51:2006) published $0.30, the
+// median of 5 leftovers, while 34 of its 42 sales in 30 days were ignored and it was selling
+// at $0.85-$1.00. Top Shot, 30 days to 12-28: 24 % of sales (27,243 of 115,227) were dropped,
+// in 4,611 bursts; 68 of those bursts (1.5 %) had one address on both sides.
+//
+// Backtest (Top Shot, 30 days; the first typical sale of each run of trading, predicted from
+// sales at least an hour older, editions with a burst in the window, n 28,090):
+//                          within 25 %   WAPE    priced < 0.75x   > 1.25x
+//   drop the burst             74.6      0.132        11.1          14.3
+//   keep every sale            74.3      0.129         8.4          17.3   (n 28,172)
+//   one sale per buyer         75.4      0.127        10.6          14.1
+// Keeping every sale is not the fix: one buyer sweeping the order book pays more for each
+// copy, so the last prints of a sweep run high. The buyer's sale used is the median of what
+// they paid in that burst: a REAL sale (the lower middle one), so its serial stays true.
+// A sale with no known buyer counts on its own. TOP SHOT ONLY: All Day was inconclusive
+// (+0.5 pts, interval -0.7 to +1.6) and no other collection was tested.
+export function oneVotePerBuyerInBursts<T extends BuyerSale>(sales: T[]): T[] {
+  const sorted = [...sales].sort((a, b) => a.soldAt.getTime() - b.soldAt.getTime())
+  const inBurst = burstIndices(sorted)
+  if (inBurst.size === 0) return sorted
+  const kept: T[] = []
+  let burst: T[] = []
+  const closeBurst = () => {
+    const byBuyer = new Map<string, T[]>()
+    for (const s of burst) {
+      if (!s.buyer) { kept.push(s); continue }
+      const list = byBuyer.get(s.buyer)
+      if (list) list.push(s)
+      else byBuyer.set(s.buyer, [s])
+    }
+    for (const list of byBuyer.values()) {
+      list.sort((a, b) => a.price - b.price || a.soldAt.getTime() - b.soldAt.getTime())
+      kept.push(list[Math.floor((list.length - 1) / 2)])
+    }
+    burst = []
+  }
+  for (let i = 0; i < sorted.length; i++) {
+    if (!inBurst.has(i)) {
+      closeBurst()
+      kept.push(sorted[i])
+      continue
+    }
+    // Two bursts can sit side by side with no quiet sale between them.
+    if (burst.length > 0 && sorted[i].soldAt.getTime() - burst[burst.length - 1].soldAt.getTime() > BURST_WINDOW_MS) closeBurst()
+    burst.push(sorted[i])
+  }
+  closeBurst()
+  return kept.sort((a, b) => a.soldAt.getTime() - b.soldAt.getTime())
 }
 
 // Thin-window grail guard (audit 2026-06-09 — the "$9,000 S1 Jokić" class).

@@ -11,6 +11,9 @@ import {
   lowSerialThreshold,
   isPremiumSerial,
   dampenGrailSpike,
+  burstIndices,
+  oneVotePerBuyerInBursts,
+  type BuyerSale,
   GRAIL_SERIAL_MAX,
   LOW_SERIAL_FLOOR_ABS,
   type SerialSale,
@@ -155,7 +158,7 @@ describe("medianOfMostRecent", () => {
   })
   it("N is the HIGH-confidence sales floor and the version was bumped with the model", () => {
     expect(FMV_RECENT_SALES_N).toBe(MIN_SALES_30D_HIGH)
-    expect(FMV_ALGO_VERSION).toBe("1.8.3")
+    expect(FMV_ALGO_VERSION).toBe("1.9.0")
   })
 })
 
@@ -279,5 +282,66 @@ describe("exported constants", () => {
   it("carry the tuning values the route relied on", () => {
     expect(GRAIL_SERIAL_MAX).toBe(10)
     expect(LOW_SERIAL_FLOOR_ABS).toBe(15)
+  })
+})
+
+// 2026-12-28: a burst (3+ sales of one edition in 10 minutes) used to be dropped whole.
+describe("oneVotePerBuyerInBursts", () => {
+  const T0 = new Date("2026-12-29T01:00:00Z").getTime()
+  const at = (min: number, price: number, buyer: string | null, serial = 5000): BuyerSale => ({
+    price, soldAt: new Date(T0 + min * 60_000), serial, buyer,
+  })
+  const prices = (s: BuyerSale[]) => s.map((x) => x.price)
+
+  it("keeps every sale when nothing is in a burst", () => {
+    const s = [at(0, 1, "a"), at(1, 2, "a"), at(30, 3, "a"), at(60, 4, "a")]
+    expect(burstIndices(s).size).toBe(0)
+    expect(prices(oneVotePerBuyerInBursts(s))).toEqual([1, 2, 3, 4])
+  })
+  it("three different buyers in a burst are three sales, not zero", () => {
+    expect(prices(oneVotePerBuyerInBursts([at(0, 1, "a"), at(1, 2, "b"), at(2, 3, "c")]))).toEqual([1, 2, 3])
+  })
+  it("one buyer sweeping counts once, at a real sale in the middle of what they paid", () => {
+    const sweep = [at(0, 0.28, "a", 7913), at(0, 0.35, "a", 2609), at(0, 0.46, "a", 11425), at(1, 0.59, "a", 11494)]
+    const out = oneVotePerBuyerInBursts(sweep)
+    expect(out).toEqual([sweep[1]]) // the lower middle one, serial and time untouched
+  })
+  it("a sale with no known buyer counts on its own", () => {
+    expect(prices(oneVotePerBuyerInBursts([at(0, 1, null), at(1, 2, null), at(2, 3, null)]))).toEqual([1, 2, 3])
+  })
+  it("the same buyer in two separate bursts counts once in each", () => {
+    const s = [at(0, 1, "a"), at(1, 1, "a"), at(2, 1, "a"), at(40, 5, "a"), at(41, 5, "a"), at(42, 5, "a")]
+    expect(prices(oneVotePerBuyerInBursts(s))).toEqual([1, 5])
+  })
+  it("the 10-minute edge is inside the window and one millisecond past it is not", () => {
+    expect(burstIndices([at(0, 1, "a"), at(5, 1, "a"), at(10, 1, "a")]).size).toBe(3)
+    const late = { ...at(10, 1, "a"), soldAt: new Date(T0 + 600_001) }
+    expect(burstIndices([at(0, 1, "a"), at(5, 1, "a"), late]).size).toBe(0)
+  })
+  it("does not reorder or change the array it was given", () => {
+    const s = [at(2, 3, "a"), at(0, 1, "a"), at(1, 2, "a")]
+    const copy = [...s]
+    oneVotePerBuyerInBursts(s)
+    expect(s).toEqual(copy)
+  })
+
+  // The report itself: Herbert Jones S3 Base (51:2006, /12,000), production sales of 12-28 PT.
+  it("Herbert Jones S3 Base prices near its market, not at the median of five leftovers", () => {
+    const t = (iso: string, price: number, serial: number, buyer: string | null): BuyerSale => ({ price, soldAt: new Date(iso), serial, buyer })
+    const s = [
+      t("2026-12-04T08:04:45Z", 0.15, 3307, "dd12"), t("2026-12-10T06:07:09Z", 0.3, 1930, "8ee1"),
+      t("2026-12-10T19:48:30Z", 0.1, 8941, "fe50"), t("2026-12-19T04:48:27Z", 0.56, 9288, "01d7"),
+      t("2026-12-29T01:02:36Z", 0.48, 6410, "ad5d"), t("2026-12-29T01:07:16Z", 0.72, 5279, "5d6f"),
+      t("2026-12-29T01:07:16Z", 0.55, 5553, "5d6f"), t("2026-12-29T01:07:16Z", 0.69, 7236, "5d6f"),
+      t("2026-12-29T01:07:16Z", 0.64, 5726, "5d6f"), t("2026-12-29T01:20:25Z", 0.85, 10109, "93dc"),
+      t("2026-12-29T01:44:16Z", 0.86, 7201, null), t("2026-12-29T01:45:06Z", 0.97, 667, "dd33"),
+      t("2026-12-29T01:45:50Z", 0.85, 9146, "dee3"), t("2026-12-29T01:46:10Z", 0.88, 9214, "dee3"),
+      t("2026-12-29T01:46:43Z", 0.92, 11425, "828b"), t("2026-12-29T01:46:56Z", 1, 1488, null),
+      t("2026-12-29T01:49:07Z", 1, 3422, "dee3"),
+    ]
+    const typical = (x: BuyerSale[]) => x.filter((r) => !isPremiumSerial(r.serial, 12000, 5))
+    const inBurst = burstIndices(s)
+    expect(medianOfMostRecent(typical(s.filter((_, i) => !inBurst.has(i))), FMV_RECENT_SALES_N)).toBe(0.3) // the bug
+    expect(medianOfMostRecent(typical(oneVotePerBuyerInBursts(s)), FMV_RECENT_SALES_N)).toBeCloseTo(0.86, 2)
   })
 })

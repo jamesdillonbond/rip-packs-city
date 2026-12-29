@@ -140,6 +140,9 @@ export default async function FmvMethodologyPage() {
         on an actively traded edition and is not moved by a single unusual print;
         we measured it against every realized sale each week and it beat the
         recency-weighted average we used before, which lagged a falling market.
+        When three or more copies sell within ten minutes, NBA Top Shot prices count
+        each buyer in that burst once, so one person sweeping the listings cannot set
+        the price alone; on other collections a burst like that is left out.
         On a thinly traded edition we drop any of those sales that is more than{" "}
         {FMV_RECENT_SPAN_DAYS} days older than its newest one (always keeping at least
         its {FMV_RECENT_MIN_N} most recent), so a price is not anchored to a market

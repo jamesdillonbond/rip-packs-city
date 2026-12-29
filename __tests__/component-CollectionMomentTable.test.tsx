@@ -592,7 +592,9 @@ describe("CollectionMomentTable — FMV alert popover + rich expanded panel", ()
       />
     )
     expect(container.textContent).toContain("Scope Key")
-    expect(container.textContent).toContain("Avg sales price") // fmvMethod=band label
+    expect(container.textContent).toContain("Recent sales") // fmvMethod=band label
+    // The FMV is a median of recent sales (1.8.0); the panel called it an average until 2026-12-28.
+    expect(container.textContent).not.toContain("Avg sales price")
     expect(container.textContent).toContain("Rookie Trait")
     expect(container.textContent).toContain("Circ:")
     expect(container.textContent).toContain("Edition ask:")
@@ -697,5 +699,35 @@ describe("CollectionMomentTable — moment-art fallback reads on every collectio
     const el = fallbackFor("#22C55E")
     expect(el.style.color).toMatch(/^(#0B0B0D|rgb\(11, 11, 13\))$/i)
     expect(el.style.background.toLowerCase()).toMatch(/#22c55e|rgb\(34, 197, 94\)/)
+  })
+
+  // 2026-12-28, a collector's screenshot: the row said "Series 3" and the panel "4 (2021-22)", the raw on-chain number;
+  // the badge block printed an hour-old $0.48 while the live low ask was $0.96.
+  it("the expanded panel names the series as the row does, and prints the live edition ask over the badge copy", () => {
+    const badgeInfo = {
+      badge_score: 3, badge_titles: [], is_three_star_rookie: false, burn_rate_pct: 7.4, lock_rate_pct: 14.7,
+      circulation_count: 12000, effective_supply: 11109, owned: 8594, for_sale_by_collectors: 5, hidden_in_packs: 187,
+      burned: 891, low_ask: 0.48,
+    }
+    const show = (over: Record<string, unknown>) =>
+      render(
+        <CollectionMomentTable
+          {...baseProps({
+            filteredRows: [row({ series: "4", badgeInfo, ...over } as any)],
+            rowsCount: 1,
+            view: { expandedRows: { "m-1": true }, sortKey: "player", sortDir: "asc" } as any,
+          })}
+        />
+      )
+    const live = show({ editionLowAsk: 0.96 })
+    const seriesField = [...live.container.querySelectorAll(".rpc-expand-field")].find(
+      (f) => f.querySelector(".rpc-expand-field-label")?.textContent === "Series",
+    )
+    expect(seriesField?.querySelector(".rpc-expand-field-value")?.textContent).toBe("S3 · 2021-22")
+    expect(live.container.textContent).toContain("Edition ask: $0.96")
+    expect(live.container.textContent).not.toContain("$0.48")
+    live.unmount()
+    // no live ask read yet: the badge copy still shows
+    expect(show({}).container.textContent).toContain("Edition ask: $0.48")
   })
 })

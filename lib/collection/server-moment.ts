@@ -82,7 +82,7 @@ export function serverMomentToRow(m: ServerMoment, sport?: string | null): Momen
   // (HIGH→band, MEDIUM→low-ask-only, LOW→best-offer-only, everything else→none)
   // and got the two ends backwards, because CollectionMomentTable renders these
   // as plain English to the wallet owner:
-  //   band | low-ask-only  → "Avg sales price"
+  //   band | low-ask-only  → "Recent sales"
   //   best-offer-only      → "Floor/Ask price"
   //   none                 → "—"
   // So LOW — which IS sale-derived, just off few/wide sales — was published as

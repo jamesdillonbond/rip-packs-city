@@ -1111,7 +1111,7 @@ export default function CollectionMomentTable(props: {
                                 </div>
                                 <div className="rpc-expand-field">
                                   <div className="rpc-expand-field-label">FMV Method</div>
-                                  <div className="rpc-expand-field-value rpc-table-cell--mono">{row.fmvMethod === "band" ? "Avg sales price" : row.fmvMethod === "low-ask-only" ? "Avg sales price" : row.fmvMethod === "best-offer-only" ? "Floor/Ask price" : row.fmvMethod === "none" ? "—" : (row.fmvMethod ?? "—")}</div>
+                                  <div className="rpc-expand-field-value rpc-table-cell--mono">{row.fmvMethod === "band" || row.fmvMethod === "low-ask-only" ? "Recent sales" : row.fmvMethod === "best-offer-only" ? "Floor/Ask price" : row.fmvMethod === "none" ? "—" : (row.fmvMethod ?? "—")}</div>
                                 </div>
                                 {/* Confidence field removed 2026-07-11 — build-time signal only. */}
                                 {/* Team is sourced from wallet_moments_cache.team_name (denormalized at backfill time), preferred over the live editions.team_name join in get_wallet_moments_with_fmv so it survives editions re-keying/churn. See migration audit_20260713_wmc_team_name_denorm. */}
@@ -1129,7 +1129,7 @@ export default function CollectionMomentTable(props: {
                                 </div>
                                 <div className="rpc-expand-field">
                                   <div className="rpc-expand-field-label">Series</div>
-                                  <div className="rpc-expand-field-value rpc-table-cell--mono">{row.series ?? "—"} ({seriesIntToSeason(row.series, collectionSeriesMap) || "—"})</div>
+                                  <div className="rpc-expand-field-value rpc-table-cell--mono">{seriesDisplayLabel(row.series, collectionSeriesMap)}</div>
                                 </div>
                                 <div className="rpc-expand-field">
                                   <div className="rpc-expand-field-label">Acquired</div>
@@ -1231,7 +1231,9 @@ export default function CollectionMomentTable(props: {
                                         {row.badgeInfo.burned > 0 && <div>Burned: {row.badgeInfo.burned.toLocaleString("en-US")}</div>}
                                       </>
                                     )}
-                                    {row.badgeInfo.low_ask != null && <div>Edition ask: {formatCurrency(row.badgeInfo.low_ask)}</div>}
+                                    {/* The live ask first (/api/best-asks): badge_editions.low_ask is an hourly copy and read $0.48
+                                        under a live $0.96 on 2026-12-28. */}
+                                    {(row.editionLowAsk ?? row.badgeInfo.low_ask) != null && <div>Edition ask: {formatCurrency(row.editionLowAsk ?? row.badgeInfo.low_ask)}</div>}
                                   </div>
                                 </div>
                               </div>

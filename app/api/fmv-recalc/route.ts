@@ -138,6 +138,10 @@ import {
   medianOfMostRecent,
   isPremiumSerial,
   dampenGrailSpike,
+  burstIndices,
+  oneVotePerBuyerInBursts,
+  BURST_MIN_SALES,
+  type BuyerSale,
   TYPICAL_SERIAL_MIN,
   FMV_RECENT_SALES_N,
   FMV_ALGO_VERSION,
@@ -496,6 +500,7 @@ export async function POST(req: NextRequest) {
       price_usd: number | string
       sold_at: string
       serial_number: number | null
+      buyer_address: string | null
     }
     const salesPage: SaleRow[] = []
     let salesFetchErrors = 0
@@ -529,7 +534,7 @@ export async function POST(req: NextRequest) {
             supabaseAdmin
               // sales minus issuer buy-backs (known-issues #169) — never `sales` here
               .from("sales_market")
-              .select("edition_id, collection_id, price_usd, sold_at, serial_number")
+              .select("edition_id, collection_id, price_usd, sold_at, serial_number, buyer_address")
               .gte("sold_at", windowStart)
               .gt("price_usd", 0)
               .neq("collection_id", PINNACLE_COLLECTION_ID)
@@ -613,7 +618,7 @@ export async function POST(req: NextRequest) {
 
     // ── Step 2: Group sales by edition ────────────────────────────────────────
     const editionSalesMap = new Map<string, {
-      sales: { price: number; soldAt: Date; serial: number | null }[]
+      sales: BuyerSale[]
       collectionId: string
       latestSoldAt: Date
     }>()
@@ -622,13 +627,14 @@ export async function POST(req: NextRequest) {
       const price = Number(row.price_usd)
       const soldAt = new Date(row.sold_at)
       const serial = row.serial_number == null ? null : Number(row.serial_number)
+      const buyer = row.buyer_address ?? null
       const existing = editionSalesMap.get(row.edition_id)
       if (existing) {
-        existing.sales.push({ price, soldAt, serial })
+        existing.sales.push({ price, soldAt, serial, buyer })
         if (soldAt > existing.latestSoldAt) existing.latestSoldAt = soldAt
       } else {
         editionSalesMap.set(row.edition_id, {
-          sales: [{ price, soldAt, serial }],
+          sales: [{ price, soldAt, serial, buyer }],
           collectionId: row.collection_id,
           latestSoldAt: soldAt,
         })
@@ -638,7 +644,7 @@ export async function POST(req: NextRequest) {
     // The PUBLISHED 30-day count (fmv_snapshots.sales_count_30d) counts every in-window market sale,
     // not the pricing sample. 2026-10-21 live sweep: /nfl-all-day/edition/1047 read "10 sales in the
     // last 30 days" over 32 listed (Top Shot 124:4360: 8 over 12) — the count was captured AFTER the
-    // Step 2a wash-trade filter, which drops every sale in a 3-in-10-minutes cluster (bot sweeps,
+    // Step 2a burst step, which drops or thins the sales in a 3-in-10-minutes cluster (bot sweeps,
     // pack-rip sell-offs). That filter is a PRICING choice; the count is a FACT with the window in its
     // name. Kept per edition with serials so the Step 2a-ter mis-key guard (an impossible serial is a
     // mis-attributed sale, not this edition's) applies to it too. Confidence still gates on count30.
@@ -689,51 +695,45 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // ── Step 2a: Wash-trade filter ─────────────────────────────────────────
-    // Exclude suspicious sale clusters: if 3+ sales for the same edition occur
-    // within a 10-minute window, remove all sales in that cluster from WAP.
+    // ── Step 2a: Sale bursts (3+ sales of one edition within 10 minutes) ───
+    // Top Shot: one sale per buyer inside a burst (2026-12-28; the reason, the numbers and the
+    // rule are at oneVotePerBuyerInBursts in lib/fmv-recalc-math.ts).
+    // Every other collection: the original wash-trade filter, which removes the burst.
     let washTradeEditionCount = 0
-    const WASH_WINDOW_MS = 10 * 60 * 1000 // 10 minutes
+    let burstOneVoteEditionCount = 0
 
     for (const [editionId, editionData] of editionSalesMap.entries()) {
       const { sales } = editionData
-      if (sales.length < 3) continue
+      if (sales.length < BURST_MIN_SALES) continue
 
-      // Sort by time to find clusters
       const sorted = [...sales].sort((a, b) => a.soldAt.getTime() - b.soldAt.getTime())
-      const suspicious = new Set<number>() // indices into sorted array
+      const inBurst = burstIndices(sorted)
+      if (inBurst.size === 0) continue
 
-      for (let i = 0; i < sorted.length; i++) {
-        // Find how many sales fall within 10 min of sorted[i]
-        const windowEnd = sorted[i].soldAt.getTime() + WASH_WINDOW_MS
-        const clusterIndices: number[] = []
-        for (let j = i; j < sorted.length && sorted[j].soldAt.getTime() <= windowEnd; j++) {
-          clusterIndices.push(j)
-        }
-        if (clusterIndices.length >= 3) {
-          for (const idx of clusterIndices) suspicious.add(idx)
-        }
+      if (editionData.collectionId === TOPSHOT_COLLECTION_ID) {
+        // Never empty: each burst leaves at least one sale. latestSoldAt stays the newest sale
+        // KEPT, the same meaning it has on the filter path.
+        editionData.sales = oneVotePerBuyerInBursts(sorted)
+        editionData.latestSoldAt = editionData.sales[editionData.sales.length - 1].soldAt
+        burstOneVoteEditionCount++
+        continue
       }
 
-      if (suspicious.size > 0) {
-        const filtered = sorted.filter((_, idx) => !suspicious.has(idx))
-        if (filtered.length === 0) {
-          // All sales are suspicious — remove the edition entirely
-          editionSalesMap.delete(editionId)
-        } else {
-          editionData.sales = filtered
-          // Recompute latestSoldAt from remaining sales
-          editionData.latestSoldAt = filtered.reduce(
-            (latest, s) => s.soldAt > latest ? s.soldAt : latest,
-            filtered[0].soldAt
-          )
-        }
-        washTradeEditionCount++
+      const filtered = sorted.filter((_, idx) => !inBurst.has(idx))
+      if (filtered.length === 0) {
+        // Every sale is in a burst: remove the edition (it keeps its previous snapshot)
+        editionSalesMap.delete(editionId)
+      } else {
+        editionData.sales = filtered
+        editionData.latestSoldAt = filtered[filtered.length - 1].soldAt
       }
+      washTradeEditionCount++
     }
 
-    if (washTradeEditionCount > 0) {
-      console.log(`[FMV-RECALC] Wash-trade filter: removed suspicious clusters from ${washTradeEditionCount} editions`)
+    if (washTradeEditionCount > 0 || burstOneVoteEditionCount > 0) {
+      console.log(
+        `[FMV-RECALC] Bursts: removed from ${washTradeEditionCount} editions, one sale per buyer on ${burstOneVoteEditionCount} Top Shot editions`,
+      )
     }
 
     // ── Step 2a-quinquies: 90d catch-up seed (offset 0 only) ─────────────────
@@ -1263,7 +1263,7 @@ export async function POST(req: NextRequest) {
         const EXT_PAGE = 1000
         for (let i = 0; i < thinIds.length; i += EXT_IN_CHUNK) {
           const slice = thinIds.slice(i, i + EXT_IN_CHUNK)
-          const byEdition = new Map<string, { price: number; soldAt: Date; serial: number | null }[]>()
+          const byEdition = new Map<string, BuyerSale[]>()
           let from = 0
           let extSliceFailed = false
           for (;;) {
@@ -1273,7 +1273,7 @@ export async function POST(req: NextRequest) {
               const res = await supabaseAdmin
                 // sales minus issuer buy-backs (known-issues #169) — never `sales` here
                 .from("sales_market")
-                .select("edition_id, price_usd, sold_at, serial_number")
+                .select("edition_id, price_usd, sold_at, serial_number, buyer_address")
                 .gte("sold_at", extWindowStart)
                 .gt("price_usd", 0)
                 .neq("collection_id", PINNACLE_COLLECTION_ID)
@@ -1293,14 +1293,14 @@ export async function POST(req: NextRequest) {
               extSliceFailed = true
               break
             }
-            const batch = (extRows as { edition_id: string; price_usd: number | string; sold_at: string; serial_number: number | null }[] | null) ?? []
+            const batch = (extRows as { edition_id: string; price_usd: number | string; sold_at: string; serial_number: number | null; buyer_address: string | null }[] | null) ?? []
             for (const r of batch) {
               const circ = editionMetaById.get(r.edition_id)?.circulationCount ?? null
               const serial = r.serial_number == null ? null : Number(r.serial_number)
               // Re-apply the impossible-serial mis-key filter to fetched rows.
               if (circ != null && circ > 0 && serial != null && serial > circ) continue
               const arr = byEdition.get(r.edition_id) ?? []
-              arr.push({ price: Number(r.price_usd), soldAt: new Date(r.sold_at), serial })
+              arr.push({ price: Number(r.price_usd), soldAt: new Date(r.sold_at), serial, buyer: r.buyer_address ?? null })
               byEdition.set(r.edition_id, arr)
             }
             if (batch.length < EXT_PAGE) break
@@ -1318,9 +1318,12 @@ export async function POST(req: NextRequest) {
             for (const id of slice) extWidenFailedIds.add(id)
             continue
           }
-          for (const [edId, widenedSales] of byEdition.entries()) {
+          for (const [edId, fetchedSales] of byEdition.entries()) {
             const data = editionSalesMap.get(edId)
             if (!data) continue
+            // The 90d set is re-read raw, so Top Shot gets the Step 2a burst rule here too.
+            const widenedSales =
+              data.collectionId === TOPSHOT_COLLECTION_ID ? oneVotePerBuyerInBursts(fetchedSales) : fetchedSales
             // Only adopt the 90d set when it genuinely adds depth.
             if (widenedSales.length > data.sales.length) {
               data.sales = widenedSales
@@ -2950,6 +2953,7 @@ export async function POST(req: NextRequest) {
           edition_limit: limit,
           has_more: hasMore,
           wash_trade_filtered: washTradeEditionCount,
+          burst_one_vote_editions: burstOneVoteEditionCount,
           // ⚠ EVERY per-step count below is paired with an `*_error` key, and the
           // pairing is the point. A count of 0 on its own is ambiguous — nothing
           // to do, or the step never ran — and that ambiguity hid a 100%-failing
