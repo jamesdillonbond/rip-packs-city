@@ -2365,6 +2365,33 @@ describe("CollectionTabClient — the owner key follows the collection's chain",
     await waitFor(() => expect(track.mock.calls.some((c) => c[0] === "search-result")).toBe(true))
     expect(track.mock.calls.find((c) => c[0] === "search-result")![1]).toMatchObject({ ok: false })
   })
+
+  // 2026-12-28: an Aptos account is read by an effect after the search, and the outcome was recorded before it
+  // as total 0, so 7 of 22 "empty" UFC searches in 30 days were wallets nobody had read yet.
+  it("records an Aptos account's outcome from its own holdings read, never a 0 beforehand", async () => {
+    PARAMS.collection = "ufc"
+    const base = fetchMock.getMockImplementation()!
+    let answer: () => unknown = () => json(200, { linked: true, moments: [{ token_data_id: "t1", fmv_usd: 12.5 }, { token_data_id: "t2", fmv_usd: null }] })
+    fetchMock.mockImplementation(async (input: unknown, init?: unknown) =>
+      String(input).startsWith("/api/ufc/aptos-holdings") ? answer() : (base as (i: unknown, n?: unknown) => unknown)(input, init))
+    const search = async () => {
+      render(<CollectionTabClient />)
+      const box = await screen.findByPlaceholderText(/wallet|account/i)
+      fireEvent.change(box, { target: { value: "0x" + "ab".repeat(32) } })
+      fireEvent.keyDown(box, { key: "Enter" })
+      await waitFor(() => expect(track.mock.calls.some((c) => c[0] === "search-result")).toBe(true))
+      return track.mock.calls.filter((c) => c[0] === "search-result").map((c) => c[1])
+    }
+    const loaded = await search()
+    expect(loaded).toHaveLength(1)
+    expect(loaded[0]).toMatchObject({ collection: "ufc", ok: true, total: 2 })
+    cleanup()
+    track.mockClear()
+    answer = () => json(503, {})
+    const failed = await search()
+    expect(failed).toHaveLength(1)
+    expect(failed[0]).toMatchObject({ collection: "ufc", ok: false })
+  })
 })
 
 // 2026-11-07 (Trevor, screenshots of his own binder): a signed-in collector whose SAVED

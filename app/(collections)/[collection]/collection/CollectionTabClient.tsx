@@ -1058,7 +1058,7 @@ function WalletMomentsBody() {
     // UFC Strike on an APTOS account (2026-11-26): nothing to read on Flow — the Aptos half is read live
     // (/api/ufc/aptos-holdings?aptos=) by the effect below and fills the one table and the value tile.
     if (isUfcAptosBinder(collectionSlug) && isAptosAccountAddress(trimmed)) {
-      track("search-result", { collection: collectionSlug, ok: true, total: 0, ms: 0 })
+      // The outcome is recorded by that effect when the holdings answer: 0 here called every one of these empty.
       rememberTyped()
       setWalletSummaryLoading(false)
       setHasSearched(true)
@@ -1620,6 +1620,7 @@ function WalletMomentsBody() {
     let live = true
     const key = ufcAptosKey
     const direct = isAptosAccountAddress(ufcAptosWallet)
+    const readStarted = performance.now()
     const read = function(q: string): Promise<UfcAptosHoldingsAnswer> {
       return fetch("/api/ufc/aptos-holdings?" + q).then(async function(r) {
         if (!r.ok) throw new Error("aptos holdings " + r.status)
@@ -1631,12 +1632,19 @@ function WalletMomentsBody() {
     Promise.all(reads)
       .then(function(answers) {
         const { state, moments } = mergeUfcAptosAnswers(answers, direct)
-        if (live) setUfcAptos({ wallet: key, state, rows: moments.map(aptosHoldingToRow) })
+        if (!live) return
+        setUfcAptos({ wallet: key, state, rows: moments.map(aptosHoldingToRow) })
+        // An Aptos account has no Flow read, so this answer is the search's outcome.
+        if (direct) track("search-result", { collection: collectionSlug, ok: true, total: moments.length, ms: Math.round(performance.now() - readStarted) })
       })
       // Either read failing makes the Aptos half unknown — shown as not included, never as a partial total.
-      .catch(function() { if (live) setUfcAptos({ wallet: key, state: { status: "failed" }, rows: [] }) })
+      .catch(function() {
+        if (!live) return
+        setUfcAptos({ wallet: key, state: { status: "failed" }, rows: [] })
+        if (direct) track("search-result", { collection: collectionSlug, ok: false })
+      })
     return function() { live = false }
-  }, [ufcAptosWallet, ufcAptosExtra, ufcAptosKey])
+  }, [ufcAptosWallet, ufcAptosExtra, ufcAptosKey, collectionSlug])
   const ufcAptosCurrent = ufcAptos && ufcAptos.wallet === ufcAptosKey ? ufcAptos : null
   const ufcAptosState: UfcAptosState | null = ufcAptosWallet ? (ufcAptosCurrent?.state ?? { status: "loading" }) : null
   const allRows = useMemo(function() {
