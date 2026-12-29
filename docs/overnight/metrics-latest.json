@@ -1,10 +1,10 @@
 {
-  "generated_at_pt": "2026-12-28 ~1:05 AM PT (scheduled overnight pass, review + docs only)",
-  "pass": "GREEN, security [] x4, stalled [], trust 44/44 ok, public_board_slow_count 0. 0 shipped (idle: routed-to-trevor / routed-to-claude-code). Handoff docs/handoff-2026-12-28-overnight-pass.md",
+  "generated_at_pt": "2026-12-29 ~1:10 AM PT (scheduled overnight pass, review + docs only)",
+  "pass": "GREEN, security [] x4, stalled [], trust 44/44 ok. 0 shipped. Handoff docs/handoff-2026-12-29-overnight-pass.md",
   "shipped": 0,
   "reverted": 0,
-  "idle": "routed. Oldest routed: Plan usage and wmc prune backlog watch, 12 nights.",
-  "verdict": "GREEN at 1:02 AM PT. Prod deploy f1303fe READY (dpl_6DUAwVVQYwQYdqoHARGYgxo2crQQ).",
+  "idle": "routed. Oldest routed: Plan usage and wmc prune backlog watch, 13 nights.",
+  "verdict": "GREEN at 1:03 AM PT. Prod deploy 389f343 READY (dpl_41PTLpUi93tvN4urWHZiP8YJD358).",
   "fmv_accuracy_r125": {
     "nba_top_shot": {
       "published_ratio": 0.967,
@@ -23,29 +23,29 @@
   },
   "fmv_high_med": {
     "nba_top_shot": {
-      "HIGH": 1918,
-      "MEDIUM": 5691,
-      "sum": 7609
+      "HIGH": 1904,
+      "MEDIUM": 5754,
+      "sum": 7658
     },
     "panini_blockchain": {
-      "HIGH": 2675,
-      "MEDIUM": 29578,
-      "sum": 32253
+      "HIGH": 2707,
+      "MEDIUM": 29773,
+      "sum": 32480
     },
     "nfl_all_day": {
       "HIGH": 150,
-      "MEDIUM": 1551,
-      "sum": 1701
+      "MEDIUM": 1562,
+      "sum": 1712
     },
     "disney_pinnacle": {
-      "HIGH": 541,
-      "MEDIUM": 685,
-      "sum": 1226
+      "HIGH": 578,
+      "MEDIUM": 691,
+      "sum": 1269
     },
     "candy_mlb": {
-      "HIGH": 2,
-      "MEDIUM": 149,
-      "sum": 151
+      "HIGH": 1,
+      "MEDIUM": 141,
+      "sum": 142
     },
     "laliga_golazos": {
       "HIGH": 0,
@@ -62,18 +62,25 @@
     "candy_mlb": 22012,
     "ufc_strike": 625,
     "nfl_all_day": 6190,
-    "nba_top_shot": 15691,
+    "nba_top_shot": 15703,
     "laliga_golazos": 575,
-    "panini_blockchain": 78145
+    "panini_blockchain": 78744
   },
-  "db_size_mb": 75665,
-  "unmapped_sales_open": 1057,
+  "db_size_mb": 77527,
+  "unmapped_sales_open": 1058,
   "sentinel_ts_uuid_editions_48h": 0,
   "statement_timeout_errors_pipeline_runs_24h": {
     "tonight": 8,
     "prev_24h": 10,
     "note": "no spell"
   },
-  "vercel_error_groups_3h": 10,
-  "deltas_vs_prev": "FMV HIGH+MED: nba 7609->7609, panini 32037->32253, nfl 1705->1701, pinnacle 1096->1226, candy 150->151, golazos 9->9. Editions panini +309. db 74942->75665 MB. unmapped 1057->1057."
+  "vercel_error_groups_3h": 17,
+  "deltas_vs_prev": "FMV HIGH+MED: nba 7609->7658, panini 32253->32480, nfl 1701->1712, pinnacle 1226->1269, candy 151->142, golazos 9->9. Editions nba +12, panini +599. db 75665->77527 MB (+1.86 GB). unmapped 1057->1058.",
+  "fmv_accuracy_r125_note": "not re-run 12-29; values below are from 12-28",
+  "job303_wmc_fmv_changed_avg_s_by_hour_pt": {
+    "21": 268,
+    "22": 324,
+    "23": 251,
+    "00": 188
+  }
 }

@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-29 · 1:10 AM PT — 📄 DOCS — Overnight pass: GREEN, nothing shipped (scheduled, cloud clone; review + docs only)
+
+- **Health.** Security `[]` x4, stalled `[]`, trust 44 of 44 ok, sentinel 0. Prod `389f343` READY. Vercel 17 error groups in 3 h, 1 to 5 each, all known read timeouts.
+- **Inbox `2026-12-29T0740Z` (job 303 at budget):** easing, not closed — hourly average 324 s (10 PM) → 251 → 188 s (12 AM), 0 failures; re-read 1 to 4 AM PT tomorrow. `2026-12-29T0440Z` already closed by the 9:47 PM entry.
+- **Post-ship watch:** `rpc-wmc-sold-away-sync` 36/36 ok; answer store 33 of 35 keys stored, the two Top Shot comparison keys parked until 01-11 pending Trevor's yes on the prepared SQL.
+- **Queue:** 10 items (oldest: Plan usage and wmc prune watch, 13 nights); `candy/property-board` closed (absent two nights). DB +1.86 GB in a day, flagged.
+
+**Revert:** `git revert` this docs commit.
+
 ### 2026-12-28 · 10:46 PM PT — 🖥 CODE + 🗄 DB — Open a pack, open RPC, see what it is worth: the binder checks the chain on the visit and lists what is new; sold items leave every binder within 5 minutes (Cowork cloud; Trevor 10:00 PM: "Yes keep going and do it all … Users want to be able to rip a pack, then come to RPC to see what it's worth a minute later")
 
 - **Before:** a pack opening is collected every 15 min (median 8 min late), the Moments in it waited for a wallet walk (up to 12 h), the binder's own check was refused for 10 min after anything touched the wallet, and nothing said which Moments were new (the table sorts by value).
