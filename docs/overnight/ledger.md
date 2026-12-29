@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-28 · 7:41 PM PT — 🗄 DB — The Top Shot offer pull no longer drags a busy edition toward a low offer (Cowork cloud; Trevor 7:37 PM: "Yes" to testing it and shipping if more accurate)
+
+- **What was wrong.** After 1.9.0 the model priced 51:2006 at $1.89 to $1.92, and `_bidpull` published $1.17, $1.89, $1.18 on three runs, because the grade was LOW (price spread, not thin sales) and a $1 offer stood.
+- **Change.** `20261229034130`: a LOW price with 30+ market sales in 30 days is not pulled; logged `skipped`. ASK_ONLY, All Day, Panini and thinner editions unchanged.
+- **Evidence.** Within 25 % of the next sale: pull log since 11-26, 58.5 to 72.5 % (n 651, 77 editions), WAPE 0.184 to 0.155; the 12-12 offers study, 53.6 to 66.4 % (n 730), 0.214 to 0.200. Better in both halves of each. At 5 to 19 sales the pull still wins, so the line is 30.
+- **Reach.** 20 editions, $46 in total, at ship time. They reprice on the normal sweep; no restamp.
+- **Scratch.** `flowty_archive.scratch_20261228_pull_busy` and `scratch_20261228_study_busy` hold the scored rows (safe to drop).
+- **Revert.** Re-apply the function body from `20261212232011`.
+
 ### 2026-12-28 · 7:02 PM PT — 🧪 TEST + 🗄 DB — First live results of the 6:50 PM entry; the 4xx guard is told where the new lane records its requests; four sold Moments get their purchase rows (Cowork cloud; Trevor: "Do it all")
 
 - **CI.** `50362d4` was red on one test of 9,017: `atlas-pgnet-lanes-are-attributed-by-the-4xx-arm` did not know `atlas_wallet_purchase_walks`. Attribution already worked: the lane writes each request to `atlas_ondemand_requests`, which the alert joins (39 of 39 dispatched were there). A suppression with that reason was added, as for `atlas_ownership_stage`. My preflight ran before the migration existed, which is why it did not see it.

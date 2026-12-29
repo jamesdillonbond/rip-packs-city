@@ -414,7 +414,8 @@ const PINS = [
     // 2026-11-26 (2:10 PM): the Legendary / Ultimate skip also covers ASK_ONLY while a sale is inside 365 days;
     // 3:11 PM: narrowed to 180 days.
     // 2026-12-12: 5+ sales with the newest inside 90 days -> never pulled below the lowest of the last 10 sales.
-    migration: "supabase/migrations/20261212232011_audit_20261212_topshot_offer_pull_recent_sale_floor.sql",
+    // 2026-12-28: a LOW price with 30+ market sales in 30 days is not pulled.
+    migration: "supabase/migrations/20261229034130_audit_20261228_topshot_offer_pull_skips_busy_editions.sql",
   },
   {
     // Added 2026-11-27. All Day offer pull: the Top Shot rule (gates, half floor, Legendary skip, log) on allday_open_offers.

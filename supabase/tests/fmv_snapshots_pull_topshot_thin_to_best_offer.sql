@@ -26,8 +26,11 @@
 --      its last 10 sales, capped at the pre-pull price (the Terry Porter The Tour case: ASK_ONLY $10 with a $2 offer
 --      was $2.99, sales $7-$15 -> $7.00, logged 'floored'); newest sale 120 days old, or only 4 sales: still $2.99;
 --      a recent low above the pre-pull price never raises it ($10 stays $10, untagged, no log row).
+--  11. (2026-12-28) a LOW price on an edition with 30+ market sales in 30 days is not pulled at all (the Herbert Jones
+--      case: $1.92 with a $1 offer stays $1.92, untagged, logged 'skipped'); 29 sales, or 30 of which one is 31 days
+--      old: still pulled; an ASK_ONLY price with 30 sales: still pulled.
 -- The function DDL is VERBATIM from
--- supabase/migrations/20261212232011_audit_20261212_topshot_offer_pull_recent_sale_floor.sql;
+-- supabase/migrations/20261229034130_audit_20261228_topshot_offer_pull_skips_busy_editions.sql;
 -- __tests__/db-invariants-drift-guard.test.ts fails CI on drift. Runs in a rolled-back transaction.
 
 BEGIN;
@@ -100,6 +103,19 @@ begin
               or exists (select 1 from public.sales_market s
                           where s.edition_id = new.edition_id
                             and s.sold_at > now() - interval '180 days'))
+      then
+        v_outcome := 'skipped';
+      -- 2026-12-28 (a collector's report, Herbert Jones 51:2006: 115 sales, trading at $1.92, published $1.18 off a
+      -- $1 offer): a LOW grade on a busy edition means the price is moving, not that sales are thin. With 30+ market
+      -- sales in 30 days the sales set the price. Next sale within +/-25 %: pull log 11-26 -> 12-28 (n 651, 77
+      -- editions) 58.5 -> 72.5 %, WAPE 0.184 -> 0.155; offers study 06 -> 11 (n 730, 324 editions) 53.6 -> 66.4 %,
+      -- 0.214 -> 0.200. Under 20 sales the pull log favours the pull (5-19: 57 vs 42 %), so do not lower the 30.
+      elsif new.confidence = 'LOW'
+            and (select count(*) from (select 1 from public.sales_market s
+                                        where s.edition_id = new.edition_id
+                                          and s.price_usd > 0
+                                          and s.sold_at > now() - interval '30 days'
+                                        limit 30) q) >= 30
       then
         v_outcome := 'skipped';
       else
@@ -359,6 +375,26 @@ BEGIN
     '0', 'a price the step never considered leaves no row');
   PERFORM _assert_eq((SELECT pre_fmv_usd || '|' || fmv_usd FROM public.fmv_offer_pull_log WHERE edition_id = 'b0000000-0000-0000-0000-000000000002'),
     '90|39.48', 'the log holds the pull step''s own result, before the comparables hold');
+
+  -- case 11: 30+ sales in 30 days (own rows, inserted here so the counts above stay about cases 1-10).
+  INSERT INTO public.editions SELECT ('b0000000-0000-0000-0000-0000000000e' || g)::uuid, 'COMMON' FROM generate_series(1, 4) g;
+  INSERT INTO public.offers SELECT '95f28a17-224a-4025-96ad-adf8a4c63bfd', ('b0000000-0000-0000-0000-0000000000e' || g)::uuid, 1.00, 'open', 'edition', NULL FROM generate_series(1, 4) g;
+  INSERT INTO public.sales_market (edition_id, sold_at, price_usd)
+    SELECT ('b0000000-0000-0000-0000-0000000000e' || g)::uuid, now() - interval '1 day' * CASE WHEN g = 3 AND i = 30 THEN 31 ELSE 1 END, CASE WHEN i % 2 = 0 THEN 0.90 ELSE 1.92 END
+    FROM generate_series(1, 4) g, generate_series(1, 30) i WHERE NOT (g = 2 AND i = 30);
+  INSERT INTO public.fmv_snapshots (edition_id, collection_id, confidence, fmv_usd, algo_version)
+    SELECT ('b0000000-0000-0000-0000-0000000000e' || g)::uuid, '95f28a17-224a-4025-96ad-adf8a4c63bfd', CASE WHEN g = 4 THEN 'ASK_ONLY' ELSE 'LOW' END, 1.92, 'x' FROM generate_series(1, 4) g;
+  SELECT * INTO r FROM public.fmv_snapshots WHERE edition_id = 'b0000000-0000-0000-0000-0000000000e1';
+  PERFORM _assert_eq(r.fmv_usd::text, '1.92', '30 sales in 30 days: the sales set the price, not a $1 offer (the Herbert Jones case)');
+  PERFORM _assert_eq(r.algo_version, 'x', 'and it is not tagged _bidpull');
+  PERFORM _assert_eq((SELECT outcome || '|' || pre_fmv_usd || '|' || fmv_usd FROM public.fmv_offer_pull_log WHERE edition_id = 'b0000000-0000-0000-0000-0000000000e1'),
+    'skipped|1.92|1.92', 'the skip is recorded');
+  SELECT * INTO r FROM public.fmv_snapshots WHERE edition_id = 'b0000000-0000-0000-0000-0000000000e2';
+  PERFORM _assert_eq(r.fmv_usd::text, '1.18', '29 sales: still pulled');
+  SELECT * INTO r FROM public.fmv_snapshots WHERE edition_id = 'b0000000-0000-0000-0000-0000000000e3';
+  PERFORM _assert_eq(r.fmv_usd::text, '1.18', 'a 31-day-old sale does not count toward the 30');
+  SELECT * INTO r FROM public.fmv_snapshots WHERE edition_id = 'b0000000-0000-0000-0000-0000000000e4';
+  PERFORM _assert_eq(r.fmv_usd::text, '1.18', 'an ask-only price is still pulled');
 
   -- a log write that fails must not fail the price: break the log table, price one more row.
   ALTER TABLE public.fmv_offer_pull_log DROP COLUMN outcome;
