@@ -4,6 +4,12 @@
 
 **Rewrite rule for whoever edits this next: a focus file STEERS the next night, it is not an archive.** If a section is describing something that shipped more than ~a week ago and is not still a live trap, move it to the ledger and delete it here. A stale steer is worse than no steer.
 
+## STEER — added 2026-12-29 10:32 AM PT (Claude Code cloud; Trevor 10:08 AM PT, to a list that named each item: "Do everything mentioned") — two price records to finish before Monday's email; the Analytics store is filling
+
+1. **Run these two files once each on the next pass, as they stand. Trevor approved both records.** `docs/pending-sql/20261229-fmv-restatements-allday-1-9-1.sql` and `docs/pending-sql/20261229-fmv-restatements-golazos-ask75.sql`. Each only adds editions not recorded yet, so a second run is harmless. They tell the weekly email (Mon 2027-01-04, 8:35 AM PT) which price changes were ours and not the market's. If a run is held for confirmation, say so in the handoff's first line. Remove this item when a later run adds 0 rows to both.
+2. **Golazos prices fall about 17 % on 12-29 on purpose** (75 % of the lowest ask, was 90 %; migration `20261229181604`). A Golazos market-cap or FMV drop that day is this, not a fault.
+3. **`analytics-answer-store` fills about 144 new answers over about two days.** `still_due` above 0 until about 12-31 is expected, and the four panels read live until theirs is stored. ⛔ Do not speed job 1091 up. After 12-31, `still_due` staying above about 20 means the job cannot keep up: it has 72 runs a day for roughly 55 to 60 long reads.
+
 ## STEER — added 2026-12-27 3:30 PM PT (Claude Code cloud, evening-audit thread, closing; Trevor 11:32 AM PT: "Take care of all of this") — handoff items 43, 50 and 51 are APPLIED; three new things in the logs are expected; that thread is closed and its open queue is listed here
 
 Record: `docs/handoff-2026-12-23-evening-full-audit.md`, the two sections dated 12-27 from 11:30 AM PT on, and the ledger entries of 11:54 AM, 12:35 PM, 12:39 PM and 12:40 PM PT 12-27.
