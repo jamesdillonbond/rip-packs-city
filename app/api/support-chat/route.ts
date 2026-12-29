@@ -3330,18 +3330,30 @@ async function executeToolInner(
         }
         let playerC: string | null = toolInput.player ?? null;
         if (playerC) playerC = singleRetryLabel(await resolvePlayerName(supabase, CANDY_COLLECTION_UUID, playerC), playerC) ?? playerC;
-        const { data: bdC, error: bdCErr } = await (supabase as any).rpc("concierge_wallet_breakdown", {
+        const readC = (player: string | null, set: string | null) => (supabase as any).rpc("concierge_wallet_breakdown", {
           p_wallet: cw.wallet,
           p_collection_id: CANDY_COLLECTION_UUID,
           p_group_by: groupByC,
           p_team: toolInput.team ?? null,
-          p_player: playerC,
-          p_set: toolInput.set ?? null,
+          p_player: player,
+          p_set: set,
           p_tier: toolInput.tier ?? null,
           p_badge: toolInput.badge ?? null,
           p_limit: typeof toolInput.limit === "number" ? Math.min(Math.max(1, toolInput.limit), 25) : 10,
         });
+        const byPlayer = await readC(playerC, toolInput.set ?? null);
+        const bdCErr = byPlayer.error;
+        let bdC = byPlayer.data;
         if (bdCErr) return JSON.stringify({ status: "error", message: safeApiError(bdCErr).error });
+        // 2026-12-29: Candy's comics, tickets and sealed items have no player, so "how many Batman do I hold?"
+        // answered 0 for a wallet holding a $761 Batman #1. A name that matches no player is tried on set names.
+        let matchedSet: string | null = null;
+        if (playerC && !toolInput.set && Number(bdC?.total_moments) === 0) {
+          const asked = String(toolInput.player).trim();
+          const bySet = await readC(null, asked);
+          if (bySet.error) return JSON.stringify({ status: "error", message: safeApiError(bySet.error).error });
+          if (Number(bySet.data?.total_moments) > 0) { bdC = bySet.data; matchedSet = asked; }
+        }
         // 2026-12-24: sealed packs are not cards, so the breakdown never holds them. A failed read is said.
         const sealedC = groupByC || playerC || toolInput.team || toolInput.set || toolInput.tier || toolInput.badge ? undefined : await readCandySealedPacksForConcierge(supabase, cw.wallet);
         return JSON.stringify({
@@ -3350,7 +3362,8 @@ async function executeToolInner(
           wallet: cw.wallet,
           name_input: cw.via === "sns" ? cw.typed : null,
           ...(sealedC === undefined ? {} : { sealed_packs: sealedC }),
-          note: "Candy MLB (Solana): counts/FMV cover EVERY Candy card this wallet holds in RPC's daily on-chain census (a listed card counts for its seller). The Rainbow colours are LEGENDARY printings of five players. groups[] is ordered by card count.",
+          ...(matchedSet ? { matched_on: "set_name", match_note: `No player named "${matchedSet}" is held; these are the held items whose SET name contains it (comics, tickets, other items with no player). Say that.` } : {}),
+          note: "Candy MLB (Solana): an item with no player (a comic, ticket or sealed item) has player null and is named by its set. counts/FMV cover EVERY Candy card this wallet holds in RPC's daily on-chain census (a listed card counts for its seller). The Rainbow colours are LEGENDARY printings of five players. groups[] is ordered by card count.",
         });
       }
       let resolvedAddr = inputAddr;

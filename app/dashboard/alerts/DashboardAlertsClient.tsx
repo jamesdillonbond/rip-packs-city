@@ -339,7 +339,16 @@ interface EditionMatch {
   // collections). It MUST reach POST /api/alerts, which otherwise defaults to
   // Top Shot and keys the alert to whatever Top Shot edition shares the key.
   collection_id?: string | null;
+  tier?: string | null;
+  printing?: string | null;
+  mint?: number | null;
   fmv?: number | null;
+}
+
+/** "Base Set · Rare · Explosion · /499": what tells apart printings that share a player and a set. */
+function editionMatchDetail(m: EditionMatch): string {
+  const tier = m.tier ? m.tier.charAt(0).toUpperCase() + m.tier.slice(1).toLowerCase() : null;
+  return [m.set_name ?? m.edition_key, tier, m.printing, m.mint ? `/${m.mint.toLocaleString("en-US")}` : null].filter(Boolean).join(" · ");
 }
 
 function CreateAlertModal({
@@ -502,7 +511,7 @@ function CreateAlertModal({
               <div className="rpc-al-match-list">
                 {matches.map((m) => (
                   <button
-                    key={m.edition_key}
+                    key={m.edition_id ?? m.edition_key}
                     onClick={() => {
                       setPicked(m);
                       setStep("config");
@@ -510,7 +519,7 @@ function CreateAlertModal({
                     className="rpc-al-match-row"
                   >
                     <div className="rpc-al-edition-name">{m.player_name ?? "—"}</div>
-                    <div className="rpc-al-edition-set">{m.set_name ?? m.edition_key}</div>
+                    <div className="rpc-al-edition-set">{editionMatchDetail(m)}</div>
                   </button>
                 ))}
               </div>
@@ -525,7 +534,7 @@ function CreateAlertModal({
             <div className="rpc-al-picked-row">
               <div>
                 <div className="rpc-al-edition-name">{picked.player_name ?? "—"}</div>
-                <div className="rpc-al-edition-set">{picked.set_name ?? picked.edition_key}</div>
+                <div className="rpc-al-edition-set">{editionMatchDetail(picked)}</div>
               </div>
               <button
                 className="rpc-al-iconbtn"

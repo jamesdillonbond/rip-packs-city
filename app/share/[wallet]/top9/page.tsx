@@ -94,7 +94,7 @@ export default async function TopNinePage(props: { params: Promise<{ wallet: str
                     )}
                   </div>
                   <div style={{ marginTop: 6, fontWeight: 800, fontSize: 14, lineHeight: 1.15, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{it.name}</div>
-                  {it.set && <div style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: "var(--rpc-text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{it.set}</div>}
+                  {it.set && it.set !== it.name && <div style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: "var(--rpc-text-muted)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{it.set}</div>}
                   <div style={{ display: "flex", justifyContent: "space-between", gap: 4, fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--rpc-text-secondary)", flexWrap: "wrap" }}>
                     <span>{serialLabel(it) ?? ""}</span>
                     <span style={{ color: "var(--rpc-text-primary)" }}>{topNineMoney(it.fmv_usd) ?? ""}</span>

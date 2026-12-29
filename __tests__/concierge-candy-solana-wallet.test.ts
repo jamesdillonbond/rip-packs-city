@@ -176,6 +176,35 @@ describe("a Solana wallet in the Candy-capable wallet tools", () => {
     expect(r.status).not.toBe("unsupported_chain")
   })
 
+  // 2026-12-29: comics, tickets and sealed items have no player, so a player search alone answered "0 Batman" to a
+  // wallet holding a $761 Batman #1.
+  it("a name no held player matches is tried on set names, and the answer says so", async () => {
+    const calls: Array<Record<string, unknown>> = []
+    const inst = makeInstrumentedSupabaseFixture({})
+    A.sb = {
+      ...(inst.fixture as object),
+      from: (t: string) => (inst.fixture as { from: (t: string) => unknown }).from(t),
+      rpc: (name: string, args: Record<string, unknown>) => {
+        if (name !== "concierge_wallet_breakdown") return (inst.fixture as { rpc: (n: string, a: unknown) => unknown }).rpc(name, args)
+        calls.push(args)
+        return Promise.resolve({ data: { status: "ok", total_moments: args.p_set === "Batman" ? 2 : 0, total_fmv: args.p_set === "Batman" ? 761.79 : 0 }, error: null })
+      },
+    }
+    script("analyze_wallet_holdings", { walletAddress: SOL, player: "Batman" })
+    await POST(post("candy-mlb"))
+    expect(calls.map((c) => [c.p_player, c.p_set])).toEqual([["Batman", null], [null, "Batman"]])
+    expect(toolResult()).toMatchObject({ total_moments: 2, total_fmv: 761.79, matched_on: "set_name" })
+  })
+
+  it("a player who IS held is answered from the player read alone", async () => {
+    const inst = makeInstrumentedSupabaseFixture({ "rpc:concierge_wallet_breakdown": { data: { status: "ok", total_moments: 3, total_fmv: 12.5 }, error: null } })
+    A.sb = inst.fixture
+    script("analyze_wallet_holdings", { walletAddress: SOL, player: "Shohei Ohtani" })
+    await POST(post("candy-mlb"))
+    expect(inst.rpcCalls.filter((c) => c.name === "concierge_wallet_breakdown")).toHaveLength(1)
+    expect(toolResult().matched_on).toBeUndefined()
+  })
+
   it("find_quirky_serials scans the Candy census with the base58 key VERBATIM (never 0x-prefixed)", async () => {
     const inst = makeInstrumentedSupabaseFixture({
       wallet_moments_cache: { data: [{ serial_number: 1, mint_count: 250, player_name: "Shohei Ohtani", set_name: "2026 MLB Base Series ICONs", edition_key: "shohei-ohtani" }], error: null },

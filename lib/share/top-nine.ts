@@ -11,7 +11,7 @@
  * the wallet has no valued Moment we can name (`items: []`), or up to nine items.
  */
 import { supabaseAdmin } from "@/lib/supabase"
-import { fromDbSlug } from "@/lib/collections"
+import { fromDbSlug, getCollectionUuid } from "@/lib/collections"
 import { editionRouteHref } from "@/lib/entity-href"
 import { withBoardBudget } from "@/lib/insights/board-page-fetch"
 import { usdSignFirst } from "@/lib/usd-format"
@@ -40,16 +40,26 @@ function num(v: unknown): number | null {
   return Number.isFinite(n) ? n : null
 }
 
+/**
+ * An item with no player (a Candy comic, ticket or sealed item: 12,962 of 22,012 Candy editions) is named by its
+ * edition, else by its set. Until 2026-12-29 it was dropped, so a collector whose nine best were all
+ * Detective Comics #31 at $1,053 got an empty Top 9.
+ */
+type NameByKey = ReadonlyMap<string, string>
+const nameKey = (collection: string, linkKey: string) => `${collection}|${linkKey}`
+
 /** Keep only rows that can be named; never more than nine. */
-export function shapeTopNine(raw: unknown): TopNineItem[] {
+export function shapeTopNine(raw: unknown, editionNames: NameByKey = new Map()): TopNineItem[] {
   if (!Array.isArray(raw)) return []
   const out: TopNineItem[] = []
   for (const r of raw) {
     if (!r || typeof r !== "object") continue
     const o = r as Record<string, unknown>
-    const name = str(o.name)
     const collection = str(o.collection)
-    if (!name || !collection) continue
+    if (!collection) continue
+    const linkKey = str(o.link_key)
+    const name = str(o.name) ?? (linkKey ? str(editionNames.get(nameKey(collection, linkKey))) : null) ?? str(o.set)
+    if (!name) continue
     out.push({
       collection,
       name,
@@ -58,12 +68,46 @@ export function shapeTopNine(raw: unknown): TopNineItem[] {
       serial: num(o.serial),
       mint: num(o.mint),
       fmv_usd: num(o.fmv_usd),
-      link_key: str(o.link_key),
+      link_key: linkKey,
       image: str(o.image),
     })
     if (out.length === 9) break
   }
   return out
+}
+
+/** Edition names for the rows that carry none. A failed read returns no names: the set name still shows. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function editionNamesFor(raw: unknown, db: any): Promise<NameByKey> {
+  const names = new Map<string, string>()
+  const wanted = new Map<string, Set<string>>()
+  for (const r of Array.isArray(raw) ? raw : []) {
+    const o = (r ?? {}) as Record<string, unknown>
+    const collection = str(o.collection)
+    const linkKey = str(o.link_key)
+    if (str(o.name) || !collection || !linkKey) continue
+    wanted.set(collection, (wanted.get(collection) ?? new Set<string>()).add(linkKey))
+  }
+  for (const [collection, keys] of wanted) {
+    const slug = fromDbSlug(collection)
+    const uuid = slug ? getCollectionUuid(slug) : null
+    if (!uuid) continue
+    try {
+      const { data, error } = await withBoardBudget(
+        Promise.resolve(
+          db.from("editions").select("external_id, name").eq("collection_id", uuid).in("external_id", [...keys]).limit(9),
+        ) as Promise<{ data: Array<{ external_id: string; name: string | null }> | null; error: { message: string } | null }>,
+        "top_nine_names",
+        4_000,
+        "share/",
+      )
+      if (error) console.warn("[share/top9] edition names read error", error.message)
+      for (const e of data ?? []) if (e.name) names.set(nameKey(collection, e.external_id), e.name)
+    } catch (e) {
+      console.warn("[share/top9] edition names read bound", e instanceof Error ? e.message : e)
+    }
+  }
+  return names
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -79,7 +123,7 @@ export async function fetchTopNine(wallet: string, db: any = supabaseAdmin): Pro
       console.error("[share/top9] read error", error.message)
       return { ok: false }
     }
-    return { ok: true, items: shapeTopNine(data) }
+    return { ok: true, items: shapeTopNine(data, await editionNamesFor(data, db)) }
   } catch (e) {
     console.error("[share/top9] read bound", e instanceof Error ? e.message : e)
     return { ok: false }

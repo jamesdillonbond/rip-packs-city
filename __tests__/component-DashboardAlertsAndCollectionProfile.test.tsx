@@ -320,6 +320,19 @@ describe("DashboardAlertsClient", () => {
     expect(f.mock.calls.some((c) => String(c[0]).includes("search-editions"))).toBe(true)
   })
 
+  it("tells apart two printings that share a player and a set", async () => {
+    mountModal({ search: () => json(200, { editions: [
+      EDITION({ tier: "RARE", mint: 1499 }),
+      EDITION({ edition_id: "e2", edition_key: "48:1652::7", tier: "RARE", printing: "Explosion", mint: 499 }),
+    ] }) })
+    await openModal()
+    await search()
+    await screen.findByText("Archive Set · Rare · /1,499")
+    fireEvent.click(screen.getByText("Archive Set · Rare · Explosion · /499"))
+    await waitFor(() => expect(screen.queryByPlaceholderText(/Player name, set name/)).toBeNull())
+    expect(document.body.textContent).toContain("Archive Set · Rare · Explosion · /499")
+  })
+
   // ⚠ A blank query must not go to the network — an empty search returns everything or
   // nothing, and either way it is a request nobody asked for.
   it("does not search for a blank query", async () => {
