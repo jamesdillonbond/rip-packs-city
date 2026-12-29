@@ -161,6 +161,26 @@ describe("the hooks are wired", () => {
     }
   })
 
+  // 2026-12-29: pushed from a linked worktree, the hook inherited GIT_DIR, and the throwaway-repo tests above
+  // ran `git init` / `git config` / `git commit` against the real repository. Run the real hook with a stub
+  // `node` and read the environment it hands on.
+  it.skipIf(process.platform === "win32")("pre-push drops git's own variables before it runs the tests", () => {
+    const dir = mkdtempSync(join(tmpdir(), "rpc-prepush-"))
+    try {
+      mkdirSync(join(dir, "node_modules/vitest"), { recursive: true })
+      mkdirSync(join(dir, "bin"))
+      writeFileSync(join(dir, "bin/node"), '#!/bin/sh\necho "args=$* dir=[$GIT_DIR] tree=[$GIT_WORK_TREE] index=[$GIT_INDEX_FILE]"\n', { mode: 0o755 })
+      const r = spawnSync("sh", [join(ROOT, ".githooks/pre-push")], {
+        cwd: dir,
+        encoding: "utf8",
+        env: { ...process.env, RPC_SKIP_PREFLIGHT: "", PATH: `${join(dir, "bin")}:${process.env.PATH}`, GIT_DIR: "/elsewhere/.git", GIT_WORK_TREE: "/elsewhere", GIT_INDEX_FILE: "/elsewhere/.git/index" },
+      })
+      expect(r.stdout.trim(), r.stderr).toBe("args=scripts/preflight.mjs --quick dir=[] tree=[] index=[]")
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   it("the web SessionStart hook activates them", () => {
     expect(readFileSync(join(ROOT, ".claude/hooks/session-start.sh"), "utf8")).toContain("git config core.hooksPath .githooks")
   })
