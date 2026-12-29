@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-28 · 9:57 PM PT — 🧪 TEST — Correction to the entry below: the yearly view of the Analytics tab is still broken, and one new function would fail on Postgres 18 (Claude Code cloud, autonomous session)
+
+- **The yearly comparison is stored, but the Analytics tab's YTD and All views still fail on All Day** (500 after 31 s, two of two, 9:52 PM). The page reads the daily volume series first (`get_allday_daily_sale_kind_volume`), that read times out, and the route stops before it reaches the stored comparison. The entry below says the comparison was the cause; it was the second read, not the first. Not fixed: it needs a stored daily series, a database change.
+- **`main`'s "DB invariants (SQL)" job was red on `457bff32c`.** `analytics_answer_window('ytd')` casts `substr('ytd', 2)` to an integer behind a WHERE; Postgres 18 (the CI runner) folds the cast while planning and errors. Production is 17.6 and is not affected: 51 keys resolve and the stored readers answer. Reproduced on a local 18.7. The fixed body passes on 16 and 18 and is added to `docs/pending-sql/20261228-analytics-answer-store-all-five-sales-panels.sql`, which waits for Trevor's yes. Until then the test sets `plan_cache_mode = force_generic_plan`, the way 17 runs it; every assertion still runs.
+- **Queue item 4, the edge-function half, was wrong:** all six functions named there throw at startup when `INGEST_SECRET_TOKEN` is unset, so none runs ungated. Nothing to change.
+- **Sniper read live after the push:** All Day "Most Expensive" 19 deals (was 0), Top Shot 202 rows, all below FMV.
+
+**Revert:** `git revert` this commit (test and docs only).
+
 ### 2026-12-28 · 9:47 PM PT — 🗄 DB + 🖥 CODE — The slow Analytics answers are stored: "All time", 2026, 2025 and year-to-date sales figures, the yearly comparison and the liquidity panel no longer run while a visitor waits (Claude Code cloud, autonomous session; Trevor ~9:10 PM: "work autonomously for the next 8 hours … Fix any issues you encounter")
 
 **What was broken (queue items 5, 25 and 28).** Sales Analytics failed on "All time", 2026 and YTD every time: read live, "All time" is 469,212 blocks and 55.6 s against a 30 s limit (9:18 PM). The Analytics tab's "this year" comparison died the same way on Top Shot and All Day. The liquidity panel still timed out after deploys.

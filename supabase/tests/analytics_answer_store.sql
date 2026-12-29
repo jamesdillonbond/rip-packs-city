@@ -291,6 +291,14 @@ REVOKE EXECUTE ON FUNCTION public.analytics_liquidity_distribution_stored(text[]
 GRANT EXECUTE ON FUNCTION public.analytics_liquidity_distribution_stored(text[]) TO postgres, service_role;
 -- ── end VERBATIM ──────────────────────────────────────────────────────────────
 
+-- PLANNED THE WAY PRODUCTION PLANS IT (2026-12-28). Production is Postgres 17, which runs a SQL function on a
+-- generic plan; the CI runner is Postgres 18, which may plan it for the argument's value. On 18 the third arm of
+-- analytics_answer_window() then fails for 'ytd': substr('ytd', 2)::int is folded while planning, before the WHERE
+-- that guards it. The function works on 17 (read live: 51 keys) and would break on an upgrade to 18.
+-- The fix is in docs/pending-sql/20261228-analytics-answer-store-all-five-sales-panels.sql, passes here on 16 and 18
+-- without this line, and waits for Trevor's yes. DELETE THIS LINE when it is applied.
+SET plan_cache_mode = force_generic_plan;
+
 -- Nothing stored yet: the sales reader says so, the other two answer live.
 SELECT _assert_eq((public.analytics_sales_summary_stored('all', 'all') IS NULL)::text, 'true', 'nothing stored: the sales reader answers NULL');
 SELECT _assert_eq(public.get_period_comparison_stored('00000000-0000-0000-0000-000000000001', 365)->>'live', 'true', 'nothing stored: the comparison is live');

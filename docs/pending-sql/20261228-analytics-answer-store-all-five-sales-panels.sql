@@ -1,5 +1,6 @@
--- PENDING, NOT APPLIED. The tool asked for a confirmation at 9:26 PM PT 12-28 (the file drops a function minutes old
--- that nothing calls) and nobody was there to answer. It needs one yes from Trevor. When applied: move this file to
+-- PENDING, NOT APPLIED. The tool asked for a confirmation at 9:26 PM PT 12-28 and nobody was there to answer. It
+-- needs one yes from Trevor. It drops nothing: the draft that was asked about dropped analytics_sales_summary_stored,
+-- which the live Sales page has read since 9:49 PM, so that DROP is out. When applied: move this file to
 -- supabase/migrations/ under the version production records and re-point the pins of the two replaced functions.
 
 -- 2026-12-28: the stored Analytics answers cover ALL FIVE Sales panels, not only the summary.
@@ -9,19 +10,19 @@
 -- sellers 22.1 s, biggest sales 16.9 s. A stored summary alone would have left the page waiting on, or missing,
 -- the other four.
 --
--- WHAT CHANGES (all objects are from 20261229052007, applied minutes earlier; no route reads them yet)
+-- WHAT CHANGES (all objects are from 20261229052007, applied minutes earlier)
 --   analytics_answer_keys()               adds sales_timeseries, sales_buyers, sales_sellers and sales_top_moves for
 --                                         the same windows and collections; open windows are refreshed once a day.
 --   refresh_analytics_answer_store()      reads those four with the arguments the dashboard's requests carry.
 --   analytics_sales_answer_stored(kind, window, collection)
---                                         replaces analytics_sales_summary_stored(window, collection), which had no
---                                         caller. Answers an open window for up to 2 days, a closed year up to 8.
+--                                         new, for all five kinds. analytics_sales_summary_stored(window, collection)
+--                                         stays: lib/analytics/sales-summary.ts calls it. Answers an open window for up to 2 days, a closed year up to 8.
 --
 -- anon-exec: unchanged (analytics_answer_keys) — CREATE OR REPLACE of an existing fn; revoked in 20261229052007.
 -- anon-exec: unchanged (refresh_analytics_answer_store) — CREATE OR REPLACE of an existing fn; revoked in 20261229052007.
 -- anon-exec: revoked (analytics_sales_answer_stored) — new; REVOKE FROM PUBLIC, anon, authenticated below.
 --
--- Revert: re-run the analytics_answer_keys, refresh_analytics_answer_store and analytics_sales_summary_stored
+-- Revert: re-run the analytics_answer_keys, refresh_analytics_answer_store and analytics_answer_window
 --   blocks of 20261229052007 (as CREATE OR REPLACE, with its grants), then
 --   DROP FUNCTION public.analytics_sales_answer_stored(text, text, text);
 --   DELETE FROM public.analytics_answer_store WHERE kind LIKE 'sales\_%' AND kind <> 'sales_summary';
@@ -191,4 +192,25 @@ $fn$;
 REVOKE EXECUTE ON FUNCTION public.analytics_sales_answer_stored(text, text, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.analytics_sales_answer_stored(text, text, text) TO postgres, service_role;
 
-DROP FUNCTION public.analytics_sales_summary_stored(text, text);
+
+-- ── The window helper no longer depends on the order Postgres evaluates it in ─────────────────────────────
+-- substr(p_window, 2)::int was guarded only by a WHERE. Postgres 18 folds it while planning, so 'ytd' failed with
+-- `invalid input syntax for type integer: "td"` in CI (Postgres 18) and would fail in production on an upgrade
+-- (17.6 today, not affected). Same answers on every window. When applied, delete the `SET plan_cache_mode` line in
+-- supabase/tests/analytics_answer_store.sql and re-pin.
+-- anon-exec: unchanged (analytics_answer_window) — CREATE OR REPLACE of an existing function; execute stays revoked from anon and authenticated.
+CREATE OR REPLACE FUNCTION public.analytics_answer_window(p_window text)
+RETURNS TABLE (start_at timestamptz, end_at timestamptz)
+LANGUAGE sql
+STABLE
+SET search_path = public, pg_temp
+AS $fn$
+  -- Mirrors windowRange() in lib/analytics/window.ts for the windows longer than 90 days.
+  SELECT NULL::timestamptz, now() WHERE p_window = 'all'
+  UNION ALL
+  SELECT date_trunc('year', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC', now() WHERE p_window = 'ytd'
+  UNION ALL
+  SELECT make_timestamptz(y, 1, 1, 0, 0, 0, 'UTC'), make_timestamptz(y + 1, 1, 1, 0, 0, 0, 'UTC')
+    FROM (SELECT substring(p_window FROM '^y(20[0-9]{2})$')::int AS y) n
+   WHERE y IS NOT NULL
+$fn$;
