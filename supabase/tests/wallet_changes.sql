@@ -4,7 +4,7 @@
 --   claim_wallet_change_walks(): due until a walk that STARTED after the last event ended clean; spaced by size, doubling
 --     while walks do not finish; a wallet never walked is due.
 --   fill_recent_arrivals(): asks only for recent arrivals with no known origin, per wallet and collection.
--- The function DDL is VERBATIM from docs/pending-sql/20261229-wallet-changes-from-the-chain.sql; __tests__/db-invariants-drift-guard.test.ts fails CI on
+-- The function DDL is VERBATIM from supabase/migrations/20261229184810_audit_20261229_wallet_changes_from_the_chain.sql; __tests__/db-invariants-drift-guard.test.ts fails CI on
 -- drift. Runs in a rolled-back transaction.
 BEGIN;
 CREATE OR REPLACE FUNCTION pg_temp._eq(a text, b text, m text) RETURNS void LANGUAGE plpgsql AS $$ BEGIN IF a IS DISTINCT FROM b THEN RAISE EXCEPTION 'ASSERT FAILED: % — got [%], want [%]', m, a, b; END IF; END $$;

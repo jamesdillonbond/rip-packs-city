@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-29 · 10:52 AM PT — 🗄 DB + 🖥 CODE — Every saved wallet is followed from the chain, once a minute, with nobody visiting (Cowork cloud; Trevor 10:47 AM: "Yes")
+
+- **On:** Vercel cron `/api/cron/wallet-changes`, every minute, with `20261229184810_audit_20261229_wallet_changes_from_the_chain` (table `wallet_change_queue`; `queue_wallet_changes`, `claim_wallet_change_walks`, `fill_recent_arrivals`; service role only; md5 of the recorded statement equals the file). **Corrects the 10:48 AM entry**, which left it prepared.
+- **What it does:** reads Deposit and Withdraw for Top Shot, All Day, Golazos and Pinnacle and their packs, keeps saved and followed wallets, sends that collection's walk (the walk decides what is held; an event never writes a binder row), runs the sale and pack readers behind what moved, then fills price paid and "from a pack" for the last 30 minutes of arrivals.
+- **Spacing:** 45 s up to 2,000 held, 2 min up to 8,000, 6 min up to 20,000, 20 min above, doubling while a walk does not finish. At most 6 walks a minute.
+- **Watch:** pipeline `wallet-changes` (watchlist, 15 min silent). `skipped_blocks` in `extra` above 0 = an outage longer than ~13 minutes.
+- **Revert:** remove the cron from `vercel.json` and push; the rest is in the migration header.
+
 ### 2026-12-29 · 10:48 AM PT — 🖥 CODE — Open pages notice wallet changes by themselves (Cowork cloud; Trevor 10:11 AM: "Keep going and do it all. Make sure things show up and are refreshed immediately upon opening packs, marketplace transactions, and anything else that would change assets in the wallet")
 
 - **Top Shot re-price record:** run here ~10:12 AM and again by the 10:21 AM entry's session; one set of 1,267 rows, nothing doubled. That entry owns the rest of it.
