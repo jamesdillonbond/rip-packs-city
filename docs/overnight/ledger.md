@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-29 · 2:52 AM PT — a failed "Prewarm Now" says so, a nameless Moment row stops reading "moment moment", and about 25 tests that could not fail now can
+
+- **How it was found:** after the flaky underpriced-serials test, the component suite was read for tests that pass whether or not the thing works. Three shapes: `if (button) { … }` around the whole assertion; `waitFor(() => expect(X).not…)`, which is already true before anything loads; and `expect(container).toBeTruthy()`. A probe asserting that each guarded control exists turned **11 tests red**: six had been passing without testing anything, and five on a page that has no `<form>` were legitimate (left as they were).
+- **Admin allow list:** when "Prewarm Now" failed, the reason went to the browser console only, so the click looked as if it had worked. It now shows "Prewarm failed: …" at the top. The refresh that follows used to clear any error line, so the message is written after it.
+- **Collection table:** a held Moment whose name RPC does not have showed an empty name, and its link was announced as "Open moment moment". It shows "—" and is announced as "Open moment".
+- **Tests:** the guarded controls are asserted to exist; negative waits first wait for the answer to land; the Candy (Solana) save test now fails if the save is never sent or if the address is lower-cased (both proven with planted defects). No test was removed or skipped.
+- **Revert:** `git revert` the two code commits below this entry. No database change.
+
 ### 2026-12-29 · 2:05 AM PT — two boards stop ranking what nobody can buy; the FMV monitor logs a failed check; the stuck Top Shot pack split has a prepared fix (Claude Code cloud; Trevor: "work autonomously for the next 8 hours")
 - **Found by** reading the top rows of every stored board, not by an alarm. All four read as healthy to every monitor.
 - **All Day scarcity** (`lib/insights/allday-scarcity-board.ts`): 77 of its 100 rows were 1-of-1s, 7 of the 77 with a price. The ranking now starts at 2 copies. `min_mint=1` and an "Include 1-of-1s" button bring them back; sorting by price is unchanged.
