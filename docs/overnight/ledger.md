@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-29 · 3:13 AM PT — Candy's overview shows its real top sales; a missing piece on Sets has a name
+
+- **Overview "Recent Top Sales":** three of Candy's top five sales (two DC FanDome items at $14.99 and $4.12, one 2023 WrestleMania at $3.97) were hidden behind "3 more sales in this window not yet matched to a Moment". All three were matched: they have no player. A sale or deal with no player is now named by its set, and the set is not printed twice. A sale with neither still says "not yet matched".
+- **Sets:** an item you hold was named by player, team, play or set; the same kind of item you are missing read "—". One rule names both now.
+- **Candy Squeeze board:** a row with no player shows its set instead of a raw key.
+- **Tests:** three overview fixtures described an unmatched sale but carried a set name, which an unmatched sale never has; corrected, and the comic case added.
+- **Revert:** `git revert` the code commit below this entry. No database change.
+
 ### 2026-12-29 · 3:04 AM PT — Candy comics, tickets and sealed items stop vanishing: the Top 9 card, the concierge and the alert picker now know items that have no player
 
 - **The gap:** 12,962 of 22,012 Candy editions have no `player_name` (a comic, a ticket, a sealed item), and about 42 % of held Candy rows in a sample are of them. Their name is on `editions.name`. The collection table already used it; three surfaces did not.
