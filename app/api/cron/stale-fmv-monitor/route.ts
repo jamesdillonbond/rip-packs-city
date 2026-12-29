@@ -205,10 +205,10 @@ async function runMonitor(): Promise<NextResponse> {
       ]);
 
     if (latestFmvRes.error || !latestFmvRes.data?.[0]?.computed_at) {
-      return NextResponse.json(
-        { status: "error", error: latestFmvRes.error?.message ?? "no fmv_snapshots rows" },
-        { status: 500 }
-      );
+      const reason = latestFmvRes.error?.message ?? "no fmv_snapshots rows";
+      // In ack mode the 202 has already gone out, so this row is the only trace of the failed check.
+      await logRun(false, { stage: "latest_fmv" }, reason);
+      return NextResponse.json({ status: "error", error: reason }, { status: 500 });
     }
 
     const now = Date.now();

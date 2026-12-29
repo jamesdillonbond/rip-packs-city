@@ -44,9 +44,10 @@ vi.mock("next/server", async (importOriginal) => {
 
 // Minimal supabase chain: every read resolves fresh + clean so the synchronous
 // path returns status:'ok' and the deferred path completes without alerting.
-const { sbChain, rpcCalls } = vi.hoisted(() => {
+const { sbChain, rpcCalls, failRead } = vi.hoisted(() => {
   const RECENT_ISO = new Date(Date.now() - 5 * 60_000).toISOString()
   const rpcCalls: Array<{ fn: string; args: any }> = []
+  const failRead: { message: string | null } = { message: null }
   const sbChain: any = {
     from: () => sbChain,
     select: () => sbChain,
@@ -59,9 +60,11 @@ const { sbChain, rpcCalls } = vi.hoisted(() => {
       return { data: null, error: null }
     },
     then: (resolve: any) =>
-      resolve({ data: [{ computed_at: RECENT_ISO, sold_at: RECENT_ISO }], count: 0, error: null }),
+      resolve(failRead.message
+        ? { data: null, count: null, error: { message: failRead.message } }
+        : { data: [{ computed_at: RECENT_ISO, sold_at: RECENT_ISO }], count: 0, error: null }),
   }
-  return { sbChain, rpcCalls }
+  return { sbChain, rpcCalls, failRead }
 })
 vi.mock("@supabase/supabase-js", () => ({ createClient: () => sbChain }))
 vi.mock("@/lib/ops-alert", () => ({ sendOpsAlert: vi.fn(async () => {}) }))
@@ -121,6 +124,20 @@ describe("GET /api/cron/stale-fmv-monitor?ack=1 — dispatch receipt, not a verd
     expect(logs[0].args.p_pipeline).toBe("stale-fmv-monitor")
     expect(logs[0].args.p_ok).toBe(true)
     expect(logs[0].args.p_extra.stale).toBe(false)
+  })
+
+  it("a failed FMV read leaves an ok:false row — the 202 is already out, so nothing else would (2026-12-29)", async () => {
+    failRead.message = "canceling statement due to statement timeout"
+    try {
+      await GET(get("https://x/api/cron/stale-fmv-monitor?ack=1", `Bearer ${TOKEN}`))
+      await afterCalls[0]()
+    } finally {
+      failRead.message = null
+    }
+    const rows = rpcCalls.filter((c) => c.fn === "log_pipeline_run")
+    expect(rows).toHaveLength(1)
+    expect(rows[0].args.p_ok).toBe(false)
+    expect(rows[0].args.p_error).toContain("statement timeout")
   })
 
   it("writes its own invocation heartbeat tagged cron-ack, never schedule", async () => {
