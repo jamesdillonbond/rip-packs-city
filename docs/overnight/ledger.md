@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-28 · 9:10 PM PT — 🖥 CODE + 🗄 DB — A saved wallet that just bought or sold gets its binder re-read within minutes instead of at the next 12 h wave (Cowork cloud; Trevor 9:01 PM: "Yes figure out how to refresh more often without stressing the system")
+
+- **What was wrong.** Binders are re-read from the chain every 12 h (24 h for low priority). basketballpurposes still listed 13 Moments it had sold that evening. Refreshed by hand 9:02 PM through the public queue route: 4,401 to 4,389 Top Shot.
+- **Change.** `20261229050950`: `claim_saved_wallet_trade_walks()` names saved wallets with a recorded trade their binder does not show. The 10-minute `/api/cron/wallet-backfill-resume` tick sends up to 3 of them that one collection's ordinary walk. The waves are unchanged.
+- **Load.** Seven days of trades: at most 154 walks a day over 44 of 74 saved wallets (30 min, 1 h or 4 h between walks by size), beside about 380 walks a day already. The reporter's 4,389-Moment walk took 4.4 s.
+- **Not shipped.** A 5-minute DB job that removes every wallet's sold rows from the recorded sale. The evidence supports it (0 of 5,135 sold items were still held at the next clean walk), but it deletes across wallets with the bulk-delete guard switched off, and auto mode refused it. Trevor's call.
+- **Revert.** `git revert` this commit, then `DROP FUNCTION public.claim_saved_wallet_trade_walks(integer); DROP TABLE public.saved_wallet_trade_walks;`.
+
 ### 2026-12-28 · 7:41 PM PT — 🗄 DB — The Top Shot offer pull no longer drags a busy edition toward a low offer (Cowork cloud; Trevor 7:37 PM: "Yes" to testing it and shipping if more accurate)
 
 - **What was wrong.** After 1.9.0 the model priced 51:2006 at $1.89 to $1.92, and `_bidpull` published $1.17, $1.89, $1.18 on three runs, because the grade was LOW (price spread, not thin sales) and a $1 offer stood.
