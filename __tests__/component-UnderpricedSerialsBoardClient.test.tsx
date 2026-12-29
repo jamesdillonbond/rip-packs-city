@@ -155,10 +155,13 @@ describe("UnderpricedSerialsBoardClient", () => {
     // wait for /api/profile/me to resolve and set myUserId
     await waitFor(() => expect(fetchFn.mock.calls.some((c) => String(c[0]).includes("/api/profile/me"))).toBe(true))
     const copyBtn = [...container.querySelectorAll("button")].find((b) => /copy link/i.test(b.textContent ?? ""))!
-    fireEvent.click(copyBtn)
-    await waitFor(() => expect(writeText).toHaveBeenCalled())
-    expect(String(writeText.mock.calls[0][0])).toContain("ref=user-42")
-    await waitFor(() => expect(container.textContent).toMatch(/Copied!/i))
+    // The request being SENT is not the answer being in state: on a busy machine a single click can come first and
+    // copy the plain link (it did, 2026-12-29). Click until the identity has landed; it never lands = still red.
+    await waitFor(() => {
+      fireEvent.click(copyBtn)
+      expect(String(writeText.mock.calls.at(-1)?.[0])).toContain("ref=user-42")
+      expect(container.textContent).toMatch(/Copied!/i) // inside: the label reverts after 1.8 s
+    })
   })
 })
 
