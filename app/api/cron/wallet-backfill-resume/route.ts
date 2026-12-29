@@ -7,12 +7,16 @@
 //
 // An empty queue is a clean run (ok, picked 0). `ok` is false when any dispatch failed again, a
 // row was dropped after MAX_RESUME_ATTEMPTS, or a queue write failed — each is named in `extra`.
+//
+// 2026-12-28: then the same tick sends up to three saved wallets with a trade their binder does not show
+// (lib/chains/flow/saved-wallet-trade-walks.ts). Its own try: neither half can stop the other.
 
 import { NextRequest, NextResponse, after } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
 import { bearerMatches } from "@/lib/auth/bearer-secret"
 import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat"
 import { drainResumeQueue, RESUME_DISPATCH_ORIGIN } from "@/lib/chains/flow/wallet-backfill-resume"
+import { dispatchSavedWalletTradeWalks } from "@/lib/chains/flow/saved-wallet-trade-walks"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 300
@@ -51,6 +55,14 @@ async function run(request: NextRequest): Promise<NextResponse> {
     } catch (e) {
       ok = false
       extra.error = e instanceof Error ? e.message : String(e)
+    }
+    try {
+      const b = await dispatchSavedWalletTradeWalks(supabaseAdmin, RESUME_DISPATCH_ORIGIN)
+      ok = ok && b.ok
+      extra.trade_walks = { claimed: b.claimed, dispatched: b.dispatched, unanswered: b.unanswered, ...(b.errors.length ? { errors: b.errors.slice(0, 5) } : {}) }
+    } catch (e) {
+      ok = false
+      extra.trade_walks = { error: e instanceof Error ? e.message : String(e) }
     }
     extra.elapsed_ms = Date.now() - started
     try {

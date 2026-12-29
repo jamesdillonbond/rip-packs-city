@@ -713,6 +713,12 @@ const PINS = [
     migration: "supabase/migrations/20261222033901_audit_20261221_pack_sales_sold_at.sql",
   },
   {
+    // 2026-12-28: which saved wallets have a recorded trade their binder does not show; reads the binder, never writes it.
+    fn: "claim_saved_wallet_trade_walks",
+    test: "supabase/tests/claim_saved_wallet_trade_walks.sql",
+    migration: "supabase/migrations/20261229050950_audit_20261228_saved_wallet_walk_after_a_trade.sql",
+  },
+  {
     // 2026-12-28: a saved wallet's purchase history, paged by sale time; a page of anyone else's rows writes nothing.
     fn: "run_atlas_wallet_purchase_lane",
     test: "supabase/tests/atlas_wallet_purchase_lane.sql",
