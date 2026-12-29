@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-29 · 3:34 AM PT — Searching the Candy market finds comics and tickets: "Batman" had 1,005 live asks and answered "no listings"
+
+- **The gap:** 4,540 of 7,488 live Candy asks (61 %) are items with no player. The Market's search box and the concierge's listing tool matched `player_name` only, so none of them could be found by name.
+- **Fix:** both now match the item's own name (`candy_market_board.edition_name`) as well as the player. The accent retry checks the same two names. No other collection's search changed.
+- **Table:** a row with no player read "—"; it now shows the item's name and links to its page. Cards show the item's name instead of printing the set twice.
+- **Revert:** `git revert` the code commit below this entry. No database change.
+
 ### 2026-12-29 · 3:13 AM PT — Candy's overview shows its real top sales; a missing piece on Sets has a name
 
 - **Overview "Recent Top Sales":** three of Candy's top five sales (two DC FanDome items at $14.99 and $4.12, one 2023 WrestleMania at $3.97) were hidden behind "3 more sales in this window not yet matched to a Moment". All three were matched: they have no player. A sale or deal with no player is now named by its set, and the set is not printed twice. A sale with neither still says "not yet matched".
