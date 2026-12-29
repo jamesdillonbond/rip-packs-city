@@ -79,6 +79,22 @@ describe("fetchAllDayScarcityBoard — query shape", () => {
     expect(has(calls, "lte")).toBe(false)
   })
 
+  // 2026-12-29: 77 of the board's 100 rows were 1-of-1s, 70 of them unpriced.
+  it("ranks editions of 2 or more, and lists 1-of-1s only when asked or when ordering by price", async () => {
+    const floor = async (o: Record<string, unknown>) => {
+      const { db, calls } = recordingDb()
+      await fetchAllDayScarcityBoard({ limit: 100, ...o }, db)
+      return calls.filter((c) => c.fn === "gte" && c.args[0] === "mint_count").map((c) => c.args[1])
+    }
+    expect(await floor({})).toEqual([2])
+    expect(await floor({ sort: "mint" })).toEqual([2])
+    expect(await floor({ minMint: 10 })).toEqual([10])
+    expect(await floor({ minMint: 1 })).toEqual([])
+    expect(await floor({ maxMint: 1 })).toEqual([])
+    expect(await floor({ sort: "fmv" })).toEqual([])
+    expect(await floor({ minMint: Number.NaN })).toEqual([2])
+  })
+
   it("upper-cases the tier — the column stores uppercase", async () => {
     const { db, calls } = recordingDb()
     await fetchAllDayScarcityBoard({ limit: 100, tier: "legendary" }, db)
@@ -148,7 +164,9 @@ describe("fetchAllDayScarcityBoard — query shape", () => {
         select: () => ({
           gte: () => ({
             gt: () => ({
-              order: () => ({ limit: () => Promise.resolve({ data: null, error: err }) }),
+              gte: () => ({
+                order: () => ({ limit: () => Promise.resolve({ data: null, error: err }) }),
+              }),
             }),
           }),
         }),

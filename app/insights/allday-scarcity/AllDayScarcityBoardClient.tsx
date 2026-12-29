@@ -91,6 +91,8 @@ export default function AllDayScarcityBoardClient({
 
   const [sort, setSort] = useState<SortKey>("scarcity")
   const [tier, setTier] = useState<TierFilter>("ALL")
+  // A ranking by scarcity or mint starts at editions of 2 (lib/insights/allday-scarcity-board.ts); this brings the 1-of-1s in.
+  const [showOnes, setShowOnes] = useState(false)
 
   // Skip the very first fetch when params match the server-fetched default.
   // #33 (2026-11-02): ISR can serve a cached FAILED regeneration for the whole revalidate window. A board
@@ -101,7 +103,7 @@ export default function AllDayScarcityBoardClient({
   useEffect(() => {
     if (isFirstRun.current) {
       isFirstRun.current = false
-      if (seedFailedOnArrival.current) { /* refetch: the seed failed */ } else if (sort === "scarcity" && tier === "ALL") return
+      if (seedFailedOnArrival.current) { /* refetch: the seed failed */ } else if (sort === "scarcity" && tier === "ALL" && !showOnes) return
     }
     const ctrl = new AbortController()
     async function run() {
@@ -110,6 +112,7 @@ export default function AllDayScarcityBoardClient({
       try {
         const params = new URLSearchParams({ sort, limit: "100" })
         if (tier !== "ALL") params.set("tier", tier)
+        if (showOnes) params.set("min_mint", "1")
         const r = await fetch(`/api/public/insights/allday-scarcity?${params.toString()}`, {
           signal: ctrl.signal,
           cache: "no-store",
@@ -128,7 +131,7 @@ export default function AllDayScarcityBoardClient({
     }
     run()
     return () => ctrl.abort()
-  }, [sort, tier])
+  }, [sort, tier, showOnes])
 
   const tweetIntent = useMemo(() => {
     const text = `NFL All Day doesn't show you the supply story. We do.\n\nEditions ranked by how rare they actually are vs their set + tier family:`
@@ -148,7 +151,7 @@ export default function AllDayScarcityBoardClient({
           locked + burned supply, and All Day has no Pinnacle-style variant
           system. Here scarcity comes from{" "}
           <strong>low mint counts</strong> within a set + tier family —
-          parallels, #1 mints, and premium-tier moments. This board ranks
+          parallels and premium-tier moments. This board ranks
           editions by how far below their family&apos;s average mint they sit.
         </p>
         <div className="rpc-ads-meta-row">
@@ -171,7 +174,9 @@ export default function AllDayScarcityBoardClient({
           <strong>Honest cohort:</strong> the default view shows only editions in
           a <code>set + tier</code> family of at least 3 moments — so the family
           average means something — and only the ones actually scarcer than their
-          family. Each row links to its edition page.
+          family. 1-of-1s are left out unless you include them: a single copy
+          is always far below its family&apos;s average, so they would fill the
+          list. Each row links to its edition page.
         </div>
       </section>
 
@@ -189,6 +194,16 @@ export default function AllDayScarcityBoardClient({
             </button>
           ))}
         </div>
+
+        {sort !== "fmv" ? (
+          <button
+            aria-pressed={showOnes}
+            className={`rpc-ads-pill ${showOnes ? "rpc-ads-pill-active" : ""}`}
+            onClick={() => setShowOnes((v) => !v)}
+          >
+            Include 1-of-1s
+          </button>
+        ) : null}
 
         <label className="rpc-ads-sort">
           <span className="rpc-ads-pill-label">SORT</span>
@@ -267,8 +282,8 @@ export default function AllDayScarcityBoardClient({
           <p>
             <strong>Scarcity vs family</strong> = how much rarer this edition is
             than the average edition in its <code>set + tier</code> family.
-            Positive % = rarer. A #1-of-mint Rookie Honors Legendary sits ~95%
-            below the 30-edition Rookie Honors Legendary cohort&apos;s average.
+            Positive % = rarer. An edition of 27 in a family that averages 270
+            copies scores 90%.
           </p>
           <p>
             <strong>Family</strong> = every All Day edition sharing the same set

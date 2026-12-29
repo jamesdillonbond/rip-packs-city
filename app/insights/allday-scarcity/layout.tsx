@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   // so baking the brand in here rendered it twice. (deep-audit D24)
   title: "NFL All Day Scarcity Board",
   description:
-    "All Day doesn't show you the supply story. We do. Editions ranked by how far below their set + tier family's average mint they sit. Low-mint parallels, #1 mints, premium tiers. Free. No signup.",
+    "All Day doesn't show you the supply story. We do. Editions ranked by how far below their set + tier family's average mint they sit. Low-mint parallels and premium tiers. Free. No signup.",
   keywords: [
     "NFL All Day scarcity",
     "All Day low mint",

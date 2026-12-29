@@ -14,6 +14,8 @@
 //   tier=<text>              exact tier match (LEGENDARY / RARE / UNCOMMON / …)
 //   set=<text>               ilike match on set_name
 //   max_mint=<int>           ceiling on mint_count
+//   min_mint=<int>           floor on mint_count (default 2 when ranking by scarcity or
+//                            mint, none for fmv; pass 1 to include 1-of-1s)
 //   min_family_size=<int>    floor on family_size (default 3 — statistical floor)
 //   min_scarcity=<num>       floor on scarcity_vs_family_pct (default 0 → only
 //                            editions scarcer than their family; pass a negative
@@ -37,6 +39,7 @@ export async function GET(req: NextRequest) {
   const tier = sp.get("tier")?.trim() ?? null;
   const set = sp.get("set")?.trim() ?? null;
   const maxMint = sp.get("max_mint") ? Number(sp.get("max_mint")) : null;
+  const minMint = sp.get("min_mint") ? Number(sp.get("min_mint")) : null;
   const minFamilySize = sp.get("min_family_size") ? Number(sp.get("min_family_size")) : 3;
   const minScarcity = sp.get("min_scarcity") ? Number(sp.get("min_scarcity")) : 0;
   const sort = sp.get("sort") ?? "scarcity";
@@ -53,6 +56,7 @@ export async function GET(req: NextRequest) {
     tier,
     set,
     maxMint,
+    minMint,
     minFamilySize,
     minScarcity,
     sort,
@@ -69,7 +73,7 @@ export async function GET(req: NextRequest) {
       source: "allday_scarcity_board",
       elapsed_ms: elapsedMs,
       ...boardRowMeta(data?.length ?? 0, limit),
-      filters: { tier, set, max_mint: maxMint, min_family_size: minFamilySize, min_scarcity: minScarcity, sort, limit },
+      filters: { tier, set, max_mint: maxMint, min_mint: minMint, min_family_size: minFamilySize, min_scarcity: minScarcity, sort, limit },
     },
     rows: data ?? [],
   });
