@@ -31,7 +31,9 @@ function db(over: Record<string, Res> = {}) {
     panini_coverage_summary: { data: [{ total_editions: 5094, pct_trustworthy: 35.1 }] },
     mv_panini_holder_concentration: { data: [{ external_id: "packcard-1", top1_share: 0.4, top3_share: 0.6 }], count: 7 },
     mv_panini_offer_spread: { data: [{ external_id: "packcard-2", ask_usd: 21, best_offer_usd: 19, offer_pct_of_ask: 90.5 }], count: 4575 },
-    mv_panini_floor_movers: { data: [{ external_id: "packcard-3", direction: "rise", change_pct: 12.5 }], count: 382 },
+    mv_panini_floor_movers: { data: [{ external_id: "packcard-3", direction: "rise", change_pct: 12.5, ask_then_usd: 8, ask_now_usd: 9 }], count: 382 },
+    editions: { data: [{ id: "e3", external_id: "packcard-3" }, { id: "e9", external_id: "packcard-9" }] },
+    edition_fmv_current: { data: [{ edition_id: "e3", fmv_usd: 10 }, { edition_id: "e9", fmv_usd: 10 }] },
     mv_panini_rookie_board: { data: [{ player_name: "Victor Wembanyama", volume_30d_usd: 21934 }], count: 1917 },
     mv_panini_scarcer_for_less: { data: [{ external_id: "packcard-1_2_3_4", gap_usd: 240 }], count: 1292 },
     ...over,
@@ -267,6 +269,22 @@ describe("fetchPaniniMoreBoards — Floor movers · 7 days (2026-11-04)", () => 
     expect(r.payload.floor_movers_error).toBe(false)
     expect(r.payload.floor_rises_total).toBe(382)
     expect(r.payload.floor_falls_total).toBe(382)
+  })
+  it("lists only moves whose two asks are both within 5x the edition's price (2026-12-29)", async () => {
+    const mk = (id: string, then: number, now: number) => ({ external_id: id, direction: "rise", ask_then_usd: then, ask_now_usd: now })
+    const r = await fetchPaniniMoreBoards(db({
+      mv_panini_floor_movers: { data: [mk("joke-now", 100, 61000), mk("joke-then", 12000, 5), mk("no-price", 5, 10), mk("zero", 5, 10), mk("edge", 10, 50), mk("real", 10, 15)], count: 730 },
+      editions: { data: ["joke-now", "joke-then", "no-price", "zero", "edge", "real"].map((x) => ({ id: `e-${x}`, external_id: x })) },
+      edition_fmv_current: { data: [["joke-now", "30"], ["joke-then", 3], ["no-price", null], ["zero", 0], ["edge", 10], ["real", 10]].map(([x, f]) => ({ edition_id: `e-${x}`, fmv_usd: f })) },
+    }))
+    expect((r.payload.floor_rises as { external_id: string }[]).map((x) => x.external_id)).toEqual(["edge", "real"])
+    expect(r.payload.floor_rises_total).toBe(730)
+  })
+  it.each(["editions", "edition_fmv_current"])("a failed %s read fails the movers list, never shows it unfiltered", async (table) => {
+    const r = await fetchPaniniMoreBoards(db({ mv_panini_floor_movers: { data: rows, count: 382 }, [table]: { data: null, error: { message: "boom" } } }))
+    expect(r.payload.floor_rises).toBeNull()
+    expect(r.payload.floor_movers_error).toBe(true)
+    expect(r.ok).toBe(false)
   })
   it("a failed movers read is flagged — both lists null, never an empty board — and the payload is not cached", async () => {
     const r = await fetchPaniniMoreBoards(db({ mv_panini_floor_movers: { data: null, error: { message: "has not been populated" } } }))

@@ -129,7 +129,8 @@ describe("PaniniBoardsTabs — Floor movers · 7 days (2026-11-04)", () => {
     expect(t).toContain("Ask Nov 4")
     expect(t).toContain("+50.0%")
     expect(t).toContain("-20.0%")
-    expect(t).toContain("top 1 of 382")
+    expect(t).toContain("1 shown · 382 floors rose in all")
+    expect(t).toContain("more than 5 times RPC")
     expect(t).toContain("left the board")
     expect(t).toContain("Asks under $5")
     expect(t).toContain("one high ask is all that is left")
@@ -152,6 +153,12 @@ describe("PaniniBoardsTabs — Floor movers · 7 days (2026-11-04)", () => {
     const t = open({ ...base, floor_rises: [], floor_falls: [], floor_movers_error: false }).textContent!
     expect(t).toContain("has moved over the last 7 days")
     expect(t).not.toContain("couldn't load")
+  })
+  it("floors moved but none passed the price cut: says that, never 'nothing moved'", () => {
+    const t = open({ ...base, floor_rises: [], floor_falls: [], floor_movers_error: false, floor_rises_total: 730, floor_falls_total: 0 }).textContent!
+    expect(t).toContain("730 floors rose, none with both asks near RPC's price")
+    expect(t).toContain("No floor fell")
+    expect(t).not.toContain("has moved over the last 7 days")
   })
   it("a window with a missed lane day says so", () => {
     const t = open({ ...base, floor_rises: [mk("packcard-r", "rise", 10, 15, 50, false)], floor_falls: [], floor_movers_error: false }).textContent!

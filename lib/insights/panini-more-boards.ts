@@ -96,6 +96,14 @@ const OFFER_SPREAD_COLS =
 // is false when the lane missed a day inside the window — the tab says so rather than presenting the move.
 export const FLOOR_MOVERS_MIN_ASK = 5
 export const FLOOR_MOVERS_LIMIT = 50
+// 2026-12-29: ranked by size alone, every one of the top 14 rises was one copy asked at 20 to 2,000 times RPC's
+// price ($100 -> $61,000 on a $30 card), and the falls were such asks being withdrawn. A move is listed only when
+// BOTH asks are within this multiple of the edition's current price. The biggest FLOOR_MOVERS_POOL moves each way
+// are priced; the 50th kept row sat at rank 189 (rises) and 230 (falls) when this was set.
+export const FLOOR_MOVERS_MAX_PRICE_MULTIPLE = 5
+export const FLOOR_MOVERS_POOL = 400
+const PRICE_LOOKUP_CHUNK = 100
+const PANINI_COLLECTION_ID = "d1a0a7f5-609a-49f4-a1a7-4eaac55b020b"
 const FLOOR_MOVER_COLS =
   "external_id,player_name,set_name,parallel,mint_cap,product_name,sport,ask_then_usd,ask_now_usd,listed_now," +
   "change_usd,change_pct,direction,day_then,day_now,window_complete,computed_at"
@@ -136,6 +144,44 @@ async function read<T>(q: PromiseLike<{ data: T[] | null; error: { message: stri
     console.error(`[panini-more-boards] ${label} threw:`, msg)
     return { rows: null, error: `${label}: ${msg}` }
   }
+}
+
+const chunks = <T,>(xs: T[], n: number): T[][] =>
+  Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, (i + 1) * n))
+
+/**
+ * The moves whose two asks both sit near the edition's current price, biggest first, capped.
+ * Prices come from editions -> edition_fmv_current by key; panini_market_board aggregates every
+ * listed serial first (52 s for 200 ids). A failed price read fails the list: unfiltered rows
+ * must not stand in for filtered ones. An edition with no price is left out, never treated as $0.
+ */
+async function keepPricedMoves(db: Db, moves: Read<Record<string, unknown>>): Promise<Read<Record<string, unknown>>> {
+  if (!moves.rows || moves.rows.length === 0) return moves
+  const externalIds = moves.rows.map((m) => String(m.external_id))
+  const editionByExternalId = new Map<string, string>()
+  for (const ids of chunks(externalIds, PRICE_LOOKUP_CHUNK)) {
+    const got = await read<{ id: string; external_id: string }>(
+      db.from("editions").select("id,external_id").eq("collection_id", PANINI_COLLECTION_ID).in("external_id", ids),
+      "floor mover editions",
+    )
+    if (!got.rows) return { rows: null, error: got.error }
+    for (const e of got.rows) editionByExternalId.set(e.external_id, e.id)
+  }
+  const priceByEdition = new Map<string, number>()
+  for (const ids of chunks([...editionByExternalId.values()], PRICE_LOOKUP_CHUNK)) {
+    const got = await read<{ edition_id: string; fmv_usd: number | string | null }>(
+      db.from("edition_fmv_current").select("edition_id,fmv_usd").in("edition_id", ids),
+      "floor mover prices",
+    )
+    if (!got.rows) return { rows: null, error: got.error }
+    for (const f of got.rows) if (f.fmv_usd != null) priceByEdition.set(f.edition_id, Number(f.fmv_usd))
+  }
+  const kept = moves.rows.filter((m) => {
+    const price = priceByEdition.get(editionByExternalId.get(String(m.external_id)) ?? "")
+    if (price == null || !(price > 0)) return false
+    return Math.max(Number(m.ask_then_usd), Number(m.ask_now_usd)) <= FLOOR_MOVERS_MAX_PRICE_MULTIPLE * price
+  })
+  return { rows: kept.slice(0, FLOOR_MOVERS_LIMIT), error: null }
 }
 
 /** mv_panini_deal_board_all older than this is not read: the live view is read instead. */
@@ -303,23 +349,23 @@ export async function fetchPaniniMoreBoards(
       }
     })(),
     // Floor movers: biggest rises first, biggest falls first, each its own capped list.
-    read(
+    read<Record<string, unknown>>(
       db.from("mv_panini_floor_movers").select(FLOOR_MOVER_COLS)
         .eq("direction", "rise")
         .order("change_pct", { ascending: false })
         .order("external_id", { ascending: true })
-        .limit(FLOOR_MOVERS_LIMIT),
+        .limit(FLOOR_MOVERS_POOL),
       "mv_panini_floor_movers (rises)",
-    ),
-    read(
+    ).then((moves) => keepPricedMoves(db, moves)),
+    read<Record<string, unknown>>(
       db.from("mv_panini_floor_movers").select(FLOOR_MOVER_COLS)
         .eq("direction", "fall")
         .order("change_pct", { ascending: true })
         .order("external_id", { ascending: true })
-        .limit(FLOOR_MOVERS_LIMIT),
+        .limit(FLOOR_MOVERS_POOL),
       "mv_panini_floor_movers (falls)",
-    ),
-    // How many rose / fell in all, so "top 50" never reads as "all of them".
+    ).then((moves) => keepPricedMoves(db, moves)),
+    // How many rose / fell in all (before the price cut), so the list never reads as "all of them".
     (async (): Promise<{ rises: number | null; falls: number | null; error: string | null }> => {
       try {
         const base = () => db.from("mv_panini_floor_movers").select("external_id", { count: "exact", head: true })

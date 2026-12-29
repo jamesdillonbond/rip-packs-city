@@ -247,6 +247,8 @@ function readLinkedTab(): Tab | null {
   }
 }
 
+// Mirrors FLOOR_MOVERS_MAX_PRICE_MULTIPLE in lib/insights/panini-more-boards.ts (server module).
+const MOVERS_MAX_PRICE_MULTIPLE = 5;
 // Mirrors FLOOR_MOVERS_MIN_ASK in lib/insights/panini-more-boards.ts (server module).
 const MOVERS_MIN_ASK = 5;
 
@@ -650,7 +652,7 @@ export default function PaniniBoardsTabs({
       ) : tab === "movers" ? (
         data.floor_movers_error || !data.floor_rises || !data.floor_falls ? (
           <Failed what="Floor movers" />
-        ) : data.floor_rises.length === 0 && data.floor_falls.length === 0 ? (
+        ) : data.floor_rises.length === 0 && data.floor_falls.length === 0 && !data.floor_rises_total && !data.floor_falls_total ? (
           <Note>No edition&apos;s lowest confirmed ask of ${MOVERS_MIN_ASK} or more has moved over the last 7 days.</Note>
         ) : (
           (() => {
@@ -660,12 +662,16 @@ export default function PaniniBoardsTabs({
             const incomplete = [...data.floor_rises, ...data.floor_falls].some((r) => r.window_complete === false);
             const table = (rows: MoverRow[], label: string, total: Num | undefined) =>
               rows.length === 0 ? (
-                <Note>No floor {label === "Rises" ? "rose" : "fell"} over these 7 days.</Note>
+                <Note>
+                  {total != null && total > 0
+                    ? `${int(total)} floors ${label === "Rises" ? "rose" : "fell"}, none with both asks near RPC's price.`
+                    : `No floor ${label === "Rises" ? "rose" : "fell"} over these 7 days.`}
+                </Note>
               ) : (
                 <>
                   <h3 style={{ fontFamily: display, fontWeight: 800, fontSize: 15, letterSpacing: "0.05em", textTransform: "uppercase", color: "var(--rpc-text-primary)", margin: "14px 0 4px" }}>
                     {label}
-                    {total != null ? <span style={{ fontFamily: mono, fontSize: 11, fontWeight: 400, color: "var(--rpc-text-muted)" }}>{total > rows.length ? ` · top ${int(rows.length)} of ${int(total)}` : ` · ${int(total)}`}</span> : null}
+                    {total != null ? <span style={{ fontFamily: mono, fontSize: 11, fontWeight: 400, color: "var(--rpc-text-muted)" }}>{total > rows.length ? ` · ${int(rows.length)} shown · ${int(total)} floors ${label === "Rises" ? "rose" : "fell"} in all` : ` · ${int(total)}`}</span> : null}
                   </h3>
                   <Table head={["Player", "Set · Parallel", `Ask ${then}`, `Ask ${now}`, "Change", "Listed", "Product"]}>
                     {rows.map((r) => (
@@ -692,6 +698,7 @@ export default function PaniniBoardsTabs({
                   The lowest ask RPC confirmed on Panini&rsquo;s marketplace on {then} against {now}, biggest moves first. Asks under ${MOVERS_MIN_ASK} on
                   either day are left out, and so are editions that <b>left the board</b> — no copy re-read in 7 days is not a sale, so it is not a move.
                   A rise is also left out when a copy at or under the old floor is still marked listed but has not been re-read: that floor aged out, the market did not move.
+                  So is any move where either ask is more than {MOVERS_MAX_PRICE_MULTIPLE} times RPC&rsquo;s price for the card, or where RPC has no price: one far-off listing going up or coming down says nothing about the market.
                   A big rise usually means the cheaper copies sold or were pulled and one high ask is all that is left, so read it with the Listed count beside it.
                   {any?.computed_at ? ` Updated ${ptDate(any.computed_at)}.` : ""}
                 </Note>
