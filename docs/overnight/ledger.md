@@ -12,6 +12,24 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-28 · 9:47 PM PT — 🗄 DB + 🖥 CODE — The slow Analytics answers are stored: "All time", 2026, 2025 and year-to-date sales figures, the yearly comparison and the liquidity panel no longer run while a visitor waits (Claude Code cloud, autonomous session; Trevor ~9:10 PM: "work autonomously for the next 8 hours … Fix any issues you encounter")
+
+**What was broken (queue items 5, 25 and 28).** Sales Analytics failed on "All time", 2026 and YTD every time: read live, "All time" is 469,212 blocks and 55.6 s against a 30 s limit (9:18 PM). The Analytics tab's "this year" comparison died the same way on Top Shot and All Day. The liquidity panel still timed out after deploys.
+
+**What shipped.**
+- `20261229052007` (applied 9:20 PM): `analytics_answer_store`, `refresh_analytics_answer_store()` on pg_cron `rpc-analytics-answer-store` (every 10 min, at most one heavy read a tick), and three `*_stored()` readers. Every stored answer is the original function's own answer with the time it was read; the three original functions are untouched. Long sales windows and the comparison refresh every 12 h (a closed year every 3 days), liquidity hourly. Past its age limit an answer is not used and the read is live. `pipeline_cadence_watchlist` row added. Pin: `supabase/tests/analytics_answer_store.sql`. First tick 9:29 PM: ok, liquidity stored (56.7 s to read).
+- Routes: `/api/analytics/sales/summary`, `/api/analytics/fmv/liquidity-distribution` and the comparison in `/api/market-analytics` read the store.
+- The Sales dashboard shows each panel as it lands. It used to wait for all five, and meanwhile kept the PREVIOUS window's figures under the new window's label. "All time" now says it starts January 1, 2025 (Pinnacle: December 2024).
+- `/mfl/market`: the kept listings panel refreshes every 30 minutes, not 10. Its 114 error lines in 23 h refused no visitor ("listings not shown": 0), so the work was cut, not moved.
+- **Sniper, queue item 24:** "Most Expensive" and "Highest FMV" now sort the deals, not the book. The database functions sort and then cap, so those two sorts read only the dearest listings. Read live 9:33 PM under Most Expensive: All Day 0 deals in 200 rows (19 exist), Top Shot 0 in 1,000 (184 exist). The feed now asks for a discount of at least 0.1 % under those two sorts (`discountFloorForSort`); a minimum the visitor picks still wins.
+- Docs CI: the 12-29T0440Z filing was listed under the wrong date (`1f424afd8`); the filing itself is closed (sold floors back to 6 a tick at 9:30 PM; a real sales wave).
+
+**Not applied, waiting for one yes:** `docs/pending-sql/20261228-analytics-answer-store-all-five-sales-panels.sql` stores the other four Sales panels too. Measured 9:22 PM, all collections, "All time": top buyers 503 after 30.6 s, sellers 22.1 s, biggest sales 16.9 s, volume series 16.4 s. The migration tool asked for a confirmation (the file drops an uncalled function) and timed out; read back, nothing of it is in the database.
+
+**Scratch:** `flowty_archive.scratch_20261228_pgss` (a `pg_stat_statements` copy, 9:20 PM); safe to drop.
+
+**Revert:** `git revert` the code commit "Analytics: the slow long-window answers come from a store", then the block in the migration's header.
+
 ### 2026-12-28 · 9:10 PM PT — 🖥 CODE + 🗄 DB — A saved wallet that just bought or sold gets its binder re-read within minutes instead of at the next 12 h wave (Cowork cloud; Trevor 9:01 PM: "Yes figure out how to refresh more often without stressing the system")
 
 - **What was wrong.** Binders are re-read from the chain every 12 h (24 h for low priority). basketballpurposes still listed 13 Moments it had sold that evening. Refreshed by hand 9:02 PM through the public queue route: 4,401 to 4,389 Top Shot.

@@ -11,3 +11,9 @@
 - **Suggested action (night pass):** read the 9 PM to midnight ticks. If found drops back to single digits, close as a seller/sales wave. If it stays above 50 for an hour, or candidates keep rising, look at `sync_edition_offers_from_atlas` first (the arm's own `catches` text) and check whether any listing event the clear does not close started after 7:41 PM.
 
 DB quiet at the time of reading (0 sessions in IO wait), so these are not readings taken under load.
+
+## ✅ RESOLVED 12-28 9:32 PM PT — a sales wave, drained by the clear (Claude Code cloud)
+
+- Ticks after the filing (`ts-sold-floor-clear`, `pipeline_runs`): 8:40 PM found 3, 8:50 PM 7, 9:00 PM **334**, 9:10 PM 16, 9:20 PM 16, 9:30 PM 6. Every tick ok. Back to single digits, the filing's own condition for closing.
+- The sales were real: 1,332 Top Shot sales landed in the 8 PM hour.
+- Reopen if `rows_found` stays above 50 for six ticks in a row.
