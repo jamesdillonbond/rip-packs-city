@@ -180,6 +180,8 @@ export async function deleteUnseenWmcRows(args: {
   if (observedIds.size === 0 && !provenEmpty) return { deleted: 0, skippedReason: "empty_observed" }
 
   const cached = cachedIds ? new Set(cachedIds) : await loadCachedMomentIds(wallet, collectionUuid)
+  // Only with the caller's PRE-upsert snapshot: a set loaded here already holds what this pass wrote.
+  if (cachedIds) await recordArrivals(wallet, collectionUuid, observedIds, cached, pipelineName)
   const toDelete: string[] = []
   for (const id of cached) if (!observedIds.has(id)) toDelete.push(id)
   // Nothing left the wallet: still a clean walk — the cache matches the chain.
@@ -233,6 +235,32 @@ export async function deleteUnseenWmcRows(args: {
   }
   if (firstError) return { deleted, error: firstError, ...(capConfirmed ? { capConfirmed } : {}) } // a failed chunk is NOT a clean walk
   return withStamp({ deleted, ...(capConfirmed ? { capConfirmed } : {}) }, await stampCleanWalk(wallet, collectionUuid, observedIds.size))
+}
+
+/** More than this at once is a catch-up import, not something somebody just opened or bought (the DB refuses it too). */
+export const MAX_ARRIVALS_PER_WALK = 300
+
+/**
+ * 2026-12-28: tell the binder what is NEW. Ids this walk observed that the binder did not list are written to
+ * binder_arrivals, which the "New in this binder" panel reads (/api/wallet/arrivals). Best-effort: a failed write costs a
+ * line in the panel, never the walk. record_binder_arrivals ignores a wallet with no earlier clean walk, so it must run
+ * BEFORE this pass stamps one.
+ */
+async function recordArrivals(wallet: string, collectionUuid: string, observed: Set<string>, cached: Set<string>, pipelineName: string): Promise<void> {
+  if (cached.size === 0) return
+  const fresh: string[] = []
+  for (const id of observed) {
+    if (cached.has(id)) continue
+    fresh.push(id)
+    if (fresh.length > MAX_ARRIVALS_PER_WALK) return
+  }
+  if (fresh.length === 0) return
+  try {
+    const { error } = await supabaseAdmin.rpc("record_binder_arrivals", { p_wallet: wallet, p_collection_id: collectionUuid, p_ids: fresh })
+    if (error) console.warn(`[${pipelineName}] arrivals not recorded wallet=${wallet}: ${error.message}`)
+  } catch (err) {
+    console.warn(`[${pipelineName}] arrivals not recorded wallet=${wallet}: ${err instanceof Error ? err.message : String(err)}`)
+  }
 }
 
 /**

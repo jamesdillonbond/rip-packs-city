@@ -755,6 +755,30 @@ const PINS = [
     migration: "supabase/migrations/20261229050950_audit_20261228_saved_wallet_walk_after_a_trade.sql",
   },
   {
+    // 2026-12-28: DELETES from the binder, on a recorded sale the seller's last clean walk is older than. Never on a buy.
+    fn: "sync_wmc_sold_away",
+    test: "supabase/tests/sync_wmc_sold_away.sql",
+    migration: "supabase/migrations/20261229060151_audit_20261228_sold_items_leave_the_binder.sql",
+  },
+  {
+    // 2026-12-28: chain ids against binder ids; a locked All Day item is never gone.
+    fn: "binder_check",
+    test: "supabase/tests/binder_arrivals.sql",
+    migration: "supabase/migrations/20261229064328_audit_20261228_new_in_this_binder_hex_guard.sql",
+  },
+  {
+    // 2026-12-28: nothing is new before a first clean walk, nor over 300 at once.
+    fn: "record_binder_arrivals",
+    test: "supabase/tests/binder_arrivals.sql",
+    migration: "supabase/migrations/20261229064328_audit_20261228_new_in_this_binder_hex_guard.sql",
+  },
+  {
+    // 2026-12-28: an unpriced arrival is counted as unpriced, never $0.
+    fn: "get_binder_arrivals",
+    test: "supabase/tests/binder_arrivals.sql",
+    migration: "supabase/migrations/20261229064328_audit_20261228_new_in_this_binder_hex_guard.sql",
+  },
+  {
     // 2026-12-28: a saved wallet's purchase history, paged by sale time; a page of anyone else's rows writes nothing.
     fn: "run_atlas_wallet_purchase_lane",
     test: "supabase/tests/atlas_wallet_purchase_lane.sql",

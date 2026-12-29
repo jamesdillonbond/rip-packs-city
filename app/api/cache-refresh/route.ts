@@ -506,6 +506,15 @@ export async function GET(req: NextRequest) {
       })
     }
 
+    // 2026-12-28: say what is new BEFORE the stubs exist: once they do, no later read can tell them from the rest of the
+    // binder. Read by the "New in this binder" panel (/api/wallet/arrivals). Best-effort.
+    if (cachedIds.size > 0 && newIds.length > 0) {
+      const { error: arrivalsErr } = await supabase.rpc("record_binder_arrivals", {
+        p_wallet: wallet, p_collection_id: collectionId, p_ids: newIds.slice(0, 301),
+      })
+      if (arrivalsErr) console.log("[cache-refresh] arrivals not recorded: " + arrivalsErr.message)
+    }
+
     // Step 4: Insert stub rows for new moments
     const now = new Date().toISOString()
     let stubsInserted = 0

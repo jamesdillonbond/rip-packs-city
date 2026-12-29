@@ -23,6 +23,7 @@ import MomentDetailModal from "@/components/MomentDetailModal"
 import CollectionFilterBar from "@/components/collection/CollectionFilterBar"
 import CollectionSortBar from "@/components/collection/CollectionSortBar"
 import CollectionMomentTable from "@/components/collection/CollectionMomentTable"
+import NewArrivals from "@/components/collection/NewArrivals"
 import { formatCurrency } from "@/lib/format"
 import { acquisitionMethodLabel } from "@/lib/analytics/shape"
 import { track } from "@/lib/telemetry/track"
@@ -774,6 +775,71 @@ function WalletMomentsBody() {
     return scope
   }
 
+  // Wallet-wide totals. Its own function since 2026-12-28: a binder that just grew (NewArrivals) re-reads them too.
+  function loadWalletSummary(trimmed: string) {
+    setWalletSummaryLoading(true)
+    const summaryCollectionId = ownLookup(COLLECTION_UUID_BY_SLUG, collectionSlug) ?? ""
+    fetch("/api/wallet-summary?wallet=" + encodeURIComponent(trimmed) + "&collection=" + encodeURIComponent(collectionSlug) + (summaryCollectionId ? "&collection_id=" + encodeURIComponent(summaryCollectionId) : ""))
+      .then(function(r) { return r.ok ? r.json() : null })
+      .then(function(json) {
+        // 2026-11-14: the only search fetch without this guard. A whale's summary (up to
+        // ~25 s cold) answering after a smaller wallet was searched overwrote the newer
+        // wallet's FMV / locked / cost-basis tiles with the whale's numbers.
+        if (!json || json.error || lastSearchedRef.current !== trimmed) return
+        setWalletSummary({
+          // 2026-11-07: the wallet card's count (see computeWalletStatRow); absent → undefined, never 0
+          total_moments: typeof json.total_moments === "number" ? json.total_moments : undefined,
+          wallet_fmv: Number(json.wallet_fmv) || 0,
+          stale_fmv: Number(json.stale_fmv) || 0,
+          stale_count: Number(json.stale_count) || 0,
+          unlocked_fmv: Number(json.unlocked_fmv) || 0,
+          unlocked_count: Number(json.unlocked_count) || 0,
+          locked_fmv: Number(json.locked_fmv) || 0,
+          locked_count: Number(json.locked_count) || 0,
+          cost_basis: Number(json.cost_basis) || 0,
+          current_fmv: Number(json.current_fmv) || 0,
+          pnl: Number(json.pnl) || 0,
+          moments_with_cost: typeof json.moments_with_cost === "number" ? json.moments_with_cost : undefined,
+          stale_with_cost_count: typeof json.stale_with_cost_count === "number" ? json.stale_with_cost_count : undefined,
+          // Same class: the "N not checked" lock line never rendered here because these two
+          // were dropped. null from the route (older function) stays undefined, never 0.
+          lock_unknown_fmv: typeof json.lock_unknown_fmv === "number" ? json.lock_unknown_fmv : undefined,
+          lock_unknown_count: typeof json.lock_unknown_count === "number" ? json.lock_unknown_count : undefined,
+          stale_locked_fmv: typeof json.stale_locked_fmv === "number" ? json.stale_locked_fmv : undefined,
+          stale_unlocked_fmv: typeof json.stale_unlocked_fmv === "number" ? json.stale_unlocked_fmv : undefined,
+          best_offer_total: typeof json.best_offer_total === "number" ? json.best_offer_total : undefined,
+          best_offer_editions: typeof json.best_offer_editions === "number" ? json.best_offer_editions : undefined,
+          best_offer_paired_fmv: typeof json.best_offer_paired_fmv === "number" ? json.best_offer_paired_fmv : undefined,
+          best_offer_paired_offer: typeof json.best_offer_paired_offer === "number" ? json.best_offer_paired_offer : undefined,
+        })
+        if (typeof json.wallet_fmv === "number" && json.wallet_fmv > 0) {
+          setWalletTotalFmv(json.wallet_fmv)
+        }
+        // Fire-and-forget on-demand lock refresh (Top Shot only — it's the display
+        // whose staleness overstates locks). The old `lockedCount < 500` guard was
+        // exactly backwards: it SKIPPED the wallets already showing many (stale) locks,
+        // so an overstated whale never self-corrected. The server now refreshes the
+        // STALEST held moments first + stamps lock_checked_at, and early-outs at ~one
+        // indexed query when the wallet is already fresh, so firing on every TS view is
+        // both safe and what makes the viewed wallet's lock count trustworthy.
+        if (collectionSlug === "nba-top-shot") {
+          signedInOnce()
+            .then(function(si) { if (si !== false) return fetch("/api/cache-refresh?wallet=" + encodeURIComponent(trimmed) + "&refreshLocked=1") })
+            .catch(function() {})
+        }
+      })
+      .catch(function() {})
+      .finally(function() { if (lastSearchedRef.current === trimmed) setWalletSummaryLoading(false) })
+  }
+
+  // The binder has just been re-read from the chain: page 1 and the totals follow. Page 1 is already on screen, so a
+  // failed reload leaves it there (handled, never an unhandled rejection).
+  function reloadAfterArrivals() {
+    if (!activeWallet) return
+    fetchPaginatedMoments(activeWallet, 1, serverSortBy, false, true).catch(function() {})
+    loadWalletSummary(activeWallet)
+  }
+
   // `fresh`: the caller KNOWS the list changed (new Moments were just found), so neither the 30 s warm copy nor the
   // browser's 30 s copy may answer; either one is the list from before the change.
   async function fetchPaginatedMoments(wallet: string, page: number, sort: string, append: boolean, fresh = false, totals = !append) {
@@ -1091,59 +1157,7 @@ function WalletMomentsBody() {
 
       // Fetch accurate wallet-wide totals (FMV, locked/unlocked, cost basis, pnl)
       // via get_wallet_summary RPC — covers ALL moments, not just the loaded page.
-      setWalletSummaryLoading(true)
-      const summaryCollectionId = ownLookup(COLLECTION_UUID_BY_SLUG, collectionSlug) ?? ""
-      fetch("/api/wallet-summary?wallet=" + encodeURIComponent(trimmed) + "&collection=" + encodeURIComponent(collectionSlug) + (summaryCollectionId ? "&collection_id=" + encodeURIComponent(summaryCollectionId) : ""))
-        .then(function(r) { return r.ok ? r.json() : null })
-        .then(function(json) {
-          // 2026-11-14: the only search fetch without this guard. A whale's summary (up to
-          // ~25 s cold) answering after a smaller wallet was searched overwrote the newer
-          // wallet's FMV / locked / cost-basis tiles with the whale's numbers.
-          if (!json || json.error || lastSearchedRef.current !== trimmed) return
-          setWalletSummary({
-            // 2026-11-07: the wallet card's count (see computeWalletStatRow); absent → undefined, never 0
-            total_moments: typeof json.total_moments === "number" ? json.total_moments : undefined,
-            wallet_fmv: Number(json.wallet_fmv) || 0,
-            stale_fmv: Number(json.stale_fmv) || 0,
-            stale_count: Number(json.stale_count) || 0,
-            unlocked_fmv: Number(json.unlocked_fmv) || 0,
-            unlocked_count: Number(json.unlocked_count) || 0,
-            locked_fmv: Number(json.locked_fmv) || 0,
-            locked_count: Number(json.locked_count) || 0,
-            cost_basis: Number(json.cost_basis) || 0,
-            current_fmv: Number(json.current_fmv) || 0,
-            pnl: Number(json.pnl) || 0,
-            moments_with_cost: typeof json.moments_with_cost === "number" ? json.moments_with_cost : undefined,
-            stale_with_cost_count: typeof json.stale_with_cost_count === "number" ? json.stale_with_cost_count : undefined,
-            // Same class: the "N not checked" lock line never rendered here because these two
-            // were dropped. null from the route (older function) stays undefined, never 0.
-            lock_unknown_fmv: typeof json.lock_unknown_fmv === "number" ? json.lock_unknown_fmv : undefined,
-            lock_unknown_count: typeof json.lock_unknown_count === "number" ? json.lock_unknown_count : undefined,
-            stale_locked_fmv: typeof json.stale_locked_fmv === "number" ? json.stale_locked_fmv : undefined,
-            stale_unlocked_fmv: typeof json.stale_unlocked_fmv === "number" ? json.stale_unlocked_fmv : undefined,
-            best_offer_total: typeof json.best_offer_total === "number" ? json.best_offer_total : undefined,
-            best_offer_editions: typeof json.best_offer_editions === "number" ? json.best_offer_editions : undefined,
-            best_offer_paired_fmv: typeof json.best_offer_paired_fmv === "number" ? json.best_offer_paired_fmv : undefined,
-            best_offer_paired_offer: typeof json.best_offer_paired_offer === "number" ? json.best_offer_paired_offer : undefined,
-          })
-          if (typeof json.wallet_fmv === "number" && json.wallet_fmv > 0) {
-            setWalletTotalFmv(json.wallet_fmv)
-          }
-          // Fire-and-forget on-demand lock refresh (Top Shot only — it's the display
-          // whose staleness overstates locks). The old `lockedCount < 500` guard was
-          // exactly backwards: it SKIPPED the wallets already showing many (stale) locks,
-          // so an overstated whale never self-corrected. The server now refreshes the
-          // STALEST held moments first + stamps lock_checked_at, and early-outs at ~one
-          // indexed query when the wallet is already fresh, so firing on every TS view is
-          // both safe and what makes the viewed wallet's lock count trustworthy.
-          if (collectionSlug === "nba-top-shot") {
-            signedInOnce()
-              .then(function(si) { if (si !== false) return fetch("/api/cache-refresh?wallet=" + encodeURIComponent(trimmed) + "&refreshLocked=1") })
-              .catch(function() {})
-          }
-        })
-        .catch(function() {})
-        .finally(function() { if (lastSearchedRef.current === trimmed) setWalletSummaryLoading(false) })
+      loadWalletSummary(trimmed)
 
       // Secondary: call wallet-search for summary stats only (total FMV, locked/unlocked counts)
       // This runs in parallel as a background fetch — does NOT block the moment display.
@@ -1889,6 +1903,12 @@ function WalletMomentsBody() {
           input={input}
           ufcAptos={ufcAptosState}
         />
+
+        {/* 2026-12-28: what just arrived and what it is worth. Takes the resolved ADDRESS: a username search has none
+            until page 1 answers, and the live check refuses anything else. */}
+        {hasSearched && !loading && (
+          <NewArrivals wallet={resolvedAddress || activeWallet} collectionSlug={collectionSlug} onUpdated={reloadAfterArrivals} />
+        )}
 
         {/* 2026-11-17: the account ask at the moment a SIGNED-OUT visitor has just seen their
             collection (62 look-ups in 30 days, 5 sign-in clicks after). Affirmatively signed out
