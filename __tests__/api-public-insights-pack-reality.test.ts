@@ -16,7 +16,7 @@ vi.mock("@/lib/supabase", () => {
     const payload = () => tables[table] ?? { data: [], error: null }
     const b: any = {
       select: () => b, eq: () => b, gte: () => b, gt: () => b, lte: () => b,
-      lt: () => b, ilike: () => b, order: () => b, limit: () => b, in: () => b,
+      lt: () => b, ilike: () => b, order: () => b, limit: () => b, in: () => b, is: () => b,
       then: (resolve: any) => resolve(payload()),
     }
     return b
@@ -33,6 +33,29 @@ const base = "https://t/api/public/insights/pack-reality"
 beforeEach(() => { for (const k of Object.keys(tables)) delete tables[k]; queried.length = 0 })
 
 describe("GET /api/public/insights/pack-reality", () => {
+  // 2026-12-28: the EV sweep prices a pack whose Moments-per-pack count we lack as ONE Moment, so all
+  // eight "sleepers" on the live page were 3-7 Moment packs measured against a single one.
+  describe("a pack modeled as one Moment is compared with nothing", () => {
+    const row = (dist_id: string, avg_moments: number) => ({
+      dist_id, avg_moments, title: dist_id, modeled_pack_price: 86, modeled_gross_ev: 3.93,
+      n_opens: 123, realized_mean: 42.2, realized_to_modeled_ratio: 10.74,
+    })
+    it("drops it, and keeps a one-Moment pack and a pack whose count is known", async () => {
+      tables.v_topshot_pack_realized_ev = { data: [row("unknown7", 7), row("unknown1", 1), row("known5", 5)], error: null }
+      tables.pack_distributions = { data: [{ dist_id: "unknown7" }, { dist_id: "unknown1" }], error: null }
+      const m = (await (await GET(req(base))).json()).model_vs_reality
+      expect(m.under_modeled.map((r: any) => r.dist_id).sort()).toEqual(["known5", "unknown1"])
+      expect(m.qualifying_dists).toBe(2)
+    })
+    it("a failed read of the counts makes the comparison unavailable, not wrong", async () => {
+      tables.v_topshot_pack_realized_ev = { data: [row("unknown7", 7)], error: null }
+      tables.pack_distributions = { data: null, error: { message: "down" } }
+      const body = await (await GET(req(base))).json()
+      expect(body.model_vs_reality.under_modeled).toEqual([])
+      expect(body.meta.errors.map((e: any) => e.source)).toEqual(["v_topshot_pack_realized_ev"])
+    })
+  })
+
   it("returns an empty-but-shaped payload when all views are empty", async () => {
     const res = await GET(req(base))
     expect(res.status).toBe(200)

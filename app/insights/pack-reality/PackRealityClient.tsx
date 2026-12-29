@@ -682,13 +682,14 @@ function ModelVsRealitySection({
     <section className="rpc-pr-mvr" aria-label="Model vs reality">
       <h2 className="rpc-pr-h2">Model vs reality</h2>
       <p className="rpc-pr-sub">
-        Top Shot&rsquo;s own pack-EV model is a <em>forecast</em>. Here&rsquo;s how
+        Our pack-EV model for Top Shot is a <em>forecast</em>. Here&rsquo;s how
         it held up against what packs <strong>actually pulled</strong> once people
         opened them — restricted to distributions with at least{" "}
         <strong>10 observed opens</strong>
         {mvr?.qualifying_dists ? ` (${fmtInt(mvr.qualifying_dists)} qualify)` : ""}. Modeled
         EVs that ballooned past 1.5× the pack price (drained-pool artifacts) are
-        held out of the over-modeled list so we never headline a fossil.
+        held out of the over-modeled list so we never headline a fossil. Packs whose
+        Moment count we don&rsquo;t hold are left out.
       </p>
 
       {!hasAny ? (

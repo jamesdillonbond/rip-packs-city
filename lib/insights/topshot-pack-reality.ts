@@ -30,6 +30,8 @@ import { safeApiError } from "@/lib/api-error"
 import { boundedRead } from "@/lib/api/bounded-read"
 import { supabaseAdmin } from "@/lib/supabase"
 
+const TOPSHOT_COLLECTION_ID = "95f28a17-224a-4025-96ad-adf8a4c63bfd"
+
 export const TOPSHOT_PACK_REALITY_SOURCES = [
   "topshot_pack_reality_stats",
   "topshot_pack_reality_dist",
@@ -47,6 +49,8 @@ export type RealizedRow = {
   modeled_net_ev: number | null
   price_source: string | null
   n_opens: number | null
+  /** Moments per opened pack, observed. */
+  avg_moments?: number | null
   realized_mean: number | null
   realized_median: number | null
   realized_p10: number | null
@@ -105,7 +109,7 @@ export async function readTopshotPackReality(
   const startedAt = Date.now()
   const supabase = db
 
-  const [statsRes, distRes, topEvRes, realizedRes] = await Promise.all([
+  const [statsRes, distRes, topEvRes, realizedLegRes, slotsUnknownRes] = await Promise.all([
     boundedRead(supabase.from("topshot_pack_reality_stats").select("*").limit(1), "api/public/insights/pack-reality/topshot_pack_reality_stats"),
     boundedRead(supabase.from("topshot_pack_reality_dist").select("*"), "api/public/insights/pack-reality/topshot_pack_reality_dist"),
     boundedRead(supabase
@@ -120,11 +124,23 @@ export async function readTopshotPackReality(
     boundedRead(supabase
       .from("v_topshot_pack_realized_ev")
       .select(
-        "dist_id, title, modeled_pack_price, modeled_gross_ev, modeled_net_ev, price_source, n_opens, realized_mean, realized_median, realized_p10, realized_p90, realized_to_modeled_ratio, calibrated_ev"
+        "dist_id, title, modeled_pack_price, modeled_gross_ev, modeled_net_ev, price_source, n_opens, avg_moments, realized_mean, realized_median, realized_p10, realized_p90, realized_to_modeled_ratio, calibrated_ev"
       )
       .gte("n_opens", 10)
       .limit(1000), "api/public/insights/pack-reality/v_topshot_pack_realized_ev"),
+    // Packs whose Moments-per-pack count we do not hold. The EV sweep prices those as ONE Moment.
+    boundedRead(supabase
+      .from("pack_distributions")
+      .select("dist_id")
+      .eq("collection_id", TOPSHOT_COLLECTION_ID)
+      .is("metadata->>number_of_pack_slots", null)
+      .order("dist_id")
+      .limit(1000), "api/public/insights/pack-reality/pack_distributions"),
   ])
+  // Without the contents list the comparison below cannot be trusted, so its failure is this leg's failure.
+  const realizedRes = realizedLegRes.error == null && slotsUnknownRes.error != null
+    ? { data: null, error: slotsUnknownRes.error }
+    : realizedLegRes
 
   // Why the +EV ranker is empty, when it is empty. The board's own zero rows
   // cannot distinguish "nothing qualifies" (an honest market answer) from
@@ -198,8 +214,14 @@ export async function readTopshotPackReality(
     calibrated_ev: num(r.calibrated_ev),
   }))
 
+  // 2026-12-28: a 5-Moment pack modeled as one Moment is not a "sleeper" -- the model never counted
+  // the other four. All eight under-modeled rows were this (WNBA Rookie Debut Premium: 1074% of model).
+  const slotsUnknown = new Set(((slotsUnknownRes.data ?? []) as { dist_id: string }[]).map((d) => String(d.dist_id)))
+  const modeledAsOneMoment = (r: RealizedRow) =>
+    slotsUnknown.has(String(r.dist_id)) && (num(r.avg_moments) ?? 0) > 1.5
+
   const priced = realizedRows.filter(
-    (r) => (r.modeled_pack_price ?? 0) > 0 && r.modeled_gross_ev != null
+    (r) => (r.modeled_pack_price ?? 0) > 0 && r.modeled_gross_ev != null && !modeledAsOneMoment(r)
   )
   const nonFossil = (r: RealizedRow) =>
     r.modeled_gross_ev != null &&
@@ -310,7 +332,7 @@ export async function readTopshotPackReality(
     distribution: distRes.data ?? [],
     top_ev: topEvRes.data ?? [],
     model_vs_reality: {
-      qualifying_dists: realizedRows.length,
+      qualifying_dists: realizedRows.filter((r) => !modeledAsOneMoment(r)).length,
       over_modeled: overModeled,
       under_modeled: underModeled,
       on_model: onModel,
