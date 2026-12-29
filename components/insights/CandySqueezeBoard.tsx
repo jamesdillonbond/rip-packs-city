@@ -162,7 +162,7 @@ export default function CandySqueezeBoard({
                   <tr key={r.external_id} style={{ borderTop: "1px solid var(--rpc-border-subtle)" }}>
                     <td style={{ ...cell, textAlign: "left", whiteSpace: "normal", minWidth: 200 }}>
                       <Link prefetch={false} href={editionRouteHref("candy-mlb", r.external_id)} style={{ color: "var(--rpc-text-primary)", textDecoration: "none" }}>
-                        {r.player_name ?? r.external_id}
+                        {r.player_name || r.set_name || r.external_id}
                       </Link>
                       <div style={{ color: "var(--rpc-text-muted)", fontSize: 10, marginTop: 2 }}>{[r.rarity_label, r.set_name].filter(Boolean).join(" · ")}</div>
                     </td>

@@ -424,7 +424,7 @@ export default function CollectionOverviewClient({
     ? `$${topSalesScope.min_usd}+ sales indexed in the last ${topSalesScope.days} days`
     : null
   const topSales = rawTopSales.filter(
-    (s) => nameOrDash(s.edition_name, s.player_name, s.character_name) !== EM_DASH,
+    (s) => nameOrDash(s.edition_name, s.player_name, s.character_name, s.set_name) !== EM_DASH,
   )
   // Successfully-read sales we could not put a name to. Disclosed rather than
   // dropped: a "Top 5" quietly rendering 3 rows is a truncated ranking served
@@ -625,7 +625,7 @@ export default function CollectionOverviewClient({
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
               {sniperDeals.slice(0, 5).map((deal, i) => {
-                const name = nameOrDash(deal.player_name, deal.character_name)
+                const name = nameOrDash(deal.player_name, deal.character_name, deal.set_name)
                 // Sub-$1 commons render as "$0" via fmtPrice (Math.round) and pair with an
                 // FMV-inflated discount %, which reads as a broken deal. Relabel the ask as
                 // "<$1" and suppress the discount badge for those rows.
@@ -638,7 +638,7 @@ export default function CollectionOverviewClient({
                       <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: "var(--text-base)", color: "var(--rpc-text-primary)" }}>{name}</div>
                       <div className="rpc-mono" style={{ color: accentText(tierColor(deal.tier, collection)), fontSize: "var(--text-xs)" }}>
                         {deal.tier ?? ""}
-                        {deal.set_name ? <> &middot; <span style={{ color: "var(--rpc-text-muted)" }}>{deal.set_name}</span></> : null}
+                        {deal.set_name && deal.set_name !== name ? <> &middot; <span style={{ color: "var(--rpc-text-muted)" }}>{deal.set_name}</span></> : null}
                       </div>
                     </div>
                     <div className="rpc-mono" style={{ color: "var(--rpc-text-secondary)" }}>{askIsSubDollar ? "<$1" : fmtPrice(deal.ask_price)}</div>
@@ -796,7 +796,9 @@ export default function CollectionOverviewClient({
               {topSales
                 .slice(0, 5)
                 .map((sale, i) => {
-                const name = nameOrDash(sale.edition_name, sale.player_name, sale.character_name)
+                // A comic or ticket has no player: its set names it (2026-12-29: three of Candy's top
+                // five sales were hidden as "not yet matched" though every one was matched).
+                const name = nameOrDash(sale.edition_name, sale.player_name, sale.character_name, sale.set_name)
                 const ageMin = minutesSince(sale.sold_at)
                 const serialDisplay = sale.serial_number != null && sale.serial_number > 0
                   ? (sale.circulation_count != null ? `#${sale.serial_number}/${sale.circulation_count}` : `#${sale.serial_number}`)
@@ -807,7 +809,7 @@ export default function CollectionOverviewClient({
                       <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: "var(--text-base)", color: "var(--rpc-text-primary)" }}>{name}</div>
                       <div className="rpc-mono" style={{ fontSize: "var(--text-xs)", color: "var(--rpc-text-muted)", marginTop: 2 }}>
                         {sale.tier && <span style={{ color: accentText(tierColor(sale.tier, collection)) }}>{sale.tier}</span>}
-                        {sale.set_name && <>{sale.tier ? " \u00B7 " : ""}{sale.set_name}</>}
+                        {sale.set_name && sale.set_name !== name && <>{sale.tier ? " \u00B7 " : ""}{sale.set_name}</>}
                         {serialDisplay && <> &middot; {serialDisplay}</>}
                         {ageMin != null && <> &middot; {fmtAge(ageMin)}</>}
                       </div>

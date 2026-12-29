@@ -699,8 +699,8 @@ describe("CollectionOverviewClient — the three-way sales claim", () => {
   it("says the sales are unmatched — not that there were none — when no row can be named", async () => {
     mount(() => json(200, STATS({
       top_sales: [
-        SALE({ edition_name: null, player_name: null, character_name: null }),
-        SALE({ edition_name: null, player_name: null, character_name: null }),
+        SALE({ edition_name: null, player_name: null, character_name: null, set_name: null }),
+        SALE({ edition_name: null, player_name: null, character_name: null, set_name: null }),
       ],
     })))
     await waitFor(() => expect(document.body.textContent).toMatch(/2 recent sales not yet matched to a moment/))
@@ -708,16 +708,24 @@ describe("CollectionOverviewClient — the three-way sales claim", () => {
   })
 
   it("uses the singular for one unmatched sale", async () => {
-    mount(() => json(200, STATS({ top_sales: [SALE({ edition_name: null, player_name: null, character_name: null })] })))
+    mount(() => json(200, STATS({ top_sales: [SALE({ edition_name: null, player_name: null, character_name: null, set_name: null })] })))
     await waitFor(() => expect(document.body.textContent).toMatch(/1 recent sale not yet matched/))
     expect(document.body.textContent).not.toMatch(/1 recent sales/)
+  })
+
+  // 2026-12-29: a Candy comic or ticket IS matched and has no player; three of the live top five were hidden here.
+  it("names a matched sale with no player by its set, once, and does not call it unmatched", async () => {
+    mount(() => json(200, STATS({ top_sales: [SALE({ edition_name: null, player_name: null, character_name: null, set_name: "DC FanDome 2021 Collection" })] })))
+    await waitFor(() => expect(document.body.textContent).toMatch(/DC FanDome 2021 Collection/))
+    expect(document.body.textContent!.match(/DC FanDome 2021 Collection/g)).toHaveLength(1)
+    expect(document.body.textContent).not.toMatch(/not yet matched/)
   })
 
   // ⚠ A PARTIALLY nameable window is the case that silently serves a 3-row "Top 5" as the
   // complete ranking. The shortfall is DISCLOSED beneath the rows rather than dropped.
   it("discloses the unnamed remainder beneath a partially-nameable top sales list", async () => {
     mount(() => json(200, STATS({
-      top_sales: [SALE(), SALE({ edition_name: null, player_name: null, character_name: null })],
+      top_sales: [SALE(), SALE({ edition_name: null, player_name: null, character_name: null, set_name: null })],
     })))
     await waitFor(() => expect(document.body.textContent).toMatch(/Damian Lillard/))
     expect(document.body.textContent).toMatch(/1 more sale in this window not yet matched to a moment/)

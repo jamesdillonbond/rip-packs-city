@@ -7,6 +7,7 @@ import { describe, it, expect, vi } from "vitest"
 // to return empty result sets, so the happy path yields zero sets.
 
 const rows: { data: any; error: any } = { data: [], error: null }
+const byTable: Record<string, any[]> = {}
 
 vi.mock("@/lib/supabase", () => {
   const b: any = {
@@ -18,11 +19,16 @@ vi.mock("@/lib/supabase", () => {
     range: () => b,
     then: (resolve: any) => resolve(rows),
   }
+  const tb = (t: string): any => {
+    const x: any = { then: (resolve: any) => resolve({ data: byTable[t], error: null }) }
+    for (const m of ["select", "eq", "not", "limit", "order", "range", "in"]) x[m] = () => x
+    return x
+  }
   // Re-pinned 2026-11-14: the empty-tables premise is an INDEXED wallet that holds
   // nothing — the wmc_clean_walks existence read finds a row.
   const walks: any = { ...b, then: (resolve: any) => resolve({ data: [{ wallet_address: "0x0000000000000abc" }], error: null }) }
   walks.select = () => walks; walks.eq = () => walks; walks.limit = () => walks
-  return { supabaseAdmin: { from: (t: string) => (t === "wmc_clean_walks" ? walks : b) } }
+  return { supabaseAdmin: { from: (t: string) => (t === "wmc_clean_walks" ? walks : t in byTable ? { ...b, select: () => tb(t) } : b) } }
 })
 
 import { GET } from "@/app/api/sets-db/route"
@@ -56,5 +62,22 @@ describe("GET /api/sets-db", () => {
     expect(body.wallet).toBe("0x0000000000000abc") // lower-cased by the handler
     expect(body.totalSets).toBe(0)
     expect(body.sets).toEqual([])
+  })
+
+  it("names a missing piece the way it names a held one, so a comic is not listed as a dash", async () => {
+    byTable.editions = [
+      { id: "e1", set_id: "s1", set_name: "Holiday Comics", name: "Holiday Comic 1", player_name: null, team_name: null, play_type: null, tier: "RARE", thumbnail_url: null, external_id: "1:1" },
+      { id: "e2", set_id: "s1", set_name: "Holiday Comics", name: "Holiday Comic 2", player_name: null, team_name: null, play_type: null, tier: "RARE", thumbnail_url: null, external_id: "1:2" },
+    ]
+    byTable.sets = [{ id: "s1", name: "Holiday Comics" }]
+    byTable.wallet_moments_cache = [{ moment_id: "9", edition_key: "1:1", serial_number: 4, is_locked: false }]
+    try {
+      const body = await (await GET(req("https://t/api/sets-db?wallet=0x0000000000000abc&collection=nba-top-shot"))).json()
+      expect(body.sets).toHaveLength(1)
+      expect(body.sets[0].owned.map((p: any) => p.playerName)).toEqual(["Holiday Comic 1"])
+      expect(body.sets[0].missing.map((p: any) => p.playerName)).toEqual(["Holiday Comic 2"])
+    } finally {
+      for (const k of Object.keys(byTable)) delete byTable[k]
+    }
   })
 })

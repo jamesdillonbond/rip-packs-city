@@ -32,6 +32,7 @@ type EditionRow = {
   set_name: string | null
   team_name?: string | null
   play_type?: string | null
+  name?: string | null
   player_name: string | null
   tier: string | null
   thumbnail_url: string | null
@@ -66,6 +67,9 @@ async function fetchAllPaged<T = any>(
   throw new Error(`paged read reached its ${maxRows}-row ceiling; refusing a partial list`)
 }
 
+/** One name for a piece whether it is held or missing: player, team, play, the item's own name, set. */
+const pieceName = (e: EditionRow): string => momentSubjectName(e.player_name, e.team_name, e.play_type ?? e.name ?? e.set_name)
+
 export async function GET(req: NextRequest) {
   const input = req.nextUrl.searchParams.get("wallet")?.trim()
   const collectionSlug = req.nextUrl.searchParams.get("collection") ?? ""
@@ -91,7 +95,7 @@ export async function GET(req: NextRequest) {
     const editions: EditionRow[] = await fetchAllPaged<EditionRow>((from, to) =>
       (supabaseAdmin as any)
         .from("editions")
-        .select("id, set_id, set_name, player_name, team_name, play_type, tier, thumbnail_url, external_id")
+        .select("id, set_id, set_name, name, player_name, team_name, play_type, tier, thumbnail_url, external_id")
         .eq("collection_id", collectionId)
         .not("set_id", "is", null)
         .order("id", { ascending: true })
@@ -156,7 +160,7 @@ export async function GET(req: NextRequest) {
         momentId: o.moment_id,
         // 2026-11-03: the subject we actually READ — player, else team, else the play type / set — never the
         // word "Unknown" (All Day's 36 "NFL Draft · Draft Pick" redemption editions carry no player by design).
-        playerName: momentSubjectName(ed.player_name, ed.team_name, ed.play_type ?? ed.set_name),
+        playerName: pieceName(ed),
         tier: (ed.tier ?? "COMMON").toUpperCase(),
         serial: o.serial_number,
         thumb: ed.thumbnail_url,
@@ -233,7 +237,7 @@ export async function GET(req: NextRequest) {
         })),
         missing: missingEds.slice(0, 200).map(e => ({
           playId: e.id,
-          playerName: e.player_name ?? "—",
+          playerName: pieceName(e),
           tier: (e.tier ?? "COMMON").toUpperCase(),
           lowestAsk: null,
           thumbnailUrl: e.thumbnail_url,

@@ -2465,7 +2465,9 @@ describe("DashboardClient — modal callbacks", () => {
     routes["/api/profile/verify-challenge"] = () => json(200, { challenge: CHALLENGE(), target: TARGET })
     searchParams = new URLSearchParams("verify=0xmine")
     render(<DashboardClient />)
-    await screen.findByRole("dialog")
+    const dialog = await screen.findByRole("dialog")
+    // The effect that listens for Escape also moves focus in; before that, the key is lost (red once under load).
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true))
     fireEvent.keyDown(window, { key: "Escape" })
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
     expect(fetchMock.mock.calls.some((c) => String(c[0]).includes("verify-challenge/check"))).toBe(false)
