@@ -329,8 +329,18 @@ async function getJson(path) {
 
 // The asset's image as a data URI (Playwright then needs no network). A Pinnacle thumbnail is our
 // own resolver route, which redirects to a freshly signed Dapper URL.
+// A Candy asset's art is an arweave.net URL, and arweave.net answers some of them with a 404 page
+// (Trevor, 12-28: the Superman (1939-2011) #1 card went out name-only at 8 AM; the same art loaded
+// at 3 PM). Candy's own gateway, permaweb.candy.io/<tx>, serves the same file, so a failed arweave
+// read retries there before the card falls back to its name. The same image, never another asset's.
 async function imageData(url) {
   if (!url) return null
+  const first = await imageDataOnce(url)
+  if (first) return first
+  const tx = String(url).match(/^https?:\/\/(?:www\.)?arweave\.net\/([A-Za-z0-9_-]{43})(?:[/?#]|$)/)?.[1]
+  return tx ? imageDataOnce(`https://permaweb.candy.io/${tx}`) : null
+}
+async function imageDataOnce(url) {
   const abs = url.startsWith("/") ? `${SITE}${url}${url.includes("pinnacle-image") ? "?v=thumb" : ""}` : url
   try {
     const r = await fetch(abs, { redirect: "follow", signal: AbortSignal.timeout(25_000) })
@@ -430,11 +440,14 @@ async function topSalesItems(warnings) {
   return rows.map((r, i) => {
     if (!imgs[i]) warnings.push(`no image for #${i + 1} ${r.player_name} — its card shows a blank tile`)
     const serial = r.serial_number ? `#${r.serial_number}${r.circulation_count ? `/${r.circulation_count}` : ""}` : ""
+    // A card with no player (a Candy comic, 12-28: "Superman (1939-2011) #1") would repeat its whole
+    // set as the title and get cut off; split it into the title before the "(" and the rest as the set.
+    const nameless = !r.player_name ? shortSet(r.set_name).match(/^(.+?)\s+(\(.+)$/) : null
     return {
       rank: i + 1,
       collection: r.collection,
-      title: r.player_name || shortSet(r.set_name),
-      set: [shortSet(r.set_name), r.subedition_name, serial].filter(Boolean).join(" · "),
+      title: r.player_name || (nameless ? nameless[1] : shortSet(r.set_name)),
+      set: [nameless ? nameless[2] : shortSet(r.set_name), r.subedition_name, serial].filter(Boolean).join(" · "),
       price: usd(r.price_usd),
       buyer: buyerOf(r) || null,
       img: imgs[i] ? String(imgs[i]) : null,
