@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-29 · 3:04 AM PT — Candy comics, tickets and sealed items stop vanishing: the Top 9 card, the concierge and the alert picker now know items that have no player
+
+- **The gap:** 12,962 of 22,012 Candy editions have no `player_name` (a comic, a ticket, a sealed item), and about 42 % of held Candy rows in a sample are of them. Their name is on `editions.name`. The collection table already used it; three surfaces did not.
+- **Top 9 share card:** rows with no player were dropped. One wallet whose nine most valuable items are all Detective Comics #31 ($1,053 each) got an empty card. Items are now named by their edition, else their set. The extra read runs only when a row has no player, is one per collection, is capped at 4 s, and a failure falls back to the set name.
+- **Concierge:** "how many Batman do I hold?" searched players only and answered 0 for a wallet holding a $761 Batman #1. A name that matches no held player is now tried on set names, and the answer says that is what it matched.
+- **Alert picker (`/api/search-editions`):** such items were listed as "—" and could not be found by name. It now searches the item name, shows tier, printing and mint size (printings that share a player and a set looked identical), and retries a name typed without its accent, as the block search already did.
+- **Not changed (SQL, needs a yes):** `concierge_wallet_breakdown` grouped by player still puts these items in one group with no name; the tool's note now explains it.
+- **Revert:** `git revert` the code commit below this entry. No database change.
+
 ### 2026-12-29 · 2:52 AM PT — a failed "Prewarm Now" says so, a nameless Moment row stops reading "moment moment", and about 25 tests that could not fail now can
 
 - **How it was found:** after the flaky underpriced-serials test, the component suite was read for tests that pass whether or not the thing works. Three shapes: `if (button) { … }` around the whole assertion; `waitFor(() => expect(X).not…)`, which is already true before anything loads; and `expect(container).toBeTruthy()`. A probe asserting that each guarded control exists turned **11 tests red**: six had been passing without testing anything, and five on a page that has no `<form>` were legitimate (left as they were).
