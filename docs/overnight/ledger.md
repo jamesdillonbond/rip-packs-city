@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-29 · 10:48 AM PT — 🖥 CODE — Open pages notice wallet changes by themselves (Cowork cloud; Trevor 10:11 AM: "Keep going and do it all. Make sure things show up and are refreshed immediately upon opening packs, marketplace transactions, and anything else that would change assets in the wallet")
+
+- **Top Shot re-price record:** run here ~10:12 AM and again by the 10:21 AM entry's session; one set of 1,267 rows, nothing doubled. That entry owns the rest of it.
+- **Pages:** the binder's new-Moments check runs every minute while it is on screen, and on coming back to its tab or window (a pack opened in a window beside it never hid the page, so nothing fired before). Pack lists check every minute instead of two, same return rule. The dashboard re-reads its wallets on return after 45 s. **Revert:** `git revert` the code commit.
+- **Built, NOT running: every saved wallet followed from the chain, once a minute, with nobody visiting.** `lib/chains/flow/wallet-change-watch.ts` + `/api/cron/wallet-changes` read Deposit and Withdraw for the four collections and their packs (20 small reads; a real minute took 283 ms), queue only saved or followed wallets, and send that collection's walk. Its table and three functions wait for Trevor in `docs/pending-sql/20261229-wallet-changes-from-the-chain.sql` (the approval prompt got no answer at 10:22 AM); the file lists the three steps to turn it on. Until then the route is not scheduled and would only log an error.
+
 ### 2026-12-29 · 10:21 AM PT — 🗄 DB + DATA + 💻 — the prepared list, applied on Trevor's yes: binders, packs, Analytics, Pinnacle history, Golazos prices, two price records
 
 Trevor, 10:08 AM PT: "Do everything mentioned". Two migrations a minute apart, then the data and the schedule. Live function bodies were compared with their bases first; all matched, and each result was checked by md5.
