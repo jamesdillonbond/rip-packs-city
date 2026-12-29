@@ -1886,6 +1886,12 @@ function WalletMomentsBody() {
         </div>
         )}
 
+        {/* 2026-12-28: what just arrived and what it is worth, above the totals: it is what somebody opens the page for a minute after a pack. Takes the resolved ADDRESS: a username search has none
+            until page 1 answers, and the live check refuses anything else. */}
+        {hasSearched && !loading && (
+          <NewArrivals wallet={resolvedAddress || activeWallet} collectionSlug={collectionSlug} onUpdated={reloadAfterArrivals} />
+        )}
+
         <PortfolioSummary
           hasSearched={hasSearched}
           walletSummary={walletSummary}
@@ -1903,12 +1909,6 @@ function WalletMomentsBody() {
           input={input}
           ufcAptos={ufcAptosState}
         />
-
-        {/* 2026-12-28: what just arrived and what it is worth. Takes the resolved ADDRESS: a username search has none
-            until page 1 answers, and the live check refuses anything else. */}
-        {hasSearched && !loading && (
-          <NewArrivals wallet={resolvedAddress || activeWallet} collectionSlug={collectionSlug} onUpdated={reloadAfterArrivals} />
-        )}
 
         {/* 2026-11-17: the account ask at the moment a SIGNED-OUT visitor has just seen their
             collection (62 look-ups in 30 days, 5 sign-in clicks after). Affirmatively signed out

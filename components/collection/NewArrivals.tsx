@@ -13,8 +13,10 @@ import Link from "next/link"
 import { signedInOnce } from "@/lib/auth/signed-in-client"
 import { getEntityLabels } from "@/lib/entity-labels"
 import { momentRowHref } from "@/components/collection/CollectionMomentTable"
+import { getThumbnailUrl } from "@/lib/collection/helpers"
 
-const SHOWN = 6
+/** Three on a phone leave the collection value on the first screen or two. */
+const SHOWN = 3
 /** back on the tab after this long: ask again */
 export const RECHECK_AFTER_MS = 60_000
 /** still being read: ask again this soon, this many times */
@@ -125,15 +127,24 @@ export default function NewArrivals({ wallet, collectionSlug, onUpdated }: { wal
         {priced > 0 && answer.total_fmv_usd != null && (
           <span style={{ fontFamily: "var(--font-mono)", fontWeight: 700, fontSize: 18, color: "var(--rpc-text-primary)" }}>{usd(Number(answer.total_fmv_usd))}</span>
         )}
-        <span style={muted}>last 24 hours{answer.unpriced > 0 ? ` · ${answer.unpriced.toLocaleString("en-US")} not priced yet` : ""}</span>
+        <span style={muted}>added in the last 24 hours{answer.unpriced > 0 ? ` · ${answer.unpriced.toLocaleString("en-US")} not priced yet` : ""}</span>
       </div>
       <ul style={{ margin: "10px 0 0", padding: 0, listStyle: "none", display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 260px), 1fr))" }}>
         {rows.map(function(i) {
           const how = i.method === "pack_pull" ? "From a pack" : i.paid_usd != null && Number(i.paid_usd) > 0 ? `Paid ${usd(Number(i.paid_usd))}` : null
+          const thumb = getThumbnailUrl({ momentId: i.moment_id, thumbnailUrl: i.image_url } as Parameters<typeof getThumbnailUrl>[0], collectionSlug)
           return (
             <li key={i.moment_id} style={{ minWidth: 0 }}>
               <Link prefetch={false} href={momentRowHref(collectionSlug, { momentId: i.moment_id, renderId: i.render_id ?? undefined, editionKey: i.edition_key ?? undefined })}
                 style={{ display: "flex", gap: 10, alignItems: "center", minHeight: 44, padding: "6px 8px", border: "1px solid var(--rpc-border)", borderRadius: "var(--radius-md)", textDecoration: "none", color: "var(--rpc-text-primary)" }}>
+                {/* The box keeps its size with no art, so rows line up. The name beside it says what it is: alt is empty. */}
+                <span aria-hidden="true" style={{ flex: "0 0 auto", width: 40, height: 50, borderRadius: 4, overflow: "hidden", background: "var(--rpc-surface-raised)" }}>
+                  {thumb && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={thumb} alt="" width={40} height={50} loading="lazy" style={{ width: 40, height: 50, objectFit: "contain" }}
+                      onError={function(e) { e.currentTarget.style.display = "none" }} />
+                  )}
+                </span>
                 <span style={{ flex: "1 1 auto", minWidth: 0 }}>
                   <span style={{ display: "block", fontWeight: 600, fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{i.name ?? unit}</span>
                   <span style={{ ...muted, display: "block", fontSize: 11, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>

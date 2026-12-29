@@ -96,10 +96,10 @@ describe("NewArrivals", () => {
     expect(calls.length).toBe(2)
   })
 
-  it("a long list collapses to six", async () => {
+  it("a long list collapses to three", async () => {
     answers = [ans({ count: 9, total_fmv_usd: 13.5, items: Array.from({ length: 9 }, (_, i) => item(String(i))) })]
     mount(); await flush()
-    expect(screen.getAllByRole("listitem").length).toBe(6)
+    expect(screen.getAllByRole("listitem").length).toBe(3)
     fireEvent.click(screen.getByRole("button", { name: "Show all 9" }))
     expect(screen.getAllByRole("listitem").length).toBe(9)
   })
