@@ -3,6 +3,11 @@
 -- which the live Sales page has read since 9:49 PM, so that DROP is out. When applied: move this file to
 -- supabase/migrations/ under the version production records and re-point the pins of the two replaced functions.
 
+-- READ THIS BEFORE APPLYING (added 12-28, 11:19 PM PT). Filling the store costs disk reads. With only the summaries in
+-- it, the first two hours held 5 of the night's 6 statement timeouts (this job's own reads, and the job it shared a
+-- minute with), so the schedule was cut to every 20 minutes at 11:18 PM. This file adds four more reads for every
+-- window and collection: expect the first fill to take about two days at that pace. Do not speed the job up for it.
+
 -- 2026-12-28: the stored Analytics answers cover ALL FIVE Sales panels, not only the summary.
 --
 -- WHY: /analytics/sales asks for five things at once and waits for all of them. Read one at a time on production

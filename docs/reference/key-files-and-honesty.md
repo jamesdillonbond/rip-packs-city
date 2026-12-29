@@ -3108,3 +3108,10 @@ The four-layer table above says where a failed read must be SHOWN. This is about
 - **The tell:** `if (error) return { ok: false … }` or `return null` straight after a bounded read, in a file with no `console.error`. "No log call in the file" is where to look, not the verdict: check the callers first, because one that hands the error to `apiErrorResponse` already logs. 21 files (34 reads) and 14 social-card routes had that shape and were not changed; the list is in `docs/handoff-2026-12-23-evening-full-audit.md`, the 1:30 to 2:25 AM 12-26 section.
 - **A check that decides whether to log must not be able to throw.** The first version read `error.code` unguarded; an error object with a throwing getter turned a failure the read RETURNED into one the wrapper THREW. Both wrappers now treat an unreadable error as "not an answer" and still leave a line.
 - **Reading the error list after 2026-12-26 2:08 AM PT:** more lines on MFL, Ballerz, Sneakerz and Panini league pages is the logging, not a regression, until the same reads' database timings say otherwise.
+
+## A ranking needs a floor under its denominator, and a change needs more than two days (2026-12-29)
+
+- **A percentage board fills with the smallest denominators.** The squeeze boards' first page was 200 one-of-ones, each "100 % locked". A filter chip does not repair that: the default is what people see and share. `SQUEEZE_RANKING_MIN_MINT = 2`; the public API keeps every row and says what it holds.
+- **A lifetime-sales bar does not make a 90-day median trustworthy.** The Pack Market compared a pack with its retail price on one recent sale because it had sold often years ago. Count the sales in the window the number comes from.
+- **A change between two single days is noise.** The RPC Index's 30-day move compared one day's median with another's; it now compares weeks.
+- **A label rule written when one product was modeled goes stale when a second arrives.** Pack Reality called multi-Moment packs sleepers because only one Moment of each was priced. When the inputs widen, re-read the words built on them.

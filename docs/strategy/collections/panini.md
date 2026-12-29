@@ -207,6 +207,9 @@ Read from the registry (`lib/collections.ts` `pages` / switches), the shared `[c
 
 ## Needs Trevor
 
+- **A price cut for thin Panini editions of $5 or more (measured 2026-12-29, not shipped).** Our MEDIUM and LOW prices of $5+ run above the next sale: median ratio 1.50 and totals 31 to 39 % over (779 sales, 11-12 to 11-30; 1.60 and 36 % over on 630 sales, 12-01 to 12-23; special serials left out). Multiplying them by 0.75, chosen on the December sales, held on the November ones: within ±25 % LOW 25.9 → 31.5 %, MEDIUM 34.7 → 40.7 %; WAPE 67 → 51 and 50 → 34; totals within 4 %. HIGH and prices under $5 need nothing. It would lower those collectors' shown values by a quarter and needs an `fmv_restatements` record, or the movers panels would publish it as the market falling. **If yes:** a `toFmvRowV15` beside `toFmvRowV142` in `lib/chains/panini/ingest-normalize.ts` with 1.4.2 as its kill switch.
+
+
 - ~~**`OPENSEA_API_KEY` (#58):** only Trevor can create the account and secret.~~ ✅ Done 12-06 (Trevor, for Ballerz); nothing here waits on it.
 - **The runner box:** Panini ingest runs from his logged-in residential PC. Box pulls, wake/schedule health and any latency change all go through him.
 - **Any ingest-latency spend** (a hosted browser or residential proxy) is a pre-revenue spend decision.

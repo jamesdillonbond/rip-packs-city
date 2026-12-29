@@ -259,6 +259,7 @@ Candy MLB is RPC's only Solana collection: 125 editions, `is_active=true` since 
 
 ## Shipped recently (since mid-September)
 
+- **12-29 ~12:34 AM PT, accuracy read, no change needed.** 846 sales of $0.50+ in 30 days against the price in force and the median of the last 3 sales: LOW and STALE prices of $2+ sit at 0.99 to 1.01 of the sale where the last-3 median runs 1.36 to 1.80 high, and published beats it in eight of nine tier and price bands. The exception is MEDIUM at $2 to $10 (44 vs 59 % within ±25 %, 63 sales on 26 editions): too few to act on. Re-read after 200.
 - **09-19 → 09-25:** Collection tab and entity pages. Base58-safe addresses: ban at zero, plus `lib/address.ts` ([chain-strategy.md](../../reference/chain-strategy.md)). Name → wallet lookup. Magic Eden escrow handling. Board fan-out fix and duplicate-listing ingest fix (#131). Confirmed-floor FMV ceiling (09-25).
 - **10-09:** Candy whale links, usernames and Analytics wallet cards no longer hit Flow-only hex gates.
 - **10-10:** OpenSea listings/sales/offers lanes plus venue scoping, so the two venues cannot corrupt each other (dormant, no key). FMV 1.8.1 thin-edition 30-day drop (#140 data point). No lock UI for Candy.
