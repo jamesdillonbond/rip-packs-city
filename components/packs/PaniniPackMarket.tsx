@@ -29,6 +29,7 @@ import PaniniCoverageNote from "@/components/collection/PaniniCoverageNote"
 import type { PaniniCoverage } from "@/lib/panini/coverage"
 import type { PaniniPackLabel } from "@/lib/panini/pack-market"
 import MomentMedia from "@/components/MomentMedia"
+import { paniniPackName } from "@/lib/panini/pack-name"
 import PaniniPackSniper from "@/components/packs/PaniniPackSniper"
 
 export interface PaniniPackProduct {
@@ -279,7 +280,7 @@ function ProductCard({ p, staleAfterHours }: { p: PaniniPackProduct; staleAfterH
       ) : null}
 
       <div style={{ marginTop: 10 }}>
-        <Note>Updated {ptStamp(p.updatedAt)}{modeled && p.modelNote ? ` · model ${p.modelNote.split(" · ")[0]}` : ""}</Note>
+        <Note>Updated {ptStamp(p.updatedAt)}{modeled && p.modelNote ? ` · ${modelStamp(p.modelNote)}` : ""}</Note>
         {modeled && includesUnlistedEstimate(p.modelNote) ? (
           <Note>This EV includes an estimate for rarer cards nobody has listed yet. Each is priced from the same player&apos;s other cards and from listed cards of the same parallel.</Note>
         ) : null}
@@ -316,17 +317,16 @@ export function notModeledReason(note: string | null | undefined): string {
   return "RPC doesn't price this product's cards yet"
 }
 
-/** "FOTL" alone is ambiguous once two products each have a FOTL pack — name the product when it isn't WC. */
+/** "model v5", but "modeled from Panini's guaranteed contents" as written (it printed "model modeled from…"). */
+function modelStamp(note: string): string {
+  const head = note.split(" · ")[0]
+  return /^modell?ed\b/i.test(head) ? head : `model ${head}`
+}
+
+/** A trail row's pack, named by the pack's CURRENT record: rows captured before 2026-10-03 call every secondary pack "hobby". */
 function historyLabel(h: { packId?: string; packType: string }, products: PaniniPackProduct[]): string {
   const prod = h.packId ? products.find((p) => p.id === h.packId) : undefined
-  // The pack's CURRENT type, not the one stamped on an old history row (rows captured before
-  // 2026-10-03 call every secondary pack "hobby").
-  const t = prod?.packType ?? h.packType
-  const type = t === "fotl" ? "FOTL" : t ? t.charAt(0).toUpperCase() + t.slice(1) : t
-  if (!prod || prod.evModeled === true) return type
-  // An un-typed secondary pack is named by itself — "<product> · Pack" names a dozen packs at once.
-  if (t === "pack" && prod.name) return prod.name
-  return prod.productName ? `${prod.productName} · ${type}` : prod.name ?? type
+  return paniniPackName(prod ?? { packType: h.packType })
 }
 
 /** Panini's sport label ("WOMENS BASKETBALL") as a filter key; null when the pack has none. */

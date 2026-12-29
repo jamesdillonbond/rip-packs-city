@@ -35,6 +35,11 @@ describe("pickPaniniSniperRows", () => {
   it("marks a pack that beats its floor only through chase cards", () => {
     expect(pickPaniniSniperRows([pp({ typicalEvUsd: 4 })])[0].chaseDriven).toBe(true)
   })
+  it("names the product beside a bare pack type, and an un-typed pack by its own name", () => {
+    const hobby = pp({ packType: "hobby", label: "Hobby", name: "Soccer Packs", productName: "2026 Panini NFT Prizm WNBA" })
+    expect(pickPaniniSniperRows([hobby])[0].title).toBe("2026 Panini NFT Prizm WNBA · Hobby")
+    expect(pickPaniniSniperRows([pp()])[0].title).toBe("Red Mosaic")
+  })
   it("claims nothing when the board's refresh is behind", () => {
     const { getByTestId } = render(<PaniniPackSniper products={[pp({ actualEvUsd: 30 })]} refreshBehind />)
     expect(getByTestId("pack-sniper-panini").textContent).toContain("behind")

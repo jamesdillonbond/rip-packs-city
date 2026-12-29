@@ -17,6 +17,7 @@
 // through chase cards is marked, as the tab's own copy asks readers to weigh.
 
 import type { PaniniPackProduct } from "@/components/packs/PaniniPackMarket"
+import { paniniPackName } from "@/lib/panini/pack-name"
 
 export const PANINI_SNIPER_SHOWN = 5
 
@@ -32,10 +33,6 @@ export type PaniniSniperRow = {
   marketUrl: string | null
 }
 
-function titleOf(p: PaniniPackProduct): string {
-  return p.packType === "pack" && p.name ? p.name : `${p.label} pack`
-}
-
 /** Packs listed below their modeled EV, best EV/floor first. Pure, so a test pins the gates. */
 export function pickPaniniSniperRows(products: PaniniPackProduct[], n = PANINI_SNIPER_SHOWN): PaniniSniperRow[] {
   const rows: PaniniSniperRow[] = []
@@ -48,7 +45,7 @@ export function pickPaniniSniperRows(products: PaniniPackProduct[], n = PANINI_S
     if (ev <= floor) continue
     rows.push({
       id: p.id,
-      title: titleOf(p),
+      title: paniniPackName(p),
       floorUsd: floor,
       evUsd: ev,
       evFloor: p.evFloor === true,

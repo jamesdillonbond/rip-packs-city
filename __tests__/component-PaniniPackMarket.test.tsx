@@ -341,7 +341,7 @@ describe("PaniniPackMarket — unmodeled products", () => {
     expect(t).toContain("Typical pull")
     expect(t).toContain("$18.12")
     expect(t).not.toContain("EV legs")
-    expect(t).toContain("model modeled from Panini's guaranteed contents")
+    expect(t).toContain("· modeled from Panini's guaranteed contents")
   })
 
   it("the not-modeled reason comes from the board's note — never 'doesn't price this product' for a priced product", async () => {
@@ -354,6 +354,19 @@ describe("PaniniPackMarket — unmodeled products", () => {
     expect(a).toContain("its contents aren't fixed slots")
     expect(b).toContain("not enough card sales for every slot yet")
     for (const t of [a, b]) expect(t).not.toContain("doesn't price this product")
+  })
+
+  it("names a MODELED pack too: a trail row never reads just \"Pack\" or \"Hobby\" (2026-12-28)", async () => {
+    mockFetch(200, payload({
+      products: [
+        product({ id: "7", packType: "pack", label: "Pack", name: "Prizm NBA Base Packs Wave 3", productName: "NBA Packs Entertainment", evModeled: true }),
+        product({ id: "8", packType: "hobby", label: "Hobby", productName: "2026 Panini NFT Prizm WNBA", evModeled: true }),
+      ],
+      history: ["7", "8"].map((packId) => ({ packId, packType: "hobby", observedAt: RECENT, floorUsd: 25, recentSaleUsd: 27, avgSaleUsd: 23, packsRemaining: 1142 })),
+    }))
+    const c = await mount()
+    const cells = [...c.querySelectorAll("tbody tr")].filter((r) => (r.textContent ?? "").includes("PT")).map((r) => r.children[1]?.textContent)
+    expect(cells).toEqual(["Prizm NBA Base Packs Wave 3", "2026 Panini NFT Prizm WNBA · Hobby"])
   })
 
   it("names the product in the price trail when two products' packs share a type", async () => {
