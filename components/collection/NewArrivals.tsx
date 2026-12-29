@@ -127,7 +127,7 @@ export default function NewArrivals({ wallet, collectionSlug, onUpdated }: { wal
         {priced > 0 && answer.total_fmv_usd != null && (
           <span style={{ fontFamily: "var(--font-mono)", fontWeight: 700, fontSize: 18, color: "var(--rpc-text-primary)" }}>{usd(Number(answer.total_fmv_usd))}</span>
         )}
-        <span style={muted}>added in the last 24 hours{answer.unpriced > 0 ? ` · ${answer.unpriced.toLocaleString("en-US")} not priced yet` : ""}</span>
+        <span style={muted}>added to this binder in the last 24 hours{answer.unpriced > 0 ? ` · ${answer.unpriced.toLocaleString("en-US")} not priced yet` : ""}</span>
       </div>
       <ul style={{ margin: "10px 0 0", padding: 0, listStyle: "none", display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 260px), 1fr))" }}>
         {rows.map(function(i) {
