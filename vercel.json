@@ -245,6 +245,10 @@
     {
       "path": "/api/cron/discord-daily",
       "schedule": "26 17 * * *"
+    },
+    {
+      "path": "/api/cron/wallet-changes",
+      "schedule": "* * * * *"
     }
   ]
 }

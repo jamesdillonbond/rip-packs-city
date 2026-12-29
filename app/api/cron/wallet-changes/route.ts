@@ -1,7 +1,6 @@
 // app/api/cron/wallet-changes/route.ts
 //
-// NOT SCHEDULED YET: its database half is docs/pending-sql/20261229-wallet-changes-from-the-chain.sql.
-// Vercel Cron, every minute. A saved or followed wallet's binder follows the chain: whatever entered or left
+// Vercel Cron, every minute (vercel.json). A saved or followed wallet's binder follows the chain: whatever entered or left
 // it in the last minute sends that collection's walk. Logic, cost and contract: lib/chains/flow/wallet-change-watch.ts.
 //
 // `ok` is false when any read, queue write, dispatch or fill failed, each named in `extra.errors`. A quiet minute is a

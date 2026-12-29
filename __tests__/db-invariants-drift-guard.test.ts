@@ -780,6 +780,24 @@ const PINS = [
     migration: "supabase/migrations/20261229050950_audit_20261228_saved_wallet_walk_after_a_trade.sql",
   },
   {
+    // 2026-12-29: only saved and followed wallets are kept; an event never writes a binder row.
+    fn: "queue_wallet_changes",
+    test: "supabase/tests/wallet_changes.sql",
+    migration: "supabase/migrations/20261229184810_audit_20261229_wallet_changes_from_the_chain.sql",
+  },
+  {
+    // 2026-12-29: due until a walk that started after the last event ends clean; spaced by size.
+    fn: "claim_wallet_change_walks",
+    test: "supabase/tests/wallet_changes.sql",
+    migration: "supabase/migrations/20261229184810_audit_20261229_wallet_changes_from_the_chain.sql",
+  },
+  {
+    // 2026-12-29: asks only for recent arrivals with no known origin.
+    fn: "fill_recent_arrivals",
+    test: "supabase/tests/wallet_changes.sql",
+    migration: "supabase/migrations/20261229184810_audit_20261229_wallet_changes_from_the_chain.sql",
+  },
+  {
     // 2026-12-28: DELETES from the binder, on a recorded sale the seller's last clean walk is older than. Never on a buy.
     fn: "sync_wmc_sold_away",
     test: "supabase/tests/sync_wmc_sold_away.sql",

@@ -1,7 +1,7 @@
 // 2026-12-29: a saved wallet's binder follows the chain. What the minute read keeps, when its cursor may move, and that a
 // failed read is never a quiet minute.
 import { describe, it, expect, beforeEach } from "vitest"
-import { existsSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import { CURSOR_ID, MAX_BLOCKS, PACK_INGEST_URL, SALES_INGEST, SOURCES, WALKS_PER_TICK, groupChanges, watchWalletChanges } from "@/lib/chains/flow/wallet-change-watch"
 import { TRADE_WALK_PATH } from "@/lib/chains/flow/saved-wallet-trade-walks"
 
@@ -161,10 +161,12 @@ describe("groupChanges", () => {
 })
 
 describe("the lists agree", () => {
-  it("every collection watched has a walk and a sales reader that exist", () => {
+  it("every collection watched has a walk and a sales reader that exist, and the cron is on", () => {
     for (const slug of new Set(SOURCES.map((s) => s.slug))) {
       expect(existsSync(`app${TRADE_WALK_PATH[slug]}/route.ts`)).toBe(true)
       expect(existsSync(`app${SALES_INGEST[slug].path}/route.ts`)).toBe(true)
     }
+    const crons = JSON.parse(readFileSync("vercel.json", "utf8")).crons as Array<{ path: string; schedule: string }>
+    expect(crons.filter((c) => c.path === "/api/cron/wallet-changes")).toEqual([{ path: "/api/cron/wallet-changes", schedule: "* * * * *" }])
   })
 })
