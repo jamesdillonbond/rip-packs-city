@@ -66,6 +66,8 @@ import { DASH_TAB_FOR_ANCHOR, RPC_TOUR_STEP_EVENT, parseDashTab, type DashPanel 
 export { DASH_TABS, DASH_TAB_FOR_ANCHOR, RPC_TOUR_STEP_EVENT, parseDashTab } from "@/lib/dashboard-tabs";
 export type { DashPanel as DashTab } from "@/lib/dashboard-tabs";
 
+/** back on the page after this long: read the dashboard again */
+const DASHBOARD_RETURN_REFRESH_MS = 45_000;
 const ACCENT_RED = "#E03A2F"; // brand-exception: concatenated with alpha suffixes (`${ACCENT_RED}66`/`88`) in CSS borders — must stay a literal hex
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -746,8 +748,26 @@ function ProfilePageInner() {
   }, [refreshStats, loadHeldPacks, pushToast]);
 
 
+  // 2026-12-29: read again on coming back to the page. A pack opened or a Moment sold in another window is in the
+  // wallet's totals within about a minute (/api/cron/wallet-changes); without this they waited for a reload.
+  const lastRefreshAt = useRef(0);
   useEffect(() => {
+    // hydration-safe: runs only after mount, never during render
+    lastRefreshAt.current = Date.now();
     refresh();
+    const onReturn = () => {
+      // hydration-safe: runs only after mount, never during render
+      if (document.visibilityState !== "visible" || Date.now() - lastRefreshAt.current < DASHBOARD_RETURN_REFRESH_MS) return;
+      // hydration-safe: runs only after mount, never during render
+      lastRefreshAt.current = Date.now();
+      refresh();
+    };
+    document.addEventListener("visibilitychange", onReturn);
+    window.addEventListener("focus", onReturn);
+    return () => {
+      document.removeEventListener("visibilitychange", onReturn);
+      window.removeEventListener("focus", onReturn);
+    };
   }, [refresh]);
 
   // Open the pin modal when ?pin=<slot> is present in the URL. Kept around

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
-import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react"
+import { act, render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react"
 import DashboardClient from "@/app/dashboard/DashboardClient"
 import { stripComments } from "../scripts/lib/strip-comments.mjs"
 
@@ -2885,5 +2885,19 @@ describe("DashboardClient — tabs (IA Phase 1)", () => {
     routes["/api/profile/hero-moment"] = () => json(200, { hero: null })
     render(<DashboardClient />)
     await screen.findByText(/Pin a moment to your trophy case/)
+  })
+
+  // 2026-12-29: a pack opened in another window is in the totals within about a minute; the page must not wait for a reload.
+  it("reads the wallets again on coming back to its window, but not on every glance", async () => {
+    render(<DashboardClient />)
+    await screen.findByText("Saved Wallets", { selector: ".rpc-section-title" })
+    const reads = () => fetchMock.mock.calls.filter((c) => String(c[0]).startsWith("/api/profile/saved-wallets")).length
+    const before = reads()
+    act(() => { window.dispatchEvent(new Event("focus")) })
+    expect(reads()).toBe(before)
+    const later = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 46_000)
+    act(() => { window.dispatchEvent(new Event("focus")) })
+    later.mockRestore()
+    await waitFor(() => expect(reads()).toBe(before + 1))
   })
 })

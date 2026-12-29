@@ -5,7 +5,7 @@ import { render, screen, cleanup, fireEvent, act } from "@testing-library/react"
 
 const h = vi.hoisted(() => ({ signedIn: true as boolean | null }))
 vi.mock("@/lib/auth/signed-in-client", () => ({ signedInOnce: async () => h.signedIn }))
-import NewArrivals, { MAX_RETRIES, RECHECK_AFTER_MS, RETRY_MS } from "@/components/collection/NewArrivals"
+import NewArrivals, { MAX_RETRIES, POLL_MS, RECHECK_AFTER_MS, RETRY_MS } from "@/components/collection/NewArrivals"
 
 const W = "0x10c3e0e964452821"
 const item = (id: string, o = {}) => ({ moment_id: id, edition_key: "1:2", render_id: null, serial_number: 667, name: "Herbert Jones", set_name: "Base Set", image_url: null, fmv_usd: 1.5, paid_usd: null, method: null, ...o })
@@ -79,21 +79,49 @@ describe("NewArrivals", () => {
   it("stops asking after a bounded number of tries and says some are still being read", async () => {
     answers = [ans({ checked: "pending", new_count: 1 })]
     mount()
-    await flush(RETRY_MS * (MAX_RETRIES + 5))
+    await flush(RETRY_MS * MAX_RETRIES + 1_000)
     expect(calls.length).toBe(MAX_RETRIES + 1)
     expect(screen.getByRole("status").textContent).toContain("still being read")
   })
 
-  it("asks again when the collector comes back to the tab, not on every glance", async () => {
+  it("asks again on coming back to the page or its window, not on every glance", async () => {
     answers = [ans()]
     mount(); await flush()
-    document.dispatchEvent(new Event("visibilitychange"))
+    window.dispatchEvent(new Event("focus"))
     await flush()
     expect(calls.length).toBe(1)
     await flush(RECHECK_AFTER_MS + 1)
-    document.dispatchEvent(new Event("visibilitychange"))
+    window.dispatchEvent(new Event("focus"))
     await flush()
     expect(calls.length).toBe(2)
+    await flush(RECHECK_AFTER_MS + 1)
+    document.dispatchEvent(new Event("visibilitychange"))
+    await flush()
+    expect(calls.length).toBe(3)
+  })
+
+  it("while it is on screen it asks every minute without a flicker, and lists what a pack brought", async () => {
+    const onUpdated = vi.fn()
+    answers = [ans(), ans({ checked: "failed" }), 503, ans({ checked: "updated", new_count: 1, count: 1, total_fmv_usd: 1.5, items: [item("1")] })]
+    mount({ onUpdated }); await flush()
+    // a later check that fails leaves the last good answer up
+    for (let i = 0; i < 2; i++) {
+      await flush(POLL_MS)
+      expect(screen.getByRole("status").textContent).toBe("Up to date with the blockchain")
+    }
+    expect(onUpdated).not.toHaveBeenCalled()
+    await flush(POLL_MS)
+    expect(screen.getByRole("heading").textContent).toBe("1 new Moment")
+    expect(onUpdated).toHaveBeenCalledTimes(1)
+  })
+
+  it("asks nothing while the page is hidden", async () => {
+    answers = [ans()]
+    mount(); await flush()
+    const vis = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden")
+    await flush(POLL_MS * 3)
+    expect(calls.length).toBe(1)
+    vis.mockRestore()
   })
 
   it("a long list collapses to three", async () => {

@@ -1,8 +1,8 @@
 "use client"
 
 // Quiet re-read of the list a page is already showing (Trevor 2026-12-21: a sold pack only appeared
-// after a reload). Every two minutes while the tab is visible, and on returning to it when the last
-// check is at least 30 s old. Used by the binder's Packs section, /dashboard/packs and /dashboard/history.
+// after a reload). Every minute while the tab is visible (two until 2026-12-29), and on returning to it, or to its
+// window, when the last check is at least 30 s old. Used by the binder's Packs section, /dashboard/packs and /dashboard/history.
 //
 // Each check asks the same route `probe=1` first: a small stamp that changes when the wallet buys, sells
 // or opens something (get_wallet_activity_stamp, ~570 blocks). The list itself (12k–72k blocks) is read
@@ -16,7 +16,7 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react"
 import { fetchJson } from "@/lib/analytics/fetch-json"
 
-export const QUIET_REFRESH_MS = 2 * 60 * 1000
+export const QUIET_REFRESH_MS = 60 * 1000
 export const QUIET_RETURN_REFRESH_MS = 30 * 1000
 /** What is on screen is a stand-in for a live read that did not finish: try the live one again this soon. */
 export const QUIET_STALE_RETRY_MS = 30 * 1000
@@ -103,11 +103,14 @@ export function useQuietRefresh<T>({ url, shown, loading, stale = false, seq, on
     const id = setInterval(() => { void refresh() }, QUIET_REFRESH_MS)
     const soon = stale ? setTimeout(() => { void refresh() }, QUIET_STALE_RETRY_MS) : undefined
     document.addEventListener("visibilitychange", onVisible)
+    // Two windows side by side: this one was never hidden while the pack was opened in the other.
+    window.addEventListener("focus", onVisible)
     return () => {
       cancelled = true
       clearInterval(id)
       clearTimeout(soon)
       document.removeEventListener("visibilitychange", onVisible)
+      window.removeEventListener("focus", onVisible)
     }
   }, [url, seq, stale])
 }

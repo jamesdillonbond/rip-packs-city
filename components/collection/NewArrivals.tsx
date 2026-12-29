@@ -1,6 +1,7 @@
 // NewArrivals — "New in this binder" (2026-12-28, Trevor: rip a pack, open RPC a minute later, see what it is worth).
 //
-// On open, and again when the tab is looked at after a minute away, it asks /api/wallet/arrivals, which reads the chain.
+// On open, every minute while it is on screen, and on coming back to the page, it asks /api/wallet/arrivals, which reads
+// the chain. Only the first check says it is checking: the later ones change nothing on screen unless something moved.
 // What arrived in the last 24 hours is listed best first, with its total. The binder table sorts by value, so without this
 // three $1 pulls land deep in the list with nothing saying they came.
 //
@@ -17,8 +18,10 @@ import { getThumbnailUrl } from "@/lib/collection/helpers"
 
 /** Three on a phone leave the collection value on the first screen or two. */
 const SHOWN = 3
-/** back on the tab after this long: ask again */
-export const RECHECK_AFTER_MS = 60_000
+/** while the page is on screen: ask again this often */
+export const POLL_MS = 60_000
+/** back on the page after this long: ask at once */
+export const RECHECK_AFTER_MS = 20_000
 /** still being read: ask again this soon, this many times */
 export const RETRY_MS = 6_000
 export const MAX_RETRIES = 8
@@ -47,13 +50,13 @@ export default function NewArrivals({ wallet, collectionSlug, onUpdated }: { wal
   useEffect(function() { updated.current = onUpdated }, [onUpdated])
   const on = !!wallet && /^0x[0-9a-f]{16}$/i.test(wallet) && ARRIVALS_SLUGS.has(collectionSlug)
 
-  const run = useCallback(async function(isLive: () => boolean) {
+  const run = useCallback(async function(isLive: () => boolean, quiet = false) {
     if (!on || busy.current) return
     busy.current = true
     lastCheck.current = Date.now()
     try {
       if ((await signedInOnce()) === false || !isLive()) return
-      setState("checking")
+      if (!quiet) setState("checking")
       let told = false
       for (let attempt = 0; ; attempt++) {
         const res = await fetch("/api/wallet/arrivals?wallet=" + encodeURIComponent(wallet!) + "&collection=" + encodeURIComponent(collectionSlug), { cache: "no-store" })
@@ -61,18 +64,21 @@ export default function NewArrivals({ wallet, collectionSlug, onUpdated }: { wal
         if (res.status === 401) { setState("off"); return }
         const a = res.ok ? ((await res.json()) as Answer) : null
         if (!isLive()) return
+        // A quiet check that could not be made leaves the last good answer up; the next one is a minute away.
+        if (quiet && attempt === 0 && (!a || !Array.isArray(a.items) || a.checked === "failed" || a.checked === "skipped")) return
         if (!a || !Array.isArray(a.items)) { setState("error"); return }
         setAnswer(a)
         // A re-ask inside the server's 20 s spacing is "skipped": the first answer's walk is still the open question.
         const reading = a.checked === "pending" || a.settling > 0 || (attempt > 0 && a.checked === "skipped")
         // The table and the totals follow once per check, when the binder itself has changed.
         if (!told && (a.checked === "updated" || (attempt > 0 && !reading))) { told = true; updated.current() }
+        if (reading) setState("checking")
         if (!reading || attempt >= MAX_RETRIES) { setState(a.checked === "failed" ? "error" : "done"); return }
         await new Promise(function(r) { setTimeout(r, RETRY_MS) })
         if (!isLive()) return
       }
     } catch {
-      if (isLive()) setState("error")
+      if (isLive() && !quiet) setState("error")
     } finally {
       busy.current = false
       lastCheck.current = Date.now()
@@ -85,11 +91,19 @@ export default function NewArrivals({ wallet, collectionSlug, onUpdated }: { wal
     setAnswer(null); setAll(false); setState("off")
     const isLive = function() { return live }
     void run(isLive)
-    const onVisible = function() {
-      if (document.visibilityState === "visible" && Date.now() - lastCheck.current > RECHECK_AFTER_MS) void run(isLive)
+    const onReturn = function() {
+      if (document.visibilityState === "visible" && Date.now() - lastCheck.current > RECHECK_AFTER_MS) void run(isLive, true)
     }
-    document.addEventListener("visibilitychange", onVisible)
-    return function() { live = false; document.removeEventListener("visibilitychange", onVisible) }
+    const id = setInterval(function() { if (document.visibilityState === "visible") void run(isLive, true) }, POLL_MS)
+    document.addEventListener("visibilitychange", onReturn)
+    // Two windows side by side: the pack is opened in the other one, and this one was never hidden.
+    window.addEventListener("focus", onReturn)
+    return function() {
+      live = false
+      clearInterval(id)
+      document.removeEventListener("visibilitychange", onReturn)
+      window.removeEventListener("focus", onReturn)
+    }
   }, [run])
 
   if (!on || state === "off") return null
