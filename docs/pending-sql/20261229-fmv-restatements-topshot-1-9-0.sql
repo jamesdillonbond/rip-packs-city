@@ -1,4 +1,6 @@
--- PREPARED, NOT APPLIED. Trevor's yes needed (a data write to prod).
+-- RUN 2026-12-29 10:17 AM PT on Trevor's yes: 1,267 editions, net +$230.07. Safe to run again (an edition already
+-- recorded is skipped); a second run picks up editions first priced since.
+-- Corrected before the run: LIKE '1.9.%', not '1.9.0%'. A later 1.9.1 pass replaces the day's 1.9.0 row.
 --
 -- #233: a re-price by rule is recorded in fmv_restatements, so the market cap's 7-day change, the edition page's 24h
 -- change, the movers panels and the weekly email don't publish it as a market move. FMV 1.9.0 (Top Shot, live ~6:48 PM
@@ -19,7 +21,7 @@ SELECT 'audit_20261229_topshot_fmv_1_9_0', 'nba_top_shot', e.external_id, p.fmv_
       FROM public.fmv_snapshots f
      WHERE f.collection_id = (SELECT id FROM public.collections WHERE slug = 'nba_top_shot')
        AND f.computed_at >= '2026-12-29 02:40+00' AND f.computed_at < '2026-12-31 00:00+00'
-       AND f.algo_version LIKE '1.9.0%'
+       AND f.algo_version LIKE '1.9.%'
      ORDER BY f.edition_id, f.computed_at
   ) n
   JOIN public.editions e ON e.id = n.edition_id

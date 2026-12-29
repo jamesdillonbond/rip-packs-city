@@ -1,4 +1,4 @@
--- PREPARED 2026-12-29, NOT APPLIED. Waits for Trevor's yes.
+-- Applied 2026-12-29 10:16 AM PT, on Trevor's yes.
 -- Golazos ask-based prices: 75 % of the lowest ask instead of 90 %.
 --
 -- WHY: 355 Golazos sales in 60 days, each against the ask-based price in force a day earlier. Within +/-25 %:
@@ -13,8 +13,7 @@
 -- SIDE EFFECT: Golazos prices fall about 17 % on ask-based editions as each is re-priced. Record that in
 -- fmv_restatements (pattern: 20261229-fmv-restatements-topshot-1-9-0.sql) so it is not published as the market.
 --
--- WHEN APPLIED: commit this as a migration, re-pin supabase/tests/refresh_golazos_ask_fmv_from_listings.sql
--- (9.00 -> 7.50, 3.60 -> 3.00, 7.20 -> 6.00; seed G5 at 7.50, not 9) and add a pin for the new trigger.
+-- RE-READ at 10:10 AM PT 12-29 before applying: 338 sales, 7 buyers, within 25 %: 54.7 at 0.90, 93.8 at 0.75, 92.0 at 0.70.
 --
 -- REVERT: DROP TRIGGER fmv_snapshots_a_golazos_ask_multiple_trg ON public.fmv_snapshots;
 --         DROP FUNCTION public.fmv_snapshots_golazos_ask_multiple();

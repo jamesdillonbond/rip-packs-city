@@ -25,7 +25,7 @@
 --
 -- The function DDL below is a VERBATIM copy of the committed migration
 -- (topshot_pack_supply_tick: supabase/migrations/20261122031811_audit_20261121_pack_supply_tick_parks_a_delisted_404_drop.sql;
---  the two readers: supabase/migrations/20261015001336_audit_20261014_issuer_held_split_survives_the_daily_list_rewalk.sql);
+--  the two readers: supabase/migrations/20261229181543_audit_20261229_prepared_reads_batch.sql);
 -- __tests__/db-invariants-drift-guard.test.ts fails CI if a copy drifts from it.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
@@ -464,6 +464,13 @@ CREATE OR REPLACE FUNCTION public.topshot_issuer_held_split_editions()
  SET search_path TO 'public', 'pg_temp'
 AS $function$
   WITH ts AS (SELECT id FROM public.collections WHERE slug = 'nba_top_shot'),
+  -- A drop Atlas now answers 404 for, and that is disabled or off the daily list (the rule the tick
+  -- parks it by), cannot be read again: it is left out, never held against every other drop.
+  live AS (
+    SELECT * FROM public.topshot_atlas_dists x
+     WHERE NOT coalesce(x.last_error = '404'
+                        AND (x.is_enabled IS NOT TRUE OR x.listed_at IS NULL OR x.listed_at < now() - interval '48 hours'), false)
+  ),
   gate AS (
     SELECT
       (SELECT list_done_at > now() - interval '48 hours'
@@ -474,7 +481,7 @@ AS $function$
                               OR d.editions_done_at IS NULL
                               OR d.edition_remaining_sum IS DISTINCT FROM d.remaining_total)) AS open_unsettled,
       min(d.summary_fetched_at) FILTER (WHERE d.remaining_total > 0)                           AS as_of
-    FROM public.topshot_atlas_dists d
+    FROM live d
   ),
   submap AS (
     SELECT DISTINCT ON (e.subedition_name) e.subedition_name AS name, e.subedition_id AS id
@@ -488,7 +495,7 @@ AS $function$
            sum(x.remaining_count)::bigint AS in_packs,
            bool_or(x.parallel <> 'Standard' AND sm.id IS NULL) AS unmapped
       FROM public.topshot_atlas_dist_editions x
-      JOIN public.topshot_atlas_dists d ON d.dist_id = x.dist_id AND d.editions_pass = x.pass
+      JOIN live d ON d.dist_id = x.dist_id AND d.editions_pass = x.pass
       LEFT JOIN submap sm ON sm.name = x.parallel
      WHERE x.remaining_count > 0
      GROUP BY 1
@@ -531,6 +538,13 @@ CREATE OR REPLACE FUNCTION public.get_topshot_issuer_held_split()
  SET search_path TO 'public', 'pg_temp'
 AS $function$
   WITH ts AS (SELECT id FROM public.collections WHERE slug = 'nba_top_shot'),
+  -- A drop Atlas now answers 404 for, and that is disabled or off the daily list (the rule the tick
+  -- parks it by), cannot be read again: it is left out, never held against every other drop.
+  live AS (
+    SELECT * FROM public.topshot_atlas_dists x
+     WHERE NOT coalesce(x.last_error = '404'
+                        AND (x.is_enabled IS NOT TRUE OR x.listed_at IS NULL OR x.listed_at < now() - interval '48 hours'), false)
+  ),
   gate AS (
     SELECT
       (SELECT list_done_at > now() - interval '48 hours'
@@ -541,7 +555,7 @@ AS $function$
       min(d.summary_fetched_at) FILTER (WHERE d.remaining_total > 0)                        AS as_of,
       sum(d.unopened_count)::bigint                                                         AS packs_unopened,
       sum(d.owned_count)::bigint                                                            AS packs_owned
-    FROM public.topshot_atlas_dists d
+    FROM live d
   ),
   status AS (
     SELECT CASE
@@ -553,7 +567,7 @@ AS $function$
   ),
   packed AS (
     SELECT upper(v.key) AS tier, sum(nullif(v.value, '')::bigint)::bigint AS in_packs
-      FROM public.topshot_atlas_dists d, jsonb_each_text(d.remaining_by_tier) v
+      FROM live d, jsonb_each_text(d.remaining_by_tier) v
      GROUP BY 1
   ),
   -- Issuer-held from rows refreshed in the last 36 h. Older rows (a handful Atlas no
@@ -727,6 +741,19 @@ SELECT _assert((SELECT bool_and(reserve IS NULL) FROM get_topshot_issuer_held_sp
 UPDATE topshot_atlas_dists SET summary_fetched_at = now() WHERE dist_id = '8617';
 
 -- ── back-off ─────────────────────────────────────────────────────────────────
+-- 2026-12-29: a drop Atlas removed (404, and disabled or off the list) is left out; it held every edition's split at
+-- "pending" for two weeks. The same 404 on a listed, enabled drop still holds it.
+INSERT INTO topshot_atlas_dists (dist_id, title, is_enabled, listed_at, summary_fetched_at, summary_pass, remaining_total, remaining_by_tier, last_error)
+VALUES ('6426', 'removed by Atlas', false, now() - interval '30 days', now() - interval '20 days', 1, 3, '{"common":"3"}', '404');
+SELECT _assert_eq((SELECT split_status FROM topshot_issuer_held_split_editions() WHERE edition_external_id = '261:8705'), 'ok', 'a removed drop does not hold the edition split');
+SELECT _assert_eq((SELECT split_status FROM get_topshot_issuer_held_split() WHERE tier = 'COMMON'), 'ok', 'nor the tier split');
+SELECT _assert_eq((SELECT in_packs::text FROM get_topshot_issuer_held_split() WHERE tier = 'COMMON'),
+  (SELECT sum((remaining_by_tier ->> 'common')::bigint)::text FROM topshot_atlas_dists WHERE dist_id <> '6426'), 'and its packs are not counted');
+UPDATE topshot_atlas_dists SET is_enabled = true, listed_at = now() WHERE dist_id = '6426';
+SELECT _assert((SELECT split_status LIKE 'pending:%' FROM topshot_issuer_held_split_editions() WHERE edition_external_id = '261:8705'), 'CONTROL: a listed, enabled drop that 404s still holds the edition split');
+SELECT _assert((SELECT bool_and(split_status LIKE 'pending:%') FROM get_topshot_issuer_held_split()), 'CONTROL: and the tier split');
+DELETE FROM topshot_atlas_dists WHERE dist_id = '6426';
+
 UPDATE topshot_atlas_dists SET next_due_at = now() - interval '1 minute' WHERE dist_id = '3092';
 INSERT INTO public.topshot_atlas_market_requests
 SELECT g, now() - interval '1 minute', CASE WHEN g % 4 = 0 THEN NULL ELSE 'atlas 403 (): <!DOCTYPE html>' END, now() FROM generate_series(1, 8) g;

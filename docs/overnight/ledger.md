@@ -12,6 +12,23 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-29 · 10:21 AM PT — 🗄 DB + DATA + 💻 — the prepared list, applied on Trevor's yes: binders, packs, Analytics, Pinnacle history, Golazos prices, two price records
+
+Trevor, 10:08 AM PT: "Do everything mentioned". Two migrations a minute apart, then the data and the schedule. Live function bodies were compared with their bases first; all matched, and each result was checked by md5.
+
+- **`20261229181543_audit_20261229_prepared_reads_batch`** (10:15 AM):
+  - *Binders:* the page is picked from the index. Same answers (two pages of a 12,996-Moment binder, md5 equal). A 16,319-Moment binder takes 0.22 s once read; a first, uncached open is still 1 to 3 s, because the index scan checks thousands of recently changed rows.
+  - *Held packs* (v46): 2.3 s → 0.31 s on the 12-28 case, answer equal. Part of that is cache; blocks 20,863 → 16,563.
+  - *In packs / in reserve:* four drops Atlas removed no longer hold everything at "pending", and one edition waits only for drops that hold it. Totals read `ok` in every tier; 51 of 60 sampled editions read `ok` (0 of 15,609 before). The bulk list `topshot_issuer_held_split_editions` keeps the whole-list rule and still reads pending while drop 9055 is being opened.
+  - *Moments per pack:* the hourly function fills a null count.
+  - *Analytics:* the period comparison reads each year once; the store holds all five Sales panels. **Changed from the prepared file:** the stored summary is served for two days, not one. It is now refreshed daily, so at 24 hours it would have lapsed just as its refresh came due. `topshot|all` and `topshot|ytd` un-parked.
+  - *Pinnacle price history:* a covering index (index-only, 12 heap fetches for 200 rows).
+- **`20261229181604_audit_20261229_golazos_ask_prices_at_75_percent`** (10:16 AM): Golazos ask-based prices at 75 % of the lowest ask, were 90 %. Re-read just before: 338 sales, 7 buyers, within ±25 %: 54.7 at 0.90, **93.8 at 0.75**. Prices fall about 17 % as each edition is re-priced (listings lane at :55 of every second hour, the general sweep within ~10 hours).
+- **`fmv_restatements`:** Top Shot 1,267 editions (net +$230.07), with the pattern corrected to `1.9.%` as the 9:22 AM entry flagged. All Day 462 so far (net -$3.66); its first pass ends about noon, then the same statement runs again. Golazos follows its re-price (`docs/pending-sql/20261229-fmv-restatements-golazos-ask75.sql`). All before Mon 2027-01-04, 8:35 AM PT.
+- **pg_cron 834** (cached player names): every 5 → every 15 minutes. New rows get their name when written; only a renamed player waits longer.
+- **App:** the volume chart, top buyers, top sellers and biggest sales read the stored answer on `ytd`, `2026`, `2025` and `all`, else live. The footer prints the oldest read time on the page.
+- **Revert:** each migration's header; `DELETE FROM public.fmv_restatements WHERE source IN ('audit_20261229_topshot_fmv_1_9_0','audit_20261229_allday_fmv_1_9_1');` `SELECT cron.alter_job(834, schedule := '2-59/5 * * * *');` app: `git revert` the commit "Sales panels answer long windows from the stored copy".
+
 ### 2026-12-29 · 9:22 AM PT — 📝 docs — weekly data-quality sweep: data clean, 0 shipped; one flag: the prepared Top Shot re-price record would miss 704 of 1,197 changes
 - **Flag, fix before running `docs/pending-sql/20261229-fmv-restatements-topshot-1-9-0.sql`:** it selects `algo_version LIKE '1.9.0%'`. The version stamp moved to 1.9.1 for every collection at ~1:46 AM PT and `fmv_snapshots` keeps about one row per edition per UTC day, so a 1.9.1 pass replaces that day's 1.9.0 row. Its own SELECT, read-only at ~9:20 AM PT: **493** rows as written, **1,197** with `LIKE '1.9.%'` (250 of them moved 25 % or more, 159 of those among the missed). The first number can keep falling until 4 PM PT, when the UTC day closes. Top Shot math is the same in both versions. Suggested: change that one pattern, then run it on Trevor's yes, before Mon 2027-01-04, 8:35 AM PT. Neither re-price file has been run. Not edited here (outside this task's ship set).
 - **Also on that file:** its "every edition has a 1.9.0 snapshot" condition is not met: about 1,500 Top Shot editions still carry a 1.8.3 price, the oldest from 12-22. An edition re-priced after its window ends (Wed 12-30, 4 PM PT) would not be recorded.

@@ -81,25 +81,47 @@ const PINS = [
     // Added 2026-12-28 (new). The long Analytics windows as start and end.
     fn: "analytics_answer_window",
     test: "supabase/tests/analytics_answer_store.sql",
-    migration: "supabase/migrations/20261229052007_audit_20261228_analytics_answer_store.sql",
+    // 2026-12-29: no longer depends on evaluation order.
+    migration: "supabase/migrations/20261229181543_audit_20261229_prepared_reads_batch.sql",
   },
   {
     // Added 2026-12-28 (new). Which slow Analytics answers are stored, and how old each may get.
     fn: "analytics_answer_keys",
     test: "supabase/tests/analytics_answer_store.sql",
-    migration: "supabase/migrations/20261229052007_audit_20261228_analytics_answer_store.sql",
+    // 2026-12-29: all five Sales panels.
+    migration: "supabase/migrations/20261229181543_audit_20261229_prepared_reads_batch.sql",
   },
   {
     // Added 2026-12-28 (new). Refreshes the most overdue stored answers; a failed read leaves the stored one.
     fn: "refresh_analytics_answer_store",
     test: "supabase/tests/analytics_answer_store.sql",
-    migration: "supabase/migrations/20261229052007_audit_20261228_analytics_answer_store.sql",
+    // 2026-12-29: all five Sales panels, furthest past its own limit first.
+    migration: "supabase/migrations/20261229181543_audit_20261229_prepared_reads_batch.sql",
+  },
+  {
+    // Added 2026-12-29 (new). A stored Sales panel for a long window, or NULL.
+    fn: "analytics_sales_answer_stored",
+    test: "supabase/tests/analytics_answer_store.sql",
+    migration: "supabase/migrations/20261229181543_audit_20261229_prepared_reads_batch.sql",
+  },
+  {
+    // Added 2026-12-29. A null Moments-per-pack count is filled; a real one is never replaced.
+    fn: "fill_topshot_pack_slots_from_atlas",
+    test: "supabase/tests/fill_topshot_pack_slots_from_atlas.sql",
+    migration: "supabase/migrations/20261229181543_audit_20261229_prepared_reads_batch.sql",
+  },
+  {
+    // Added 2026-12-29 (new). Every writer of a Golazos ask price lands at 75 % of the lowest ask.
+    fn: "fmv_snapshots_golazos_ask_multiple",
+    test: "supabase/tests/fmv_snapshots_golazos_ask_multiple.sql",
+    migration: "supabase/migrations/20261229181604_audit_20261229_golazos_ask_prices_at_75_percent.sql",
   },
   {
     // Added 2026-12-28 (new). The stored sales summary for a long window, or NULL.
     fn: "analytics_sales_summary_stored",
     test: "supabase/tests/analytics_answer_store.sql",
-    migration: "supabase/migrations/20261229052007_audit_20261228_analytics_answer_store.sql",
+    // 2026-12-29: an open window is served for two days.
+    migration: "supabase/migrations/20261229181543_audit_20261229_prepared_reads_batch.sql",
   },
   {
     // Added 2026-12-28 (new). The stored comparison for a period of 120 days or more, else the live read.
@@ -609,7 +631,8 @@ const PINS = [
     fn: "get_topshot_issuer_held_split_edition",
     test: "supabase/tests/get_topshot_issuer_held_split_edition.sql",
     // 2026-10-15: the parallel name -> subedition_id map is looked up per row (lateral), not built per call.
-    migration: "supabase/migrations/20261015225311_audit_20261015_issuer_split_maps_parallels_per_row_not_per_call.sql",
+    // 2026-12-29: a drop Atlas removed is left out; waits only for drops that hold the play.
+    migration: "supabase/migrations/20261229181543_audit_20261229_prepared_reads_batch.sql",
   },
   {
     // Added 2026-12-24. Single Moments sold in Top Shot's rewards store: a count of tickets or points, once each, no
@@ -645,14 +668,16 @@ const PINS = [
     // NULL until every drop is read and every drop with packs left reconciles exactly.
     fn: "topshot_issuer_held_split_editions",
     test: "supabase/tests/topshot_pack_supply_tick.sql",
-    migration: "supabase/migrations/20261015001336_audit_20261014_issuer_held_split_survives_the_daily_list_rewalk.sql",
+    // 2026-12-29: a drop Atlas removed is left out.
+    migration: "supabase/migrations/20261229181543_audit_20261229_prepared_reads_batch.sql",
   },
   {
     // Added 2026-10-03. Per-tier issuer-held split from the drop summaries; stale
     // issuer-held rows are excluded AND disclosed; contradicted never goes negative.
     fn: "get_topshot_issuer_held_split",
     test: "supabase/tests/topshot_pack_supply_tick.sql",
-    migration: "supabase/migrations/20261015001336_audit_20261014_issuer_held_split_survives_the_daily_list_rewalk.sql",
+    // 2026-12-29: a drop Atlas removed is left out.
+    migration: "supabase/migrations/20261229181543_audit_20261229_prepared_reads_batch.sql",
   },
   {
     // Added 2026-10-03. Market cap = FMV x COLLECTOR-HELD supply at every grain.
@@ -1551,7 +1576,8 @@ const PINS = [
     // v43 (2026-12-21, Trevor: sold packs slow to show): marketplace buys / sales dated by sold_at, not the listing.
     // v44 (2026-12-22, Trevor "Yes" to the Pack history rework): same answer, drop facts and own lists read once each.
     // v45 (2026-12-22): the tab totals' EXISTS against matched was a nested loop; skipped with no filter, hashed with one.
-    migration: "supabase/migrations/20261222144826_audit_20261222_pack_history_tab_totals_hash_the_matched_rows.sql",
+    // 2026-12-29: v46, a 'held' read skips the packs the wallet's own rows settle.
+    migration: "supabase/migrations/20261229181543_audit_20261229_prepared_reads_batch.sql",
   },
   {
     // Added 2026-09-18 with the sibling above: the hero totals (packs_sold,
@@ -1881,7 +1907,8 @@ const PINS = [
   {
     fn: "refresh_golazos_ask_fmv_from_listings",
     test: "supabase/tests/refresh_golazos_ask_fmv_from_listings.sql",
-    migration: "supabase/migrations/20260925224605_audit_20260925_golazos_ask_fmv_moves_off_flowty_onto_the_onchain_book.sql",
+    // 2026-12-29: 75 % of the lowest ask, was 90 %.
+    migration: "supabase/migrations/20261229181604_audit_20261229_golazos_ask_prices_at_75_percent.sql",
   },
   {
     fn: "fmv_from_cached_listings",
@@ -2129,7 +2156,8 @@ const PINS = [
     // 139,922 buffers -> 80,986). The SELECT body is byte-identical, wrapped in
     // RETURN ( ... ).
     // Re-pointed 2026-11-30: the fast value page (whale binders price only the page shown).
-    migration: "supabase/migrations/20261223064442_audit_20261222_wallet_moments_fast_page_reads_the_wallet_once.sql",
+    // 2026-12-29: the page is picked from the index.
+    migration: "supabase/migrations/20261229181543_audit_20261229_prepared_reads_batch.sql",
   },
   {
     fn: "upsert_topshot_marketplace_fmv",

@@ -15,13 +15,9 @@ The third push closes one gap across the site: 12,962 of Candy's 22,012 editions
 
 Pages were not opened from this session after 1:39 AM: the site's own bot check stopped this sandbox. The checks used instead were the CI browser smoke, the stored boards and the Vercel error list.
 
-## Waiting for Trevor's yes (database), most useful first
-1. `docs/pending-sql/20261229-wallet-moments-page-picked-from-the-index.sql`: large binders open in under a second instead of 4 to 5 s.
-2. `docs/pending-sql/20261229-golazos-ask-prices-at-75-percent.sql`: Golazos ask-based prices, 51.8 → 87.9 % of sales within ±25 %.
-3. `docs/pending-sql/20261228-topshot-pack-slots-null-key-backfill.sql`, part 2 only (part 1 ran 12-29 at 8:01 AM PT, 423 packs): the hourly function skips a null count, so a new one would be missed again.
-4. **By Mon 2027-01-04, 8:35 AM PT (the weekly email):** `docs/pending-sql/20261229-fmv-restatements-topshot-1-9-0.sql` and `20261229-fmv-restatements-allday-1-9-1.sql`. They stop tonight's re-prices being published as market moves. Run them after the first full passes (Top Shot from about 5:30 AM, All Day from about noon, 12-29).
-5. `docs/pending-sql/20261229-topshot-pack-split-ignores-drops-atlas-removed.sql`: lets 14,271 editions show how many copies are held back in packs; one always-open drop blocks all 15,609 today.
-6. `docs/pending-sql/20261228-period-comparison-groups-by-edition-first.sql`, `20261228-held-pack-read-skips-settled-packs.sql`, `20261228-analytics-answer-store-all-five-sales-panels.sql` (also fixes the refresh order that let the Liquidity answer go stale), `20261229-pinnacle-price-history-covering-index.sql`, `20261229-wmc-player-name-heal-every-15-minutes.sql`: read costs.
+## Waiting for Trevor's yes
+
+✅ **The database list was approved by Trevor at 10:08 AM PT 12-29 and applied at 10:15 AM** (`supabase/migrations/20261229181543_audit_20261229_prepared_reads_batch.sql` and `20261229181604_audit_20261229_golazos_ask_prices_at_75_percent.sql`; ledger 12-29). The two price records are in `fmv_restatements`; the files that wrote them stay in `docs/pending-sql/` because each can be run again to pick up editions priced since.
 
 A pricing decision, code only plus a restatement record: Panini MEDIUM and LOW prices of $5+ at 75 %. They run 31 to 39 % over what cards sell for; numbers in `docs/strategy/collections/panini.md`, "Needs Trevor".
 

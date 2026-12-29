@@ -560,26 +560,30 @@ BEGIN
     LEFT JOIN sell_dist    sd ON sd.collection_id = d.collection_id AND sd.pack_nft_id = d.pack_nft_id
     -- v44 (2026-12-22): a reconstructed open has no pack NFT ('burst:…'), so no per-pack table can hold it: a NULL key
     -- ends each of these index probes before it reads a block (2,776 of 4,337 rows on Trevor's wallet).
-    LEFT JOIN public.pack_nft_identity pi ON pi.collection_id = d.collection_id AND pi.pack_nft_id = CASE WHEN wr.rip_source IS DISTINCT FROM 'reconstructed' THEN d.pack_nft_id END
+    LEFT JOIN own_boxes bxp ON bxp.collection_id = d.collection_id AND bxp.pack_nft_id = d.pack_nft_id
+    -- v46: a 'held' read drops every pack whose status the wallet's own rows already settle (opened, sold, flipped)
+    -- unless it came out of a box, so those packs are not looked up in the index or in the marketplace history.
+    CROSS JOIN LATERAL (SELECT NOT (p_status IS NOT DISTINCT FROM 'held' AND bxp.pack_nft_id IS NULL
+      AND (d.has_rip OR (d.has_sell AND (NOT d.has_buy OR COALESCE(ls.sold_at >= lb.bought_at, false))))) AS look) nd
+    LEFT JOIN public.pack_nft_identity pi ON pi.collection_id = d.collection_id AND pi.pack_nft_id = CASE WHEN nd.look AND wr.rip_source IS DISTINCT FROM 'reconstructed' THEN d.pack_nft_id END
     LEFT JOIN own_values pov ON pov.collection_id = d.collection_id AND pov.pack_nft_id = d.pack_nft_id
     LEFT JOIN LATERAL (
       SELECT h.dist_id FROM public.topshot_pack_sales_history h
-      WHERE d.collection_id = v_ts AND wr.rip_source IS DISTINCT FROM 'reconstructed'
+      WHERE nd.look AND d.collection_id = v_ts AND wr.rip_source IS DISTINCT FROM 'reconstructed'
         AND wr.dist_id IS NULL AND bd.dist_id IS NULL AND sd.dist_id IS NULL
         AND h.pack_nft_id = d.pack_nft_id AND h.dist_id IS NOT NULL
       UNION ALL
       SELECT h.dist_id FROM public.allday_pack_sales_history h
-      WHERE d.collection_id = v_ad
+      WHERE nd.look AND d.collection_id = v_ad
         AND wr.dist_id IS NULL AND bd.dist_id IS NULL AND sd.dist_id IS NULL
         AND h.pack_nft_id = d.pack_nft_id AND h.dist_id IS NOT NULL
       UNION ALL
       SELECT h.dist_id FROM public.golazos_pack_sales_history h
-      WHERE d.collection_id = v_gz
+      WHERE nd.look AND d.collection_id = v_gz
         AND wr.dist_id IS NULL AND bd.dist_id IS NULL AND sd.dist_id IS NULL
         AND h.pack_nft_id = d.pack_nft_id AND h.dist_id IS NOT NULL
       LIMIT 1
     ) hx ON true
-    LEFT JOIN own_boxes bxp ON bxp.collection_id = d.collection_id AND bxp.pack_nft_id = d.pack_nft_id
   ),
   -- 2026-10-11: status is decided by resolved's columns alone, so it is computed
   -- HERE and the rows a status filter will drop never reach enriched's per-row

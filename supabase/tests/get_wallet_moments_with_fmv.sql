@@ -184,21 +184,48 @@ BEGIN
   WITH
   pin_uuid AS (SELECT '7dd9dd11-e8b6-45c4-ac99-71331f959714'::uuid AS u),
   -- 2026-12-22: ONE read of the wallet picks the page and gives the count.
+  -- 2026-12-29: that read is index-only (idx_wmc_wallet_coll_ek_fmv_tier carries the value by edition). Reading
+  -- moment_id here opened every row of the wallet. The page is the rows whose sort value falls between the first and
+  -- last value of the page, so only the editions holding such a value are opened for their moment_ids; ties on the
+  -- edge are cut by moment_id, as before.
   wallet_ids AS MATERIALIZED (
-    SELECT w.moment_id, w.fmv_usd
+    SELECT w.edition_key,
+           COALESCE(CASE WHEN v_asc THEN w.fmv_usd ELSE -w.fmv_usd END, 'Infinity'::numeric) AS k
     FROM wallet_moments_cache w
     WHERE v_fast
       AND w.wallet_address = p_wallet
       AND w.collection_id = p_collection_id
   ),
+  page_edge AS MATERIALIZED (
+    SELECT min(q.k) AS lo, max(q.k) AS hi
+    FROM (SELECT wi.k FROM wallet_ids wi ORDER BY wi.k LIMIT p_limit OFFSET p_offset) q
+  ),
+  page_eds AS MATERIALIZED (
+    SELECT DISTINCT wi.edition_key FROM wallet_ids wi, page_edge pe WHERE wi.k BETWEEN pe.lo AND pe.hi
+  ),
+  page_rows AS (
+    SELECT w.moment_id, COALESCE(CASE WHEN v_asc THEN w.fmv_usd ELSE -w.fmv_usd END, 'Infinity'::numeric) AS k
+    FROM wallet_moments_cache w
+    WHERE v_fast
+      AND w.wallet_address = p_wallet
+      AND w.collection_id = p_collection_id
+      AND w.edition_key = ANY (ARRAY(SELECT pd.edition_key FROM page_eds pd))
+    UNION ALL
+    SELECT w.moment_id, COALESCE(CASE WHEN v_asc THEN w.fmv_usd ELSE -w.fmv_usd END, 'Infinity'::numeric) AS k
+    FROM wallet_moments_cache w
+    WHERE v_fast
+      AND w.wallet_address = p_wallet
+      AND w.collection_id = p_collection_id
+      AND w.edition_key IS NULL
+      AND EXISTS (SELECT 1 FROM page_eds pd WHERE pd.edition_key IS NULL)
+  ),
   fast_page AS (
-    SELECT w.moment_id
-    FROM wallet_ids w
-    ORDER BY
-      CASE WHEN v_asc THEN w.fmv_usd END ASC NULLS LAST,
-      CASE WHEN NOT v_asc THEN w.fmv_usd END DESC NULLS LAST,
-      w.moment_id
-    LIMIT p_limit OFFSET p_offset
+    SELECT pr.moment_id
+    FROM page_rows pr, page_edge pe
+    WHERE pr.k BETWEEN pe.lo AND pe.hi
+    ORDER BY pr.k, pr.moment_id
+    LIMIT p_limit
+    OFFSET GREATEST(p_offset - (SELECT count(*) FROM wallet_ids wi, page_edge pe2 WHERE wi.k < pe2.lo), 0)
   ),
   base_other AS (
     SELECT

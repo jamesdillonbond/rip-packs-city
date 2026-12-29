@@ -11,7 +11,7 @@
 --     unknown; more in packs than issuer-held is "contradicted", not negative.
 --
 -- The function DDL below is a VERBATIM copy of the committed migration
--- (supabase/migrations/20261015225311_audit_20261015_issuer_split_maps_parallels_per_row_not_per_call.sql);
+-- (supabase/migrations/20261229181543_audit_20261229_prepared_reads_batch.sql);
 -- __tests__/db-invariants-drift-guard.test.ts fails CI if a copy drifts from it.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
@@ -32,7 +32,8 @@ INSERT INTO public.badge_editions VALUES
 CREATE TABLE public.topshot_atlas_pack_state (id integer PRIMARY KEY, list_started_at timestamptz, list_next_offset integer, list_total integer, list_done_at timestamptz);
 INSERT INTO public.topshot_atlas_pack_state VALUES (1, now() - interval '1 hour', 300, 3, NULL);
 CREATE TABLE public.topshot_atlas_dists (dist_id text PRIMARY KEY, summary_fetched_at timestamptz, remaining_total bigint,
-  editions_pass bigint, editions_done_at timestamptz, edition_remaining_sum bigint);
+  editions_pass bigint, editions_done_at timestamptz, edition_remaining_sum bigint,
+  last_error text, is_enabled boolean DEFAULT true, listed_at timestamptz DEFAULT now());
 INSERT INTO public.topshot_atlas_dists VALUES
   ('8617', now(), 7, 1, now(), 7),
   ('8700', now(), 2, 2, now(), 2),
@@ -48,11 +49,9 @@ INSERT INTO public.topshot_atlas_dist_editions VALUES
 
 -- >>> BEGIN verbatim get_topshot_issuer_held_split_edition (keep byte-identical to the migration) >>>
 CREATE OR REPLACE FUNCTION public.get_topshot_issuer_held_split_edition(p_external_id text)
- RETURNS TABLE(edition_external_id text, hidden bigint, in_packs bigint, reserve bigint,
-               drops_with_packs integer, split_status text, as_of timestamp with time zone)
+ RETURNS TABLE(edition_external_id text, hidden bigint, in_packs bigint, reserve bigint, drops_with_packs integer, split_status text, as_of timestamp with time zone)
  LANGUAGE sql
- STABLE
- SECURITY DEFINER
+ STABLE SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
   WITH ts AS (SELECT id FROM public.collections WHERE slug = 'nba_top_shot'),
@@ -65,6 +64,13 @@ AS $function$
      WHERE be.collection_id = ts.id AND be.external_id = p_external_id
        AND be.external_id ~ '^[0-9]+:[0-9]+(::[0-9]+)?$'
   ),
+  -- A drop Atlas now answers 404 for, and that is disabled or off the daily list (the rule the tick
+  -- parks it by), cannot be read again: it is left out, never held against every other drop.
+  live AS (
+    SELECT * FROM public.topshot_atlas_dists x
+     WHERE NOT coalesce(x.last_error = '404'
+                        AND (x.is_enabled IS NOT TRUE OR x.listed_at IS NULL OR x.listed_at < now() - interval '48 hours'), false)
+  ),
   gate AS (
     SELECT
       (SELECT list_done_at > now() - interval '48 hours'
@@ -73,15 +79,21 @@ AS $function$
       count(*) FILTER (WHERE d.remaining_total > 0
                          AND (d.summary_fetched_at < now() - interval '48 hours'
                               OR d.editions_done_at IS NULL
-                              OR d.edition_remaining_sum IS DISTINCT FROM d.remaining_total)) AS open_unsettled,
+                              OR d.edition_remaining_sum IS DISTINCT FROM d.remaining_total)
+                         -- Only a drop that holds this play, or whose contents are not read yet, can change
+                         -- this answer. A drop collectors open around the clock never adds up exactly.
+                         AND (EXISTS (SELECT 1 FROM b, public.topshot_atlas_dist_editions x
+                                       WHERE x.dist_id = d.dist_id AND x.set_id = b.set_id AND x.play_id = b.play_id)
+                              OR NOT EXISTS (SELECT 1 FROM public.topshot_atlas_dist_editions x
+                                              WHERE x.dist_id = d.dist_id))) AS open_unsettled,
       min(d.summary_fetched_at) FILTER (WHERE d.remaining_total > 0)                           AS as_of
-    FROM public.topshot_atlas_dists d
+    FROM live d
   ),
   rows_ AS (
     SELECT x.dist_id, x.remaining_count, x.parallel, sm.id AS sub_id
       FROM b
       JOIN public.topshot_atlas_dist_editions x ON x.set_id = b.set_id AND x.play_id = b.play_id
-      JOIN public.topshot_atlas_dists d ON d.dist_id = x.dist_id AND d.editions_pass = x.pass
+      JOIN live d ON d.dist_id = x.dist_id AND d.editions_pass = x.pass
       -- 2026-10-15: the parallel name -> subedition_id map is looked up per row
       -- (lowest id for the name, which is what the old DISTINCT ON map held)
       -- instead of being built from every Top Shot edition on every call.
@@ -116,7 +128,7 @@ AS $function$
       SELECT CASE
                WHEN NOT coalesce(g.list_ok, false)        THEN 'pending: distribution list incomplete or stale'
                WHEN g.never_read > 0                      THEN 'pending: ' || g.never_read || ' distribution(s) never read'
-               WHEN g.open_unsettled > 0                  THEN 'pending: ' || g.open_unsettled || ' distribution(s) with packs left not settled'
+               WHEN g.open_unsettled > 0                  THEN 'pending: ' || g.open_unsettled || ' distribution(s) holding this Moment not settled'
                WHEN coalesce(p.unmapped, false)           THEN 'unknown: a packed parallel of this play could not be keyed'
                WHEN b.hidden_in_packs IS NULL             THEN 'unknown: no issuer-held count'
                WHEN b.updated_at < now() - interval '36 hours' THEN 'unknown: issuer-held count is stale'
@@ -157,6 +169,20 @@ UPDATE public.topshot_atlas_dists SET edition_remaining_sum = 6 WHERE dist_id = 
 SELECT _assert((SELECT in_packs IS NULL AND split_status LIKE 'pending:%' FROM get_topshot_issuer_held_split_edition('261:8705')),
   'an unreconciled drop: pending');
 UPDATE public.topshot_atlas_dists SET edition_remaining_sum = 7 WHERE dist_id = '8617';
+
+-- 2026-12-29: a drop holds this edition's line only if it holds the play, or its contents are not read yet.
+INSERT INTO public.topshot_atlas_dists VALUES ('9055', now(), 5, 1, now(), 4);
+SELECT _assert((SELECT split_status LIKE 'pending:%' FROM get_topshot_issuer_held_split_edition('261:8705')), 'an unsettled drop whose contents are unread: pending');
+INSERT INTO public.topshot_atlas_dist_editions VALUES ('9055', 'z', 1, 300, 1, 'Standard', 'COMMON', 5, 4, 9, now());
+SELECT _assert_eq((SELECT in_packs || '/' || split_status FROM get_topshot_issuer_held_split_edition('261:8705')), '6/ok', 'an unsettled drop that holds other plays only: this line stands');
+-- and a drop Atlas removed is left out, unless it is still listed and enabled.
+UPDATE public.topshot_atlas_dists SET summary_fetched_at = now() - interval '20 days', last_error = '404', is_enabled = false WHERE dist_id = '9055';
+UPDATE public.topshot_atlas_dist_editions SET set_id = 261, play_id = 8705 WHERE dist_id = '9055';
+SELECT _assert_eq((SELECT in_packs || '/' || split_status FROM get_topshot_issuer_held_split_edition('261:8705')), '6/ok', 'a removed drop holds nothing and counts nothing');
+UPDATE public.topshot_atlas_dists SET is_enabled = true WHERE dist_id = '9055';
+SELECT _assert((SELECT split_status LIKE 'pending:%' FROM get_topshot_issuer_held_split_edition('261:8705')), 'CONTROL: the same 404 on a listed, enabled drop still holds the line');
+DELETE FROM public.topshot_atlas_dist_editions WHERE dist_id = '9055';
+DELETE FROM public.topshot_atlas_dists WHERE dist_id = '9055';
 
 -- An unkeyable parallel of the same play makes it unknown.
 INSERT INTO public.topshot_atlas_dist_editions VALUES ('8617', 'f', 1, 261, 8705, 'Mystery', 'RARE', 1, 1, 1, now());

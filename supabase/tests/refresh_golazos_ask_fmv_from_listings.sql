@@ -1,13 +1,13 @@
 -- DB invariant: public.refresh_golazos_ask_fmv_from_listings — the LaLiga Golazos
 -- ASK_ONLY lane, priced from the on-chain listing book (cached_listings_v2, kept by
--- golazos-storefront-reconcile). Pins: FMV = 90% of the cheapest FRESH live ask and
+-- golazos-storefront-reconcile). Pins: FMV = 75% (90% until 2026-12-29) of the cheapest FRESH live ask and
 -- the ask is the floor; STALE/NO_DATA editions are rescued; a sales-backed row is never
 -- touched; a Flowty-derived ASK_ONLY row (ask_only_v2*) moves onto the book; the lane's
 -- own row tracks a moved floor; an ASK_ONLY row from another writer that sits below the
 -- ask is left alone; a listing that is unverified (> 6 h), closed, or not from the V2
 -- storefront prices nothing; and the run logs what it did, including the unverified count.
 -- DDL below is a VERBATIM copy of the committed migration
--- (supabase/migrations/20260925224605_audit_20260925_golazos_ask_fmv_moves_off_flowty_onto_the_onchain_book.sql);
+-- (supabase/migrations/20261229181604_audit_20261229_golazos_ask_prices_at_75_percent.sql);
 -- __tests__/db-invariants-drift-guard.test.ts fails CI if this copy drifts.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
@@ -97,7 +97,7 @@ BEGIN
      OR (latest.conf = 'ASK_ONLY' AND latest.fmv > a.low_ask)
      OR (latest.conf = 'ASK_ONLY' AND latest.algo LIKE 'ask_only_v2%')
      OR (latest.conf = 'ASK_ONLY' AND latest.algo = 'golazos-listing-ask-v1'
-         AND abs(latest.fmv - round(a.low_ask * 0.90, 2)) >= 0.01);
+         AND abs(latest.fmv - round(a.low_ask * 0.75, 2)) >= 0.01);
 
   v_considered := (SELECT count(*) FROM _gz_targets);
   v_recapped   := (SELECT count(*) FROM _gz_targets WHERE conf = 'ASK_ONLY' AND fmv > low_ask);
@@ -114,7 +114,7 @@ BEGIN
       AND fs.computed_at  <  v_today_end
       AND fs.confidence IN ('STALE'::fmv_confidence, 'NO_DATA'::fmv_confidence, 'ASK_ONLY'::fmv_confidence);
 
-    -- Same shape as the All Day lane (allday-listing-ask-v1): FMV 90% of the
+    -- Same shape as the All Day lane (allday-listing-ask-v1, 90%): FMV 75% of the
     -- cheapest live ask, the ask itself recorded as the floor. FMV != floor, so the
     -- thin-sale haircut (which only touches fmv ≈ floor) does not cut it again.
     INSERT INTO fmv_snapshots (
@@ -125,8 +125,8 @@ BEGIN
     )
     SELECT
       t.edition_id, v_coll,
-      round(t.low_ask * 0.90, 2), round(t.low_ask, 2),
-      round(t.low_ask * 0.90, 2), round(t.low_ask * 0.90, 2), round(t.low_ask, 2),
+      round(t.low_ask * 0.75, 2), round(t.low_ask, 2),
+      round(t.low_ask * 0.75, 2), round(t.low_ask * 0.75, 2), round(t.low_ask, 2),
       'ASK_ONLY'::fmv_confidence, t.n, 'golazos-listing-ask-v1', now(), 'laliga_golazos',
       0, 0
     FROM _gz_targets t;
@@ -159,7 +159,7 @@ DECLARE
   g7 uuid := 'a0000007-0000-0000-0000-000000000007';
   g8 uuid := 'a0000008-0000-0000-0000-000000000008';
 BEGIN
-  -- G1: STALE, two fresh listings 10 (verified) and 12 (verified) → rescued at 9.00, floor 10, 2 listings.
+  -- G1: STALE, two fresh listings 10 (verified) and 12 (verified) → rescued at 7.50, floor 10, 2 listings.
   INSERT INTO fmv_snapshots (edition_id, collection_id, fmv_usd, confidence, algo_version) VALUES (g1,gz,40,'STALE','1.7.0');
   INSERT INTO cached_listings_v2 VALUES (1,'storefront_v2',g1,gz,10,NULL,NULL,NULL,now()), (2,'direct_v2',g1,gz,12,now()-interval '30 days',NULL,NULL,now());
   -- G2: sales-backed HIGH → never touched even with a live ask below it.
@@ -171,8 +171,8 @@ BEGIN
   -- G4: STALE, but its only listing was last confirmed 7 h ago and listed 8 h ago → not priced.
   INSERT INTO fmv_snapshots (edition_id, collection_id, fmv_usd, confidence, algo_version) VALUES (g4,gz,40,'STALE','1.7.0');
   INSERT INTO cached_listings_v2 VALUES (5,'direct_v2',g4,gz,6,now()-interval '8 hours',NULL,NULL,now()-interval '7 hours');
-  -- G5: this lane's own row at 9.00; the floor fell to 8 → re-priced to 7.20.
-  INSERT INTO fmv_snapshots (edition_id, collection_id, fmv_usd, floor_price_usd, confidence, algo_version) VALUES (g5,gz,9,10,'ASK_ONLY','golazos-listing-ask-v1');
+  -- G5: this lane's own row at 7.50; the floor fell to 8 → re-priced to 6.00.
+  INSERT INTO fmv_snapshots (edition_id, collection_id, fmv_usd, floor_price_usd, confidence, algo_version) VALUES (g5,gz,7.5,10,'ASK_ONLY','golazos-listing-ask-v1');
   INSERT INTO cached_listings_v2 VALUES (6,'storefront_v2',g5,gz,8,NULL,NULL,NULL,now());
   -- G6: another writer's ASK_ONLY at 2, BELOW the live ask of 5 → left alone.
   INSERT INTO fmv_snapshots (edition_id, collection_id, fmv_usd, confidence, algo_version) VALUES (g6,gz,2,'ASK_ONLY','1.7.0');
@@ -189,15 +189,15 @@ SELECT _assert_eq((SELECT rescued::text || '/' || considered::text FROM refresh_
   '3/3', 'prices exactly G1 (rescue), G3 (off Flowty), G5 (floor moved)');
 
 SELECT _assert_eq((SELECT string_agg(confidence::text || ':' || fmv_usd::text || ':' || floor_price_usd::text || ':' || listing_count::text || ':' || algo_version, ',') FROM fmv_snapshots WHERE edition_id = 'a0000001-0000-0000-0000-000000000001'),
-  'ASK_ONLY:9.00:10.00:2:golazos-listing-ask-v1', 'G1 rescued: FMV 90% of the cheapest fresh ask, floor = ask, today''s STALE row replaced');
+  'ASK_ONLY:7.50:10.00:2:golazos-listing-ask-v1', 'G1 rescued: FMV 75% of the cheapest fresh ask, floor = ask, today''s STALE row replaced');
 SELECT _assert_eq((SELECT string_agg(confidence::text || ':' || fmv_usd::text, ',') FROM fmv_snapshots WHERE edition_id = 'a0000002-0000-0000-0000-000000000002'),
   'HIGH:20', 'G2 sales-backed HIGH untouched');
 SELECT _assert_eq((SELECT string_agg(fmv_usd::text || ':' || algo_version, ',') FROM fmv_snapshots WHERE edition_id = 'a0000003-0000-0000-0000-000000000003'),
-  '3.60:golazos-listing-ask-v1', 'G3 Flowty-derived ASK_ONLY moved onto the on-chain book');
+  '3.00:golazos-listing-ask-v1', 'G3 Flowty-derived ASK_ONLY moved onto the on-chain book');
 SELECT _assert_eq((SELECT string_agg(confidence::text || ':' || fmv_usd::text, ',') FROM fmv_snapshots WHERE edition_id = 'a0000004-0000-0000-0000-000000000004'),
   'STALE:40', 'G4 unverified listing (> 6 h) prices nothing');
 SELECT _assert_eq((SELECT string_agg(fmv_usd::text || ':' || floor_price_usd::text, ',') FROM fmv_snapshots WHERE edition_id = 'a0000005-0000-0000-0000-000000000005'),
-  '7.20:8.00', 'G5 the lane''s own row tracks a moved floor');
+  '6.00:8.00', 'G5 the lane''s own row tracks a moved floor');
 SELECT _assert_eq((SELECT string_agg(fmv_usd::text || ':' || algo_version, ',') FROM fmv_snapshots WHERE edition_id = 'a0000006-0000-0000-0000-000000000006'),
   '2:1.7.0', 'G6 another writer''s ASK_ONLY below the ask is left alone');
 SELECT _assert_eq((SELECT string_agg(confidence::text, ',') FROM fmv_snapshots WHERE edition_id = 'a0000007-0000-0000-0000-000000000007'),

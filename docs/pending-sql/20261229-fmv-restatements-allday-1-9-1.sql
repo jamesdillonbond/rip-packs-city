@@ -1,4 +1,5 @@
--- PREPARED, NOT APPLIED. Trevor's yes needed (a data write to prod).
+-- RUN 2026-12-29 10:21 AM PT on Trevor's yes, during the first pass: 462 editions, net -$3.66. Safe to run again (an
+-- edition already recorded is skipped); a run after about noon PT picks up the rest.
 --
 -- #233, the All Day half: FMV 1.9.1 (live 1:31 AM PT 2026-12-29) prices the cheapest All Day Moments on their last 3
 -- sales instead of 7. This records each re-price so the 7-day change, the movers panels and the weekly email don't

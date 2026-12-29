@@ -38,8 +38,8 @@ Nothing.
 7. **[P3, Claude Code, 9 nights] `get_wallet_tc_report` cold cost.** Not in tonight's error groups. Rewritten 12-21, mean 1.0 s over 1,534 calls → **closed.**
 8. **[P3, Claude Code, 3 nights] `candy/property-board` 8 s timeouts.** Absent a second night → **closed.**
 9. **[NEW, watch, 1 night] job 303 drain** (inbox `2026-12-29T0740Z`) and the next runs of `rpc-allday-ev-corrected-refresh` / `rpc-fmv-activity-gap`. See above.
-10. **[Trevor, 1 night] the two prepared SQL files from 12-28** (`docs/pending-sql/20261228-period-comparison-groups-by-edition-first.sql`, `docs/pending-sql/20261228-analytics-answer-store-all-five-sales-panels.sql`) wait for a yes; listed here only so the night queue points at them.
-11. **[P2, Trevor + Claude Code, 1 night] The work session's own list** (eleven prepared SQL files, three P3 builds): `docs/handoff-2026-12-29-work-session.md`, "Waiting for Trevor's yes" and "Queued". Carry its items, not only these.
+10. **[Trevor, 1 night] the two prepared SQL files from 12-28** (`docs/pending-sql/20261228-period-comparison-groups-by-edition-first.sql`, `docs/pending-sql/20261228-analytics-answer-store-all-five-sales-panels.sql`) wait for a yes; listed here only so the night queue points at them. ✅ Applied 12-29 10:15 AM PT on Trevor's yes → **closed.**
+11. **[P2, Trevor + Claude Code, 1 night] The work session's own list** (eleven prepared SQL files, three P3 builds): `docs/handoff-2026-12-29-work-session.md`, "Waiting for Trevor's yes" and "Queued". Carry its items, not only these. ✅ Applied 12-29 10:15 AM PT on Trevor's yes → **closed.**
 
 The evening-audit thread's own queue stays in `docs/handoff-2026-12-23-evening-full-audit.md` (focus steer 12-27 3:30 PM PT item 6).
 
