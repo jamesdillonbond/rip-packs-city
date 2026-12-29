@@ -23,6 +23,7 @@ import MomentDetailModal from "@/components/MomentDetailModal"
 import CollectionFilterBar from "@/components/collection/CollectionFilterBar"
 import CollectionSortBar from "@/components/collection/CollectionSortBar"
 import CollectionMomentTable from "@/components/collection/CollectionMomentTable"
+import HeldElsewhereNote from "@/components/collection/HeldElsewhereNote"
 import NewArrivals from "@/components/collection/NewArrivals"
 import { formatCurrency } from "@/lib/format"
 import { acquisitionMethodLabel } from "@/lib/analytics/shape"
@@ -1973,6 +1974,9 @@ function WalletMomentsBody() {
         {candyLiveNote && !error ? <div role="status" aria-live="polite" className="mb-4 rounded-lg border border-[color:var(--rpc-border)] bg-[var(--rpc-surface)] p-3 text-sm text-[color:var(--rpc-text-secondary)]" data-testid="candy-live-note">{candyLiveNote}</div> : null}
         {candyOtherNote && !error ? <div role="status" aria-live="polite" className="mb-4 rounded-lg border border-[color:var(--rpc-border)] bg-[var(--rpc-surface)] p-3 text-sm text-[color:var(--rpc-text-secondary)]" data-testid="candy-other-note">{candyOtherNote}</div> : null}
         {chainReadNote && !error ? <div role="status" aria-live="polite" className="mb-4 rounded-lg border border-[color:var(--rpc-border)] bg-[var(--rpc-surface)] p-3 text-sm text-[color:var(--rpc-text-secondary)]" data-testid="binder-chain-read-note">{chainReadNote}</div> : null}
+        {/* 2026-12-28: an empty binder was a dead end; point at the collections this wallet does have. */}
+        {hasSearched && !loading && !error && allRows.length === 0 && isValidAddressForChain(resolvedAddress || activeWallet, "flow")
+          ? <HeldElsewhereNote wallet={resolvedAddress || activeWallet} collectionSlug={collectionSlug} /> : null}
         {/* The RESULT is announced too (2026-11-07): after Enter, focus stays in
             the wallet box and nothing told a screen reader the binder had
             loaded. sr-only, polite, and silent on a failed read — the error box
