@@ -56,6 +56,8 @@ describe("fetchSqueezeDefault (the squeeze board's cached default view)", () => 
     expect(calls[0]).toEqual({ method: "from", args: ["topshot_squeeze_board"] })
     expect(calls).toContainEqual({ method: "gte", args: ["squeeze_pct", SQUEEZE_PAGE_DEFAULT.minSqueeze] })
     expect(calls).toContainEqual({ method: "limit", args: [SQUEEZE_PAGE_DEFAULT.limit] })
+    // 2026-12-29: 1-of-1s are 100 % squeezed by arithmetic, and 200 of them were the whole board.
+    expect(calls).toContainEqual({ method: "gte", args: ["circulation", 2] })
   })
 
   it("a successful EMPTY read is still a fact (ok, zero rows), not a failure", async () => {
@@ -78,6 +80,7 @@ describe("fetchAllDaySqueezeDefault (the allday-squeeze board's cached default v
     expect(calls[0]).toEqual({ method: "from", args: ["allday_squeeze_board"] })
     expect(calls).toContainEqual({ method: "gte", args: ["squeeze_pct", ALLDAY_SQUEEZE_PAGE_DEFAULT.minSqueeze] })
     expect(calls).toContainEqual({ method: "limit", args: [ALLDAY_SQUEEZE_PAGE_DEFAULT.limit] })
+    expect(calls).toContainEqual({ method: "gte", args: ["circulation", 2] })
     expect(res).toMatchObject({ ok: true, rowCount: 1 })
     expect(res.payload.rows).toEqual([{ edition_id: "ad1" }])
     expect(res.payload.fetched_at).not.toBeNull()

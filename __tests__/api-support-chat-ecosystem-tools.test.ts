@@ -361,6 +361,15 @@ describe("concierge — get_ecosystem_stat + get_insight_board enum maps", () =>
     expect(u.searchParams.get("league")).toBe("NBA")
     expect(u.searchParams.get("sort")).toBe("concentration")
   })
+  // 2026-12-29: 1-of-1s are 0 % or 100 % squeezed by arithmetic; 200 of them were the whole ranking.
+  it("a plain squeeze ranking leaves 1-of-1s out; a player or mint-cap question does not", async () => {
+    for (const [input, want] of [[{}, "2"], [{ player: "Azzi Fudd" }, null], [{ maxCirculation: 1 }, null], [{ minCirculation: 1 }, "1"]] as const) {
+      const f = stubFetch([jsonRoute("/api/public/insights/squeeze", { rows: [{ x: 1 }] })])
+      script("get_insight_board", { board: "squeeze", ...input })
+      await POST(post("most squeezed"))
+      expect(new URL(f.calls.find((c) => c.url.includes("/squeeze"))!.url, "https://x").searchParams.get("min_circulation")).toBe(want)
+    }
+  })
   it("board=squeeze filters stay off other boards and ride beside the All Day leg", async () => {
     const f = stubFetch([jsonRoute("/api/public/insights/squeeze", { rows: [{ x: 1 }] }), jsonRoute("/api/public/insights/trophies", { rows: [{ x: 1 }] })])
     script("get_insight_board", { board: "squeeze", collectionId: "nfl-all-day", player: "Josh Allen" })

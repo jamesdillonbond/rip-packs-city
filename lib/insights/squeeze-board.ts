@@ -31,7 +31,7 @@
 import { retryEmptyPlayerSearch, type PlayerResolved } from "@/lib/search/player-search-retry"
 import { getCollectionUuid } from "@/lib/collections"
 import { supabaseAdmin } from "@/lib/supabase"
-import type { SqueezeCollection } from "@/lib/insights/squeeze-collections"
+import { SQUEEZE_RANKING_MIN_MINT, type SqueezeCollection } from "@/lib/insights/squeeze-collections"
 import { describeBoardFailures, type BoardLiveResult } from "@/lib/insights/board-cache"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -208,8 +208,8 @@ async function runFetchSqueezeBoard(
   return q.limit(limit)
 }
 
-/** The /insights/squeeze page's default view (Top Shot, 50%+ squeezed, top 200). */
-export const SQUEEZE_PAGE_DEFAULT = { limit: 200, minSqueeze: 50 } as const
+/** The /insights/squeeze page's default view (Top Shot, 50%+ squeezed, 1-of-1s left out, top 200). */
+export const SQUEEZE_PAGE_DEFAULT = { limit: 200, minSqueeze: 50, minCirculation: SQUEEZE_RANKING_MIN_MINT } as const
 
 /**
  * The page's default view as a cached board payload (board-cache key `squeeze`,
@@ -231,8 +231,8 @@ export async function fetchSqueezeDefault(
   return squeezeDefaultFor("nba-top-shot", { ...SQUEEZE_PAGE_DEFAULT }, db)
 }
 
-/** The /insights/allday-squeeze page's default view (NFL All Day, 50%+ squeezed, top 200). */
-export const ALLDAY_SQUEEZE_PAGE_DEFAULT = { collection: "nfl-all-day", limit: 200, minSqueeze: 50 } as const
+/** The /insights/allday-squeeze page's default view (NFL All Day, 50%+ squeezed, 1-of-1s left out, top 200). */
+export const ALLDAY_SQUEEZE_PAGE_DEFAULT = { collection: "nfl-all-day", limit: 200, minSqueeze: 50, minCirculation: SQUEEZE_RANKING_MIN_MINT } as const
 
 /**
  * NFL All Day's default view as a cached board payload (board-cache key

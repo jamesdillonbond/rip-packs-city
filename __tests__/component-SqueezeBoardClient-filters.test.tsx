@@ -572,3 +572,47 @@ describe("SqueezeBoardClient — phone: the four supply ranges fold behind one b
     expect(btn.textContent).toMatch(/^Supply ranges · 2 /)
   })
 })
+
+// 2026-12-29: 200 locked 1-of-1s filled all 200 rows of the default board. The ranking starts at 2 minted.
+describe("SqueezeBoardClient — 1-of-1s are left out of the ranking, never out of a lookup", () => {
+  const one = row({ edition_id: "one", external_id: "9:9", player_name: "Solo Guy", circulation: 1, effectively_buyable: 0, squeeze_pct: 100 })
+  const minMint = (fn: ReturnType<typeof vi.fn>) => squeezeCalls(fn).at(-1)?.searchParams.get("min_circulation")
+
+  it("opens with ≥ 2 selected, fetches nothing for it, and sends it with the next change", async () => {
+    const fn = stubServerFiltering([...rows, one])
+    const { container } = render(<SqueezeBoardClient initialRows={rows} initialFetchedAt={FETCHED} />)
+    expect(within(group(container, "Min circulation")).getByText("≥ 2").getAttribute("aria-pressed")).toBe("true")
+    expect(squeezeCalls(fn)).toHaveLength(0)
+    expect(window.location.search).not.toContain("min_circulation")
+    fireEvent.click(within(group(container, "Tier")).getByText("LEGENDARY"))
+    await waitFor(() => expect(minMint(fn)).toBe("2"))
+  })
+
+  it("Any brings the 1-of-1s back, and the link keeps that choice", async () => {
+    const fn = stubServerFiltering([...rows, one])
+    const { container, unmount } = render(<SqueezeBoardClient initialRows={rows} initialFetchedAt={FETCHED} />)
+    fireEvent.click(within(group(container, "Min circulation")).getByText(/^Any/))
+    await waitFor(() => expect(container.textContent).toMatch(/Solo Guy/))
+    expect(minMint(fn)).toBeNull()
+    expect(window.location.search).toContain("min_circulation=1")
+    unmount()
+    const again = render(<SqueezeBoardClient initialRows={rows} initialFetchedAt={FETCHED} />)
+    await waitFor(() => expect(again.container.textContent).toMatch(/Solo Guy/))
+    expect(within(group(again.container, "Min circulation")).getByText(/^Any/).getAttribute("aria-pressed")).toBe("true")
+  })
+
+  it("a player lookup lists the player's 1-of-1", async () => {
+    window.history.replaceState({}, "", "/insights/squeeze?player=solo")
+    const fn = stubServerFiltering([...rows, one])
+    const { container } = render(<SqueezeBoardClient initialRows={rows} initialFetchedAt={FETCHED} />)
+    await waitFor(() => expect(container.textContent).toMatch(/Solo Guy/))
+    expect(minMint(fn)).toBeNull()
+  })
+
+  it("a stored copy from before the floor still draws its rows", () => {
+    stubServerFiltering([one])
+    const { container } = render(<SqueezeBoardClient initialRows={[one]} initialFetchedAt={FETCHED} />)
+    expect(container.textContent).toMatch(/Solo Guy/)
+    expect(container.textContent).not.toMatch(/No editions match/)
+  })
+})

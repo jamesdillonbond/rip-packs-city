@@ -40,6 +40,15 @@ export const SQUEEZE_LEAGUES: Record<SqueezeCollection, readonly string[]> = {
   "nfl-all-day": [],
 }
 
+/**
+ * The mint floor the RANKING starts from (2026-12-29). A 1-of-1 is either locked or not, so its squeeze is
+ * 0 % or 100 % by arithmetic, and 1-of-1s sort first at 100 %. Measured that day: 200 locked 1-of-1s filled
+ * all 200 rows of Top Shot's default board, hiding the other 5,994 editions at 50 % or more.
+ * The page, its share card and the concierge's ranking use it; a set or player lookup never does (it lists
+ * every edition asked about), and the public API keeps no floor unless asked.
+ */
+export const SQUEEZE_RANKING_MIN_MINT = 2
+
 /** Tier vocabularies differ: All Day has UNCOMMON and no FANDOM. */
 export const SQUEEZE_TIERS: Record<SqueezeCollection, readonly string[]> = {
   "nba-top-shot": ["COMMON", "RARE", "LEGENDARY", "FANDOM", "ULTIMATE"],

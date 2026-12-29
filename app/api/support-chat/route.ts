@@ -171,7 +171,7 @@ import { readPaniniBreakdownForConcierge, readPaniniQuirkySerialsForConcierge, r
 import { fetchPaniniEditionAsk, fetchPaniniEditionSerials } from "@/lib/panini/edition-market";
 import { readPaniniSaleRecord, paniniPricingBasis, withPaniniSaleBasis, stripPaniniTiers } from "@/lib/concierge/panini-sale-record";
 import { paniniEditionUrl } from "@/lib/panini/edition-url";
-import { isSqueezeCollection, SQUEEZE_LABEL, type SqueezeCollection } from "@/lib/insights/squeeze-collections";
+import { isSqueezeCollection, SQUEEZE_LABEL, SQUEEZE_RANKING_MIN_MINT, type SqueezeCollection } from "@/lib/insights/squeeze-collections";
 import { readSqueezeCheck, readWalletScanState } from "@/lib/insights/squeeze-check";
 import { boundedRead } from "@/lib/api/bounded-read";
 import { TROPHY_COLLECTIONS } from "@/lib/insights/trophy-collections";
@@ -903,7 +903,7 @@ const TOOLS: Anthropic.Tool[] = [
         collectionId: { type: "string", description: "pulls: narrow to one collection ('nba-top-shot', 'nfl-all-day', 'disney-pinnacle', 'laliga-golazos', 'panini-blockchain'). squeeze / set_squeeze only: 'nfl-all-day' for an NFL All Day question, 'nba-top-shot' (or omit) for Top Shot. Pass it whenever the question names All Day — the page alone often carries no collection. Any other collection has no squeeze board." },
         player: { type: "string", description: "squeeze (and big_nights, allday_big_weeks): one player's editions (the board's own typed player filter). ALWAYS pass it when the question names a player — without it the board returns the ecosystem's top rows and a player's editions are usually absent." },
         team: { type: "string", description: "squeeze: one team (resolved to the franchise, historic labels included). allday_playoff_race: one NFL team, by name or abbreviation." },
-        minCirculation: { type: "number", description: "squeeze only: keep editions whose circulation (copies minted; the board's 'Min Mint') is at least this — e.g. 11 for 'more than 10'." },
+        minCirculation: { type: "number", description: "squeeze only: keep editions whose circulation (copies minted; the board's 'Min Mint') is at least this — e.g. 11 for 'more than 10'. A plain ranking leaves out 1-of-1s, as the page does; pass 1 to include them." },
         maxCirculation: { type: "number", description: "squeeze only: keep editions whose circulation is at most this (the board's 'Trophy-Circ' cap)." },
         minSqueeze: { type: "number", description: "squeeze only: minimum squeeze % (default 50). Pass 0 for a player's full list." },
         league: { type: "string", description: "squeeze only, Top Shot: 'NBA' or 'WNBA'." },
@@ -6201,6 +6201,8 @@ async function executeToolInner(
         ["min_squeeze", num(toolInput.minSqueeze)]] as const) {
         if (v != null) qs.set(k, v);
       }
+      // A plain ranking starts where the page's does: 1-of-1s are 100 % squeezed by arithmetic and fill every row.
+      if (!qs.has("player") && !qs.has("min_circulation") && !qs.has("max_circulation")) qs.set("min_circulation", String(SQUEEZE_RANKING_MIN_MINT));
     }
     // 2026-12-11 evening: "who's closest to completing <set>?" — the Panini Set Completers board's set / sport filters.
     if (path === "panini-set-completers") {

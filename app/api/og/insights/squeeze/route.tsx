@@ -19,7 +19,7 @@ import { brandFonts, brandFamilies, ogCacheHeaders } from "@/lib/og/brand-fonts"
 import { fetchBoardCount, boardCountLabel, type BoardCount } from "@/lib/og/board-count"
 import { ogFetch } from "@/lib/og/og-fetch"
 import { FMV_ALGO_VERSION } from "@/lib/fmv-recalc-math"
-import { SQUEEZE_LABEL, isSqueezeCollection, type SqueezeCollection } from "@/lib/insights/squeeze-collections"
+import { SQUEEZE_LABEL, SQUEEZE_RANKING_MIN_MINT, isSqueezeCollection, type SqueezeCollection } from "@/lib/insights/squeeze-collections"
 import { ownLookup } from "@/lib/safe-lookup"
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -78,10 +78,10 @@ export async function GET(req: NextRequest) {
   let fetched = false
   try {
     const origin = new URL(req.url).origin
-    count = await fetchBoardCount(origin, `/api/public/insights/squeeze?sort=squeeze${leg}`, 200)
+    count = await fetchBoardCount(origin, `/api/public/insights/squeeze?sort=squeeze&min_circulation=${SQUEEZE_RANKING_MIN_MINT}${leg}`, 200)
     // Pull a small page sorted by squeeze%. Cache the OG result for 5 min
     // (matches the API's own Cache-Control: s-maxage=300).
-    const r = await ogFetch(`${origin}/api/public/insights/squeeze?sort=squeeze&limit=3${leg}`, {
+    const r = await ogFetch(`${origin}/api/public/insights/squeeze?sort=squeeze&min_circulation=${SQUEEZE_RANKING_MIN_MINT}&limit=3${leg}`, {
       cache: "no-store",
     })
     if (r.ok) {

@@ -32,7 +32,7 @@ import { usdSignFirst } from "@/lib/usd-format"
 import { accentText } from "@/lib/accent-text"
 import { useNarrowViewport } from "@/lib/hooks/use-narrow-viewport"
 import PlayerResolvedNote from "@/components/filters/PlayerResolvedNote"
-import { SQUEEZE_COLLECTIONS, SQUEEZE_LABEL, SQUEEZE_LEAGUES, SQUEEZE_TIERS, isSqueezeCollection, squeezeBoardPath, type SqueezeCollection } from "@/lib/insights/squeeze-collections"
+import { SQUEEZE_COLLECTIONS, SQUEEZE_LABEL, SQUEEZE_LEAGUES, SQUEEZE_RANKING_MIN_MINT, SQUEEZE_TIERS, isSqueezeCollection, squeezeBoardPath, type SqueezeCollection } from "@/lib/insights/squeeze-collections"
 import { onTablistKeyDown } from "@/lib/a11y/tablist-keys"
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://www.rippackscity.com"
@@ -202,11 +202,13 @@ export default function SqueezeBoardClient({
   // Floors (beta feedback 10250/10252, 2026-10-03): the top of the board is
   // 1/1s and Ultimates that are 100 % squeezed by arithmetic — not a signal.
   // Two separate floors, as asked: TOTAL mint and the supply actually buyable.
-  const [minCirculation, setMinCirculation] = useState<number | null>(null)
+  // `undefined` = untouched: the ranking then starts at SQUEEZE_RANKING_MIN_MINT (2026-12-29), except on a set or
+  // player lookup, which lists every edition asked about. `null` = the reader chose "Any", 1-of-1s included.
+  const [minCirculation, setMinCirculation] = useState<number | null | undefined>(undefined)
   const [minBuyable, setMinBuyable] = useState<number | null>(null)
   // Phone only: the four supply ranges sit behind one button (see the filter row).
   const [rangesOpen, setRangesOpen] = useState(false)
-  const rangesSet = [maxBuyable, maxCirculation, minCirculation, minBuyable].filter((v) => v != null).length
+  const rangesSet = [maxBuyable, maxCirculation, minCirculation, minBuyable].filter((v) => v != null).length + (minCirculation === null ? 1 : 0)
   // Team (beta feedback 10253): typed text, resolved on the SERVER to the
   // franchise's every label (historic names included) — a label is not a
   // franchise. `teamInput` is what the box shows; `teamFilter` is what was sent.
@@ -228,6 +230,8 @@ export default function SqueezeBoardClient({
   // hard-link nav).
   const [setFilter, setSetFilter] = useState<string | null>(null)
   const [playerFilter, setPlayerFilter] = useState<string | null>(null)
+  /** The floor in force: what the reader chose, else the ranking's own. */
+  const minMint = minCirculation !== undefined ? minCirculation : setFilter || playerFilter ? null : SQUEEZE_RANKING_MIN_MINT
   const [playerResolved, setPlayerResolved] = useState<{ from: string; to: string } | null>(null)
 
   useEffect(() => {
@@ -253,7 +257,8 @@ export default function SqueezeBoardClient({
         setTeamFilter(t)
       }
       const mc = Number(url.searchParams.get("min_circulation"))
-      if (Number.isFinite(mc) && mc > 0) setMinCirculation(mc)
+      // min_circulation=1 is how "Any" is written: a mint of 1 or more is every edition.
+      if (Number.isFinite(mc) && mc > 0) setMinCirculation(mc === 1 ? null : mc)
       const mb = Number(url.searchParams.get("min_buyable"))
       if (Number.isFinite(mb) && mb > 0) setMinBuyable(mb)
     }
@@ -295,7 +300,7 @@ export default function SqueezeBoardClient({
   useEffect(() => {
     if (isFirstRun.current) {
       isFirstRun.current = false
-      if (seedFailedOnArrival.current) { /* refetch: the seed failed */ } else if (collection === seedCollection && sort === "squeeze" && !setFilter && !playerFilter && !teamFilter && league === "ALL" && minCirculation == null && minBuyable == null) {
+      if (seedFailedOnArrival.current) { /* refetch: the seed failed */ } else if (collection === seedCollection && sort === "squeeze" && !setFilter && !playerFilter && !teamFilter && league === "ALL" && minCirculation === undefined && minBuyable == null) {
         return
       }
     }
@@ -324,7 +329,7 @@ export default function SqueezeBoardClient({
         if (tier !== "ALL") params.set("tier", tier)
         if (maxBuyable != null) params.set("max_buyable", String(maxBuyable))
         if (maxCirculation != null) params.set("max_circulation", String(maxCirculation))
-        if (minCirculation != null) params.set("min_circulation", String(minCirculation))
+        if (minMint != null) params.set("min_circulation", String(minMint))
         if (minBuyable != null) params.set("min_buyable", String(minBuyable))
         if (teamFilter) params.set("team", teamFilter)
         if (league !== "ALL") params.set("league", league)
@@ -349,7 +354,7 @@ export default function SqueezeBoardClient({
     }
     run()
     return () => ctrl.abort()
-  }, [collection, seedCollection, sort, setFilter, playerFilter, tier, maxBuyable, maxCirculation, minCirculation, minBuyable, teamFilter, league])
+  }, [collection, seedCollection, sort, setFilter, playerFilter, tier, maxBuyable, maxCirculation, minCirculation, minMint, minBuyable, teamFilter, league])
 
   // Switching collection resets the tier (different vocabularies) and the census sort All Day lacks.
   function pickCollection(c: SqueezeCollection) {
@@ -379,6 +384,7 @@ export default function SqueezeBoardClient({
       if (tier !== "ALL" && normalizeTier(r.tier) !== tier) return false
       if (maxBuyable != null && (r.effectively_buyable ?? Infinity) > maxBuyable) return false
       if (maxCirculation != null && (r.circulation ?? Infinity) > maxCirculation) return false
+      // Only a floor the reader CHOSE: a stored copy from before the ranking had one must still draw its rows.
       if (minCirculation != null && (r.circulation ?? -Infinity) < minCirculation) return false
       if (minBuyable != null && (r.effectively_buyable ?? -Infinity) < minBuyable) return false
       return true
@@ -394,7 +400,7 @@ export default function SqueezeBoardClient({
     setOrDel("team", teamFilter)
     setOrDel("player", playerFilter)
     setOrDel("league", league === "ALL" ? null : league)
-    setOrDel("min_circulation", minCirculation != null ? String(minCirculation) : null)
+    setOrDel("min_circulation", minCirculation === undefined ? null : String(minCirculation ?? 1))
     setOrDel("min_buyable", minBuyable != null ? String(minBuyable) : null)
     if (url.toString() !== window.location.href) window.history.replaceState({}, "", url.toString())
   }, [teamFilter, playerFilter, league, minCirculation, minBuyable])
@@ -657,7 +663,8 @@ export default function SqueezeBoardClient({
         <div className="rpc-sq-pill-group" aria-label="Min circulation">
           <span className="rpc-sq-pill-label" title={MIN_MINT_HELP}>MIN MINT</span>
           {[
-            { val: null, label: "Any" },
+            { val: null, label: "Any (1/1s too)" },
+            { val: SQUEEZE_RANKING_MIN_MINT, label: "≥ 2" },
             // ≥ 10 and ≥ 50 (beta feedback 11683, 2026-10-27): ≥ 100 sits above the
             // circulation of nearly every Legendary, so it could not cut the 1/1s and
             // low-mint parallels out of a Legendary view.
@@ -669,9 +676,9 @@ export default function SqueezeBoardClient({
             { val: 5000, label: "≥ 5K" },
           ].map((m) => (
             <button
-              aria-pressed={minCirculation === m.val}
+              aria-pressed={minMint === m.val}
               key={String(m.val)}
-              className={`rpc-sq-pill ${minCirculation === m.val ? "rpc-sq-pill-active" : ""}`}
+              className={`rpc-sq-pill ${minMint === m.val ? "rpc-sq-pill-active" : ""}`}
               onClick={() => setMinCirculation(m.val)}
             >
               {m.label}
@@ -811,8 +818,8 @@ export default function SqueezeBoardClient({
       </section>
 
       {/* 2026-12-23: the four tiles above are computed from the rows in hand, and
-          the fetch stops at ROW_CAP. At the default view that is 200 one-of-one
-          parallels, so the strip read "EDITIONS 200 · MEDIAN SQUEEZE 100%" beside a
+          the fetch stops at ROW_CAP. At the default view that was 200 one-of-one
+          parallels (until 2026-12-29), so the strip read "EDITIONS 200 · MEDIAN SQUEEZE 100%" beside a
           hub card counting thousands of editions. When the page is full, say that
           the tiles describe the rows shown. */}
       {!loading && !pending && kpis.count != null && shownRows.length >= ROW_CAP ? (
@@ -948,7 +955,9 @@ export default function SqueezeBoardClient({
             <strong>Squeeze %</strong> = (locked + burned) / circulation.
             Lock %, burn %, and effectively-buyable % all share the same
             denominator (original circulation), so they sum to 100%.
-            Squeeze % is bounded to [50%, 100%].
+            Squeeze % is bounded to [50%, 100%]. The ranking leaves out
+            1-of-1s, which are always 0% or 100%; <strong>MIN MINT: Any</strong>{" "}
+            brings them back, and a player or set search always includes them.
           </p>
           <p>
             <strong>Effectively buyable</strong> = circulation − locked −
