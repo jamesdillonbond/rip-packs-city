@@ -116,7 +116,9 @@ export const FMV_RECENT_MIN_N = 3
 // The algo_version every fmv-recalc snapshot is stamped with; the OG cards print it.
 // ── 1.9.0 (2026-12-28): Top Shot counts one sale per buyer inside a burst instead of
 // dropping the whole burst (oneVotePerBuyerInBursts, below).
-export const FMV_ALGO_VERSION = "1.9.0"
+// ── 1.9.1 (2026-12-28): NFL All Day editions under $0.25 with 7+ typical sales take the
+// median of the last 3 sales, not 7 (typicalSalesPrice, below).
+export const FMV_ALGO_VERSION = "1.9.1"
 
 export function medianOfMostRecent(sales: DatedSale[], n: number): number {
   if (sales.length === 0 || n <= 0) return 0
@@ -125,6 +127,30 @@ export function medianOfMostRecent(sales: DatedSale[], n: number): number {
   const spanFloor = newest - FMV_RECENT_SPAN_DAYS * 24 * 60 * 60 * 1000
   const bounded = recent.filter((s, i) => i < FMV_RECENT_MIN_N || s.soldAt.getTime() >= spanFloor)
   return medianOf(bounded.map(s => s.price))
+}
+
+// ── All Day's cent-level Moments: the last 3 sales, not 7 (2026-12-28) ──────────────
+// At $0.05 to $0.25 a market move of two cents is 20 %, and seven sales trail it in both
+// directions. Found in the weekly backtest: All Day HIGH was within 25 % on 75.0 % of 604
+// sales over 21 days where a last-3 median scored 80.5 %. Snapshot age was not the cause
+// (same gap with no sale since the snapshot), nor was the burst filter (+0.9 points at most).
+//
+// Backtest (All Day, last-7 median under $0.25, 7+ typical sales in 30 days, first sale of
+// each run of trading, predicted from sales a day older or more; standard errors clustered
+// by edition):
+//                                      last 7   last 3   gain
+//   prices falling (n 3,596)             47.0     50.8   +3.75 (se 0.86)   ratio 1.182 to 1.100
+//   prices rising  (n 1,792)             64.7     70.3   +5.52 (se 1.10)   ratio 0.900 to 0.939
+//   with the ask cap applied (n 1,261)   65.7     72.5   +6.8              WAPE 0.370 to 0.343
+// From $0.25 up nothing is gained at $1 and over, and the $0.25 to $1 cells disagree with
+// each other, so those keep 7. Under 7 sales was not tested and keeps the rule it has.
+export const CENTS_MAX_USD = 0.25
+export const CENTS_SALES_N = 3
+
+export function typicalSalesPrice(sales: DatedSale[], shortWindowForCents: boolean): number {
+  const usual = medianOfMostRecent(sales, FMV_RECENT_SALES_N)
+  if (!shortWindowForCents || sales.length < FMV_RECENT_SALES_N || usual >= CENTS_MAX_USD) return usual
+  return medianOfMostRecent(sales, CENTS_SALES_N)
 }
 
 // Plain median of a price array (no trimming). Returns 0 for an empty array.

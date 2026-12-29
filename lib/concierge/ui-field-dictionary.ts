@@ -5,7 +5,7 @@
 // from; an entry is only as current as that file. Add to it when a reader
 // asks about a field that is not here — the question itself is the signal.
 
-import { FMV_ALGO_VERSION, FMV_RECENT_SALES_N, FMV_RECENT_SPAN_DAYS } from "@/lib/fmv-recalc-math";
+import { CENTS_MAX_USD, CENTS_SALES_N, FMV_ALGO_VERSION, FMV_RECENT_SALES_N, FMV_RECENT_SPAN_DAYS } from "@/lib/fmv-recalc-math";
 import { NOTIFY_MODE_HINT, NOTIFY_MODE_LABEL } from "@/lib/alerts/notify-mode";
 
 export type UiFieldEntry = {
@@ -94,8 +94,8 @@ export const UI_FIELD_DICTIONARY: readonly UiFieldEntry[] = [
     field: "FMV",
     aliases: ["fmv", "fair market value", "value", "what is fmv"],
     meaning:
-      `Rip Packs City's modelled Fair Market Value for the edition: the median of its ${FMV_RECENT_SALES_N} most recent typical sales (sales within ${FMV_RECENT_SPAN_DAYS} days of the newest, special serials and grail spikes set aside), widened to 90 days when the edition is too thin to price otherwise. It is a value estimate, not a listing price; it is NOT the low ask and NOT the high offer.`,
-    source: `lib/fmv-recalc-math.ts medianOfMostRecent (algo ${FMV_ALGO_VERSION})`,
+      `Rip Packs City's modelled Fair Market Value for the edition: the median of its ${FMV_RECENT_SALES_N} most recent typical sales (sales within ${FMV_RECENT_SPAN_DAYS} days of the newest, special serials and grail spikes set aside), widened to 90 days when the edition is too thin to price otherwise. An NFL All Day edition under $${CENTS_MAX_USD.toFixed(2)} with ${FMV_RECENT_SALES_N} or more sales uses its last ${CENTS_SALES_N}. It is a value estimate, not a listing price; it is NOT the low ask and NOT the high offer.`,
+    source: `lib/fmv-recalc-math.ts typicalSalesPrice (algo ${FMV_ALGO_VERSION})`,
   },
   {
     id: "fmv.confidence",

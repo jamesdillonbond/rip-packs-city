@@ -12,7 +12,7 @@
 // we have too little data for. The grading itself is unchanged and internal.
 
 import Link from "next/link"
-import { FMV_RECENT_SALES_N, FMV_RECENT_SPAN_DAYS, FMV_RECENT_MIN_N } from "@/lib/fmv-recalc-math"
+import { CENTS_MAX_USD, CENTS_SALES_N, FMV_RECENT_SALES_N, FMV_RECENT_SPAN_DAYS, FMV_RECENT_MIN_N } from "@/lib/fmv-recalc-math"
 import { fetchFmvAccuracyGate } from "@/lib/fmv-accuracy/fetchers"
 import { pageShareMetadata } from "@/lib/seo"
 import FmvAccuracyTable from "@/components/legal/FmvAccuracyTable"
@@ -143,6 +143,9 @@ export default async function FmvMethodologyPage() {
         When three or more copies sell within ten minutes, NBA Top Shot prices count
         each buyer in that burst once, so one person sweeping the listings cannot set
         the price alone; on other collections a burst like that is left out.
+        NFL All Day Moments priced under ${CENTS_MAX_USD.toFixed(2)} use their last{" "}
+        {CENTS_SALES_N} sales when they have {FMV_RECENT_SALES_N} or more: at a few
+        cents each, seven sales trail the market.
         On a thinly traded edition we drop any of those sales that is more than{" "}
         {FMV_RECENT_SPAN_DAYS} days older than its newest one (always keeping at least
         its {FMV_RECENT_MIN_N} most recent), so a price is not anchored to a market
@@ -351,7 +354,7 @@ export default async function FmvMethodologyPage() {
       </p>
 
       <div style={FOOTNOTE}>
-        Last updated: November 2026. ·{" "}
+        Last updated: December 2026. ·{" "}
         <Link prefetch={false} href="/" style={{ color: "var(--rpc-text-muted)" }}>
           Back to home
         </Link>

@@ -7,6 +7,7 @@ import {
   medianOf,
   medianOfMostRecent,
   FMV_RECENT_SALES_N,
+  typicalSalesPrice,
   FMV_ALGO_VERSION,
   lowSerialThreshold,
   isPremiumSerial,
@@ -111,6 +112,25 @@ describe("medianOf", () => {
 // the median win: it follows the market by RECENCY (not by price order), it
 // ignores a single bad print the grail guard let through, and with fewer than
 // N sales it still prices from what there is rather than returning 0.
+describe("typicalSalesPrice (1.9.1, All Day under $0.25)", () => {
+  // Newest first. A real shape from 12-28: the market moved from $0.08 to $0.11.
+  const at = (prices: number[]) => prices.map((price, i) => sale(price, i + 1))
+  const rising = at([0.11, 0.11, 0.1, 0.08, 0.08, 0.08, 0.07])
+
+  it("reads the last 3 for All Day cents and the last 7 for everyone else", () => {
+    expect(typicalSalesPrice(rising, true)).toBe(0.11)
+    expect(typicalSalesPrice(rising, false)).toBe(0.08)
+  })
+  it("still shrugs off one odd print", () => {
+    expect(typicalSalesPrice(at([0.99, 0.11, 0.1, 0.08, 0.08, 0.08, 0.07]), true)).toBe(0.11)
+  })
+  it("keeps 7 from $0.25 up, and with fewer than 7 sales", () => {
+    expect(typicalSalesPrice(at([0.4, 0.4, 0.4, 0.25, 0.25, 0.25, 0.2]), true)).toBe(0.25)
+    expect(typicalSalesPrice(at([0.11, 0.11, 0.1, 0.08, 0.08, 0.08]), true)).toBeCloseTo(0.09, 5)
+    expect(typicalSalesPrice([], true)).toBe(0)
+  })
+})
+
 describe("medianOfMostRecent", () => {
   it("returns 0 for no sales or a non-positive N", () => {
     expect(medianOfMostRecent([], 7)).toBe(0)
@@ -158,7 +178,7 @@ describe("medianOfMostRecent", () => {
   })
   it("N is the HIGH-confidence sales floor and the version was bumped with the model", () => {
     expect(FMV_RECENT_SALES_N).toBe(MIN_SALES_30D_HIGH)
-    expect(FMV_ALGO_VERSION).toBe("1.9.0")
+    expect(FMV_ALGO_VERSION).toBe("1.9.1")
   })
 })
 

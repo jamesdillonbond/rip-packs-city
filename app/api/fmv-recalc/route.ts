@@ -22,7 +22,7 @@ import { topShotAskObservedAt } from "@/lib/market/ask-freshness"
 // table, rather than relying on the batch-level prices seen during ingest.
 //
 // Model (1.8.0, 2026-10-03): FMV = median of the edition's 7 most recent typical
-//   sales (lib/fmv-recalc-math.ts medianOfMostRecent; register R125 for the
+//   sales (lib/fmv-recalc-math.ts typicalSalesPrice: 3, not 7, for All Day under $0.25 since 1.9.1; register R125 for the
 //   out-of-sample measurement that retired the weighted average as the FMV).
 // asp_usd / asp_without_outliers: recency-weighted average price (tiered 3/2/1
 //   weights over 0–7 / 7–14 / 14–30 days), raw and outlier-filtered — kept as
@@ -135,7 +135,7 @@ import {
   weightedAveragePrice,
   liquidityRating,
   wapWithoutOutliers,
-  medianOfMostRecent,
+  typicalSalesPrice,
   isPremiumSerial,
   dampenGrailSpike,
   burstIndices,
@@ -143,7 +143,6 @@ import {
   BURST_MIN_SALES,
   type BuyerSale,
   TYPICAL_SERIAL_MIN,
-  FMV_RECENT_SALES_N,
   FMV_ALGO_VERSION,
 } from "@/lib/fmv-recalc-math"
 
@@ -1509,7 +1508,8 @@ export async function POST(req: NextRequest) {
       // then the trimmed median, only when the recent median is 0 (all-zero
       // prices). Computed over the typical-serial set (valueSales).
       const cleanWap = wapWithoutOutliers(valueSales, now)
-      const recentMedian = medianOfMostRecent(valueSales, FMV_RECENT_SALES_N)
+      // 1.9.1: All Day under $0.25 reads the last 3 (typicalSalesPrice, lib/fmv-recalc-math.ts).
+      const recentMedian = typicalSalesPrice(valueSales, collectionId === ALLDAY_COLLECTION_ID)
       let fmv = recentMedian > 0 ? recentMedian : cleanWap > 0 ? cleanWap : median
       // When the dampened set is too thin to trust the raw WAP, cap at 3x the
       // survivor median so a residual spike can't publish an absurd price.
