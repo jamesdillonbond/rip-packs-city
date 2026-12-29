@@ -7,14 +7,27 @@
 import { describe, expect, it } from "vitest"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
-import { MARKET_PERIODS, THIN_30D_SALES, effectiveMarketPeriod, isMarketPeriod, isThinThirtyDayAnswer, marketPeriodPhrases } from "@/lib/analytics/market-period"
+import { MARKET_PERIODS, THIN_30D_SALES, effectiveMarketPeriod, isMarketPeriod, isThinThirtyDayAnswer, marketPeriodPhrases, widenedMarketPeriod } from "@/lib/analytics/market-period"
 
 describe("effectiveMarketPeriod", () => {
   it("defaults to 30 days", () => {
     expect(effectiveMarketPeriod(null, false)).toBe("30d")
   })
   it("widens to the year to date once the 30-day answer was thin", () => {
-    expect(effectiveMarketPeriod(null, true)).toBe("ytd")
+    expect(effectiveMarketPeriod(null, true, new Date("2026-12-29T10:00:00Z"))).toBe("ytd")
+  })
+  it("early in a year the year to date is the SHORTER window, so it widens to 90 days", () => {
+    for (const day of ["2027-01-01T00:00:01Z", "2027-01-20T12:00:00Z", "2027-03-31T23:00:00Z"]) {
+      expect(effectiveMarketPeriod(null, true, new Date(day)), day).toBe("90d")
+    }
+    expect(widenedMarketPeriod(new Date("2027-04-02T00:00:00Z"))).toBe("ytd")
+  })
+  it("the widened window is never shorter than 30 days, on any day of the year", () => {
+    for (let d = 0; d < 365; d++) {
+      const now = new Date(Date.UTC(2027, 0, 1) + d * 86_400_000 + 1000)
+      const days = widenedMarketPeriod(now) === "90d" ? 90 : (now.getTime() - Date.UTC(2027, 0, 1)) / 86_400_000
+      expect(days, now.toISOString()).toBeGreaterThanOrEqual(90)
+    }
   })
   it("the collector's pick always wins, including picking 30 days on a thin market", () => {
     expect(effectiveMarketPeriod("30d", true)).toBe("30d")

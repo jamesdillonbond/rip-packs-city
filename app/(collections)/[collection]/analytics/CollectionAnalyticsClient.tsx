@@ -1055,7 +1055,7 @@ function AnalyticsInner() {
   const [playerResolved, setPlayerResolved] = useState<{ from: string; to: string } | null>(null)
 
   // Time window of the market tab (lib/analytics/market-period.ts): the collector's pick, else 30 days, widened to
-  // the year to date once THIS collection's 30-day answer came back thin. Both pieces of state carry the collection
+  // the year to date (early in a year: 90 days) once THIS collection's 30-day answer came back thin. Both pieces of state carry the collection
   // they belong to, so a collection switch needs no reset and can never inherit the previous collection's window.
   const [pickedPeriod, setPickedPeriod] = useState<{ collection: string; period: MarketPeriod } | null>(null)
   const [thin30For, setThin30For] = useState<string | null>(null)
@@ -1124,7 +1124,7 @@ function AnalyticsInner() {
         if (cancelled) return
         if (j && !j.error) {
           // A SUCCESSFUL 30-day answer under the thin threshold widens the default window for this collection
-          // (the effect re-runs at "ytd"). A failed read never lands here, so an outage cannot widen anything.
+          // (the effect re-runs at the wider one). A failed read never lands here, so an outage cannot widen anything.
           if (isThinThirtyDayAnswer(j.period, j.totals?.totalSales)) setThin30For(collection)
           setMarketData(j as MarketAnalyticsResponse)
         }
@@ -1374,7 +1374,7 @@ function AnalyticsInner() {
             ))}
             {widenedForThinVolume && (
               <span className="text-[11px] text-[color:var(--rpc-text-secondary)]" style={{ fontFamily: "var(--font-mono)" }}>
-                Fewer than {THIN_30D_SALES} sales in the last 30 days, so sales panels show the year to date.
+                Fewer than {THIN_30D_SALES} sales in the last 30 days, so sales panels show the {marketPeriodPhrases(marketPeriod).heading}.
               </span>
             )}
           </div>
