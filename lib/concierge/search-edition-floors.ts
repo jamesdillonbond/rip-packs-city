@@ -16,6 +16,7 @@
 // `editions_matched`, so the model can say "N editions, none listed" instead
 // of "RPC doesn't have them".
 
+import { postgrestOrIlike } from "@/lib/postgrest-or-ilike"
 import { retryEmptyPlayerSearch, type PlayerResolved } from "@/lib/search/player-search-retry"
 import type { Collection } from "@/lib/collections"
 import { marketplaceMomentUrl } from "@/lib/collections"
@@ -31,6 +32,8 @@ export const EDITION_SEARCH_CAP = 150
 
 export interface EditionFloorResult {
   player: string | null
+  /** The item's own name, present only when it has no player. */
+  item?: string | null
   set: string | null
   tier: string | null
   /** Edition-level answer: the floor's serial is not carried by the view. */
@@ -245,13 +248,17 @@ export async function searchEditionFloorsByName(
 ): Promise<EditionFloorGroup> {
   const head: { collection: string; collectionId: string; player_resolved?: PlayerResolved } = { collection: col.label, collectionId: col.id }
 
-  const editionsFor = (n: string) => supabase
-    .from("editions")
-    .select("id, external_id, player_name, set_name, tier")
-    .eq("collection_id", collectionUuid)
-    .ilike("player_name", `%${n}%`)
-    .order("id", { ascending: true })
-    .limit(EDITION_SEARCH_CAP + 1)
+  // Candy's comics, tickets and collectibles (12,962 of its 22,012 editions) have no player: their own name is
+  // searched too, or "Batman" answers "no listings" beside 1,005 live asks (2026-12-29).
+  const editionsFor = (n: string) => {
+    const q = supabase
+      .from("editions")
+      .select("id, external_id, player_name, name, set_name, tier")
+      .eq("collection_id", collectionUuid)
+    return (col.id === "candy-mlb" ? q.or(["player_name", "name"].map((c) => postgrestOrIlike(c, [n])).join(",")) : q.ilike("player_name", `%${n}%`))
+      .order("id", { ascending: true })
+      .limit(EDITION_SEARCH_CAP + 1)
+  }
   // #207: an accent-only miss ("doncic") is retried with the resolver's spelling.
   const { data: eds, error: edErr, playerResolved } = await retryEmptyPlayerSearch({
     supabase, collectionUuid, typed: name, first: await editionsFor(name), run: editionsFor,
@@ -295,6 +302,7 @@ export async function searchEditionFloorsByName(
     const fmv = fv?.fmv ?? null
     return {
       player: e.player_name ?? null,
+      ...(e.player_name ? {} : { item: e.name ?? null }),
       set: e.set_name ?? null,
       tier: e.tier ?? null,
       serial: null,
