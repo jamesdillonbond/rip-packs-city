@@ -171,6 +171,15 @@ describe("SalesDashboard — the summary's own read time", () => {
     expect(line.textContent).toBe(`Sales figures as of ${new Date(asOf).toLocaleString("en-US")}`)
   })
 
+  it("prints the OLDEST read time when the panels were read at different times", async () => {
+    const newer = new Date(Date.now() - 60 * 60 * 1000).toISOString()
+    const older = new Date(Date.now() - 30 * 60 * 60 * 1000).toISOString()
+    vi.stubGlobal("fetch", routeFetch({ summary: { ...SUMMARY, as_of: newer }, timeseries: { rows: [], bucket: "auto", as_of: older } }))
+    render(<SalesDashboard />)
+    const line = await screen.findByTestId("sales-summary-as-of")
+    expect(line.textContent).toBe(`Sales figures as of ${new Date(older).toLocaleString("en-US")}`)
+  })
+
   it("prints no read time for an answer that carries none", async () => {
     vi.stubGlobal("fetch", routeFetch())
     render(<SalesDashboard />)

@@ -14,6 +14,7 @@ import { supabaseAdmin } from "@/lib/supabase"
 import { parseWindow, windowRange, parseCollections } from "@/lib/analytics/window"
 import { refuseUnknownCollections, refuseUnknownWindow } from "@/lib/analytics/refuse-unknown-collections"
 import { rpcWithRetry } from "@/lib/analytics/rpc-with-retry"
+import { readStoredSalesPanel } from "@/lib/analytics/sales-panel-stored"
 import type { SalesTopMoveRow } from "@/lib/analytics-types"
 
 export const dynamic = 'force-dynamic'
@@ -41,6 +42,16 @@ export async function GET(req: NextRequest) {
     console.log(
       `[analytics/sales/top-moves] start window=${window} collections=${collections?.join(",") ?? "all"} limit=${limit}`
     )
+
+    // A window longer than 90 days comes from the database's stored answer, with the time it was read
+    // (lib/analytics/sales-panel-stored.ts); with none young enough it is read live, as before.
+    const stored = limit === 20 ? await readStoredSalesPanel<SalesTopMoveRow>("sales_top_moves", window, collections) : null
+    if (stored) {
+      return NextResponse.json(
+        { rows: stored.rows, as_of: stored.as_of },
+        { headers: { "Cache-Control": "public, max-age=0, s-maxage=600, stale-while-revalidate=1200" } }
+      )
+    }
 
     const { data, error } = await rpcWithRetry<SalesTopMoveRow[]>(
       supabaseAdmin,

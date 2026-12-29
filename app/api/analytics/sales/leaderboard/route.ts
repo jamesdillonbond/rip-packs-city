@@ -23,6 +23,7 @@ import { parseWindow, windowRange, parseCollections } from "@/lib/analytics/wind
 import { refuseUnknownCollections, refuseUnknownWindow } from "@/lib/analytics/refuse-unknown-collections"
 import { apiErrorResponse } from "@/lib/api-error"
 import { rpcWithRetry } from "@/lib/analytics/rpc-with-retry"
+import { readStoredSalesPanel } from "@/lib/analytics/sales-panel-stored"
 import { resolveUsernames, displayName } from "@/lib/flowty-username"
 import type { SalesLeaderboardRow } from "@/lib/analytics-types"
 
@@ -65,7 +66,13 @@ export async function GET(req: NextRequest) {
       `[analytics/sales/leaderboard] start role=${role} window=${window} collections=${collections?.join(",") ?? "all"} limit=${limit} min_volume=${minVolume}`
     )
 
-    const { data, error } = await rpcWithRetry<SalesLeaderboardRow[]>(
+    // A window longer than 90 days comes from the database's stored answer, with the time it was read
+    // (lib/analytics/sales-panel-stored.ts); with none young enough it is read live, as before.
+    const stored = limit === 25 && minVolume === 100
+      ? await readStoredSalesPanel<SalesLeaderboardRow>(role === "seller" ? "sales_sellers" : "sales_buyers", window, collections)
+      : null
+
+    const { data, error } = stored ? { data: stored.rows, error: null } : await rpcWithRetry<SalesLeaderboardRow[]>(
       supabaseAdmin,
       "analytics_sales_leaderboard",
       {
@@ -97,7 +104,7 @@ export async function GET(req: NextRequest) {
     )
 
     return NextResponse.json(
-      { role, rows: enriched },
+      stored ? { role, rows: enriched, as_of: stored.as_of } : { role, rows: enriched },
       {
         headers: {
           "Cache-Control": "public, max-age=0, s-maxage=600, stale-while-revalidate=1200",

@@ -61,16 +61,19 @@ const SALES_COLLECTIONS_PHRASE = (() => {
 })()
 
 interface TimeseriesResponse {
+  as_of?: string
   rows: SalesTimeseriesRow[]
   bucket: "auto" | "day" | "week"
 }
 
 interface LeaderboardResponse {
+  as_of?: string
   role: string
   rows: LeaderboardDisplayRow[]
 }
 
 interface TopMovesResponse {
+  as_of?: string
   rows: SalesTopMoveRow[]
 }
 
@@ -162,6 +165,15 @@ export default function SalesDashboard({
       cancelled = true
     }
   }, [window, activeCollections])
+
+  // The oldest read on the page: on a long window each panel is a stored answer with its own time (2026-12-29),
+  // and one line must not claim a newer time than any figure above it.
+  const figuresAsOf = useMemo(() => {
+    const times = [summary, timeseries, topBuyers, topSellers, topMoves]
+      .map((p) => (p?.as_of ? Date.parse(p.as_of) : NaN))
+      .filter((t) => Number.isFinite(t))
+    return times.length > 0 ? Math.min(...times) : null
+  }, [summary, timeseries, topBuyers, topSellers, topMoves])
 
   const windowLabel = useMemo(() => salesWindowLabel(window), [window])
 
@@ -381,10 +393,11 @@ export default function SalesDashboard({
           {loading ? "Refreshing…" : refreshedAt ? `Refreshed ${new Date(refreshedAt).toLocaleTimeString()}` : "Idle"}
         </span>
         {/* 2026-12-25: "Refreshed" is when this page last ASKED. The summary may be a kept answer (up to an
-            hour old, or the last one for up to six when a read fails), so it prints the time it was READ. */}
-        {!loading && summary?.as_of ? (
+            hour old, or the last one for up to six when a read fails), and on a long window all five panels are
+            stored ones (up to two days old), so it prints the time the oldest was READ. */}
+        {!loading && figuresAsOf !== null ? (
           <span data-testid="sales-summary-as-of">
-            Sales figures as of {new Date(summary.as_of).toLocaleString("en-US")}
+            Sales figures as of {new Date(figuresAsOf).toLocaleString("en-US")}
           </span>
         ) : null}
         <span className="text-[color:var(--rpc-text-muted)]">·</span>

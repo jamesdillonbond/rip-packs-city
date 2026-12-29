@@ -213,7 +213,7 @@ export interface SalesSummaryResponse extends SalesSummaryWindow {
   prior_period: SalesSummaryWindow | null
   /** When the summary was read from the database (stamped by lib/analytics/sales-summary.ts, never restamped). */
   as_of?: string
-  /** "stored" for a long window answered from analytics_answer_store: `as_of` may then be up to a day old (8 days for a closed year). */
+  /** "stored" for a long window answered from analytics_answer_store: `as_of` may then be up to two days old (8 days for a closed year). */
   source?: string
   /** Set by the route only when this answer stands in for a read that just failed (it is then older than an hour). */
   last_answer?: boolean

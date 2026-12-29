@@ -22,8 +22,8 @@
 //    the last 7 days is the 7 days before its `as_of`, which is what the stamp
 //    on screen says.
 //  - The windows longer than 90 days (2026-12-28) come from the database's own
-//    stored answers first (analytics_answer_store, refreshed by pg_cron every
-//    twelve hours; a closed year every three days). Read live they are one to
+//    stored answers first (analytics_answer_store, refreshed by pg_cron once
+//    a day; a closed year every three days). Read live they are one to
 //    four million sales: "All time" took 55.6 s against a 30 s limit, so it
 //    failed every time. A stored answer carries the time it was read, and is
 //    not a "last answer": nothing failed. With none young enough the read is
