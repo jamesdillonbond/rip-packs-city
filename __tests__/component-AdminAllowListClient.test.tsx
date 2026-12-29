@@ -150,6 +150,7 @@ describe("AdminAllowListClient — failed read vs an empty queue", () => {
     mount({ list: (n) => (n <= 2 ? json(200, PAYLOAD()) : json(500, { error: "boom" }, false)) })
     await waitFor(() => expect(document.body.textContent).toMatch(/collector@example\.test/))
     const refresh = screen.getAllByRole("button").find((b) => /^refresh$/i.test((b.textContent ?? "").trim()))
+    expect(refresh, "the control this test uses did not render").toBeTruthy()
     if (refresh) {
       fireEvent.click(refresh)
       await waitFor(() => expect(document.body.textContent).toMatch(/boom/))
@@ -177,6 +178,7 @@ describe("AdminAllowListClient — the queue", () => {
     mount({ list: () => json(200, PAYLOAD({ rows: [ROW(), ROW({ id: "row-2", email: "second@example.test", status: "active" })], counts: { pending: 1, hold: 0, active: 1, rejected: 0 } })) })
     await waitFor(() => expect(document.body.textContent).toMatch(/collector@example\.test/))
     const filter = screen.getAllByRole("button").find((b) => /^active/i.test((b.textContent ?? "").trim()))
+    expect(filter, "the control this test uses did not render").toBeTruthy()
     if (filter) {
       fireEvent.click(filter)
       await waitFor(() => expect(document.body.textContent).toMatch(/second@example\.test/))
@@ -191,6 +193,7 @@ describe("AdminAllowListClient — the queue", () => {
     const f = mount({ write: () => json(500, { error: "could not approve" }, false) })
     await waitFor(() => expect(document.body.textContent).toMatch(/collector@example\.test/))
     const approve = screen.getAllByRole("button").find((b) => /^approve/i.test((b.textContent ?? "").trim()))
+    expect(approve, "the control this test uses did not render").toBeTruthy()
     if (approve) {
       fireEvent.click(approve)
       await waitFor(() => expect(document.body.textContent).toMatch(/could not approve/))
@@ -204,6 +207,7 @@ describe("AdminAllowListClient — the queue", () => {
     const f = mount()
     await waitFor(() => expect(document.body.textContent).toMatch(/collector@example\.test/))
     const approve = screen.getAllByRole("button").find((b) => /^approve/i.test((b.textContent ?? "").trim()))
+    expect(approve, "the control this test uses did not render").toBeTruthy()
     if (approve) {
       fireEvent.click(approve)
       await waitFor(() =>
@@ -280,6 +284,7 @@ describe("AdminAllowListClient — the queue", () => {
     mount()
     await waitFor(() => expect(document.body.textContent).toMatch(/collector@example\.test/))
     const out = screen.getAllByRole("button").find((b) => /sign out/i.test(b.textContent ?? ""))
+    expect(out, "the control this test uses did not render").toBeTruthy()
     if (out) {
       fireEvent.click(out)
       await waitFor(() => expect(storedToken).toBeNull())
@@ -305,6 +310,7 @@ describe("AdminAllowListClient — the sign-in gate", () => {
   it("does not accept a blank token", async () => {
     const f = await gate()
     const btn = screen.getAllByRole("button").find((b) => /sign in|authenticate|continue/i.test(b.textContent ?? ""))
+    expect(btn, "the control this test uses did not render").toBeTruthy()
     if (btn) {
       fireEvent.click(btn)
       expect(f).not.toHaveBeenCalled()
@@ -316,6 +322,7 @@ describe("AdminAllowListClient — the sign-in gate", () => {
     await gate()
     fireEvent.change(screen.getByPlaceholderText(/RPC_ADMIN_TOKEN|token/i), { target: { value: "good" } })
     const btn = screen.getAllByRole("button").find((b) => /sign in|authenticate|continue/i.test(b.textContent ?? ""))
+    expect(btn, "the control this test uses did not render").toBeTruthy()
     if (btn) {
       fireEvent.click(btn)
       await waitFor(() => expect(storedToken).toBe("good"))
@@ -341,6 +348,7 @@ describe("AdminAllowListClient — the sign-in gate", () => {
     await waitFor(() => expect(screen.getByPlaceholderText(/RPC_ADMIN_TOKEN|token/i)).toBeTruthy())
     fireEvent.change(screen.getByPlaceholderText(/RPC_ADMIN_TOKEN|token/i), { target: { value: "wrong" } })
     const btn = screen.getAllByRole("button").find((b) => /sign in|authenticate|continue/i.test(b.textContent ?? ""))
+    expect(btn, "the control this test uses did not render").toBeTruthy()
     if (btn) {
       fireEvent.click(btn)
       await waitFor(() => expect(document.body.textContent).toMatch(/invalid|rejected|denied|HTTP 401/i))
@@ -367,6 +375,7 @@ describe("AdminAllowListClient — hold, deny and prewarm", () => {
     // come first in DOM order, so a `/^hold/i` find picks the filter — the click then just
     // changes the view and no PATCH goes out, which reads as the action being broken.
     const btn = screen.getAllByRole("button").find((b) => (b.textContent ?? "").trim() === (match as string))
+    expect(btn, "the control this test uses did not render").toBeTruthy()
     if (btn) {
       fireEvent.click(btn)
       await waitFor(() =>
@@ -400,15 +409,17 @@ describe("AdminAllowListClient — hold, deny and prewarm", () => {
     expect(f.mock.calls.some((c) => (c[1] as RequestInit | undefined)?.method === "PATCH")).toBe(false)
   })
 
-  it("triggers a prewarm and does not crash when it fails", async () => {
-    const f = mount({ write: () => json(500, { error: "prewarm unavailable" }, false) })
+  it("a prewarm that fails says so, and leaves the row on screen", async () => {
+    const f = mount({ list: () => json(200, PAYLOAD({ rows: [ROW({ status: "active" })] })), write: () => json(500, { error: "prewarm unavailable" }, false) })
     await waitFor(() => expect(document.body.textContent).toMatch(/collector@example\.test/))
-    const btn = screen.getAllByRole("button").find((b) => /prewarm/i.test(b.textContent ?? ""))
+    const btn = screen.getAllByRole("button").find((b) => /^prewarm now$/i.test((b.textContent ?? "").trim()))
+    expect(btn, "the control this test uses did not render").toBeTruthy()
     if (btn) {
       fireEvent.click(btn)
       await waitFor(() =>
         expect(f.mock.calls.some((c) => String(c[0]).includes("prewarm-now"))).toBe(true),
       )
+      await waitFor(() => expect(document.body.textContent).toMatch(/Prewarm failed: prewarm unavailable/))
       expect(document.body.textContent).toMatch(/collector@example\.test/)
     }
   })
@@ -474,10 +485,11 @@ describe("AdminAllowListClient — the remaining edges", () => {
 
   // ⚠ RESET sends no reason at all — it is the undo for a hold or a denial, so it must not
   // silently carry the old one forward.
-  it("resets a held row with no reason", async () => {
-    const f = mount({ list: () => json(200, PAYLOAD({ rows: [ROW({ status: "hold", hold_reason: "duplicate" })] })), write: () => json(200, { row: ROW() }) })
+  it("resets a rejected row with no reason (a held row is approved or denied, it has no Reset)", async () => {
+    const f = mount({ list: () => json(200, PAYLOAD({ rows: [ROW({ status: "rejected", reject_reason: "duplicate" })] })), write: () => json(200, { row: ROW() }) })
     await waitFor(() => expect(document.body.textContent).toMatch(/collector@example\.test/))
     const reset = screen.getAllByRole("button").find((b) => /^reset/i.test((b.textContent ?? "").trim()))
+    expect(reset, "the control this test uses did not render").toBeTruthy()
     if (reset) {
       fireEvent.click(reset)
       await waitFor(() =>
@@ -491,12 +503,14 @@ describe("AdminAllowListClient — the remaining edges", () => {
   })
 
   it("reports a successful prewarm without breaking the row", async () => {
-    const f = mount({ write: () => json(200, { ok: true, queued: true }) })
+    const f = mount({ list: () => json(200, PAYLOAD({ rows: [ROW({ status: "active" })] })), write: () => json(200, { ok: true, queued: true }) })
     await waitFor(() => expect(document.body.textContent).toMatch(/collector@example\.test/))
-    const btn = screen.getAllByRole("button").find((b) => /prewarm/i.test(b.textContent ?? ""))
+    const btn = screen.getAllByRole("button").find((b) => /^prewarm now$/i.test((b.textContent ?? "").trim()))
+    expect(btn, "the control this test uses did not render").toBeTruthy()
     if (btn) {
       fireEvent.click(btn)
       await waitFor(() => expect(f.mock.calls.some((c) => String(c[0]).includes("prewarm-now"))).toBe(true))
+      expect(document.body.textContent).not.toMatch(/Prewarm failed/)
       expect(document.body.textContent).toMatch(/collector@example\.test/)
     }
   })

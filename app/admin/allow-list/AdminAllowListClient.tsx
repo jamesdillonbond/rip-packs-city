@@ -499,6 +499,8 @@ function Dashboard({
         handleUnauthorized();
         return;
       }
+      // 2026-12-29: a failure went to the browser console only, so the click looked like it had worked.
+      let failure: string | null = null;
       try {
         const res = await fetch("/api/admin/allow-list/prewarm-now", {
           method: "POST",
@@ -514,14 +516,15 @@ function Dashboard({
         }
         if (!res.ok) {
           const data = await res.json().catch(() => ({}));
-          console.warn("[admin/allow-list] prewarm-now failed:", data?.error);
+          failure = data?.error || `HTTP ${res.status}`;
         }
       } catch (err) {
-        console.warn("[admin/allow-list] prewarm-now threw:", err);
-      } finally {
-        // Refresh to pull in the new prewarm_status / welcome_email_sent_at.
-        fetchRows();
+        failure = err instanceof Error ? err.message : "Network error";
       }
+      // Refresh to pull in the new prewarm_status / welcome_email_sent_at. The refresh clears the error line, so the
+      // failure is written after it.
+      await fetchRows();
+      if (failure) setError(`Prewarm failed: ${failure}`);
     },
     [handleUnauthorized, fetchRows]
   );
