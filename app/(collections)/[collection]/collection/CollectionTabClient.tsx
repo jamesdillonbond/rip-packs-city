@@ -776,10 +776,12 @@ function WalletMomentsBody() {
   }
 
   // Wallet-wide totals. Its own function since 2026-12-28: a binder that just grew (NewArrivals) re-reads them too.
-  function loadWalletSummary(trimmed: string) {
+  // `changed`: the binder was re-read a moment ago, so the edge copy (5 min fresh, 6 h stale) is the total from before it.
+  // The edge ignores a no-cache request, so only a different address gets past it.
+  function loadWalletSummary(trimmed: string, changed = false) {
     setWalletSummaryLoading(true)
     const summaryCollectionId = ownLookup(COLLECTION_UUID_BY_SLUG, collectionSlug) ?? ""
-    fetch("/api/wallet-summary?wallet=" + encodeURIComponent(trimmed) + "&collection=" + encodeURIComponent(collectionSlug) + (summaryCollectionId ? "&collection_id=" + encodeURIComponent(summaryCollectionId) : ""))
+    fetch("/api/wallet-summary?wallet=" + encodeURIComponent(trimmed) + "&collection=" + encodeURIComponent(collectionSlug) + (summaryCollectionId ? "&collection_id=" + encodeURIComponent(summaryCollectionId) : "") + (changed ? "&changed=" + Date.now() : ""))
       .then(function(r) { return r.ok ? r.json() : null })
       .then(function(json) {
         // 2026-11-14: the only search fetch without this guard. A whale's summary (up to
@@ -837,7 +839,7 @@ function WalletMomentsBody() {
   function reloadAfterArrivals() {
     if (!activeWallet) return
     fetchPaginatedMoments(activeWallet, 1, serverSortBy, false, true).catch(function() {})
-    loadWalletSummary(activeWallet)
+    loadWalletSummary(activeWallet, true)
   }
 
   // `fresh`: the caller KNOWS the list changed (new Moments were just found), so neither the 30 s warm copy nor the

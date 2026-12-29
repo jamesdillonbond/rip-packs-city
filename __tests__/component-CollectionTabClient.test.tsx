@@ -37,6 +37,7 @@ vi.mock("next/link", () => ({
 }))
 
 vi.mock("@/components/collection/CollectionMomentTable", () => ({
+  momentRowHref: () => "/m",
   default: (p: Record<string, unknown>) => (
     <div
       data-testid="moment-table"
@@ -1586,6 +1587,25 @@ describe("CollectionTabClient — persisted view state and operator affordances"
       const n = fetchMock.mock.calls.filter((c) => String(c[0]).startsWith("/api/collection-moments?wallet=0xmine&page=1")).length
       expect(n).toBeGreaterThan(1)
     })
+  })
+
+  // 2026-12-28 — seen live: the panel listed a Moment bought minutes earlier while the count beside it was still the one
+  // from before it, because the summary is held at the edge for 5 min.
+  it("a binder re-read for something new reloads page 1 and asks for totals the edge has not stored", async () => {
+    searchParams = new URLSearchParams("wallet=0x10c3e0e964452821")
+    fetchMock.mockImplementation(async (input: unknown) => {
+      const url = String(input)
+      if (url.startsWith("/api/profile/me")) return json(200, { user: { id: "u" } })
+      if (url.startsWith("/api/wallet/arrivals")) return json(200, { checked: "updated", new_count: 1, count: 1, total_fmv_usd: 3.7, unpriced: 0, settling: 0, items: [{ moment_id: "5", edition_key: "297:9628", render_id: null, serial_number: 62, name: "Paul George", set_name: "Equinox", image_url: null, fmv_usd: 3.7, paid_usd: 3, method: "offer_accepted" }] })
+      if (url.startsWith("/api/collection-moments")) return json(200, { moments: [MOMENT()], wallet: "0x10c3e0e964452821", page: 1, total_count: 1, total_pages: 1, total_fmv: 60 })
+      if (url.startsWith("/api/wallet-summary")) return json(200, { wallet_fmv: 60 })
+      return json(200, {})
+    })
+    render(<CollectionTabClient />)
+    expect(await screen.findByRole("heading", { name: "1 new Moment" })).toBeTruthy()
+    const calls = () => fetchMock.mock.calls.map((c) => String(c[0]))
+    await waitFor(() => expect(calls().filter((u) => u.startsWith("/api/wallet-summary")).map((u) => u.includes("&changed="))).toEqual([false, true]))
+    expect(calls().filter((u) => /collection-moments.*&page=1&/.test(u)).length).toBeGreaterThan(1)
   })
 
   // 2026-09-26 — the client-error beacon recorded `unhandledrejection: SyntaxError:
