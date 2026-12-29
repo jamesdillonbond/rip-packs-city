@@ -151,9 +151,9 @@ describe("FmvDashboard — with data", () => {
 
   it("renders the tier-pulse section instead of its empty state", async () => {
     render(<FmvDashboard />)
-    await waitFor(() => expect(screen.queryByText(/No tier data available/i)).toBeNull())
     // both tiers surface as labels in the grouped collection block
-    expect(screen.getAllByText("Rare").length).toBeGreaterThan(0)
+    expect((await screen.findAllByText("Rare")).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/No tier data available/i)).toBeNull()
     expect(screen.getAllByText("Common").length).toBeGreaterThan(0)
   })
 })

@@ -1282,6 +1282,7 @@ describe("MarketClient — outbound clicks and chips", () => {
       const buy = Array.from(document.querySelectorAll('[tabindex="0"]')).find((n) =>
         /buy|view listing|topshot/i.test(n.textContent ?? ""),
       )
+      expect(buy, "the control this test uses did not render").toBeTruthy()
       if (buy) {
         fireEvent.click(buy)
         await waitFor(() => expect(trackOutbound).toHaveBeenCalled())
@@ -1300,6 +1301,7 @@ describe("MarketClient — outbound clicks and chips", () => {
       render(<MarketClient />)
       await screen.findByText("Damian Lillard")
       const buy = Array.from(document.querySelectorAll('[tabindex="0"]'))[0]
+      expect(buy, "the control this test uses did not render").toBeTruthy()
       if (buy) {
         fireEvent.keyDown(buy, { key: "Enter" })
         await waitFor(() => expect(open).toHaveBeenCalled())
@@ -1318,6 +1320,7 @@ describe("MarketClient — outbound clicks and chips", () => {
       render(<MarketClient />)
       await screen.findByText("Damian Lillard")
       const buy = Array.from(document.querySelectorAll('[tabindex="0"]'))[0]
+      expect(buy, "the control this test uses did not render").toBeTruthy()
       if (buy) {
         fireEvent.keyDown(buy, { key: "x" })
         expect(open).not.toHaveBeenCalled()
@@ -1331,6 +1334,7 @@ describe("MarketClient — outbound clicks and chips", () => {
     render(<MarketClient />)
     await screen.findByText("Damian Lillard")
     const chip = Array.from(document.querySelectorAll("button")).find((b) => b.textContent?.trim() === "RARE")
+    expect(chip, "the control this test uses did not render").toBeTruthy()
     if (chip) {
       fireEvent.click(chip)
       await waitFor(() => {

@@ -65,6 +65,7 @@ function submit(value: string) {
   const input = screen.getByRole("textbox") as HTMLInputElement
   fireEvent.change(input, { target: { value } })
   const form = input.closest("form")
+  expect(form, "the control this test uses did not render").toBeTruthy()
   if (form) fireEvent.submit(form)
   else fireEvent.keyDown(input, { key: "Enter", code: "Enter" })
 }

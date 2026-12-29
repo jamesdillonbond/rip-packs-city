@@ -151,6 +151,7 @@ describe("/profile: a failed seed is not an empty portfolio", () => {
     )
     try {
       render(<ProfileClient initialBio={null} initialWallets={[]} initialWalletCount={null} initialFailed />)
+      expect(screen.queryByText(COULD_NOT_LOAD)).toBeTruthy()
       await waitFor(() => expect(screen.queryByText(COULD_NOT_LOAD)).toBeNull())
     } finally {
       cleanup()

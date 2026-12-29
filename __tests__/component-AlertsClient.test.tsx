@@ -329,6 +329,7 @@ describe("AlertsClient — delivery channels", () => {
     const f = mount({ channels: () => json(200, { channels: [] }), write: () => json(200, { link: "https://t.me/x" }) })
     await waitFor(() => expect(document.body.textContent).toMatch(/telegram/i))
     const link = screen.getAllByRole("button").find((b) => /^link/i.test((b.textContent ?? "").trim()))
+    expect(link, "the control this test uses did not render").toBeTruthy()
     if (link) {
       fireEvent.click(link)
       await waitFor(() =>
@@ -341,6 +342,7 @@ describe("AlertsClient — delivery channels", () => {
     const f = mount()
     await waitFor(() => expect(document.body.textContent).toMatch(/telegram/i))
     const unlink = screen.getAllByRole("button").find((b) => /unlink/i.test(b.textContent ?? ""))
+    expect(unlink, "the control this test uses did not render").toBeTruthy()
     if (unlink) {
       fireEvent.click(unlink)
       await waitFor(() =>
@@ -531,6 +533,7 @@ describe("AlertsClient — the subscription form", () => {
     mount()
     await waitFor(() => expect(document.body.textContent).toMatch(/Blazers under \$10/))
     const edit = screen.getAllByRole("button").find((b) => /^edit$/i.test((b.textContent ?? "").trim()))
+    expect(edit, "the control this test uses did not render").toBeTruthy()
     if (edit) {
       fireEvent.click(edit)
       await waitFor(() => expect(document.body.textContent).toMatch(/Edit alert/))
@@ -549,6 +552,7 @@ describe("AlertsClient — the subscription form", () => {
     mount()
     await waitFor(() => expect(document.body.textContent).toMatch(/Blazers under \$10/))
     const edit = screen.getAllByRole("button").find((b) => /^edit$/i.test((b.textContent ?? "").trim()))
+    expect(edit, "the control this test uses did not render").toBeTruthy()
     if (edit) {
       fireEvent.click(edit)
       await waitFor(() => expect(document.body.textContent).toMatch(/Edit alert/))
@@ -563,6 +567,7 @@ describe("AlertsClient — the subscription form", () => {
     const f = mount()
     await waitFor(() => expect(document.body.textContent).toMatch(/Blazers under \$10/))
     const toggle = screen.getAllByRole("button").find((b) => /pause|resume|activate|deactivate/i.test(b.textContent ?? ""))
+    expect(toggle, "the control this test uses did not render").toBeTruthy()
     if (toggle) {
       fireEvent.click(toggle)
       await waitFor(() =>
@@ -631,6 +636,7 @@ describe("AlertsClient — the subscription form", () => {
     // only ever caught by asserting the PAYLOAD.
     for (const name of ["Jersey serial", "Last mint"]) {
       const chip = Array.from(document.querySelectorAll("button")).find((b) => (b.textContent ?? "").trim() === name)
+      expect(chip, "the control this test uses did not render").toBeTruthy()
       if (chip) fireEvent.click(chip)
     }
     fireEvent.click(saveBtn())
@@ -649,8 +655,10 @@ describe("AlertsClient — the subscription form", () => {
   it("toggles a badge filter into the payload", async () => {
     const f = mount()
     await waitFor(() => expect(document.body.textContent).toMatch(/New alert/))
-    const label = Array.from(document.querySelectorAll("label")).find((l) => (l.textContent ?? "").trim().startsWith("Badges"))
+    // A <div>, not a <label>: matched as a label until 2026-12-29, so the test found nothing and passed.
+    const label = Array.from(document.querySelectorAll("div")).find((l) => (l.textContent ?? "").trim() === "Badges")
     const badgeChip = label?.nextElementSibling?.querySelector("button") as HTMLElement | undefined
+    expect(badgeChip, "the control this test uses did not render").toBeTruthy()
     if (badgeChip) {
       fireEvent.click(badgeChip)
       fireEvent.click(saveBtn())
@@ -668,6 +676,7 @@ describe("AlertsClient — the subscription form", () => {
     const coll = Array.from(document.querySelectorAll("input")).find(
       (i) => /Type a collection/i.test((i as HTMLInputElement).placeholder ?? ""),
     ) as HTMLInputElement | undefined
+    expect(coll, "the control this test uses did not render").toBeTruthy()
     if (coll) {
       fireEvent.focus(coll)
       fireEvent.keyDown(coll, { key: "Enter" })

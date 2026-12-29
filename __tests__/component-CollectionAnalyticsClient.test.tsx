@@ -522,7 +522,8 @@ describe("CollectionAnalyticsClient — each card's failed branch precedes its e
 
   it("liquidity: says it could not load, not 'No liquidity data'", async () => {
     await withFailure("/api/analytics/fmv/liquidity-distribution")
-    await waitFor(() => expect(screen.queryByText(/No liquidity data/)).toBeNull())
+    await screen.findByText(/Couldn.t load the liquidity heatmap/)
+    expect(screen.queryByText(/No liquidity data/)).toBeNull()
   })
 
   it("liquidity: treats a 200 with no rows key as a failure, not as an empty market", async () => {
@@ -530,7 +531,8 @@ describe("CollectionAnalyticsClient — each card's failed branch precedes its e
     // this card is explicit about the difference.
     routes["/api/analytics/fmv/liquidity-distribution"] = () => json(200, {})
     render(<CollectionAnalyticsClient />)
-    await waitFor(() => expect(screen.queryByText(/No liquidity data/)).toBeNull())
+    await screen.findByText(/Couldn.t load the liquidity heatmap/)
+    expect(screen.queryByText(/No liquidity data/)).toBeNull()
   })
 
   it("liquidity: renders the bands when they load", async () => {
@@ -772,14 +774,16 @@ describe("CollectionAnalyticsClient — the thin-volume notice", () => {
     // our own health endpoint.
     routes["/api/ready"] = () => json(503, {})
     render(<CollectionAnalyticsClient />)
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    await waitFor(() => expect(fetchMock.mock.calls.some((c) => String(c[0]).includes("/api/ready"))).toBe(true))
+    await new Promise((r) => setTimeout(r, 20)) // let the answer land before asserting the caveat is absent
     expect(document.body.textContent).not.toMatch(/thin.volume/i)
   })
 
   it("declines when the health payload carries no row for this collection", async () => {
     routes["/api/ready"] = () => json(200, { per_collection: [{ slug: "nfl-all-day", sales_24h: 1 }] })
     render(<CollectionAnalyticsClient />)
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+    await waitFor(() => expect(fetchMock.mock.calls.some((c) => String(c[0]).includes("/api/ready"))).toBe(true))
+    await new Promise((r) => setTimeout(r, 20)) // let the answer land before asserting the caveat is absent
     expect(document.body.textContent).not.toMatch(/thin.volume/i)
   })
 
@@ -799,7 +803,8 @@ describe("CollectionAnalyticsClient — the thin-volume notice", () => {
     // produced by a performance fix.
     routes["/api/ready"] = () => json(200, { per_collection: [{ slug: "nba-top-shot", sales_24h: null, thin_volume: false }] })
     render(<CollectionAnalyticsClient />)
-    await waitFor(() => expect(document.body.textContent).toBeTruthy())
+    await waitFor(() => expect(fetchMock.mock.calls.some((c) => String(c[0]).includes("/api/ready"))).toBe(true))
+    await new Promise((r) => setTimeout(r, 20)) // let the answer land before asserting the caveat is absent
     expect(document.body.textContent).not.toMatch(/thin.volume ecosystem . analytics directional only/i)
   })
 })
@@ -1150,6 +1155,7 @@ describe("CollectionAnalyticsClient — market tables", () => {
       withFull()
       await waitFor(() => expect(kpiValue("Total Sales")).toBe("89,831"))
       const btn = Array.from(document.querySelectorAll("button")).find((b) => /csv|export/i.test(b.textContent ?? ""))
+      expect(btn, "the control this test uses did not render").toBeTruthy()
       if (btn) {
         fireEvent.click(btn)
         await waitFor(() => expect(created.length).toBeGreaterThan(0))
@@ -1169,6 +1175,7 @@ describe("CollectionAnalyticsClient — market tables", () => {
       render(<CollectionAnalyticsClient />)
       await waitFor(() => expect(kpiValue("Total Sales")).toBe("89,831"))
       const btn = Array.from(document.querySelectorAll("button")).find((b) => /csv|export/i.test(b.textContent ?? ""))
+      expect(btn, "the control this test uses did not render").toBeTruthy()
       if (btn) fireEvent.click(btn)
       await new Promise((r) => setTimeout(r, 20))
       expect(created.length).toBe(0)
@@ -1234,13 +1241,14 @@ describe("CollectionAnalyticsClient — populated cards", () => {
     routes["/api/analytics/fmv/liquidity-distribution"] = () =>
       json(200, { rows: [{ collection: "allday", l5: 1, l4: 1, l3: 1, l2: 1, l1: 1, l0: 0, cold: 0, total: 5, high_conf_total_fmv: 10 }] })
     render(<CollectionAnalyticsClient />)
-    await waitFor(() => expect(document.body.textContent).toMatch(/liquidity/i))
+    await screen.findByText(/No liquidity data for this collection/)
   })
 
   it("reports pack EV once the collection has tracked packs", async () => {
     routes["/api/analytics/packs/summary"] = () => json(200, PACK_EV)
     render(<CollectionAnalyticsClient />)
-    await waitFor(() => expect(screen.queryByText(/not yet available for this collection/)).toBeNull())
+    await waitFor(() => expect(document.body.textContent).toMatch(/1\.35/))
+    expect(screen.queryByText(/not yet available for this collection/)).toBeNull()
   })
 
   it("says pack analytics are unavailable when the collection has none", async () => {

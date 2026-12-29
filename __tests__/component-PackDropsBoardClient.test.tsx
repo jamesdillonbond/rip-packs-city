@@ -120,6 +120,7 @@ describe("PackDropsBoardClient", () => {
     const { container } = render(<PackDropsBoardClient initialDrops={[drop()]} initialFetchedAt={null} />)
     await waitFor(() => expect(fetchFn).toHaveBeenCalled())
     const copyBtn = [...container.querySelectorAll("button")].find((b) => /copy/i.test(b.textContent ?? ""))
+    expect(copyBtn, "the control this test uses did not render").toBeTruthy()
     if (copyBtn) {
       fireEvent.click(copyBtn)
       await waitFor(() => expect(writeText).toHaveBeenCalled())

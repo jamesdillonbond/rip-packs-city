@@ -127,6 +127,7 @@ describe("CollectionSetsClient — failure states", () => {
     render(<CollectionSetsClient collection="nba-top-shot" />)
     await waitFor(() => expect(document.body.textContent).toMatch(/TAKING TOO LONG/))
     const retry = screen.getAllByRole("button").find((b) => /retry|try again/i.test(b.textContent ?? ""))
+    expect(retry, "the control this test uses did not render").toBeTruthy()
     if (retry) {
       fireEvent.click(retry)
       await waitFor(() => expect(document.body.textContent).toMatch(/Archive Set/))
@@ -174,6 +175,7 @@ describe("CollectionSetsClient — the inline expand (per-set detail)", () => {
   const expand = async () => {
     await waitFor(() => expect(document.body.textContent).toMatch(/Archive Set/))
     const btn = screen.getAllByRole("button").find((b) => /^(expand|preview|hide|show)/i.test((b.textContent ?? "").trim()))
+    expect(btn, "the control this test uses did not render").toBeTruthy()
     if (btn) fireEvent.click(btn)
     return btn
   }
@@ -216,12 +218,14 @@ describe("CollectionSetsClient — the inline expand (per-set detail)", () => {
   it("loads per-set detail on expand", async () => {
     const f = mountDetail(() => json(200, RESP({ sets: [SET({ owned: [PIECE({ playerName: "Detail Player" })] })] })))
     const btn = await expand()
+    expect(btn, "the control this test uses did not render").toBeTruthy()
     if (btn) await waitFor(() => expect(f.mock.calls.some((c) => String(c[0]).includes("&set="))).toBe(true))
   })
 
   it("falls back to the inline preview when the detail read fails", async () => {
     mountDetail(() => json(500, {}, false))
     const btn = await expand()
+    expect(btn, "the control this test uses did not render").toBeTruthy()
     if (btn) {
       // The list-level row still has its own owned/missing preview, so the expand must show
       // that rather than an empty grid.
@@ -232,6 +236,7 @@ describe("CollectionSetsClient — the inline expand (per-set detail)", () => {
   it("falls back to the inline preview when the detail fetch throws", async () => {
     mountDetail(() => { throw new Error("detail network down") })
     const btn = await expand()
+    expect(btn, "the control this test uses did not render").toBeTruthy()
     if (btn) await waitFor(() => expect(document.body.textContent).toMatch(/Archive Set/))
   })
 
@@ -244,6 +249,7 @@ describe("CollectionSetsClient — the inline expand (per-set detail)", () => {
     render(<CollectionSetsClient collection="laliga-golazos" />)
     await waitFor(() => expect(document.body.textContent).toMatch(/Archive Set/))
     const btn = screen.getAllByRole("button").find((b) => /^(expand|preview|hide|show)/i.test((b.textContent ?? "").trim()))
+    expect(btn, "the control this test uses did not render").toBeTruthy()
     if (btn) {
       fireEvent.click(btn)
       await waitFor(() => expect(document.body.textContent).toMatch(/Archive Set/))
@@ -373,6 +379,7 @@ describe("CollectionSetsClient — the tracker", () => {
     expect(document.body.textContent).toMatch(/Stephen Curry/)
 
     const close = Array.from(document.querySelectorAll("button")).find((b) => /✕|×|close/i.test(b.textContent ?? ""))
+    expect(close, "the control this test uses did not render").toBeTruthy()
     if (close) {
       fireEvent.click(close)
       await waitFor(() => expect(document.body.textContent).not.toMatch(/Stephen Curry/))
@@ -385,6 +392,7 @@ describe("CollectionSetsClient — the tracker", () => {
     fireEvent.click(screen.getAllByRole("button").find((b) => (b.textContent ?? "").trim() === "VIEW")!)
     await waitFor(() => expect(document.body.textContent).toMatch(/Stephen Curry/))
     const backdrop = document.querySelector('[style*="position: fixed"]')
+    expect(backdrop, "the control this test uses did not render").toBeTruthy()
     if (backdrop) {
       fireEvent.click(backdrop)
       await waitFor(() => expect(document.body.textContent).not.toMatch(/Stephen Curry/))

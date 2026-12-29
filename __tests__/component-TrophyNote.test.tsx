@@ -225,12 +225,11 @@ describe("TrophyNoteEditor", () => {
   it("re-syncs when the parent swaps the trophy in this slot", () => {
     // Reorder and repin both change which Moment a slot holds. Without the
     // effect, the editor would keep offering the PREVIOUS trophy's caption.
-    const { container, rerender } = render(<TrophyNoteEditor slot={1} note="first" />)
+    const { rerender } = render(<TrophyNoteEditor slot={1} note="first" />)
     rerender(<TrophyNoteEditor slot={1} note="second" />)
     fireEvent.click(screen.getByRole("button", { name: /EDIT CAPTION/i }))
     expect(
       (screen.getByLabelText(/Caption for trophy slot 1/i) as HTMLInputElement).value,
     ).toBe("second")
-    expect(container).toBeTruthy()
   })
 })

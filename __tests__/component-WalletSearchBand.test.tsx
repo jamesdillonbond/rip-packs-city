@@ -291,7 +291,8 @@ describe("WalletSearchBand", () => {
   it("renders NOTHING for a signed-in visitor — we already know their wallet", async () => {
     auth.user = { id: "u1" }
     const { container } = render(<WalletSearchBand scope="collection" collectionId="nba-top-shot" />)
-    await waitFor(() => expect(container.querySelector("input")).toBeNull())
+    await new Promise((r) => setTimeout(r, 20)) // let every answer land: absence is also true before the first one
+    expect(container.querySelector("input")).toBeNull()
     // Assert the ABSENCE of the whole section, not just of the input: the copy
     // ("What's your collection worth?") is the half the user asked to remove.
     expect(container.querySelector("[data-rpc-wallet-band]")).toBeNull()

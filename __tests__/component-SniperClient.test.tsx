@@ -354,7 +354,8 @@ describe("SniperClient — the Moments|Packs sub-toggle", () => {
     warm = { data: feed(), loading: false, error: null, refresh: vi.fn() }
     render(<SniperClient />)
 
-    await waitFor(() => expect(screen.queryByTestId("pack-sniper")).toBeNull())
+    await screen.findAllByText(/Damian Lillard/i)
+    expect(screen.queryByTestId("pack-sniper")).toBeNull()
   })
 
   it("mounts the pack sniper LOCKED to this collection on ?section=packs", async () => {
@@ -386,7 +387,8 @@ describe("SniperClient — the Moments|Packs sub-toggle", () => {
     warm = { data: feed(), loading: false, error: null, refresh: vi.fn() }
     render(<SniperClient />)
 
-    await waitFor(() => expect(screen.queryByTestId("pack-sniper")).toBeNull())
+    await screen.findAllByText(/Damian Lillard/i)
+    expect(screen.queryByTestId("pack-sniper")).toBeNull()
   })
 })
 
@@ -1248,7 +1250,8 @@ describe("SniperClient — the Fast Break deep link", () => {
   it("shows no banner at all without a deep link", async () => {
     warm = { data: feed(), loading: false, error: null, refresh: vi.fn() }
     render(<SniperClient />)
-    await waitFor(() => expect(screen.queryByRole("button", { name: /Dismiss Fast Break/i })).toBeNull())
+    await screen.findAllByText(/Damian Lillard/i)
+    expect(screen.queryByRole("button", { name: /Dismiss Fast Break/i })).toBeNull()
   })
 })
 
@@ -1414,6 +1417,7 @@ describe("SniperClient — a row navigates to the asset it names", () => {
     render(<SniperClient />)
     const card = (await screen.findAllByText(/Damian Lillard/i))[0].closest(".rpc-card") as HTMLElement
     const inner = card.querySelector("a,button")
+    expect(inner, "the control this test uses did not render").toBeTruthy()
     if (inner) {
       routerPush.mockClear()
       fireEvent.click(inner)
@@ -1646,6 +1650,7 @@ describe("SniperClient — the desktop row's media and buy controls", () => {
     const buy = Array.from(document.querySelectorAll("a")).find((a) =>
       (a.getAttribute("href") ?? "").includes("nbatopshot.com/listing/111"),
     )
+    expect(buy, "the control this test uses did not render").toBeTruthy()
     if (buy) {
       routerPush.mockClear()
       fireEvent.click(buy)
@@ -1778,6 +1783,7 @@ describe("SniperClient — the mobile card's own media and buy controls", () => 
     const link = Array.from(document.querySelectorAll("a")).find((a) =>
       /View Listing|Dapper/i.test(a.textContent ?? ""),
     )
+    expect(link, "the control this test uses did not render").toBeTruthy()
     if (link) {
       routerPush.mockClear()
       fireEvent.click(link)

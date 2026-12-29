@@ -421,7 +421,7 @@ export default function CollectionMomentTable(props: {
                         {row.playerName}
                       </Link>
                     ) : (
-                      <span className="font-semibold text-[color:var(--rpc-text-primary)] text-sm leading-snug min-w-0 line-clamp-2">{row.playerName}</span>
+                      <span className="font-semibold text-[color:var(--rpc-text-primary)] text-sm leading-snug min-w-0 line-clamp-2">—</span>
                     )}
                     {/* The disclosure control (#196): the card click stays as a mouse
                         convenience, but a role="button" card containing links is axe
@@ -703,7 +703,7 @@ export default function CollectionMomentTable(props: {
                                     <Link
                                       href={momentRowHref(collectionSlug, row)}
                                       prefetch={false}
-                                      aria-label={"Open " + (row.playerName ?? (isPinnacle ? "pin" : "moment")) + (isPinnacle ? " pin" : " moment")}
+                                      aria-label={"Open " + (row.playerName ? row.playerName + " " : "") + (isPinnacle ? "pin" : "moment")}
                                       className="rounded flex items-center justify-center cursor-pointer"
                                       style={{ /* labelOn/accentFill: white on the brand red reads 4.36:1, on the other accents 2.2–4.0:1 */ width: 48, height: 64, background: accentFill(accent), color: labelOn(accent), fontFamily: "var(--font-display)", fontWeight: 900, fontSize: 16, letterSpacing: "0.04em" }}
                                       onClick={function(e) { e.stopPropagation() }}
@@ -715,7 +715,7 @@ export default function CollectionMomentTable(props: {
                                   if (!thumbUrl) return fallback
                                   return (
                                     <ThumbnailPreview thumbUrl={thumbUrl} playerName={row.playerName} tierColor={tierColorForPrev}>
-                                      <Link href={momentRowHref(collectionSlug, row)} prefetch={false} aria-label={"Open " + (row.playerName ?? (isPinnacle ? "pin" : "moment")) + (isPinnacle ? " pin" : " moment")} onClick={function(e) { e.stopPropagation() }} style={{ display: "inline-block", lineHeight: 0 }}>
+                                      <Link href={momentRowHref(collectionSlug, row)} prefetch={false} aria-label={"Open " + (row.playerName ? row.playerName + " " : "") + (isPinnacle ? "pin" : "moment")} onClick={function(e) { e.stopPropagation() }} style={{ display: "inline-block", lineHeight: 0 }}>
                                       <img
                                         src={thumbUrl}
                                         alt={row.playerName}
@@ -756,7 +756,7 @@ export default function CollectionMomentTable(props: {
                                   {row.playerName}
                                 </Link>
                               ) : (
-                                <span>{row.playerName}</span>
+                                <span>—</span>
                               )}
                             </div>
                             <div className="mt-1 flex flex-wrap gap-1 items-center">

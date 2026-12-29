@@ -329,7 +329,8 @@ describe("CollectionMomentTable", () => {
         {...baseProps({ filteredRows: [row({ momentId: "3", playerName: null, setName: null, tier: null })], rowsCount: 1 })}
       />
     )
-    expect(container).toBeTruthy()
+    expect(container.querySelector('[aria-label="Open moment"]')).toBeTruthy()
+    expect(container.textContent).not.toMatch(/\b(null|undefined|NaN)\b/)
   })
 })
 

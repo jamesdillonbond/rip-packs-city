@@ -184,6 +184,7 @@ afterEach(() => {
  */
 async function revealSectionForm() {
   const link = await screen.findByRole("button", { name: /add one here/i }).catch(() => null)
+  expect(link, "the control this test uses did not render").toBeTruthy()
   if (link) fireEvent.click(link)
 }
 
@@ -1133,10 +1134,11 @@ async function openAddForm(over: Record<string, unknown> = {}) {
     })
     fireEvent.change(box, { target: { value: "63p1oKqkAQ9sQD55iApNRkVL2XzYtASwKjCdSSNEGEhY" } })
     fireEvent.click(submit)
-    await waitFor(() => {
-      const resolve = fetchMock.mock.calls.find((c) => String(c[0]).includes("resolve-and-associate"))
-      expect(resolve).toBeUndefined()
-    })
+    // Wait for the save itself first: "never called" is also true the instant before anything is sent.
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.some((c) => String(c[0]).includes("saved-wallets") && (c[1] as RequestInit)?.method === "POST")).toBe(true),
+    )
+    expect(fetchMock.mock.calls.some((c) => String(c[0]).includes("resolve-and-associate"))).toBe(false)
   })
 
   it("does NOT lowercase a base58 address — base58 is case-sensitive", async () => {
@@ -1150,7 +1152,8 @@ async function openAddForm(over: Record<string, unknown> = {}) {
       const post = fetchMock.mock.calls.find(
         (c) => String(c[0]).includes("saved-wallets") && (c[1] as RequestInit)?.method === "POST",
       )
-      if (post) expect(String((post[1] as RequestInit).body)).toContain(addr)
+      expect(post, "the Candy save was never sent").toBeTruthy()
+      expect(String((post![1] as RequestInit).body)).toContain(addr)
     })
   })
 })
@@ -1775,6 +1778,7 @@ describe("DashboardClient — stats retry and the indexing poll", () => {
       await vi.advanceTimersByTimeAsync(50)
       {
         const reveal = screen.queryByRole("button", { name: /add one here/i })
+        expect(reveal, "the control this test uses did not render").toBeTruthy()
         if (reveal) fireEvent.click(reveal)
       }
       const box = screen.getAllByPlaceholderText(ADD_WALLET_FIELD)[0]
@@ -1814,6 +1818,7 @@ describe("DashboardClient — stats retry and the indexing poll", () => {
       await vi.advanceTimersByTimeAsync(50)
       {
         const reveal = screen.queryByRole("button", { name: /add one here/i })
+        expect(reveal, "the control this test uses did not render").toBeTruthy()
         if (reveal) fireEvent.click(reveal)
       }
       const box = screen.getAllByPlaceholderText(ADD_WALLET_FIELD)[0]
@@ -1822,7 +1827,9 @@ describe("DashboardClient — stats retry and the indexing poll", () => {
       await vi.advanceTimersByTimeAsync(200)
       routes["/api/profile/saved-wallets"] = () => json(503, {})
       await vi.advanceTimersByTimeAsync(22_000)
-      expect(document.body.textContent).toBeTruthy()
+      // The poll really ticked through the 503s, and the page is still usable.
+      expect(fetchMock.mock.calls.filter((c) => String(c[0]).includes("saved-wallets")).length).toBeGreaterThan(2)
+      expect(screen.getAllByRole("button").length).toBeGreaterThan(0)
     } finally {
       vi.useRealTimers()
     }
@@ -2458,9 +2465,10 @@ describe("DashboardClient — modal callbacks", () => {
     routes["/api/profile/verify-challenge"] = () => json(200, { challenge: CHALLENGE(), target: TARGET })
     searchParams = new URLSearchParams("verify=0xmine")
     render(<DashboardClient />)
-    await waitFor(() => expect(fetchMock.mock.calls.some((c) => String(c[0]).includes("verify-challenge"))).toBe(true))
+    await screen.findByRole("dialog")
     fireEvent.keyDown(window, { key: "Escape" })
-    await waitFor(() => expect(document.body.textContent).toBeTruthy())
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    expect(fetchMock.mock.calls.some((c) => String(c[0]).includes("verify-challenge/check"))).toBe(false)
   })
 
   it("confirms verification and reloads", async () => {

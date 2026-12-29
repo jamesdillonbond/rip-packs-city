@@ -335,9 +335,8 @@ describe("EarlyAccessClient — the on-chain nudge is advisory and must stay so"
     fireEvent.change(walletBox(), { target: { value: "0xnope" } })
     fireEvent.blur(walletBox())
 
-    await waitFor(() => {
-      expect(fetchMock.mock.calls.some((c) => String(c[0]) === "/api/wallet-search")).toBe(false)
-    })
+    await new Promise((r) => setTimeout(r, 20)) // let every answer land: absence is also true before the first one
+    expect(fetchMock.mock.calls.some((c) => String(c[0]) === "/api/wallet-search")).toBe(false)
   })
 
   it("clears a stale warning as soon as the field is edited", async () => {

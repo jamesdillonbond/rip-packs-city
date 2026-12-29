@@ -121,6 +121,7 @@ describe("DashboardAlertsClient", () => {
     const f = mount()
     await waitFor(() => expect(document.body.textContent).toMatch(/Damian Lillard/))
     const toggle = screen.getAllByRole("button").find((b) => /pause|resume|active|enable|disable/i.test(b.textContent ?? ""))
+    expect(toggle, "the control this test uses did not render").toBeTruthy()
     if (toggle) {
       fireEvent.click(toggle)
       await waitFor(() =>
@@ -133,6 +134,7 @@ describe("DashboardAlertsClient", () => {
     mount({ write: () => json(500, { error: "could not update alert" }, false) })
     await waitFor(() => expect(document.body.textContent).toMatch(/Damian Lillard/))
     const toggle = screen.getAllByRole("button").find((b) => /pause|resume|active|enable|disable/i.test(b.textContent ?? ""))
+    expect(toggle, "the control this test uses did not render").toBeTruthy()
     if (toggle) {
       fireEvent.click(toggle)
       await waitFor(() => expect(document.body.textContent).toMatch(/could not update alert/))
@@ -497,6 +499,7 @@ describe("DashboardAlertsClient", () => {
     fireEvent.change(screen.getByPlaceholderText("you@example.com"), { target: { value: "t@example.test" } })
     const radios = Array.from(document.querySelectorAll('input[type="radio"]')) as HTMLInputElement[]
     const telegram = radios.find((r) => /telegram/i.test(r.parentElement?.textContent ?? ""))
+    expect(telegram, "the control this test uses did not render").toBeTruthy()
     if (telegram) {
       fireEvent.click(telegram)
       await waitFor(() => expect(screen.queryByPlaceholderText("you@example.com")).toBeNull())
@@ -515,6 +518,7 @@ describe("DashboardAlertsClient", () => {
     const f = await pickAndConfigure()
     const radios = Array.from(document.querySelectorAll('input[type="radio"]')) as HTMLInputElement[]
     const pct = radios.find((r) => /discount|below fmv|%/i.test(r.parentElement?.textContent ?? ""))
+    expect(pct, "the control this test uses did not render").toBeTruthy()
     if (pct) {
       fireEvent.click(pct)
       await waitFor(() => expect(screen.queryByPlaceholderText("20")).toBeTruthy())
@@ -536,6 +540,7 @@ describe("DashboardAlertsClient", () => {
     await pickAndConfigure()
     const radios = Array.from(document.querySelectorAll('input[type="radio"]')) as HTMLInputElement[]
     const pct = radios.find((r) => /discount|below fmv|%/i.test(r.parentElement?.textContent ?? ""))
+    expect(pct, "the control this test uses did not render").toBeTruthy()
     if (pct) {
       fireEvent.click(pct)
       await waitFor(() => expect(screen.queryByPlaceholderText("20")).toBeTruthy())
@@ -554,6 +559,7 @@ describe("DashboardAlertsClient", () => {
     const back = Array.from(document.querySelectorAll(".rpc-al-modal button")).find(
       (b) => /back|change|←/i.test(b.textContent ?? ""),
     ) as HTMLButtonElement | undefined
+    expect(back, "the control this test uses did not render").toBeTruthy()
     if (back) {
       fireEvent.click(back)
       await waitFor(() => expect(screen.getByPlaceholderText(/Player name, set name/)).toBeTruthy())
@@ -713,7 +719,8 @@ describe("CollectionProfileClient", () => {
       throw new Error("network down")
     }))
     render(<CollectionProfileClient collection="nba-top-shot" username="trevor" />)
-    await waitFor(() => expect(document.body.textContent ?? "").not.toMatch(/^$/))
+    await waitFor(() => expect(document.body.textContent).toMatch(/couldn.t load/i))
+    await new Promise((r) => setTimeout(r, 20)) // let every answer land: absence is also true before the first one
     expect(document.body.textContent).not.toMatch(/hasn.t pinned|no trophies yet/i)
   })
 
@@ -769,6 +776,7 @@ describe("CollectionProfileClient", () => {
     mount()
     await waitFor(() => expect(document.body.textContent).toMatch(/Damian Lillard/))
     const img = Array.from(document.querySelectorAll("img")).find((i) => (i as HTMLImageElement).alt === "Damian Lillard") as HTMLImageElement | undefined
+    expect(img, "the control this test uses did not render").toBeTruthy()
     if (img) {
       fireEvent.error(img)
       expect(img.style.opacity).toBe("0.3")
@@ -792,6 +800,7 @@ describe("CollectionProfileClient", () => {
     mount({ bio: () => json(200, { bio: { display_name: "Trevor", avatar_url: "https://example.test/a.png" } }) })
     await waitFor(() => expect(document.body.textContent).toMatch(/Trevor/))
     const avatar = Array.from(document.querySelectorAll("img")).find((i) => (i as HTMLImageElement).alt === "trevor") as HTMLImageElement | undefined
+    expect(avatar, "the control this test uses did not render").toBeTruthy()
     if (avatar) {
       fireEvent.error(avatar)
       await waitFor(() => expect(document.body.textContent).toMatch(/T/))
@@ -807,6 +816,7 @@ describe("CollectionProfileClient", () => {
     const f = mount()
     await waitFor(() => expect(document.body.textContent).toMatch(/EDIT BIO/))
     const avatar = document.querySelector("[style*='border-radius: 50%']") ?? document.querySelector("img")
+    expect(avatar, "the control this test uses did not render").toBeTruthy()
     if (avatar) fireEvent.click(avatar)
     expect(f.mock.calls.some((c) => (c[1] as RequestInit | undefined)?.method === "POST")).toBe(false)
   })
@@ -947,6 +957,7 @@ describe("CollectionProfileClient", () => {
     fireEvent.click(screen.getAllByRole("button").find((b) => /edit bio/i.test(b.textContent ?? ""))!)
     await waitFor(() => expect(document.body.textContent).toMatch(/CANCEL/))
     const save = screen.getAllByRole("button").find((b) => /save/i.test(b.textContent ?? ""))
+    expect(save, "the control this test uses did not render").toBeTruthy()
     if (save) {
       fireEvent.click(save)
       await waitFor(() =>

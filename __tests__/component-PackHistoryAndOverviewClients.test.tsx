@@ -579,10 +579,11 @@ describe("PackHistoryClient", () => {
   it("filters by collection", async () => {
     const f = mount()
     await waitFor(() => expect(document.body.textContent).toMatch(/Series 5 Base/))
-    const tab = screen.getAllByRole("button").find((b) => /^NBA Top Shot$/i.test((b.textContent ?? "").trim()))
+    const tab = screen.getAllByRole("button").find((b) => /^NBA Top Shot/i.test((b.textContent ?? "").trim()))
+    expect(tab, "the control this test uses did not render").toBeTruthy()
     if (tab) {
       fireEvent.click(tab)
-      await waitFor(() => expect(f.mock.calls.some((c) => /collection=/.test(String(c[0])))).toBe(true))
+      await waitFor(() => expect(f.mock.calls.some((c) => /collection=nba_top_shot\b/.test(String(c[0])))).toBe(true))
     }
   })
 

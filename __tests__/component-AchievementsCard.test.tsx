@@ -85,9 +85,10 @@ describe("AchievementsCard", () => {
   })
 
   it("does not fetch when ownerKey is empty (guard) and clears the loading skeleton", async () => {
-    render(<AchievementsCard ownerKey="" />)
+    const { container } = render(<AchievementsCard ownerKey="" />)
     // load() returns before fetching; the skeleton clears once loading settles.
-    await waitFor(() => expect(fetchMock).not.toHaveBeenCalled())
+    await waitFor(() => expect(container.querySelector(".animate-pulse")).toBeNull())
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
   // ⚠⚠ THESE TWO TESTS WERE INVERTED ON 2026-08-26. They did not merely miss the

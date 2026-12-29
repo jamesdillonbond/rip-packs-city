@@ -155,6 +155,7 @@ describe("TransactionHistoryClient — the three-state ladder", () => {
 
     const buttons = screen.queryAllByRole("button")
     const sells = buttons.find((b) => /sell/i.test(b.textContent ?? ""))
+    expect(sells, "the control this test uses did not render").toBeTruthy()
     if (sells) {
       fireEvent.click(sells)
       await waitFor(() =>
@@ -244,7 +245,8 @@ describe("TransactionHistoryClient — filters, wallets and paging", () => {
     render(<TransactionHistoryClient />)
     await waitFor(() => expect(document.body.textContent).toMatch(/Damian Lillard/))
 
-    const second = screen.getAllByRole("button").find((b) => /0xsecond/i.test(b.textContent ?? ""))
+    const second = screen.getAllByRole("button").find((b) => (b.textContent ?? "").trim() === "0xseco…cond")
+    expect(second, "the control this test uses did not render").toBeTruthy()
     if (second) {
       fireEvent.click(second)
       await waitFor(() =>
