@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-29 · 8:14 PM PT — ⚡ DB — three hourly-or-faster jobs stop re-reading everything to find a handful of rows (Cowork cloud; Trevor: "Keep going")
+
+- **DB (live 8:09 PM):** `apply_fmv_thin_sales_guard` starts from editions given an uncapped price over $200 in the last 2 days instead of looking up the newest price of all 124k editions. 666k → 72k blocks a call; it was killed at 30 s in 10 of 62 runs on 12-29. Same rows checked live: 67 of 68, none extra; the 68th was 3 days old, already examined on every tick since, and is examined again when the 7-day refresh rewrites it. `total_examined` / `skipped_already_capped` now count that window. Migration `20261230040958`, pin + planted-defect check.
+- **Route:** Steps 5 (editions with no price) and 5b (prices past 7 days) run about once an hour instead of three times. 5b failed at its 60 s limit in 7 of 62 runs. Keyed on the last SUCCESS in `pipeline_runs`, so a failure retries on the next tick and a moved cron cannot switch them off. A skipped step reports `backfill` / `uncovered_census` / `historical_fallback` as null, never 0.
+- **Sold packs (live 8:13 PM):** `rpc-sold-pack-pull-seed` re-read every pack sale of all 74 saved wallets each hour to add ~3 packs (38–134 s a run, 3 of 24 killed). New `refresh_sold_pack_work_recent()` reads 3 days of sales, all sales of a wallet saved in the last 2 days, and newly opened boxes: 0.2 s. The full walk runs once a day. Replayed over the last 3 days: 607 packs added, 0 missed. Migration `20261230041355`, new pin.
+- **Not a bug, noted:** 24 editions (21 UFC, 3 Top Shot) come back as `historical_fallback` candidates every run. Their price is withheld on purpose (UFC: no live ask and no sale in a year; the other three: over $10,000 without enough sales).
+- **Revert:** guard — re-run the function block of `20261029154358…`; sold packs — re-run the `run_seed_sold_pack_pulls` block of `20261127233707…`, then `DROP FUNCTION public.refresh_sold_pack_work_recent();`; route — `git revert` the commit titled "FMV recalc: slow whole-catalogue steps run hourly".
+
 ### 2026-12-29 · 8:44 PM PT — 📝 docs — prepared, NOT applied: All Day rip EV counts the copies actually left (Cowork cloud; Trevor 8:01 PM: "Keep going")
 
 - **Why:** All Day's rip EV is tier-median price x minted circulation. Against what opened packs paid: 7168 $16.70 shown / $2.17 paid, 7130 $36.10 / $17.89, 7137 $1.69 / $0.85, 1541 $1.42 / $1.05. The source's own counts for the opened copies give $2.50, $15.21, $0.95, $1.03.
