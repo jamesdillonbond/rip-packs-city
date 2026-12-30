@@ -1,0 +1,715 @@
+diff --git a/__tests__/db-invariants-drift-guard.test.ts b/__tests__/db-invariants-drift-guard.test.ts
+index 000d418..9326358 100644
+--- a/__tests__/db-invariants-drift-guard.test.ts
++++ b/__tests__/db-invariants-drift-guard.test.ts
+@@ -1504,6 +1504,14 @@ const PINS = [
+     migration:
+       "supabase/migrations/20261107212800_audit_20261107_flow_height_estimate_anchors_on_the_chain_feed_too.sql",
+   },
++  {
++    // Added 2026-12-29. An All Day pack is valued from the copies still in unopened packs: only
++    // 'atlas_remaining' pools, an unpriced edition is reported and never averaged in as $0, and a pool
++    // unread for 7 days retires its row so the older estimate returns.
++    fn: "refresh_allday_pack_copies_left_ev",
++    test: "supabase/tests/refresh_allday_pack_copies_left_ev.sql",
++    migration: "supabase/migrations/20261230042000_audit_20261229_allday_pack_ev_counts_copies_left.sql",
++  },
+   {
+     // Added 2026-10-10 (#188). A Top Shot box / case is valued as the sum of what it yields:
+     // observed recipes (a partly-named box never shapes one), container-only inner packs priced
+@@ -1599,7 +1607,7 @@ const PINS = [
+     // v45 (2026-12-22): the tab totals' EXISTS against matched was a nested loop; skipped with no filter, hashed with one.
+     // 2026-12-29: v46, a 'held' read skips the packs the wallet's own rows settle.
+     // Same evening (Trevor): v47, p_sort ev_ask_desc / ev_ask_asc; All Day's rip EV is its pack page's.
+-    migration: "supabase/migrations/20261230030727_audit_20261229_pack_ev_whole_lists_and_ev_over_ask.sql",
++    migration: "supabase/migrations/20261230042000_audit_20261229_allday_pack_ev_counts_copies_left.sql",
+   },
+   {
+     // Added 2026-09-18 with the sibling above: the hero totals (packs_sold,
+diff --git a/__tests__/edge-atlas-distributions.test.ts b/__tests__/edge-atlas-distributions.test.ts
+index 6363775..c87cd40 100644
+--- a/__tests__/edge-atlas-distributions.test.ts
++++ b/__tests__/edge-atlas-distributions.test.ts
+@@ -264,6 +264,20 @@ describe("walks are all-or-nothing — a partial list or pool is never returned"
+     expect(r.editionIds).toEqual(["10", "11"])
+     expect((d.sent[0].body as { distributionId: string }).distributionId).toBe("7148")
+   })
++  it("keeps each edition's copy counts, a missing one as null and a real 0 as 0 (2026-12-29)", async () => {
++    const d = deps([{ status: 200, body: JSON.stringify({ totalCount: "3", editions: [
++      { editionId: "10", originalCount: "499", remainingCount: "0" },
++      { editionId: "11", originalCount: "500", remainingCount: "26" },
++      { editionId: "12", originalCount: "500" },
++    ] }) }])
++    const r = await fetchDistributionEditionIds("nfl", "7168", d)
++    if (!r.ok) throw new Error(r.error)
++    expect(r.editions).toEqual([
++      { editionId: "10", originalCount: 499, remainingCount: 0 },
++      { editionId: "11", originalCount: 500, remainingCount: 26 },
++      { editionId: "12", originalCount: 500, remainingCount: null },
++    ])
++  })
+   it("a pool page short of totalCount fails rather than returning a partial pool", async () => {
+     const d = deps([
+       { status: 200, body: JSON.stringify({ editions: [{ editionId: "10" }], totalCount: "3" }) },
+diff --git a/__tests__/edge-pack-ev-supply-weighted.test.ts b/__tests__/edge-pack-ev-supply-weighted.test.ts
+index c2f75bc..31b549a 100644
+--- a/__tests__/edge-pack-ev-supply-weighted.test.ts
++++ b/__tests__/edge-pack-ev-supply-weighted.test.ts
+@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest"
+ import { readFileSync, readdirSync } from "node:fs"
+ import path from "node:path"
+ import {
++  copiesLeftWeights,
+   computeDepletionPct,
+   supplyWeightPool,
+   weightedMeanEv,
+@@ -285,6 +286,42 @@ describe("edge-fn source-drift guard — the copies cannot silently diverge", ()
+   })
+ })
+ 
++describe("copiesLeftWeights — weight by what is still in unopened packs (2026-12-29)", () => {
++  const ed = (originalCount: number | null, remainingCount: number | null) => ({ originalCount, remainingCount })
++  it("weights by copies left; an edition with none left weighs exactly 0", () => {
++    const v = copiesLeftWeights([ed(600, 0), ed(300, 40), ed(100, 10)], 500, 2)
++    expect(v).toEqual({ ok: true, weights: [0, 1, 0.25], remainingTotal: 50, originalTotal: 1000 })
++  })
++  it("one copy left beside millions never rounds down to 'none left'", () => {
++    const v = copiesLeftWeights([ed(5_000_000, 5_000_000), ed(1, 1)], 5_000_001, 1)
++    if (!v.ok) throw new Error(v.reason)
++    expect(v.weights[1]).toBe(0.000001)
++  })
++  it("an edition whose count is unknown refuses the whole pool: unknown is not 0", () => {
++    expect(copiesLeftWeights([ed(50, 5), ed(50, null)], 100, 1)).toEqual({ ok: false, reason: "counts_missing" })
++    expect(copiesLeftWeights([ed(50, 5), ed(null, 5)], 100, 1)).toEqual({ ok: false, reason: "counts_missing" })
++    expect(copiesLeftWeights([ed(50, 60)], 50, 1)).toEqual({ ok: false, reason: "counts_missing" })
++  })
++  it("half a drop is not the drop (dist 1113: 26,000 listed of 6,500 packs x 8)", () => {
++    expect(copiesLeftWeights([ed(26_000, 2_128)], 6_500, 8)).toEqual({ ok: false, reason: "contents_incomplete" })
++    // dist 2086 lists 2,998 for 2,908 one-Moment packs: a few packs hold two. That is the whole drop.
++    expect(copiesLeftWeights([ed(2_998, 182)], 2_908, 1).ok).toBe(true)
++  })
++  it("without a pack total or a slot count the list cannot be checked, so it is refused", () => {
++    expect(copiesLeftWeights([ed(50, 5)], null, 1)).toEqual({ ok: false, reason: "counts_missing" })
++    expect(copiesLeftWeights([ed(50, 5)], 50, null)).toEqual({ ok: false, reason: "counts_missing" })
++    expect(copiesLeftWeights([], 50, 1)).toEqual({ ok: false, reason: "counts_missing" })
++  })
++  it("a fully opened drop has nothing left to weight", () => {
++    expect(copiesLeftWeights([ed(50, 0)], 50, 1)).toEqual({ ok: false, reason: "none_left" })
++  })
++  it("the All Day writer marks a copies-left pool and clears its original weight (the pricer uses that when present)", () => {
++    const src = readFileSync(path.join(process.cwd(), "supabase/functions/compute-allday-pack-ev/index.ts"), "utf8")
++    expect(src).toMatch(/orig_drop_weight: left\.ok \? null : w/)
++    expect(src).toMatch(/pool_source: left\.ok \? "atlas_remaining" : "gql"/)
++  })
++})
++
+ describe("every pack-EV writer persists typical_ev (Typical Pull EV)", () => {
+   // WHY THIS EXISTS (2026-07-25). The 2026-07-18 deploys added typical_ev to the
+   // AllDay/Golazos/Pinnacle writers via the Supabase MCP; the repo copies were
+diff --git a/__tests__/honesty-disclosure-2026-08-02.test.ts b/__tests__/honesty-disclosure-2026-08-02.test.ts
+index dd69ccc..b9a9764 100644
+--- a/__tests__/honesty-disclosure-2026-08-02.test.ts
++++ b/__tests__/honesty-disclosure-2026-08-02.test.ts
+@@ -271,17 +271,26 @@ describe("pack EV basis disclosure", () => {
+     expect(packEvBasis("nba-top-shot")?.basis).toBe("remaining")
+   })
+ 
+-  it("All Day and Golazos are original supply", () => {
+-    // Measured 2026-08-02: 89,783/89,783 AllDay and 1,957/1,957 Golazos pool rows
+-    // still sit at orig_drop_weight, so the function takes the original basis.
+-    expect(packEvBasis("nfl-all-day")?.basis).toBe("original")
++  it("Golazos is original supply", () => {
++    // Measured 2026-08-02: 1,957/1,957 Golazos pool rows sit at orig_drop_weight, so the
++    // function takes the original basis. Atlas has no laliga pool to read what is left from.
+     expect(packEvBasis("laliga-golazos")?.basis).toBe("original")
+   })
+ 
++  it("All Day counts copies left, and says which drops it cannot do that for (2026-12-29)", () => {
++    // Re-pinned: compute-allday-pack-ev v13 keeps Atlas's remainingCount. The drops whose list is
++    // missing or incomplete still price off the original supply, so the note must not claim all.
++    const b = packEvBasis("nfl-all-day")!
++    expect(b.basis).toBe("remaining")
++    expect(b.note).toMatch(/original supply/)
++    expect(b.note.toLowerCase()).toContain("overstates")
++  })
++
+   it("the original-supply note warns that it overstates a drained pack", () => {
+-    expect(packEvBasis("nfl-all-day")!.note.toLowerCase()).toContain("overstates")
++    expect(packEvBasis("laliga-golazos")!.note.toLowerCase()).toContain("overstates")
+     // It renders once above the packs LIST (and in /api/packs), so it speaks of the packs, plural —
+     // the 2026-10-21 sweep found "this pack's pool" above a list still reading "Loading packs…".
++    expect(packEvBasis("laliga-golazos")!.note).not.toMatch(/this pack's/i)
+     expect(packEvBasis("nfl-all-day")!.note).not.toMatch(/this pack's/i)
+   })
+ 
+diff --git a/app/(collections)/[collection]/pack/dist/[distId]/page.tsx b/app/(collections)/[collection]/pack/dist/[distId]/page.tsx
+index 8c31a8a..ede2337 100644
+--- a/app/(collections)/[collection]/pack/dist/[distId]/page.tsx
++++ b/app/(collections)/[collection]/pack/dist/[distId]/page.tsx
+@@ -1391,9 +1391,15 @@ export default async function PackDetailPage(
+             color: "var(--rpc-text-secondary)",
+           }}
+         >
+-          EV is odds-corrected — tiers valued by median FMV and weighted by{" "}
+-          {correctedEv!.ev_method === "published_odds" ? "published pack odds" : "circulation share"}
+-          {" "}(a robust cross-check of the headline supply-weighted EV, resistant to per-edition FMV outliers).
++          {correctedEv!.ev_method === "copies_left" ? (
++            <>EV counts the copies of each Moment still inside unopened packs, each at its own FMV.</>
++          ) : (
++            <>
++              EV is odds-corrected — tiers valued by median FMV and weighted by{" "}
++              {correctedEv!.ev_method === "published_odds" ? "published pack odds" : "circulation share"}
++              {" "}(a robust cross-check of the headline supply-weighted EV, resistant to per-edition FMV outliers).
++            </>
++          )}
+           {correctedEv!.low_confidence_ev && (() => {
+             const stale = num(correctedEv!.stale_value_share_pct)
+             return stale !== null && stale > 0
+diff --git a/components/packs/PackPageClient.tsx b/components/packs/PackPageClient.tsx
+index 8d744df..77f4e10 100644
+--- a/components/packs/PackPageClient.tsx
++++ b/components/packs/PackPageClient.tsx
+@@ -802,10 +802,9 @@ function tableSortFor(sort: SortKey): { key: TableSortKey; dir: 'asc' | 'desc' }
+ // Two things the board asserts implicitly and must state explicitly.
+ //
+ // 1. THE POOL THE EV WAS COMPUTED OVER. Top Shot prices off the pool that is
+-//    LEFT; All Day and Golazos price off the ORIGINAL minted supply, because
+-//    their remaining pools have never been decremented (measured 2026-08-02:
+-//    89,783/89,783 All Day and 1,957/1,957 Golazos pool rows still sit at their
+-//    original weight). Those are different claims and the stronger one was being
++//    LEFT, and since 2026-12-29 so does All Day wherever Atlas lists the whole
++//    drop; Golazos prices off the ORIGINAL minted supply, because its remaining
++//    pool has never been decremented. Those are different claims and the stronger one was being
+ //    published without qualification.
+ //
+ // 2. HOW MANY OF THESE PACKS ANYONE CAN ACTUALLY BUY. Every All Day, Golazos
+diff --git a/lib/pack-availability.ts b/lib/pack-availability.ts
+index 9df9f82..b8152d2 100644
+--- a/lib/pack-availability.ts
++++ b/lib/pack-availability.ts
+@@ -35,6 +35,10 @@
+ //   Top Shot is hard-coded to the remaining pool. This is not a bug we can fix by
+ //   fabricating a remaining pool -- it is a limit of the data we have -- so the
+ //   honest move is to DISCLOSE the basis. See docs/handoff-2026-07-31-pack-remaining-pool.md.
++//
++// 2026-12-29: ALL DAY MOVED TO COPIES LEFT. Atlas sends each edition's remaining count and the pool
++//   writer now keeps it (compute-allday-pack-ev v13). A drop whose list is missing or incomplete there
++//   keeps the original-supply estimate, so the note says both. Golazos has no pool at Atlas: unchanged.
+ import { ownLookup } from "@/lib/safe-lookup"
+ 
+ // ── 2026-08-04: "retired" was asserting a measurement we never made ────────
+@@ -162,16 +166,25 @@ const ORIGINAL: PackEvBasisInfo = {
+     "pack as printed, not as the value of a pack bought today.",
+ }
+ 
++const COPIES_LEFT: PackEvBasisInfo = {
++  basis: "remaining",
++  label: "Copies left",
++  note:
++    "Expected value counts the copies of each Moment still inside unopened packs, so ones already " +
++    "pulled no longer count. A few older drops don't publish what is left; those use the original " +
++    "supply, which overstates a pack that has been heavily opened.",
++}
++
+ /**
+  * Keyed by the frontend hyphen slug used across the pack surfaces.
+  * Top Shot is hard-coded to the remaining pool inside
+- * compute_pack_ev_per_edition_weighted; every other collection falls back to the
+- * original mint weights whenever orig_drop_weight is present, which for All Day
+- * and Golazos is 100% of pool rows.
++ * compute_pack_ev_per_edition_weighted. All Day pools carry copies left with
++ * orig_drop_weight NULL (2026-12-29), which takes the same path; Golazos carries
++ * original mint weights on every row.
+  */
+ const PACK_EV_BASIS_BY_SLUG: Record<string, PackEvBasisInfo> = {
+   "nba-top-shot": REMAINING,
+-  "nfl-all-day": ORIGINAL,
++  "nfl-all-day": COPIES_LEFT,
+   "laliga-golazos": ORIGINAL,
+ }
+ 
+diff --git a/supabase/functions/_shared/atlas-distributions.ts b/supabase/functions/_shared/atlas-distributions.ts
+index 443a02d..691015b 100644
+--- a/supabase/functions/_shared/atlas-distributions.ts
++++ b/supabase/functions/_shared/atlas-distributions.ts
+@@ -252,8 +252,18 @@ export function parseSearchDistributionsPage(json: unknown): DistPage | string {
+   return { dists, malformed, rawCount: j.distributions.length, totalCount }
+ }
+ 
++/** One pool edition: how many copies the drop was printed with, and how many are still in unopened packs. */
++export interface PoolEdition {
++  editionId: string
++  /** null = Atlas did not say. NEVER 0: a 0 here means "none left". */
++  originalCount: number | null
++  remainingCount: number | null
++}
++
+ export interface EditionsPage {
+   editionIds: string[]
++  /** The same rows with their copy counts (2026-12-29), same order as editionIds. */
++  editions: PoolEdition[]
+   /** Rows with no readable editionId. */
+   malformed: number
+   rawCount: number
+@@ -267,16 +277,16 @@ export function parseDistributionEditionsPage(json: unknown): EditionsPage | str
+   if (!Array.isArray(j.editions)) return "GetDistributionEditions: response has no editions array"
+   const totalCount = atlasNum(j.totalCount)
+   if (totalCount == null) return "GetDistributionEditions: response has no totalCount"
+-  const editionIds: string[] = []
++  const editions: PoolEdition[] = []
+   let malformed = 0
+   for (const row of j.editions) {
+     const r = (row ?? {}) as Record<string, unknown>
+     const ed = (r.edition ?? {}) as Record<string, unknown>
+     const id = atlasNum(r.editionId) ?? atlasNum(ed.id)
+     if (id == null || !Number.isInteger(id)) malformed++
+-    else editionIds.push(String(id))
++    else editions.push({ editionId: String(id), originalCount: atlasNum(r.originalCount), remainingCount: atlasNum(r.remainingCount) })
+   }
+-  return { editionIds, malformed, rawCount: j.editions.length, totalCount }
++  return { editionIds: editions.map((e) => e.editionId), editions, malformed, rawCount: j.editions.length, totalCount }
+ }
+ 
+ // ── walks ────────────────────────────────────────────────────────────────────
+@@ -349,10 +359,10 @@ export async function fetchDistributionEditionIds(
+   distributionId: string,
+   deps: AtlasDeps,
+   opts: { pageLimit?: number; maxPages?: number } = {},
+-): Promise<({ ok: true; editionIds: string[]; totalCount: number; requests: number }) | WalkFail> {
++): Promise<({ ok: true; editionIds: string[]; editions: PoolEdition[]; totalCount: number; requests: number }) | WalkFail> {
+   const limit = opts.pageLimit ?? 100
+   const maxPages = opts.maxPages ?? 30
+-  const ids: string[] = []
++  const byId = new Map<string, PoolEdition>()
+   let requests = 0
+   let offset = 0
+   let totalCount = 0
+@@ -370,14 +380,15 @@ export async function fetchDistributionEditionIds(
+       return { ok: false, error: `GetDistributionEditions ${distributionId}: ${p.malformed} row(s) without an editionId`, status: 200, requests }
+     }
+     totalCount = p.totalCount
+-    ids.push(...p.editionIds)
++    // First row wins: a page boundary that shifted mid-walk repeats an edition, it does not add copies.
++    for (const e of p.editions) if (!byId.has(e.editionId)) byId.set(e.editionId, e)
+     offset += p.rawCount
+     if (offset >= totalCount) break
+     if (p.rawCount === 0) {
+       return { ok: false, error: `GetDistributionEditions ${distributionId}: empty page at offset ${offset} before totalCount ${totalCount}`, status: 200, requests }
+     }
+   }
+-  return { ok: true, editionIds: [...new Set(ids)], totalCount, requests }
++  return { ok: true, editionIds: [...byId.keys()], editions: [...byId.values()], totalCount, requests }
+ }
+ 
+ /**
+diff --git a/supabase/functions/_shared/pack-ev-supply-weighted.ts b/supabase/functions/_shared/pack-ev-supply-weighted.ts
+index 4883326..d77ac60 100644
+--- a/supabase/functions/_shared/pack-ev-supply-weighted.ts
++++ b/supabase/functions/_shared/pack-ev-supply-weighted.ts
+@@ -57,6 +57,59 @@ export function supplyWeightPool(circs: Array<number | null | undefined>): numbe
+   })
+ }
+ 
++export type CopiesLeftVerdict =
++  | { ok: true; weights: number[]; remainingTotal: number; originalTotal: number }
++  | { ok: false; reason: "counts_missing" | "contents_incomplete" | "none_left" }
++
++/** How far the listed contents may sit from packs × slots and still be the whole drop. */
++export const CONTENTS_TOLERANCE = 0.1
++
++/**
++ * Weight each edition by the copies STILL in unopened packs (2026-12-29, All Day).
++ * Atlas sends originalCount / remainingCount per pool edition. Checked against what our own
++ * recorded opens paid out: dist 7168 is $2.50 a pack from these counts, $2.17 realised over 665
++ * opens, and $16.70 by minted circulation (two editions, one of them nearly all printed elsewhere).
++ *
++ * Refused, so the caller keeps the circulation estimate and counts why:
++ *   counts_missing      an edition without both counts: unknown is not 0
++ *   contents_incomplete the listed copies are not what the drop was printed with (packs × slots).
++ *                       Dist 1113 lists 26,000 of 52,000: priced from that half it read $9.62 a
++ *                       pack against $3.28 realised
++ *   none_left           every pack is open, so there is nothing left to weight
++ *
++ * An edition with none left weighs exactly 0 and every reader already treats that as exhausted;
++ * one with any left never rounds down to 0 (drop_weight is numeric(8,6)).
++ */
++export function copiesLeftWeights(
++  editions: Array<{ originalCount: number | null; remainingCount: number | null }>,
++  totalPacks: number | null,
++  slots: number | null,
++): CopiesLeftVerdict {
++  let originalTotal = 0
++  let remainingTotal = 0
++  let max = 0
++  for (const e of editions) {
++    const { originalCount: o, remainingCount: r } = e
++    if (o == null || r == null || o < 0 || r < 0 || r > o) return { ok: false, reason: "counts_missing" }
++    originalTotal += o
++    remainingTotal += r
++    if (r > max) max = r
++  }
++  const printed = (totalPacks ?? 0) * (slots ?? 0)
++  if (editions.length === 0 || !(printed > 0)) return { ok: false, reason: "counts_missing" }
++  if (Math.abs(originalTotal - printed) > CONTENTS_TOLERANCE * printed) return { ok: false, reason: "contents_incomplete" }
++  if (remainingTotal === 0) return { ok: false, reason: "none_left" }
++  return {
++    ok: true,
++    remainingTotal,
++    originalTotal,
++    weights: editions.map((e) => {
++      const r = e.remainingCount as number
++      return r === 0 ? 0 : Math.max(Math.round((r / max) * 1e6) / 1e6, 0.000001)
++    }),
++  }
++}
++
+ // Pinnacle rounding/clamp helpers — clamp identical to the SQL
+ // compute_pack_ev_per_edition_weighted so the inline and RPC paths reconcile.
+ export function clampEv(v: number): number {
+diff --git a/supabase/functions/compute-allday-pack-ev/index.ts b/supabase/functions/compute-allday-pack-ev/index.ts
+index 683c1e8..58ac935 100644
+--- a/supabase/functions/compute-allday-pack-ev/index.ts
++++ b/supabase/functions/compute-allday-pack-ev/index.ts
+@@ -58,6 +58,16 @@
+ // pricing All Day pools), not the host the pool was read from.
+ // Revert: restore v10 (git history) — but its upstream is dead.
+ //
++// v13 (2026-12-29 PT) — COPIES LEFT. GetDistributionEditions answers originalCount and
++// remainingCount per edition, and this lane threw both away and weighted by minted circulation,
++// which counts copies that never went into THIS pack and copies already pulled. A pool whose counts
++// are complete (copiesLeftWeights: both counts on every edition, and the listed copies match
++// packs × slots) is now written with drop_weight = copies left, orig_drop_weight NULL (so the pricer
++// uses the remaining basis) and pool_source 'atlas_remaining'. Anything else keeps the v12 row
++// ('gql', circulation) and is counted by reason. refresh_allday_pack_copies_left_ev() re-prices the
++// 'atlas_remaining' pools every 30 min and the corrected-EV view prefers it.
++// Revert: restore v12 (git history); the next walk rewrites every pool as 'gql'.
++//
+ // Flow:
+ //   1. Resolve the offset cursor from the last successful pipeline_runs row
+ //   2. Fetch one page of AllDay distributions from Atlas SearchDistributions
+@@ -68,9 +78,10 @@
+ //   7. Collect evRows, bulk insert to pack_ev_history
+ 
+ import { createClient } from "@supabase/supabase-js"
+-import { supplyWeightPool, computeDepletionPct, latestRecordedPrices, resolvePackPrice } from "../_shared/pack-ev-supply-weighted.ts"
++import { copiesLeftWeights, supplyWeightPool, computeDepletionPct, latestRecordedPrices, resolvePackPrice } from "../_shared/pack-ev-supply-weighted.ts"
+ import {
+   type AtlasDist,
++  type PoolEdition,
+   defaultAtlasDeps,
+   fetchDistributionEditionIds,
+   parseOffsetCursor,
+@@ -87,7 +98,7 @@ const ATLAS_PRODUCT = "nfl" as const
+ // at least one GetDistributionEditions call, and Atlas's Cloudflare is burst-
+ // sensitive — keep the per-run request count where the Studio lane had it.
+ const PAGE_LIMIT = 40
+-const FUNCTION_VERSION = 12
++const FUNCTION_VERSION = 13
+ const EXTERNAL_ID_CHUNK = 500
+ const FMV_ID_CHUNK = 500 // get_fmv_for_editions: one row per id, so 500 ids can never reach PostgREST max-rows (1000)
+ 
+@@ -99,6 +110,8 @@ const supabase = createClient(
+ /** A distribution plus the pool Atlas returned for it — the Studio node's shape, re-sourced. */
+ interface DistNode extends AtlasDist {
+   editionIds: string[]
++  /** The same editions with Atlas's copy counts. */
++  poolEditions: PoolEdition[]
+ }
+ 
+ async function logPipelineRun(args: {
+@@ -196,7 +209,7 @@ async function runBackgroundWork(startedAtIso: string, started: number, cursor:
+       const pool = await fetchDistributionEditionIds(ATLAS_PRODUCT, d.id, atlas)
+       atlasRequests += pool.requests
+       if (!pool.ok) { poolReadErrors.push(pool.error); continue }
+-      nodes.push({ ...d, editionIds: pool.editionIds })
++      nodes.push({ ...d, editionIds: pool.editionIds, poolEditions: pool.editions })
+     }
+ 
+     // === Phase 1: bulk edition + FMV lookups ===
+@@ -250,6 +263,8 @@ async function runBackgroundWork(startedAtIso: string, started: number, cursor:
+       // v12: the combined counter above is kept for its readers; these split it.
+       nodes_price_unknown: 0, nodes_slots_unknown: 0, nodes_price_carried: 0, price_carry_read_failed: 0,
+       malformed_distributions: page.malformed,
++      // v13: which basis each pool was written on, and why a pool stayed on circulation.
++      pools_copies_left: 0, pools_counts_missing: 0, pools_contents_incomplete: 0, pools_none_left: 0,
+     }
+     // One stamp for every pool row this run writes — the prune in Phase 3 keys on it.
+     const runStamp = new Date().toISOString()
+@@ -286,14 +301,25 @@ async function runBackgroundWork(startedAtIso: string, started: number, cursor:
+       // the weighted-mean EV is scale-invariant so only the ratios matter.
+       // supplyWeightPool (../_shared) is the pinned, unit-tested copy of this math.
+       const weights = supplyWeightPool(pooledEditions.map(p => p.circ))
++      // v13: the copies actually left, judged over the WHOLE Atlas list (an edition missing from our
++      // catalog still counts toward "is this the whole drop").
++      const left = copiesLeftWeights(node.poolEditions, node.totalSupply, node.numberOfPackSlots)
++      const leftByExt = new Map<string, number>()
++      if (left.ok) {
++        node.poolEditions.forEach((e, i) => leftByExt.set(e.editionId, left.weights[i]))
++        counters.pools_copies_left++
++      } else if (left.reason === "contents_incomplete") counters.pools_contents_incomplete++
++      else if (left.reason === "none_left") counters.pools_none_left++
++      else counters.pools_counts_missing++
+       poolRowsByDist[distId] = pooledEditions.map((p, i) => {
+-        const w = weights[i]
++        const w = left.ok ? leftByExt.get(p.external_id) as number : weights[i]
+         return {
+           collection_id: ALLDAY_COLLECTION_ID,
+           dist_id: distId,
+           edition_id: p.edition_id,
+           edition_flow_id: p.external_id,
+-          drop_weight: w, orig_drop_weight: w, slot_name: "default", pool_source: "gql",
++          drop_weight: w, orig_drop_weight: left.ok ? null : w, slot_name: "default",
++          pool_source: left.ok ? "atlas_remaining" : "gql",
+           last_refreshed_at: runStamp,
+         }
+       })
+@@ -453,7 +479,7 @@ async function runBackgroundWork(startedAtIso: string, started: number, cursor:
+         editions_requested: allExternalIds.size,
+         elapsed_ms: elapsed,
+         function_version: FUNCTION_VERSION,
+-        ev_method: "circulation_weighted",
++        ev_method: "copies_left_else_circulation",
+         has_next_page: hasNextPage,
+         source: "atlas",
+         atlas_requests: atlasRequests,
+diff --git a/supabase/tests/get_wallet_pack_history.sql b/supabase/tests/get_wallet_pack_history.sql
+index c803526..8305fb6 100644
+--- a/supabase/tests/get_wallet_pack_history.sql
++++ b/supabase/tests/get_wallet_pack_history.sql
+@@ -126,8 +126,8 @@ CREATE TABLE public.pack_ask_state (
+ -- normally-priced row so the fixtures below keep their meaning.
+ CREATE TABLE public.mv_pack_ev_latest (collection_id uuid, dist_id text, pack_ev numeric, snapshotted_at timestamptz,
+   gross_ev numeric DEFAULT 31.2, edition_count int DEFAULT 10, fmv_coverage_pct numeric DEFAULT 100);
+--- v47 (2026-12-29): All Day's odds-corrected EV, the one its pack page shows
+-CREATE TABLE public.mv_allday_pack_ev_corrected (dist_id text PRIMARY KEY, best_gross_ev numeric);
++-- v47 / v48 (2026-12-29): All Day's EV as its pack page shows it, through the view that prefers copies left
++CREATE TABLE public.v_allday_pack_ev_corrected (dist_id text PRIMARY KEY, best_gross_ev numeric);
+ CREATE TABLE public.pack_nft_identity (
+   collection_id uuid, pack_nft_id text, dist_id text, status text, owner_address text, checked_at timestamptz DEFAULT now(),
+   acquired_at timestamptz,
+@@ -1022,7 +1022,7 @@ BEGIN
+       ON ev.dist_id = hd.dist_id AND ev.collection_id = hd.collection_id
+      AND NOT (ev.gross_ev = 0 AND ev.edition_count = 0)
+      AND (ev.fmv_coverage_pct IS NULL OR ev.fmv_coverage_pct >= 25)
+-    LEFT JOIN public.mv_allday_pack_ev_corrected adev
++    LEFT JOIN public.v_allday_pack_ev_corrected adev
+       ON hd.collection_id = v_ad AND adev.dist_id = hd.dist_id
+     LEFT JOIN public.pack_observed_values obs
+       ON obs.dist_id = hd.dist_id AND obs.collection_id = hd.collection_id AND obs.n_valued >= 5
+@@ -1249,7 +1249,7 @@ BEGIN
+      -- (gross_ev = 0 AND edition_count = 0) is "could not price", not "$0".
+      AND NOT (ev.gross_ev = 0 AND ev.edition_count = 0)
+      AND (ev.fmv_coverage_pct IS NULL OR ev.fmv_coverage_pct >= 25)
+-    LEFT JOIN public.mv_allday_pack_ev_corrected adev
++    LEFT JOIN public.v_allday_pack_ev_corrected adev
+       ON p.collection_id = v_ad AND adev.dist_id = p.dist_id
+     LEFT JOIN public.pack_observed_values obs
+       ON p.dist_id IS NOT NULL
+@@ -2958,7 +2958,7 @@ INSERT INTO public.mv_pack_ev_latest (collection_id, dist_id, pack_ev, snapshott
+   ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'RD2', 1, '2026-12-29', 40),
+   ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'RD4', 1, '2026-12-29', 50),
+   ('dee28451-5d62-409e-a1ad-a83f763ac070', 'RD6', 1, '2026-12-29', 20);
+-INSERT INTO public.mv_allday_pack_ev_corrected VALUES ('RD6', 9), ('RD7', 3), ('RD1', 999), ('RD2', 9999);  -- a Top Shot drop never reads All Day's table
++INSERT INTO public.v_allday_pack_ev_corrected VALUES ('RD6', 9), ('RD7', 3), ('RD1', 999), ('RD2', 9999);  -- a Top Shot drop never reads All Day's table
+ INSERT INTO public.pack_observed_values VALUES ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'RD3', 20, 20, 6, now());
+ 
+ DO $$
+diff --git a/supabase/tests/refresh_allday_pack_copies_left_ev.sql b/supabase/tests/refresh_allday_pack_copies_left_ev.sql
+new file mode 100644
+index 0000000..fcf9c5d
+--- /dev/null
++++ b/supabase/tests/refresh_allday_pack_copies_left_ev.sql
+@@ -0,0 +1,193 @@
++-- DB invariant: public.refresh_allday_pack_copies_left_ev + v_allday_pack_ev_corrected (2026-12-29) — an NFL All Day
++-- pack is valued from the copies still in unopened packs. Claims it must keep:
++--
++--   1. EV = mean price of a copy left x Moments per pack, weighted by copies left. An edition with none left counts for nothing.
++--   2. Only pools marked 'atlas_remaining' are priced: a circulation-weighted 'gql' pool is not "what is left".
++--   3. An unpriced edition lowers priced_share_pct, it is never averaged in as $0. A pool with no price at all gets no row.
++--   4. A pool unread for 7 days, or gone back to 'gql', RETIRES its row; the older estimate shows again.
++--   5. An unchanged row is not rewritten.
++--   6. The view shows the copies-left figure when there is one, with its ratio and net recomputed, else the old one untouched.
++--
++-- The function DDL below is VERBATIM from the committed migration.
++-- __tests__/db-invariants-drift-guard.test.ts fails CI on drift.
++--
++-- Runs inside a rolled-back transaction so it leaves no residue.
++
++BEGIN;
++
++CREATE TABLE public.pack_drop_pool (collection_id uuid, dist_id text, edition_id uuid, drop_weight numeric(8,6), pool_source text,
++  last_refreshed_at timestamptz DEFAULT now());
++CREATE TABLE public.allday_pack_supply (dist_id text PRIMARY KEY, slots int);
++CREATE TABLE public.edition_fmv_current (edition_id uuid PRIMARY KEY, collection_id uuid, fmv_usd numeric, confidence text);
++CREATE TABLE public.mv_allday_pack_ev_corrected (dist_id text PRIMARY KEY, title text, drop_size int, slots int, eff_slots int,
++  pack_price numeric, pool_editions bigint, priced_editions bigint, fmv_coverage_pct numeric, circ_per_slot_value numeric,
++  circ_gross_ev numeric, odds_gross_ev numeric, has_published_odds boolean, best_gross_ev numeric, best_net_ev numeric,
++  best_value_ratio numeric, is_positive_ev boolean, ev_method text, modeled_gross_ev numeric, corrected_to_modeled_ratio numeric,
++  odds_unpriced_share_pct numeric, stale_value_share_pct numeric, low_confidence_ev boolean);
++CREATE TABLE public.pipeline_runs_stub (pipeline text, ok boolean, found int, written int, extra jsonb);
++CREATE FUNCTION public.log_pipeline_run(p_pipeline text, p_started_at timestamptz, p_rows_found int, p_rows_written int,
++  p_rows_skipped int, p_ok boolean, p_error text, p_collection_slug text, p_cursor_before text, p_cursor_after text, p_extra jsonb)
++RETURNS bigint LANGUAGE sql AS $$ INSERT INTO public.pipeline_runs_stub VALUES (p_pipeline, p_ok, p_rows_found, p_rows_written, p_extra) RETURNING 1::bigint $$;
++CREATE TABLE IF NOT EXISTS public.allday_pack_copies_left_ev (
++  dist_id text PRIMARY KEY,
++  gross_ev numeric NOT NULL,
++  pool_editions integer NOT NULL,
++  priced_editions integer NOT NULL,
++  priced_share_pct numeric NOT NULL,
++  stale_value_share_pct numeric,
++  pool_read_at timestamptz NOT NULL,
++  updated_at timestamptz NOT NULL DEFAULT now()
++);
++
++-- >>> BEGIN verbatim refresh_allday_pack_copies_left_ev (body byte-identical to the migration) >>>
++CREATE OR REPLACE FUNCTION public.refresh_allday_pack_copies_left_ev()
++ RETURNS jsonb
++ LANGUAGE plpgsql
++ SECURITY DEFINER
++ SET search_path TO 'public', 'pg_temp'
++AS $function$
++DECLARE
++  v_cid constant uuid := 'dee28451-5d62-409e-a1ad-a83f763ac070';
++  v_started timestamptz := clock_timestamp();
++  v_pools int;
++  v_priced int;
++  v_written int;
++  v_retired int;
++  v_extra jsonb;
++BEGIN
++  -- Mean value of a copy still in an unopened pack x Moments per pack. An edition with no price is left out of the mean
++  -- (as in compute_pack_ev_per_edition_weighted) and shows up in priced_share_pct instead. A pool the walk has not
++  -- re-read for 7 days is not "what is left" any more, so its row is retired and the circulation estimate returns.
++  CREATE TEMP TABLE _cl ON COMMIT DROP AS
++  SELECT p.dist_id,
++         round(sum(p.drop_weight * f.fmv_usd) / NULLIF(sum(p.drop_weight) FILTER (WHERE f.fmv_usd IS NOT NULL), 0)
++               * max(s.slots), 2) AS gross_ev,
++         count(*)::int AS pool_editions,
++         count(f.fmv_usd)::int AS priced_editions,
++         round(100 * COALESCE(sum(p.drop_weight) FILTER (WHERE f.fmv_usd IS NOT NULL), 0) / sum(p.drop_weight), 1) AS priced_share_pct,
++         round(100 * COALESCE(sum(p.drop_weight * f.fmv_usd) FILTER (WHERE f.confidence::text IN ('STALE', 'NO_DATA')), 0)
++               / NULLIF(sum(p.drop_weight * f.fmv_usd), 0), 1) AS stale_value_share_pct,
++         max(p.last_refreshed_at) AS pool_read_at
++    FROM pack_drop_pool p
++    JOIN allday_pack_supply s ON s.dist_id = p.dist_id AND s.slots > 0
++    LEFT JOIN edition_fmv_current f ON f.edition_id = p.edition_id AND f.collection_id = p.collection_id
++   WHERE p.collection_id = v_cid AND p.pool_source = 'atlas_remaining' AND p.drop_weight > 0
++     AND p.last_refreshed_at > now() - interval '7 days'
++   GROUP BY p.dist_id;
++  SELECT count(*), count(gross_ev) INTO v_pools, v_priced FROM _cl;
++
++  INSERT INTO allday_pack_copies_left_ev AS t
++         (dist_id, gross_ev, pool_editions, priced_editions, priced_share_pct, stale_value_share_pct, pool_read_at, updated_at)
++  SELECT dist_id, gross_ev, pool_editions, priced_editions, priced_share_pct, stale_value_share_pct, pool_read_at, now()
++    FROM _cl WHERE gross_ev IS NOT NULL
++  ON CONFLICT (dist_id) DO UPDATE
++     SET gross_ev = EXCLUDED.gross_ev, pool_editions = EXCLUDED.pool_editions, priced_editions = EXCLUDED.priced_editions,
++         priced_share_pct = EXCLUDED.priced_share_pct, stale_value_share_pct = EXCLUDED.stale_value_share_pct,
++         pool_read_at = EXCLUDED.pool_read_at, updated_at = now()
++   WHERE (t.gross_ev, t.pool_editions, t.priced_editions, t.priced_share_pct, t.stale_value_share_pct, t.pool_read_at)
++         IS DISTINCT FROM
++         (EXCLUDED.gross_ev, EXCLUDED.pool_editions, EXCLUDED.priced_editions, EXCLUDED.priced_share_pct,
++          EXCLUDED.stale_value_share_pct, EXCLUDED.pool_read_at);
++  GET DIAGNOSTICS v_written = ROW_COUNT;
++
++  DELETE FROM allday_pack_copies_left_ev t
++   WHERE NOT EXISTS (SELECT 1 FROM _cl c WHERE c.dist_id = t.dist_id AND c.gross_ev IS NOT NULL);
++  GET DIAGNOSTICS v_retired = ROW_COUNT;
++  DROP TABLE _cl;
++
++  v_extra := jsonb_build_object('pools', v_pools, 'priced', v_priced, 'written', v_written, 'retired', v_retired,
++                                'ms', round(extract(epoch FROM clock_timestamp() - v_started) * 1000));
++  PERFORM public.log_pipeline_run('allday-pack-copies-left-ev', v_started, v_pools, v_written, v_pools - v_priced, true, NULL,
++                                  'nfl-all-day', NULL, NULL, v_extra);
++  RETURN v_extra;
++END;
++$function$;
++-- <<< END verbatim refresh_allday_pack_copies_left_ev <<<
++
++-- Same columns, order and types. A drop with a copies-left EV uses it; every other drop keeps the published-odds / circulation figure.
++CREATE OR REPLACE VIEW public.v_allday_pack_ev_corrected WITH (security_invoker = on) AS
++SELECT c.dist_id,
++    c.title,
++    c.drop_size,
++    c.slots,
++    c.eff_slots,
++    c.pack_price,
++    c.pool_editions,
++    c.priced_editions,
++    c.fmv_coverage_pct,
++    c.circ_per_slot_value,
++    c.circ_gross_ev,
++    c.odds_gross_ev,
++    c.has_published_odds,
++    COALESCE(l.gross_ev, c.best_gross_ev) AS best_gross_ev,
++    CASE WHEN l.gross_ev IS NULL THEN c.best_net_ev
++         ELSE round(l.gross_ev - COALESCE(c.pack_price, 0::numeric), 2) END AS best_net_ev,
++    CASE WHEN l.gross_ev IS NULL THEN c.best_value_ratio
++         WHEN c.pack_price > 0::numeric THEN round(l.gross_ev / c.pack_price, 2)
++         ELSE NULL::numeric END AS best_value_ratio,
++    CASE WHEN l.gross_ev IS NULL THEN c.is_positive_ev
++         ELSE l.gross_ev > COALESCE(c.pack_price, 0::numeric) END AS is_positive_ev,
++    CASE WHEN l.gross_ev IS NULL THEN c.ev_method ELSE 'copies_left'::text END AS ev_method,
++    c.modeled_gross_ev,
++    CASE WHEN l.gross_ev IS NULL THEN c.corrected_to_modeled_ratio
++         WHEN c.modeled_gross_ev > 0::numeric THEN round(l.gross_ev / c.modeled_gross_ev, 3)
++         ELSE NULL::numeric END AS corrected_to_modeled_ratio,
++    c.odds_unpriced_share_pct,
++    CASE WHEN l.gross_ev IS NULL THEN c.stale_value_share_pct ELSE l.stale_value_share_pct END AS stale_value_share_pct,
++    CASE WHEN l.gross_ev IS NULL THEN c.low_confidence_ev
++         ELSE COALESCE(l.stale_value_share_pct, 0::numeric) >= 50::numeric OR l.priced_share_pct < 70::numeric END AS low_confidence_ev
++   FROM mv_allday_pack_ev_corrected c
++   LEFT JOIN allday_pack_copies_left_ev l ON l.dist_id = c.dist_id;
++
++INSERT INTO public.edition_fmv_current
++SELECT ('00000000-0000-0000-0000-00000000000' || n)::uuid, 'dee28451-5d62-409e-a1ad-a83f763ac070', p, c
++  FROM (VALUES (1, 1.00, 'HIGH'), (2, 100.00, 'STALE'), (3, 5000.00, 'HIGH')) v(n, p, c);
++INSERT INTO public.allday_pack_supply VALUES ('A', 2), ('G', 2), ('U', 1), ('OLD', 1);
++INSERT INTO public.pack_drop_pool (collection_id, dist_id, edition_id, drop_weight, pool_source, last_refreshed_at)
++SELECT 'dee28451-5d62-409e-a1ad-a83f763ac070', d, ('00000000-0000-0000-0000-00000000000' || n)::uuid, w, src, now() - age
++  FROM (VALUES
++    -- A: 99 copies at $1 and 1 at $100 left (scaled to 1), the $5,000 edition is gone, a 4th edition has no price
++    ('A', 1, 0.99, 'atlas_remaining', interval '1 hour'), ('A', 2, 0.01, 'atlas_remaining', interval '1 hour'),
++    ('A', 3, 0, 'atlas_remaining', interval '1 hour'), ('A', 4, 1, 'atlas_remaining', interval '1 hour'),
++    ('G', 1, 1, 'gql', interval '1 hour'),
++    ('U', 4, 1, 'atlas_remaining', interval '1 hour'),
++    ('OLD', 1, 1, 'atlas_remaining', interval '8 days')) v(d, n, w, src, age);
++INSERT INTO public.mv_allday_pack_ev_corrected
++SELECT d, d, 100, 2, 2, 4, 4, 3, 75, 50, 100, NULL, false, 100, 96, 25, true, 'circulation_weighted', 200, 0.5, 0, 10, false
++  FROM unnest(ARRAY['A', 'G', 'U', 'OLD']) d;
++
++DO $$
++DECLARE v jsonb; r record; g record;
++BEGIN
++  v := public.refresh_allday_pack_copies_left_ev();
++  PERFORM _assert_eq((SELECT string_agg(dist_id, ',' ORDER BY dist_id) FROM public.allday_pack_copies_left_ev), 'A',
++    'only a fresh copies-left pool with a price is valued (not gql, not unpriced, not 8 days old)');
++  SELECT * INTO r FROM public.allday_pack_copies_left_ev WHERE dist_id = 'A';
++  PERFORM _assert_eq(r.gross_ev::text, '3.98', '(99 x $1 + 1 x $100) / 100 x 2 slots; the sold-through $5,000 edition adds nothing');
++  PERFORM _assert_eq(r.pool_editions || '/' || r.priced_editions || '/' || r.priced_share_pct, '3/2/50.0', 'the unpriced copies are reported, not averaged in');
++  PERFORM _assert_eq(r.stale_value_share_pct::text, '50.3', 'share of value on STALE prices');
++  PERFORM _assert_eq((v->>'pools') || ',' || (v->>'priced') || ',' || (v->>'written') || ',' || (v->>'retired'), '2,1,1,0', 'counts');
++
++  SELECT * INTO r FROM public.v_allday_pack_ev_corrected WHERE dist_id = 'A';
++  PERFORM _assert_eq(concat_ws('|', r.best_gross_ev, r.best_net_ev, r.best_value_ratio, r.is_positive_ev, r.ev_method, r.corrected_to_modeled_ratio, r.low_confidence_ev),
++    '3.98|-0.02|1.00|f|copies_left|0.020|t', 'the view recomputes everything that depends on the EV');
++  SELECT * INTO g FROM public.v_allday_pack_ev_corrected WHERE dist_id = 'G';
++  PERFORM _assert_eq(concat_ws('|', g.best_gross_ev, g.best_net_ev, g.best_value_ratio, g.is_positive_ev, g.ev_method, g.corrected_to_modeled_ratio, g.stale_value_share_pct, g.low_confidence_ev),
++    '100|96|25|t|circulation_weighted|0.5|10|f', 'a drop with no copies-left figure is untouched (control)');
++
++  v := public.refresh_allday_pack_copies_left_ev();
++  PERFORM _assert_eq(v->>'written', '0', 'an unchanged pool is not rewritten');
++
++  UPDATE public.edition_fmv_current SET fmv_usd = 2 WHERE edition_id = '00000000-0000-0000-0000-000000000001';
++  v := public.refresh_allday_pack_copies_left_ev();
++  PERFORM _assert_eq(v->>'written', '1', 'a price move alone re-values the pack');
++  PERFORM _assert_eq((SELECT gross_ev::text FROM public.allday_pack_copies_left_ev WHERE dist_id = 'A'), '5.96', 'at the new price');
++
++  UPDATE public.pack_drop_pool SET pool_source = 'gql' WHERE dist_id = 'A';
++  v := public.refresh_allday_pack_copies_left_ev();
++  PERFORM _assert_eq(v->>'retired', '1', 'a pool back on circulation retires its row');
++  PERFORM _assert_eq((SELECT best_gross_ev || '|' || ev_method FROM public.v_allday_pack_ev_corrected WHERE dist_id = 'A'), '100|circulation_weighted', 'and the old estimate shows again');
++  PERFORM _assert_eq((SELECT count(*)::text FROM public.pipeline_runs_stub WHERE pipeline = 'allday-pack-copies-left-ev' AND ok), '4', 'every run is logged');
++END $$;
++
++ROLLBACK;

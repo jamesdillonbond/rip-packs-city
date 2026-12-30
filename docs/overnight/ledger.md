@@ -12,11 +12,19 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-29 · 8:44 PM PT — 📝 docs — prepared, NOT applied: All Day rip EV counts the copies actually left (Cowork cloud; Trevor 8:01 PM: "Keep going")
+
+- **Why:** All Day's rip EV is tier-median price x minted circulation. Against what opened packs paid: 7168 $16.70 shown / $2.17 paid, 7130 $36.10 / $17.89, 7137 $1.69 / $0.85, 1541 $1.42 / $1.05. The source's own counts for the opened copies give $2.50, $15.21, $0.95, $1.03.
+- **How:** `GetDistributionEditions` already returns original and remaining counts per edition and our job dropped them. Edge fn v13 keeps them, only when the listed contents match packs x slots within 10 % (1113 lists half of its drop and is refused). A new 30-min pricer and the corrected-EV view use them; every other drop keeps today's figure. The Pack Reality board stays on the old estimate: it compares OPENED packs.
+- **Files:** `docs/pending-sql/20261229-allday-pack-ev-copies-left.sql` and `.patch` (code + tests; preflight 9 of 9). The live DB change was refused by the session's permission check at ~8:11 PM, so it waits for Trevor's yes. Order: SQL, then the commit, then the `compute-allday-pack-ev` deploy; the walk takes ~40 h.
+- **Special serials, measured, not built:** #1s, last mints and jersey matches still in packs add 2.5 % (dist 8919) and 7.3 % (9060) to the value left, at 120-day median multiples over FMV. 19 more recorded Atlas probes for this entry, all answered.
+
 ### 2026-12-29 · 7:46 PM PT — 🗄 DB — Top Shot drops with equal copies left get a rip EV (Cowork cloud; Trevor 7:46 PM: "Yes")
 
 - **`20261230034615_audit_20261229_pack_ev_equal_atlas_counts`**, applied 7:46 PM PT, md5 checked before and after: `compute_pack_ev_per_edition_weighted` prices an all-Atlas pool with something left, even when every edition has the same count. Sold-out drops and pools not wholly from Atlas are still refused.
 - **Takes effect** through the scheduled runs: EV :25, boxes and cases :28, published :33.
 - **Expected:** 28 more listed drops with an EV, two WNBA cases (8593, 8615), 16 sealed packs in 7 saved wallets $165 → $389.
+- **Read at 8:34 PM PT:** 2,110 of 2,113 listed drops with an ask have a rip EV (2,082 before). Blank: 2400 (its one Moment has no price), 7976 and 5291 (not in our catalog). 8593 published $609.50 and 8596 $103.30; boxes and cases priced 29 → 33. Four drops are at or above their ask, as before.
 - **Revert:** CREATE OR REPLACE from `20261018163817`.
 
 ### 2026-12-29 · 7:41 PM PT — 📝 docs — prepared, NOT applied: a rip EV for the 28 listed Top Shot drops with equal copies left (Cowork cloud; Trevor 7:39 PM: "Yes")
