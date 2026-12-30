@@ -698,3 +698,44 @@ describe("heavy-wallet cache note (2026-12-14)", () => {
       .toBe("Showing your list from Dec 14, 10:23 PM PT — the live read didn't finish in time. It will update here on its own.")
   })
 })
+
+// 2026-12-29 (Trevor): rip EV over the pack's low ask, on the Sealed table.
+import { packEvAsk, packEvAskHint, packEvAskLabel, packEvAskTint } from "@/lib/packs-wallet-view-format"
+
+describe("packEvAsk", () => {
+  it("divides the rip EV by the live ask, and reads green only at 1 or above", () => {
+    const under = packEvAsk({ lowest_ask_usd: 6.76, pack_gross_ev_usd: 6.3 })
+    expect(packEvAskLabel(under)).toBe("0.93×")
+    expect(packEvAskTint(under)).not.toBe("#34D399")
+    expect(packEvAskHint(under)).toContain("Worth more sealed")
+    const over = packEvAsk({ lowest_ask_usd: 10, pack_gross_ev_usd: 12 })
+    expect(packEvAskLabel(over)).toBe("1.20×")
+    expect(packEvAskTint(over)).toBe("#34D399")
+    expect(packEvAskHint(over)).toContain("Worth more ripped")
+  })
+  it("never rounds a pack under its ask up to 1.00", () => {
+    const v = packEvAsk({ lowest_ask_usd: 1000, pack_gross_ev_usd: 998 })
+    expect(packEvAskLabel(v)).toBe("0.99×")
+    expect(packEvAskTint(v)).not.toBe("#34D399")
+    // and a ratio that IS a round hundredth keeps it (1.1 × 100 is 110.00000000000001 in floating point)
+    expect(packEvAskLabel(packEvAsk({ lowest_ask_usd: 100, pack_gross_ev_usd: 29 }))).toBe("0.29×")
+    expect(packEvAskLabel(packEvAsk({ lowest_ask_usd: 10, pack_gross_ev_usd: 10 }))).toBe("1.00×")
+  })
+  it("uses the opened average only where there is no rip EV, and marks it", () => {
+    expect(packEvAskLabel(packEvAsk({ lowest_ask_usd: 31.99, pack_gross_ev_usd: null, pack_opened_avg_usd: 32.6, pack_opened_n: 311 }))).toBe("≈1.01×")
+    expect(packEvAskLabel(packEvAsk({ lowest_ask_usd: 6.76, pack_gross_ev_usd: 6.3, pack_opened_avg_usd: 7.71, pack_opened_n: 492 }))).toBe("0.93×")
+  })
+  it("is unknown, never 0, without a live ask or without anything saying what is inside", () => {
+    for (const row of [
+      { lowest_ask_usd: null, pack_gross_ev_usd: 5 },
+      { lowest_ask_usd: 0, pack_gross_ev_usd: 5 },
+      { lowest_ask_usd: 5, pack_gross_ev_usd: null },
+      { lowest_ask_usd: 5, pack_opened_avg_usd: 4, pack_opened_n: null },
+    ]) {
+      expect(packEvAsk(row)).toBeNull()
+      expect(packEvAskLabel(packEvAsk(row))).toBe("—")
+    }
+    // a pool worth nothing is a real 0
+    expect(packEvAskLabel(packEvAsk({ lowest_ask_usd: 5, pack_gross_ev_usd: 0 }))).toBe("0.00×")
+  })
+})

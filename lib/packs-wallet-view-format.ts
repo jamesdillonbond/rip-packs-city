@@ -615,6 +615,46 @@ export function packValueLabel(row: { value_usd?: number | null; value_basis?: s
   return basis ? `${fmtPackUsd(row.value_usd)} · ${basis}` : fmtPackUsd(row.value_usd)
 }
 
+/** Rip EV over the pack's floor ask (2026-12-29, Trevor): what is inside for each dollar the
+ *  pack sells for right now. Above 1 = worth more ripped than its ask. Always the LIVE ask, never the
+ *  capped one or a last sale. A drop with no published pool uses what its opened packs averaged
+ *  (`estimated`). NULL when the pack is not listed or nothing says what is inside. */
+export function packEvAsk(row: {
+  lowest_ask_usd?: number | null
+  pack_gross_ev_usd?: number | null
+  pack_opened_avg_usd?: number | null
+  pack_opened_n?: number | null
+}): { ratio: number; estimated: boolean } | null {
+  const ask = row.lowest_ask_usd == null ? NaN : Number(row.lowest_ask_usd)
+  if (!Number.isFinite(ask) || ask <= 0) return null
+  const estimated = row.pack_gross_ev_usd == null
+  // the same fallback, under the same condition, as the Market cell (packMarketLabel)
+  const inside = estimated ? (row.pack_opened_n == null ? null : row.pack_opened_avg_usd) : row.pack_gross_ev_usd
+  if (inside == null || !Number.isFinite(Number(inside))) return null
+  return { ratio: Number(inside) / ask, estimated }
+}
+
+/** "0.93×", "≈1.02×" from opened packs, "—" when unknown. Cut, never rounded up: a pack at 0.998
+ *  is under its ask and must not read 1.00. */
+export function packEvAskLabel(v: { ratio: number; estimated: boolean } | null): string {
+  if (!v) return "—"
+  const cut = Math.floor(v.ratio * 100 + 1e-9) / 100
+  return `${v.estimated ? "≈" : ""}${cut.toFixed(2)}×`
+}
+
+export function packEvAskTint(v: { ratio: number; estimated: boolean } | null): string {
+  if (!v) return MUTED_TINT
+  return v.ratio >= 1 ? POSITIVE_TINT : "var(--rpc-text-secondary)"
+}
+
+export function packEvAskHint(v: { ratio: number; estimated: boolean } | null): string {
+  if (!v) return "Needs a live listing and a known value for what is inside"
+  const basis = v.estimated ? "what this pack's opened copies averaged" : "rip EV"
+  return v.ratio >= 1
+    ? `Worth more ripped than its low ask (${basis} ÷ low ask)`
+    : `Worth more sealed at its low ask (${basis} ÷ low ask)`
+}
+
 /** Unrealized gain on a sealed pack: its value minus what was paid. NULL unless both
  *  are known (a "From a box" pack has no cost of its own, so no unrealized either). */
 export function packUnrealizedUsd(row: { value_usd?: number | null; buy_usd?: number | null; buy_price_source?: string | null }): number | null {

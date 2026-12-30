@@ -189,7 +189,7 @@ describe("WalletPacksView", () => {
     // Re-pinned 2026-11-13 (Trevor: "better metrics and columns, depending on what's relevant,
     // under the unopened, opened, and sold tabs"): one tab is one status, so the status chip
     // column is gone; the Unopened tab's own columns are what this row carries.
-    for (const h of ["Acquired", "Cost", "Value", "Unrealized", "Market"]) expect(getByText(h)).toBeTruthy()
+    for (const h of ["EV / ask", "Acquired", "Cost", "Value", "Unrealized", "Market"]) expect(getByText(h)).toBeTruthy()
     expect(() => getByText("held")).toThrow()
     // has_buy/has_sell/has_rip all false → three "—" cells + realized P&L "—"
     expect(getAllByText("—").length).toBeGreaterThanOrEqual(3)
@@ -412,6 +412,9 @@ describe("WalletPacksView", () => {
     vi.stubGlobal("fetch", routeFetch({ summary: () => res(200, summaryBody), history: () => res(200, { packs: [withMarket], total_count: 1 }) }))
     const { getByText, getByTestId } = render(<WalletPacksView collection="nba-top-shot" />)
     await waitFor(() => expect(getByText("Base Pack")).toBeTruthy())
+    expect(getByTestId("pack-ev-ask").textContent).toBe("0.31×") // 5.11 / 16, the two figures in the Market cell
+    // second column, beside the name: a phone shows two columns before the table scrolls
+    expect(getByTestId("pack-ev-ask").previousElementSibling?.textContent).toContain("Base Pack")
     const lines = [...getByTestId("pack-market-cell").querySelectorAll("div")].map((d) => d.textContent)
     expect(lines).toEqual(["Ask $16.00", "Rip EV $5.11", "Last $12.00"])
   })

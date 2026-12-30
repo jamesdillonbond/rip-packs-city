@@ -33,6 +33,10 @@ import {
   relativePackTime,
   packValueLabel,
   packUnrealizedUsd,
+  packEvAsk,
+  packEvAskLabel,
+  packEvAskTint,
+  packEvAskHint,
   packHeldPullsLabel,
   packHeldFmvLabel,
   packRoiLabel,
@@ -592,6 +596,7 @@ export default function WalletPacksView({ collection, wallet: walletProp, wallet
                   <Th>Pack</Th>
                   {packFilter === "unopened" && (
                     <>
+                      <Th right title="Rip EV ÷ low ask. Above 1 means the pack is worth more ripped than it sells for right now.">EV&nbsp;/&nbsp;ask</Th>
                       <Th>Acquired</Th>
                       <Th right>Cost</Th>
                       <Th right>Value</Th>
@@ -697,6 +702,12 @@ export default function WalletPacksView({ collection, wallet: walletProp, wallet
                           </span>
                         </div>
                       </td>
+                      {/* 2026-12-29 (Trevor): rip it or sell it, in one number. Beside the name, so a phone shows it
+                          without scrolling the table sideways. */}
+                      {packFilter === "unopened" && (() => {
+                        const evAsk = packEvAsk(row)
+                        return <td data-testid="pack-ev-ask" title={packEvAskHint(evAsk)} style={{ padding: "9px 12px", textAlign: "right", color: packEvAskTint(evAsk), fontFamily: display, fontWeight: 700, whiteSpace: "nowrap" }}>{packEvAskLabel(evAsk)}</td>
+                      })()}
                       {/* 2026-11-13: one tab, one status -- the status chip only says
                           something when the row is not the tab's plain case. */}
                       <td style={{ padding: "9px 12px", color: "var(--rpc-text-secondary)", whiteSpace: "nowrap" }}>
@@ -717,7 +728,10 @@ export default function WalletPacksView({ collection, wallet: walletProp, wallet
                         const unrl = packUnrealizedUsd(row)
                         return (
                           <>
-                            <td style={{ padding: "9px 12px", textAlign: "right", color: "var(--rpc-text-primary)", fontFamily: display, fontWeight: 700, whiteSpace: "nowrap" }}>{packValueLabel(row)}</td>
+                            <td style={{ padding: "9px 12px", textAlign: "right", color: "var(--rpc-text-primary)", fontFamily: display, fontWeight: 700, whiteSpace: "nowrap", lineHeight: 1.45 }}>
+                              {/* amount, then what it rests on, on its own line: the room the EV / ask column takes */}
+                              {packValueLabel(row).split(" · ").map((part, i) => <div key={part} style={i > 0 ? { fontFamily: mono, fontWeight: 400, fontSize: 10, color: "var(--rpc-text-muted)" } : undefined}>{part}</div>)}
+                            </td>
                             <td style={{ padding: "9px 12px", textAlign: "right", color: realizedPlTint(unrl), fontFamily: display, fontWeight: 700 }}>{fmtPackUsd(unrl)}</td>
                             {/* 2026-11-25: one long "Ask · Rip EV · Last" line ran the table off the right edge
                                 at laptop widths; each part now sits on its own line. */}
@@ -842,6 +856,6 @@ function Stat({ label, value, tint, title }: { label: string; value: string; tin
   )
 }
 
-function Th({ children, right }: { children: React.ReactNode; right?: boolean }) {
-  return <th scope="col" style={{ padding: "9px 12px", textAlign: right ? "right" : "left", fontWeight: 700 }}>{children}</th>
+function Th({ children, right, title }: { children: React.ReactNode; right?: boolean; title?: string }) {
+  return <th scope="col" title={title} style={{ padding: "9px 12px", textAlign: right ? "right" : "left", fontWeight: 700 }}>{children}</th>
 }
