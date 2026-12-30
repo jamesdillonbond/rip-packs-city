@@ -4,6 +4,13 @@
 
 **Rewrite rule for whoever edits this next: a focus file STEERS the next night, it is not an archive.** If a section is describing something that shipped more than ~a week ago and is not still a live trap, move it to the ledger and delete it here. A stale steer is worse than no steer.
 
+## STEER — added 2026-12-30 10:07 AM PT (Claude Code cloud; Trevor 10:00 AM PT: "Do all you can") — four carried queue items are settled; do not re-carry them
+
+- **"Supabase Support question: the storage fsync stalls" is CLOSED** — it was sent on 12-19 (ticket SU-604983, follow-up 12-22, no human reply by 10 AM PT 12-30). Only Trevor can link the ticket to the account. The stalls eased: the longest single checkpoint sync was 3.2 s on 12-26 and 4.2 s on 12-27, against 66 s earlier in December. ⚠ Checkpoint lines have not reached the log store since 7:13 PM PT 12-27 although `log_checkpoints` is on, so an empty checkpoint search is a missing log, not a calm disk. Read `pg_stat_checkpointer.sync_time` twice instead.
+- **"Plan usage. This run fired on time (Trevor, nights)" is CLOSED** — the scheduled runs have fired on time every night since 12-18. Reopen only if a run fails with `USAGE_LIMIT_REACHED` again.
+- **"DB growth +1.3 to 1.9 GB a day. Nobody has measured it by table yet" is DONE** — measured by table, ledger 7:59 AM PT 12-30; baseline in `docs/reference/database.md`.
+- **"prepared, not applied: allday-pack-ev-copies-left, All Day rip EV from the copies actually left" is DONE** — `20261229-allday-pack-ev-copies-left` was applied 7:42 AM PT 12-30 on Trevor's yes.
+
 ## STEER — added 2026-12-29 10:32 AM PT (Claude Code cloud; Trevor 10:08 AM PT, to a list that named each item: "Do everything mentioned") — two price records to finish before Monday's email; the Analytics store is filling
 
 1. **Run these two files once each on the next pass, as they stand. Trevor approved both records.** `docs/pending-sql/20261229-fmv-restatements-allday-1-9-1.sql` and `docs/pending-sql/20261229-fmv-restatements-golazos-ask75.sql`. Each only adds editions not recorded yet, so a second run is harmless. They tell the weekly email (Mon 2027-01-04, 8:35 AM PT) which price changes were ours and not the market's. If a run is held for confirmation, say so in the handoff's first line. Count at 6:05 PM PT 12-29: All Day 592, Golazos 30. **And a third, once a day: `docs/pending-sql/20261229-fmv-restatements-panini-medium-trim.sql`** (`panini-1.5.0`, live the evening of 12-29; the walk reaches about 1,050 of its 5,570 cards a day, so expect rows until about 01-04). Remove this item when a later run adds 0 rows to all three.

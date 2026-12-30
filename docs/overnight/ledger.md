@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-30 · 10:07 AM PT — ⚡ DB — the MFL Market's status line no longer reads the Player catalogue; four settled queue items are retired (Claude Code cloud; Trevor 10:00 AM: "Do all you can")
+
+- **`get_mfl_listings_status` counts the open listings without the `flow_items` join** (migration `20261230180255`). It read each Player's name and art only to count rows: 1,939 ms with 3,075 pages from disk before; the new count is 23 ms, all in memory. Same counts for eight age windows on production before the apply (1,143 open), same JSON and permissions after.
+- **No index was needed**, so the open question about adding one for this page is answered. The board read on the same page (`get_mfl_listing_board_v2`, about 2.7 s, kept 30 minutes) is unchanged and still reads the catalogue, so the page's own first load gains less than the 1.9 s.
+- **New test** `supabase/tests/get_mfl_listings_status.sql`: the count must equal the list's in every window, since the filter now exists twice. A planted defect (sales ignored) fails it. The two pin guards now also see functions declared in lower case; no stale pin was hiding behind that.
+- **`focus.md` steer:** Support question sent (ticket awaiting a reply), plan usage quiet since 12-18, DB growth measured, All Day copies-left applied.
+- **Revert:** re-run the `get_mfl_listings_status` body from `20261206184417_audit_20261206_mfl_listing_board.sql`; `git revert` the commit titled "MFL Market status counts open listings without the catalogue".
+
 ### 2026-12-30 · 10:00 AM PT — 🗄 DB + 🖥 CODE + ⚡ EDGE — All Day hides a rip EV that opened packs contradict; special serials are kept and priced (Cowork cloud; Trevor 9:58 AM: "Yes")
 
 - **`20261230180000_audit_20261230_withhold_contradicted_ev_and_keep_special_serials`**, applied 10:00 AM PT, md5-checked before and after: `topshot_pack_supply_tick` (flags; budget 2 → 3), `get_wallet_pack_history` v49, `v_allday_pack_ev_corrected` (`ev_method='withheld'`), new `pack_special_serials_left` + `refresh_pack_special_serials()` (pg_cron `rpc-pack-special-serials-left`, :22).
