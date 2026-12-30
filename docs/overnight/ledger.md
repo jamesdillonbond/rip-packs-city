@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-29 · 6:17 PM PT — 🖥 CODE — Sealed packs show EV / ask in the binder (Cowork cloud; Trevor 6:07 PM: "This feels like a metric that should show on the table in sealed packs")
+
+- **What:** a new second column on the binder's Sealed tab: rip EV ÷ the live low ask, green at 1.00× and above. Drops with no published pool use what their opened packs averaged, marked "≈". The Value cell stacks its basis on a second line to make the room.
+- **His own answer:** 0 of the 371 sealed Top Shot and All Day packs with an EV and a live ask are above 1; the closest is 0.93. Five more sit above 1 on opened averages only (dist 6224 ×4 at about 1.02, dist 5322 ×1 at about 1.63 from 14 openings).
+- **Prepared, NOT applied:** sorting by it (v47 of `get_wallet_pack_history`), in `docs/pending-sql/20261229-pack-history-ev-over-ask.sql`. The session's permission check stopped it; it waits for Trevor. The file lists the steps in order.
+- **Revert:** `git revert` the code commit.
+
 ### 2026-12-29 · 6:01 PM PT — 💰 PRICES + 🗄 DB + 💻 — Panini MEDIUM prices of $5+ come down a quarter; Sales boards read by collection id; items with no player keep their own name (Claude Code cloud; Trevor: "Keep going", read as yes to "price those Panini cards at 75 %?")
 
 - **Panini (`panini-1.5.0`, code):** a MEDIUM price of $5 to $10,000 is published at 75 %. ⚠ **Narrower than what was asked, and the reason is my error:** the "31 to 39 % over" I reported was measured on the engine's price, not the one pages show. On the shown price MEDIUM ran 21 to 23 % over and lands 4 % under, with more sales inside ±25 % in both halves (32.5 → 43.3 %, 38.4 → 47.4 %). LOW would go from 3 % under to 20 % under, so it is unchanged. Numbers: `docs/strategy/collections/panini.md`, the 12-29 decision. **Undo:** `PANINI_FMV_ENGINE=1.4.2` in Vercel and redeploy; the walk restores prices within about a week.
