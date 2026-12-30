@@ -617,42 +617,29 @@ export function packValueLabel(row: { value_usd?: number | null; value_basis?: s
 
 /** Rip EV over the pack's floor ask (2026-12-29, Trevor): what is inside for each dollar the
  *  pack sells for right now. Above 1 = worth more ripped than its ask. Always the LIVE ask, never the
- *  capped one or a last sale. A drop with no published pool uses what its opened packs averaged
- *  (`estimated`). NULL when the pack is not listed or nothing says what is inside. */
-export function packEvAsk(row: {
-  lowest_ask_usd?: number | null
-  pack_gross_ev_usd?: number | null
-  pack_opened_avg_usd?: number | null
-  pack_opened_n?: number | null
-}): { ratio: number; estimated: boolean } | null {
-  const ask = row.lowest_ask_usd == null ? NaN : Number(row.lowest_ask_usd)
-  if (!Number.isFinite(ask) || ask <= 0) return null
-  const estimated = row.pack_gross_ev_usd == null
-  // the same fallback, under the same condition, as the Market cell (packMarketLabel)
-  const inside = estimated ? (row.pack_opened_n == null ? null : row.pack_opened_avg_usd) : row.pack_gross_ev_usd
-  if (inside == null || !Number.isFinite(Number(inside))) return null
-  return { ratio: Number(inside) / ask, estimated }
+ *  capped one or a last sale. NULL when the pack is not listed or has no rip EV.
+ *  ⛔ Never the opened average: it is what already came OUT. For two hours it stood in where there was no
+ *  EV, and a drop with 76 of its 683 Moments left read 1.01× in green against a true 0.31×. */
+export function packEvAsk(row: { lowest_ask_usd?: number | null; pack_gross_ev_usd?: number | null }): number | null {
+  if (row.lowest_ask_usd == null || row.pack_gross_ev_usd == null) return null
+  const ask = Number(row.lowest_ask_usd)
+  const ev = Number(row.pack_gross_ev_usd)
+  return Number.isFinite(ask) && ask > 0 && Number.isFinite(ev) ? ev / ask : null
 }
 
-/** "0.93×", "≈1.02×" from opened packs, "—" when unknown. Cut, never rounded up: a pack at 0.998
- *  is under its ask and must not read 1.00. */
-export function packEvAskLabel(v: { ratio: number; estimated: boolean } | null): string {
-  if (!v) return "—"
-  const cut = Math.floor(v.ratio * 100 + 1e-9) / 100
-  return `${v.estimated ? "≈" : ""}${cut.toFixed(2)}×`
+/** "0.93×", "—" when unknown. Cut, never rounded up: a pack at 0.998 is under its ask and must
+ *  not read 1.00. */
+export function packEvAskLabel(ratio: number | null): string {
+  return ratio == null ? "—" : (Math.floor(ratio * 100 + 1e-9) / 100).toFixed(2) + "×"
 }
 
-export function packEvAskTint(v: { ratio: number; estimated: boolean } | null): string {
-  if (!v) return MUTED_TINT
-  return v.ratio >= 1 ? POSITIVE_TINT : "var(--rpc-text-secondary)"
+export function packEvAskTint(ratio: number | null): string {
+  return ratio == null ? MUTED_TINT : ratio >= 1 ? POSITIVE_TINT : "var(--rpc-text-secondary)"
 }
 
-export function packEvAskHint(v: { ratio: number; estimated: boolean } | null): string {
-  if (!v) return "Needs a live listing and a known value for what is inside"
-  const basis = v.estimated ? "what this pack's opened copies averaged" : "rip EV"
-  return v.ratio >= 1
-    ? `Worth more ripped than its low ask (${basis} ÷ low ask)`
-    : `Worth more sealed at its low ask (${basis} ÷ low ask)`
+export function packEvAskHint(ratio: number | null): string {
+  if (ratio == null) return "Needs a rip EV and a live listing"
+  return ratio >= 1 ? "Worth more ripped than its low ask (rip EV ÷ low ask)" : "Worth more sealed at its low ask (rip EV ÷ low ask)"
 }
 
 /** Unrealized gain on a sealed pack: its value minus what was paid. NULL unless both

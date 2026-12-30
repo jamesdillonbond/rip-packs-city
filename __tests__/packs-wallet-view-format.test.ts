@@ -721,16 +721,17 @@ describe("packEvAsk", () => {
     expect(packEvAskLabel(packEvAsk({ lowest_ask_usd: 100, pack_gross_ev_usd: 29 }))).toBe("0.29×")
     expect(packEvAskLabel(packEvAsk({ lowest_ask_usd: 10, pack_gross_ev_usd: 10 }))).toBe("1.00×")
   })
-  it("uses the opened average only where there is no rip EV, and marks it", () => {
-    expect(packEvAskLabel(packEvAsk({ lowest_ask_usd: 31.99, pack_gross_ev_usd: null, pack_opened_avg_usd: 32.6, pack_opened_n: 311 }))).toBe("≈1.01×")
-    expect(packEvAskLabel(packEvAsk({ lowest_ask_usd: 6.76, pack_gross_ev_usd: 6.3, pack_opened_avg_usd: 7.71, pack_opened_n: 492 }))).toBe("0.93×")
+  it("never stands the opened average in for a missing rip EV", () => {
+    // 2025-26 Set Completion Reward: Fresh Threads, 12-29: opened copies averaged $32.60, what is left is worth $10.02
+    const drained = { lowest_ask_usd: 31.99, pack_gross_ev_usd: null, pack_opened_avg_usd: 32.6, pack_opened_n: 311 }
+    expect(packEvAsk(drained)).toBeNull()
+    expect(packEvAskLabel(packEvAsk(drained))).toBe("—")
   })
   it("is unknown, never 0, without a live ask or without anything saying what is inside", () => {
     for (const row of [
       { lowest_ask_usd: null, pack_gross_ev_usd: 5 },
       { lowest_ask_usd: 0, pack_gross_ev_usd: 5 },
       { lowest_ask_usd: 5, pack_gross_ev_usd: null },
-      { lowest_ask_usd: 5, pack_opened_avg_usd: 4, pack_opened_n: null },
     ]) {
       expect(packEvAsk(row)).toBeNull()
       expect(packEvAskLabel(packEvAsk(row))).toBe("—")
