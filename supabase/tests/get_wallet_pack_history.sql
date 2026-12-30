@@ -127,7 +127,7 @@ CREATE TABLE public.pack_ask_state (
 CREATE TABLE public.mv_pack_ev_latest (collection_id uuid, dist_id text, pack_ev numeric, snapshotted_at timestamptz,
   gross_ev numeric DEFAULT 31.2, edition_count int DEFAULT 10, fmv_coverage_pct numeric DEFAULT 100);
 -- v47 / v48 (2026-12-29): All Day's EV as its pack page shows it, through the view that prefers copies left
-CREATE TABLE public.v_allday_pack_ev_corrected (dist_id text PRIMARY KEY, best_gross_ev numeric);
+CREATE TABLE public.v_allday_pack_ev_corrected (dist_id text PRIMARY KEY, best_gross_ev numeric, ev_method text);
 CREATE TABLE public.pack_nft_identity (
   collection_id uuid, pack_nft_id text, dist_id text, status text, owner_address text, checked_at timestamptz DEFAULT now(),
   acquired_at timestamptz,
@@ -1002,10 +1002,10 @@ BEGIN
       -- pack_ask_snapshot_state.last_ok_at. An unlisted row keeps its own stamp.
       CASE WHEN pas.is_listed THEN GREATEST(pas.last_checked_at, ss.last_ok_at)
            ELSE pas.last_checked_at END AS ask_checked_at,
-      ev.gross_ev         AS rip_ev_usd,
+      CASE WHEN adev.ev_method IS DISTINCT FROM 'withheld' THEN ev.gross_ev END AS rip_ev_usd,
       -- v47 (2026-12-29): the rip EV the row SHOWS. All Day's is the odds-corrected one its pack page and
       -- the packs board show, where there is one; the value rule below keeps rip_ev_usd.
-      COALESCE(adev.best_gross_ev, ev.gross_ev) AS rip_ev_shown_usd,
+      CASE WHEN adev.ev_method IS DISTINCT FROM 'withheld' THEN COALESCE(adev.best_gross_ev, ev.gross_ev) END AS rip_ev_shown_usd,
       obs.avg_value_usd   AS opened_avg_usd,
       lsale.sale_price    AS last_sale_usd,
       -- v34: used ONLY when the drop has no last sale, rip EV or opened average of ours: Dapper's
@@ -1217,7 +1217,7 @@ BEGIN
       -- the row labelled "EV" (Anthology Quick Rip: contents $2.33 read "EV
       -- -$6.67"). A holder compares this with the floor ask: rip or sell.
       -- v47: All Day's odds-corrected EV where there is one, as its pack page shows (see dist_market)
-      COALESCE(adev.best_gross_ev, ev.gross_ev) AS pack_gross_ev_usd,
+      CASE WHEN adev.ev_method IS DISTINCT FROM 'withheld' THEN COALESCE(adev.best_gross_ev, ev.gross_ev) END AS pack_gross_ev_usd,
       -- 2026-09-26 (v14): where the drop has no published pool to model, what
       -- its opened packs actually yielded -- the mean current value of >= 5
       -- valued opens (pack_observed_values), with the count behind it.
@@ -2958,7 +2958,7 @@ INSERT INTO public.mv_pack_ev_latest (collection_id, dist_id, pack_ev, snapshott
   ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'RD2', 1, '2026-12-29', 40),
   ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'RD4', 1, '2026-12-29', 50),
   ('dee28451-5d62-409e-a1ad-a83f763ac070', 'RD6', 1, '2026-12-29', 20);
-INSERT INTO public.v_allday_pack_ev_corrected VALUES ('RD6', 9), ('RD7', 3), ('RD1', 999), ('RD2', 9999);  -- a Top Shot drop never reads All Day's table
+INSERT INTO public.v_allday_pack_ev_corrected VALUES ('RD6', 9, 'copies_left'), ('RD7', 3, 'circulation_weighted'), ('RD1', 999, 'withheld'), ('RD2', 9999, 'withheld');  -- a Top Shot drop never reads All Day's table
 INSERT INTO public.pack_observed_values VALUES ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'RD3', 20, 20, 6, now());
 
 DO $$
@@ -2978,6 +2978,25 @@ BEGIN
   PERFORM _assert_eq((SELECT (p->>'value_usd') || ' ' || (p->>'value_basis') FROM jsonb_array_elements(r->'packs') p WHERE p->>'pack_nft_id' = 'R2'), '120.00 ask_capped',
     'V47-6 the wallet value keeps its own rule');
   RAISE NOTICE '✓ V47 rip EV over the floor ask';
+END $$;
+
+-- v49 (2026-12-30): a WITHHELD All Day EV (opened packs contradict the estimate) is not shown, not ranked, and not what an
+-- unlisted pack is worth: neither the view's NULL nor the raw model row may stand in for it.
+UPDATE public.v_allday_pack_ev_corrected SET best_gross_ev = NULL, ev_method = 'withheld' WHERE dist_id = 'RD6';
+INSERT INTO public.pack_observed_values VALUES ('dee28451-5d62-409e-a1ad-a83f763ac070', 'RD6', 160, 160, 3, now());
+DO $$
+DECLARE r jsonb; p jsonb; ids text;
+BEGIN
+  r := public.get_wallet_pack_history('0xv47w', NULL, 'held', 50, 0, p_sort => 'ev_ask_desc');
+  SELECT string_agg(x->>'pack_nft_id', ',' ORDER BY o) INTO ids FROM jsonb_array_elements(r->'packs') WITH ORDINALITY t(x, o);
+  PERFORM _assert_eq(ids, 'R1,R7,R2,R6,R5,R4,R3', 'V49-1 a withheld EV has no ratio: it sorts with the unknowns');
+  SELECT x INTO p FROM jsonb_array_elements(r->'packs') x WHERE x->>'pack_nft_id' = 'R6';
+  PERFORM _assert(p->'pack_gross_ev_usd' = 'null'::jsonb, 'V49-2 no EV on the row, though the model row says 20');
+  UPDATE public.pack_ask_state SET is_listed = false WHERE dist_id = 'RD6';
+  r := public.get_wallet_pack_history('0xv47w', NULL, 'held', 50, 0);
+  SELECT x INTO p FROM jsonb_array_elements(r->'packs') x WHERE x->>'pack_nft_id' = 'R6';
+  PERFORM _assert(p->>'value_basis' IS DISTINCT FROM 'rip_ev', 'V49-3 an unlisted pack is not valued by a withheld EV');
+  RAISE NOTICE '✓ V49 a withheld EV';
 END $$;
 
 ROLLBACK;

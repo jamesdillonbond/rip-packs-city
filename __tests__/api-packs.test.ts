@@ -321,6 +321,17 @@ describe("GET /api/packs", () => {
     expect(d1.gross_ev).toBe(430) // untouched
   })
 
+  it("a withheld AllDay EV shows nothing: the raw figure does not come back in its place (2026-12-30)", async () => {
+    tables.pack_table_rows = { data: [{ dist_id: "d1", title: "AD", gross_ev: 25.41, pack_ev: 5, value_ratio: 2, ev_margin_pct: 100, is_positive_ev: true, typical_ev: 9 }], count: 1, error: null }
+    tables.v_allday_pack_detail_ev = {
+      data: [{ dist_id: "d1", corrected_gross_ev: null, corrected_net_ev: null, corrected_value_ratio: null, ev_method: "withheld" }],
+      error: null,
+    }
+    const d1 = (await (await GET(req("https://t/api/packs?collection=nfl-all-day"))).json()).rows[0]
+    expect(d1).toMatchObject({ gross_ev: null, pack_ev: null, value_ratio: null, ev_margin_pct: null, is_positive_ev: null, typical_ev: null, ev_method: "withheld" })
+    expect(d1.ev_unavailable).toBeUndefined() // a decision, not a failed read
+  })
+
   it("keeps ev_margin_pct when the AllDay corrected_value_ratio is null", async () => {
     tables.pack_table_rows = { data: [{ dist_id: "d1", title: "AD", gross_ev: 430, ev_margin_pct: 8500 }], count: 1, error: null }
     tables.v_allday_pack_detail_ev = {

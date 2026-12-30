@@ -145,6 +145,14 @@ describe("getPackDeals — All Day ranks by the corrected EV (2026-11-14)", () =
     await expect(getPackDeals("nfl-all-day")).rejects.toThrow(/v_allday_pack_detail_ev read failed/)
   })
 
+  it("a withheld drop is not ranked at all, by the raw figure or any other (2026-12-30)", async () => {
+    state.listings = [listing({ distId: "100", lowestAsk: 10 }), listing({ distId: "101", lowestAsk: 10 })]
+    state.evRows = [evRow({ dist_id: "100", gross_ev: 25.41 }), evRow({ dist_id: "101", gross_ev: 5 })]
+    state.corrRows = [{ dist_id: "100", corrected_gross_ev: null, ev_method: "withheld" }]
+    const { deals } = await getPackDeals("nfl-all-day")
+    expect(deals.map((d) => String(d.distId))).toEqual(["101"])
+  })
+
   it("keeps the canonical EV where the view has no corrected figure", async () => {
     state.listings = [listing({ distId: "100", lowestAsk: 10 })]
     state.evRows = [evRow({ dist_id: "100", gross_ev: 20 })]

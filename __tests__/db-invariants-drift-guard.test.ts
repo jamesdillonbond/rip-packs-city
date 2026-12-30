@@ -673,7 +673,7 @@ const PINS = [
     // 2026-11-16: a new drop read before any pack is minted is re-read in 2 h, not parked 30 days.
     // 2026-11-21: a delisted drop's summary 404 is GONE (parked 30 days), not a failed run.
     // 2026-12-18: the Atlas base (and headers, where it carried a literal) come from atlas_host_routing; re-pinned to the snapshot.
-    migration: "supabase/migrations/20261218180000_audit_20261218_snapshot_atlas_routed_pinned_functions.sql",
+    migration: "supabase/migrations/20261230180000_audit_20261230_withhold_contradicted_ev_and_keep_special_serials.sql",
   },
   {
     // Added 2026-10-03. Per-edition issuer-held split (in sealed packs vs reserve):
@@ -1518,6 +1518,13 @@ const PINS = [
       "supabase/migrations/20261107212800_audit_20261107_flow_height_estimate_anchors_on_the_chain_feed_too.sql",
   },
   {
+    // Added 2026-12-30. The special serials still in a drop's packs, priced over ordinary copies: a drop
+    // whose flags were never read has no row, and a #1 that is also the jersey match counts once.
+    fn: "refresh_pack_special_serials",
+    test: "supabase/tests/refresh_pack_special_serials.sql",
+    migration: "supabase/migrations/20261230180000_audit_20261230_withhold_contradicted_ev_and_keep_special_serials.sql",
+  },
+  {
     // Added 2026-12-29. An All Day pack is valued from the copies still in unopened packs: only
     // 'atlas_remaining' pools, an unpriced edition is reported and never averaged in as $0, and a pool
     // unread for 7 days retires its row so the older estimate returns.
@@ -1620,7 +1627,7 @@ const PINS = [
     // v45 (2026-12-22): the tab totals' EXISTS against matched was a nested loop; skipped with no filter, hashed with one.
     // 2026-12-29: v46, a 'held' read skips the packs the wallet's own rows settle.
     // Same evening (Trevor): v47, p_sort ev_ask_desc / ev_ask_asc; All Day's rip EV is its pack page's.
-    migration: "supabase/migrations/20261230154229_audit_20261229_allday_pack_ev_counts_copies_left.sql",
+    migration: "supabase/migrations/20261230180000_audit_20261230_withhold_contradicted_ev_and_keep_special_serials.sql",
   },
   {
     // Added 2026-09-18 with the sibling above: the hero totals (packs_sold,

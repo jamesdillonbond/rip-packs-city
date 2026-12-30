@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from "node:fs"
 import path from "node:path"
 import {
   copiesLeftWeights,
+  specialLeftMask,
   computeDepletionPct,
   supplyWeightPool,
   weightedMeanEv,
@@ -314,6 +315,10 @@ describe("copiesLeftWeights — weight by what is still in unopened packs (2026-
   })
   it("a fully opened drop has nothing left to weight", () => {
     expect(copiesLeftWeights([ed(50, 0)], 50, 1)).toEqual({ ok: false, reason: "none_left" })
+  })
+  it("special_left names which special serials are still in the packs", () => {
+    const f = (serialOne: boolean, jerseyNumber: boolean, lastMint: boolean) => specialLeftMask({ serialOne, jerseyNumber, lastMint })
+    expect([f(false, false, false), f(true, false, false), f(false, true, false), f(false, false, true), f(true, true, true)]).toEqual([0, 1, 2, 4, 7])
   })
   it("the All Day writer marks a copies-left pool and clears its original weight (the pricer uses that when present)", () => {
     const src = readFileSync(path.join(process.cwd(), "supabase/functions/compute-allday-pack-ev/index.ts"), "utf8")

@@ -24,6 +24,7 @@ CREATE TABLE public.mv_allday_pack_ev_corrected (dist_id text PRIMARY KEY, title
   circ_gross_ev numeric, odds_gross_ev numeric, has_published_odds boolean, best_gross_ev numeric, best_net_ev numeric,
   best_value_ratio numeric, is_positive_ev boolean, ev_method text, modeled_gross_ev numeric, corrected_to_modeled_ratio numeric,
   odds_unpriced_share_pct numeric, stale_value_share_pct numeric, low_confidence_ev boolean);
+CREATE TABLE public.pack_observed_values (collection_id uuid, dist_id text, n_valued int, avg_value_usd numeric);
 CREATE TABLE public.pipeline_runs_stub (pipeline text, ok boolean, found int, written int, extra jsonb);
 CREATE FUNCTION public.log_pipeline_run(p_pipeline text, p_started_at timestamptz, p_rows_found int, p_rows_written int,
   p_rows_skipped int, p_ok boolean, p_error text, p_collection_slug text, p_cursor_before text, p_cursor_after text, p_extra jsonb)
@@ -104,7 +105,9 @@ END;
 $function$;
 -- <<< END verbatim refresh_allday_pack_copies_left_ev <<<
 
--- Same columns, order and types. A drop with a copies-left EV uses it; every other drop keeps the published-odds / circulation figure.
+-- Same columns, order and types. ev_method: 'copies_left' where the source counts them; 'withheld' (EV NULL) where it does not
+-- and 30+ opened packs paid 3x more or less than the estimate; else the estimate. Copies left are never tested this way: they
+-- describe unopened packs.
 CREATE OR REPLACE VIEW public.v_allday_pack_ev_corrected WITH (security_invoker = on) AS
 SELECT c.dist_id,
     c.title,
@@ -119,25 +122,30 @@ SELECT c.dist_id,
     c.circ_gross_ev,
     c.odds_gross_ev,
     c.has_published_odds,
-    COALESCE(l.gross_ev, c.best_gross_ev) AS best_gross_ev,
-    CASE WHEN l.gross_ev IS NULL THEN c.best_net_ev
-         ELSE round(l.gross_ev - COALESCE(c.pack_price, 0::numeric), 2) END AS best_net_ev,
-    CASE WHEN l.gross_ev IS NULL THEN c.best_value_ratio
-         WHEN c.pack_price > 0::numeric THEN round(l.gross_ev / c.pack_price, 2)
+    x.ev AS best_gross_ev,
+    CASE WHEN l.gross_ev IS NULL AND NOT x.withheld THEN c.best_net_ev
+         ELSE round(x.ev - COALESCE(c.pack_price, 0::numeric), 2) END AS best_net_ev,
+    CASE WHEN l.gross_ev IS NULL AND NOT x.withheld THEN c.best_value_ratio
+         WHEN c.pack_price > 0::numeric THEN round(x.ev / c.pack_price, 2)
          ELSE NULL::numeric END AS best_value_ratio,
-    CASE WHEN l.gross_ev IS NULL THEN c.is_positive_ev
-         ELSE l.gross_ev > COALESCE(c.pack_price, 0::numeric) END AS is_positive_ev,
-    CASE WHEN l.gross_ev IS NULL THEN c.ev_method ELSE 'copies_left'::text END AS ev_method,
+    CASE WHEN l.gross_ev IS NULL AND NOT x.withheld THEN c.is_positive_ev
+         ELSE x.ev > COALESCE(c.pack_price, 0::numeric) END AS is_positive_ev,
+    CASE WHEN x.withheld THEN 'withheld'::text
+         WHEN l.gross_ev IS NULL THEN c.ev_method ELSE 'copies_left'::text END AS ev_method,
     c.modeled_gross_ev,
-    CASE WHEN l.gross_ev IS NULL THEN c.corrected_to_modeled_ratio
-         WHEN c.modeled_gross_ev > 0::numeric THEN round(l.gross_ev / c.modeled_gross_ev, 3)
+    CASE WHEN l.gross_ev IS NULL AND NOT x.withheld THEN c.corrected_to_modeled_ratio
+         WHEN c.modeled_gross_ev > 0::numeric THEN round(x.ev / c.modeled_gross_ev, 3)
          ELSE NULL::numeric END AS corrected_to_modeled_ratio,
     c.odds_unpriced_share_pct,
     CASE WHEN l.gross_ev IS NULL THEN c.stale_value_share_pct ELSE l.stale_value_share_pct END AS stale_value_share_pct,
     CASE WHEN l.gross_ev IS NULL THEN c.low_confidence_ev
          ELSE COALESCE(l.stale_value_share_pct, 0::numeric) >= 50::numeric OR l.priced_share_pct < 70::numeric END AS low_confidence_ev
    FROM mv_allday_pack_ev_corrected c
-   LEFT JOIN allday_pack_copies_left_ev l ON l.dist_id = c.dist_id;
+   LEFT JOIN allday_pack_copies_left_ev l ON l.dist_id = c.dist_id
+   LEFT JOIN pack_observed_values o ON o.collection_id = 'dee28451-5d62-409e-a1ad-a83f763ac070'::uuid AND o.dist_id = c.dist_id
+   CROSS JOIN LATERAL (SELECT COALESCE(l.gross_ev IS NULL AND o.n_valued >= 30 AND c.best_gross_ev > 0 AND o.avg_value_usd > 0
+                                       AND (c.best_gross_ev >= 3 * o.avg_value_usd OR o.avg_value_usd >= 3 * c.best_gross_ev), false) AS withheld) w
+   CROSS JOIN LATERAL (SELECT w.withheld, CASE WHEN w.withheld THEN NULL::numeric ELSE COALESCE(l.gross_ev, c.best_gross_ev) END AS ev) x;
 
 INSERT INTO public.edition_fmv_current
 SELECT ('00000000-0000-0000-0000-00000000000' || n)::uuid, 'dee28451-5d62-409e-a1ad-a83f763ac070', p, c
@@ -189,5 +197,23 @@ BEGIN
   PERFORM _assert_eq((SELECT best_gross_ev || '|' || ev_method FROM public.v_allday_pack_ev_corrected WHERE dist_id = 'A'), '100|circulation_weighted', 'and the old estimate shows again');
   PERFORM _assert_eq((SELECT count(*)::text FROM public.pipeline_runs_stub WHERE pipeline = 'allday-pack-copies-left-ev' AND ok), '4', 'every run is logged');
 END $$;
+
+-- 2026-12-30: an estimate 3x off what 30+ opened packs paid is withheld; copies left never is.
+INSERT INTO public.mv_allday_pack_ev_corrected
+SELECT d, d, 100, 2, 2, 4, 4, 3, 75, 50, 100, NULL, false, 100, 96, 25, true, 'circulation_weighted', 200, 0.5, 0, 10, false
+  FROM unnest(ARRAY['HIGH', 'LOW', 'NEAR', 'FEW', 'CL', 'NOPAID']) d;
+INSERT INTO public.pack_observed_values
+SELECT 'dee28451-5d62-409e-a1ad-a83f763ac070', d, n, paid FROM (VALUES ('HIGH', 30, 33.33), ('LOW', 200, 300), ('NEAR', 500, 34), ('FEW', 29, 1),
+  ('CL', 500, 1), ('NOPAID', 500, NULL)) v(d, n, paid);
+INSERT INTO public.pack_observed_values VALUES ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'NEAR', 500, 1);  -- another collection's drop of the same number
+INSERT INTO public.allday_pack_copies_left_ev VALUES ('CL', 60, 1, 1, 100, 0, now(), now());
+SELECT _assert_eq((SELECT string_agg(dist_id || ':' || ev_method || ':' || COALESCE(best_gross_ev::text, 'null'), ' ' ORDER BY dist_id)
+                     FROM public.v_allday_pack_ev_corrected WHERE dist_id IN ('HIGH', 'LOW', 'NEAR', 'FEW', 'CL', 'NOPAID')),
+  'CL:copies_left:60 FEW:circulation_weighted:100 HIGH:withheld:null LOW:withheld:null NEAR:circulation_weighted:100 NOPAID:circulation_weighted:100',
+  'withheld at 3x either way on 30+ opens; kept under 3x, on fewer opens, on no value, and always for copies left');
+SELECT _assert((SELECT best_net_ev IS NULL AND best_value_ratio IS NULL AND is_positive_ev IS NULL AND corrected_to_modeled_ratio IS NULL
+                  FROM public.v_allday_pack_ev_corrected WHERE dist_id = 'HIGH'), 'nothing derived from a withheld EV survives it');
+SELECT _assert_eq((SELECT concat_ws('|', best_net_ev, best_value_ratio, is_positive_ev, corrected_to_modeled_ratio) FROM public.v_allday_pack_ev_corrected WHERE dist_id = 'NEAR'),
+  '96|25|t|0.5', 'a kept estimate is untouched');
 
 ROLLBACK;

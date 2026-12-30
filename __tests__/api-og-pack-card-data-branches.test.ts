@@ -398,3 +398,16 @@ describe("/api/og/pack — the freshness gate", () => {
     expect(text).not.toContain("EV N/A")
   })
 })
+
+describe("/api/og/pack — a withheld All Day EV (2026-12-30)", () => {
+  it("prints neither the raw figure nor a verdict", async () => {
+    mockDb({
+      pack: { ...HEALTHY, collection_slug: "nfl_all_day" },
+      corrected: { corrected_gross_ev: null, corrected_net_ev: null, corrected_value_ratio: null, ev_method: "withheld" },
+    })
+    const text = ogText(await render("?distId=1113&collection=nfl-all-day"))
+    expect(text).not.toContain("+EV")
+    expect(text).not.toContain("$60")
+    expect(text).toContain("EV N/A")
+  })
+})

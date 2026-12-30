@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { PACK_LISTING_COLLECTIONS } from "@/lib/packs/pack-listing-collections"
 import { createClient } from "@supabase/supabase-js"
 import { derivePackAvailability, packEvBasis } from "@/lib/pack-availability"
+import { isWithheldEv } from "@/lib/packs/withheld-ev"
 import { apiErrorResponse } from "@/lib/api-error"
 import { accentInsensitiveRegex } from "@/lib/search/accent-regex"
 import { boundedRead } from "@/lib/api/bounded-read"
@@ -258,6 +259,10 @@ export async function GET(req: NextRequest) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       rows = (rows as any[]).map((r) => {
         const c = corrMap.get(String(r.dist_id))
+        // Withheld: opened packs contradict the estimate, so the raw figure must not come back in its place.
+        if (isWithheldEv(c)) {
+          return { ...r, gross_ev: null, pack_ev: null, value_ratio: null, ev_margin_pct: null, is_positive_ev: null, typical_ev: null, ev_method: c.ev_method }
+        }
         if (!c || c.corrected_gross_ev == null) return r
         const ratio = c.corrected_value_ratio == null ? null : Number(c.corrected_value_ratio)
         return {

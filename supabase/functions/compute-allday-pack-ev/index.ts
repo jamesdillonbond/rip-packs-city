@@ -68,6 +68,10 @@
 // 'atlas_remaining' pools every 30 min and the corrected-EV view prefers it.
 // Revert: restore v12 (git history); the next walk rewrites every pool as 'gql'.
 //
+// v14 (2026-12-30 PT) — an 'atlas_remaining' row also keeps the copies left (remaining_count) and which
+// special serials are still in the packs (special_left). refresh_pack_special_serials() prices them.
+// Revert: restore v13 (git history); both columns are nullable.
+//
 // Flow:
 //   1. Resolve the offset cursor from the last successful pipeline_runs row
 //   2. Fetch one page of AllDay distributions from Atlas SearchDistributions
@@ -78,7 +82,7 @@
 //   7. Collect evRows, bulk insert to pack_ev_history
 
 import { createClient } from "@supabase/supabase-js"
-import { copiesLeftWeights, supplyWeightPool, computeDepletionPct, latestRecordedPrices, resolvePackPrice } from "../_shared/pack-ev-supply-weighted.ts"
+import { copiesLeftWeights, specialLeftMask, supplyWeightPool, computeDepletionPct, latestRecordedPrices, resolvePackPrice } from "../_shared/pack-ev-supply-weighted.ts"
 import {
   type AtlasDist,
   type PoolEdition,
@@ -98,7 +102,7 @@ const ATLAS_PRODUCT = "nfl" as const
 // at least one GetDistributionEditions call, and Atlas's Cloudflare is burst-
 // sensitive — keep the per-run request count where the Studio lane had it.
 const PAGE_LIMIT = 40
-const FUNCTION_VERSION = 13
+const FUNCTION_VERSION = 14
 const EXTERNAL_ID_CHUNK = 500
 const FMV_ID_CHUNK = 500 // get_fmv_for_editions: one row per id, so 500 ids can never reach PostgREST max-rows (1000)
 
@@ -305,6 +309,7 @@ async function runBackgroundWork(startedAtIso: string, started: number, cursor: 
       // catalog still counts toward "is this the whole drop").
       const left = copiesLeftWeights(node.poolEditions, node.totalSupply, node.numberOfPackSlots)
       const leftByExt = new Map<string, number>()
+      const rawByExt = new Map(node.poolEditions.map((e) => [e.editionId, e]))
       if (left.ok) {
         node.poolEditions.forEach((e, i) => leftByExt.set(e.editionId, left.weights[i]))
         counters.pools_copies_left++
@@ -313,6 +318,7 @@ async function runBackgroundWork(startedAtIso: string, started: number, cursor: 
       else counters.pools_counts_missing++
       poolRowsByDist[distId] = pooledEditions.map((p, i) => {
         const w = left.ok ? leftByExt.get(p.external_id) as number : weights[i]
+        const raw = left.ok ? rawByExt.get(p.external_id) as PoolEdition : null
         return {
           collection_id: ALLDAY_COLLECTION_ID,
           dist_id: distId,
@@ -320,6 +326,7 @@ async function runBackgroundWork(startedAtIso: string, started: number, cursor: 
           edition_flow_id: p.external_id,
           drop_weight: w, orig_drop_weight: left.ok ? null : w, slot_name: "default",
           pool_source: left.ok ? "atlas_remaining" : "gql",
+          remaining_count: raw ? raw.remainingCount : null, special_left: raw ? specialLeftMask(raw) : null,
           last_refreshed_at: runStamp,
         }
       })

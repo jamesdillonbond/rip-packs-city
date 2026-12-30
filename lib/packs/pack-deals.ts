@@ -36,6 +36,7 @@ import { fetchPackBook, type PackBookSource } from "@/lib/packs/pack-book-source
 import { topshotPackUrl, dapperMarketPackUrl } from "@/lib/pack-urls"
 import { EV_SNAPSHOT_MAX_AGE_HOURS } from "@/lib/pack-dist-verdict"
 import { getCollectionUuid } from "@/lib/collections"
+import { isWithheldEv } from "@/lib/packs/withheld-ev"
 
 export type PackDeal = {
   distId: string
@@ -249,14 +250,16 @@ export async function getPackDeals(
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const corrRes = await (supabaseAdmin as any)
       .from("v_allday_pack_detail_ev")
-      .select("dist_id, corrected_gross_ev")
+      .select("dist_id, corrected_gross_ev, ev_method")
       .in("dist_id", Array.from(evByDist.keys()))
     if (corrRes.error) {
       throw new Error(`v_allday_pack_detail_ev read failed: ${corrRes.error.message}`)
     }
-    for (const c of (corrRes.data ?? []) as Array<{ dist_id: string | number; corrected_gross_ev: number | string | null }>) {
+    for (const c of (corrRes.data ?? []) as Array<{ dist_id: string | number; corrected_gross_ev: number | string | null; ev_method?: string | null }>) {
       const row = evByDist.get(String(c.dist_id))
-      if (row && c.corrected_gross_ev != null) evByDist.set(String(c.dist_id), { ...row, gross_ev: Number(c.corrected_gross_ev) })
+      // Opened packs contradict this drop's estimate: it has no EV to rank by, raw or corrected.
+      if (isWithheldEv(c)) evByDist.delete(String(c.dist_id))
+      else if (row && c.corrected_gross_ev != null) evByDist.set(String(c.dist_id), { ...row, gross_ev: Number(c.corrected_gross_ev) })
     }
   }
 

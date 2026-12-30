@@ -110,8 +110,10 @@ CREATE TABLE IF NOT EXISTS public.topshot_atlas_dist_editions (
   remaining_count  bigint      NOT NULL,
   hidden_at_fetch  bigint,
   fetched_at       timestamptz NOT NULL,
+  serial_one boolean, jersey_left boolean, last_mint boolean,  -- 2026-12-30
   PRIMARY KEY (dist_id, atlas_edition_id)
 );
+CREATE TABLE public.pack_ask_state (collection_slug text, dist_id text, is_listed boolean);
 COMMENT ON COLUMN public.topshot_atlas_dist_editions.pass IS
   'The summary request this row was fetched under. Only rows whose pass = topshot_atlas_dists.editions_pass are current; older rows are left in place, never read.';
 
@@ -268,7 +270,13 @@ BEGIN
              AND t.editions_done_at IS NOT NULL AND t.remaining_total = v_n AND t.edition_remaining_sum = v_n
         INTO v_same
         FROM public.topshot_atlas_dists t WHERE t.dist_id = r.dist_id;
-      v_same := coalesce(v_same, false) AND coalesce(v_n, 0) > 0;
+      v_same := coalesce(v_same, false) AND coalesce(v_n, 0) > 0
+                -- 2026-12-30: a LISTED drop whose editions were read before the special-serial flags were kept is read once more.
+                AND NOT (EXISTS (SELECT 1 FROM public.pack_ask_state a
+                                  WHERE a.collection_slug = 'nba-top-shot' AND a.dist_id = r.dist_id AND a.is_listed)
+                         AND EXISTS (SELECT 1 FROM public.topshot_atlas_dists t
+                                       JOIN public.topshot_atlas_dist_editions e ON e.dist_id = t.dist_id AND e.pass = t.editions_pass
+                                      WHERE t.dist_id = r.dist_id AND e.serial_one IS NULL));
       UPDATE public.topshot_atlas_dists t
          SET summary_pass = r.request_id, summary_fetched_at = clock_timestamp(),
              unopened_count = nullif(v_body ->> 'unopenedCount', '')::bigint,
@@ -314,13 +322,16 @@ BEGIN
       END IF;
       INSERT INTO public.topshot_atlas_dist_editions AS t
         (dist_id, atlas_edition_id, pass, set_id, play_id, parallel, tier,
-         original_count, remaining_count, hidden_at_fetch, fetched_at)
+         original_count, remaining_count, hidden_at_fetch, fetched_at, serial_one, jersey_left, last_mint)
       SELECT r.dist_id, coalesce(x->>'editionId', x->'edition'->>'id'), r.pass,
              nullif(x->'edition'->>'setId', '')::integer, nullif(x->'edition'->>'editionTemplateId', '')::integer,
              coalesce(nullif(x->'edition'->>'parallel', ''), 'Standard'),
              upper(regexp_replace(coalesce(x->'edition'->>'tier', ''), '^MOMENT_TIER_', '')),
              (x->>'originalCount')::bigint, (x->>'remainingCount')::bigint,
-             nullif(x->'edition'->>'numHiddenInPacks', '')::bigint, clock_timestamp()
+             nullif(x->'edition'->>'numHiddenInPacks', '')::bigint, clock_timestamp(),
+             -- that special serial is still in this drop's packs; Atlas omits a false
+             coalesce((x->>'serialOne')::boolean, false), coalesce((x->>'jerseyNumber')::boolean, false),
+             coalesce((x->>'lastMint')::boolean, false)
         FROM jsonb_array_elements(v_body -> 'editions') x
        WHERE coalesce(x->>'editionId', x->'edition'->>'id') IS NOT NULL
          AND x->>'originalCount' IS NOT NULL AND x->>'remainingCount' IS NOT NULL
@@ -328,7 +339,8 @@ BEGIN
         SET pass = EXCLUDED.pass, set_id = EXCLUDED.set_id, play_id = EXCLUDED.play_id,
             parallel = EXCLUDED.parallel, tier = EXCLUDED.tier,
             original_count = EXCLUDED.original_count, remaining_count = EXCLUDED.remaining_count,
-            hidden_at_fetch = EXCLUDED.hidden_at_fetch, fetched_at = EXCLUDED.fetched_at;
+            hidden_at_fetch = EXCLUDED.hidden_at_fetch, fetched_at = EXCLUDED.fetched_at,
+            serial_one = EXCLUDED.serial_one, jersey_left = EXCLUDED.jersey_left, last_mint = EXCLUDED.last_mint;
       GET DIAGNOSTICS v_n = ROW_COUNT;
       v_rows := v_rows + v_n;
       UPDATE public.topshot_atlas_dists
@@ -659,7 +671,7 @@ SELECT _assert_eq((SELECT string_agg((body ->> 'distributionId') || ':' || (body
 -- ── edition pages ───────────────────────────────────────────────────────────
 -- 9003 = editions page 0 of 8617, 9004 = summary of drop 100 (sent in the same tick).
 INSERT INTO net._http_response VALUES
-  (9003, 200, NULL, '{"editions":[{"editionId":"e1","originalCount":"10","remainingCount":"4","edition":{"id":"e1","setId":"261","editionTemplateId":"8705","parallel":"Standard","tier":"COMMON","numHiddenInPacks":"50"}},{"editionId":"e2","originalCount":"5","remainingCount":"1","edition":{"id":"e2","setId":"261","editionTemplateId":"8706","parallel":"Standard","tier":"COMMON","numHiddenInPacks":"1"}},{"editionId":"e3","originalCount":"3","remainingCount":"1","edition":{"id":"e3","setId":"261","editionTemplateId":"8707","parallel":"Bit","tier":"MOMENT_TIER_RARE","numHiddenInPacks":"3"}}],"totalCount":"3"}'),
+  (9003, 200, NULL, '{"editions":[{"editionId":"e1","originalCount":"10","remainingCount":"4","serialOne":true,"edition":{"id":"e1","setId":"261","editionTemplateId":"8705","parallel":"Standard","tier":"COMMON","numHiddenInPacks":"50"}},{"editionId":"e2","originalCount":"5","remainingCount":"1","edition":{"id":"e2","setId":"261","editionTemplateId":"8706","parallel":"Standard","tier":"COMMON","numHiddenInPacks":"1"}},{"editionId":"e3","originalCount":"3","remainingCount":"1","edition":{"id":"e3","setId":"261","editionTemplateId":"8707","parallel":"Bit","tier":"MOMENT_TIER_RARE","numHiddenInPacks":"3"}}],"totalCount":"3"}'),
   (9004, 200, NULL, '{"distributionId":"100","unopenedCount":"0","remainingByTier":{"common":"0"},"originalCountsByTier":{"common":"5"},"totalPackCount":"5","ownedCount":"0","unavailableCount":"0"}');
 SELECT topshot_pack_supply_tick(2);
 SELECT _assert_eq((SELECT edition_rows || '/' || edition_remaining_sum || '/' || (editions_done_at IS NOT NULL) || '/' || remaining_total
@@ -796,6 +808,26 @@ SELECT _assert((SELECT next_due_at BETWEEN now() + interval '39 hours' AND now()
   'an unchanged drop is re-read in 40 h');
 SELECT _assert_eq((SELECT in_packs || '/' || split_status FROM topshot_issuer_held_split_editions() WHERE edition_external_id = '261:8705'),
   '4/ok', 'the carried pass still settles the per-edition split');
+
+-- 2026-12-30: special-serial flags. The pages above were written with them (Atlas omits a false).
+SELECT _assert((SELECT bool_and(serial_one IS NOT NULL AND jersey_left IS NOT NULL AND last_mint IS NOT NULL)
+                  FROM topshot_atlas_dist_editions WHERE dist_id = '8617' AND pass = 9001), 'an edition page records the flags, an omitted one as false');
+SELECT _assert(EXISTS (SELECT 1 FROM topshot_atlas_dist_editions WHERE dist_id = '8617' AND pass = 9001 AND serial_one AND NOT last_mint),
+  'a flag Atlas sends is kept');
+-- Rows from before the flags: an UNLISTED unchanged drop still carries its pass, a LISTED one is read once more.
+UPDATE topshot_atlas_dist_editions SET serial_one = NULL WHERE dist_id = '8617' AND pass = 9001;
+SAVEPOINT flags;
+INSERT INTO topshot_atlas_pack_requests (request_id, kind, dist_id, dispatched_at) VALUES (71, 'summary', '8617', now());
+INSERT INTO net._http_response SELECT 71, 200, NULL, content FROM net._http_response WHERE id = 7;
+SELECT topshot_pack_supply_tick(0);
+SELECT _assert_eq((SELECT editions_pass::text FROM topshot_atlas_dists WHERE dist_id = '8617'), '9001', 'unlisted: the pass is carried though its flags were never read');
+INSERT INTO pack_ask_state VALUES ('nba-top-shot', '8617', true);
+INSERT INTO topshot_atlas_pack_requests (request_id, kind, dist_id, dispatched_at) VALUES (72, 'summary', '8617', now());
+INSERT INTO net._http_response SELECT 72, 200, NULL, content FROM net._http_response WHERE id = 7;
+SELECT topshot_pack_supply_tick(0);
+SELECT _assert_eq((SELECT editions_pass || '/' || editions_next_offset FROM topshot_atlas_dists WHERE dist_id = '8617'), '72/0', 'listed: a new edition pass opens');
+ROLLBACK TO SAVEPOINT flags;
+UPDATE topshot_atlas_dist_editions SET serial_one = false WHERE dist_id = '8617' AND pass = 9001;
 
 -- A changed summary opens a new pass.
 INSERT INTO topshot_atlas_pack_requests (request_id, kind, dist_id, dispatched_at) VALUES (8, 'summary', '8617', now());

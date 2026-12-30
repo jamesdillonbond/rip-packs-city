@@ -258,6 +258,10 @@ export interface PoolEdition {
   /** null = Atlas did not say. NEVER 0: a 0 here means "none left". */
   originalCount: number | null
   remainingCount: number | null
+  /** That special serial of the edition is still inside this drop's packs. Atlas omits a false. */
+  serialOne: boolean
+  jerseyNumber: boolean
+  lastMint: boolean
 }
 
 export interface EditionsPage {
@@ -284,7 +288,10 @@ export function parseDistributionEditionsPage(json: unknown): EditionsPage | str
     const ed = (r.edition ?? {}) as Record<string, unknown>
     const id = atlasNum(r.editionId) ?? atlasNum(ed.id)
     if (id == null || !Number.isInteger(id)) malformed++
-    else editions.push({ editionId: String(id), originalCount: atlasNum(r.originalCount), remainingCount: atlasNum(r.remainingCount) })
+    else editions.push({
+      editionId: String(id), originalCount: atlasNum(r.originalCount), remainingCount: atlasNum(r.remainingCount),
+      serialOne: r.serialOne === true, jerseyNumber: r.jerseyNumber === true, lastMint: r.lastMint === true,
+    })
   }
   return { editionIds: editions.map((e) => e.editionId), editions, malformed, rawCount: j.editions.length, totalCount }
 }

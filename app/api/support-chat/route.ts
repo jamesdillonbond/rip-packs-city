@@ -110,6 +110,7 @@ import { runPlayerGamesTool } from "@/lib/concierge/player-games-tool";
 import { runUfcFightCardTool } from "@/lib/concierge/ufc-fight-card-tool";
 import { runUfcAptosMarketTool } from "@/lib/concierge/ufc-aptos-market-tool";
 import { EV_SNAPSHOT_MAX_AGE_HOURS } from "@/lib/pack-dist-verdict";
+import { applyAllDayEv } from "@/lib/packs/withheld-ev";
 import { compareCollection } from "@/lib/trade-compare/read";
 import { isCompareIdentifier, runCompare, UpstreamError } from "@/lib/trade-compare/run";
 import { fetchAllPaged } from "@/lib/supabase-paginate";
@@ -2868,7 +2869,7 @@ async function executeToolInner(
       const evFreshCutoff = new Date(Date.now() - EV_SNAPSHOT_MAX_AGE_HOURS * 3600 * 1000).toISOString();
       let query = (supabase as any)
         .from("pack_table_rows")
-        .select("collection_slug, collection_name, title, tier, retail_price_usd, primary_price, secondary_ask, price_source, gross_ev, pack_ev, value_ratio, ev_margin_pct, is_positive_ev, primary_available, secondary_available, fmv_coverage_pct, ev_snapshotted_at")
+        .select("dist_id, collection_slug, collection_name, title, tier, retail_price_usd, primary_price, secondary_ask, price_source, gross_ev, pack_ev, value_ratio, ev_margin_pct, is_positive_ev, primary_available, secondary_available, fmv_coverage_pct, ev_snapshotted_at")
         .not("gross_ev", "is", null)
         .not("value_ratio", "is", null)
         .or("primary_available.eq.true,secondary_available.eq.true")
@@ -2882,8 +2883,16 @@ async function executeToolInner(
       if (toolInput.tier) query = query.ilike("tier", `%${toolInput.tier}%`);
       const { data: packs, error: packErr } = await query;
       if (packErr) return JSON.stringify({ status: "error", message: safeApiError(packErr).error });
+      // 2026-12-30: an All Day row's EV here is the raw one; the site shows another, or none (withheld).
+      const adIds = (packs ?? []).filter((p: any) => /^nfl[_-]all[_-]day$/.test(p.collection_slug ?? "")).map((p: any) => String(p.dist_id));
+      let adEv: any[] | null = [];
+      if (adIds.length) {
+        const { data: ad, error: adErr } = await (supabase as any)
+          .from("v_allday_pack_detail_ev").select("dist_id, corrected_gross_ev, ev_method").in("dist_id", adIds);
+        adEv = adErr ? null : ad ?? [];
+      }
       const maxPrice = typeof toolInput.maxPrice === "number" ? toolInput.maxPrice : null;
-      const rows = (packs ?? [])
+      const rows = applyAllDayEv((packs ?? []) as any[], adEv)
         .map((p: any) => {
           const price = p.price_source === "primary" ? Number(p.primary_price ?? p.retail_price_usd) : Number(p.secondary_ask ?? p.primary_price ?? p.retail_price_usd);
           // ⛔ 2026-10-25 replay: pack_table_rows.pack_ev is the NET figure — gross EV

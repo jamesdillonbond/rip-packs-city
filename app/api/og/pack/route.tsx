@@ -23,6 +23,7 @@ import { loggedBoundedRead as boundedRead } from "@/lib/api/logged-bounded-read"
 import { POOL_SKEW_COLUMNS, poolMixMeasuredFlat, type PoolSkewRow } from "@/lib/packs/pool-skew"
 import { OG_FETCH_TIMEOUT_MS } from "@/lib/og/og-fetch"
 import { usdSignFirst } from "@/lib/usd-format"
+import { isWithheldEv } from "@/lib/packs/withheld-ev"
 
 // Node, not edge (2026-11-16): on edge the brand fonts come over HTTP from our own
 // origin on every cold isolate — the first unfurl of a shared link measured
@@ -139,7 +140,7 @@ async function fetchPoolMixFlatOg(distId: string): Promise<boolean> {
 
 async function fetchAllDayCorrectedOg(
   distId: string,
-): Promise<OgRead<{ corrected_gross_ev: number | null; corrected_net_ev: number | null; corrected_value_ratio: number | null }>> {
+): Promise<OgRead<{ corrected_gross_ev: number | null; corrected_net_ev: number | null; corrected_value_ratio: number | null; ev_method?: string | null }>> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY
   if (!url || !key) return { ok: false, data: null }
@@ -151,7 +152,7 @@ async function fetchAllDayCorrectedOg(
     const { data, error } = await boundedRead(
       sb
         .from("v_allday_pack_detail_ev")
-        .select("corrected_gross_ev, corrected_net_ev, corrected_value_ratio")
+        .select("corrected_gross_ev, corrected_net_ev, corrected_value_ratio, ev_method")
         .eq("dist_id", distId)
         .maybeSingle(),
       "og/pack/v_allday_pack_detail_ev",
@@ -205,9 +206,11 @@ export async function GET(req: NextRequest) {
   // corrected EV (v_allday_pack_info) so the social card matches the live pack
   // page (see app/(collections)/[collection]/pack/dist/[distId]/page.tsx).
   let usedCorrectedEv = false
+  let evWithheld = false
   if (row && (row.collection_slug === "nfl_all_day" || collection === "nfl-all-day") && distId) {
     const corrected = await fetchAllDayCorrectedOg(distId)
-    if (!corrected.ok) {
+    evWithheld = isWithheldEv(corrected.data)
+    if (!corrected.ok || evWithheld) {
       row = { ...row, gross_ev: null, pack_ev: null, value_ratio: null }
     } else if (corrected.data && corrected.data.corrected_gross_ev != null) {
       row = {
@@ -284,7 +287,7 @@ export async function GET(req: NextRequest) {
   const hasVerdict = secondaryAskAnchor !== null && !evStale && !evSurvivorBiased && coverageOk && packEv !== null
   const depletion = row?.depletion_pct ?? null
 
-  const verdictLabel = secondaryAskAnchor === null ? "NO ASK" : evStale ? "EV STALE" : evSurvivorBiased ? "EV N/A" : packEv === null ? "EV PENDING" : !coverageOk ? "EV N/A" : isPositive ? "+EV" : "−EV"
+  const verdictLabel = secondaryAskAnchor === null ? "NO ASK" : evStale ? "EV STALE" : evSurvivorBiased || evWithheld ? "EV N/A" : packEv === null ? "EV PENDING" : !coverageOk ? "EV N/A" : isPositive ? "+EV" : "−EV"
   const verdictColor = !hasVerdict ? "#9CA3AF" : isPositive ? "#10B981" : "#EF4444"
   const verdictBg = !hasVerdict ? "rgba(156,163,175,0.10)" : isPositive ? "rgba(16,185,129,0.10)" : "rgba(239,68,68,0.10)"
   const verdictBorder = !hasVerdict ? "rgba(156,163,175,0.25)" : isPositive ? "rgba(16,185,129,0.30)" : "rgba(239,68,68,0.30)"

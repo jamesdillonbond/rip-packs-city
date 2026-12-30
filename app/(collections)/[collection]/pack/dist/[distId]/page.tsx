@@ -116,6 +116,7 @@ import { askHeavyPct, poolMixMeasuredFlat } from "@/lib/packs/pool-skew"
 import { ogCardDayKey } from "@/lib/og/card-day-key"
 import RealizedPulls from "@/components/packs/RealizedPulls"
 import { fetchRealizedPulls } from "@/lib/packs/realized-pulls"
+import { isWithheldEv } from "@/lib/packs/withheld-ev"
 
 // 30 min (was 10 min, 2026-12-13, ISR-write cost).
 export const revalidate = 1800
@@ -230,7 +231,7 @@ export async function generateMetadata(
   const correctedEvReadFailed = !correctedEvRes.ok || !pinDropMetaRes.ok
   const useCorrectedEv = correctedEv != null && correctedEv.corrected_gross_ev != null
   const pinDropMetaEv = pinDropMetaRes.data?.gross_ev ?? null
-  const grossEv = correctedEvReadFailed
+  const grossEv = correctedEvReadFailed || isWithheldEv(correctedEv)
     ? null
     : pinDropMetaEv != null
       ? num(pinDropMetaEv)
@@ -447,10 +448,12 @@ export default async function PackDetailPage(
   // the per-pool number #157 says is not the pack's — so the Actual EV tile showed
   // the inflated sub-pool EV right above a notice saying Pack EV was unavailable.
   // /api/packs already withholds it the same way. (Non-Pinnacle: ok is always true.)
+  const evWithheld = collection === "nfl-all-day" && isWithheldEv(correctedEv)
   const grossEv = !pinDropRes.ok
     ? null
     : usePinDrop
       ? num(pinDrop!.gross_ev)
+      : evWithheld ? null
       : useCorrectedEv ? num(correctedEv!.corrected_gross_ev) : grossEvRaw
   // Typical Pull EV (2026-07-16) — slots × weighted-MEDIAN moment value over the
   // remaining pool. Where Actual EV (grossEv, the weighted MEAN) swings as grails
@@ -468,7 +471,7 @@ export default async function PackDetailPage(
   // override is the DERIVED grail premium (Actual − Typical), because the AllDay
   // corrected gross comes from a different model than the median; that
   // comparison is gated on `grailPremiumComparable` below instead.
-  const typicalEv = num(merged.typical_ev)
+  const typicalEv = evWithheld ? null : num(merged.typical_ev)
   // Actual EV and Typical Pull are only differenceable when both come from the
   // SAME pack_ev_latest row. The AllDay corrected-EV substitution replaces Actual
   // from v_allday_pack_info, so the gap would be a model artefact, not a premium.
@@ -1378,6 +1381,23 @@ export default async function PackDetailPage(
           low_confidence_ev "⚠ Rough estimate" badge and warning tint are gone;
           the FACT behind it (share of value resting on sparse/missing sales)
           stays as a plain basis disclosure. */}
+      {evWithheld && (
+        <div
+          data-testid="ev-withheld-note"
+          style={{
+            fontFamily: "var(--font-mono)",
+            fontSize: 11,
+            lineHeight: 1.5,
+            padding: "10px 12px",
+            borderRadius: 8,
+            border: "1px solid var(--rpc-border)",
+            background: "var(--rpc-surface)",
+            color: "var(--rpc-text-secondary)",
+          }}
+        >
+          No EV for this drop: our estimate doesn&apos;t match what its opened packs have paid.
+        </div>
+      )}
       {useCorrectedEv && (
         <div
           style={{

@@ -110,6 +110,11 @@ export function copiesLeftWeights(
   }
 }
 
+/** pack_drop_pool.special_left: 1 = the #1, 2 = the jersey match, 4 = the last mint is still in the packs. */
+export function specialLeftMask(e: { serialOne: boolean; jerseyNumber: boolean; lastMint: boolean }): number {
+  return (e.serialOne ? 1 : 0) + (e.jerseyNumber ? 2 : 0) + (e.lastMint ? 4 : 0)
+}
+
 // Pinnacle rounding/clamp helpers — clamp identical to the SQL
 // compute_pack_ev_per_edition_weighted so the inline and RPC paths reconcile.
 export function clampEv(v: number): number {
