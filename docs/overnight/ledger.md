@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-29 · 7:41 PM PT — 📝 docs — prepared, NOT applied: a rip EV for the 28 listed Top Shot drops with equal copies left (Cowork cloud; Trevor 7:39 PM: "Yes")
+
+- `docs/pending-sql/20261229-pack-ev-equal-atlas-counts.sql`; the header has the effect, the steps and the revert. Waits for his yes to the live change.
+- **Corrects the 7:14 PM entry:** 28 of the 29 are that case. The other, dist 2400, has one Moment and no price for it, so its blank is right.
+
 ### 2026-12-29 · 7:16 PM PT — 💻 + 🗄 DB — Market cap says how much of it rests on asking prices (Claude Code cloud; Trevor: "Keep going")
 
 - **Why:** an edition with no sale is priced from what sellers ask. That is 87 % of LaLiga Golazos's market cap ($1.13M of $1.31M), 55 % of Disney Pinnacle's, 22 % of Top Shot's and of All Day's, and no page said so.
