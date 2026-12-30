@@ -12,7 +12,16 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
-### 2026-12-30 · 9:01 AM PT — 📝 docs — prepared, NOT applied: hide an All Day rip EV that opened packs contradict; keep and price special serials (Cowork cloud; Trevor 8:17 AM: "Yes")
+### 2026-12-30 · 10:00 AM PT — 🗄 DB + 🖥 CODE + ⚡ EDGE — All Day hides a rip EV that opened packs contradict; special serials are kept and priced (Cowork cloud; Trevor 9:58 AM: "Yes")
+
+- **`20261230180000_audit_20261230_withhold_contradicted_ev_and_keep_special_serials`**, applied 10:00 AM PT, md5-checked before and after: `topshot_pack_supply_tick` (flags; budget 2 → 3), `get_wallet_pack_history` v49, `v_allday_pack_ev_corrected` (`ev_method='withheld'`), new `pack_special_serials_left` + `refresh_pack_special_serials()` (pg_cron `rpc-pack-special-serials-left`, :22).
+- **Read right after:** 58 drops withheld, 36 on copies left, 2,936 on the older estimate. Dist 1113 has no EV. Pack Reality board unchanged (2,945 rows).
+- **Code:** `lib/packs/withheld-ev.ts` is the one test every All Day EV reader uses (pack page, `/api/packs`, deals, share card, concierge). **Edge `compute-allday-pack-ev` v14** keeps `remaining_count` and `special_left`.
+- **Next:** when most listed drops have a `pack_special_serials_left` row (~2 days), review premium ÷ value before adding it to any EV. Then set the tick back to 2.
+- Rule, evidence and load: the 8:59 AM entry below; its `docs/pending-sql` files are removed, now that this is applied.
+- **Revert:** header of the migration, then redeploy v13 of the edge function.
+
+### 2026-12-30 · 8:59 AM PT — 📝 docs — prepared, NOT applied: hide an All Day rip EV that opened packs contradict; keep and price special serials (Cowork cloud; Trevor 8:17 AM: "Yes")
 
 - **Withhold:** no copies-left count, 30+ valued opens, and the estimate 3x or more off what they paid, either way. Then no rip EV anywhere: binder, pack page (one line says why), packs board, deals, share card, concierge. 58 drops today (44 listed, 10 of them too high, 48 too low), including 1113; most should come back on copies left as the walk reaches them. Copies-left figures are never tested this way.
 - **Concierge fix in the same change:** `compare_pack_value` ranked All Day packs by the raw model EV, not the one the site shows.
