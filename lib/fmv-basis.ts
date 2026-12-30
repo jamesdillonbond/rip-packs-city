@@ -151,6 +151,8 @@ const PRICE_RULE_NOTES: Array<[RegExp, string]> = [
   // 2026-11-27 (20261127184110): a never-sold Top Shot Legendary / Ultimate with no set comparable estimate, held to what
   // other editions of its tier and set sell for (never below 40 % of the ask or the best offer).
   [/_tiercap(_|$)/, "held to what other editions of the same tier and set sell for, because new editions there usually sell well under the ask"],
+  // 2026-12-29: a Panini card's sales-based price of $5 or more, cut by a quarter (panini-1.5.0, toFmvRowV15).
+  [/_thintrim(_|$)/, "lowered by a quarter, because cards with a sales record like this one have been selling for less than their recent sales"],
   [/_haircut(_|$)/, "discounted from the ask because very few sales back it"],
 ]
 

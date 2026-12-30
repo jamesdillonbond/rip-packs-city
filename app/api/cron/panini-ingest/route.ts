@@ -38,7 +38,7 @@
 import { NextRequest, NextResponse, after } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat";
-import { toEditionRow, toFmvRow, toFmvRowV11, toFmvRowV12, toFmvRowV13, toFmvRowV131, toFmvRowV14, toFmvRowV142, toPackRow, mergePackRowsById, toSerialRow, latestSalesBySku, isStrictIsoUtc, pskuSetId, unrecognisedSaleKeys } from "@/lib/chains/panini/ingest-normalize";
+import { toEditionRow, toFmvRow, toFmvRowV11, toFmvRowV12, toFmvRowV13, toFmvRowV131, toFmvRowV14, toFmvRowV142, toFmvRowV15, toPackRow, mergePackRowsById, toSerialRow, latestSalesBySku, isStrictIsoUtc, pskuSetId, unrecognisedSaleKeys } from "@/lib/chains/panini/ingest-normalize";
 import { fetchAllPaged } from "@/lib/supabase-paginate";
 import { parseStall } from "@/lib/chains/panini/stall-report";
 import { discoverySportsWithPacks } from "@/lib/chains/panini/discovery-sports";
@@ -741,10 +741,12 @@ export async function POST(req: NextRequest) {
       // last-sale columns (see toFmvRowV14 for the gate). Every other read is unchanged. PANINI_FMV_ENGINE=1.3.1
       // is its kill switch (old read, 1.3.1 rows); a failed v2 read falls back to 1.0.0 rows (which say so)
       // AND fails the run, exactly as a failed serials read always has.
-      const FMV_ENGINE = process.env.PANINI_FMV_ENGINE === "1.0" ? "1.0" : process.env.PANINI_FMV_ENGINE === "1.1" ? "1.1" : process.env.PANINI_FMV_ENGINE === "1.2" ? "1.2" : process.env.PANINI_FMV_ENGINE === "1.3" ? "1.3" : process.env.PANINI_FMV_ENGINE === "1.3.1" ? "1.3.1" : process.env.PANINI_FMV_ENGINE === "1.4.0" ? "1.4.0" : "1.4.2";
+      const FMV_ENGINE = process.env.PANINI_FMV_ENGINE === "1.0" ? "1.0" : process.env.PANINI_FMV_ENGINE === "1.1" ? "1.1" : process.env.PANINI_FMV_ENGINE === "1.2" ? "1.2" : process.env.PANINI_FMV_ENGINE === "1.3" ? "1.3" : process.env.PANINI_FMV_ENGINE === "1.3.1" ? "1.3.1" : process.env.PANINI_FMV_ENGINE === "1.4.0" ? "1.4.0" : process.env.PANINI_FMV_ENGINE === "1.4.2" ? "1.4.2" : "1.5.0";
       // FMV ENGINE 1.4.2 (2026-11-09): 1.4.0 + HIGH needs ≥ 3 sales in the 30-day feed, else MEDIUM (see
       // toFmvRowV142 for the measured case). Prices unchanged. PANINI_FMV_ENGINE=1.4.0 is its kill switch.
-      const V14_FAMILY = FMV_ENGINE === "1.4.0" || FMV_ENGINE === "1.4.2";
+      // FMV ENGINE 1.5.0 (2026-12-29): 1.4.2 + a MEDIUM price of $5 or more × 0.75 (see toFmvRowV15 for the measured
+      // case). Same reads. PANINI_FMV_ENGINE=1.4.2 is its kill switch.
+      const V14_FAMILY = FMV_ENGINE === "1.4.0" || FMV_ENGINE === "1.4.2" || FMV_ENGINE === "1.5.0";
       const RECENT_FN = V14_FAMILY ? "panini_recent_sales_fmv_v2" : "panini_recent_sales_fmv";
       let fmvRecentError: string | null = null;
       let fmvLastError: string | null = null;
@@ -788,6 +790,7 @@ export async function POST(req: NextRequest) {
       // read (RECENT_FN = …_v2) succeeded and every later read did too.
       const useV14 = useV131 && V14_FAMILY;
       const useV142 = useV14 && FMV_ENGINE === "1.4.2";
+      const useV15 = useV14 && FMV_ENGINE === "1.5.0";
       // ONE row per edition per batch (2026-09-30). A card can arrive twice in one walk batch (the
       // multi-product walk serves the same psku from the held queue AND the grid); each copy became
       // its own row with the same computed_at, which the supersede-delete (computed_at < nowIso)
@@ -796,6 +799,7 @@ export async function POST(req: NextRequest) {
       const fmvRows = [...new Map((cardsIn
         .map((c) => {
           const k = String(c?.sku ?? c?.psku ?? "");
+          if (useV15) return toFmvRowV15(c, nowIso, recentByEdition.get(k), lastByEdition.get(k), spreadByEdition.get(k), priorByEdition.get(k));
           if (useV142) return toFmvRowV142(c, nowIso, recentByEdition.get(k), lastByEdition.get(k), spreadByEdition.get(k), priorByEdition.get(k));
           if (useV14) return toFmvRowV14(c, nowIso, recentByEdition.get(k), lastByEdition.get(k), spreadByEdition.get(k), priorByEdition.get(k));
           if (useV131) return toFmvRowV131(c, nowIso, recentByEdition.get(k), lastByEdition.get(k), spreadByEdition.get(k), priorByEdition.get(k));
@@ -843,7 +847,7 @@ export async function POST(req: NextRequest) {
       await logRun(startedAtIso, found, written, writeErrors.length === 0, writeErrors.length ? writeErrors.join(" | ") : null, {
         editions: written, editions_error: editionsError,
         fmv: fmvWritten, fmv_offered: fmvRows.length, fmv_error: fmvError,
-        fmv_engine: useV142 ? "panini-1.4.2" : useV14 ? "panini-1.4.0" : useV131 ? "panini-1.3.1" : useV13 ? "panini-1.3.0" : useV12 ? "panini-1.2.0" : useV11 ? "panini-1.1.0" : "panini-1.0.0", fmv_recent_source: RECENT_FN, fmv_recent_error: fmvRecentError, fmv_recent_hits: recentByEdition.size,
+        fmv_engine: useV15 ? "panini-1.5.0" : useV142 ? "panini-1.4.2" : useV14 ? "panini-1.4.0" : useV131 ? "panini-1.3.1" : useV13 ? "panini-1.3.0" : useV12 ? "panini-1.2.0" : useV11 ? "panini-1.1.0" : "panini-1.0.0", fmv_recent_source: RECENT_FN, fmv_recent_error: fmvRecentError, fmv_recent_hits: recentByEdition.size,
         fmv_last_error: fmvLastError, fmv_last_hits: lastByEdition.size,
         fmv_spread_error: fmvSpreadError, fmv_spread_hits: spreadByEdition.size,
         fmv_prior_error: fmvPriorError, fmv_prior_hits: priorByEdition.size,

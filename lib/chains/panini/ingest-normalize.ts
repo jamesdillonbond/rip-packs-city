@@ -465,6 +465,36 @@ export function toFmvRowV142(
   return { ...row, algo_version: "panini-1.4.2" }
 }
 
+// panini-1.5.0 (2026-12-29, Trevor's yes) — 1.4.2 with ONE rule added: a MEDIUM price of $5 or more is multiplied by
+// 0.75. A MEDIUM card is priced on its recent sales, and those run above the NEXT sale. Scored on the PUBLISHED price
+// (fmv_snapshots, after the live-ask cap; the cut re-run through that cap), non-special cards, engine price ≥ $5:
+//     sales 11-14..12-07 ..... n 289  within ±25 % 32.5 → 43.3   WAPE 44 → 38   total / sold 121 → 96 %
+//     sales 12-08..12-27 ..... n 268               38.4 → 47.4        47 → 39                123 → 96
+//     sales 12-08..12-28 ..... n 541 (disjoint)    38.4 → 49.5        45 → 40                120 → 94
+// NOT applied, by the same read: LOW (total / sold is already 97 % in December, because the offer pull corrects it; the
+// cut took it to 80 %), HIGH, and prices under $5 (median ratio 1.00). A price above $10,000 is left alone so the cut
+// can never carry one under the withhold ceiling. The `_thintrim` suffix marks a cut row, so the price can be explained
+// and the re-price recorded in fmv_restatements. PANINI_FMV_ENGINE=1.4.2 is the kill switch.
+export const PANINI_MEDIUM_TRIM = 0.75
+export const PANINI_MEDIUM_TRIM_MIN_USD = 5
+export const PANINI_MEDIUM_TRIM_MAX_USD = 10_000
+export function toFmvRowV15(
+  c: PaniniCardStats,
+  nowIso: string,
+  recent?: { fmv_usd: number; n_recent: number } | null,
+  last?: { fmv_usd: number; n_sales: number } | null,
+  spread?: { n_sales: number; min_usd: number; max_usd: number } | null,
+  prior?: { prior_median_usd: number; n_prior: number } | null,
+) {
+  const row = toFmvRowV142(c, nowIso, recent, last, spread, prior)
+  if (!row) return null
+  const usd = row.fmv_usd
+  if (row.confidence === "MEDIUM" && usd != null && usd >= PANINI_MEDIUM_TRIM_MIN_USD && usd <= PANINI_MEDIUM_TRIM_MAX_USD) {
+    return { ...row, fmv_usd: Math.round(usd * PANINI_MEDIUM_TRIM * 100) / 100, algo_version: "panini-1.5.0_thintrim" }
+  }
+  return { ...row, algo_version: "panini-1.5.0" }
+}
+
 // Several captures of ONE pack in one batch (a drop page's packDetails + its MarketPackStats) carry
 // DIFFERENT halves of the row: the drop page has Panini's primary price and no market stats, the
 // marketplace payload the reverse. "Latest capture wins" erased whichever half came first. Merge per

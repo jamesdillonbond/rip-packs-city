@@ -3798,8 +3798,8 @@ const PINS = [
   {
     fn: "export_wallet_csv",
     test: "supabase/tests/acquisition_reads_are_collection_scoped.sql",
-    // 2026-11-22: re-pinned — edition_fmv_current + a Solana wallet is not lowercased.
-    migration: "supabase/migrations/20261123051216_audit_20261122_profile_breakdown_and_export_read_solana_wallets.sql",
+    // 2026-12-29: re-pinned — an item with no player exports its own name.
+    migration: "supabase/migrations/20261230020006_audit_20261229_playerless_items_carry_their_own_name.sql",
   },
   {
     fn: "backfill_cost_basis_from_ids",
@@ -4542,7 +4542,7 @@ const PINS = [
     // are asked for); the seller board keeps sell-back proceeds; the registry is per collection.
     fn: "analytics_sales_leaderboard",
     test: "supabase/tests/analytics_sales_leaderboard.sql",
-    migration: "supabase/migrations/20261121030008_audit_20261120_sales_leaderboard_pinnacle_skips_flow_sales.sql",
+    migration: "supabase/migrations/20261230015707_audit_20261229_sales_leaderboard_filters_by_collection_id.sql",
   },
   {
     // Added 2026-10-10 (#65). Writes the latest Atlas edition list of a Top Shot dist into

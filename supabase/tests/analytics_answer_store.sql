@@ -401,7 +401,8 @@ SELECT _assert_eq(public.analytics_liquidity_distribution_stored(NULL)->>'n', '1
 UPDATE public.analytics_answer_store SET computed_at = now() - interval '40 hours' WHERE key IN ('all|all', 'y2025|all', 'topshot|all');
 SELECT _assert_eq((public.analytics_sales_summary_stored('all', 'all') IS NULL)::text, 'false', '4: an open window whose daily refresh is late is still served');
 SELECT _assert_eq((public.analytics_sales_answer_stored('sales_buyers', 'all') IS NULL)::text, 'false', '4: every panel alike');
-UPDATE public.analytics_answer_store SET computed_at = now() - interval '49 hours' WHERE key IN ('all|all', 'y2025|all', 'topshot|all');
+-- topshot|ytd ages too: from Dec 30 UTC the year to date is 364+ days, within the reader's one-day tolerance of 365.
+UPDATE public.analytics_answer_store SET computed_at = now() - interval '49 hours' WHERE key IN ('all|all', 'y2025|all', 'topshot|all', 'topshot|ytd');
 SELECT _assert_eq((public.analytics_sales_summary_stored('all', 'all') IS NULL)::text, 'true', 'an open window past two days is not served');
 SELECT _assert_eq((public.analytics_sales_answer_stored('sales_buyers', 'all') IS NULL)::text, 'true', 'by any panel');
 SELECT _assert_eq((public.analytics_sales_summary_stored('y2025', 'all') IS NULL)::text, 'false', 'a closed year of that age is');

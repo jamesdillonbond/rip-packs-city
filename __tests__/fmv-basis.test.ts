@@ -140,6 +140,12 @@ describe("fmvBasis", () => {
     expect(askCapFlag("panini-1.4.2_compcap")).toBe("comparables")
   })
 
+  it("a trimmed Panini price says so, and a later live-ask hold is told after it (2026-12-29)", () => {
+    expect(priceRuleNotes("panini-1.5.0")).toEqual([])
+    expect(priceRuleNotes("panini-1.5.0_thintrim")).toEqual([expect.stringMatching(/^lowered by a quarter/)])
+    expect(priceRuleNotes("panini-1.5.0_thintrim_askcap").map((n) => n.split(",")[0])).toEqual(["lowered by a quarter", "held to the lowest live ask"])
+  })
+
   it("a Top Shot tier cap (_tiercap) reads as comparables and explains itself (2026-11-27)", () => {
     expect(askCapFlag("topshot-gql-v1_tiercap")).toBe("comparables")
     expect(askCapFlag("topshot-gql-v1_tiercap_bidfloor")).toBe("comparables")
@@ -173,7 +179,7 @@ describe("fmvBasis", () => {
     const unsold = priceRuleNotes("topshot-gql-v1_bidpull_compcap")
     expect(unsold.map((n) => /similar editions/.test(n))).toEqual([false, true])
     expect(priceRuleNotes("1.8.3_haircut_bidfloor").join(" | ")).toMatch(/discounted.*\|.*lifted to the best open offer/)
-    for (const algo of ["1.8.3_salescap_bidfloor", "x_stalecap", "panini-1.4.1_askcap", "a_compcap", "a_bidpull", "a_haircut"]) {
+    for (const algo of ["1.8.3_salescap_bidfloor", "x_stalecap", "panini-1.4.1_askcap", "a_compcap", "a_bidpull", "a_haircut", "panini-1.5.0_thintrim"]) {
       const text = priceRuleNotes(algo).join(" ")
       expect(text.length, algo).toBeGreaterThan(0)
       for (const banned of ["HIGH", "MEDIUM", "LOW", "STALE", "ASK_ONLY", "confidence", "_bid", "_comp", "cap_", "algo"]) {

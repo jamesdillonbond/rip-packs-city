@@ -523,3 +523,46 @@ describe("toFmvRowV142 (panini-1.4.2)", () => {
     expect(_v142(noData as any, now, null, null, null, null)).toBeNull()
   })
 })
+
+// panini-1.5.0 (2026-12-29): a MEDIUM price of $5 or more is cut by a quarter; nothing else moves.
+import { toFmvRowV15 as _v15 } from "@/lib/chains/panini/ingest-normalize"
+describe("toFmvRowV15 (panini-1.5.0)", () => {
+  const now = "2026-12-29T18:00:00.000Z"
+  const card = { sku: "p1", market_stats: { volume_txns: 4, recent_sale: 10, avg_sale: 12, floor_price: 9, for_sale_count: 2 } }
+  const tight = { n_sales: 3, min_usd: 10, max_usd: 12 }
+  const wide = { n_sales: 3, min_usd: 4, max_usd: 10 }
+  const both = (usd: number, spread: typeof tight, n = 3) => {
+    const recent = { fmv_usd: usd, n_recent: n }
+    return [_v142(card as any, now, recent, null, spread, null)!, _v15(card as any, now, recent, null, spread, null)!] as const
+  }
+  it("cuts a MEDIUM price of $5 or more by a quarter, marks it, and keeps the label", () => {
+    for (const [usd, want] of [[5, 3.75], [11, 8.25], [10_000, 7_500]]) {
+      const [before, after] = both(usd, wide)
+      expect(before).toMatchObject({ confidence: "MEDIUM", fmv_usd: usd })
+      expect(after).toEqual({ ...before, fmv_usd: want, algo_version: "panini-1.5.0_thintrim" })
+    }
+  })
+  it("leaves a MEDIUM price under $5, and one above the $10,000 withhold ceiling, exactly as 1.4.2 has it", () => {
+    for (const usd of [4.99, 0.5, 10_000.01]) {
+      const [before, after] = both(usd, wide)
+      expect(before.confidence).toBe("MEDIUM")
+      expect(after).toEqual({ ...before, algo_version: "panini-1.5.0" })
+    }
+  })
+  it("cuts a HIGH that 1.4.2 demoted for thin sales, and never a HIGH", () => {
+    const [deepBefore, deep] = both(11, tight, 3)
+    expect(deepBefore.confidence).toBe("HIGH")
+    expect(deep).toEqual({ ...deepBefore, algo_version: "panini-1.5.0" })
+    const [thinBefore, thin] = both(11, tight, 2)
+    expect(thinBefore.confidence).toBe("MEDIUM")
+    expect(thin.fmv_usd).toBe(8.25)
+  })
+  it("never touches a LOW or ask-based price, and returns null exactly when 1.4.2 does", () => {
+    for (const last of [{ fmv_usd: 40, n_sales: 1 }, null]) {
+      const before = _v142(card as any, now, null, last, null, null)!
+      expect(["LOW", "ASK_ONLY"]).toContain(before.confidence)
+      expect(_v15(card as any, now, null, last, null, null)).toEqual({ ...before, algo_version: "panini-1.5.0" })
+    }
+    expect(_v15({ sku: "p2", market_stats: { volume_txns: 0 } } as any, now, null, null, null, null)).toBeNull()
+  })
+})

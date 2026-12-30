@@ -6,10 +6,12 @@
 --   3. the registry is per collection: the same address buying in a collection it is NOT registered
 --      for still ranks;
 --   4. (2026-11-20) a Pinnacle-only board ranks pinnacle_sales alone and takes is_returning from Pinnacle
---      history alone (the Flow sales table is not read for it); a mixed board sums both legs.
+--      history alone (the Flow sales table is not read for it); a mixed board sums both legs;
+--   5. (2026-12-29) the window is filtered by collection_id: a board holds its own collection's sales only,
+--      a long-form name works too, and a name that is no collection returns no rows (never every sale).
 --
 -- The function DDL below is VERBATIM from the committed migration
--- (supabase/migrations/20261121030008_audit_20261120_sales_leaderboard_pinnacle_skips_flow_sales.sql).
+-- (supabase/migrations/20261230015707_audit_20261229_sales_leaderboard_filters_by_collection_id.sql).
 -- __tests__/db-invariants-drift-guard.test.ts fails CI on drift.
 
 BEGIN;
@@ -42,6 +44,7 @@ DECLARE
   -- analytics_sales floors its sales leg at 2025-01-01 and carries no floor on pinnacle_sales. Preserved verbatim.
   sales_floor constant timestamptz := '2025-01-01 00:00:00+00';
   v_long text[];
+  v_ids uuid[];
   v_pinnacle boolean;
   v_flow boolean;
   v_start timestamptz;
@@ -50,8 +53,8 @@ BEGIN
     RAISE EXCEPTION 'p_role must be ''buyer'' or ''seller''';
   END IF;
 
-  -- Push the collection filter down to sales.collection (long-form; covered by idx_sales_2026_pulse_window) instead
-  -- of the CASE-mapped analytics_sales.collection, which can never be an Index Cond. Short-form names map back to
+  -- Map the collection filter to long-form slugs (then to ids, below) instead of filtering
+  -- on the CASE-mapped analytics_sales.collection, which can never be an Index Cond. Short-form names map back to
   -- long-form; 'pinnacle' selects the pinnacle_sales leg; anything else passes through unmapped like the view's ELSE.
   IF p_collections IS NULL THEN
     v_long := NULL; v_pinnacle := true;
@@ -66,6 +69,11 @@ BEGIN
     v_long := ARRAY(SELECT x FROM unnest(v_long) AS x WHERE x <> 'pinnacle');
   END IF;
   v_flow := (v_long IS NULL OR cardinality(v_long) > 0);
+  -- 2026-12-29: the window read filters on collection_id, the key every sales partition is indexed on. The slug is
+  -- indexed only from 2026 on, so a small collection's board read all of sales_2025 (85,000 blocks for no rows).
+  IF v_long IS NOT NULL THEN
+    v_ids := ARRAY(SELECT c.id FROM public.collections c WHERE c.slug = ANY(v_long));
+  END IF;
   v_start := GREATEST(COALESCE(p_start_at, sales_floor), sales_floor);
 
   RETURN QUERY
@@ -76,10 +84,10 @@ BEGIN
     WHERE v_flow
       AND s.sold_at >= v_start
       AND (p_end_at IS NULL OR s.sold_at < p_end_at)
-      AND (v_long IS NULL OR s.collection = ANY(v_long))
+      AND (v_ids IS NULL OR s.collection_id = ANY(v_ids))
       AND (CASE WHEN p_role='buyer' THEN s.buyer_address ELSE s.seller_address END) IS NOT NULL
       AND (p_include_contracts OR NOT ((CASE WHEN p_role='buyer' THEN s.buyer_address ELSE s.seller_address END)::text = ANY(contract_addrs)))
-      AND (p_include_contracts OR p_role <> 'buyer' OR NOT EXISTS (SELECT 1 FROM public.buyback_wallets b JOIN public.collections c ON c.id = b.collection_id WHERE c.slug = s.collection AND b.wallet_address = s.buyer_address))  -- #169: an issuer buy-back is not a buyer; a seller's sell-back proceeds still count. 2026-10-04: matched on the long-form slug (in idx_sales_*_pulse_window's key), not collection_id (not in the index), so the window read stays index-only
+      AND (p_include_contracts OR p_role <> 'buyer' OR NOT EXISTS (SELECT 1 FROM public.buyback_wallets b JOIN public.collections c ON c.id = b.collection_id WHERE c.slug = s.collection AND b.wallet_address = s.buyer_address))  -- #169: an issuer buy-back is not a buyer; a seller's sell-back proceeds still count. Matched on the long-form slug, which idx_sales_*_summary_cover carries, so the 2026+ window read stays index-only
     UNION ALL
     SELECT (CASE WHEN p_role = 'buyer' THEN ps.buyer_address ELSE ps.seller_address END)::text,
            ps.sale_price_usd, ps.sold_at
@@ -123,7 +131,8 @@ $function$;
 
 -- <<< END verbatim <<<
 
-INSERT INTO public.collections VALUES ('00000000-0000-0000-0000-0000000000a1', 'nba_top_shot'), ('00000000-0000-0000-0000-0000000000a2', 'nfl_all_day');
+INSERT INTO public.collections VALUES ('00000000-0000-0000-0000-0000000000a1', 'nba_top_shot'), ('00000000-0000-0000-0000-0000000000a2', 'nfl_all_day'),
+  ('00000000-0000-0000-0000-0000000000a3', 'laliga_golazos');
 INSERT INTO public.buyback_wallets VALUES ('00000000-0000-0000-0000-0000000000a1', '0x00000000000000bb', 'test buy-back');
 INSERT INTO public.sales VALUES
   ('0x00000000000000c1', '0x00000000000000s1', 200, now() - interval '1 day', 'nba_top_shot', '00000000-0000-0000-0000-0000000000a1'),
@@ -157,6 +166,14 @@ BEGIN
                         FROM public.analytics_sales_leaderboard('seller', now() - interval '30 days', NULL, ARRAY['topshot','pinnacle'], 25, 100, false)),
     '0x00000000000000s1:500.00,0x00000000000000s2:500.00,0x00000000000000s9:120.00',
     'a mixed board sums both legs (claim 4)');
+  PERFORM _assert_eq((SELECT string_agg(addr || ':' || total_volume_usd, ',' ORDER BY addr)
+                        FROM public.analytics_sales_leaderboard('seller', NULL, NULL, ARRAY['golazos'], 25, 100, false)),
+    '0x00000000000000s9:400.00', 'a one-collection board holds that collection''s sales only (claim 5)');
+  PERFORM _assert_eq((SELECT string_agg(addr || ':' || total_volume_usd, ',' ORDER BY addr)
+                        FROM public.analytics_sales_leaderboard('seller', NULL, NULL, ARRAY['laliga_golazos'], 25, 100, false)),
+    '0x00000000000000s9:400.00', 'a long-form name reads the same board (claim 5)');
+  PERFORM _assert_eq((SELECT count(*)::text FROM public.analytics_sales_leaderboard('seller', NULL, NULL, ARRAY['no_such'], 25, 100, false)),
+    '0', 'an unknown name returns no rows, never every sale (claim 5)');
 END
 $do$;
 

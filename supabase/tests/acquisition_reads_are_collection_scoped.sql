@@ -17,7 +17,7 @@
 -- The function DDL below is VERBATIM from
 -- supabase/migrations/20261101145940_audit_20261031_get_wallet_acquisition_data_scoped.sql (a) and
 -- supabase/migrations/20261101145804_audit_20261031_acquisition_writers_and_export_are_collection_scoped.sql (c) and
--- supabase/migrations/20261123051216_audit_20261122_profile_breakdown_and_export_read_solana_wallets.sql (b, re-pinned 2026-11-22);
+-- supabase/migrations/20261230020006_audit_20261229_playerless_items_carry_their_own_name.sql (b, re-pinned 2026-12-29);
 -- __tests__/db-invariants-drift-guard.test.ts fails CI on drift.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
@@ -31,7 +31,7 @@ CREATE TABLE public.wallet_moments_cache (
 );
 CREATE TABLE public.editions (
   id uuid PRIMARY KEY, external_id text, collection_id uuid, player_name text,
-  set_name text, series integer, tier text, circulation_count integer
+  set_name text, series integer, tier text, circulation_count integer, name text
 );
 CREATE TABLE public.fmv_snapshots (edition_id uuid, fmv_usd numeric, computed_at timestamptz);
 -- 2026-11-22: export_wallet_csv reads the latest price from edition_fmv_current (20261123051216).
@@ -91,7 +91,8 @@ CREATE OR REPLACE FUNCTION public.export_wallet_csv(p_wallet text)
  SET search_path TO 'public', 'pg_temp'
 AS $function$
   select
-    coalesce(e.player_name, w.player_name)               as player_name,
+    -- 2026-12-29: an item with no player (a comic, a ticket, a draft Moment) carries its own name.
+    coalesce(e.player_name, w.player_name, e.name)       as player_name,
     coalesce(e.set_name, w.set_name)                     as set_name,
     coalesce(w.series_number::text, e.series::text)      as series,
     coalesce(e.tier::text, w.tier)                       as tier,
@@ -210,6 +211,16 @@ SELECT _assert_eq(
 SELECT _assert_eq(
   (SELECT buy_price::text FROM public.export_wallet_csv('0xw') WHERE player_name = 'TS Player'),
   '65', 'the Top Shot moment exports its newest acquisition');
+-- (b3) 2026-12-29: an item with no player exports its own name; a player's name still wins over it.
+INSERT INTO public.editions (id, external_id, collection_id, player_name, set_name, name) VALUES
+  (gen_random_uuid(), 'comic-1', '209ade70-32c5-4470-bc7c-4793d660f713'::uuid, NULL, 'Batman (1940-2011) #1', 'Batman #1'),
+  (gen_random_uuid(), 'card-1', '209ade70-32c5-4470-bc7c-4793d660f713'::uuid, 'Aaron Judge', '2022 Icons', 'Aaron Judge Icon');
+INSERT INTO public.wallet_moments_cache (wallet_address, collection_id, moment_id, edition_key) VALUES
+  ('NaMeLeSsKey', '209ade70-32c5-4470-bc7c-4793d660f713'::uuid, 'c1', 'comic-1'),
+  ('NaMeLeSsKey', '209ade70-32c5-4470-bc7c-4793d660f713'::uuid, 'c2', 'card-1');
+SELECT _assert_eq(
+  (SELECT string_agg(player_name, ',' ORDER BY player_name) FROM public.export_wallet_csv('NaMeLeSsKey')),
+  'Aaron Judge,Batman #1', 'a comic exports its own name; a player card keeps the player');
 
 -- (c) backfill_cost_basis_from_ids: an All Day sale of id 200 must not price
 -- Top Shot 200, and an All Day acquisition of 300 must not mark Top Shot 300
