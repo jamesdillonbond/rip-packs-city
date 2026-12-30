@@ -39,6 +39,9 @@
 -- fmv_snapshots instead of a join to the fmv_current view (1.26M buffers per
 -- call -> 530). See supabase/migrations/20260830152806_audit_20260830_pack_ev_pool_reads_latest_snapshot_per_edition_not_the_fmv_current_view.sql.
 --
+-- REPINNED 2026-12-29: equal weights are refused only when they are not Atlas's own counts of what is left (U1-U5).
+-- See supabase/migrations/20261230034615_audit_20261229_pack_ev_equal_atlas_counts.sql.
+--
 -- DDL below is a VERBATIM copy of that migration;
 -- __tests__/db-invariants-drift-guard.test.ts fails CI if this copy drifts.
 --
@@ -50,7 +53,8 @@ BEGIN;
 -- pool edition, then the collection must match); a plain table stands in.
 CREATE TABLE pack_drop_pool (
   collection_id uuid, dist_id text, edition_id uuid,
-  drop_weight numeric, orig_drop_weight numeric);
+  drop_weight numeric, orig_drop_weight numeric, pool_source text);
+CREATE TABLE topshot_atlas_dists (dist_id text PRIMARY KEY, remaining_total bigint);
 CREATE TABLE fmv_snapshots (edition_id uuid, collection_id uuid, fmv_usd numeric, computed_at timestamptz);
 
 -- >>> BEGIN verbatim compute_pack_ev_per_edition_weighted (byte-identical to the migration) >>>
@@ -78,17 +82,26 @@ DECLARE
   v_basis                   text;
   v_live_rows               int;
   v_live_distinct_weights   int;
+  v_all_atlas               boolean;
   v_is_topshot              boolean;
   v_sum_dw                  numeric;
 BEGIN
   v_is_topshot := (p_collection_id = '95f28a17-224a-4025-96ad-adf8a4c63bfd'::uuid);
 
   IF v_is_topshot THEN
-    SELECT count(*), count(DISTINCT drop_weight), COALESCE(sum(drop_weight),0)
-      INTO v_live_rows, v_live_distinct_weights, v_sum_dw
+    SELECT count(*), count(DISTINCT drop_weight), COALESCE(sum(drop_weight),0),
+           bool_and(pool_source IS NOT DISTINCT FROM 'atlas')
+      INTO v_live_rows, v_live_distinct_weights, v_sum_dw, v_all_atlas
     FROM pack_drop_pool
     WHERE collection_id = p_collection_id AND dist_id = p_dist_id AND drop_weight > 0;
-    IF v_live_rows = 0 OR (v_live_rows > 1 AND v_live_distinct_weights <= 1) THEN
+    -- One weight for every edition used to mean a GraphQL pool that had lost its counts. An Atlas pool's
+    -- weights ARE the copies left, so equal weights are a real pool: five Moments left, one of each
+    -- (2026-12-29: 28 listed drops had no EV for it). Only while Atlas still counts something left: a
+    -- sold-out drop keeps its last list, which nothing can be pulled from.
+    IF v_live_rows = 0
+       OR (v_live_rows > 1 AND v_live_distinct_weights <= 1
+           AND NOT (v_all_atlas AND EXISTS (SELECT 1 FROM topshot_atlas_dists t
+                                             WHERE t.dist_id = p_dist_id AND t.remaining_total > 0))) THEN
       RETURN jsonb_build_object('ok', false, 'reason', 'no_varied_remaining_pool', 'dist_id', p_dist_id);
     END IF;
     IF v_sum_dw < 0.5 THEN
@@ -402,6 +415,27 @@ SELECT _assert_eq((compute_pack_ev_per_edition_weighted('95f28a17-224a-4025-96ad
   '1', 'D10: eF is unpriced because its newest snapshot belongs to another collection (its stale TS row does not count)');
 SELECT _assert_eq((compute_pack_ev_per_edition_weighted('95f28a17-224a-4025-96ad-adf8a4c63bfd','D10',10,1)->>'weighted_fmv_coverage_pct'),
   '70', 'D10 weighted coverage = 0.7 of 1.0');
+
+-- ── 2026-12-29: equal copies left, counted by Atlas, is a real pool ──────────
+-- U1 Atlas, 2 of each left -> priced at the plain mean. U2 the same pool in a sold-out drop. U3 one row not from
+-- Atlas. U4 Atlas, but no summary says anything is left. U5 a drained Atlas edition (weight 0) changes nothing.
+INSERT INTO topshot_atlas_dists VALUES ('U1', 4), ('U2', 0), ('U3', 4), ('U5', 4);
+INSERT INTO pack_drop_pool (collection_id, dist_id, edition_id, drop_weight, pool_source)
+  SELECT collection_id, u, edition_id, 0.5, CASE WHEN u = 'U3' AND rn = 2 THEN NULL ELSE 'atlas' END
+    FROM (SELECT *, row_number() OVER (ORDER BY edition_id) rn FROM pack_drop_pool
+           WHERE dist_id = 'D2' AND collection_id = '95f28a17-224a-4025-96ad-adf8a4c63bfd') d, unnest(ARRAY['U1','U2','U3','U4','U5']) u;
+INSERT INTO pack_drop_pool (collection_id, dist_id, edition_id, drop_weight, pool_source)
+  SELECT collection_id, 'U5', edition_id, 0, 'atlas' FROM pack_drop_pool WHERE dist_id = 'D2' LIMIT 1;
+SELECT _assert_eq((compute_pack_ev_per_edition_weighted('95f28a17-224a-4025-96ad-adf8a4c63bfd','U1',10,2)->>'gross_ev'),
+  '110.00', 'U1 equal Atlas counts price at the plain mean: (10 + 100) / 2 x 2 Moments');
+SELECT _assert_eq((compute_pack_ev_per_edition_weighted('95f28a17-224a-4025-96ad-adf8a4c63bfd','U5',10,2)->>'gross_ev'),
+  '110.00', 'U5 a sold-out edition beside them moves nothing');
+SELECT _assert_eq((compute_pack_ev_per_edition_weighted('95f28a17-224a-4025-96ad-adf8a4c63bfd','U2',10,2)->>'reason'),
+  'no_varied_remaining_pool', 'U2 CONTROL: a sold-out drop is still refused');
+SELECT _assert_eq((compute_pack_ev_per_edition_weighted('95f28a17-224a-4025-96ad-adf8a4c63bfd','U3',10,2)->>'reason'),
+  'no_varied_remaining_pool', 'U3 CONTROL: a pool not wholly from Atlas is still refused');
+SELECT _assert_eq((compute_pack_ev_per_edition_weighted('95f28a17-224a-4025-96ad-adf8a4c63bfd','U4',10,2)->>'reason'),
+  'no_varied_remaining_pool', 'U4 CONTROL: no Atlas count of what is left, still refused');
 
 SELECT '✓ compute_pack_ev_per_edition_weighted invariants pass' AS result;
 ROLLBACK;

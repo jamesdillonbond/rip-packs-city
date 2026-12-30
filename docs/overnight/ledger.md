@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-29 · 7:46 PM PT — 🗄 DB — Top Shot drops with equal copies left get a rip EV (Cowork cloud; Trevor 7:46 PM: "Yes")
+
+- **`20261230034615_audit_20261229_pack_ev_equal_atlas_counts`**, applied 7:46 PM PT, md5 checked before and after: `compute_pack_ev_per_edition_weighted` prices an all-Atlas pool with something left, even when every edition has the same count. Sold-out drops and pools not wholly from Atlas are still refused.
+- **Takes effect** through the scheduled runs: EV :25, boxes and cases :28, published :33.
+- **Expected:** 28 more listed drops with an EV, two WNBA cases (8593, 8615), 16 sealed packs in 7 saved wallets $165 → $389.
+- **Revert:** CREATE OR REPLACE from `20261018163817`.
+
 ### 2026-12-29 · 7:41 PM PT — 📝 docs — prepared, NOT applied: a rip EV for the 28 listed Top Shot drops with equal copies left (Cowork cloud; Trevor 7:39 PM: "Yes")
 
 - `docs/pending-sql/20261229-pack-ev-equal-atlas-counts.sql`; the header has the effect, the steps and the revert. Waits for his yes to the live change.
