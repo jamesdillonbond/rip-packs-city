@@ -55,7 +55,7 @@ const row = (over: Record<string, unknown> = {}) => ({
   mcap_usd: 123456789,
   mcap_high_conf_usd: 100000000,
   mcap_minted_usd: 130000000,
-  mcap_usd_7d_ago: null,
+  mcap_usd_7d_ago: null, mcap_ask_usd: null,
   ...over,
 })
 const collections = () => ({ group: "collection", collection: null, rows: [row()] })

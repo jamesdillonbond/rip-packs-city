@@ -28,7 +28,7 @@ import {
   type MarketCapEntityGroup,
   type MarketCapRow,
 } from "@/lib/insights/market-cap-board"
-import { unknownCapReason } from "@/lib/insights/market-cap-format"
+import { askShareNote, unknownCapReason } from "@/lib/insights/market-cap-format"
 import { SERIES_DISPLAY } from "@/lib/series-label"
 
 const ENTITY_GRAINS: ReadonlySet<string> = new Set(["player", "team", "set", "series", "edition"])
@@ -66,6 +66,7 @@ function compactRow(r: MarketCapRow, grain: Parameters<typeof rowLabel>[1], base
     collection: r.collection_slug,
     market_cap_usd: round2(r.mcap_usd),
     market_cap_status: capStatus(r, grain === "edition"),
+    market_cap_price_basis: askShareNote(r.mcap_usd, r.mcap_ask_usd) ?? undefined,
     minted_supply_upper_bound_usd: r.mcap_usd == null ? round2(r.mcap_minted_usd) : undefined,
     collector_held: r.collector_held,
     minted: r.minted,
@@ -173,6 +174,7 @@ export async function runMarketCapTool(
     collection: info.dbSlug,
     market_cap_usd: round2(row.mcap_usd),
     market_cap_status: capStatus(row, grain === "edition"),
+    market_cap_price_basis: askShareNote(row.mcap_usd, row.mcap_ask_usd) ?? undefined,
     minted_supply_upper_bound_usd: row.mcap_usd == null ? round2(row.mcap_minted_usd) : undefined,
     rank: row.mcap_rank,
     // Counts only the entities WITH a known cap; named so a 0 cannot be read as

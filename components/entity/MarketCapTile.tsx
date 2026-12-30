@@ -20,7 +20,7 @@ import { fetchCollectionMarketCapTile, fetchIssuerSplitTileRow, fetchMarketCapTi
 // on an unbounded path to them (check-unbounded-server-reads, 2026-10-03). The
 // types come via the bounded fetcher module; the helpers from the pure one.
 import type { IssuerSplitEditionRow, MarketCapEntityGroup, MarketCapEntityRow } from "@/lib/entity/market-cap-fetchers"
-import { collectionDisplayName, fmtCount, fmtUsdCompact, sevenDayChange, unknownCapReason } from "@/lib/insights/market-cap-format"
+import { askShareNote, collectionDisplayName, fmtCount, fmtUsdCompact, sevenDayChange, unknownCapReason } from "@/lib/insights/market-cap-format"
 import { isSplitKnown, splitStatusShort } from "@/lib/insights/topshot-issuer-split-format"
 import { Section, SectionUnavailable, StatCell } from "@/components/entity/_shared"
 import { closedMarket } from "@/lib/market-closed"
@@ -103,6 +103,8 @@ export function MarketCapTileBody({
   // closing values; say it on both branches.
   const closing = closedMarket(fromDbSlug(row.collection_slug) ?? null) ? ", at closing prices" : ""
   const partial = row.editions_supply_known < row.editions
+  // 2026-12-29: 87 % of LaLiga Golazos's cap rested on asks and the tile read as if it were sales.
+  const askNote = askShareNote(row.mcap_usd, row.mcap_ask_usd)
   // 2026-12-04: the footnote read "burned Moments" on Disney Pinnacle, Panini and Candy
   // (Pins / Cards — rule 2026-11-25). The unit follows the row's collection.
   const units = getEntityLabels(fromDbSlug(row.collection_slug) ?? "").units
@@ -120,7 +122,7 @@ export function MarketCapTileBody({
               // sales" on editions priced from their own recent sales (a LOW
               // sales-priced edition counts 0). The sub now says what the cap is.
               // 2026-12-06: UFC Strike's cap counts Moments on Aptos only (the Aptos holder census); say so.
-              ? `${row.collection_slug === "ufc_strike" ? "collector-held on Aptos" : "collector-held"} × FMV${closing}`
+              ? `${row.collection_slug === "ufc_strike" ? "collector-held on Aptos" : "collector-held"} × FMV${closing}${askNote ? ` · ${askNote}` : ""}`
               : row.mcap_minted_usd != null
                 ? `≤ ${fmtUsdCompact(row.mcap_minted_usd)} on minted supply${closing}`
                 : unknownCapReason(row, group === "edition")

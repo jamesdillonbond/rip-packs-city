@@ -32,6 +32,7 @@ vi.mock("@/lib/supabase", () => ({
 
 import MarketCapTile, { CollectionMarketCapTile, MarketCapTileBody } from "@/components/entity/MarketCapTile"
 import { installClosedMarketFixture, removeClosedMarketFixture } from "./helpers/closed-market-fixture"
+import { askShareNote } from "@/lib/insights/market-cap-format"
 import { sevenDayChange, staleSince, type MarketCapEntityRow } from "@/lib/insights/market-cap-board"
 
 afterEach(cleanup)
@@ -48,13 +49,38 @@ const ROW: MarketCapEntityRow = {
   editions: 138, editions_supply_known: 134, editions_priced: 131,
   minted: 310049, burned: 22637, issuer_held: 13442, collector_held: 273774,
   mcap_usd: 4_495_214.02, mcap_high_conf_usd: 2_231_644.72, mcap_minted_usd: 5_083_355.49,
-  mcap_rank: 1, groups_ranked: 1362, mcap_usd_7d_ago: null, refreshed_at: "2026-10-03T21:45:00Z",
+  mcap_rank: 1, groups_ranked: 1362, mcap_usd_7d_ago: null, mcap_ask_usd: null, refreshed_at: "2026-10-03T21:45:00Z",
 }
 
 async function renderTile(props: { group: any; collectionDbSlug: string; match: string | null }) {
   const el = await MarketCapTile(props)
   return render(<>{el}</>)
 }
+
+describe("askShareNote", () => {
+  it("names the part of a cap that rests on asks, and stays quiet when it is small or unknown", () => {
+    expect(askShareNote(1_305_545, 1_133_644)).toBe("87% from asking prices")
+    expect(askShareNote(100, 9.9)).toBeNull()
+    expect(askShareNote(100, 10)).toBe("10% from asking prices")
+    expect(askShareNote(100, 99.4)).toBe("99% from asking prices")
+    expect(askShareNote(100, 100)).toBe("all from asking prices")
+    expect(askShareNote(100, 0)).toBeNull()
+    // Unknown is not zero and not everything.
+    expect(askShareNote(100, null)).toBeNull()
+    expect(askShareNote(100, undefined)).toBeNull()
+    expect(askShareNote(null, 50)).toBeNull()
+    expect(askShareNote(0, 0)).toBeNull()
+  })
+
+  it("the tile says it beside the cap it qualifies", () => {
+    const { container } = render(<MarketCapTileBody group="collection" row={{ ...ROW, mcap_usd: 1_305_545, mcap_ask_usd: 1_133_644 }} />)
+    expect(container.textContent).toContain("collector-held × FMV · 87% from asking prices")
+    cleanup()
+    const quiet = render(<MarketCapTileBody group="collection" row={ROW} />)
+    expect(quiet.container.textContent).toContain("collector-held × FMV")
+    expect(quiet.container.textContent).not.toContain("asking prices")
+  })
+})
 
 describe("MarketCapTile", () => {
   it("asks get_market_cap_entity for exactly the page's own entity", async () => {

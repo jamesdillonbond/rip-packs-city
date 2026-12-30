@@ -13,6 +13,7 @@ const row = (over: Partial<MarketCapRow>): MarketCapRow => ({
   minted: 1000, burned: 200, issuer_held: 100, collector_held: 700,
   mcap_usd: 51_757_657.83, mcap_high_conf_usd: 26_465_891.88, mcap_minted_usd: 62_480_320.91,
   mcap_usd_7d_ago: null,
+  mcap_ask_usd: null,
   ...over,
 })
 
@@ -66,6 +67,19 @@ describe("MarketCapBoardClient", () => {
     expect(container.textContent).toContain("Split known on")
     const ts = Array.from(container.querySelectorAll("tr")).find((tr) => tr.textContent?.includes("NBA Top Shot"))!
     expect(ts.textContent).toMatch(/5,599\s*\/\s*6,190/)
+  })
+
+  // 2026-12-29: $1.13M of LaLiga Golazos's $1.31M cap had no sale behind it and the board didn't say.
+  it("says how much of a cap comes from asking prices, only where it is a tenth or more", () => {
+    const html = (over: Partial<MarketCapRow>) =>
+      render(<MarketCapBoardClient initialCollections={{ ...collections, rows: [row(over)] }} initialDrill={emptyDrill} initialFetchedAt="2026-10-03T20:00:00Z" />)
+        .container.querySelector("tbody tr")!.textContent
+    expect(html({ mcap_usd: 1_305_545, mcap_ask_usd: 1_133_644 })).toContain("$1.31M87% from asking prices")
+    cleanup()
+    expect(html({ mcap_usd: 1_305_545, mcap_ask_usd: 1000 })).not.toContain("asking prices")
+    cleanup()
+    // A board stored before the figure existed: unknown, so nothing is claimed.
+    expect(html({ mcap_usd: 1_305_545, mcap_ask_usd: undefined })).not.toContain("asking prices")
   })
 
   it("the headline total sums KNOWN caps only and names the unknown count", () => {

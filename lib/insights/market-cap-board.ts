@@ -89,6 +89,8 @@ export interface MarketCapRow {
   mcap_minted_usd: number | null
   /** The same group's cap 7 PT-days ago (collection grain only); null = no history yet. */
   mcap_usd_7d_ago: number | null
+  /** The part of mcap_usd from editions priced on asks alone; null = unknown cap, or a row stored before 2026-12-29. */
+  mcap_ask_usd: number | null
 }
 
 export interface MarketCapBoard {
@@ -99,7 +101,7 @@ export interface MarketCapBoard {
 }
 
 export const METHOD_NOTE =
-  "Market cap = each edition's fair market value x its collector-held supply: minted, minus burned, minus Moments the issuer still holds (sealed and unsold packs, and reserve never packed). Top Shot, All Day, LaLiga Golazos and Disney Pinnacle supply comes from the marketplace's own per-edition counts, Panini from its card supply, Candy MLB from the treasury's on-chain holdings. UFC Strike moved to Aptos, so its market cap counts the Moments on Aptos in collectors' wallets (a daily on-chain count of every holder); Moments that were never migrated from Flow cannot be bought or sold and are left out, as is UFC Strike's own unsold stock. Serial premiums (#1s, jersey matches) are not included — every copy is valued at the edition's FMV."
+  "Market cap = each edition's fair market value x its collector-held supply: minted, minus burned, minus Moments the issuer still holds (sealed and unsold packs, and reserve never packed). Top Shot, All Day, LaLiga Golazos and Disney Pinnacle supply comes from the marketplace's own per-edition counts, Panini from its card supply, Candy MLB from the treasury's on-chain holdings. UFC Strike moved to Aptos, so its market cap counts the Moments on Aptos in collectors' wallets (a daily on-chain count of every holder); Moments that were never migrated from Flow cannot be bought or sold and are left out, as is UFC Strike's own unsold stock. Serial premiums (#1s, jersey matches) are not included — every copy is valued at the edition's FMV. \"From asking prices\" is the part of a cap from editions with no recent sale to price from, valued from what sellers ask."
 
 export function isMarketCapGroup(v: string | null | undefined): v is MarketCapGroup {
   return v != null && (MARKET_CAP_GROUPS as readonly string[]).includes(v)
@@ -155,6 +157,7 @@ export function shapeRow(r: Record<string, unknown>): MarketCapRow {
     mcap_high_conf_usd: numOrNull(r.mcap_high_conf_usd),
     mcap_minted_usd: numOrNull(r.mcap_minted_usd),
     mcap_usd_7d_ago: numOrNull(r.mcap_usd_7d_ago),
+    mcap_ask_usd: numOrNull(r.mcap_ask_usd),
   }
 }
 
@@ -249,6 +252,8 @@ export interface MarketCapEntityRow {
   groups_ranked: number
   mcap_usd_7d_ago: number | null
   refreshed_at: string | null
+  /** The part of mcap_usd from editions priced on asks alone; null = unknown cap, or a row stored before 2026-12-29. */
+  mcap_ask_usd: number | null
 }
 
 /**
@@ -287,6 +292,7 @@ export async function fetchMarketCapEntity(
     mcap_rank: numOrNull(r.mcap_rank),
     groups_ranked: int(r.groups_ranked),
     mcap_usd_7d_ago: numOrNull(r.mcap_usd_7d_ago),
+    mcap_ask_usd: numOrNull(r.mcap_ask_usd),
     refreshed_at: strOrNull(r.refreshed_at),
   }
 }

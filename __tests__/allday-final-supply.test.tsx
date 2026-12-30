@@ -20,7 +20,7 @@ const ALLDAY: MarketCapEntityRow = {
   editions: 1, editions_supply_known: 1, editions_priced: 1,
   minted: 10000, burned: 1086, issuer_held: 482, collector_held: 8432,
   mcap_usd: 1200, mcap_high_conf_usd: 1200, mcap_minted_usd: 1500,
-  mcap_rank: 3, groups_ranked: 5000, mcap_usd_7d_ago: null, refreshed_at: "2026-12-11T12:00:00Z",
+  mcap_rank: 3, groups_ranked: 5000, mcap_usd_7d_ago: null, mcap_ask_usd: null, refreshed_at: "2026-12-11T12:00:00Z",
 }
 
 describe("All Day final-supply framing", () => {

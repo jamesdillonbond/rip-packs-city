@@ -40,13 +40,13 @@ const ENTITY = {
   collection_slug: "nba_top_shot", group_label: "LeBron James", editions: 138, editions_supply_known: 134, editions_priced: 131,
   minted: 310049, burned: 22637, issuer_held: 13442, collector_held: 273774,
   mcap_usd: 4495214.02, mcap_high_conf_usd: 2231644.72, mcap_minted_usd: 5083355.49,
-  mcap_rank: 1, groups_ranked: 1362, mcap_usd_7d_ago: null, refreshed_at: "2026-10-03T22:41:00Z",
+  mcap_rank: 1, groups_ranked: 1362, mcap_usd_7d_ago: null, mcap_ask_usd: null, refreshed_at: "2026-10-03T22:41:00Z",
 }
 const BOARD_ROW = (over: any) => ({
   collection_slug: "nba_top_shot", group_key: "nba_top_shot", group_label: "nba_top_shot", set_name: null, tier: null,
   series_num: null, series_name: null, edition_external_id: null, editions: 10, editions_supply_known: 10, editions_priced: 10,
   minted: 100, burned: 10, issuer_held: 5, collector_held: 85, mcap_usd: 850, mcap_high_conf_usd: 425, mcap_minted_usd: 1000,
-  mcap_usd_7d_ago: null, ...over,
+  mcap_usd_7d_ago: null, mcap_ask_usd: null, ...over,
 })
 
 beforeEach(() => {
@@ -88,6 +88,13 @@ describe("get_market_cap", () => {
     entityRows = [{ ...ENTITY, editions: 1, editions_supply_known: 1, editions_priced: 0, mcap_usd: null, mcap_minted_usd: null, mcap_rank: null }]
     const one: any = await runMarketCapTool({ grain: "player", name: "lebron" }, "nba-top-shot", deps())
     expect(one.market_cap_status).toBe("unknown — none of its editions has a price yet")
+  })
+
+  // 2026-12-29: 87 % of LaLiga Golazos's cap has no sale behind it; the answer carries that beside the figure.
+  it("says what part of a cap comes from asking prices, and nothing when that is unknown", async () => {
+    boardRows = [BOARD_ROW({ mcap_ask_usd: 739.5 }), BOARD_ROW({ collection_slug: "nfl_all_day", group_key: "nfl_all_day", mcap_ask_usd: null })]
+    const out: any = await runMarketCapTool({}, "nba-top-shot", deps())
+    expect(out.rows.map((r: any) => r.market_cap_price_basis)).toEqual(["87% from asking prices", undefined])
   })
 
   it("a player name is resolved to the PERSON, then read by that page's slug", async () => {

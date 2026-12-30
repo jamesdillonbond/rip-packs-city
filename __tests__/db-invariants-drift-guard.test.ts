@@ -686,7 +686,8 @@ const PINS = [
     fn: "get_market_cap_board",
     test: "supabase/tests/get_market_cap_board.sql",
     // Re-pointed 2026-11-23: Disney Pinnacle's player / team grains are its characters / franchises (traits).
-    migration: "supabase/migrations/20261124005000_audit_20261123_market_cap_board_pinnacle_characters_and_franchises.sql",
+    // Re-pointed 2026-12-29: carries mcap_ask_usd (the part of the cap resting on asking prices).
+    migration: "supabase/migrations/20261230022146_audit_20261229_market_cap_says_how_much_rests_on_asks.sql",
   },
   {
     // Added 2026-10-03. The ONE per-edition supply x FMV row set the board, the
@@ -703,7 +704,8 @@ const PINS = [
     fn: "get_market_cap_entity",
     test: "supabase/tests/get_market_cap_board.sql",
     // Re-pointed 2026-11-04 (#233): the 7-day baseline is restated to today's pricing rules.
-    migration: "supabase/migrations/20261105043000_audit_20261104_market_cap_7d_change_nets_out_fmv_restatements.sql",
+    // Re-pointed 2026-12-29: carries mcap_ask_usd (the part of the cap resting on asking prices).
+    migration: "supabase/migrations/20261230022146_audit_20261229_market_cap_says_how_much_rests_on_asks.sql",
   },
   {
     // Added 2026-10-03. Recomputes market_cap_current (entity tiles) + the PT-dated
@@ -712,7 +714,8 @@ const PINS = [
     fn: "refresh_market_cap_current",
     test: "supabase/tests/get_market_cap_board.sql",
     // Re-pointed 2026-11-04 (#233): carries mcap_restated_7d_usd (rule re-prices netted out of the 7-day baseline).
-    migration: "supabase/migrations/20261105043000_audit_20261104_market_cap_7d_change_nets_out_fmv_restatements.sql",
+    // Re-pointed 2026-12-29: carries mcap_ask_usd (the part of the cap resting on asking prices).
+    migration: "supabase/migrations/20261230022146_audit_20261229_market_cap_says_how_much_rests_on_asks.sql",
   },
   {
     // Added 2026-10-31 (#222). Last event per moment wins; never over a newer poll; Top Shot rows only.

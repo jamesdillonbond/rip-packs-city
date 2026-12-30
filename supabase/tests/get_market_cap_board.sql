@@ -98,6 +98,7 @@ CREATE TABLE public.market_cap_current (
   groups_ranked          integer     NOT NULL,
   computed_at            timestamptz NOT NULL,
   mcap_restated_7d_usd   numeric,
+  mcap_ask_usd           numeric,
   PRIMARY KEY (collection_slug, grain, match_key)
 );
 CREATE TABLE public.fmv_restatements (
@@ -309,7 +310,7 @@ $function$;
 
 -- >>> BEGIN verbatim get_market_cap_board (keep byte-identical to the migration) >>>
 CREATE OR REPLACE FUNCTION public.get_market_cap_board(p_group text DEFAULT 'collection', p_collection text DEFAULT NULL, p_limit integer DEFAULT 100)
- RETURNS TABLE(collection_slug text, group_key text, group_label text, set_name text, tier text, series_num integer, series_name text, edition_external_id text, editions integer, editions_supply_known integer, editions_priced integer, minted bigint, burned bigint, issuer_held bigint, collector_held bigint, mcap_usd numeric, mcap_high_conf_usd numeric, mcap_minted_usd numeric, mcap_usd_7d_ago numeric)
+ RETURNS TABLE(collection_slug text, group_key text, group_label text, set_name text, tier text, series_num integer, series_name text, edition_external_id text, editions integer, editions_supply_known integer, editions_priced integer, minted bigint, burned bigint, issuer_held bigint, collector_held bigint, mcap_usd numeric, mcap_high_conf_usd numeric, mcap_minted_usd numeric, mcap_usd_7d_ago numeric, mcap_ask_usd numeric)
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
@@ -398,6 +399,8 @@ BEGIN
            count(r.fmv_usd * r.collector_held) AS n_capped,
            sum(r.fmv_usd * r.collector_held) AS s_mcap,
            sum(r.fmv_usd * r.collector_held) FILTER (WHERE r.confidence IN ('HIGH','MEDIUM')) AS s_mcap_hm,
+           -- 2026-12-29: the part resting on asking prices (ASK_ONLY = no sale behind the price).
+           sum(r.fmv_usd * r.collector_held) FILTER (WHERE r.confidence = 'ASK_ONLY') AS s_mcap_ask,
            sum(r.fmv_usd * r.minted) AS s_mcap_minted
     FROM rows_ r
     GROUP BY r.coll, r.gkey
@@ -412,7 +415,8 @@ BEGIN
          -- within 2 % of today's count). Candy MLB's 10-28 row knew 9 of 125 and printed "+550.4 %".
          CASE WHEN a.n_known > 0
                AND abs(d.editions_supply_known - a.n_known) <= 0.02 * a.n_known
-              THEN d.mcap_usd + coalesce(mc.mcap_restated_7d_usd, 0) END
+              THEN d.mcap_usd + coalesce(mc.mcap_restated_7d_usd, 0) END,
+         CASE WHEN a.n_capped > 0 THEN round(coalesce(a.s_mcap_ask, 0), 2) END
   FROM agg a
   LEFT JOIN market_cap_daily d
     ON p_group = 'collection' AND d.snapshot_date = v_day7 AND d.collection_slug = a.coll
@@ -521,6 +525,8 @@ BEGIN
            count(u.fmv_usd * u.collector_held) AS n_capped,
            round(sum(u.fmv_usd * u.collector_held), 2) AS s_mcap,
            sum(u.fmv_usd * u.collector_held) FILTER (WHERE u.confidence IN ('HIGH','MEDIUM')) AS s_mcap_hm,
+           -- 2026-12-29: the part resting on asking prices (ASK_ONLY = no sale behind the price).
+           sum(u.fmv_usd * u.collector_held) FILTER (WHERE u.confidence = 'ASK_ONLY') AS s_mcap_ask,
            round(sum(u.fmv_usd * u.minted), 2) AS s_mcap_minted,
            round(sum(u.restate_usd), 2) AS s_restate
     FROM units u
@@ -549,7 +555,7 @@ BEGIN
     SELECT DISTINCT ON (k.coll, k.grain, k.match_key)
            k.coll, k.grain, k.match_key, k.gkey, k.is_primary,
            r.lbl, r.n, r.n_known, r.n_priced, r.s_minted, r.s_burned, r.s_issuer, r.s_collector,
-           r.n_capped, r.s_mcap, r.s_mcap_hm, r.s_mcap_minted, r.rnk, r.n_ranked, r.s_restate
+           r.n_capped, r.s_mcap, r.s_mcap_hm, r.s_mcap_ask, r.s_mcap_minted, r.rnk, r.n_ranked, r.s_restate
     FROM keys k
     JOIN ranked r ON r.coll = k.coll AND r.grain = k.grain AND r.gkey = k.gkey
     ORDER BY k.coll, k.grain, k.match_key, k.is_primary DESC, r.s_mcap DESC NULLS LAST, k.gkey
@@ -561,7 +567,8 @@ BEGIN
          CASE WHEN kd.n_capped > 0 THEN round(coalesce(kd.s_mcap_hm, 0), 2) END AS mcap_high_conf_usd,
          kd.s_mcap_minted AS mcap_minted_usd,
          kd.rnk AS mcap_rank, kd.n_ranked AS groups_ranked,
-         kd.s_restate AS mcap_restated_7d_usd
+         kd.s_restate AS mcap_restated_7d_usd,
+         CASE WHEN kd.n_capped > 0 THEN round(coalesce(kd.s_mcap_ask, 0), 2) END AS mcap_ask_usd
   FROM keyed kd;
 
   SELECT count(*)::integer INTO v_staged FROM _mc_stage;
@@ -573,10 +580,10 @@ BEGIN
     INSERT INTO public.market_cap_current AS m
       (collection_slug, grain, match_key, group_key, is_primary, group_label, editions, editions_supply_known,
        editions_priced, minted, burned, issuer_held, collector_held, mcap_usd, mcap_high_conf_usd,
-       mcap_minted_usd, mcap_rank, groups_ranked, mcap_restated_7d_usd, computed_at)
+       mcap_minted_usd, mcap_rank, groups_ranked, mcap_restated_7d_usd, mcap_ask_usd, computed_at)
     SELECT st.collection_slug, st.grain, st.match_key, st.group_key, st.is_primary, st.group_label, st.editions,
            st.editions_supply_known, st.editions_priced, st.minted, st.burned, st.issuer_held, st.collector_held,
-           st.mcap_usd, st.mcap_high_conf_usd, st.mcap_minted_usd, st.mcap_rank, st.groups_ranked, st.mcap_restated_7d_usd, v_run
+           st.mcap_usd, st.mcap_high_conf_usd, st.mcap_minted_usd, st.mcap_rank, st.groups_ranked, st.mcap_restated_7d_usd, st.mcap_ask_usd, v_run
     FROM _mc_stage st
     ON CONFLICT (collection_slug, grain, match_key) DO UPDATE
       SET group_key = EXCLUDED.group_key, is_primary = EXCLUDED.is_primary, group_label = EXCLUDED.group_label,
@@ -586,15 +593,16 @@ BEGIN
           mcap_usd = EXCLUDED.mcap_usd, mcap_high_conf_usd = EXCLUDED.mcap_high_conf_usd,
           mcap_minted_usd = EXCLUDED.mcap_minted_usd, mcap_rank = EXCLUDED.mcap_rank,
           groups_ranked = EXCLUDED.groups_ranked, mcap_restated_7d_usd = EXCLUDED.mcap_restated_7d_usd,
+          mcap_ask_usd = EXCLUDED.mcap_ask_usd,
           computed_at = EXCLUDED.computed_at
       WHERE (m.group_key, m.is_primary, m.group_label, m.editions, m.editions_supply_known, m.editions_priced,
              m.minted, m.burned, m.issuer_held, m.collector_held, m.mcap_usd, m.mcap_high_conf_usd,
-             m.mcap_minted_usd, m.mcap_rank, m.groups_ranked, m.mcap_restated_7d_usd)
+             m.mcap_minted_usd, m.mcap_rank, m.groups_ranked, m.mcap_restated_7d_usd, m.mcap_ask_usd)
         IS DISTINCT FROM
             (EXCLUDED.group_key, EXCLUDED.is_primary, EXCLUDED.group_label, EXCLUDED.editions,
              EXCLUDED.editions_supply_known, EXCLUDED.editions_priced, EXCLUDED.minted, EXCLUDED.burned,
              EXCLUDED.issuer_held, EXCLUDED.collector_held, EXCLUDED.mcap_usd, EXCLUDED.mcap_high_conf_usd,
-             EXCLUDED.mcap_minted_usd, EXCLUDED.mcap_rank, EXCLUDED.groups_ranked, EXCLUDED.mcap_restated_7d_usd)
+             EXCLUDED.mcap_minted_usd, EXCLUDED.mcap_rank, EXCLUDED.groups_ranked, EXCLUDED.mcap_restated_7d_usd, EXCLUDED.mcap_ask_usd)
     RETURNING 1
   )
   SELECT count(*)::integer INTO v_changed FROM up;
@@ -640,7 +648,7 @@ $function$;
 
 -- >>> BEGIN verbatim get_market_cap_entity (keep byte-identical to the migration) >>>
 CREATE OR REPLACE FUNCTION public.get_market_cap_entity(p_group text, p_collection text, p_match text)
- RETURNS TABLE(collection_slug text, group_label text, editions integer, editions_supply_known integer, editions_priced integer, minted bigint, burned bigint, issuer_held bigint, collector_held bigint, mcap_usd numeric, mcap_high_conf_usd numeric, mcap_minted_usd numeric, mcap_rank integer, groups_ranked integer, mcap_usd_7d_ago numeric, refreshed_at timestamptz)
+ RETURNS TABLE(collection_slug text, group_label text, editions integer, editions_supply_known integer, editions_priced integer, minted bigint, burned bigint, issuer_held bigint, collector_held bigint, mcap_usd numeric, mcap_high_conf_usd numeric, mcap_minted_usd numeric, mcap_rank integer, groups_ranked integer, mcap_usd_7d_ago numeric, refreshed_at timestamptz, mcap_ask_usd numeric)
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
@@ -672,7 +680,8 @@ BEGIN
          CASE WHEN m.editions_supply_known > 0
                AND abs(d.editions_supply_known - m.editions_supply_known) <= 0.02 * m.editions_supply_known
               THEN d.mcap_usd + coalesce(m.mcap_restated_7d_usd, 0) END,  -- #233: restated to today's rules
-         st.refreshed_at
+         st.refreshed_at,
+         m.mcap_ask_usd  -- NULL until the first refresh after 2026-12-29
   FROM market_cap_current m
   LEFT JOIN market_cap_daily d
     ON d.snapshot_date = v_day7 AND d.collection_slug = m.collection_slug
@@ -695,6 +704,13 @@ SELECT _assert_eq((SELECT editions || '/' || editions_supply_known || '/' || edi
   'Top Shot rollup states 5 editions, 3 with a supply split, 4 priced');
 SELECT _assert_eq((SELECT mcap_high_conf_usd::text FROM get_market_cap_board('collection', 'nba_top_shot')), '120.00',
   'only HIGH/MEDIUM-priced editions count toward the high-confidence cap');
+-- 2026-12-29: the part of the cap that rests on asking prices. E2 (1x50) is ASK_ONLY; E4 is LOW, priced from sales.
+SELECT _assert_eq((SELECT mcap_ask_usd::text FROM get_market_cap_board('collection', 'nba_top_shot')), '50.00',
+  'the ask-based part of the cap is the ASK_ONLY editions, a LOW price is not one');
+SELECT _assert_eq((SELECT mcap_ask_usd::text FROM get_market_cap_board('collection', 'laliga_golazos')), '0.00',
+  'a known cap with no ask-based price says 0, not unknown');
+SELECT _assert((SELECT mcap_ask_usd IS NULL FROM get_market_cap_board('series', 'nba_top_shot') WHERE mcap_usd IS NULL LIMIT 1),
+  'an unknown cap has an unknown ask-based part');
 SELECT _assert_eq((SELECT burned || '/' || issuer_held || '/' || collector_held FROM get_market_cap_board('collection', 'nba_top_shot')), '30/10/120',
   'burned and issuer-held sum only over the known splits; E5 is not clamped into them');
 SELECT _assert_eq((SELECT minted::text FROM get_market_cap_board('collection', 'nba_top_shot')), '220',
@@ -820,6 +836,9 @@ SELECT _assert_eq((SELECT mcap_usd || '/' || editions || '/' || mcap_rank FROM g
   '170.00/4/1', 'set = every series of the set name (sets_summary slug)');
 SELECT _assert_eq((SELECT mcap_rank::text FROM get_market_cap_entity('set', 'nba_top_shot', 'squad-goals')), '2', 'second set ranks 2nd');
 SELECT _assert_eq((SELECT mcap_usd::text FROM get_market_cap_entity('collection', 'laliga_golazos', 'laliga_golazos')), '1500.00', 'collection grain');
+SELECT _assert_eq((SELECT coalesce(a.mcap_ask_usd::text, 'null') || '/' || coalesce(b.mcap_ask_usd::text, 'null')
+                FROM get_market_cap_entity('collection', 'nba_top_shot', 'nba_top_shot') a, get_market_cap_entity('collection', 'laliga_golazos', 'laliga_golazos') b),
+  '50.00/0.00', 'the refresh stores the ask-based part, 0 where there is none');
 SELECT _assert((SELECT refreshed_at IS NOT NULL FROM get_market_cap_entity('edition', 'nba_top_shot', '1:1')), 'the tile carries the refresh stamp');
 SELECT _assert_eq((SELECT count(*)::text FROM get_market_cap_entity('edition', 'nba_top_shot', '9:9')), '0', 'no matching edition → zero rows, not a $0 row');
 SELECT _assert_eq((SELECT count(*)::text FROM get_market_cap_entity('player', 'not_a_collection', 'alice')), '0', 'unknown collection → zero rows');

@@ -40,6 +40,23 @@ export function sevenDayChange(now: number | null, ago: number | null): number |
   return now / ago - 1
 }
 
+/** Below this share the note is left off: a cap that rests on sales with a few asks in it needs no caveat. */
+const ASK_SHARE_NOTE_MIN = 0.1
+
+/**
+ * "87% from asking prices", or null. The part of the cap whose editions have no sale behind their price
+ * (2026-12-29: 87 % of Golazos's cap, 55 % of Pinnacle's, and neither the tile nor the board said so).
+ * A fact about what the price rests on, like the pack pages' "rests on asking prices"; never a confidence tier.
+ * Null when the cap or the part is unknown (a board stored before the column existed has no figure).
+ */
+export function askShareNote(mcap: number | null | undefined, ask: number | null | undefined): string | null {
+  if (mcap == null || ask == null || !(mcap > 0) || !Number.isFinite(ask)) return null
+  const share = ask / mcap
+  if (share < ASK_SHARE_NOTE_MIN) return null
+  if (share >= 0.995) return "all from asking prices"
+  return `${Math.min(99, Math.round(share * 100))}% from asking prices`
+}
+
 /**
  * Why an entity's market cap is Unknown, for the tile's sub-label. Each clause
  * names a cause the row PROVES, in this order:

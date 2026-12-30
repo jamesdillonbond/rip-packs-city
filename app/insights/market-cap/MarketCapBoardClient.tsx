@@ -30,6 +30,7 @@ import {
   type MarketCapGroup,
   type MarketCapRow,
 } from "@/lib/insights/market-cap-board"
+import { askShareNote } from "@/lib/insights/market-cap-format"
 import { scrollRegion } from "@/lib/a11y/scroll-region"
 
 const DRILL_GROUPS: MarketCapGroup[] = ["player", "team", "set", "series", "tier", "badge", "edition"]
@@ -69,9 +70,13 @@ function CapCell({ r }: { r: MarketCapRow }) {
       </span>
     )
   }
+  const askNote = askShareNote(r.mcap_usd, r.mcap_ask_usd)
   return (
     <span style={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 16, color: "var(--rpc-text-primary)" }}>
       {fmtUsdCompact(r.mcap_usd)}
+      {askNote && (
+        <span className="rpc-mono" style={{ display: "block", fontWeight: 400, fontSize: 10, color: "var(--rpc-text-muted)" }}>{askNote}</span>
+      )}
     </span>
   )
 }
