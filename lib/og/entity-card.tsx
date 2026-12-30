@@ -44,6 +44,19 @@ export interface EntityOgOpts {
   heroShape?: "square" | "portrait"
 }
 
+/**
+ * Drops decorative symbols and emoji from a name before it is drawn (2026-12-30). An MFL club owner can name a
+ * club with a star; no brand font has one, so satori asks Google Fonts / jsDelivr mid-render (lib/og/marks.tsx),
+ * which failed on a live card. Letters of every script stay, and so do ™ ® © °. A name that is ONLY symbols is kept.
+ */
+export function ogDrawableText(text: string): string {
+  const out = text
+    .replace(/(?![™®©°])[\p{So}\p{Extended_Pictographic}\u{1F3FB}-\u{1F3FF}\u200D\uFE0F]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+  return out || text
+}
+
 export async function renderEntityOg(opts: EntityOgOpts): Promise<ImageResponse> {
   const accent = opts.accent || FALLBACK_RED
   // Brand typography for all five entity cards at once — these are the images
@@ -140,10 +153,10 @@ export async function renderEntityOg(opts: EntityOgOpts): Promise<ImageResponse>
               {opts.eyebrow}
             </div>
             <div style={{ fontSize: 58, fontWeight: 900, lineHeight: 1.04, letterSpacing: 1, display: "flex" }}>
-              {opts.title}
+              {ogDrawableText(opts.title)}
             </div>
             {opts.subtitle ? (
-              <div style={{ fontSize: 24, color: "#9CA3AF", display: "flex" }}>{opts.subtitle}</div>
+              <div style={{ fontSize: 24, color: "#9CA3AF", display: "flex" }}>{ogDrawableText(opts.subtitle)}</div>
             ) : null}
           </div>
 
