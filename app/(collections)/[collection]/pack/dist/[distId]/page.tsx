@@ -749,7 +749,10 @@ export default async function PackDetailPage(
   const evInflatedVsAsk = isEvInflatedVsAsk({ secondaryAvailable, secondaryAsk, grossEv })
   // A one-edition pool cannot be survivor-biased: every remaining pull is that edition (2026-11-27).
   // …nor one whose remaining mix is MEASURED to match launch (lib/packs/pool-skew.ts, 2026-11-27).
-  const poolMostlyOpened = poolDepletionPct != null && poolDepletionPct >= 60 && editionCount !== 1 && !poolMixFlat
+  // …nor an All Day EV that counts the copies left (2026-12-30): its list is checked to be the whole drop, sold-out editions
+  // included, so what is left is measured, not what happens to survive. A withheld drop has no EV to call inflated.
+  const evIsCopiesLeft = useCorrectedEv && correctedEv?.ev_method === "copies_left"
+  const poolMostlyOpened = poolDepletionPct != null && poolDepletionPct >= 60 && editionCount !== 1 && !poolMixFlat && !evIsCopiesLeft && !evWithheld
   // ⚠ A stale snapshot is a THIRD reason the EV must not headline, added
   // 2026-08-15. `+EV` is an affirmative buy signal, and this page published it
   // from whatever `pack_ev_history` last held, however old — the age appeared
@@ -786,6 +789,7 @@ export default async function PackDetailPage(
     grossEv,
   })
   const coverageCaveat: string | null = (() => {
+    if (evWithheld) return null // its own note says why there is no EV
     // Staleness is checked FIRST: when the snapshot is days old, "survivor bias"
     // is the wrong explanation to give the reader even if that gate also trips.
     // The age is stated rather than implied — a reader can only judge a stale

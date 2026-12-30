@@ -31,6 +31,8 @@ describe("pack page: a withheld drop is not also called survivor-biased (2026-12
     const { readFileSync } = await import("node:fs")
     const src = readFileSync("app/(collections)/[collection]/pack/dist/[distId]/page.tsx", "utf8")
     // dist 1113 read "EV inflated by survivor bias (pool 100% drawn)" with 54% of its packs sealed
+    expect(src).toMatch(/const poolMostlyOpened = [^\n]*&& !evIsCopiesLeft && !evWithheld\n/)
+    expect(src).toMatch(/const coverageCaveat: string \| null = \(\(\) => \{\s*if \(evWithheld\) return null/)
     expect(src).toMatch(/const evSurvivorBiased = isSurvivorBiased\(\{[^}]*useCorrectedEv: useCorrectedEv \|\| evWithheld,/)
   })
 })
