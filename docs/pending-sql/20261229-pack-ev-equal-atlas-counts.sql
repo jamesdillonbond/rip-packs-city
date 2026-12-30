@@ -2,7 +2,7 @@
 -- compute_pack_ev_per_edition_weighted refuses a Top Shot pool whose editions all have the same number of copies left. That
 -- guard is from the GraphQL days, when one weight meant lost counts. Atlas counts are real: 28 listed drops (13 unlisted) with
 -- one, or 315, of each Moment left get no rip EV. The exemption needs an all-Atlas pool AND something left to pull.
--- Effect, read 7:50 PM PT: 41 drops priced, none above its ask (highest 0.83); two WNBA cases (8593, 8615) get an EV too;
+-- Effect, read 7:40 PM PT: 41 drops priced, none above its ask (highest 0.83); two WNBA cases (8593, 8615) get an EV too;
 -- 16 sealed packs in 7 saved wallets go from $165 to $389, mostly packs that count as $0 today. None are Trevor's.
 -- TO APPLY: as audit_20261229_pack_ev_equal_atlas_counts; commit the full body as that migration, copy it and the fixtures
 -- below into supabase/tests/compute_pack_ev_per_edition_weighted.sql, repoint the drift guard.
