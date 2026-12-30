@@ -264,6 +264,20 @@ describe("walks are all-or-nothing — a partial list or pool is never returned"
     expect(r.editionIds).toEqual(["10", "11"])
     expect((d.sent[0].body as { distributionId: string }).distributionId).toBe("7148")
   })
+  it("keeps each edition's copy counts, a missing one as null and a real 0 as 0 (2026-12-29)", async () => {
+    const d = deps([{ status: 200, body: JSON.stringify({ totalCount: "3", editions: [
+      { editionId: "10", originalCount: "499", remainingCount: "0" },
+      { editionId: "11", originalCount: "500", remainingCount: "26" },
+      { editionId: "12", originalCount: "500" },
+    ] }) }])
+    const r = await fetchDistributionEditionIds("nfl", "7168", d)
+    if (!r.ok) throw new Error(r.error)
+    expect(r.editions).toEqual([
+      { editionId: "10", originalCount: 499, remainingCount: 0 },
+      { editionId: "11", originalCount: 500, remainingCount: 26 },
+      { editionId: "12", originalCount: 500, remainingCount: null },
+    ])
+  })
   it("a pool page short of totalCount fails rather than returning a partial pool", async () => {
     const d = deps([
       { status: 200, body: JSON.stringify({ editions: [{ editionId: "10" }], totalCount: "3" }) },

@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest"
 import { readFileSync, readdirSync } from "node:fs"
 import path from "node:path"
 import {
+  copiesLeftWeights,
   computeDepletionPct,
   supplyWeightPool,
   weightedMeanEv,
@@ -282,6 +283,42 @@ describe("edge-fn source-drift guard — the copies cannot silently diverge", ()
   })
   it("the shared depletion still computes the pinned value", () => {
     expect(computeDepletionPct(100, 40)).toBe(60)
+  })
+})
+
+describe("copiesLeftWeights — weight by what is still in unopened packs (2026-12-29)", () => {
+  const ed = (originalCount: number | null, remainingCount: number | null) => ({ originalCount, remainingCount })
+  it("weights by copies left; an edition with none left weighs exactly 0", () => {
+    const v = copiesLeftWeights([ed(600, 0), ed(300, 40), ed(100, 10)], 500, 2)
+    expect(v).toEqual({ ok: true, weights: [0, 1, 0.25], remainingTotal: 50, originalTotal: 1000 })
+  })
+  it("one copy left beside millions never rounds down to 'none left'", () => {
+    const v = copiesLeftWeights([ed(5_000_000, 5_000_000), ed(1, 1)], 5_000_001, 1)
+    if (!v.ok) throw new Error(v.reason)
+    expect(v.weights[1]).toBe(0.000001)
+  })
+  it("an edition whose count is unknown refuses the whole pool: unknown is not 0", () => {
+    expect(copiesLeftWeights([ed(50, 5), ed(50, null)], 100, 1)).toEqual({ ok: false, reason: "counts_missing" })
+    expect(copiesLeftWeights([ed(50, 5), ed(null, 5)], 100, 1)).toEqual({ ok: false, reason: "counts_missing" })
+    expect(copiesLeftWeights([ed(50, 60)], 50, 1)).toEqual({ ok: false, reason: "counts_missing" })
+  })
+  it("half a drop is not the drop (dist 1113: 26,000 listed of 6,500 packs x 8)", () => {
+    expect(copiesLeftWeights([ed(26_000, 2_128)], 6_500, 8)).toEqual({ ok: false, reason: "contents_incomplete" })
+    // dist 2086 lists 2,998 for 2,908 one-Moment packs: a few packs hold two. That is the whole drop.
+    expect(copiesLeftWeights([ed(2_998, 182)], 2_908, 1).ok).toBe(true)
+  })
+  it("without a pack total or a slot count the list cannot be checked, so it is refused", () => {
+    expect(copiesLeftWeights([ed(50, 5)], null, 1)).toEqual({ ok: false, reason: "counts_missing" })
+    expect(copiesLeftWeights([ed(50, 5)], 50, null)).toEqual({ ok: false, reason: "counts_missing" })
+    expect(copiesLeftWeights([], 50, 1)).toEqual({ ok: false, reason: "counts_missing" })
+  })
+  it("a fully opened drop has nothing left to weight", () => {
+    expect(copiesLeftWeights([ed(50, 0)], 50, 1)).toEqual({ ok: false, reason: "none_left" })
+  })
+  it("the All Day writer marks a copies-left pool and clears its original weight (the pricer uses that when present)", () => {
+    const src = readFileSync(path.join(process.cwd(), "supabase/functions/compute-allday-pack-ev/index.ts"), "utf8")
+    expect(src).toMatch(/orig_drop_weight: left\.ok \? null : w/)
+    expect(src).toMatch(/pool_source: left\.ok \? "atlas_remaining" : "gql"/)
   })
 })
 

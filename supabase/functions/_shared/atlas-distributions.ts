@@ -252,8 +252,18 @@ export function parseSearchDistributionsPage(json: unknown): DistPage | string {
   return { dists, malformed, rawCount: j.distributions.length, totalCount }
 }
 
+/** One pool edition: how many copies the drop was printed with, and how many are still in unopened packs. */
+export interface PoolEdition {
+  editionId: string
+  /** null = Atlas did not say. NEVER 0: a 0 here means "none left". */
+  originalCount: number | null
+  remainingCount: number | null
+}
+
 export interface EditionsPage {
   editionIds: string[]
+  /** The same rows with their copy counts (2026-12-29), same order as editionIds. */
+  editions: PoolEdition[]
   /** Rows with no readable editionId. */
   malformed: number
   rawCount: number
@@ -267,16 +277,16 @@ export function parseDistributionEditionsPage(json: unknown): EditionsPage | str
   if (!Array.isArray(j.editions)) return "GetDistributionEditions: response has no editions array"
   const totalCount = atlasNum(j.totalCount)
   if (totalCount == null) return "GetDistributionEditions: response has no totalCount"
-  const editionIds: string[] = []
+  const editions: PoolEdition[] = []
   let malformed = 0
   for (const row of j.editions) {
     const r = (row ?? {}) as Record<string, unknown>
     const ed = (r.edition ?? {}) as Record<string, unknown>
     const id = atlasNum(r.editionId) ?? atlasNum(ed.id)
     if (id == null || !Number.isInteger(id)) malformed++
-    else editionIds.push(String(id))
+    else editions.push({ editionId: String(id), originalCount: atlasNum(r.originalCount), remainingCount: atlasNum(r.remainingCount) })
   }
-  return { editionIds, malformed, rawCount: j.editions.length, totalCount }
+  return { editionIds: editions.map((e) => e.editionId), editions, malformed, rawCount: j.editions.length, totalCount }
 }
 
 // ── walks ────────────────────────────────────────────────────────────────────
@@ -349,10 +359,10 @@ export async function fetchDistributionEditionIds(
   distributionId: string,
   deps: AtlasDeps,
   opts: { pageLimit?: number; maxPages?: number } = {},
-): Promise<({ ok: true; editionIds: string[]; totalCount: number; requests: number }) | WalkFail> {
+): Promise<({ ok: true; editionIds: string[]; editions: PoolEdition[]; totalCount: number; requests: number }) | WalkFail> {
   const limit = opts.pageLimit ?? 100
   const maxPages = opts.maxPages ?? 30
-  const ids: string[] = []
+  const byId = new Map<string, PoolEdition>()
   let requests = 0
   let offset = 0
   let totalCount = 0
@@ -370,14 +380,15 @@ export async function fetchDistributionEditionIds(
       return { ok: false, error: `GetDistributionEditions ${distributionId}: ${p.malformed} row(s) without an editionId`, status: 200, requests }
     }
     totalCount = p.totalCount
-    ids.push(...p.editionIds)
+    // First row wins: a page boundary that shifted mid-walk repeats an edition, it does not add copies.
+    for (const e of p.editions) if (!byId.has(e.editionId)) byId.set(e.editionId, e)
     offset += p.rawCount
     if (offset >= totalCount) break
     if (p.rawCount === 0) {
       return { ok: false, error: `GetDistributionEditions ${distributionId}: empty page at offset ${offset} before totalCount ${totalCount}`, status: 200, requests }
     }
   }
-  return { ok: true, editionIds: [...new Set(ids)], totalCount, requests }
+  return { ok: true, editionIds: [...byId.keys()], editions: [...byId.values()], totalCount, requests }
 }
 
 /**

@@ -1517,6 +1517,14 @@ const PINS = [
       "supabase/migrations/20261107212800_audit_20261107_flow_height_estimate_anchors_on_the_chain_feed_too.sql",
   },
   {
+    // Added 2026-12-29. An All Day pack is valued from the copies still in unopened packs: only
+    // 'atlas_remaining' pools, an unpriced edition is reported and never averaged in as $0, and a pool
+    // unread for 7 days retires its row so the older estimate returns.
+    fn: "refresh_allday_pack_copies_left_ev",
+    test: "supabase/tests/refresh_allday_pack_copies_left_ev.sql",
+    migration: "supabase/migrations/20261230154229_audit_20261229_allday_pack_ev_counts_copies_left.sql",
+  },
+  {
     // Added 2026-10-10 (#188). A Top Shot box / case is valued as the sum of what it yields:
     // observed recipes (a partly-named box never shapes one), container-only inner packs priced
     // here, never a partial sum, untyped containers typed.
@@ -1611,7 +1619,7 @@ const PINS = [
     // v45 (2026-12-22): the tab totals' EXISTS against matched was a nested loop; skipped with no filter, hashed with one.
     // 2026-12-29: v46, a 'held' read skips the packs the wallet's own rows settle.
     // Same evening (Trevor): v47, p_sort ev_ask_desc / ev_ask_asc; All Day's rip EV is its pack page's.
-    migration: "supabase/migrations/20261230030727_audit_20261229_pack_ev_whole_lists_and_ev_over_ask.sql",
+    migration: "supabase/migrations/20261230154229_audit_20261229_allday_pack_ev_counts_copies_left.sql",
   },
   {
     // Added 2026-09-18 with the sibling above: the hero totals (packs_sold,

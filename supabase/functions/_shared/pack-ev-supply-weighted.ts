@@ -57,6 +57,59 @@ export function supplyWeightPool(circs: Array<number | null | undefined>): numbe
   })
 }
 
+export type CopiesLeftVerdict =
+  | { ok: true; weights: number[]; remainingTotal: number; originalTotal: number }
+  | { ok: false; reason: "counts_missing" | "contents_incomplete" | "none_left" }
+
+/** How far the listed contents may sit from packs × slots and still be the whole drop. */
+export const CONTENTS_TOLERANCE = 0.1
+
+/**
+ * Weight each edition by the copies STILL in unopened packs (2026-12-29, All Day).
+ * Atlas sends originalCount / remainingCount per pool edition. Checked against what our own
+ * recorded opens paid out: dist 7168 is $2.50 a pack from these counts, $2.17 realised over 665
+ * opens, and $16.70 by minted circulation (two editions, one of them nearly all printed elsewhere).
+ *
+ * Refused, so the caller keeps the circulation estimate and counts why:
+ *   counts_missing      an edition without both counts: unknown is not 0
+ *   contents_incomplete the listed copies are not what the drop was printed with (packs × slots).
+ *                       Dist 1113 lists 26,000 of 52,000: priced from that half it read $9.62 a
+ *                       pack against $3.28 realised
+ *   none_left           every pack is open, so there is nothing left to weight
+ *
+ * An edition with none left weighs exactly 0 and every reader already treats that as exhausted;
+ * one with any left never rounds down to 0 (drop_weight is numeric(8,6)).
+ */
+export function copiesLeftWeights(
+  editions: Array<{ originalCount: number | null; remainingCount: number | null }>,
+  totalPacks: number | null,
+  slots: number | null,
+): CopiesLeftVerdict {
+  let originalTotal = 0
+  let remainingTotal = 0
+  let max = 0
+  for (const e of editions) {
+    const { originalCount: o, remainingCount: r } = e
+    if (o == null || r == null || o < 0 || r < 0 || r > o) return { ok: false, reason: "counts_missing" }
+    originalTotal += o
+    remainingTotal += r
+    if (r > max) max = r
+  }
+  const printed = (totalPacks ?? 0) * (slots ?? 0)
+  if (editions.length === 0 || !(printed > 0)) return { ok: false, reason: "counts_missing" }
+  if (Math.abs(originalTotal - printed) > CONTENTS_TOLERANCE * printed) return { ok: false, reason: "contents_incomplete" }
+  if (remainingTotal === 0) return { ok: false, reason: "none_left" }
+  return {
+    ok: true,
+    remainingTotal,
+    originalTotal,
+    weights: editions.map((e) => {
+      const r = e.remainingCount as number
+      return r === 0 ? 0 : Math.max(Math.round((r / max) * 1e6) / 1e6, 0.000001)
+    }),
+  }
+}
+
 // Pinnacle rounding/clamp helpers — clamp identical to the SQL
 // compute_pack_ev_per_edition_weighted so the inline and RPC paths reconcile.
 export function clampEv(v: number): number {

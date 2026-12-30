@@ -1391,9 +1391,15 @@ export default async function PackDetailPage(
             color: "var(--rpc-text-secondary)",
           }}
         >
-          EV is odds-corrected — tiers valued by median FMV and weighted by{" "}
-          {correctedEv!.ev_method === "published_odds" ? "published pack odds" : "circulation share"}
-          {" "}(a robust cross-check of the headline supply-weighted EV, resistant to per-edition FMV outliers).
+          {correctedEv!.ev_method === "copies_left" ? (
+            <>EV counts the copies of each Moment still inside unopened packs, each at its own FMV.</>
+          ) : (
+            <>
+              EV is odds-corrected — tiers valued by median FMV and weighted by{" "}
+              {correctedEv!.ev_method === "published_odds" ? "published pack odds" : "circulation share"}
+              {" "}(a robust cross-check of the headline supply-weighted EV, resistant to per-edition FMV outliers).
+            </>
+          )}
           {correctedEv!.low_confidence_ev && (() => {
             const stale = num(correctedEv!.stale_value_share_pct)
             return stale !== null && stale > 0

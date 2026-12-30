@@ -35,6 +35,10 @@
 //   Top Shot is hard-coded to the remaining pool. This is not a bug we can fix by
 //   fabricating a remaining pool -- it is a limit of the data we have -- so the
 //   honest move is to DISCLOSE the basis. See docs/handoff-2026-07-31-pack-remaining-pool.md.
+//
+// 2026-12-29: ALL DAY MOVED TO COPIES LEFT. Atlas sends each edition's remaining count and the pool
+//   writer now keeps it (compute-allday-pack-ev v13). A drop whose list is missing or incomplete there
+//   keeps the original-supply estimate, so the note says both. Golazos has no pool at Atlas: unchanged.
 import { ownLookup } from "@/lib/safe-lookup"
 
 // ── 2026-08-04: "retired" was asserting a measurement we never made ────────
@@ -162,16 +166,25 @@ const ORIGINAL: PackEvBasisInfo = {
     "pack as printed, not as the value of a pack bought today.",
 }
 
+const COPIES_LEFT: PackEvBasisInfo = {
+  basis: "remaining",
+  label: "Copies left",
+  note:
+    "Expected value counts the copies of each Moment still inside unopened packs, so ones already " +
+    "pulled no longer count. A few older drops don't publish what is left; those use the original " +
+    "supply, which overstates a pack that has been heavily opened.",
+}
+
 /**
  * Keyed by the frontend hyphen slug used across the pack surfaces.
  * Top Shot is hard-coded to the remaining pool inside
- * compute_pack_ev_per_edition_weighted; every other collection falls back to the
- * original mint weights whenever orig_drop_weight is present, which for All Day
- * and Golazos is 100% of pool rows.
+ * compute_pack_ev_per_edition_weighted. All Day pools carry copies left with
+ * orig_drop_weight NULL (2026-12-29), which takes the same path; Golazos carries
+ * original mint weights on every row.
  */
 const PACK_EV_BASIS_BY_SLUG: Record<string, PackEvBasisInfo> = {
   "nba-top-shot": REMAINING,
-  "nfl-all-day": ORIGINAL,
+  "nfl-all-day": COPIES_LEFT,
   "laliga-golazos": ORIGINAL,
 }
 

@@ -271,17 +271,26 @@ describe("pack EV basis disclosure", () => {
     expect(packEvBasis("nba-top-shot")?.basis).toBe("remaining")
   })
 
-  it("All Day and Golazos are original supply", () => {
-    // Measured 2026-08-02: 89,783/89,783 AllDay and 1,957/1,957 Golazos pool rows
-    // still sit at orig_drop_weight, so the function takes the original basis.
-    expect(packEvBasis("nfl-all-day")?.basis).toBe("original")
+  it("Golazos is original supply", () => {
+    // Measured 2026-08-02: 1,957/1,957 Golazos pool rows sit at orig_drop_weight, so the
+    // function takes the original basis. Atlas has no laliga pool to read what is left from.
     expect(packEvBasis("laliga-golazos")?.basis).toBe("original")
   })
 
+  it("All Day counts copies left, and says which drops it cannot do that for (2026-12-29)", () => {
+    // Re-pinned: compute-allday-pack-ev v13 keeps Atlas's remainingCount. The drops whose list is
+    // missing or incomplete still price off the original supply, so the note must not claim all.
+    const b = packEvBasis("nfl-all-day")!
+    expect(b.basis).toBe("remaining")
+    expect(b.note).toMatch(/original supply/)
+    expect(b.note.toLowerCase()).toContain("overstates")
+  })
+
   it("the original-supply note warns that it overstates a drained pack", () => {
-    expect(packEvBasis("nfl-all-day")!.note.toLowerCase()).toContain("overstates")
+    expect(packEvBasis("laliga-golazos")!.note.toLowerCase()).toContain("overstates")
     // It renders once above the packs LIST (and in /api/packs), so it speaks of the packs, plural —
     // the 2026-10-21 sweep found "this pack's pool" above a list still reading "Loading packs…".
+    expect(packEvBasis("laliga-golazos")!.note).not.toMatch(/this pack's/i)
     expect(packEvBasis("nfl-all-day")!.note).not.toMatch(/this pack's/i)
   })
 

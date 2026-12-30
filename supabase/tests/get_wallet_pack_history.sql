@@ -126,8 +126,8 @@ CREATE TABLE public.pack_ask_state (
 -- normally-priced row so the fixtures below keep their meaning.
 CREATE TABLE public.mv_pack_ev_latest (collection_id uuid, dist_id text, pack_ev numeric, snapshotted_at timestamptz,
   gross_ev numeric DEFAULT 31.2, edition_count int DEFAULT 10, fmv_coverage_pct numeric DEFAULT 100);
--- v47 (2026-12-29): All Day's odds-corrected EV, the one its pack page shows
-CREATE TABLE public.mv_allday_pack_ev_corrected (dist_id text PRIMARY KEY, best_gross_ev numeric);
+-- v47 / v48 (2026-12-29): All Day's EV as its pack page shows it, through the view that prefers copies left
+CREATE TABLE public.v_allday_pack_ev_corrected (dist_id text PRIMARY KEY, best_gross_ev numeric);
 CREATE TABLE public.pack_nft_identity (
   collection_id uuid, pack_nft_id text, dist_id text, status text, owner_address text, checked_at timestamptz DEFAULT now(),
   acquired_at timestamptz,
@@ -1022,7 +1022,7 @@ BEGIN
       ON ev.dist_id = hd.dist_id AND ev.collection_id = hd.collection_id
      AND NOT (ev.gross_ev = 0 AND ev.edition_count = 0)
      AND (ev.fmv_coverage_pct IS NULL OR ev.fmv_coverage_pct >= 25)
-    LEFT JOIN public.mv_allday_pack_ev_corrected adev
+    LEFT JOIN public.v_allday_pack_ev_corrected adev
       ON hd.collection_id = v_ad AND adev.dist_id = hd.dist_id
     LEFT JOIN public.pack_observed_values obs
       ON obs.dist_id = hd.dist_id AND obs.collection_id = hd.collection_id AND obs.n_valued >= 5
@@ -1249,7 +1249,7 @@ BEGIN
      -- (gross_ev = 0 AND edition_count = 0) is "could not price", not "$0".
      AND NOT (ev.gross_ev = 0 AND ev.edition_count = 0)
      AND (ev.fmv_coverage_pct IS NULL OR ev.fmv_coverage_pct >= 25)
-    LEFT JOIN public.mv_allday_pack_ev_corrected adev
+    LEFT JOIN public.v_allday_pack_ev_corrected adev
       ON p.collection_id = v_ad AND adev.dist_id = p.dist_id
     LEFT JOIN public.pack_observed_values obs
       ON p.dist_id IS NOT NULL
@@ -2958,7 +2958,7 @@ INSERT INTO public.mv_pack_ev_latest (collection_id, dist_id, pack_ev, snapshott
   ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'RD2', 1, '2026-12-29', 40),
   ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'RD4', 1, '2026-12-29', 50),
   ('dee28451-5d62-409e-a1ad-a83f763ac070', 'RD6', 1, '2026-12-29', 20);
-INSERT INTO public.mv_allday_pack_ev_corrected VALUES ('RD6', 9), ('RD7', 3), ('RD1', 999), ('RD2', 9999);  -- a Top Shot drop never reads All Day's table
+INSERT INTO public.v_allday_pack_ev_corrected VALUES ('RD6', 9), ('RD7', 3), ('RD1', 999), ('RD2', 9999);  -- a Top Shot drop never reads All Day's table
 INSERT INTO public.pack_observed_values VALUES ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'RD3', 20, 20, 6, now());
 
 DO $$

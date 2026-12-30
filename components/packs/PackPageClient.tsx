@@ -802,10 +802,9 @@ function tableSortFor(sort: SortKey): { key: TableSortKey; dir: 'asc' | 'desc' }
 // Two things the board asserts implicitly and must state explicitly.
 //
 // 1. THE POOL THE EV WAS COMPUTED OVER. Top Shot prices off the pool that is
-//    LEFT; All Day and Golazos price off the ORIGINAL minted supply, because
-//    their remaining pools have never been decremented (measured 2026-08-02:
-//    89,783/89,783 All Day and 1,957/1,957 Golazos pool rows still sit at their
-//    original weight). Those are different claims and the stronger one was being
+//    LEFT, and since 2026-12-29 so does All Day wherever Atlas lists the whole
+//    drop; Golazos prices off the ORIGINAL minted supply, because its remaining
+//    pool has never been decremented. Those are different claims and the stronger one was being
 //    published without qualification.
 //
 // 2. HOW MANY OF THESE PACKS ANYONE CAN ACTUALLY BUY. Every All Day, Golazos

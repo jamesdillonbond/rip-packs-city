@@ -58,6 +58,16 @@
 // pricing All Day pools), not the host the pool was read from.
 // Revert: restore v10 (git history) — but its upstream is dead.
 //
+// v13 (2026-12-29 PT) — COPIES LEFT. GetDistributionEditions answers originalCount and
+// remainingCount per edition, and this lane threw both away and weighted by minted circulation,
+// which counts copies that never went into THIS pack and copies already pulled. A pool whose counts
+// are complete (copiesLeftWeights: both counts on every edition, and the listed copies match
+// packs × slots) is now written with drop_weight = copies left, orig_drop_weight NULL (so the pricer
+// uses the remaining basis) and pool_source 'atlas_remaining'. Anything else keeps the v12 row
+// ('gql', circulation) and is counted by reason. refresh_allday_pack_copies_left_ev() re-prices the
+// 'atlas_remaining' pools every 30 min and the corrected-EV view prefers it.
+// Revert: restore v12 (git history); the next walk rewrites every pool as 'gql'.
+//
 // Flow:
 //   1. Resolve the offset cursor from the last successful pipeline_runs row
 //   2. Fetch one page of AllDay distributions from Atlas SearchDistributions
@@ -68,9 +78,10 @@
 //   7. Collect evRows, bulk insert to pack_ev_history
 
 import { createClient } from "@supabase/supabase-js"
-import { supplyWeightPool, computeDepletionPct, latestRecordedPrices, resolvePackPrice } from "../_shared/pack-ev-supply-weighted.ts"
+import { copiesLeftWeights, supplyWeightPool, computeDepletionPct, latestRecordedPrices, resolvePackPrice } from "../_shared/pack-ev-supply-weighted.ts"
 import {
   type AtlasDist,
+  type PoolEdition,
   defaultAtlasDeps,
   fetchDistributionEditionIds,
   parseOffsetCursor,
@@ -87,7 +98,7 @@ const ATLAS_PRODUCT = "nfl" as const
 // at least one GetDistributionEditions call, and Atlas's Cloudflare is burst-
 // sensitive — keep the per-run request count where the Studio lane had it.
 const PAGE_LIMIT = 40
-const FUNCTION_VERSION = 12
+const FUNCTION_VERSION = 13
 const EXTERNAL_ID_CHUNK = 500
 const FMV_ID_CHUNK = 500 // get_fmv_for_editions: one row per id, so 500 ids can never reach PostgREST max-rows (1000)
 
@@ -99,6 +110,8 @@ const supabase = createClient(
 /** A distribution plus the pool Atlas returned for it — the Studio node's shape, re-sourced. */
 interface DistNode extends AtlasDist {
   editionIds: string[]
+  /** The same editions with Atlas's copy counts. */
+  poolEditions: PoolEdition[]
 }
 
 async function logPipelineRun(args: {
@@ -196,7 +209,7 @@ async function runBackgroundWork(startedAtIso: string, started: number, cursor: 
       const pool = await fetchDistributionEditionIds(ATLAS_PRODUCT, d.id, atlas)
       atlasRequests += pool.requests
       if (!pool.ok) { poolReadErrors.push(pool.error); continue }
-      nodes.push({ ...d, editionIds: pool.editionIds })
+      nodes.push({ ...d, editionIds: pool.editionIds, poolEditions: pool.editions })
     }
 
     // === Phase 1: bulk edition + FMV lookups ===
@@ -250,6 +263,8 @@ async function runBackgroundWork(startedAtIso: string, started: number, cursor: 
       // v12: the combined counter above is kept for its readers; these split it.
       nodes_price_unknown: 0, nodes_slots_unknown: 0, nodes_price_carried: 0, price_carry_read_failed: 0,
       malformed_distributions: page.malformed,
+      // v13: which basis each pool was written on, and why a pool stayed on circulation.
+      pools_copies_left: 0, pools_counts_missing: 0, pools_contents_incomplete: 0, pools_none_left: 0,
     }
     // One stamp for every pool row this run writes — the prune in Phase 3 keys on it.
     const runStamp = new Date().toISOString()
@@ -286,14 +301,25 @@ async function runBackgroundWork(startedAtIso: string, started: number, cursor: 
       // the weighted-mean EV is scale-invariant so only the ratios matter.
       // supplyWeightPool (../_shared) is the pinned, unit-tested copy of this math.
       const weights = supplyWeightPool(pooledEditions.map(p => p.circ))
+      // v13: the copies actually left, judged over the WHOLE Atlas list (an edition missing from our
+      // catalog still counts toward "is this the whole drop").
+      const left = copiesLeftWeights(node.poolEditions, node.totalSupply, node.numberOfPackSlots)
+      const leftByExt = new Map<string, number>()
+      if (left.ok) {
+        node.poolEditions.forEach((e, i) => leftByExt.set(e.editionId, left.weights[i]))
+        counters.pools_copies_left++
+      } else if (left.reason === "contents_incomplete") counters.pools_contents_incomplete++
+      else if (left.reason === "none_left") counters.pools_none_left++
+      else counters.pools_counts_missing++
       poolRowsByDist[distId] = pooledEditions.map((p, i) => {
-        const w = weights[i]
+        const w = left.ok ? leftByExt.get(p.external_id) as number : weights[i]
         return {
           collection_id: ALLDAY_COLLECTION_ID,
           dist_id: distId,
           edition_id: p.edition_id,
           edition_flow_id: p.external_id,
-          drop_weight: w, orig_drop_weight: w, slot_name: "default", pool_source: "gql",
+          drop_weight: w, orig_drop_weight: left.ok ? null : w, slot_name: "default",
+          pool_source: left.ok ? "atlas_remaining" : "gql",
           last_refreshed_at: runStamp,
         }
       })
@@ -453,7 +479,7 @@ async function runBackgroundWork(startedAtIso: string, started: number, cursor: 
         editions_requested: allExternalIds.size,
         elapsed_ms: elapsed,
         function_version: FUNCTION_VERSION,
-        ev_method: "circulation_weighted",
+        ev_method: "copies_left_else_circulation",
         has_next_page: hasNextPage,
         source: "atlas",
         atlas_requests: atlasRequests,
