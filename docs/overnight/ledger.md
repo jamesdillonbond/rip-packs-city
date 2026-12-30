@@ -12,6 +12,18 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-30 · 7:59 AM PT — ⚡ DB — the market-cap refresh finishes again (two runs in a row were killed at 120 s), and the "DB growth" watch item is answered (Claude Code cloud; Trevor: "Keep going")
+
+- **Fault:** pg_cron job 688 (`refresh_market_cap_current()`, every two hours) normally takes 21 to 58 s. The 4:41 and 6:41 AM PT runs were killed at 120 s, so market-cap figures stayed at the 2:41 AM PT refresh.
+- **Cause, reproduced:** the last join of the staging query (`keys` to `ranked`) is estimated at about 200 rows a side and really holds about 145,000. The planner tipped to a merge join on collection and grain only, with the group key as a filter: 79k by 79k Panini editions, about 6 billion comparisons.
+- **Fix:** migration `20261230154932` sets `enable_mergejoin = off` on this one function. Body unchanged (md5 of `prosrc` the same before and after), so results cannot change. Permissions unchanged (anon has none).
+- **Read after:** one run by hand at 7:49 AM PT: 37.6 s, 144,645 staged, 111,513 changed. The next scheduled run is 8:41 AM PT.
+- **Pin:** `supabase/tests/get_market_cap_board.sql` now also asserts the setting is there, so a later re-create cannot lose it unnoticed.
+- **DB growth (nightly watch, 2 nights): answered, drop it.** The size is read minutes before pg_net's daily 1:16 AM PT `VACUUM FULL`: 78.8 GB at 1:05 AM, 74.2 GB at 7:42 AM the same morning. Real growth is about 0.5 GB a day. Per-table baseline: `docs/reference/database.md`, sawtooth section, 12-30 line.
+- **Card images, same push:** the shared entity card (`lib/og/entity-card.tsx`) drops stars and emoji from a title or subtitle before drawing. A club name with a `☆` sent the card to Google Fonts mid-render and the request failed. Letters of every script stay. Revert: the code commit.
+- **Checked and left alone:** `candy_fmv_current` is NOT pointed at `edition_fmv_current` to speed up the Candy collection index: 24 of 3,355 prices differed at 7:50 AM PT (the cache is refreshed hourly).
+- **Revert:** `ALTER FUNCTION public.refresh_market_cap_current() RESET enable_mergejoin;` and re-point the pin.
+
 ### 2026-12-30 · 7:42 AM PT — 🗄 DB + 🖥 CODE + ⚡ EDGE — All Day rip EV counts the copies actually left (Cowork cloud; Trevor 7:41 AM: "Yes")
 
 - **`20261230154229_audit_20261229_allday_pack_ev_counts_copies_left`**, applied 7:42 AM PT, `get_wallet_pack_history` md5-checked before and after (v48). New: `allday_pack_copies_left_ev`, `refresh_allday_pack_copies_left_ev()` (pg_cron `rpc-allday-pack-copies-left-ev`, 10,40). `v_allday_pack_ev_corrected` prefers it; `v_allday_pack_realized_ev` reads the matview, so the Pack Reality board does not move.
