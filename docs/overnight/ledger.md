@@ -18,6 +18,8 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **Edge `compute-allday-pack-ev` v13:** keeps Atlas's original / remaining counts and writes the pool as `atlas_remaining` when the listed contents match packs x slots within 10 %. Deployed by `edge-fn-deploy.yml` after this push. 40 drops every 30 min, so all 3,211 take ~40 h; until then a drop keeps its old figure.
 - **Copy:** the pack page and the packs board say EV counts copies still in unopened packs, and that a few older drops still use original supply.
 - Evidence and the special-serials measurement: the 8:44 PM entry below. Its two `docs/pending-sql` files are removed, now that this is applied.
+- **Read at 8:11 AM PT:** first v13 run 8:07 ok, 40 drops (3 copies left, 37 fully opened); pricer 8:10 wrote 3; `/nfl-all-day/pack/dist/4993` renders the new sentence. Those 3 are one-edition reward drops whose EV cannot move, so a drop with a mixed pool is still to be read. `get_wallet_pack_history` 0.18-0.36 s warm for the founder's wallet. CI, Smoke, E2E green on `8945b21`.
+- **Open:** dist 1113 (Playoff Icons Premium) is refused, keeps $25.41, and 160 opened packs paid $3.40 on average.
 - **Revert:** header of the migration, then redeploy v12 of the edge function (git history); the next walk rewrites every pool as `gql`.
 
 ### 2026-12-30 · 1:03 AM PT — 🧾 DATA — nightly pass ran the three approved re-price records: Panini +242, All Day and Golazos +0 (scheduled overnight pass; focus 12-29 item 1, Trevor approved)
