@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-30 · 9:01 AM PT — 📝 docs — prepared, NOT applied: hide an All Day rip EV that opened packs contradict; keep and price special serials (Cowork cloud; Trevor 8:17 AM: "Yes")
+
+- **Withhold:** no copies-left count, 30+ valued opens, and the estimate 3x or more off what they paid, either way. Then no rip EV anywhere: binder, pack page (one line says why), packs board, deals, share card, concierge. 58 drops today (44 listed, 10 of them too high, 48 too low), including 1113; most should come back on copies left as the walk reaches them. Copies-left figures are never tested this way.
+- **Concierge fix in the same change:** `compare_pack_value` ranked All Day packs by the raw model EV, not the one the site shows.
+- **Special serials:** Atlas's #1 / jersey / last-mint flags are kept per edition and priced hourly with the calibrated serial model into `pack_special_serials_left`. NOT in any EV yet. Check: 159 flagged serials on dists 8919 and 9060, 0 seen outside a pack. Worth 2.3 % and 3.2 % of the value left, not the 2.5 % and 7.3 % in the 12-29 entry (that used raw medians).
+- **Load:** `topshot_pack_supply_tick` 2 → 3 requests a minute, so ~2,100 listed Top Shot drops can be re-read once for the flags.
+- **Files:** `docs/pending-sql/20261230-withhold-ev-and-special-serials.sql` and `.patch`; preflight 9 of 9. Order: SQL, commit, then deploy `compute-allday-pack-ev` v14.
+
 ### 2026-12-30 · 7:59 AM PT — ⚡ DB — the market-cap refresh finishes again (two runs in a row were killed at 120 s), and the "DB growth" watch item is answered (Claude Code cloud; Trevor: "Keep going")
 
 - **Fault:** pg_cron job 688 (`refresh_market_cap_current()`, every two hours) normally takes 21 to 58 s. The 4:41 and 6:41 AM PT runs were killed at 120 s, so market-cap figures stayed at the 2:41 AM PT refresh.
@@ -31,6 +39,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **Copy:** the pack page and the packs board say EV counts copies still in unopened packs, and that a few older drops still use original supply.
 - Evidence and the special-serials measurement: the 8:44 PM entry below. Its two `docs/pending-sql` files are removed, now that this is applied.
 - **Read at 8:11 AM PT:** first v13 run 8:07 ok, 40 drops (3 copies left, 37 fully opened); pricer 8:10 wrote 3; `/nfl-all-day/pack/dist/4993` renders the new sentence. Those 3 are one-edition reward drops whose EV cannot move, so a drop with a mixed pool is still to be read. `get_wallet_pack_history` 0.18-0.36 s warm for the founder's wallet. CI, Smoke, E2E green on `8945b21`.
+- **Read at 8:41 AM PT:** the 8:37 run did the first drops with a mixed pool. 4933 Super Bowl LIX Standard $1.91 → $0.96, 4934 Legendary $176.30 → $74.74 (40 and 12 opened packs paid $1.44 and $42.34).
 - **Open:** dist 1113 (Playoff Icons Premium) is refused, keeps $25.41, and 160 opened packs paid $3.40 on average.
 - **Revert:** header of the migration, then redeploy v12 of the edge function (git history); the next walk rewrites every pool as `gql`.
 
