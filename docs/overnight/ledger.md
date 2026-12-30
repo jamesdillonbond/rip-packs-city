@@ -25,6 +25,8 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **`20261230180000_audit_20261230_withhold_contradicted_ev_and_keep_special_serials`**, applied 10:00 AM PT, md5-checked before and after: `topshot_pack_supply_tick` (flags; budget 2 → 3), `get_wallet_pack_history` v49, `v_allday_pack_ev_corrected` (`ev_method='withheld'`), new `pack_special_serials_left` + `refresh_pack_special_serials()` (pg_cron `rpc-pack-special-serials-left`, :22).
 - **Read right after:** 58 drops withheld, 36 on copies left, 2,936 on the older estimate. Dist 1113 has no EV. Pack Reality board unchanged (2,945 rows).
 - **Code:** `lib/packs/withheld-ev.ts` is the one test every All Day EV reader uses (pack page, `/api/packs`, deals, share card, concierge). **Edge `compute-allday-pack-ev` v14** keeps `remaining_count` and `special_left`.
+- **Read at 10:22 AM PT:** v14 run 10:07 ok (21 pools on copies left, 3 refused as incomplete); 1113 has no EV on its page and in `/api/packs`; the tick sent 60 requests in 20 min, 0 refused; first serial pricing: 15 Top Shot drops, 173 specials, 1.8 % of value (max 7.0 %). CI, Smoke, E2E green on `7dbdd92`.
+- **Follow-up:** the 1113 page also said "survivor bias (pool 100% drawn)" with 54 % of its packs sealed; a withheld drop no longer runs that check.
 - **Next:** when most listed drops have a `pack_special_serials_left` row (~2 days), review premium ÷ value before adding it to any EV. Then set the tick back to 2.
 - Rule, evidence and load: the 8:59 AM entry below; its `docs/pending-sql` files are removed, now that this is applied.
 - **Revert:** header of the migration, then redeploy v13 of the edge function.
