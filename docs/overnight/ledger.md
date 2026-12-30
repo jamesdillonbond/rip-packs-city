@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-30 · 7:42 AM PT — 🗄 DB + 🖥 CODE + ⚡ EDGE — All Day rip EV counts the copies actually left (Cowork cloud; Trevor 7:41 AM: "Yes")
+
+- **`20261230154229_audit_20261229_allday_pack_ev_counts_copies_left`**, applied 7:42 AM PT, `get_wallet_pack_history` md5-checked before and after (v48). New: `allday_pack_copies_left_ev`, `refresh_allday_pack_copies_left_ev()` (pg_cron `rpc-allday-pack-copies-left-ev`, 10,40). `v_allday_pack_ev_corrected` prefers it; `v_allday_pack_realized_ev` reads the matview, so the Pack Reality board does not move.
+- **Edge `compute-allday-pack-ev` v13:** keeps Atlas's original / remaining counts and writes the pool as `atlas_remaining` when the listed contents match packs x slots within 10 %. Deployed by `edge-fn-deploy.yml` after this push. 40 drops every 30 min, so all 3,211 take ~40 h; until then a drop keeps its old figure.
+- **Copy:** the pack page and the packs board say EV counts copies still in unopened packs, and that a few older drops still use original supply.
+- Evidence and the special-serials measurement: the 8:44 PM entry below. Its two `docs/pending-sql` files are removed, now that this is applied.
+- **Revert:** header of the migration, then redeploy v12 of the edge function (git history); the next walk rewrites every pool as `gql`.
+
 ### 2026-12-30 · 1:03 AM PT — 🧾 DATA — nightly pass ran the three approved re-price records: Panini +242, All Day and Golazos +0 (scheduled overnight pass; focus 12-29 item 1, Trevor approved)
 
 - Ran `docs/pending-sql/20261229-fmv-restatements-{allday-1-9-1,golazos-ask75,panini-medium-trim}.sql` as written. `fmv_restatements`: All Day 592 → 592, Golazos 30 → 30, **Panini 0 → 242** (net −$3,165.66). All Day and Golazos are complete; the Panini file runs daily until a run adds 0 (about 01-04).
