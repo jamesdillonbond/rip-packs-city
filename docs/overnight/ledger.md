@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-30 · 1:03 AM PT — 🧾 DATA — nightly pass ran the three approved re-price records: Panini +242, All Day and Golazos +0 (scheduled overnight pass; focus 12-29 item 1, Trevor approved)
+
+- Ran `docs/pending-sql/20261229-fmv-restatements-{allday-1-9-1,golazos-ask75,panini-medium-trim}.sql` as written. `fmv_restatements`: All Day 592 → 592, Golazos 30 → 30, **Panini 0 → 242** (net −$3,165.66). All Day and Golazos are complete; the Panini file runs daily until a run adds 0 (about 01-04).
+- Same pass: GREEN, 0 code or schema shipped. Inbox `2026-12-29T0740Z` (job 303) closed, 25 to 33 s an hour since 7 PM PT; `2026-12-29T1640Z` (Candy house wallet) closed, the arm reads 0. Handoff `docs/handoff-2026-12-30-overnight-pass.md`.
+- **Revert:** `DELETE FROM public.fmv_restatements WHERE source = 'audit_20261229_panini_medium_trim';`
+- **Watch:** tomorrow's Panini run should add roughly 1,000.
+
 ### 2026-12-29 · 8:14 PM PT — ⚡ DB — three hourly-or-faster jobs stop re-reading everything to find a handful of rows (Cowork cloud; Trevor: "Keep going")
 
 - **DB (live 8:09 PM):** `apply_fmv_thin_sales_guard` starts from editions given an uncapped price over $200 in the last 2 days instead of looking up the newest price of all 124k editions. 666k → 72k blocks a call; it was killed at 30 s in 10 of 62 runs on 12-29. Same rows checked live: 67 of 68, none extra; the 68th was 3 days old, already examined on every tick since, and is examined again when the 7-day refresh rewrites it. `total_examined` / `skipped_already_capped` now count that window. Migration `20261230040958`, pin + planted-defect check.
