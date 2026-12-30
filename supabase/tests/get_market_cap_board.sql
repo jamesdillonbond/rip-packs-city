@@ -436,6 +436,7 @@ CREATE OR REPLACE FUNCTION public.refresh_market_cap_current()
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
+ SET enable_mergejoin TO 'off'
 AS $function$
 DECLARE
   v_run      timestamptz := clock_timestamp();
@@ -809,6 +810,9 @@ SELECT _assert_eq((SELECT string_agg(group_label || '=' || coalesce(mcap_usd::te
 INSERT INTO public.market_cap_daily VALUES
   ((now() AT TIME ZONE 'America/Los_Angeles')::date - 7, 'nba_top_shot', 'player', 'alice', 'Alice', 2, 1, 60, 100.00, 100.00, now());
 
+-- 2026-12-30: a merge join on (coll, grain) alone compared 79k Panini editions with each other and the run died at 120 s.
+SELECT _assert((SELECT 'enable_mergejoin=off' = ANY (proconfig) FROM pg_proc WHERE oid = 'public.refresh_market_cap_current()'::regprocedure),
+  'the refresh keeps merge joins off');
 SELECT _assert((SELECT (refresh_market_cap_current() ->> 'staged')::int > 0), 'the refresh stages rows');
 SELECT _assert_eq((SELECT pipeline || '/' || ok FROM public.pipeline_log ORDER BY 1 LIMIT 1), 'market-cap-refresh/true', 'the refresh logs its run');
 

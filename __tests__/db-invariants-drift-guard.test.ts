@@ -727,7 +727,8 @@ const PINS = [
     test: "supabase/tests/get_market_cap_board.sql",
     // Re-pointed 2026-11-04 (#233): carries mcap_restated_7d_usd (rule re-prices netted out of the 7-day baseline).
     // Re-pointed 2026-12-29: carries mcap_ask_usd (the part of the cap resting on asking prices).
-    migration: "supabase/migrations/20261230022146_audit_20261229_market_cap_says_how_much_rests_on_asks.sql",
+    // Re-pointed 2026-12-30: SET enable_mergejoin = off (a merge join on two of three keys ran past 120 s); body unchanged.
+    migration: "supabase/migrations/20261230154932_audit_20261230_market_cap_refresh_never_merge_joins_its_keys.sql",
   },
   {
     // Added 2026-10-31 (#222). Last event per moment wins; never over a newer poll; Top Shot rows only.
