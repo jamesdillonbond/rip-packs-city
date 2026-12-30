@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-29 · 6:01 PM PT — 💰 PRICES + 🗄 DB + 💻 — Panini MEDIUM prices of $5+ come down a quarter; Sales boards read by collection id; items with no player keep their own name (Claude Code cloud; Trevor: "Keep going", read as yes to "price those Panini cards at 75 %?")
+
+- **Panini (`panini-1.5.0`, code):** a MEDIUM price of $5 to $10,000 is published at 75 %. ⚠ **Narrower than what was asked, and the reason is my error:** the "31 to 39 % over" I reported was measured on the engine's price, not the one pages show. On the shown price MEDIUM ran 21 to 23 % over and lands 4 % under, with more sales inside ±25 % in both halves (32.5 → 43.3 %, 38.4 → 47.4 %). LOW would go from 3 % under to 20 % under, so it is unchanged. Numbers: `docs/strategy/collections/panini.md`, the 12-29 decision. **Undo:** `PANINI_FMV_ENGINE=1.4.2` in Vercel and redeploy; the walk restores prices within about a week.
+- **The record of those cuts** is `docs/pending-sql/20261229-fmv-restatements-panini-medium-trim.sql`, run once a day by the night pass until it adds nothing (`focus.md`). **Undo:** `DELETE FROM public.fmv_restatements WHERE source = 'audit_20261229_panini_medium_trim';`
+- **Sales boards (`20261230015707`):** `analytics_sales_leaderboard` filters on `collection_id`, not the slug. Ballerz sellers: 87,490 blocks and 5.5 s → 3,228 and 18 ms. Three answers hashed equal before and after. This replaces the index I had planned for the Analytics store, which was refused at the prompt and never built. **Undo:** migration header.
+- **Items with no player (`20261230020006`):** the wallet CSV and the concierge's by-player breakdown use the edition's own name for Candy comics, tickets and collectibles and All Day draft Moments. One Candy wallet: 176 of 3,852 rows had been nameless; counts and totals unchanged. **Undo:** migration header.
+- **Test only:** the answer-store pin would have failed CI from Dec 30 UTC (year to date is then within a day of 365 days). Production was never affected.
+- **Counts:** price records All Day 592, Golazos 30, Top Shot 1,267. Analytics store: 126 answers still to fill.
+
 ### 2026-12-29 · 10:52 AM PT — 🗄 DB + 🖥 CODE — Every saved wallet is followed from the chain, once a minute, with nobody visiting (Cowork cloud; Trevor 10:47 AM: "Yes")
 
 - **On:** Vercel cron `/api/cron/wallet-changes`, every minute, with `20261229184810_audit_20261229_wallet_changes_from_the_chain` (table `wallet_change_queue`; `queue_wallet_changes`, `claim_wallet_change_walks`, `fill_recent_arrivals`; service role only; md5 of the recorded statement equals the file). **Corrects the 10:48 AM entry**, which left it prepared.

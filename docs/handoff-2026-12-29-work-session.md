@@ -19,7 +19,7 @@ Pages were not opened from this session after 1:39 AM: the site's own bot check 
 
 ✅ **The database list was approved by Trevor at 10:08 AM PT 12-29 and applied at 10:15 AM** (`supabase/migrations/20261229181543_audit_20261229_prepared_reads_batch.sql` and `20261229181604_audit_20261229_golazos_ask_prices_at_75_percent.sql`; ledger 12-29). The two price records are in `fmv_restatements`; the files that wrote them stay in `docs/pending-sql/` because each can be run again to pick up editions priced since.
 
-A pricing decision, code only plus a restatement record: Panini MEDIUM and LOW prices of $5+ at 75 %. They run 31 to 39 % over what cards sell for; numbers in `docs/strategy/collections/panini.md`, "Needs Trevor".
+✅ **The Panini price cut went out for MEDIUM only** (12-29 evening, `panini-1.5.0`). The 31 to 39 % figure this line used to carry was read on the engine's price, not the published one; on the published price MEDIUM holds and LOW does not. `docs/strategy/collections/panini.md`, the 12-29 decision.
 
 ## Queued for Trevor / Claude Code
 1. **[P2, Trevor, 12 nights] Supabase Support question: the storage fsync stalls.** Text in inbox `2026-12-19T0305Z`; add the 12-21 and 12-22 spells.
@@ -27,7 +27,7 @@ A pricing decision, code only plus a restatement record: Panini MEDIUM and LOW p
 3. **[P2, Trevor, 1 night] The database files above.**
 4. **[P3, Claude Code, 1 night] Say how much of a market cap rests on asks.** 87 % of Golazos's ($1.17M of $1.34M), 55 % of Pinnacle's ($5.8M of $10.5M), 23 % of Top Shot's and 22 % of All Day's is ask-based; neither the tile nor the board says so. Needs an `mcap_ask_usd` column from `refresh_market_cap_current` and `get_market_cap_entity`.
 5. **[P3, Claude Code, 1 night] Store All Day's daily sale-kind split.** The YTD / All split read passes 8 s, so the panel falls back to plain volume.
-6. **[P3, Claude Code, 1 night] Two Candy wallet functions leave an item with no player unnamed.** `export_wallet_csv`: `coalesce(e.player_name, w.player_name, e.name)`. `concierge_wallet_breakdown`: add `e.name` to the `player` coalesce for Candy, and match `p_player` on it; today every comic falls in one unnamed group. Both rows still carry the set name.
+6. ✅ **Closed 12-29 evening.** The wallet CSV and the concierge breakdown name an item with no player (migration `20261230020006`).
 7. **[watch, 1 night] Job 303.** The hourly average fell from 324 s to about 130 s at 2 AM and 90 s at 3 AM; half the runs now finish in a second. Re-read once on 12-30.
 
 Seen after the last push: a burst of 8 s read timeouts at 4:37 AM on the MFL market and pack pages (cold cache after the deploy; visitors get the kept copy), and one `fmv-recalc` run killed at 300 s at 4:28 AM (offset 11500, second kill in three days; the next run retries the same page).
