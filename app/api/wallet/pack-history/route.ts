@@ -38,6 +38,8 @@ export const PACK_HISTORY_SORTS = new Set([
   "recent", "oldest", "value_desc", "value_asc", "cost_desc", "cost_asc", "pl_desc", "pl_asc", "name",
   // v40: opened packs by the pulls still in the wallet, at wallet FMV
   "held_desc", "held_asc",
+  // v47: sealed packs by rip EV over the floor ask
+  "ev_ask_desc", "ev_ask_asc",
 ])
 export const PACK_HISTORY_OUTCOMES = new Set(["up", "down"])
 const MAX_SEARCH_LEN = 80

@@ -740,3 +740,17 @@ describe("packEvAsk", () => {
     expect(packEvAskLabel(packEvAsk({ lowest_ask_usd: 5, pack_gross_ev_usd: 0 }))).toBe("0.00×")
   })
 })
+
+describe("the EV / ask sort (get_wallet_pack_history v47)", () => {
+  it("is offered for sealed packs only", () => {
+    expect(packSortsFor("unopened")).toEqual(expect.arrayContaining(["ev_ask_desc", "ev_ask_asc"]))
+    for (const tab of ["opened", "sold", "all"] as const) expect(packSortsFor(tab).filter((x) => x.startsWith("ev_ask_"))).toEqual([])
+    expect(packSortForTab("sold", "ev_ask_desc")).toBe("recent")
+    expect(packSortLabel("unopened", "ev_ask_desc")).toBe("EV / ask: high to low")
+    expect(packSortLabel("unopened", "ev_ask_asc")).toBe("EV / ask: low to high")
+  })
+  it("every sort a tab offers is one the route accepts", async () => {
+    const { PACK_HISTORY_SORTS } = await import("@/app/api/wallet/pack-history/route")
+    for (const x of PACK_SORTS) expect(PACK_HISTORY_SORTS.has(x)).toBe(true)
+  })
+})

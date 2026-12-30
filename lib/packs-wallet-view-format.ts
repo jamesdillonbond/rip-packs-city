@@ -740,16 +740,19 @@ export interface PackTabTotals {
 
 export type PackSort =
   | "recent" | "oldest" | "value_desc" | "value_asc" | "cost_desc" | "cost_asc" | "pl_desc" | "pl_asc" | "name"
-  | "held_desc" | "held_asc"
+  | "held_desc" | "held_asc" | "ev_ask_desc" | "ev_ask_asc"
 
 export const PACK_SORTS: readonly PackSort[] = [
-  "recent", "oldest", "value_desc", "value_asc", "cost_desc", "cost_asc", "pl_desc", "pl_asc", "held_desc", "held_asc", "name",
+  "recent", "oldest", "ev_ask_desc", "ev_ask_asc", "value_desc", "value_asc", "cost_desc", "cost_asc", "pl_desc", "pl_asc", "held_desc", "held_asc", "name",
 ]
 
 /** The sorts a tab offers. "Still held" (v40, an opened pack's pulls still in the wallet at wallet FMV)
- *  only means something where packs were opened: the Opened tab and the dashboard's mixed list. */
+ *  only means something where packs were opened: the Opened tab and the dashboard's mixed list.
+ *  "EV / ask" (v47, 2026-12-29) only means something for a sealed pack. */
 export function packSortsFor(filter: PackFilter | "all"): readonly PackSort[] {
-  return filter === "opened" || filter === "all" ? PACK_SORTS : PACK_SORTS.filter((s) => s !== "held_desc" && s !== "held_asc")
+  const stillHeld = filter === "opened" || filter === "all"
+  const evAsk = filter === "unopened"
+  return PACK_SORTS.filter((s) => (stillHeld || !s.startsWith("held_")) && (evAsk || !s.startsWith("ev_ask_")))
 }
 
 export type PackOutcome = "all" | "up" | "down"
@@ -772,6 +775,8 @@ export function packSortLabel(filter: PackFilter | "all", sort: PackSort): strin
     case "pl_asc": return `${gain}: worst first`
     case "held_desc": return "Still held: high to low"
     case "held_asc": return "Still held: low to high"
+    case "ev_ask_desc": return "EV / ask: high to low"
+    case "ev_ask_asc": return "EV / ask: low to high"
     case "name": return "Name A–Z"
   }
 }

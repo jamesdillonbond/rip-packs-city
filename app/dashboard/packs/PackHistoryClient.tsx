@@ -18,7 +18,7 @@ import { fmtUsd, relativeTime } from "@/lib/dashboard/format"
 import { currencySuffix, displayCurrency, isUsdPegged } from "@/lib/usd-format"
 import { packCoverage, collectionPlWithheld, PACK_FILTER_DEFAULTS, packFilterForStatus, packFilterParams, packFiltersNarrow, packTierOptions, packFiltersFromUrl, packFiltersHref, packSortForTab, packHistoryCacheNote, type PackFilterState, type PackTabTotals, type PackHistoryCacheStamp } from "@/lib/packs-wallet-view-format"
 import PackFilterBar from "@/components/packs/PackFilterBar"
-import { heldPacksCaption, pullsHeldLine, packHeldFmvLabel, packHeldPullsLabel, packValueLabel, packBuyLabel, packIdentityNote, packInferredAcquisitionLine, packMarketLabel, packPullLabel, packPullSerialLabel, packsRippedCaption, packsSoldCaption, spentCaption, type HeldPackValue } from "@/lib/packs-wallet-view-format"
+import { heldPacksCaption, pullsHeldLine, packHeldFmvLabel, packHeldPullsLabel, packValueLabel, packBuyLabel, packIdentityNote, packInferredAcquisitionLine, packEvAsk, packEvAskLabel, packMarketLabel, packPullLabel, packPullSerialLabel, packsRippedCaption, packsSoldCaption, spentCaption, type HeldPackValue } from "@/lib/packs-wallet-view-format"
 import Link from "next/link"
 import { DB_SLUG_TO_SLUG } from "@/lib/collections"
 import {
@@ -956,7 +956,9 @@ function ExpandableRow({ row, isOpen, lifecycle, onClick }: { row: HistoryRow; i
   // unpriced primary drop to 0); a retail-priced drop is tagged.
   const buyText = packBuyLabel(row)
   const identityNote = packIdentityNote(row)
-  const marketText = packMarketLabel(row)
+  // a sealed row carries the EV / ask its sort orders by (2026-12-29)
+  const evAsk = row.status === "held" ? packEvAsk(row) : null
+  const marketText = packMarketLabel(row) + (evAsk != null ? ` · EV / ask ${packEvAskLabel(evAsk)}` : "")
   const sellText = row.has_sell ? fmtUsd(row.sell_price) + currencySuffix(row.sell_currency) : "—"
   const pullTint = row.has_buy && row.has_rip && row.buy_price != null && row.pull_value_usd != null
     ? (row.pull_value_usd >= row.buy_price ? "var(--rpc-success-text)" : "var(--rpc-red-text)")
