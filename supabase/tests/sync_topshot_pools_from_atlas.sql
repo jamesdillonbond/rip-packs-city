@@ -82,7 +82,10 @@ BEGIN
       SELECT lp0.dist_id, lp0.p, lp0.f,
              CASE WHEN t.editions_pass = lp0.p AND t.editions_done_at IS NOT NULL
                        AND t.edition_remaining_sum IS NOT DISTINCT FROM t.remaining_total
-                  THEN greatest(lp0.f, t.summary_fetched_at) ELSE lp0.f END AS fresh
+                  THEN greatest(lp0.f, t.summary_fetched_at) ELSE lp0.f END AS fresh,
+             -- 2026-12-29: the pages add up to the drop's own remaining total, so this list is WHOLE
+             coalesce(t.editions_pass = lp0.p AND t.editions_done_at IS NOT NULL
+                      AND t.edition_remaining_sum = t.remaining_total, false) AS whole
         FROM lp0 LEFT JOIN public.topshot_atlas_dists t ON t.dist_id = lp0.dist_id
     ), cand AS (
       -- a catalogued dist with a fresh Atlas edition list and EITHER no pool at all and a live
@@ -91,7 +94,10 @@ BEGIN
       -- Atlas pool whose edition list has been re-fetched since it was written ('refresh')
       SELECT lp.dist_id, lp.p,
              CASE WHEN pool.dist_id IS NULL THEN 'fill' WHEN pool.all_gql THEN 'upgrade' ELSE 'refresh' END AS kind,
-             CASE WHEN pool.all_gql THEN pool.n_live ELSE 0 END AS prior_n
+             -- 2026-12-29: the size gate guards against a TRUNCATED list. A whole one that is shorter
+             -- than an August pool is a drop whose editions sold out since: 262 pools (117 of one
+             -- wallet's sealed packs) were refused every hour and had no rip EV.
+             CASE WHEN pool.all_gql AND NOT lp.whole THEN pool.n_live ELSE 0 END AS prior_n
         FROM lp
         JOIN public.pack_distributions pd ON pd.collection_id = v_cid AND pd.dist_id = lp.dist_id
         LEFT JOIN pool ON pool.dist_id = lp.dist_id
@@ -303,6 +309,26 @@ SELECT _assert_eq((SELECT string_agg(pool_source, ',') FROM pack_drop_pool WHERE
 SELECT _assert_eq((public.sync_topshot_pools_from_atlas(400)->>'ok'), 'true', 'c8 next run ok');
 SELECT _assert_eq((SELECT string_agg(pool_source, ',') FROM pack_drop_pool WHERE dist_id = 'D_UP2'), 'atlas',
   'c8 and the upgrade lands on it');
+
+-- claim 9 (2026-12-29): editions sold out since an August pool was written. The Atlas list is shorter, but its pages add up
+-- to the drop's remaining total, so it is whole and replaces the pool; the sold-out edition keeps its row at weight 0.
+INSERT INTO public.pack_distributions SELECT '95f28a17-224a-4025-96ad-adf8a4c63bfd', d FROM unnest(ARRAY['D_SOLDOUT','D_PARTIAL']) d;
+INSERT INTO public.topshot_atlas_dist_editions VALUES
+  ('D_SOLDOUT','m1',3,20,2,'Standard','COMMON',40,4,0, now() - interval '1 hour'),
+  ('D_PARTIAL','m2',3,20,2,'Standard','COMMON',40,4,0, now() - interval '1 hour');
+INSERT INTO public.topshot_atlas_dists VALUES
+  ('D_SOLDOUT', 3, now() - interval '1 hour', 4, 4, now() - interval '1 hour'),
+  ('D_PARTIAL', 3, now() - interval '1 hour', 4, 9, now() - interval '1 hour');
+INSERT INTO public.pack_drop_pool
+  SELECT '95f28a17-224a-4025-96ad-adf8a4c63bfd', d, e, x, 0.5, 'default', 'gql_historical', '2026-08-27', 50
+    FROM unnest(ARRAY['D_SOLDOUT','D_PARTIAL']) d,
+         (VALUES ('00000000-0000-0000-0000-0000000000e4'::uuid,'20:1'), ('00000000-0000-0000-0000-0000000000e5'::uuid,'20:2')) q(e, x);
+SELECT _assert_eq((public.sync_topshot_pools_from_atlas(400)->>'ok'), 'true', 'c9 run ok');
+SELECT _assert_eq((SELECT string_agg(edition_flow_id || '=' || pool_source || ':' || round(drop_weight, 2)::text, ',' ORDER BY edition_flow_id) FROM pack_drop_pool WHERE dist_id = 'D_SOLDOUT'),
+  '20:1=atlas:0.00,20:2=atlas:1.00', 'c9 a whole, shorter list replaces the pool');
+SELECT _assert_eq((SELECT string_agg(pool_source || ':' || round(drop_weight, 2)::text, ',') FROM pack_drop_pool WHERE dist_id = 'D_PARTIAL'),
+  'gql_historical:0.50,gql_historical:0.50', 'c9 CONTROL: a list that does not add up to the remaining total still loses');
+
 
 -- claim 5
 ALTER TABLE public.pack_drop_pool RENAME TO pack_drop_pool_x;

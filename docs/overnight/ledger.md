@@ -12,6 +12,16 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-29 · 7:12 PM PT — 🗄 DB + 🖥 CODE — 262 Top Shot drops get their current Moment list, and sealed packs sort by EV / ask (Cowork cloud; Trevor 7:07 PM: "Yes")
+
+- **`20261230030727_audit_20261229_pack_ev_whole_lists_and_ev_over_ask`**, applied 7:07 PM PT as in-place edits, md5 checked before and after:
+  - `sync_topshot_pools_from_atlas`: a list whose pages add up to the drop's remaining total replaces a longer August pool.
+  - `get_wallet_pack_history` v47: `ev_ask_desc` / `ev_ask_asc`; an All Day row's rip EV is its pack page's.
+- **App:** two sorts on the Sealed tab and the dashboard's sealed list, which now prints EV / ask on each row.
+- **Takes effect** through the scheduled runs: lists :17, EV :25, published :33.
+- **Expected effect on sealed value:** Trevor's none; 22 saved wallets $13,883 → about $13,586.
+- **Revert:** the migration header; `git revert` the code commit.
+
 ### 2026-12-29 · 6:47 PM PT — 🖥 CODE + 📝 — EV / ask never uses the opened average; 262 Top Shot drops have been refused their Moment list since August (Cowork cloud; Trevor 6:43 PM: "Are all moments within every pack weighed and accounted for?")
 
 - **Shipped:** the Sealed tab's EV / ask shows "—" where there is no rip EV. The stand-in added at 6:17 PM (what opened packs averaged) read 1.01× in green on dist 6224; what is left in it is worth 0.31×. **Corrects the 6:17 PM entry:** none of his packs is above 1, on any basis.

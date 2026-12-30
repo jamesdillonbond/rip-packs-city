@@ -1595,7 +1595,8 @@ const PINS = [
     // v44 (2026-12-22, Trevor "Yes" to the Pack history rework): same answer, drop facts and own lists read once each.
     // v45 (2026-12-22): the tab totals' EXISTS against matched was a nested loop; skipped with no filter, hashed with one.
     // 2026-12-29: v46, a 'held' read skips the packs the wallet's own rows settle.
-    migration: "supabase/migrations/20261229181543_audit_20261229_prepared_reads_batch.sql",
+    // Same evening (Trevor): v47, p_sort ev_ask_desc / ev_ask_asc; All Day's rip EV is its pack page's.
+    migration: "supabase/migrations/20261230030727_audit_20261229_pack_ev_whole_lists_and_ev_over_ask.sql",
   },
   {
     // Added 2026-09-18 with the sibling above: the hero totals (packs_sold,
@@ -4552,7 +4553,8 @@ const PINS = [
     // 2026-10-10 follow-ups: the zeroing arm keeps orig_drop_weight; the size gate counts drawable rows.
     // 2026-11-16: an edition list re-confirmed by a later reconciled summary counts as fresh.
     // 2026-11-25: gql_historical pools upgrade like gql ones; refreshes are ordered before upgrades.
-    migration: "supabase/migrations/20261126013801_audit_20261125_serial_cal_and_pool_sync_reissue_for_pins.sql",
+    // 2026-12-29: a whole list (pages = remaining total) replaces a longer, older pool.
+    migration: "supabase/migrations/20261230030727_audit_20261229_pack_ev_whole_lists_and_ev_over_ask.sql",
   },
   {
     // Added 2026-12-18. Top Shot's own listed count by editions.external_id for the Market tab's

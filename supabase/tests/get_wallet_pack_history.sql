@@ -90,7 +90,7 @@
 --      page-by-page sums over the rows (V29-1), so no number moves.
 --
 -- The get_wallet_pack_history DDL below is VERBATIM from the committed migration
--- (get_wallet_pack_history v40: supabase/migrations/20261126221321_audit_20261126_pack_history_v40_sort_by_held_value.sql;
+-- (get_wallet_pack_history v47: supabase/migrations/20261230030727_audit_20261229_pack_ev_whole_lists_and_ev_over_ask.sql;
 --  wallet_held_pack_value v4: supabase/migrations/20261126033201_audit_20261125_held_packs_by_collection.sql).
 -- __tests__/db-invariants-drift-guard.test.ts fails CI on drift.
 --
@@ -126,6 +126,8 @@ CREATE TABLE public.pack_ask_state (
 -- normally-priced row so the fixtures below keep their meaning.
 CREATE TABLE public.mv_pack_ev_latest (collection_id uuid, dist_id text, pack_ev numeric, snapshotted_at timestamptz,
   gross_ev numeric DEFAULT 31.2, edition_count int DEFAULT 10, fmv_coverage_pct numeric DEFAULT 100);
+-- v47 (2026-12-29): All Day's odds-corrected EV, the one its pack page shows
+CREATE TABLE public.mv_allday_pack_ev_corrected (dist_id text PRIMARY KEY, best_gross_ev numeric);
 CREATE TABLE public.pack_nft_identity (
   collection_id uuid, pack_nft_id text, dist_id text, status text, owner_address text, checked_at timestamptz DEFAULT now(),
   acquired_at timestamptz,
@@ -266,8 +268,10 @@ DECLARE
   -- p_sort: recent (default) | oldest | value_desc | value_asc | cost_desc | cost_asc |
   -- pl_desc | pl_asc | name | (v40) held_desc | held_asc -- an opened pack's pulls still in this
   -- wallet at their wallet FMV (held_fmv_usd's rule). An unknown value is recent. Unknown values sort last.
+  -- (v47) ev_ask_desc | ev_ask_asc -- a sealed pack's rip EV over its floor ask (held_valued.ev_ask_ratio).
   v_sort text := CASE WHEN lower(p_sort) IN ('oldest', 'value_desc', 'value_asc', 'cost_desc', 'cost_asc',
-                                            'pl_desc', 'pl_asc', 'name', 'held_desc', 'held_asc')
+                                            'pl_desc', 'pl_asc', 'name', 'held_desc', 'held_asc',
+                                            'ev_ask_desc', 'ev_ask_asc')
                       THEN lower(p_sort) ELSE 'recent' END;
   v_ts uuid;
   v_ad uuid;
@@ -999,6 +1003,9 @@ BEGIN
       CASE WHEN pas.is_listed THEN GREATEST(pas.last_checked_at, ss.last_ok_at)
            ELSE pas.last_checked_at END AS ask_checked_at,
       ev.gross_ev         AS rip_ev_usd,
+      -- v47 (2026-12-29): the rip EV the row SHOWS. All Day's is the odds-corrected one its pack page and
+      -- the packs board show, where there is one; the value rule below keeps rip_ev_usd.
+      COALESCE(adev.best_gross_ev, ev.gross_ev) AS rip_ev_shown_usd,
       obs.avg_value_usd   AS opened_avg_usd,
       lsale.sale_price    AS last_sale_usd,
       -- v34: used ONLY when the drop has no last sale, rip EV or opened average of ours: Dapper's
@@ -1015,6 +1022,8 @@ BEGIN
       ON ev.dist_id = hd.dist_id AND ev.collection_id = hd.collection_id
      AND NOT (ev.gross_ev = 0 AND ev.edition_count = 0)
      AND (ev.fmv_coverage_pct IS NULL OR ev.fmv_coverage_pct >= 25)
+    LEFT JOIN public.mv_allday_pack_ev_corrected adev
+      ON hd.collection_id = v_ad AND adev.dist_id = hd.dist_id
     LEFT JOIN public.pack_observed_values obs
       ON obs.dist_id = hd.dist_id AND obs.collection_id = hd.collection_id AND obs.n_valued >= 5
     LEFT JOIN public.pack_observed_values obs_few
@@ -1038,6 +1047,10 @@ BEGIN
            CASE WHEN f.buy_price_source = 'box' THEN NULL ELSE f.buy_usd END AS buy_usd, dm.ask_checked_at,
            -- v29: each basis on its own, for wallet_held_pack_value's separate sums
            dm.ask_usd, dm.last_sale_usd, dm.rip_ev_usd, dm.opened_avg_usd,
+           -- v47 (2026-12-29, Trevor: "a metric that should show on the table in sealed packs"): what is
+           -- inside over what the pack costs right now. Above 1 = worth more ripped than its floor ask. The
+           -- LIVE ask, never the capped one or a last sale; no EV = NULL, never what opened packs averaged.
+           dm.rip_ev_shown_usd / NULLIF(dm.ask_usd, 0) AS ev_ask_ratio,
       -- v33 (2026-11-21, Trevor "Cap by references"): an ask counts only up to 3x the
       -- drop's best reference (last sale / rip EV / opened average). A pack listed with
       -- NO reference is listed, not valued -- a $1,000,000 ask on a one-of-one reward
@@ -1078,7 +1091,8 @@ BEGIN
       -- v40 (2026-11-26, Trevor: "Keep going" -- sort Opened by what you still hold): the row's
       -- held_fmv_usd, under the same rule (NULL unless every held pull is priced; 0 = none held)
       CASE WHEN hp.pulls_held IS NOT NULL AND hp.pulls_held_priced = hp.pulls_held
-           THEN COALESCE(hp.held_fmv_sum, 0) END AS n_sort_held
+           THEN COALESCE(hp.held_fmv_sum, 0) END AS n_sort_held,
+      hv.ev_ask_ratio AS n_sort_ev_ask
     FROM filtered f
     LEFT JOIN held_valued hv ON hv.collection_id = f.collection_id AND hv.pack_nft_id = f.pack_nft_id
     LEFT JOIN held_pulls hp ON hp.collection_id = f.collection_id AND hp.pack_nft_id = f.pack_nft_id
@@ -1096,6 +1110,8 @@ BEGIN
         CASE WHEN v_sort = 'pl_asc'     THEN n.n_sort_pl    END ASC  NULLS LAST,
         CASE WHEN v_sort = 'held_desc'  THEN n.n_sort_held  END DESC NULLS LAST,
         CASE WHEN v_sort = 'held_asc'   THEN n.n_sort_held  END ASC  NULLS LAST,
+        CASE WHEN v_sort = 'ev_ask_desc' THEN n.n_sort_ev_ask END DESC NULLS LAST,
+        CASE WHEN v_sort = 'ev_ask_asc'  THEN n.n_sort_ev_ask END ASC  NULLS LAST,
         CASE WHEN v_sort = 'name'       THEN lower(n.pack_name) END ASC NULLS LAST,
         CASE WHEN v_sort = 'oldest'     THEN n.latest_event_at END ASC NULLS LAST,
         n.latest_event_at DESC NULLS LAST, n.collection_id, n.pack_nft_id) AS n_rn
@@ -1200,7 +1216,8 @@ BEGIN
       -- expected to yield. pack_ev is that minus the drop price (net), which
       -- the row labelled "EV" (Anthology Quick Rip: contents $2.33 read "EV
       -- -$6.67"). A holder compares this with the floor ask: rip or sell.
-      ev.gross_ev                                     AS pack_gross_ev_usd,
+      -- v47: All Day's odds-corrected EV where there is one, as its pack page shows (see dist_market)
+      COALESCE(adev.best_gross_ev, ev.gross_ev) AS pack_gross_ev_usd,
       -- 2026-09-26 (v14): where the drop has no published pool to model, what
       -- its opened packs actually yielded -- the mean current value of >= 5
       -- valued opens (pack_observed_values), with the count behind it.
@@ -1232,6 +1249,8 @@ BEGIN
      -- (gross_ev = 0 AND edition_count = 0) is "could not price", not "$0".
      AND NOT (ev.gross_ev = 0 AND ev.edition_count = 0)
      AND (ev.fmv_coverage_pct IS NULL OR ev.fmv_coverage_pct >= 25)
+    LEFT JOIN public.mv_allday_pack_ev_corrected adev
+      ON p.collection_id = v_ad AND adev.dist_id = p.dist_id
     LEFT JOIN public.pack_observed_values obs
       ON p.dist_id IS NOT NULL
      AND obs.dist_id = p.dist_id AND obs.collection_id = p.collection_id
@@ -2915,6 +2934,50 @@ BEGIN
   PERFORM _assert((row_->>'bought_at')::timestamptz = '2026-12-10 10:00:00+00', 'V43-5 a buy is dated by its sale, not the seller''s listing');
   PERFORM _assert_eq(jsonb_array_length(r->'packs')::text, '1', 'V43-6 neither sold pack is still listed as sealed');
   RAISE NOTICE '✓ V43 marketplace sales are dated by the sale';
+END $$;
+
+-- v47 (2026-12-29, Trevor: rip EV over the pack's low ask, as a Sealed column and sort).
+INSERT INTO public.pack_purchases (collection_id, pack_nft_id, buyer_address, seller_address, sale_price, sealed_at, is_primary_drop, event_kind, pack_dist_id) VALUES
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'R1', '0xv47w', '0xs', 5, '2026-12-01', false, 'secondary_sale', 'RD1'),
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'R2', '0xv47w', '0xs', 5, '2026-12-02', false, 'secondary_sale', 'RD2'),
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'R3', '0xv47w', '0xs', 5, '2026-12-03', false, 'secondary_sale', 'RD3'),
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'R4', '0xv47w', '0xs', 5, '2026-12-04', false, 'secondary_sale', 'RD4'),
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'R5', '0xv47w', '0xs', 5, '2026-12-05', false, 'secondary_sale', 'RD5'),
+  ('dee28451-5d62-409e-a1ad-a83f763ac070', 'R6', '0xv47w', '0xs', 5, '2026-12-06', false, 'secondary_sale', 'RD6'),
+  ('dee28451-5d62-409e-a1ad-a83f763ac070', 'R7', '0xv47w', '0xs', 5, '2026-12-07', false, 'secondary_sale', 'RD7');
+INSERT INTO public.pack_ask_state VALUES
+  ('nba-top-shot', 'RD1', 10, true, '2026-12-29'),    -- 12 / 10 = 1.2
+  ('nba-top-shot', 'RD2', 200, true, '2026-12-29'),   -- 40 / 200 = 0.2 (its value is capped at 3 x 40; the ratio uses the ask)
+  ('nba-top-shot', 'RD3', 8, true, '2026-12-29'),     -- no EV: no ratio, though opened packs averaged 6 / 8
+  ('nba-top-shot', 'RD4', 1, false, '2026-12-29'),    -- not listed: no ratio, though EV / its old ask would be 50
+  ('nba-top-shot', 'RD5', 9, true, '2026-12-29'),     -- neither an EV nor opened packs: no ratio
+  ('nfl-all-day', 'RD6', 10, true, '2026-12-29'),     -- model 20, corrected 9 -> 0.9
+  ('nfl-all-day', 'RD7', 10, true, '2026-12-29');     -- no model row, corrected 3 -> 0.3
+INSERT INTO public.mv_pack_ev_latest (collection_id, dist_id, pack_ev, snapshotted_at, gross_ev) VALUES
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'RD1', 1, '2026-12-29', 12),
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'RD2', 1, '2026-12-29', 40),
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'RD4', 1, '2026-12-29', 50),
+  ('dee28451-5d62-409e-a1ad-a83f763ac070', 'RD6', 1, '2026-12-29', 20);
+INSERT INTO public.mv_allday_pack_ev_corrected VALUES ('RD6', 9), ('RD7', 3), ('RD1', 999), ('RD2', 9999);  -- a Top Shot drop never reads All Day's table
+INSERT INTO public.pack_observed_values VALUES ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'RD3', 20, 20, 6, now());
+
+DO $$
+DECLARE r jsonb; ids text;
+BEGIN
+  r := public.get_wallet_pack_history('0xv47w', NULL, 'held', 50, 0, p_sort => 'ev_ask_desc');
+  SELECT string_agg(p->>'pack_nft_id', ',' ORDER BY o) INTO ids FROM jsonb_array_elements(r->'packs') WITH ORDINALITY x(p, o);
+  PERFORM _assert_eq(ids, 'R1,R6,R7,R2,R5,R4,R3', 'V47-1 highest first over the LIVE ask; no ratio (unlisted, or nothing to compare) sorts last');
+  PERFORM _assert_eq(r->'filters'->>'sort', 'ev_ask_desc', 'V47-2 ev_ask_desc is a known sort, not recent');
+  r := public.get_wallet_pack_history('0xv47w', NULL, 'held', 50, 0, p_sort => 'ev_ask_asc');
+  SELECT string_agg(p->>'pack_nft_id', ',' ORDER BY o) INTO ids FROM jsonb_array_elements(r->'packs') WITH ORDINALITY x(p, o);
+  PERFORM _assert_eq(ids, 'R2,R7,R6,R1,R5,R4,R3', 'V47-3 lowest first, unknowns still last');
+  PERFORM _assert_eq((SELECT p->>'pack_gross_ev_usd' FROM jsonb_array_elements(r->'packs') p WHERE p->>'pack_nft_id' = 'R6'), '9.00',
+    'V47-4 an All Day row shows the corrected EV its pack page shows');
+  PERFORM _assert_eq((SELECT p->>'pack_gross_ev_usd' FROM jsonb_array_elements(r->'packs') p WHERE p->>'pack_nft_id' = 'R1'), '12.00',
+    'V47-5 a Top Shot row keeps its own EV');
+  PERFORM _assert_eq((SELECT (p->>'value_usd') || ' ' || (p->>'value_basis') FROM jsonb_array_elements(r->'packs') p WHERE p->>'pack_nft_id' = 'R2'), '120.00 ask_capped',
+    'V47-6 the wallet value keeps its own rule');
+  RAISE NOTICE '✓ V47 rip EV over the floor ask';
 END $$;
 
 ROLLBACK;
