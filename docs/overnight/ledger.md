@@ -20,7 +20,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **App:** two sorts on the Sealed tab and the dashboard's sealed list, which now prints EV / ask on each row.
 - **Takes effect** through the scheduled runs: lists :17, EV :25, published :33.
 - **Expected effect on sealed value:** Trevor's none; 22 saved wallets $13,883 → about $13,586.
-- **Read at 7:35 PM PT:** the :17 run rewrote 274 drops and refused 0 (262 every hour before). Listed Top Shot drops with a rip EV 1,891 → 2,082 of 2,113; 29 more are refused for equal copies left of every edition. Every one of Trevor's 511 sealed Top Shot and All Day packs has a rip EV; none is above 1, the highest 0.93. The sorted read takes 0.34 s warm.
+- **Read at 7:35 PM PT:** the :17 run rewrote 274 drops and refused 0 (262 every hour before). Listed Top Shot drops with a rip EV 1,867 → 2,082 of 2,113; 29 more are refused for equal copies left of every edition. Every one of Trevor's 511 sealed Top Shot and All Day packs has a rip EV; none is above 1, the highest 0.93. The sorted read takes 0.34 s warm.
 - **Revert:** the migration header; `git revert` the code commit.
 
 ### 2026-12-29 · 6:47 PM PT — 🖥 CODE + 📝 — EV / ask never uses the opened average; 262 Top Shot drops have been refused their Moment list since August (Cowork cloud; Trevor 6:43 PM: "Are all moments within every pack weighed and accounted for?")
