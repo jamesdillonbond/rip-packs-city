@@ -1147,6 +1147,58 @@ describe("fmv-recalc ASK-fallback + backfill steps", () => {
     expect(terminalLog(rpcCalls)).toMatchObject({ p_ok: true })
   })
 
+  // 2026-12-29: Steps 5 and 5b walk every edition, so they run about once an hour, keyed on their last SUCCESS.
+  const slowSteps = async (extra: Record<string, unknown> | null, error: { message: string } | null = null) => {
+    const { rpcCalls } = instrument({ ...fallbackFixtures(QS({})) })
+    // The history read is the only pipeline_runs read that selects exactly "extra".
+    const sb = state.sb as { from: (t: string) => Record<string, unknown> }
+    const baseFrom = sb.from.bind(sb)
+    let historyReads = 0
+    sb.from = (t: string) => {
+      const b = baseFrom(t)
+      if (t !== "pipeline_runs") return b
+      const baseSelect = (b.select as (...a: unknown[]) => unknown).bind(b)
+      b.select = (...a: unknown[]) => {
+        if (a[0] !== "extra") return baseSelect(...a)
+        historyReads++
+        const q: Record<string, unknown> = {}
+        for (const m of ["eq", "gte", "order"]) q[m] = () => q
+        q.limit = () => Promise.resolve({ data: extra ? [{ extra }] : null, error })
+        return q
+      }
+      return b
+    }
+    await POST(req())
+    await runDeferred()
+    expect(historyReads).toBe(1)
+    return {
+      ran5: rpcCalls.filter((c) => c.name === "fmv_recalc_uncovered_editions").length,
+      ran5b: rpcCalls.filter((c) => c.name === "fmv_recalc_historical_candidates").length,
+      extra: terminalLog(rpcCalls)?.p_extra as Record<string, unknown>,
+    }
+  }
+
+  it("skips Steps 5 and 5b when both succeeded within the hour, and reports null rather than 0", async () => {
+    const r = await slowSteps({ uncovered_census: 4, backfill_error: null, historical_fallback: 24, historical_fallback_error: null })
+    expect([r.ran5, r.ran5b]).toEqual([0, 0])
+    expect(r.extra.backfill).toBeNull()
+    expect(r.extra.uncovered_census).toBeNull()
+    expect(r.extra.historical_fallback).toBeNull()
+  })
+
+  it("retries a slow step on the next tick when its last run failed or was itself skipped", async () => {
+    const failed = await slowSteps({ uncovered_census: 4, backfill_error: null, historical_fallback: 0, historical_fallback_error: "statement timeout" })
+    expect([failed.ran5, failed.ran5b]).toEqual([0, 1])
+    expect(failed.extra.historical_fallback).toBe(0)
+    const skipped = await slowSteps({ uncovered_census: null, backfill: null, historical_fallback: null })
+    expect([skipped.ran5, skipped.ran5b]).toEqual([1, 1])
+  })
+
+  it("runs both slow steps when their history cannot be read", async () => {
+    const r = await slowSteps(null, { message: "history read failed" })
+    expect([r.ran5, r.ran5b]).toEqual([1, 1])
+  })
+
   it("writes historical-fallback snapshots for editions with sales but no snapshot", async () => {
     // ⚠ The key is `latest_sold_at`, which is what the route reads. This fixture
     // said `last_sale_at` until 2026-09-04, so the route was computing

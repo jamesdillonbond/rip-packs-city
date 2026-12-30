@@ -1622,6 +1622,38 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // ── Slow steps (5 and 5b) run about once an hour, not every tick (2026-12-29) ─
+    // Both walk EVERY edition's newest snapshot to find a handful: 5 finds editions
+    // with no price at all, 5b finds prices that turned 7 days old. Neither answer
+    // moves within the hour, and together they were ~570k blocks a tick, three ticks
+    // an hour; 5b was killed at its 60 s limit in 5-7 runs a day.
+    // Keyed on when the step last SUCCEEDED, never on the clock minute: a moved cron
+    // cannot switch it off, and a failed run is retried on the next tick. If this
+    // read fails, both steps run. A skipped step reports null, never 0.
+    const SLOW_STEP_EVERY_MS = 50 * 60 * 1000
+    let uncoveredRanRecently = false
+    let historicalRanRecently = false
+    try {
+      const { data: recentRuns, error: recentErr } = await supabaseAdmin
+        .from("pipeline_runs")
+        .select("extra")
+        .eq("pipeline", "fmv-recalc")
+        .gte("started_at", new Date(runStartedAt.getTime() - SLOW_STEP_EVERY_MS).toISOString())
+        .order("started_at", { ascending: false })
+        .limit(20)
+      if (recentErr) {
+        console.warn("[FMV-RECALC] slow-step history read failed, running both:", recentErr.message)
+      } else if (Array.isArray(recentRuns)) {
+        for (const r of recentRuns as Array<{ extra: Record<string, unknown> | null }>) {
+          const x = r.extra ?? {}
+          if (typeof x.uncovered_census === "number" && x.backfill_error == null) uncoveredRanRecently = true
+          if (typeof x.historical_fallback === "number" && x.historical_fallback_error == null) historicalRanRecently = true
+        }
+      }
+    } catch (err) {
+      console.warn("[FMV-RECALC] slow-step history read failed, running both:", err instanceof Error ? err.message : String(err))
+    }
+
     // ── Step 5: Backfill editions with zero FMV coverage ─────────────────────
     // Query editions that have no fmv_snapshots row at all and use badge_editions
     // low_ask as a proxy to insert LOW confidence snapshots.
@@ -1633,7 +1665,7 @@ export async function POST(req: NextRequest) {
     // null (not 0) when that read failed — see the note at its assignment.
     let uncoveredCensus: number | null = null
 
-    try {
+    if (!uncoveredRanRecently) try {
       // ── ONE anti-join, not two ────────────────────────────────────────────
       // 2026-09-04: this step sent TWO `query_sql` scans over the SAME
       // `editions` × `fmv_snapshots` anti-join — a COUNT(*) whose only consumer
@@ -1840,7 +1872,7 @@ export async function POST(req: NextRequest) {
     // live on a non-empty population (staleness relaxed to 1 day, 5,060 editions
     // qualifying): both orders return 5,060 rows, EXCEPT ALL empty both ways.
     // Migration 20260905040111.
-    try {
+    if (!historicalRanRecently) try {
       const { data: histRows, error: histErr } = await supabaseAdmin
         .rpc("fmv_recalc_historical_candidates", {
           p_pinnacle_collection_id: PINNACLE_COLLECTION_ID,
@@ -2962,14 +2994,16 @@ export async function POST(req: NextRequest) {
           // the only trace was a console.warn nobody reads. Same class as the
           // 2026-08-03 pagination-state gap noted above. Null = the step ran.
           // ⛔ Do NOT add a new step count here without its `_error` sibling.
-          backfill: backfillCount,
+          // null = skipped this tick because it succeeded within the hour.
+          backfill: uncoveredRanRecently ? null : backfillCount,
           backfill_error: backfillError,
           // The census the backfill read now also returns (one anti-join, not two —
           // migration 20260905033723). It shares backfill_error deliberately: same
-          // read, same failure. null means that read failed; 0 means every edition
+          // read, same failure. null means that read failed or the step was skipped
+          // this tick (then backfill is null too); 0 means every edition
           // is priced. It was a console.log-only number until 2026-09-04.
           uncovered_census: uncoveredCensus,
-          historical_fallback: historicalBackfillCount,
+          historical_fallback: historicalRanRecently ? null : historicalBackfillCount,
           historical_fallback_error: historicalFallbackError,
           ask_offers_fallback: askOffersBackfillCount,
           ask_offers_fallback_error: askOffersError,

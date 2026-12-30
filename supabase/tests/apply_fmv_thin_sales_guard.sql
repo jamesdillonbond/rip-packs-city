@@ -6,8 +6,9 @@
 -- the read-only guarantee. The live-mode WRITE targets base-schema tables
 -- (fmv_calibration_caps) not reproduced here, so it is intentionally out of scope.
 -- DDL below is a VERBATIM copy of the committed migration
--- (supabase/migrations/20261029154358_audit_20261029_fmv_basis_age_never_younger_than_last_sale.sql;
--- before it, 20260831151141). ⚠ Re-pointed 2026-10-29: the live-mode INSERT now states the last market sale's age
+-- (supabase/migrations/20261230040958_audit_20261229_thin_sales_guard_starts_from_recent_uncapped_rows.sql;
+-- before it, 20261029154358 and 20260831151141). ⚠ Re-pointed 2026-12-29: the cursor starts from editions given an
+-- uncapped > $200 row in the last 2 days (E6, E7 and E8 below pin that window and that the NEWEST row still decides). ⚠ Re-pointed 2026-10-29: the live-mode INSERT now states the last market sale's age
 -- and the basis age (out of this dry-run test's scope, like the rest of the write); the cursor also reads basis_days_since_sale.
 -- ⚠ Re-pointed 2026-08-31: that migration replaced the driving cursor (a DISTINCT ON
 -- over the WHOLE partitioned fmv_snapshots history) with `FROM editions CROSS JOIN
@@ -62,7 +63,21 @@ BEGIN
   -- 1.35 M-row pass over the whole partitioned history) and then keep 796 rows. Driving from editions
   -- with a LATERAL newest-snapshot lookup returns the same 796 rows (symmetric difference 0 over all
   -- 26 columns, verified live) for 168,886 buffers instead of 1,300,773.
+  -- 2026-12-29: that is still one lookup for each of 124k editions (666k blocks, 25 s cold, killed at 30 s in
+  -- 10 of 62 runs a day) to reach the ~70 rows not already capped. A row can only need a cap if it was written
+  -- uncapped, so start from the editions that got an uncapped > $200 row in the last 2 days (~54k blocks, 1.3 s).
+  -- A row left alone for 2 days has been examined on every tick since; it is re-examined when the 7-day
+  -- refresh rewrites it. Proven live: 67 of the 68 uncapped rows, none extra; the 68th was 3 days old.
   FOR rec IN
+    WITH cand AS MATERIALIZED (
+      SELECT DISTINCT s.edition_id
+      FROM fmv_snapshots s
+      WHERE s.computed_at > now() - INTERVAL '2 days'
+        AND s.fmv_usd > 200
+        AND s.confidence::text <> 'ASK_ONLY'
+        AND (s.algo_version IS NULL
+             OR s.algo_version NOT IN ('thin-sales-guard-v1', 'thin-sales-guard-v2', 'thin-sales-guard-v3'))
+    )
     SELECT
       fs.edition_id, fs.collection_id, fs.fmv_usd, fs.asp_usd AS wap_usd,
       fs.asp_without_outliers AS wap_without_outliers, fs.ask_proxy_fmv,
@@ -72,7 +87,8 @@ BEGIN
       fs.days_since_sale, fs.basis_days_since_sale, fs.unique_buyers_30d, fs.offer_count,
       fs.velocity_factor, fs.utility_factor, fs.loan_factor,
       e.tier, e.set_name, e.external_id, c.slug AS collection_slug
-    FROM editions e
+    FROM cand
+    JOIN editions e ON e.id = cand.edition_id
     CROSS JOIN LATERAL (
       SELECT s.*
       FROM fmv_snapshots s
@@ -246,7 +262,9 @@ BEGIN
     ('e0000003-0000-0000-0000-000000000003', ts, 'RARE',   'SetC', 'X3'),  -- E3 stale-30d
     ('e0000004-0000-0000-0000-000000000004', ts, 'RARE',   'SetD', 'X4'),  -- E4 ASK_ONLY (skip)
     ('e0000005-0000-0000-0000-000000000005', ts, 'RARE',   'SetE', 'X5'),  -- E5 fmv<=200 (skip)
-    ('e0000006-0000-0000-0000-000000000006', ts, 'COMMON', 'SetF', 'X6');  -- E6 already capped
+    ('e0000006-0000-0000-0000-000000000006', ts, 'COMMON', 'SetF', 'X6'),  -- E6 already capped
+    ('e0000007-0000-0000-0000-000000000007', ts, 'RARE',   'SetG', 'X7'),  -- E7 capped long ago, nothing since
+    ('e0000008-0000-0000-0000-000000000008', ts, 'RARE',   'SetH', 'X8');  -- E8 uncapped row 3 days old
 
   -- E1: COMMON, $600, 1 sale/7d → outlier vs siblings ($20/$30, p90≈29 → cap 145)
   INSERT INTO fmv_snapshots (edition_id, collection_id, fmv_usd, sales_count_7d, sales_count_30d, confidence, algo_version)
@@ -266,7 +284,13 @@ BEGIN
   -- E5: $150 (<= $200) → never examined
   INSERT INTO fmv_snapshots (edition_id, collection_id, fmv_usd, confidence, algo_version)
     VALUES ('e0000005-0000-0000-0000-000000000005', ts, 150, 'LOW', 'fmv_v1');
-  -- E6: already capped (thin-sales-guard-v3) → examined but skipped
+  -- E6: uncapped an hour ago, then capped (thin-sales-guard-v3) → examined, and its NEWEST row says skip
+  INSERT INTO fmv_snapshots (edition_id, collection_id, fmv_usd, sales_count_7d, confidence, algo_version, computed_at)
+    VALUES ('e0000006-0000-0000-0000-000000000006', ts, 900, 1, 'LOW', 'fmv_v1', now() - interval '1 hour');
+  -- E7: only a guard row in the window → not a candidate; E8: uncapped but older than 2 days → not a candidate
+  INSERT INTO fmv_snapshots (edition_id, collection_id, fmv_usd, sales_count_7d, confidence, algo_version, computed_at) VALUES
+    ('e0000007-0000-0000-0000-000000000007', ts, 600, 1, 'STALE', 'thin-sales-guard-v3', now()),
+    ('e0000008-0000-0000-0000-000000000008', ts, 700, 0, 'LOW', 'fmv_v1', now() - interval '3 days');
   INSERT INTO fmv_snapshots (edition_id, collection_id, fmv_usd, sales_count_7d, confidence, algo_version)
     VALUES ('e0000006-0000-0000-0000-000000000006', ts, 600, 1, 'LOW', 'thin-sales-guard-v3');
 END $seed$;
@@ -280,7 +304,7 @@ EXCEPTION WHEN OTHERS THEN
   IF SQLERRM NOT LIKE '%p_mode must be%' THEN RAISE; END IF;
 END $chk$;
 
--- Dry-run detection: 4 examined (E1,E2,E3,E6; E4 ASK_ONLY + E5 <=200 excluded),
+-- Dry-run detection: 4 examined (E1,E2,E3,E6; E4 ASK_ONLY, E5 <=200, E7 and E8 excluded),
 -- 1 skipped-already-capped (E6), and one of each cap reason (E1/E2/E3).
 SELECT _assert_eq((apply_fmv_thin_sales_guard('dry_run')->>'mode'), 'dry_run', 'echoes the mode');
 SELECT _assert_eq((apply_fmv_thin_sales_guard('dry_run')->>'total_examined'), '4', 'examines only >200 non-ASK_ONLY rows');
@@ -292,7 +316,7 @@ SELECT _assert_eq((apply_fmv_thin_sales_guard('dry_run')->>'total_caps_applied')
 
 -- Read-only guarantee: dry-run adds no rows (no thin-sales-guard-v3 writes beyond
 -- the one seeded E6) — snapshot count is unchanged after several dry-runs.
-SELECT _assert_eq((SELECT count(*)::text FROM fmv_snapshots), '8', 'dry-run wrote nothing (still the 8 seeded rows)');
+SELECT _assert_eq((SELECT count(*)::text FROM fmv_snapshots), '11', 'dry-run wrote nothing (still the 11 seeded rows)');
 
 SELECT '✓ apply_fmv_thin_sales_guard invariants pass' AS result;
 ROLLBACK;

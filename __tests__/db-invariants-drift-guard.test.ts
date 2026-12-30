@@ -148,6 +148,18 @@ const PINS = [
     migration: "supabase/migrations/20261225191513_audit_20261224_analytics_packs_summary_store.sql",
   },
   {
+    // Added 2026-12-29. The hourly run adds recent sales, a newly saved wallet's history and newly opened boxes.
+    fn: "refresh_sold_pack_work_recent",
+    test: "supabase/tests/refresh_sold_pack_work_recent.sql",
+    migration: "supabase/migrations/20261230041355_audit_20261229_sold_pack_work_hourly_run_reads_only_recent_sales.sql",
+  },
+  {
+    // Added 2026-12-29. The full walk runs once a day; a failed one is retried on the next run.
+    fn: "run_seed_sold_pack_pulls",
+    test: "supabase/tests/refresh_sold_pack_work_recent.sql",
+    migration: "supabase/migrations/20261230041355_audit_20261229_sold_pack_work_hourly_run_reads_only_recent_sales.sql",
+  },
+  {
     // Added 2026-12-25. Opener names read the sold-pack work list (due packs only, 6,000 a run), not every sold pack.
     fn: "run_sold_pack_opener_names",
     test: "supabase/tests/run_sold_pack_opener_names.sql",
@@ -1946,7 +1958,8 @@ const PINS = [
     // prod (md5 fc5dfa269a88d16e8afc6edc831c75a6). The driving cursor is the
     // only body change, and total_examined still exercises it.
     // Re-pinned 2026-10-29: the live write states the last market sale's age and the basis age.
-    migration: "supabase/migrations/20261029154358_audit_20261029_fmv_basis_age_never_younger_than_last_sale.sql",
+    // Re-pinned 2026-12-29: the cursor starts from editions given an uncapped > $200 row in the last 2 days.
+    migration: "supabase/migrations/20261230040958_audit_20261229_thin_sales_guard_starts_from_recent_uncapped_rows.sql",
   },
   {
     fn: "rpc_guard_block_destructive",
