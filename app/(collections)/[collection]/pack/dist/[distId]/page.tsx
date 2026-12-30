@@ -775,7 +775,8 @@ export default async function PackDetailPage(
   // pull-value path — AllDay's odds-corrected EV carries its own low_confidence
   // caveat and must not be blanked here. See [[pack-ev-view-dataquality-footguns]].
   const evSurvivorBiased = isSurvivorBiased({
-    useCorrectedEv,
+    // A withheld All Day drop has no EV to call inflated: its own note says why.
+    useCorrectedEv: useCorrectedEv || evWithheld,
     hasDropPool,
     depletionPct: poolDepletionPct,
     editionCount,

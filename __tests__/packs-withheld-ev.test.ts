@@ -25,3 +25,12 @@ describe("applyAllDayEv — the concierge ranks All Day packs by the EV the site
     expect(applyAllDayEv([row("1", "nba_top_shot")], [{ dist_id: "1", corrected_gross_ev: null, ev_method: "withheld" }])).toEqual([row("1", "nba_top_shot")])
   })
 })
+
+describe("pack page: a withheld drop is not also called survivor-biased (2026-12-30)", () => {
+  it("passes the withheld state into the survivor gate, which reads the raw model's depletion", async () => {
+    const { readFileSync } = await import("node:fs")
+    const src = readFileSync("app/(collections)/[collection]/pack/dist/[distId]/page.tsx", "utf8")
+    // dist 1113 read "EV inflated by survivor bias (pool 100% drawn)" with 54% of its packs sealed
+    expect(src).toMatch(/const evSurvivorBiased = isSurvivorBiased\(\{[^}]*useCorrectedEv: useCorrectedEv \|\| evWithheld,/)
+  })
+})
