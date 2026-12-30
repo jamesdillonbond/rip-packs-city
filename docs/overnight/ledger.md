@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-29 · 7:16 PM PT — 💻 + 🗄 DB — Market cap says how much of it rests on asking prices (Claude Code cloud; Trevor: "Keep going")
+
+- **Why:** an edition with no sale is priced from what sellers ask. That is 87 % of LaLiga Golazos's market cap ($1.13M of $1.31M), 55 % of Disney Pinnacle's, 22 % of Top Shot's and of All Day's, and no page said so.
+- **What:** the market-cap tile, the board at `/insights/market-cap` and the concierge add "N% from asking prices" when it is 10 % or more. Nothing is said under 10 % or while the share is unknown. No market cap changes. Migration `20261230022146` adds `mcap_ask_usd` to both readers and the stored rows; the tile fills after the next `market-cap-refresh` (even UTC hours, minute 41).
+- **Not built, with the reason in the handoff:** storing All Day's daily sale-kind split. A year of it takes over 60 seconds, so it needs its own table; "This year" is quick again from January 1.
+- **Undo:** revert the code commit first ("Market cap says how much rests on asking prices"), then the steps in the migration header.
+
 ### 2026-12-29 · 7:12 PM PT — 🗄 DB + 🖥 CODE — 262 Top Shot drops get their current Moment list, and sealed packs sort by EV / ask (Cowork cloud; Trevor 7:07 PM: "Yes")
 
 - **`20261230030727_audit_20261229_pack_ev_whole_lists_and_ev_over_ask`**, applied 7:07 PM PT as in-place edits, md5 checked before and after:

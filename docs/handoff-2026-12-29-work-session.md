@@ -25,8 +25,8 @@ Pages were not opened from this session after 1:39 AM: the site's own bot check 
 1. **[P2, Trevor, 12 nights] Supabase Support question: the storage fsync stalls.** Text in inbox `2026-12-19T0305Z`; add the 12-21 and 12-22 spells.
 2. **[P2, Trevor, 13 nights] Plan usage.**
 3. **[P2, Trevor, 1 night] The database files above.**
-4. **[P3, Claude Code, 1 night] Say how much of a market cap rests on asks.** 87 % of Golazos's ($1.17M of $1.34M), 55 % of Pinnacle's ($5.8M of $10.5M), 23 % of Top Shot's and 22 % of All Day's is ask-based; neither the tile nor the board says so. Needs an `mcap_ask_usd` column from `refresh_market_cap_current` and `get_market_cap_entity`.
-5. **[P3, Claude Code, 1 night] Store All Day's daily sale-kind split.** The YTD / All split read passes 8 s, so the panel falls back to plain volume.
+4. ✅ **Closed 12-29 evening.** The market-cap tile, board and concierge say what part of a cap comes from asking prices (migration `20261230022146`).
+5. **[P3, Claude Code, 1 night, not worth building before March] Store All Day's daily sale-kind split.** Read 12-29 evening: a year of it takes over 60 s, so it cannot be one more key in the answer store; it needs a table of closed days filled a month at a time. "This year" restarts on January 1 and is quick again until about March; only "All" keeps falling back to plain volume, and the panel says so.
 6. ✅ **Closed 12-29 evening.** The wallet CSV and the concierge breakdown name an item with no player (migration `20261230020006`).
 7. **[watch, 1 night] Job 303.** The hourly average fell from 324 s to about 130 s at 2 AM and 90 s at 3 AM; half the runs now finish in a second. Re-read once on 12-30.
 
