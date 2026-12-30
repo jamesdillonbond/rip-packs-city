@@ -167,6 +167,19 @@ const PINS = [
       "supabase/migrations/20261225191607_audit_20261224_sold_pack_opener_names_reads_the_work_list_and_allday_naming_off_minute_27.sql",
   },
   {
+    // Added 2026-12-30. The MFL Market's status line counts without the Player catalogue; its counts must equal the list's.
+    fn: "get_mfl_listings_status",
+    test: "supabase/tests/get_mfl_listings_status.sql",
+    migration:
+      "supabase/migrations/20261230180255_audit_20261230_mfl_listings_status_counts_without_the_player_catalogue.sql",
+  },
+  {
+    // Added 2026-12-30. Declared beside the status line so the two copies of the "open" filter are compared.
+    fn: "get_mfl_open_listings",
+    test: "supabase/tests/get_mfl_listings_status.sql",
+    migration: "supabase/migrations/20261206192207_audit_20261206_mfl_listings_three_day_census.sql",
+  },
+  {
     // Added 2026-12-24 (new). Which open MFL listings answer a price alert: the page's count and the dispatcher share it.
     fn: "get_mfl_listing_matches",
     test: "supabase/tests/dispatch_mfl_listing_alerts.sql",
@@ -4707,12 +4720,14 @@ const FN_KINDS = ["FUNCTION", "PROCEDURE"] as const
 const FN_VERBS = ["CREATE OR REPLACE", "CREATE"] as const
 
 function findFnStart(src: string, name: string): number {
+  // Keywords are matched in any case: some committed migrations declare in lower case (2026-12-30).
+  const hay = src.toUpperCase()
   for (const verb of FN_VERBS) {
     for (const kind of FN_KINDS) {
       const needle = verb === "CREATE" ? `CREATE ${kind} public.${name}(` : `CREATE OR REPLACE ${kind} public.${name}`
       let from = 0
       for (;;) {
-        const idx = src.indexOf(needle, from)
+        const idx = hay.indexOf(needle.toUpperCase(), from)
         if (idx < 0) break
         const lineStart = src.lastIndexOf("\n", idx) + 1
         // if the same line has a `--` before the match, it's a comment — skip it.
@@ -4752,6 +4767,10 @@ describe("the extractor itself handles both object kinds", () => {
 
   it("extracts a FUNCTION", () => {
     expect(extractSqlFn(FN, "zz_probe")).toContain("CREATE OR REPLACE FUNCTION public.zz_probe")
+  })
+
+  it("extracts a FUNCTION declared in lower case", () => {
+    expect(extractSqlFn(FN.replace("CREATE OR REPLACE FUNCTION", "create or replace function"), "zz_probe")).toContain("public.zz_probe()")
   })
 
   it("extracts a PROCEDURE", () => {

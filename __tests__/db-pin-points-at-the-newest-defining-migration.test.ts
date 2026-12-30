@@ -109,7 +109,8 @@ function definitionsByFunction(): Map<string, string[]> {
     // 2026-12-25: `OR REPLACE` is optional. A migration that ADDS a function may say plain `CREATE FUNCTION`
     // (it should fail if the name is taken), and with the OR REPLACE form only, a pin on such a function read
     // as "defined by no migration" (refresh_analytics_packs_summary_store was the first).
-    const re = /CREATE\s+(?:OR\s+REPLACE\s+)?(?:FUNCTION|PROCEDURE)\s+(?:public\.)?([a-zA-Z0-9_]+)\s*\(/g
+    // 2026-12-30: any letter case. A lower-case `create or replace function` was invisible, so a pin could go stale unseen.
+    const re = /CREATE\s+(?:OR\s+REPLACE\s+)?(?:FUNCTION|PROCEDURE)\s+(?:public\.)?([a-zA-Z0-9_]+)\s*\(/gi
     for (const m of code.matchAll(re)) {
       const list = out.get(m[1]) ?? []
       if (list[list.length - 1] !== f) list.push(f)
