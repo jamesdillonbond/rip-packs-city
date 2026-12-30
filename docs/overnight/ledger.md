@@ -12,6 +12,18 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-29 · 6:47 PM PT — 🖥 CODE + 📝 — EV / ask never uses the opened average; 262 Top Shot drops have been refused their Moment list since August (Cowork cloud; Trevor 6:43 PM: "Are all moments within every pack weighed and accounted for?")
+
+- **Shipped:** the Sealed tab's EV / ask shows "—" where there is no rip EV. The stand-in added at 6:17 PM (what opened packs averaged) read 1.01× in green on dist 6224; what is left in it is worth 0.31×. **Corrects the 6:17 PM entry:** none of his packs is above 1, on any basis.
+- **What is weighed (Top Shot):** rip EV = every edition left in the drop, weighted by copies left, × Moments per pack. For his 44 single-pack drops with an EV, all 44 lists add up to the drop's own remaining total, all editions are mapped, and unpriced ones are at most 0.1 % of any pool. My recomputation matches all 44 published EVs within 5 %. Boxes and cases are the sum of their packs.
+- **What is not:**
+  - 262 Top Shot drops (222 of them listed with no EV; 49 drops and 117 packs of his) sit on August pools. `sync_topshot_pools_from_atlas` refuses a list shorter than the old pool, and editions sold out since. The pipeline has reported `skipped: 262` with ok = true.
+  - All Day is weighted by tier (median price × circulation), not by what is left in the drop.
+  - Special serials count at their edition's ordinary price.
+  - 31 more Top Shot drops, 21 listed, have equal copies left of every edition and are refused as "no varied remaining pool". Not addressed.
+- **Prepared, NOT applied:** `docs/pending-sql/20261229-pack-history-ev-over-ask.sql`, rewritten: the list fix, and the EV / ask sort. Read of the effect: his 117 packs would run 0.05 to 0.80; his wallet value does not move; sealed value across 22 saved wallets $13,883 → $13,586.
+- **Revert:** `git revert` the code commit.
+
 ### 2026-12-29 · 6:17 PM PT — 🖥 CODE — Sealed packs show EV / ask in the binder (Cowork cloud; Trevor 6:07 PM: "This feels like a metric that should show on the table in sealed packs")
 
 - **What:** a new second column on the binder's Sealed tab: rip EV ÷ the live low ask, green at 1.00× and above. Drops with no published pool use what their opened packs averaged, marked "≈". The Value cell stacks its basis on a second line to make the room.
