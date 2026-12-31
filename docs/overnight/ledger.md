@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-30 · 8:12 PM PT — The Panini Collection tab answers its largest collections from a stored copy: 26 to 30 s down to 18 ms
+
+- **Applied 8:05 PM PT, on Trevor's yes** (supersedes the "NOT applied" part of tonight's earlier entry): migration `20261231040535`. `panini_profile_holdings` returns a stored answer for walked profiles of 1,000 cards or more (4 of 36; the next has 681) while it is under twelve hours old and the profile's state is unchanged; every other profile, and a stale copy, is computed for the request by the old body, now `panini_profile_holdings_live`. New table `panini_profile_holdings_stored` (not readable by anon), new pg_cron job `rpc-panini-profile-holdings-stored`, watchlist row.
+- **Corrected 8:07 PM PT:** migration `20261231040713` moves the job from two profiles hourly to ONE a run at minutes 2 and 46. The first fill of the 31,514-card profile alone took 66.5 s; two in one statement could reach the 120 s limit, and a kill undoes both.
+- **Measured:** that profile answers in 18 ms and 465 blocks (was 26 to 30 s against a 25 s limit; 4 failed views between 5:17 and 6:19 PM PT). Stored = live exactly for three profiles compared minutes later, the largest included; the fourth differed by 7 newly catalogued cards. Test `supabase/tests/panini_profile_holdings.sql` (5 planted defects red it).
+- **What can lag for those four:** prices and listings by about six hours, a new walk's cards by about two. The tab and the concierge now say as of when (code, same push). Watch: `panini-profile-holdings-stored` alerts after 300 minutes without a success; a profile whose fill always times out would block the others, and that alert is the signal.
+- **Revert:** the block in the header of `20261231040535`; `git revert` the code commit titled "Panini Collection says when a stored answer was read".
+
 ### 2026-12-30 · 8:39 PM PT — 🖥 CODE — a pack above its ask only on old sales is no longer shown as a buy (Cowork cloud; Trevor 7:30 PM: "Keep going")
 
 - **Found:** two of the packs above their ask rested on one ancient sale. Raptors Fit Check (Diced), dist 3158: EV $525 on a May 2023 sale, ask $99 (binder only; the board and page already withheld it). All Day Holo Icon Legendary - December, dist 4341: EV $490, 97 % one January 2025 sale, ask $350.

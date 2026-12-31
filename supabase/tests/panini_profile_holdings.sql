@@ -8,7 +8,7 @@
 --   3. The refresh takes what is due and only that: never stored, a newer walk, or six hours old. A profile that fell under
 --      1,000 cards or disappeared is removed. A run that is killed changes nothing and says ok = false.
 --
--- The three functions below are VERBATIM from supabase/migrations/@@V@@.sql
+-- The three functions below are VERBATIM from supabase/migrations/20261231040535_audit_20261230_panini_large_collections_are_answered_from_a_stored_copy.sql
 -- (__tests__/db-invariants-drift-guard.test.ts fails CI on drift).
 
 BEGIN;
