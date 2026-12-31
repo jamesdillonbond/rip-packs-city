@@ -12,6 +12,17 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-31 · 11:58 AM PT — 🗄 migration + data + 🖥 CODE — Top Shot rewards store: 318 points purchases are no longer $0 pack pulls, and editions that sold before are asked daily (scheduled 12-31 check, then Trevor: "Proceed with all that makes sense")
+
+- **Applied 11:47 AM PT, `20261231194739`.** (1) 318 rows, 33 wallets, 4-18 to 8-20: `pack_pull` at $0 → `store_purchase` with no dollar cost, 33 wallets queued for a rebuild (hourly at :41, several an hour). (2) `rebuild_wallet_reconstructed_rips` leaves out a ledger pull that the store sold to that wallet within the hour (99 such rows; moving the acquisitions alone would have kept those openings). (3) `run_topshot_store_sales_lane` asks an edition that ever sold for tickets daily, not every 10 days; 2,966 waiting editions were spread over 24 hours.
+- **Why not "10 days to 3", as this morning's note proposed:** 14 of the 15 missed purchases were in editions that had sold for tickets before. Daily for those is about 3,000 reads; 3 days for all is about 5,000 and slower to catch them.
+- **Found on the read-back, data only, about 11:52 AM PT:** 144 ticket purchases (11 wallets) still carried a pack link guessed by time, so 54 packs listed them as extra pulls. Every one of the 54 had its full count without them. Links cleared; no pack value was changed by hand.
+- **Code:** the wallet table's chip for these reads STORE, not TICKETS (points are not tickets); a sale with no ticket value reads "From the rewards store".
+- **Checked:** both DB invariants extended, each new claim red on a planted fault; preflight green except the parse step, whose file was renamed mid-run (re-run alone: 0 errors). Read back: 322 points rows and 984 ticket rows, all `store_purchase`; both md5s, grants and settings as filed.
+- **Not covered:** 15 ledger pulls that were points purchases still show as "Pulled" on five wallets' Pulls tab (`wallet_chain_history`, not covered by an acquisition row).
+- **Watch:** the queue (`chain_arrival_rebuild_queue`, `rebuilt_at IS NULL`) was 33 at 11:47 AM PT and should reach 0 today.
+- **Revert:** `git revert` "Rewards store purchases read as store purchases", then the steps in the migration header. The cleared pack links were wrong and are not restored.
+
 ### 2026-12-31 · 10:58 AM PT — 🗄 migrations — The Analytics sales figures, leaderboards and period comparison stop walking whole indexes (Claude Code; Trevor "Keep going")
 
 - **What was wrong.** In the 24 h to 10:45 AM PT three Analytics reads hit their 30 s limit 9 times (`analytics_sales_summary` 4 of 30, `get_period_comparison_stored` 4 of 116, `analytics_sales_leaderboard` 1 of 263) and passed 8 s far more often. Each read a whole index to answer for one month.
