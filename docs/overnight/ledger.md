@@ -14,10 +14,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 ### 2026-12-30 · 8:39 PM PT — 🖥 CODE — a pack above its ask only on old sales is no longer shown as a buy (Cowork cloud; Trevor 7:30 PM: "Keep going")
 
-- **Found:** two of the packs above their ask rested on one ancient sale. Raptors Fit Check (Diced), dist 3158: EV $525 on a May 2023 sale, ask $99. All Day Holo Icon Legendary - December, dist 4341: EV $490, 97 % one January 2025 sale, ask $350.
+- **Found:** two of the packs above their ask rested on one ancient sale. Raptors Fit Check (Diced), dist 3158: EV $525 on a May 2023 sale, ask $99 (binder only; the board and page already withheld it). All Day Holo Icon Legendary - December, dist 4341: EV $490, 97 % one January 2025 sale, ask $350.
 - **Now:** `lib/packs/old-sale-share.ts` marks an EV above the ask when at least half of it is on STALE prices. The EV number stays; the green margin, the +EV badge, the +EV filter, the Pack Sniper count, the concierge's best-value list and the green EV / ask in the binder go. No price and no database object changed.
 - **Measured, not built (database.md):** (1) capping LOW / MEDIUM prices at a lower special-serial sale: the clean cut is a wash, which corrects this evening's first read; (2) an age discount on old prices: 7.1x too high in one window, 1.4x in the next, and against Trevor's 11-26 rule on rare Moments.
 - **Lanes at 7:31 PM PT:** 0 failures since 5:33 PM; none of the 149 capped prices has gone back up; special serials priced for 711 drops, 89 carrying them into a Top Shot EV.
+- **CI on `408b05f`:** one unrelated test failed once (`api-analytics-fmv-liquidity-distribution`, 500 for 200); it passes locally three times out of three, and the re-run passed.
 - **Revert:** `git revert` the commit titled "A pack above its ask only on old sales is not a buy signal".
 
 ### 2026-12-30 · 6:48 PM PT — A paused server is no longer logged as a database timeout; the stored answer for the largest Panini collections is written and tested, NOT applied

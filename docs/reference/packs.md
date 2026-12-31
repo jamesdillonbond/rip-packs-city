@@ -400,7 +400,7 @@ Trevor, 11-27 (screenshot of Memphis Grizzlies Leaderboard Reward: Fit Check (Di
 
 ## An EV that rests on old sales is not a buy signal (2026-12-30)
 
-- **The case:** two of the five packs above their ask on the whole site were one ancient sale each. Raptors Fit Check (Diced), dist 3158: EV $525 on a May 2023 sale, ask $99. All Day Holo Icon Legendary - December, dist 4341: EV $490, 97 % one January 2025 sale, ask $350.
+- **The case:** two packs above their ask were one ancient sale each. Raptors Fit Check (Diced), dist 3158: EV $525 on a May 2023 sale, ask $99 (board and page already withheld that one for depletion; only the binder, which reads `mv_pack_ev_latest`, showed it). All Day Holo Icon Legendary - December, dist 4341: EV $490, 97 % one January 2025 sale, ask $350.
 - **The rule:** when the EV beats the ask AND at least half of it is on STALE prices (no sale in over 60 days, nothing listed), the number stays and the claim goes. `readOldSaleHeavy(db, collection, distIds)` (`lib/packs/old-sale-share.ts`) is the one test; All Day reads `stale_value_share_pct` off its view, Top Shot is computed from the pool.
 - **Where:** packs board (grey margin, "old sales" chip, out of the +EV filter), pack page and share card (no +EV), Pack Sniper (`old_sales` = high variance, not counted), concierge best-value list (left out), binder Sealed tab EV / ask (not green, hint says why).
 - ⛔ Pass only packs already above their ask: it withdraws a positive claim, nothing else. A failed read withdraws nothing and logs.
