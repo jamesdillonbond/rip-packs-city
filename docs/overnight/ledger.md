@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-31 · 1:10 AM PT — 📄 DOCS — Overnight pass: GREEN, nothing shipped (scheduled, cloud clone; review + docs only)
+
+- **Post-ship watch, all held:** held-pack value v50 (no 57014 since 10:04 PM PT), `startDeadline` (the 12:17 AM PT Candy index timeout was a real 8,087 ms gateway read, not a pause), big-wallet new Moments (360 runs, 0 fails), Panini stored holdings (10 runs, 0 fails), Analytics answer store `still_due` 3.
+- **Inbox `2026-12-31T0135Z` closed by a quiet-window read:** MFL listing board, 29 gateway calls 6 PM to 1 AM PT, none over 8 s (max 6.1 s, hourly median 1.9 to 3.0 s, from 4.8 to 5.7 s before the 5:05 PM fix).
+- **Sentinel WARN = Cadence Collapse on `wmc-player-names-follow-catalog`:** the deliberate 12-29 cut of job 834 to every 15 minutes; clears by itself around 01-02.
+- **Queued (P3, Claude Code):** `get_candy_collection_index()` reads ~60k blocks a call and sometimes takes 8 s; candidate for the Panini stored-answer pattern. Handoff `docs/handoff-2026-12-31-overnight-pass.md`.
+- **Revert:** docs only, nothing to revert.
+
 ### 2026-12-30 · 10:08 PM PT — 🗄 DB + 🩹 CODE — The held-pack value read no longer times out on Top Shot's issuing account, and the insights time limits stop reporting a late timer as a slow read (audit handoff item 59; Claude Code cloud, overnight thread; Trevor 9:54 PM PT 12-30: "Keep going")
 
 - **Held packs, what was wrong.** `wallet_held_pack_value` was killed at its 20 s limit 11 times on `/api/public/wallet-packs` in the 20 h to 10 PM PT. 10 of the 11 were one wallet, the Top Shot issuing account: 376,850 sales on record, 348 packs held. Every failed visitor was answered from the saved figure, so nobody saw a wrong number; the cost was a 20 s database read each time. The read built a row for every sale, spilled about 200 MB to disk, and kept 348.

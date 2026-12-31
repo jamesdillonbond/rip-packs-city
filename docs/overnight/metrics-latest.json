@@ -1,90 +1,30 @@
 {
-  "generated_at_pt": "2026-12-30 ~1:05 AM PT (scheduled overnight pass)",
-  "pass": "GREEN, security [] x4, stalled [], trust 44/44 ok, 0 breaches. Ran the three approved re-price record files (focus 12-29): All Day +0 (592), Golazos +0 (30), Panini +242. 0 code shipped. Handoff docs/handoff-2026-12-30-overnight-pass.md",
+  "generated_at_pt": "2026-12-31 ~1:10 AM PT (scheduled overnight pass)",
+  "pass": "GREEN, security [] x4, stalled [], trust 44/44 ok, 0 breaches. 0 shipped (no-work). Handoff docs/handoff-2026-12-31-overnight-pass.md",
   "shipped": 0,
   "reverted": 0,
-  "idle": "routed",
-  "verdict": "GREEN at 1:02 AM PT. Prod deploy 5600f21 READY (dpl_5FfxVb5GCfWnNAvrpjaMDvfjhGJy).",
+  "idle": "no-work",
+  "verdict": "GREEN at 1:04 AM PT. Prod deploy f4deb26 READY (dpl_EyKtm4kPU2odAWMiL2pZFvgnDday). Sentinel WARN = Cadence Collapse on wmc-player-names-follow-catalog, the deliberate 12-29 cadence cut; expected to clear ~01-02.",
   "fmv_accuracy_r125": {
-    "nba_top_shot": {
-      "published_ratio": 0.967,
-      "published_abs_err_pct": 13.0,
-      "naive_ratio": 1,
-      "naive_abs_err_pct": 11.8,
-      "published_high_ratio": 0.947,
-      "naive_high_ratio": 1
-    },
-    "nfl_all_day": {
-      "published_ratio": 0.889,
-      "published_abs_err_pct": 20,
-      "naive_ratio": 0.867,
-      "naive_abs_err_pct": 24
-    }
+    "nba_top_shot": {"published_ratio": 0.947, "published_abs_err_pct": 12.3, "naive_ratio": 1.0, "naive_abs_err_pct": 11.8, "published_high_ratio": 0.947, "naive_high_ratio": 1.0},
+    "nfl_all_day": {"published_ratio": 0.917, "published_abs_err_pct": 20.0, "naive_ratio": 0.895, "naive_abs_err_pct": 25.0}
   },
   "fmv_high_med": {
-    "nba_top_shot": {
-      "HIGH": 1998,
-      "MEDIUM": 5701,
-      "sum": 7699
-    },
-    "panini_blockchain": {
-      "HIGH": 2766,
-      "MEDIUM": 29933,
-      "sum": 32699
-    },
-    "nfl_all_day": {
-      "HIGH": 163,
-      "MEDIUM": 1540,
-      "sum": 1703
-    },
-    "disney_pinnacle": {
-      "HIGH": 593,
-      "MEDIUM": 725,
-      "sum": 1318
-    },
-    "candy_mlb": {
-      "HIGH": 1,
-      "MEDIUM": 138,
-      "sum": 139
-    },
-    "laliga_golazos": {
-      "HIGH": 0,
-      "MEDIUM": 9,
-      "sum": 9
-    },
-    "ufc_strike": {
-      "HIGH": 0,
-      "MEDIUM": 0,
-      "sum": 0
-    }
+    "nba_top_shot": {"HIGH": 1984, "MEDIUM": 5784, "sum": 7768},
+    "panini_blockchain": {"HIGH": 2752, "MEDIUM": 30160, "sum": 32912},
+    "nfl_all_day": {"HIGH": 161, "MEDIUM": 1530, "sum": 1691},
+    "disney_pinnacle": {"HIGH": 656, "MEDIUM": 690, "sum": 1346},
+    "candy_mlb": {"HIGH": 1, "MEDIUM": 137, "sum": 138},
+    "laliga_golazos": {"HIGH": 0, "MEDIUM": 9, "sum": 9},
+    "ufc_strike": {"HIGH": 0, "MEDIUM": 0, "sum": 0}
   },
-  "editions_by_collection": {
-    "candy_mlb": 22040,
-    "ufc_strike": 625,
-    "nfl_all_day": 6190,
-    "nba_top_shot": 15776,
-    "laliga_golazos": 575,
-    "panini_blockchain": 79238
-  },
-  "db_size_mb": 78811,
+  "editions_by_collection": {"candy_mlb": 22033, "ufc_strike": 625, "nfl_all_day": 6190, "nba_top_shot": 15776, "laliga_golazos": 575, "panini_blockchain": 80406},
+  "db_size_mb": 78073,
   "unmapped_sales_open": 1058,
   "sentinel_ts_uuid_editions_48h": 0,
-  "deltas_vs_prev": "FMV HIGH+MED: nba_top_shot 7658->7699, panini_blockchain 32480->32699, nfl_all_day 1712->1703, disney_pinnacle 1269->1318, candy_mlb 142->139, laliga_golazos 9->9, ufc_strike 0->0. Editions nba +73, panini +494, candy +28. db 77527->78811 MB (+1.28 GB). unmapped 1058->1058.",
-  "fmv_accuracy_r125_note": "not re-run 12-29 or 12-30; values are from 12-28",
-  "job303_wmc_fmv_changed_avg_s_by_hour_pt": {
-    "19": 33,
-    "20": 25,
-    "21": 25,
-    "22": 27,
-    "23": 26,
-    "00": 25
-  },
-  "vercel_error_groups_6h": 17,
-  "fmv_restatements_20261229": {
-    "allday_1_9_1": 592,
-    "golazos_ask75": 30,
-    "panini_medium_trim": 242,
-    "topshot_1_9_0": 1267
-  },
-  "analytics_answer_store_still_due": 66
+  "deltas_vs_prev": "FMV HIGH+MED: nba_top_shot 7699->7768, panini_blockchain 32699->32912, nfl_all_day 1703->1691, disney_pinnacle 1318->1346, candy_mlb 139->138, laliga_golazos 9->9, ufc_strike 0->0. Editions panini +1168, candy -7. db 78811->78073 MB (-738 MB). unmapped 1058->1058.",
+  "vercel_error_groups_6h": 11,
+  "client_error_beacon_24h": 0,
+  "analytics_answer_store_still_due": 3,
+  "mfl_listing_board_over_8s_since_6pm_pt_1230": 0
 }
