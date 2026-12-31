@@ -29,6 +29,14 @@ const h = vi.hoisted(() => ({
   filters: [] as Array<{ table: string; op: string; col: string; val: any }>,
 }))
 
+// 2026-12-31: which item kinds are listed is lib/seo-index-policy.ts's call (none today). The real policy
+// runs here; a describe that tests the reads behind a list switches its kinds on.
+const policy = vi.hoisted(() => ({ kinds: new Set<string>() }))
+vi.mock("@/lib/seo-index-policy", async (orig) => {
+  const actual = await orig<typeof import("@/lib/seo-index-policy")>()
+  return { ...actual, isItemKindSearchable: (k: never) => policy.kinds.has(k) || actual.isItemKindSearchable(k) }
+})
+
 vi.mock("@supabase/supabase-js", () => ({
   createClient: () => ({
     from: (table: string) => {
@@ -46,7 +54,7 @@ vi.mock("@supabase/supabase-js", () => ({
       // 2026-12-07: the editions walk is KEYSET (`id > last`, `.limit(1000)`), so the mock applies
       // what that walk depends on, for editions only: its collection filter, the `id >` cursor, an
       // id order and the page size. Without them every page would return the same rows forever.
-      b.gt = (col: string, val: any) => { h.filters.push({ table, op: "gt", col, val }); if (col === "id") b._gt = val; return b }
+      b.gt = (col: string, val: any) => { h.filters.push({ table, op: "gt", col, val }); if (col === "id" || col === "edition_id") b._gt = val; return b }
       b.limit = (n: number) => { b._limit = n; return b }
       b.order = (col: string) => { h.orderSpy?.(col, table); if (col === "id") b._byId = true; return b }
       // .range(from,to) records the window so the thenable can slice a paged read,
@@ -68,6 +76,11 @@ vi.mock("@supabase/supabase-js", () => ({
           if (b._in) rows = rows.filter((r: any) => b._in.includes(r?.collection_id))
           rows = [...rows].sort((x: any, y: any) => (String(x?.id) < String(y?.id) ? -1 : String(x?.id) > String(y?.id) ? 1 : 0))
           if (b._gt !== undefined) rows = rows.filter((r: any) => String(r?.id) > String(b._gt))
+        }
+        // 2026-12-31: the priced-edition read is a keyset walk too (edition_id > last, .limit(1000)).
+        if (b._t === "edition_fmv_current") {
+          rows = [...rows].sort((x: any, y: any) => (String(x.edition_id) < String(y.edition_id) ? -1 : 1))
+          if (b._gt !== undefined) rows = rows.filter((r: any) => String(r.edition_id) > String(b._gt))
         }
         const data = b._range
           ? rows.slice(b._range[0], b._range[1] + 1)
@@ -115,6 +128,7 @@ function err(message: string) {
 
 beforeEach(() => {
   h.filters = []
+  policy.kinds.clear()
   // Default: every table returns an empty success. Individual tests override.
   h.t = {
     editions: ok([]),
@@ -130,7 +144,8 @@ describe("SITEMAP_SEGMENT_IDS", () => {
   it("declares the 5 original children, the four Panini edition shards (2026-10-14) and the BALLERZ segment (2026-12-06)", () => {
     // 2026-12-06 (later the same day): + the MFL item segment. 2026-12-11: + the Sneakerz segment (11).
     // 2026-12-21: + the /sealed/<id> product pages (12).
-    expect(SITEMAP_SEGMENT_IDS).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
+    // 2026-12-31: − 11. It held Sneakerz pages only, and those are noindex (lib/seo-index-policy.ts).
+    expect(SITEMAP_SEGMENT_IDS).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12])
   })
 })
 
@@ -194,7 +209,8 @@ describe("/sealed product pages (segment 12) — 2026-12-21", () => {
   })
 })
 
-describe("MFL item pages (segment 10) — the bounded mfl_sitemap_items set, 2026-12-06", () => {
+describe("MFL item pages (segment 10) — the bounded mfl_sitemap_items set, 2026-12-06 (read only while the kinds are listed)", () => {
+  beforeEach(() => { policy.kinds.add("player").add("club") })
   it("lists Players and Clubs by their item URL with the latest sale as lastModified, paged past the clamp", async () => {
     h.t.mfl_sitemap_items = ok([
       ...Array.from({ length: 1500 }, (_, i) => ({ kind: "player", nft_id: String(1000 + i), last_sale_at: "2026-12-05T10:00:00Z" })),
@@ -238,7 +254,8 @@ describe("MFL item pages (segment 10) — the bounded mfl_sitemap_items set, 202
   })
 })
 
-describe("BALLERZ Baller pages (segment 9) — one URL per minted template, 2026-12-06", () => {
+describe("BALLERZ Baller pages (segment 9) — one URL per minted template, 2026-12-06 (read only while the kind is listed)", () => {
+  beforeEach(() => { policy.kinds.add("baller") })
   it("lists every minted template by its template URL, paged past the 1,000-row clamp", async () => {
     h.t.ballerz_templates = ok(Array.from({ length: 2500 }, (_, i) => ({ template_id: String(i + 1) })))
     const all = await buildSitemapSegment(9)
@@ -292,6 +309,45 @@ describe("BALLERZ Sneakerz pages (segment 11) — one URL per minted set-7 templ
       const s = await buildSitemapSegment(id)
       expect(s.some((e) => e.url.includes("/ballerz/item/sneaker/"))).toBe(false)
     }
+  })
+})
+
+const CANDY_ID = "209ade70-32c5-4470-bc7c-4793d660f713"
+
+describe("pages lib/seo-index-policy.ts does not list, 2026-12-31", () => {
+  it("lists no single-NFT page in any segment, and never reads for one", async () => {
+    // A failing read behind each list: were one still asked for, its segment would throw.
+    h.t.ballerz_templates = err("asked")
+    h.t.mfl_sitemap_items = err("asked")
+    h.t.mfl_pack_type_stats = ok([{ id: 51 }])
+    const urls: string[] = []
+    for (const id of SITEMAP_SEGMENT_IDS) urls.push(...(await buildSitemapSegment(id)).map((e) => e.url))
+    expect(urls.filter((u) => /\/item\/(baller|sneaker|player|club|pack)\//.test(u))).toEqual([])
+    // What stays beside them: team pages, the Market sections, Pack TYPE pages.
+    expect(urls).toContain(`${BASE}/ballerz/team/portland-bats`)
+    expect(urls).toContain(`${BASE}${mflViewHref("clubs")}`)
+    expect(urls).toContain(`${BASE}${packTypeHref(51)}`)
+  })
+
+  const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`
+  const card = (n: number, collection_id: string) => ({ id: id(n), external_id: `k:${n}`, updated_at: null, player_name: null, set_name: null, team_name: null, collection_id })
+
+  it("lists a Candy card only while it has a price, past the 1,000-row clamp; other collections are untouched", async () => {
+    h.t.editions = ok([...Array.from({ length: 1300 }, (_, i) => card(i, CANDY_ID)), card(5000, CANDY_ID), card(6000, ALLDAY_ID)])
+    h.t.edition_fmv_current = ok(Array.from({ length: 1300 }, (_, i) => ({ edition_id: id(i) })))
+    const urls = (await buildSitemapSegment(2)).map((e) => e.url)
+    expect(urls.filter((u) => u.includes("/candy-mlb/edition/"))).toHaveLength(1300)
+    expect(urls.some((u) => u.endsWith("/candy-mlb/edition/k%3A5000"))).toBe(false)
+    // No price row at all for the All Day edition, and it is still listed.
+    expect(urls.some((u) => u.endsWith("/nfl-all-day/edition/k%3A6000"))).toBe(true)
+    expect(h.filters).toContainEqual({ table: "edition_fmv_current", op: "gt", col: "fmv_usd", val: 0 })
+    expect(h.filters).toContainEqual({ table: "edition_fmv_current", op: "in", col: "collection_id", val: [CANDY_ID] })
+  })
+
+  it("a failed price read throws — never a sitemap that quietly dropped its priced cards", async () => {
+    h.t.editions = ok([card(1, CANDY_ID)])
+    h.t.edition_fmv_current = err("boom")
+    await expect(buildSitemapSegment(2)).rejects.toThrow(/edition_fmv_current page after start failed/)
   })
 })
 

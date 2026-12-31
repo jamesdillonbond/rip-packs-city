@@ -31,11 +31,18 @@ import { vi, describe, it, expect, beforeEach } from "vitest"
 
 const h = vi.hoisted(() => ({ t: {} as Record<string, { data: any; error: any }> }))
 
+// 2026-12-31: single-NFT item pages are not listed today (lib/seo-index-policy.ts). They stay public, so
+// this sweep still builds them: a kind switched back on must not advertise a /login redirect.
+vi.mock("@/lib/seo-index-policy", async (orig) => ({
+  ...(await orig<typeof import("@/lib/seo-index-policy")>()),
+  isItemKindSearchable: () => true,
+}))
+
 vi.mock("@supabase/supabase-js", () => ({
   createClient: () => ({
     from: (table: string) => {
       const b: any = { _t: table }
-      for (const m of ["select", "eq", "order", "limit", "in", "is", "gte", "lt", "not", "ilike"]) b[m] = () => b
+      for (const m of ["select", "eq", "order", "limit", "in", "is", "gt", "gte", "lt", "not", "ilike"]) b[m] = () => b
       b.range = (from: number, to: number) => { b._range = [from, to]; return b }
       b.then = (resolve: any) => {
         const res = h.t[b._t] ?? { data: [], error: null }

@@ -68,6 +68,7 @@
 // whole surface is hand-rolled route handlers.
 
 import { ballerzTeamHref } from '@/lib/flow-items/ballerz-traits'
+import { PRICED_ONLY_EDITION_COLLECTIONS, isItemKindSearchable } from '@/lib/seo-index-policy'
 import type { MetadataRoute } from 'next'
 import { paniniSubjectIsPlayer } from '@/lib/panini/subjects'
 import { paniniLineSlugsOf } from '@/lib/panini/lines'
@@ -513,6 +514,35 @@ async function getEditionRows(
     throw new SitemapReadIncomplete(
       'editions query threw: ' + (err instanceof Error ? err.message : String(err)),
     )
+  }
+}
+
+/**
+ * Editions with a published price, for the collections whose unpriced edition pages are noindex
+ * (lib/seo-index-policy.ts). The same `fmv_usd > 0` the page's own robots tag tests. Keyset on the
+ * primary key, past the 1,000-row clamp. A failed page throws (R47): a short set would silently drop
+ * priced cards from the sitemap.
+ */
+async function getPricedEditionIds(collectionIds: string[]): Promise<Set<string>> {
+  const out = new Set<string>()
+  if (collectionIds.length === 0) return out
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!url || !key) throw new SitemapReadIncomplete('priced editions: supabase env missing, so nothing could be read')
+  const sb: any = createClient(url, key)
+  const PAGE = 1000
+  let last: string | null = null
+  for (;;) {
+    let q = sb.from('edition_fmv_current').select('edition_id').in('collection_id', collectionIds).gt('fmv_usd', 0)
+    if (last !== null) q = q.gt('edition_id', last)
+    const { data, error } = await q.order('edition_id', { ascending: true }).limit(PAGE)
+    if (error) throw new SitemapReadIncomplete(`edition_fmv_current page after ${last ?? 'start'} failed, so the priced set is partial: ${error.message}`)
+    if (!Array.isArray(data)) throw new SitemapReadIncomplete('edition_fmv_current returned no list')
+    for (const r of data as Array<{ edition_id: string }>) out.add(r.edition_id)
+    if (data.length < PAGE) return out
+    const next = (data[data.length - 1] as { edition_id?: unknown }).edition_id
+    if (typeof next !== 'string' || next === last) throw new SitemapReadIncomplete('edition_fmv_current ended a full page without a usable id')
+    last = next
   }
 }
 
@@ -1153,19 +1183,23 @@ export const INSIGHT_ROUTES: readonly string[] = [
   ...(PANINI_PUBLIC ? ['panini-squeeze', 'panini-premiums', 'panini-set-completers', 'panini-new-collectors', 'panini-top-of-market'] : []),
 ]
 
-/** Segment 9: every minted Baller's page (/ballerz/item/baller/t<template>), ~9,902 URLs (2026-12-06). */
+/** Segment 9: the BALLERZ team pages; plus every minted Baller's page (~9,902) while lib/seo-index-policy.ts lists that kind (not since 2026-12-31). */
 export const BALLERZ_SEGMENT = 9
 
-/** MFL item pages (2026-12-06): the bounded set in the mfl_sitemap_items view. */
+/** MFL sections and Pack types; plus the bounded mfl_sitemap_items set while lib/seo-index-policy.ts lists those kinds (not since 2026-12-31). */
 export const MFL_SEGMENT = 10
 
-/** BALLERZ Sneakerz pages (/ballerz/item/sneaker/t<template>), ~20,735 URLs (2026-12-11). */
+/**
+ * BALLERZ Sneakerz pages (/ballerz/item/sneaker/t<template>), ~20,735 URLs (2026-12-11). The child is
+ * in the index only while lib/seo-index-policy.ts lists the kind (not since 2026-12-31): Sneakerz are all
+ * it holds, and an empty child is an error in Search Console.
+ */
 export const SNEAKERZ_SEGMENT = 11
 
 /** /sealed/<id> product pages (2026-12-21): products of the games launched on /sealed, ~2.9k URLs. */
 export const SEALED_SEGMENT = 12
 
-export const SITEMAP_SEGMENT_IDS = [0, 1, 2, 3, 4, ...PANINI_SHARDS.map((s) => s.segment), BALLERZ_SEGMENT, MFL_SEGMENT, SNEAKERZ_SEGMENT, SEALED_SEGMENT]
+export const SITEMAP_SEGMENT_IDS = [0, 1, 2, 3, 4, ...PANINI_SHARDS.map((s) => s.segment), BALLERZ_SEGMENT, MFL_SEGMENT, ...(isItemKindSearchable('sneaker') ? [SNEAKERZ_SEGMENT] : []), SEALED_SEGMENT]
 
 /**
  * Sealed product pages worth a URL (view sealed_sitemap_products: board product types, priced $5+ in the last 14
@@ -1350,7 +1384,12 @@ async function buildSitemapSegmentUncapped(id: number): Promise<MetadataRoute.Si
   // ── Segment 2: AllDay / Golazos / UFC / Candy edition pages ───────────────
   if (id === 2) {
     const rows = await getEditionRows(EDITION_COLLECTION_IDS.filter((c) => c !== TS_ID && c !== PANINI_ID))
-    return buildEditionPages(rows)
+    // 2026-12-31: an unpriced Candy card's page is noindex (lib/seo-index-policy.ts), so it is not listed.
+    const pricedOnly = EDITION_COLLECTION_IDS.filter((c) => PRICED_ONLY_EDITION_COLLECTIONS.has(getCollectionByUuid(c)?.urlSlug ?? ''))
+    const priced = await getPricedEditionIds(pricedOnly)
+    return buildEditionPages(
+      rows.filter((r) => !PRICED_ONLY_EDITION_COLLECTIONS.has(getCollectionByDbSlug(r.collection_db_slug)?.urlSlug ?? '') || priced.has(r.id)),
+    )
   }
 
   // ── Segment 9: BALLERZ Baller pages ───────────────────────────────────────
@@ -1358,7 +1397,7 @@ async function buildSitemapSegmentUncapped(id: number): Promise<MetadataRoute.Si
   // when RPC read it, not when the page changed. Listed only while BALLERZ is a listed collection.
   if (id === BALLERZ_SEGMENT) {
     if (!listedCollections().some((c) => c.id === 'ballerz')) return []
-    const [ids, teams] = await Promise.all([getBallerTemplateIds(), getBallerzTeams()])
+    const [ids, teams] = await Promise.all([isItemKindSearchable('baller') ? getBallerTemplateIds() : [], getBallerzTeams()])
     return [
       // 2026-12-24: a page per BALLERZ team (55), listed before its Ballerz.
       ...teams.map((t) => ({ url: `${BASE_URL}${ballerzTeamHref(t)}`, changeFrequency: 'weekly' as const, priority: 0.5 })),
@@ -1409,7 +1448,9 @@ async function buildSitemapSegmentUncapped(id: number): Promise<MetadataRoute.Si
   // lastModified = the item's latest qualifying sale: its sales history is what changed.
   if (id === MFL_SEGMENT) {
     if (!listedCollections().some((c) => c.id === 'mfl')) return []
-    const [items, packTypes] = await Promise.all([getMflSitemapItems(), getMflPackTypeIds()])
+    const listed = isItemKindSearchable('player') || isItemKindSearchable('club')
+    const [allItems, packTypes] = await Promise.all([listed ? getMflSitemapItems() : [], getMflPackTypeIds()])
+    const items = allItems.filter((it) => isItemKindSearchable(it.kind))
     return [
       // The Market's Clubs, Packs and Sales sections: each has its own title and canonical address (Players is
       // /mfl/market itself, listed with the other tabs).

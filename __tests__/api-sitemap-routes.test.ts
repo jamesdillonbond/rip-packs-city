@@ -18,7 +18,7 @@ import { describe, it, expect, vi, afterEach } from "vitest"
 // apostrophes).
 
 // 0-4 plus the four Panini edition shards (5-8), added 2026-10-14.
-const REAL_SEGMENT_IDS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] // 10 = MFL item pages (2026-12-06); 11 = BALLERZ Sneakerz pages (2026-12-11); 12 = /sealed product pages (2026-12-21)
+const REAL_SEGMENT_IDS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12] // 10 = MFL sections and Pack types; no 11 since 2026-12-31 (Sneakerz pages are noindex, lib/seo-index-policy.ts); 12 = /sealed product pages (2026-12-21)
 
 // The real class, so `instanceof` in the handler behaves as it does in prod. A
 // hand-rolled stand-in would let the handler take its "unexpected" branch while

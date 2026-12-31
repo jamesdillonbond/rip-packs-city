@@ -1,4 +1,5 @@
 import { playerPagePath, isTeamSubject } from "@/lib/player-route"
+import { NOT_LISTED_ROBOTS, isEditionSearchable } from "@/lib/seo-index-policy"
 import { ALLDAY_SERIES_DISPLAY } from "@/lib/series-label"
 import { editionRouteHref } from "@/lib/entity-href"
 import type { Metadata } from 'next'
@@ -1460,7 +1461,10 @@ export function editionPageMetadata(payload: Payload, collectionUrlSlug: string,
   const og = routeSlug
     ? `${BASE_URL}/api/og/edition?collection=${collectionUrlSlug}&slug=${encodeURIComponent(routeSlug)}`
     : thumbnail
-  return buildMeta({ title, description, canonical, image: og })
+  const meta = buildMeta({ title, description, canonical, image: og })
+  // 2026-12-31: an unpriced card of a priced-only collection (Candy) is public but not listed; the
+  // sitemap reads the same rule. lib/seo-index-policy.ts.
+  return isEditionSearchable(collectionUrlSlug, fmvUsd) ? meta : { ...meta, robots: NOT_LISTED_ROBOTS }
 }
 
 /**

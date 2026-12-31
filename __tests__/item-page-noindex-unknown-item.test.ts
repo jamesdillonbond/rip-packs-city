@@ -3,6 +3,15 @@
 // must keep the default — a database blip must not de-index a real item. 2026-11-28.
 import { describe, it, expect, vi, beforeEach } from "vitest"
 
+// 2026-12-31: no item kind is listed today (lib/seo-index-policy.ts), so every page here is noindex.
+// These tests hold the rules for a kind that IS listed; the policy itself is tested below and in
+// seo-index-policy.test.ts.
+const policy = vi.hoisted(() => ({ listed: true }))
+vi.mock("@/lib/seo-index-policy", async (orig) => {
+  const actual = await orig<typeof import("@/lib/seo-index-policy")>()
+  return { ...actual, isItemKindSearchable: (k: never) => policy.listed || actual.isItemKindSearchable(k) }
+})
+
 const readItem = vi.fn()
 const readBallerTemplateForNft = vi.fn()
 const readBallerProfile = vi.fn()
@@ -26,6 +35,7 @@ const params = (collection: string, kind: string, id: string) => ({ params: Prom
 
 describe("item page metadata", () => {
   beforeEach(() => {
+    policy.listed = true
     readItem.mockReset()
     readBallerTemplateForNft.mockReset()
     readBallerProfile.mockReset()
@@ -102,6 +112,24 @@ describe("item page metadata", () => {
     expect((await generateMetadata(params("ballerz", "baller", "t999999"))).robots).toEqual({ index: false, follow: true })
     readBallerTemplateForNft.mockResolvedValue({ ok: true, value: null })
     expect((await generateMetadata(params("ballerz", "baller", "999999"))).robots).toEqual({ index: false, follow: true })
+  })
+
+  it("under the real policy every single-NFT page is noindex, read or not, and keeps its card and canonical", async () => {
+    policy.listed = false
+    const { generateMetadata } = await import("@/app/(collections)/[collection]/item/[kind]/[id]/page")
+    readItem.mockResolvedValue({ ok: true, value: { kind: "player", nft_id: 7, name: "Rudi Böhme" } })
+    for (const kind of ["player", "club", "pack"]) {
+      const m = await generateMetadata(params("mfl", kind, "7"))
+      expect(m.robots, kind).toEqual({ index: false, follow: true })
+      expect(m.alternates?.canonical).toBe(`/mfl/item/${kind}/7`)
+      expect(m.openGraph).toBeTruthy()
+    }
+    readItem.mockResolvedValue({ ok: false, error: "timeout" })
+    expect((await generateMetadata(params("mfl", "player", "7"))).robots).toEqual({ index: false, follow: true })
+    readBallerProfile.mockResolvedValue({ ok: true, value: profile })
+    expect((await generateMetadata(params("ballerz", "baller", "t1741"))).robots).toEqual({ index: false, follow: true })
+    readSneakerProfile.mockResolvedValue({ ok: false, error: "timeout" })
+    expect((await generateMetadata(params("ballerz", "sneaker", "t30709"))).robots).toEqual({ index: false, follow: true })
   })
 
   it("the template form exists only for Ballerz", async () => {

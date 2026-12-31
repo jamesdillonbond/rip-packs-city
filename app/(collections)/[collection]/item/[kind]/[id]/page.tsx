@@ -9,6 +9,9 @@
 // (/mfl/item/player/999999999999 served `index, follow`). A read that answers "no such row"
 // is noindex; a read that FAILED keeps the default — a database blip must not de-index a real
 // item.
+//
+// 2026-12-31: single-NFT pages of a kind lib/seo-index-policy.ts does not list are noindex whatever
+// the read said (none is listed today). The rules above decide again for a kind that comes back.
 
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
@@ -23,6 +26,7 @@ import { ballerHref, topPercent } from "@/lib/flow-items/format"
 import { MflPackTypeDetail, contentsLabel } from "@/components/item-collection/MflBrowse"
 import { packTypeHref, packTypeOf, readMflPackTypes } from "@/lib/flow-items/mfl-browse"
 import { OG_INHERITED, TWITTER_INHERITED } from "@/lib/seo"
+import { NOT_LISTED_ROBOTS, isItemKindSearchable } from "@/lib/seo-index-policy"
 
 const KINDS: Record<string, FlowItemKind[]> = { mfl: ["player", "club", "pack"], ballerz: ["baller", "sneaker"] }
 
@@ -137,6 +141,11 @@ export async function generateMetadata(props: { params: Promise<{ collection: st
   if (packType) return packTypeMetadata(packType.id)
   const p = parse(collection, kind, id)
   if (!p) return { robots: { index: false, follow: false } }
+  const meta = await itemMetadata(p)
+  return isItemKindSearchable(p.kind) || meta.robots ? meta : { ...meta, robots: NOT_LISTED_ROBOTS }
+}
+
+async function itemMetadata(p: NonNullable<ReturnType<typeof parse>>): Promise<Metadata> {
   if (p.kind === "baller") return ballerMetadata(p)
   if (p.kind === "sneaker") return sneakerMetadata(p)
   if (p.nftId === null) return { robots: { index: false, follow: false } }
