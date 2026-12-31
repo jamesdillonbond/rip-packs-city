@@ -14,7 +14,7 @@
 --   6. Another collection's rows are ignored.
 --
 -- The function DDL below is a VERBATIM copy of the committed migration
--- (supabase/migrations/20261201004113_audit_20261130_seed_held_topshot_moments_for_parallel_check.sql);
+-- (supabase/migrations/20261231211702_audit_20261231_topshot_parallel_seeds_plan_the_whole_read.sql);
 -- __tests__/db-invariants-drift-guard.test.ts fails CI if this copy drifts from it.
 -- Runs inside a rolled-back transaction so it leaves no residue.
 
@@ -48,23 +48,37 @@ CREATE OR REPLACE FUNCTION public.seed_topshot_held_base_subedition_targets(p_li
 AS $function$
 DECLARE
   v_ts uuid := '95f28a17-224a-4025-96ad-adf8a4c63bfd';
+  v_limit integer := greatest(1, p_limit);
   n integer := 0;
+  k integer := 0;
 BEGIN
-  INSERT INTO topshot_moment_subeditions (nft_id, base_external_id, subedition_id)
-  SELECT wm.moment_id, wm.edition_key, NULL::smallint
-  FROM (
-    SELECT DISTINCT split_part(e.external_id, '::', 1) AS base
-    FROM editions e
-    WHERE e.collection_id = v_ts AND e.external_id LIKE '%::%'
-  ) pb
-  JOIN wallet_moments_cache wm
-    ON wm.collection_id = v_ts AND wm.edition_key = pb.base
-  WHERE pb.base ~ '^[0-9]+:[0-9]+$'
-    AND wm.moment_id ~ '^[0-9]+$'
-    AND NOT EXISTS (SELECT 1 FROM topshot_moment_subeditions t WHERE t.nft_id = wm.moment_id)
-  LIMIT greatest(1, p_limit)
-  ON CONFLICT (nft_id) DO NOTHING;
-  GET DIAGNOSTICS n = ROW_COUNT;
+  -- 2026-12-31: the list of editions is ANALYZEd. Without counts the planner took it for a handful, and did one lookup
+  -- per row in the sales, the holdings and the 3.1M-row queue: up to 4.0M blocks, past this function's own limit on most days.
+  -- One read per source, each stopping when the limit is reached; a Moment found twice is queued once.
+  -- Each read is MATERIALIZED on purpose: with the LIMIT beside it the planner walks every sale in id order (over 2 min).
+  DROP TABLE IF EXISTS _par_base;
+  CREATE TEMP TABLE _par_base ON COMMIT DROP AS
+  SELECT DISTINCT x.base
+  FROM (SELECT split_part(e.external_id, '::', 1) AS base
+        FROM editions e WHERE e.collection_id = v_ts AND e.external_id LIKE '%::%') x
+  WHERE x.base ~ '^[0-9]+:[0-9]+$';
+  ANALYZE _par_base;
+
+  -- Held Moments: idx_wmc_coll_ek_serial_cover alone.
+  IF n < v_limit THEN
+    WITH found AS MATERIALIZED (
+      SELECT DISTINCT ON (wm.moment_id) wm.moment_id AS nft_id, b.base AS base
+      FROM wallet_moments_cache wm JOIN _par_base b ON b.base = wm.edition_key
+      WHERE wm.collection_id = '95f28a17-224a-4025-96ad-adf8a4c63bfd'::uuid AND wm.moment_id ~ '^[0-9]+$'
+        AND NOT EXISTS (SELECT 1 FROM topshot_moment_subeditions t WHERE t.nft_id = wm.moment_id)
+    )
+    INSERT INTO topshot_moment_subeditions (nft_id, base_external_id, subedition_id)
+    SELECT f.nft_id, f.base, NULL::smallint FROM found f
+    LIMIT v_limit - n
+    ON CONFLICT (nft_id) DO NOTHING;
+    GET DIAGNOSTICS k = ROW_COUNT;
+    n := n + k;
+  END IF;
   RETURN n;
 END
 $function$;

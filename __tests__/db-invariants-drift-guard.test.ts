@@ -2924,7 +2924,21 @@ const PINS = [
     fn: "seed_topshot_held_base_subedition_targets",
     test: "supabase/tests/seed_topshot_held_base_subedition_targets.sql",
     migration:
-      "supabase/migrations/20261201004113_audit_20261130_seed_held_topshot_moments_for_parallel_check.sql",
+      "supabase/migrations/20261231211702_audit_20261231_topshot_parallel_seeds_plan_the_whole_read.sql",
+  },
+  {
+    // Queues never-checked Top Shot Moments for the parallel check (2026-12-31).
+    fn: "seed_topshot_miskeyed_subedition_targets",
+    test: "supabase/tests/seed_topshot_miskeyed_subedition_targets.sql",
+    migration:
+      "supabase/migrations/20261231211702_audit_20261231_topshot_parallel_seeds_plan_the_whole_read.sql",
+  },
+  {
+    // Queues never-checked Top Shot Moments for the parallel check (2026-12-31).
+    fn: "seed_topshot_recent_base_subedition_targets",
+    test: "supabase/tests/seed_topshot_recent_base_subedition_targets.sql",
+    migration:
+      "supabase/migrations/20261231211702_audit_20261231_topshot_parallel_seeds_plan_the_whole_read.sql",
   },
   {
     // Realigns rows already carrying a ::N suffix onto the RIGHT parallel (or
