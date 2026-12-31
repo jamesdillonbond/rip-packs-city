@@ -128,6 +128,8 @@ interface HistoryRow {
   pack_ev_usd?: number | null
   /** 2026-09-26 (history v13): the contents' expected value (gross). */
   pack_gross_ev_usd?: number | null
+  /** The rip EV beats the ask, but at least half of it rests on old sales. */
+  ev_old_sale_pct?: number | null
   /** 2026-09-26 (history v14): mean current value of this drop's opened packs (>= 5), and how many. */
   pack_opened_avg_usd?: number | null
   pack_opened_n?: number | null
@@ -706,7 +708,7 @@ export default function WalletPacksView({ collection, wallet: walletProp, wallet
                           without scrolling the table sideways. */}
                       {packFilter === "unopened" && (() => {
                         const evAsk = packEvAsk(row)
-                        return <td data-testid="pack-ev-ask" title={packEvAskHint(evAsk)} style={{ padding: "9px 12px", textAlign: "right", color: packEvAskTint(evAsk), fontFamily: display, fontWeight: 700, whiteSpace: "nowrap" }}>{packEvAskLabel(evAsk)}</td>
+                        return <td data-testid="pack-ev-ask" title={packEvAskHint(evAsk, row.ev_old_sale_pct)} style={{ padding: "9px 12px", textAlign: "right", color: packEvAskTint(evAsk, row.ev_old_sale_pct), fontFamily: display, fontWeight: 700, whiteSpace: "nowrap" }}>{packEvAskLabel(evAsk)}</td>
                       })()}
                       {/* 2026-11-13: one tab, one status -- the status chip only says
                           something when the row is not the tab's plain case. */}

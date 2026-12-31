@@ -42,6 +42,8 @@ vi.mock("@/lib/supabase", () => {
     },
   }
 })
+const oldSales = vi.hoisted(() => vi.fn(async (_db: unknown, _slug: string, _ids: string[]) => new Map<string, number>()))
+vi.mock("@/lib/packs/old-sale-share", async (orig) => ({ ...(await orig<typeof import("@/lib/packs/old-sale-share")>()), readOldSaleHeavy: oldSales }))
 // The route requests a background holdings sync in after(); stub it so the
 // request scope is not required and the sync call is observable.
 const afterCalls: Array<() => unknown> = []
@@ -358,5 +360,20 @@ describe("last good copy", () => {
     state.lastGoodRpc = good
     state.rpc = failed
     expect((await GET(req(list + "&q=rookie"))).status).toBeGreaterThanOrEqual(500)
+  })
+})
+
+describe("a sealed pack whose rip EV beats its ask only on old sales (2026-12-30)", () => {
+  it("is marked; only sealed packs at or above their ask are looked up", async () => {
+    state.user = { id: "u1" }
+    state.owned = { data: [{ wallet_addr: "0xabc" }], error: null }
+    const pack = (dist_id: string, o: object = {}) => ({ dist_id, status: "held", collection_slug: "nfl_all_day", lowest_ask_usd: 350, pack_gross_ev_usd: 490, ...o })
+    state.rpc = { data: { packs: [pack("4341"), pack("2", { pack_gross_ev_usd: 10 }), pack("3", { status: "sold" }), pack("5")] }, error: null }
+    oldSales.mockClear()
+    oldSales.mockResolvedValueOnce(new Map([["4341", 98]]))
+    const res = await GET({ nextUrl: new URL("https://t/api/wallet/pack-history?wallet=0xabc&status=held") } as any)
+    const { packs } = await res.json()
+    expect(oldSales.mock.calls.map((c) => [c[1], c[2]])).toEqual([["nfl_all_day", ["4341", "5"]]])
+    expect(packs.map((p: any) => p.ev_old_sale_pct ?? null)).toEqual([98, null, null, null])
   })
 })

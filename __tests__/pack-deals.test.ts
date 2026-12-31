@@ -128,6 +128,22 @@ describe("getPackDeals — guards", () => {
 })
 
 describe("getPackDeals — All Day ranks by the corrected EV (2026-11-14)", () => {
+  it("an EV above the ask that rests on old sales is high variance and not counted as +EV (2026-12-30)", async () => {
+    // Holo Icon Legendary - December: $490 EV, $350 ask, 98 % of it one January 2025 sale.
+    state.listings = [listing({ distId: "4341", lowestAsk: 350 })]
+    state.evRows = [evRow({ dist_id: "4341", gross_ev: 500 })]
+    state.corrRows = [{ dist_id: "4341", corrected_gross_ev: 490.36, stale_value_share_pct: 97.7 }]
+    const { deals, stats } = await getPackDeals("nfl-all-day")
+    expect(deals[0].highVarianceReasons).toContain("old_sales")
+    expect(stats.positiveEv).toBe(0)
+    expect((await getPackDeals("nfl-all-day", { includeHighVariance: false })).deals).toHaveLength(0)
+    // control: the same pack on recent sales is a plain +EV deal
+    state.corrRows = [{ dist_id: "4341", corrected_gross_ev: 490.36, stale_value_share_pct: 3 }]
+    const fresh = await getPackDeals("nfl-all-day", { includeHighVariance: false })
+    expect(fresh.deals).toHaveLength(1)
+    expect(fresh.stats.positiveEv).toBe(1)
+  })
+
   it("replaces the flat-mean EV with the odds-corrected one before computing the ratio", async () => {
     // The $4-pack-at-$430 shape: the raw EV would read a 107x "deal".
     state.listings = [listing({ distId: "100", lowestAsk: 4 })]

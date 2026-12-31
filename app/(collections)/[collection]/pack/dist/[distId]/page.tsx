@@ -77,7 +77,7 @@ import {
   fetchPackLifecycle,
   hasCompleteOpenHistory,
   fetchPackRealizedEv,
-  fetchAllDayCorrectedEv, fetchPinnacleDropEv, fetchTopshotAtlasDistCounts, fetchTopshotPoolSkew,
+  fetchAllDayCorrectedEv, fetchPinnacleDropEv, fetchTopshotAtlasDistCounts, fetchTopshotOldSalePct, fetchTopshotPoolSkew,
   fetchPackMarket,
   fetchEvContributors,
   fetchTopPulls,
@@ -113,6 +113,7 @@ import { accentText } from "@/lib/accent-text"
 import { marketWalletHref } from "@/lib/analytics/wallet-href"
 import { jsonLdScript } from "@/lib/seo/json-ld-script"
 import { askHeavyPct, poolMixMeasuredFlat } from "@/lib/packs/pool-skew"
+import { oldSaleHeavyPct, oldSaleNote } from "@/lib/packs/old-sale-share"
 import { ogCardDayKey } from "@/lib/og/card-day-key"
 import RealizedPulls from "@/components/packs/RealizedPulls"
 import { fetchRealizedPulls } from "@/lib/packs/realized-pulls"
@@ -496,6 +497,10 @@ export default async function PackDetailPage(
   // from the same Dapper Studio aggregation as pack_ask_state.lowest_ask.
   const secondaryAskAnchor = deriveSecondaryAskAnchor(secondaryAvailable, secondaryAsk)
   const { packEv, valueRatio, evMargin, isPositive } = deriveEvVerdict(grossEv, secondaryAskAnchor)
+  // An EV above the ask that rests mostly on old sales keeps its number and loses its "+EV" (2026-12-30).
+  const oldSalePct = !isPositive ? null
+    : useCorrectedEv ? oldSaleHeavyPct(correctedEv?.stale_value_share_pct)
+    : await fetchTopshotOldSalePct(collection, distId)
   // livePrice is retained ONLY as a display / sentinel-detection price (the KPI
   // price tile, holding-pack sentinel, buy payload) — never as a verdict anchor.
   const livePrice =
@@ -763,7 +768,7 @@ export default async function PackDetailPage(
   // surface already excluded them on this same 72h bar; this page did not, so the
   // same stale number was suppressed in one place and headlined in another.
   const evSnapshotStale = isEvSnapshotStale({ snapshottedAt })
-  const evUnreliable = showPriceVerdict && (evInflatedVsAsk || poolMostlyOpened || evSnapshotStale)
+  const evUnreliable = showPriceVerdict && (evInflatedVsAsk || poolMostlyOpened || evSnapshotStale || oldSalePct != null)
 
   const showColoredVerdict = showPriceVerdict && coverageOk && !evUnreliable
   // Egregious survivor bias — the pull-value EV is not merely uncertain but
@@ -799,6 +804,7 @@ export default async function PackDetailPage(
       const age = hours >= 48 ? `${Math.floor(hours / 24)} days` : `${hours} hours`
       return `EV last computed ${age} ago — not a current read; treat it as historical`
     }
+    if (showPriceVerdict && oldSalePct != null) return oldSaleNote(oldSalePct)
     if (evUnreliable) {
       return survivorBiasCaveat({ depletionPct: poolDepletionPct, secondaryAvailable, secondaryAsk, grossEv, fmtUsd })
     }

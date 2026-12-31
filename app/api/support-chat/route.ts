@@ -111,6 +111,7 @@ import { runUfcFightCardTool } from "@/lib/concierge/ufc-fight-card-tool";
 import { runUfcAptosMarketTool } from "@/lib/concierge/ufc-aptos-market-tool";
 import { EV_SNAPSHOT_MAX_AGE_HOURS } from "@/lib/pack-dist-verdict";
 import { applyAllDayEv } from "@/lib/packs/withheld-ev";
+import { readOldSaleHeavy } from "@/lib/packs/old-sale-share";
 import { compareCollection } from "@/lib/trade-compare/read";
 import { isCompareIdentifier, runCompare, UpstreamError } from "@/lib/trade-compare/run";
 import { fetchAllPaged } from "@/lib/supabase-paginate";
@@ -2892,7 +2893,7 @@ async function executeToolInner(
         adEv = adErr ? null : ad ?? [];
       }
       const maxPrice = typeof toolInput.maxPrice === "number" ? toolInput.maxPrice : null;
-      const rows = applyAllDayEv((packs ?? []) as any[], adEv)
+      const ranked = applyAllDayEv((packs ?? []) as any[], adEv)
         .map((p: any) => {
           const price = p.price_source === "primary" ? Number(p.primary_price ?? p.retail_price_usd) : Number(p.secondary_ask ?? p.primary_price ?? p.retail_price_usd);
           // ⛔ 2026-10-25 replay: pack_table_rows.pack_ev is the NET figure — gross EV
@@ -2905,6 +2906,8 @@ async function executeToolInner(
           const gross = p.gross_ev != null ? Number(p.gross_ev) : null;
           const evVsPrice = gross != null && Number.isFinite(gross) && Number.isFinite(price) && price > 0 ? Number((gross / price).toFixed(2)) : null;
           return {
+            dist_id: p.dist_id,
+            collection_slug: p.collection_slug,
             collection: p.collection_name ?? p.collection_slug,
             pack: p.title,
             tier: p.tier,
@@ -2923,7 +2926,16 @@ async function executeToolInner(
             packs_page: `https://www.rippackscity.com/${p.collection_slug}/packs`,
           };
         })
-        .filter((p: any) => (maxPrice == null ? true : p.current_price != null && p.current_price <= maxPrice))
+        .filter((p: any) => (maxPrice == null ? true : p.current_price != null && p.current_price <= maxPrice));
+      // 2026-12-30: a pack above its price only on old sales is not a buy, so it is left out like a withheld one.
+      const above = ranked.filter((p: any) => p.positive_ev_at_current_price === true);
+      const oldSales = new Set<string>();
+      for (const coll of new Set(above.map((p: any) => String(p.collection_slug)))) {
+        for (const dist of (await readOldSaleHeavy(supabase, coll as string, above.filter((p: any) => p.collection_slug === coll).map((p: any) => p.dist_id))).keys()) oldSales.add(`${coll}|${dist}`);
+      }
+      const rows = ranked
+        .filter((p: any) => !oldSales.has(`${p.collection_slug}|${p.dist_id}`))
+        .map(({ dist_id: _dist, collection_slug: _slug, ...p }: any) => p)
         .sort((a: any, b: any) => (b.ev_vs_current_price_ratio ?? -Infinity) - (a.ev_vs_current_price_ratio ?? -Infinity))
         .slice(0, wantLimit);
       if (!rows.length) {
@@ -2932,7 +2944,7 @@ async function executeToolInner(
       return JSON.stringify({
         status: "ok",
         ordered_by: "expected value ÷ current price, best first",
-        note: "expected_value_usd is the site's calibrated pack EV (gross — what the pulls are worth); ev_minus_price_usd is that minus current_price. Judge 'worth buying now' by ev_vs_current_price_ratio / positive_ev_at_current_price, which compare EV to what the user would pay NOW (the secondary ask when a pack is sold out). packs_page_value_ratio is what the packs page shows; it normally agrees — if the two disagree, say both and do not explain the gap. Only packs whose availability and ask were observed within the last 72 hours are listed; ev_as_of is that observation time — say 'as of', not 'now'. Cite as estimates, never guarantees.",
+        note: "expected_value_usd is the site's calibrated pack EV (gross — what the pulls are worth); ev_minus_price_usd is that minus current_price. Judge 'worth buying now' by ev_vs_current_price_ratio / positive_ev_at_current_price, which compare EV to what the user would pay NOW (the secondary ask when a pack is sold out). packs_page_value_ratio is what the packs page shows; it normally agrees — if the two disagree, say both and do not explain the gap. Only packs whose availability and ask were observed within the last 72 hours are listed; ev_as_of is that observation time — say 'as of', not 'now'. Packs whose EV beats the price only because of Moments that have not sold in over 60 days are left out. Cite as estimates, never guarantees.",
         packs: rows,
       });
     } catch (err: any) {

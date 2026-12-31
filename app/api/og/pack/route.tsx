@@ -24,6 +24,7 @@ import { POOL_SKEW_COLUMNS, poolMixMeasuredFlat, type PoolSkewRow } from "@/lib/
 import { OG_FETCH_TIMEOUT_MS } from "@/lib/og/og-fetch"
 import { usdSignFirst } from "@/lib/usd-format"
 import { isWithheldEv } from "@/lib/packs/withheld-ev"
+import { readOldSaleHeavy } from "@/lib/packs/old-sale-share"
 
 // Node, not edge (2026-11-16): on edge the brand fonts come over HTTP from our own
 // origin on every cold isolate — the first unfurl of a shared link measured
@@ -165,6 +166,13 @@ async function fetchAllDayCorrectedOg(
   }
 }
 
+async function fetchOldSalesOg(collection: string, distId: string): Promise<boolean> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!url || !key) return false
+  return (await readOldSaleHeavy(createClient(url, key, { auth: { persistSession: false } }), collection, [distId])).has(distId)
+}
+
 // Disney Pinnacle (#157): a sub-pool's own EV is not a pack's — a Standard pack
 // draws from every pool of its drop. The page body shows the DROP EV; so must the card.
 async function fetchPinnacleDropOg(distId: string): Promise<OgRead<{ gross_ev: number | null }>> {
@@ -284,10 +292,12 @@ export async function GET(req: NextRequest) {
   // 8968) carried is_positive_ev at 29% coverage. Unknown coverage is not OK (page rule).
   const fmvCoverage = num(row?.fmv_coverage_pct)
   const coverageOk = fmvCoverage !== null && fmvCoverage >= 80
-  const hasVerdict = secondaryAskAnchor !== null && !evStale && !evSurvivorBiased && coverageOk && packEv !== null
+  // Above the ask only on old sales: no green "+EV" on the card (2026-12-30, mirrors the pack page).
+  const oldSales = isPositive && distId && !evStale && !evSurvivorBiased && coverageOk ? await fetchOldSalesOg(row?.collection_slug ?? collection ?? "", distId) : false
+  const hasVerdict = secondaryAskAnchor !== null && !evStale && !evSurvivorBiased && !oldSales && coverageOk && packEv !== null
   const depletion = row?.depletion_pct ?? null
 
-  const verdictLabel = secondaryAskAnchor === null ? "NO ASK" : evStale ? "EV STALE" : evSurvivorBiased || evWithheld ? "EV N/A" : packEv === null ? "EV PENDING" : !coverageOk ? "EV N/A" : isPositive ? "+EV" : "−EV"
+  const verdictLabel = secondaryAskAnchor === null ? "NO ASK" : evStale ? "EV STALE" : evSurvivorBiased || evWithheld || oldSales ? "EV N/A" : packEv === null ? "EV PENDING" : !coverageOk ? "EV N/A" : isPositive ? "+EV" : "−EV"
   const verdictColor = !hasVerdict ? "#9CA3AF" : isPositive ? "#10B981" : "#EF4444"
   const verdictBg = !hasVerdict ? "rgba(156,163,175,0.10)" : isPositive ? "rgba(16,185,129,0.10)" : "rgba(239,68,68,0.10)"
   const verdictBorder = !hasVerdict ? "rgba(156,163,175,0.25)" : isPositive ? "rgba(16,185,129,0.30)" : "rgba(239,68,68,0.30)"

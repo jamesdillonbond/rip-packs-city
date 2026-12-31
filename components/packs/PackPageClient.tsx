@@ -117,6 +117,8 @@ interface ApiRow {
   ask_value_share_pct?: number | null
   /** Top Shot sets this ("Moments that have never sold"); Pinnacle leaves it unset. */
   ask_value_unit?: string | null
+  /** Set only when the EV beats the ask AND at least half of it rests on old sales (lib/packs/old-sale-share.ts). */
+  old_sale_share_pct?: number | null
 }
 
 interface ApiResponse {
@@ -276,6 +278,7 @@ function toPackRow(
     secondaryAvailable,
     calibrationApplied,
     lowConfidenceEv: r.low_confidence_ev === true,
+    oldSalePct: r.old_sale_share_pct ?? null,
     dropPool: r.drop_title && r.drop_pools != null && Number(r.drop_pools) >= 2
       ? {
           dropTitle: r.drop_title,
@@ -463,6 +466,8 @@ export default function PackPageClient({ collection, tiers, title, accent = 'var
         ? Number(r.secondary_ask) : null
       // +EV vs ask: gross sealed value exceeds what the pack resells for.
       if (posEvOnly && (filterGrossEv == null || filterAsk == null || filterGrossEv - filterAsk <= 0)) return false
+      // …and not one resting on old sales: that is no reason to buy (2026-12-30).
+      if (posEvOnly && r.old_sale_share_pct != null) return false
       // Has chasers proxy — gross EV ≥ secondary ask (EV ratio ≥ 1.0 vs the ask).
       if (hasChasers && (filterGrossEv == null || filterAsk == null || filterGrossEv / filterAsk < 1.0)) return false
       // Almost sold out — pool depletion ≥ 80%.

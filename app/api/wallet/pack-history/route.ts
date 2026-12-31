@@ -14,6 +14,8 @@
 import { normalizeAddress } from "@/lib/address"
 import { NextRequest, NextResponse, after } from "next/server"
 import { apiErrorResponse } from "@/lib/api-error";
+import { readOldSaleHeavy } from "@/lib/packs/old-sale-share"
+import { packEvAsk } from "@/lib/packs-wallet-view-format"
 import { boundedRead } from "@/lib/api/bounded-read";
 import { supabaseAdmin } from "@/lib/supabase"
 import { requireUser } from "@/lib/auth/supabase-server"
@@ -29,6 +31,28 @@ const sb: any = supabaseAdmin
 // wallet. The Packs "Sold" sub-tab uses it so it can't silently hide flipped
 // rows if Dapper's seller attribution improves. 'sold' keeps its exact
 // meaning for existing callers (app/dashboard/packs).
+/** A sealed pack whose rip EV beats its ask only on old sales says so (2026-12-30, lib/packs/old-sale-share.ts). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function markOldSaleEv(result: any): Promise<any> {
+  if (!Array.isArray(result?.packs)) return result
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const above = result.packs.filter((p: any) => p?.status === "held" && (packEvAsk(p) ?? 0) >= 1)
+  if (above.length === 0) return result
+  const heavy = new Map<string, number>()
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  for (const slug of new Set<string>(above.map((p: any) => String(p.collection_slug)))) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const read = await readOldSaleHeavy(sb, slug, above.filter((p: any) => p.collection_slug === slug).map((p: any) => p.dist_id))
+    for (const [dist, pct] of read) heavy.set(`${slug}|${dist}`, pct)
+  }
+  if (heavy.size === 0) return result
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return { ...result, packs: result.packs.map((p: any) => {
+    const pct = p?.status === "held" ? heavy.get(`${p.collection_slug}|${p.dist_id}`) : undefined
+    return pct == null ? p : { ...p, ev_old_sale_pct: pct }
+  }) }
+}
+
 const VALID_STATUSES = new Set(["ripped", "flipped", "sold", "sold_any", "held", "transferred", "other"])
 
 // 2026-11-26 (get_wallet_pack_history v38, Trevor: filters in the binder's Packs section). Applied in the
@@ -272,7 +296,7 @@ export async function GET(req: NextRequest) {
       return apiErrorResponse(error, "api/wallet/pack-history");
     }
     if (plainFirstPage && data && typeof data === "object") after(() => saveLastGood(data))
-    return NextResponse.json(data ?? {}, {
+    return NextResponse.json(await markOldSaleEv(data ?? {}), {
       headers: { "Cache-Control": "no-cache, no-store, must-revalidate" },
     })
   } catch (err) {

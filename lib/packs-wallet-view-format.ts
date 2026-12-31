@@ -7,6 +7,7 @@
 // the wrong server-side status, mis-tints P&L, or mangles the relative "when"
 // column / USD figures.
 
+import { oldSaleNote } from "@/lib/packs/old-sale-share"
 import { currencySuffix, usdSignFirst } from "@/lib/usd-format"
 
 export type PackFilter = "unopened" | "opened" | "sold"
@@ -633,12 +634,13 @@ export function packEvAskLabel(ratio: number | null): string {
   return ratio == null ? "—" : (Math.floor(ratio * 100 + 1e-9) / 100).toFixed(2) + "×"
 }
 
-export function packEvAskTint(ratio: number | null): string {
-  return ratio == null ? MUTED_TINT : ratio >= 1 ? POSITIVE_TINT : "var(--rpc-text-secondary)"
+export function packEvAskTint(ratio: number | null, oldSalePct?: number | null): string {
+  return ratio == null ? MUTED_TINT : ratio >= 1 && oldSalePct == null ? POSITIVE_TINT : "var(--rpc-text-secondary)"
 }
 
-export function packEvAskHint(ratio: number | null): string {
+export function packEvAskHint(ratio: number | null, oldSalePct?: number | null): string {
   if (ratio == null) return "Needs a rip EV and a live listing"
+  if (ratio >= 1 && oldSalePct != null) return `Not a clear rip: ${oldSaleNote(oldSalePct)}`
   return ratio >= 1 ? "Worth more ripped than its low ask (rip EV ÷ low ask)" : "Worth more sealed at its low ask (rip EV ÷ low ask)"
 }
 

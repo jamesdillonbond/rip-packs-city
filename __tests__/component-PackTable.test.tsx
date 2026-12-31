@@ -518,3 +518,15 @@ describe("PackTable — rows render a page at a time", () => {
     expect(container.querySelector("[data-testid='pack-table-pager']")).toBeNull()
   })
 })
+
+describe("PackTable — an EV above the ask that rests on old sales (2026-12-30)", () => {
+  it("is marked, says why, and loses the green margin; a normal one keeps it", () => {
+    const { container, rerender } = render(<PackTable collection="nba-top-shot" rows={[row({ title: "High EV", evMarginPct: 40, oldSalePct: 98 })]} />)
+    const chip = Array.from(container.querySelectorAll("[title]")).find((el) => el.textContent?.trim() === "old sales")
+    expect(chip?.getAttribute("title")).toBe("98% of this EV rests on Moments that haven't sold in over 60 days.")
+    expect(container.innerHTML).not.toContain("text-emerald-400")
+    rerender(<PackTable collection="nba-top-shot" rows={[row({ title: "High EV", evMarginPct: 40 })]} />)
+    expect(container.textContent).not.toContain("old sales")
+    expect(container.innerHTML).toContain("text-emerald-400")
+  })
+})

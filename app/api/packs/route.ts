@@ -3,6 +3,7 @@ import { PACK_LISTING_COLLECTIONS } from "@/lib/packs/pack-listing-collections"
 import { createClient } from "@supabase/supabase-js"
 import { derivePackAvailability, packEvBasis } from "@/lib/pack-availability"
 import { isWithheldEv } from "@/lib/packs/withheld-ev"
+import { readOldSaleHeavy } from "@/lib/packs/old-sale-share"
 import { apiErrorResponse } from "@/lib/api-error"
 import { accentInsensitiveRegex } from "@/lib/search/accent-regex"
 import { boundedRead } from "@/lib/api/bounded-read"
@@ -275,6 +276,23 @@ export async function GET(req: NextRequest) {
           low_confidence_ev: c.low_confidence_ev,
           ev_method: c.ev_method,
         }
+      })
+    }
+  }
+
+  // An EV above the ask that rests mostly on old sales is marked, so it is not read as a buy (2026-12-30).
+  if ((collection === "nba-top-shot" || collection === "nfl-all-day") && rows.length) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const above = (rows as any[]).filter((r) => {
+      const margin = Number(r.calibrated_margin_pct ?? r.ev_margin_pct)
+      return Number.isFinite(margin) && margin > 0
+    })
+    const heavy = await readOldSaleHeavy(supabase, collection, above.map((r) => r.dist_id))
+    if (heavy.size) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      rows = (rows as any[]).map((r) => {
+        const pct = heavy.get(String(r.dist_id))
+        return pct == null ? r : { ...r, old_sale_share_pct: pct }
       })
     }
   }

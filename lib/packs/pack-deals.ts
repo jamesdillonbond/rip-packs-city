@@ -37,6 +37,7 @@ import { topshotPackUrl, dapperMarketPackUrl } from "@/lib/pack-urls"
 import { EV_SNAPSHOT_MAX_AGE_HOURS } from "@/lib/pack-dist-verdict"
 import { getCollectionUuid } from "@/lib/collections"
 import { isWithheldEv } from "@/lib/packs/withheld-ev"
+import { readOldSaleHeavy } from "@/lib/packs/old-sale-share"
 
 export type PackDeal = {
   distId: string
@@ -275,6 +276,11 @@ export async function getPackDeals(
     }
   }
 
+  // Above its ask only on old sales: high variance, so hidden by default and never counted as +EV (2026-12-30).
+  const oldSales = await readOldSaleHeavy(supabaseAdmin, collection, listings
+    .filter((l) => l.lowestAsk > 0 && Number(evByDist.get(String(l.distId))?.gross_ev ?? 0) > l.lowestAsk)
+    .map((l) => l.distId))
+
   let matched = 0
   let positiveEv = 0
   let highVarianceCount = 0
@@ -291,7 +297,8 @@ export async function getPackDeals(
     const liveValueRatio = grossEV / lst.lowestAsk
     // Show the WHOLE live + gated pack market ranked by value (not only EV>ask deals) so the
     // board is never empty when packs are listed; genuine deals (ratio>1) are flagged in the UI.
-    if (liveValueRatio > 1) positiveEv += 1
+    const restsOnOldSales = oldSales.has(String(lst.distId))
+    if (liveValueRatio > 1 && !restsOnOldSales) positiveEv += 1
 
     const coverage = ev.fmv_coverage_pct ?? 0
     const depletion = ev.depletion_pct ?? 0
@@ -313,6 +320,7 @@ export async function getPackDeals(
     if (depletion >= HIGH_VARIANCE_DEPLETION) reasons.push("depleted_60pct")
     if (coverage < 80) reasons.push("thin_fmv_coverage")
     if (slots <= 1) reasons.push("single_slot_chase")
+    if (restsOnOldSales) reasons.push("old_sales")
     const highVariance = reasons.length > 0
     if (highVariance) highVarianceCount += 1
 

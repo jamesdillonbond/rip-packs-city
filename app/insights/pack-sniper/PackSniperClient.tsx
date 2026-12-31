@@ -185,6 +185,7 @@ const VARIANCE_REASON_LABEL: Record<string, string> = {
   depleted_60pct: "60%+ depleted",
   thin_fmv_coverage: "few pool editions priced",
   single_slot_chase: "single-slot chase",
+  old_sales: "value rests on old sales",
 }
 
 // NEW / ▼ price-drop / AT 24H LOW / relative-listed chips — shared between the

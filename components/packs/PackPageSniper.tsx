@@ -72,6 +72,7 @@ const VARIANCE_REASON_LABEL: Record<string, string> = {
   depleted_60pct: "60%+ of the pack is already opened",
   thin_fmv_coverage: "few of its editions are priced",
   single_slot_chase: "a single-slot chase pack",
+  old_sales: "most of its value rests on Moments that haven't sold in over 60 days",
 }
 
 function fmtUsd(n: number | null): string {

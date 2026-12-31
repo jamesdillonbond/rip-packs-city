@@ -41,6 +41,7 @@
 // `db` is injectable (defaults to supabaseAdmin) so every branch is testable
 // without a database — the same shape `lib/insights/candy-board.ts` uses.
 
+import { readOldSaleHeavy } from "@/lib/packs/old-sale-share"
 import { observedOpensAsOf } from "@/lib/pack-dist/observed-as-of"
 import { supabaseAdmin } from "@/lib/supabase"
 import { getCollection } from "@/lib/collections"
@@ -819,6 +820,12 @@ export async function fetchTopshotPoolSkew(
     return { data: null, ok: false }
   }
   return { data: (data as PoolSkewRow | null) ?? null, ok: true }
+}
+
+/** Percent of a Top Shot EV resting on old sales, when that is at least half. Ask only for an EV above its ask. */
+export async function fetchTopshotOldSalePct(collectionSlug: string, distId: string, db: Db = supabaseAdmin): Promise<number | null> {
+  if (collectionSlug !== "nba-top-shot") return null
+  return (await readOldSaleHeavy(db, collectionSlug, [distId])).get(String(distId)) ?? null
 }
 
 const PACK_MARKET_VIEW: Record<string, string> = {

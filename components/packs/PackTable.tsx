@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { oldSaleNote } from '@/lib/packs/old-sale-share'
 import { useRouter } from 'next/navigation'
 import React, { useEffect, useMemo, useState } from 'react'
 import { derivePackAvailability } from '@/lib/pack-availability'
@@ -137,6 +138,8 @@ export interface PackRow {
    *  caveat; it gates the Pinnacle "from asks" basis marker alongside
    *  `lowConfidenceTitle`. */
   lowConfidenceEv?: boolean
+  /** Percent of an above-ask EV that rests on Moments with no recent sale; the margin then loses its green. */
+  oldSalePct?: number | null
   /** Callback to pass through to the action column. */
   onAction?: () => void
   /** Button label; default 'Analyze'. */
@@ -586,6 +589,14 @@ export default function PackTable({
                         from asks
                       </span>
                     )}
+                    {r.oldSalePct != null && (
+                      <span
+                        title={`${oldSaleNote(r.oldSalePct)}.`}
+                        className="inline-block rounded border border-[color:var(--rpc-border)] bg-[var(--rpc-surface-raised)] px-1.5 py-0.5 text-[10px] font-semibold text-[color:var(--rpc-text-secondary)]"
+                      >
+                        old sales
+                      </span>
+                    )}
                     {r.dropPool && (() => {
                       const chip = dropPoolChip(r.dropPool)
                       return (
@@ -643,7 +654,7 @@ export default function PackTable({
                     </div>
                   )}
                 </td>
-                <td className={`p-3 font-semibold tabular-nums ${marginClass(r.evMarginPct, r.poolMixFlat ? null : r.poolDepletionPct, r.editionCount)}`}>{fmtPct(r.evMarginPct)}</td>
+                <td className={`p-3 font-semibold tabular-nums ${r.oldSalePct != null ? 'text-[color:var(--rpc-text-secondary)]' : marginClass(r.evMarginPct, r.poolMixFlat ? null : r.poolDepletionPct, r.editionCount)}`}>{fmtPct(r.evMarginPct)}</td>
                 <td className="p-3">
                   <span
                     className="inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold"
@@ -737,7 +748,7 @@ export default function PackTable({
                   320 px phone's layout viewport to 322 (E2E DOM Smoke, 2026-10-31).
                   Stacked, the widest line is one chip. */}
               <div className="text-right flex-shrink-0 flex flex-col items-end max-w-[55%]">
-                <div className={`text-xl font-black tabular-nums ${marginClass(r.evMarginPct, r.poolMixFlat ? null : r.poolDepletionPct, r.editionCount)}`}>{fmtPct(r.evMarginPct)}</div>
+                <div className={`text-xl font-black tabular-nums ${r.oldSalePct != null ? 'text-[color:var(--rpc-text-secondary)]' : marginClass(r.evMarginPct, r.poolMixFlat ? null : r.poolDepletionPct, r.editionCount)}`}>{fmtPct(r.evMarginPct)}</div>
                 <div className="text-[10px] uppercase tracking-wide text-[color:var(--rpc-text-muted)]">EV margin</div>
                 {r.calibrationApplied && (
                   <div
@@ -753,6 +764,14 @@ export default function PackTable({
                     className="mt-1 inline-block rounded border border-[color:var(--rpc-border)] bg-[var(--rpc-surface-raised)] px-1.5 py-0.5 text-[9px] font-semibold text-[color:var(--rpc-text-secondary)]"
                   >
                     from asks
+                  </div>
+                )}
+                {r.oldSalePct != null && (
+                  <div
+                    title={`${oldSaleNote(r.oldSalePct)}.`}
+                    className="mt-1 inline-block rounded border border-[color:var(--rpc-border)] bg-[var(--rpc-surface-raised)] px-1.5 py-0.5 text-[9px] font-semibold text-[color:var(--rpc-text-secondary)]"
+                  >
+                    old sales
                   </div>
                 )}
                 {r.dropPool && (() => {
