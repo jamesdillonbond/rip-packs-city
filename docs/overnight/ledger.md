@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-30 · 9:32 PM PT — 🖥 CODE — new Moments reach big wallets within the minute; sold costs read the full purchase history (Cowork cloud; Trevor 8:58 PM: "Keep going")
+
+- **Big wallets waited.** Five packs one collector opened 8:48 to 8:53 PM reached the binder at 9:08; another's four took 6 to 7 minutes. A whole-wallet walk costs up to 29 s, so walks are spaced 6 minutes above 8,000 held and 20 above 20,000. 15 watched wallets, all Top Shot. Between walks the minute watch now asks the wallet for just the Moments the chain says arrived (`lib/chains/flow/topshot-new-moments.ts`). Written only when the wallet hands the Moment back; never deletes; takes the walk's lock; the spaced walk still follows.
+- **Everyone else, measured:** a fresh rip now goes start to finish, usually within about a minute of opening.
+- **Sold costs:** `lib/wallet/sale-costs.ts` also reads `atlas_wallet_purchases` (343 of the 982 costless sales one wallet had in 90 days), and a Moment another wallet sent reads "Transferred in", not "Cost not on file". Saved wallets, 30 days of Top Shot sales: 7,215, of which 1,763 had no cost; 60 now priced, 202 now "Transferred in", 1,501 still open, 1,259 of them one wallet's. No purchase is on record for those.
+- **No database change.** Reference: `cron-and-schedulers.md` (end), `database.md` (purchase prices).
+- **Watch:** `wallet-changes` run fields `added`, `addedWallets`.
+- **Revert:** `git revert` the commits titled "Big wallets see new Moments within the minute" and "Sold costs read the wallet's full purchase history".
+
 ### 2026-12-30 · 8:12 PM PT — The Panini Collection tab answers its largest collections from a stored copy: 26 to 30 s down to 18 ms
 
 - **Applied 8:05 PM PT, on Trevor's yes** (supersedes the "NOT applied" part of tonight's earlier entry): migration `20261231040535`. `panini_profile_holdings` returns a stored answer for walked profiles of 1,000 cards or more (4 of 36; the next has 681) while it is under twelve hours old and the profile's state is unchanged; every other profile, and a stale copy, is computed for the request by the old body, now `panini_profile_holdings_live`. New table `panini_profile_holdings_stored` (not readable by anon), new pg_cron job `rpc-panini-profile-holdings-stored`, watchlist row.
