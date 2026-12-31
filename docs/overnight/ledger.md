@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-31 · 10:41 AM PT — 🖥 CODE — MFL season strip: a date that has passed reads as past ("Transfer window reopened") (Claude Code cloud; Trevor "Do what you think is best")
+
+- **What was wrong.** From December 30 the strip on `/mfl/overview` marked the window date as past but still said "Transfer window reopens". Found by the one-week MFL check.
+- **What.** `lib/flow-items/mfl-season.ts`: a date can carry `labelPast`, used once its day has come. Set for the window and for "Playoffs start" (January 15, the same fault waiting). ⚠ Season 20 dates need it too wherever the label is in the present tense.
+- **Checked.** New test in `__tests__/component-MflBrowse.test.tsx`; dropping the past label turns it red. tsc, lint, guards and related tests pass.
+- **Revert:** `git revert` the commit "MFL season strip: a passed date reads as past".
+
 ### 2026-12-31 · 10:34 AM PT — 🗄 migrations — The MFL player list answers its position and age filters inside its index (Claude Code; Trevor "Do what you think is best")
 
 - **Index (`20261231183048`, applied 10:30 AM PT):** `mfl_player_facets_rating_filters`, which also holds position and age, replaces `mfl_player_facets_rating`. 33.5 MB, was 18.8 MB. Only the player list read the old one.
