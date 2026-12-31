@@ -12,6 +12,16 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-30 · 5:33 PM PT — 🖥 CODE — Pinnacle: The Muppets is back on the drops and set-locks pages, and two sales RPC called closed are open again (Claude Code cloud; Trevor: "Do what makes sense")
+
+- **The Muppets.** The official rules carry dates again (read 5 PM PT), with a different table: sets from the first two drops and four past Legendary sets now qualify. Three lock events, one per window: draws to Tue 1/5 9 AM PT, Vol.2 sets Mon 1/4 to Tue 1/5, the Vol.1 background to 1/17. Early Access ends a day before the draws (Mon 1/4 9 AM), so a reward can now have its own deadline (`reward_closes`) and stops being offered after it on the board, the set pages and in the concierge.
+- **Drops:** Collector Pack and Box draws, the LE Pack as a first-come sale from Tue 1/5, and one Daily Chance draw a day, 3 AM to 1 PM PT (the pack book said 24 hours).
+- **Leftover sales are read, not typed** (`openLeftoverSales`): a closed draw whose release page sells the rest is "on sale" while the release book says so and it is not sold out. The Pixar $50 LE Pack was under "Ended" with 193 of 335 left.
+- **Disney Princess Daily Chance** read closed while its timed draw ran to Thu noon PT: packs opened before a draw starts no longer end it.
+- **Gingerbread Digital Display** left the late-background event; the rules give that background in The Muppets' quests.
+- **Tests:** the two Muppets cases re-pinned to the new rules, new cases for each fault; three planted defects each red exactly one test.
+- **Revert:** `git revert` the commit titled "Pinnacle: The Muppets dates are back; leftover pack sales show as on sale". No DB change.
+
 ### 2026-12-30 · 5:33 PM PT — 🗄 DB + 🖥 CODE — a special serial that sold for less caps the price; rip EV counts the special serials left (Cowork cloud; Trevor 5:31 PM: "Do it all")
 
 - **`20261231013300_audit_20261230_special_sale_ceiling_and_rip_ev_special_serials`**: new trigger `fmv_snapshots_cap_thin_to_newest_sale_trg` (Top Shot + All Day, STALE / ASK_ONLY, newest sale only, never a 1-of-1); `refresh_atlas_pack_ev` and `refresh_allday_pack_copies_left_ev` add `pack_special_serials_left` per Moment pulled. Both bodies md5-checked before and after.
