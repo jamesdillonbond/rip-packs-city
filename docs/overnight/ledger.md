@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-31 · 10:46 AM PT — 🗄 migration + 🖥 CODE — a sold pack's cost is looked up by the packs on the page (Cowork cloud; Trevor 10:41 AM: "Yes")
+
+- **Applied 10:41 AM:** `20261231184157`, `get_wallet_pack_history` v52 as prepared at 10:29 AM. Function md5, grants, single signature and the old-style calls read back. The pending files are removed.
+- **Code:** `lib/wallet/sale-costs.ts` asks for the page's packs by id, 100 at a time, instead of paging the wallet's 600 newest. Older pack sales now find their cost; "Cost not on file" on a pack means it was looked for.
+- **Revert:** `git revert` "Sold pack costs are looked up by pack" first, then the steps in the migration header.
+
 ### 2026-12-31 · 10:41 AM PT — 🖥 CODE — MFL season strip: a date that has passed reads as past ("Transfer window reopened") (Claude Code cloud; Trevor "Do what you think is best")
 
 - **What was wrong.** From December 30 the strip on `/mfl/overview` marked the window date as past but still said "Transfer window reopens". Found by the one-week MFL check.
