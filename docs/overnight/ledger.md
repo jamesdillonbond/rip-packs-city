@@ -18,7 +18,8 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **Everyone else, measured:** a fresh rip now goes start to finish, usually within about a minute of opening.
 - **Sold costs:** `lib/wallet/sale-costs.ts` also reads `atlas_wallet_purchases` (343 of the 982 costless sales one wallet had in 90 days), and a Moment another wallet sent reads "Transferred in", not "Cost not on file". Saved wallets, 30 days of Top Shot sales: 7,215, of which 1,763 had no cost; 60 now priced, 202 now "Transferred in", 1,501 still open, 1,259 of them one wallet's. No purchase is on record for those.
 - **No database change.** Reference: `cron-and-schedulers.md` (end), `database.md` (purchase prices).
-- **Watch:** `wallet-changes` run fields `added`, `addedWallets`.
+- **First live use, 9:38 PM:** 3 Moments, one wallet, 40 s, having waited out a 93 s walk of that wallet by about a second. The wait is now up to 80 s, not 35.
+- **Watch:** `wallet-changes` run fields `added`, `addedWallets`, `waitedOut` (gave up on a running walk; the next spaced walk brings them).
 - **Revert:** `git revert` the commits titled "Big wallets see new Moments within the minute" and "Sold costs read the wallet's full purchase history".
 
 ### 2026-12-30 · 8:12 PM PT — The Panini Collection tab answers its largest collections from a stored copy: 26 to 30 s down to 18 ms
