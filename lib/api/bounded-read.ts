@@ -63,6 +63,8 @@
  * `PromiseLike` and broke `data?.x` at twelve call sites — buying no safety the
  * routes did not already lack, at the price of a cast on each one.
  */
+import { startDeadline } from "@/lib/analytics/late-deadline"
+
 export interface BoundedReadResult {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   data: any
@@ -138,12 +140,13 @@ export async function boundedRead(
   label: string,
   timeoutMs: number = apiReadTimeoutMs(),
 ): Promise<BoundedReadResult> {
-  let timer: ReturnType<typeof setTimeout> | undefined
+  let stopDeadline = () => {}
   try {
     return await Promise.race<BoundedReadResult>([
       Promise.resolve(p),
       new Promise<BoundedReadResult>((resolve) => {
-        timer = setTimeout(
+        stopDeadline = startDeadline(
+          timeoutMs,
           // `count: null` explicitly, not omitted: a caller doing `count ?? 0`
           // gets the same answer either way, but stating it keeps the contract
           // readable at the one place someone might be tempted to put a 0.
@@ -178,7 +181,6 @@ export async function boundedRead(
               },
               count: null,
             }),
-          timeoutMs,
         )
       }),
     ])
@@ -194,6 +196,6 @@ export async function boundedRead(
     }
     return { data: null, error: { message: String(e) }, count: null }
   } finally {
-    if (timer) clearTimeout(timer)
+    stopDeadline()
   }
 }

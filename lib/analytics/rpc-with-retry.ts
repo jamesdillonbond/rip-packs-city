@@ -21,6 +21,7 @@
 // timeouts in 24h). 53300 and 57P01 remain transient: those are pool
 // problems, not statement problems.
 
+import { startDeadline } from "@/lib/analytics/late-deadline"
 import type { SupabaseClient, PostgrestError } from "@supabase/supabase-js"
 
 // Postgres SQLSTATE codes we treat as transient connection problems.
@@ -200,18 +201,18 @@ function withDeadline<T>(
     abortSignal?: (s: AbortSignal) => unknown
   }
 
+  // One timer drives both mechanisms (2026-12-30). `AbortSignal.timeout` keeps its own clock, so after a paused
+  // instance woke it aborted a response already waiting on the socket — see lib/analytics/late-deadline.ts.
+  const canceller = new AbortController()
   let pending: unknown = builder
-  if (
-    typeof b?.abortSignal === "function" &&
-    typeof AbortSignal !== "undefined" &&
-    typeof AbortSignal.timeout === "function"
-  ) {
-    pending = b.abortSignal(AbortSignal.timeout(ms))
-  }
+  if (typeof b?.abortSignal === "function") pending = b.abortSignal(canceller.signal)
 
-  let timer: ReturnType<typeof setTimeout> | undefined
+  let stopDeadline = () => {}
   const guard = new Promise<{ data: null; error: PostgrestError }>((resolve) => {
-    timer = setTimeout(() => resolve({ data: null, error: timeoutError(ms, fn) }), ms)
+    stopDeadline = startDeadline(ms, () => {
+      resolve({ data: null, error: timeoutError(ms, fn) })
+      canceller.abort(new DOMException("The operation was aborted due to timeout", "TimeoutError"))
+    })
   })
 
   return Promise.race([
@@ -239,9 +240,7 @@ function withDeadline<T>(
     })
     // Always clear the timer. A dangling one holds the event loop open, which
     // on a serverless invocation delays teardown and in vitest leaks handles.
-    .finally(() => {
-      if (timer !== undefined) clearTimeout(timer)
-    })
+    .finally(() => stopDeadline())
 }
 
 function isTransient(err: PostgrestError | null | undefined): boolean {
