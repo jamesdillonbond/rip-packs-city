@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-30 · 8:39 PM PT — 🖥 CODE — a pack above its ask only on old sales is no longer shown as a buy (Cowork cloud; Trevor 7:30 PM: "Keep going")
+
+- **Found:** two of the packs above their ask rested on one ancient sale. Raptors Fit Check (Diced), dist 3158: EV $525 on a May 2023 sale, ask $99. All Day Holo Icon Legendary - December, dist 4341: EV $490, 97 % one January 2025 sale, ask $350.
+- **Now:** `lib/packs/old-sale-share.ts` marks an EV above the ask when at least half of it is on STALE prices. The EV number stays; the green margin, the +EV badge, the +EV filter, the Pack Sniper count, the concierge's best-value list and the green EV / ask in the binder go. No price and no database object changed.
+- **Measured, not built (database.md):** (1) capping LOW / MEDIUM prices at a lower special-serial sale: the clean cut is a wash, which corrects this evening's first read; (2) an age discount on old prices: 7.1x too high in one window, 1.4x in the next, and against Trevor's 11-26 rule on rare Moments.
+- **Lanes at 7:31 PM PT:** 0 failures since 5:33 PM; none of the 149 capped prices has gone back up; special serials priced for 711 drops, 89 carrying them into a Top Shot EV.
+- **Revert:** `git revert` the commit titled "A pack above its ask only on old sales is not a buy signal".
+
 ### 2026-12-30 · 6:48 PM PT — A paused server is no longer logged as a database timeout; the stored answer for the largest Panini collections is written and tested, NOT applied
 
 - **Shipped (code).** `lib/analytics/late-deadline.ts`, used by `rpcWithRetry`, `withQueryDeadline` and `boundedRead`. A serverless instance is paused after its response; a background refresh waiting on the database woke with its 8 s timer overdue, and the timer ran before the answer was read off the socket. Case: the Panini league page logged two 8,000 ms timeouts tonight (6:05 and 6:09 PM PT) for reads the Supabase gateway log shows answered in 50 ms and 114 ms. A timer that runs more than 1 s late now gives the read one extra second; one that runs on time is final at once, so a truly slow read waits exactly as long as before. The abort signal is driven by the same timer (`AbortSignal.timeout` kept its own clock). `__tests__/late-deadline.test.ts` plays the pause; removing the late branch reds it.
