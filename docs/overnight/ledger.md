@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-30 · 5:30 PM PT — 📝 docs — prepared, NOT applied: a special serial that sold for less caps the price; rip EV adds the special serials left (Cowork cloud; Trevor 4:58 PM: "Keep going")
+
+- **Found:** both last-sale caps skip a sale of a #1, jersey match, last mint or low serial, even when it sold far BELOW the price. Joe Montana Marquee /10 reads $9,999; its last mint sold for $1,312 on 12-05. A special serial is worth at least an ordinary copy, so that sale is a ceiling.
+- **Backtest (each price against the next ordinary sale):** published ask-only price at 50 copies or fewer: Top Shot 39 closer / 4 further, All Day 7 / 0; over 50 copies: Top Shot 64 / 26 (WAPE 0.78 → 0.41), All Day 12 / 3 (3.74 → 0.84). STALE is thin (7 / 2). 1-of-1s, LOW and MEDIUM are left alone.
+- **Would move now:** 150 editions, all down: 38 All Day ($24,572 → $4,609) and 112 Top Shot ($18,186 → $8,942, with four held by an offer). About 3,800 held copies.
+- **Rip EV:** adds `pack_special_serials_left` premium per Moment pulled. Today +0.92 % across 314 Top Shot drops (52 gain anything; 6 gain over 10 %) and +0.01 % on 141 All Day. No drop crosses its ask because of it.
+- **Where:** `docs/pending-sql/20261230-special-sale-ceiling-and-rip-ev-special-serials.patch` (migration, three SQL tests, concierge wording). Preflight run; scratch-Postgres run of the re-price included.
+- **Revert:** delete the patch file; nothing is live.
+
 ### 2026-12-30 · 5:05 PM PT — ⚡ DB — the MFL price ladders read recent sales from an index, and the Market's listing board reads 62 % fewer pages from disk (Claude Code cloud; Trevor: "Keep going")
 
 - **Why.** After this morning's fix the listing board was the read still passing 8 s on `/mfl/market` (6 in 24 h, all background refreshes; "listings not shown" did not appear in the 24 h error list, so visitors kept the saved copy). The hourly job that stores the ladders also passed its 20 s bound at 2:37 PM PT.
