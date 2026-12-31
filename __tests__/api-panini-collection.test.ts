@@ -149,6 +149,12 @@ describe("GET /api/panini-collection", () => {
     expect(parsePaniniProfileHoldings(WALKED)?.cardsMovedSinceSeen).toBeNull()
   })
 
+  it("carries when a stored answer was taken, and null for one read for this request", () => {
+    expect(parsePaniniProfileHoldings({ ...WALKED, stored_at: "2026-12-31T04:06:50+00:00" })?.storedAt).toBe("2026-12-31T04:06:50+00:00")
+    expect(parsePaniniProfileHoldings({ ...WALKED, stored_at: null })?.storedAt).toBeNull()
+    expect(parsePaniniProfileHoldings(WALKED)?.storedAt).toBeNull()
+  })
+
   it("an unread pack count stays null, never 0", () => {
     const p = parsePaniniProfileHoldings({ ...WALKED, walk: { ...WALKED.walk, unopened_packs: null } })
     expect(p?.walk?.unopenedPacks).toBeNull()

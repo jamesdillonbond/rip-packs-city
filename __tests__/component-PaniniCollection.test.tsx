@@ -136,6 +136,18 @@ describe("PaniniCollection", () => {
     expect(c.textContent).toContain("61 cards Panini's marketplace now shows under another owner are left out")
   })
 
+  it("a stored answer says when its prices and listings were read; one read just now claims no such time", async () => {
+    mockFetch(200, payload({ profile: walked({ storedAt: "2026-12-31T04:06:50+00:00" }) }))
+    const c = await lookUp("jamesdillonbond")
+    await waitFor(() => expect(c.querySelector('[data-testid="panini-collection-profile-note"]')).not.toBeNull())
+    expect(c.textContent).toMatch(/Prices and listings on this tab are as of .*8:06 PM PT/)
+    cleanup()
+    mockFetch(200, payload({ profile: walked({ storedAt: null }) }))
+    const d = await lookUp("jamesdillonbond")
+    await waitFor(() => expect(d.querySelector('[data-testid="panini-collection-profile-note"]')).not.toBeNull())
+    expect(d.textContent).not.toContain("Prices and listings on this tab are as of")
+  })
+
   it("an unread pack count is 'not read yet', not 0", async () => {
     mockFetch(200, payload({ profile: walked({}, { unopenedPacks: null }) }))
     const c = await lookUp("jamesdillonbond")

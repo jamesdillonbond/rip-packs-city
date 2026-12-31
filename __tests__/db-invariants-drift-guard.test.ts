@@ -173,6 +173,22 @@ const PINS = [
     migration: "supabase/migrations/20261231010246_audit_20261230_mfl_price_ladders_read_recent_sales_from_an_index.sql",
   },
   {
+    // Added 2026-12-30. The Panini Collection tab: a stored answer must equal the live one, and stand in only while it may.
+    fn: "panini_profile_holdings",
+    test: "supabase/tests/panini_profile_holdings.sql",
+    migration: "supabase/migrations/20261231040535_audit_20261230_panini_large_collections_are_answered_from_a_stored_copy.sql",
+  },
+  {
+    fn: "panini_profile_holdings_live",
+    test: "supabase/tests/panini_profile_holdings.sql",
+    migration: "supabase/migrations/20261231040535_audit_20261230_panini_large_collections_are_answered_from_a_stored_copy.sql",
+  },
+  {
+    fn: "refresh_panini_profile_holdings_stored",
+    test: "supabase/tests/panini_profile_holdings.sql",
+    migration: "supabase/migrations/20261231040535_audit_20261230_panini_large_collections_are_answered_from_a_stored_copy.sql",
+  },
+  {
     // Added 2026-12-30. The MFL Market's status line counts without the Player catalogue; its counts must equal the list's.
     fn: "get_mfl_listings_status",
     test: "supabase/tests/get_mfl_listings_status.sql",

@@ -394,6 +394,8 @@ export async function readPaniniCollectionForConcierge(base: string, username: s
       profile_walk: walked
         ? {
             last_walk_at: profile.walk.lastWalkAt ?? null,
+            // Large collections are answered from a stored copy: when its prices and listings were read. null = just now.
+            prices_and_listings_as_of: profile.storedAt ?? null,
             profile_state: profile.walk.profileState ?? null,
             cards_held: num(profile.cardsHeld),
             editions: num(profile.editions),

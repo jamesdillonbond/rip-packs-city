@@ -133,6 +133,8 @@ export interface PaniniProfileHoldings {
    * the walk) — left out of every count above (2026-10-15). null = an older response without it.
    */
   cardsMovedSinceSeen: number | null
+  /** When this answer was stored (profiles of 1,000 cards or more, 2026-12-30); null = read for this request. */
+  storedAt: string | null
   cards: PaniniOwnerCard[]
 }
 
@@ -179,6 +181,7 @@ export function parsePaniniProfileHoldings(raw: unknown): PaniniProfileHoldings 
     fmvHeldUsd: num(o.fmv_held_usd),
     fmvPricedCards,
     cardsMovedSinceSeen: num(o.cards_moved_since_seen),
+    storedAt: str(o.stored_at),
     cards: parseCards(o.cards),
   }
 }

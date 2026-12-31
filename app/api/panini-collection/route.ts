@@ -44,7 +44,9 @@ export const maxDuration = 30
 /** 2026-12-02 (#228 class, the lever that worked on /api/wallet-summary): the two collection reads
  *  wait up to 25 s, not the 8 s default. Measured: `scottyj111` (29,422 cards) took 24 s cold for both
  *  functions run back to back, 0.9 s + 1.6 s warm; the cost is ~146k buffers of per-card serial lookups
- *  on the 15 GB panini_card_serials, which no rewrite removes. Three 8 s RPC_READ_TIMEOUTs 12-02
+ *  on the 15 GB panini_card_serials. (2026-12-30: at 31,514 cards it passed 25 s too, so profiles of 1,000
+ *  cards or more are now answered from a stored copy — `profile.storedAt`, migration 20261231040535; the wait
+ *  still covers the live path, used when no fresh copy exists.) Three 8 s RPC_READ_TIMEOUTs 12-02
  *  11:25 AM – 12:20 PM PT turned reads that would have COMPLETED into 503s. 25 s stays under
  *  maxDuration (30 s) and the service_role statement_timeout (30 s). */
 export const PANINI_COLLECTION_READ_BUDGET_MS = 25_000

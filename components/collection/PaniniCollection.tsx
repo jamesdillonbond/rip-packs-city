@@ -301,6 +301,8 @@ function ProfileBody({ username, profile, valueHistory }: { username: string; pr
           {unpriced > 0
             ? ` ${count(unpriced)} card${unpriced === 1 ? "" : "s"} ${unpriced === 1 ? "has" : "have"} no RPC price yet — a card is priced once RPC has walked its edition and seen a sale or a live ask; until then it is left unpriced rather than counted as $0.`
             : ""}
+          {/* 2026-12-30: a large collection is answered from a stored copy (refreshed at least every six hours). */}
+          {profile.storedAt ? ` Prices and listings on this tab are as of ${ptDateTime(profile.storedAt)}.` : ""}
           {` ${PANINI_FMV_SOURCE_NOTE}`}
         </Note>
       </div>
