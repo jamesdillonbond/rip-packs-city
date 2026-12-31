@@ -13,6 +13,8 @@
 --      list has room.
 --   5. No rows is NULL, as before. A NULL limit returns every row, as before.
 --   6. Each row carries the same eight keys in the same order.
+--   7. Sales alike in edition, time and price (they are one key in the first pass since
+--      2026-12-31) each show once, and the limit still holds.
 --
 -- NOT covered here: cost. These claims hold for the original body, for the first
 -- version of the change (20261224063045) and for this one alike. The first version
@@ -23,7 +25,7 @@
 -- and one that does not), in buffers.
 --
 -- The function DDL below is VERBATIM from the committed migration
--- (supabase/migrations/20261224063600_audit_20261223_get_top_sales_gates_the_original_read_through_its_limit.sql).
+-- (supabase/migrations/20261231194251_audit_20261231_get_top_sales_picks_from_the_index.sql).
 -- __tests__/db-invariants-drift-guard.test.ts fails CI on drift.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
@@ -44,7 +46,7 @@ AS $function$
   -- 2026-12-23: the Analytics tab's "top sales" sorted every sale in the period to keep the dearest
   -- few (Top Shot, 30 days: 116,503 rows fetched from the table, 75,003 pages, to return 10).
   -- `hi` asks the small partial indexes first (idx_sales_YYYY_top_sales_board: sales of $100 and
-  -- up with an edition, by sold_at). EXACT, never approximate: if the period holds at least p_limit
+  -- up, by sold_at). EXACT, never approximate: if the period holds at least p_limit
   -- such sales in this collection, the dearest p_limit of them ARE the dearest p_limit of all, since
   -- every sale left out is under $100. With fewer, `hi` proves nothing and the original read runs,
   -- unchanged. Rows that tie on price are unordered here, as they were before.
@@ -52,23 +54,43 @@ AS $function$
   -- through a WHERE: a constant filter above its join made the planner hash every edition
   -- (10,266 pages for LaLiga, 30 days, against 119) for the first fifteen minutes this was live.
   -- A Limit of 0 returns before it asks its input for a row, so that read is never started.
-  WITH hi AS MATERIALIZED (
-    SELECT
-      s.price_usd,
-      s.sold_at,
-      s.serial_number,
-      s.marketplace,
-      e.player_name,
-      e.set_name,
-      e.tier::text AS tier,
-      e.circulation_count
+  -- 2026-12-31: `hi` opened the sales row of every $100+ sale in the period to compare prices (this
+  -- year, all collections: 18,862 rows across the table; it ran past the 30 s limit on a cold cache). `top`
+  -- now picks the dearest p_limit from the index alone, which carries the price, collection and
+  -- edition, and `hi` opens the rows of those. Sales that share an edition, a time and a price are one
+  -- key in `top` and all of them come back in `hi`, whose own LIMIT cuts the list to p_limit.
+  -- A key whose edition has no row leaves `hi` short, and a short `hi` proves nothing, as above.
+  WITH top AS MATERIALIZED (
+    SELECT s.edition_id, s.sold_at, s.price_usd
     FROM sales s
-    JOIN editions e ON e.id = s.edition_id
     WHERE s.collection_id = p_collection_id
       AND s.sold_at >= p_since
       AND s.price_usd >= 100
-      AND s.edition_id IS NOT NULL
     ORDER BY s.price_usd DESC
+    LIMIT p_limit
+  ), hi AS MATERIALIZED (
+    -- LATERAL with OFFSET 0: a lookup per key. A plain join cannot see how few keys there are.
+    SELECT r.price_usd, r.sold_at, r.serial_number, r.marketplace, r.player_name, r.set_name, r.tier, r.circulation_count
+    FROM (SELECT DISTINCT top.edition_id, top.sold_at, top.price_usd FROM top) k
+    CROSS JOIN LATERAL (
+      SELECT
+        s.price_usd,
+        s.sold_at,
+        s.serial_number,
+        s.marketplace,
+        e.player_name,
+        e.set_name,
+        e.tier::text AS tier,
+        e.circulation_count
+      FROM sales s
+      JOIN editions e ON e.id = s.edition_id
+      WHERE s.edition_id = k.edition_id
+        AND s.sold_at = k.sold_at
+        AND s.price_usd = k.price_usd
+        AND s.collection_id = p_collection_id
+      OFFSET 0
+    ) r
+    ORDER BY r.price_usd DESC
     LIMIT p_limit
   ), filled AS MATERIALIZED (
     SELECT (p_limit IS NOT NULL AND (SELECT count(*) FROM hi) >= p_limit) AS ok
@@ -203,6 +225,18 @@ SELECT _assert_eq((SELECT string_agg(k, ',') FROM json_object_keys(public.get_to
   'price_usd,sold_at,serial_number,marketplace,player_name,set_name,tier,circulation_count', 'original read: the eight keys, in order');
 SELECT _assert_eq(public.get_top_sales(:a::uuid, now() - interval '30 days', 1)->0->>'tier', 'RARE', 'tier is carried as text');
 SELECT _assert_eq(public.get_top_sales(:a::uuid, now() - interval '30 days', 1)->0->>'circulation_count', '99', 'circulation_count is carried');
+
+-- 7. Sales alike in edition, time and price: each shows once, none is dropped, and the limit holds.
+\set f '''00000000-0000-0000-0000-00000000000f'''
+INSERT INTO public.sales
+  SELECT :f::uuid, '00000000-0000-0000-0001-000000000004', g, 500, date_trunc('hour', now()) - interval '2 hours', 'm' FROM generate_series(1, 3) g;
+INSERT INTO public.sales VALUES
+  (:f::uuid, '00000000-0000-0000-0001-000000000004', 9, 200, now() - interval '3 hours', 'm'),
+  (:z::uuid, '00000000-0000-0000-0001-000000000004', 66, 500, date_trunc('hour', now()) - interval '2 hours', 'm');
+SELECT _assert_eq((SELECT string_agg(x->>'serial_number', ',' ORDER BY (x->>'serial_number')::int) FROM json_array_elements(public.get_top_sales(:f::uuid, now() - interval '30 days', 4)) x),
+  '1,2,3,9', 'F: three alike sales each show once, beside the cheaper one, and no other collection''s twin');
+SELECT _assert_eq((SELECT string_agg(x->>'price_usd', ',') FROM json_array_elements(public.get_top_sales(:f::uuid, now() - interval '30 days', 2)) x),
+  '500,500', 'F: alike sales past the limit are cut');
 
 SELECT '✓ get_top_sales: all assertions passed' AS result;
 

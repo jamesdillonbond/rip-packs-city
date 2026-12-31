@@ -25,7 +25,10 @@
 --   * p_offset (2026-11-08, "Load more"): pages the SAME total order (fmv,
 --     serial, moment_id, collection_id); pages never overlap and their union is
 --     the full list; NULL / negative = 0;
---   * ordered by fmv DESC, capped at p_limit.
+--   * ordered by fmv DESC, capped at p_limit;
+--   * (2026-12-31) the page is chosen from an index before any row is opened: same pages as
+--     ranking the whole holding, with a Moment under several wallets, ties at the cut, the
+--     same id in two collections and a holding with no edition key.
 --   * PANINI (2026-09-28): cards under the Panini usernames the user LINKED
 --     (saved_collector_identities) are offered — the walked profile, plus serials
 --     seen under the username AFTER its last complete walk; a serial captured
@@ -35,7 +38,7 @@
 --     or another collection's filter excludes the branch.
 --
 -- The function DDL below is a VERBATIM copy of the committed migration
--- (supabase/migrations/20261214051221_audit_20261213_top_owned_moments_page_before_joins.sql);
+-- (supabase/migrations/20261231194918_audit_20261231_top_owned_moments_chooses_from_the_index.sql);
 -- __tests__/db-invariants-drift-guard.test.ts fails CI if this copy drifts from it.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
@@ -110,9 +113,44 @@ DECLARE
       FROM regexp_split_to_table(btrim(p_query), '\s+') AS w
     )
   END;
+  -- 2026-12-31: the holdings that can reach the page, named by (wallet, collection, edition key) from an
+  -- index alone; see the read below.
+  v_wallets text[];
+  v_need    integer := p_limit + GREATEST(COALESCE(p_offset, 0), 0);
+  v_floor   numeric;
+  v_kw text[]; v_kc uuid[]; v_ke text[]; v_nokey boolean;
 BEGIN
   IF auth.uid() IS NOT NULL AND auth.uid() <> p_user_id THEN
     RAISE EXCEPTION 'forbidden_cross_user' USING ERRCODE = '42501';
+  END IF;
+
+  -- CHOOSE FROM THE INDEX, THEN OPEN (2026-12-31). The ranking below opened every row a collector holds: 48,452
+  -- Moments, 22,302 blocks from disk, 34 s, past this function's own limit. idx_wmc_wallet_coll_ek_fmv_tier has
+  -- the FMV beside the wallet, collection and edition key. A Moment has at most one row per wallet, so the
+  -- (page end x wallets) dearest rows hold at least a page end of distinct Moments, and nothing below the last
+  -- of them (v_floor) can reach the page. Ties AT the floor are kept, so the order below still decides them.
+  -- A league filter or a typed name reads columns the index lacks; a holding with no edition key cannot be
+  -- looked up this way; fewer rows than asked for leave the arrays NULL. Each of those runs the full read.
+  IF v_words IS NULL AND p_league IS NULL AND v_need > 0 THEN
+    v_wallets := ARRAY(SELECT DISTINCT sw.wallet_addr FROM saved_wallets sw
+                       WHERE sw.user_id = p_user_id AND sw.wallet_addr IS NOT NULL);
+    IF cardinality(v_wallets) > 0 THEN
+      WITH held AS MATERIALIZED (
+        SELECT m.wallet_address AS w, m.collection_id AS c, m.edition_key AS e, m.fmv_usd AS f
+        FROM wallet_moments_cache m
+        WHERE m.wallet_address = ANY (v_wallets)
+          AND m.fmv_usd > 0
+          AND (p_collection_id IS NULL OR m.collection_id = p_collection_id)
+      ), floor_ AS MATERIALIZED (
+        SELECT held.f FROM held ORDER BY held.f DESC OFFSET (v_need::bigint * cardinality(v_wallets) - 1) LIMIT 1
+      )
+      SELECT array_agg(k.w), array_agg(k.c), array_agg(k.e), bool_or(k.e IS NULL OR k.c IS NULL), (SELECT floor_.f FROM floor_)
+        INTO v_kw, v_kc, v_ke, v_nokey, v_floor
+      FROM (SELECT DISTINCT held.w, held.c, held.e FROM held WHERE held.f >= (SELECT floor_.f FROM floor_)) k;
+      IF v_nokey THEN
+        v_kw := NULL; v_kc := NULL; v_ke := NULL;
+      END IF;
+    END IF;
   END IF;
 
   RETURN QUERY
@@ -123,9 +161,20 @@ BEGIN
     SELECT wmc.*
     FROM wallet_moments_cache wmc
     JOIN user_wallets uw ON uw.wallet_addr = wmc.wallet_address
-    WHERE wmc.fmv_usd IS NOT NULL AND wmc.fmv_usd > 0
+    WHERE v_ke IS NULL
+      AND wmc.fmv_usd IS NOT NULL AND wmc.fmv_usd > 0
       AND (p_league IS NULL OR wmc.league = p_league)
       AND (p_collection_id IS NULL OR wmc.collection_id = p_collection_id)
+    UNION ALL
+    SELECT h.*
+    FROM unnest(v_kw, v_kc, v_ke) AS k(w, c, e)
+    CROSS JOIN LATERAL (
+      SELECT m.*
+      FROM wallet_moments_cache m
+      WHERE m.wallet_address = k.w AND m.collection_id = k.c AND m.edition_key = k.e
+        AND m.fmv_usd >= v_floor
+      OFFSET 0
+    ) h
   ),
   ranked AS (
     SELECT
@@ -489,6 +538,34 @@ SELECT _assert_eq((SELECT count(*)::text FROM public.get_user_top_owned_moments(
 SELECT _assert_eq((SELECT string_agg(moment_id, ',' ORDER BY moment_id) FROM public.get_user_top_owned_moments(:U1::uuid, 1, NULL, NULL, 'lillard', 1)), NULL, 'offset composes with p_query (1 match, page 2 is empty)');
 SELECT _assert_eq((SELECT moment_id FROM public.get_user_top_owned_moments(:U1::uuid, 1, NULL, NULL, NULL, -5)), 'm1', 'a negative offset is page one, never an error');
 SELECT _assert_eq((SELECT moment_id FROM public.get_user_top_owned_moments(:U1::uuid, 1, NULL, NULL, NULL, NULL)), 'm1', 'a NULL offset is page one');
+
+-- ── 11. the page is chosen from the index first (2026-12-31) ─────────────────
+-- U4 holds under three wallets. t1 is under all three (so three of the dearest rows are ONE Moment),
+-- t2..t6 tie at 70 with serials 6..2, t7 has no edition key, t8/t9 are cheap. Whatever the page size,
+-- the pages must equal the plain ranking of the whole holding.
+\set U4 '''40000000-0000-0000-0000-000000000004'''
+INSERT INTO public.saved_wallets (user_id, wallet_addr) VALUES (:U4::uuid,'v1'), (:U4::uuid,'v2'), (:U4::uuid,'v3'), (:U4::uuid,'v3');
+INSERT INTO public.wallet_moments_cache (wallet_address, moment_id, collection_id, fmv_usd, league, last_seen_at, serial_number, edition_key, player_name)
+  SELECT w, 't1', :TS::uuid, f, 'NBA', now(), 1, 'x1', 'One' FROM (VALUES ('v1', 90), ('v2', 95), ('v3', 85)) q(w, f)
+  UNION ALL SELECT 'v1', 't' || g, :TS::uuid, 70, 'NBA', now(), 8 - g, 'x' || (g % 2), 'Tie' FROM generate_series(2, 6) g
+  UNION ALL SELECT 'v2', 't8', :AD::uuid, 5, 'NFL', now(), 1, 'x8', 'Cheap'
+  UNION ALL SELECT 'v3', 't9', :AD::uuid, 4, 'NFL', now(), 1, 'x9', 'Cheap'
+  -- the same id in ANOTHER collection is another Moment
+  UNION ALL SELECT 'v2', 't1', :AD::uuid, 60, 'NFL', now(), 1, 'x1', 'Twin';
+CREATE FUNCTION pg_temp.pg(p_u uuid, p_l int, p_o int, p_c uuid DEFAULT NULL) RETURNS text LANGUAGE sql AS $$
+  SELECT string_agg(moment_id || '@' || fmv_usd::int, ',' ORDER BY ord)
+  FROM (SELECT moment_id, fmv_usd, row_number() OVER () ord FROM public.get_user_top_owned_moments(p_u, p_l, NULL, p_c, NULL, p_o)) x $$;
+SELECT _assert_eq(pg_temp.pg(:U4::uuid, 1, 0), 't1@95', 'one Moment under three wallets is one row, its dearest copy');
+SELECT _assert_eq(pg_temp.pg(:U4::uuid, 2, 0), 't1@95,t6@70', 'the second place is not lost to the first one''s other copies; the tie goes to the lowest serial');
+SELECT _assert_eq(pg_temp.pg(:U4::uuid, 3, 0), 't1@95,t6@70,t5@70', 'ties at the floor are kept until the order decides');
+SELECT _assert_eq(pg_temp.pg(:U4::uuid, 2, 2), 't5@70,t4@70', 'the second page continues it');
+SELECT _assert_eq(pg_temp.pg(:U4::uuid, 24, 0), 't1@95,t6@70,t5@70,t4@70,t3@70,t2@70,t1@60,t8@5,t9@4', 'a page past the holding is the whole holding');
+SELECT _assert_eq(pg_temp.pg(:U4::uuid, 1, 0, :AD::uuid), 't1@60', 'a collection filter applies before the choice');
+SELECT _assert_eq((SELECT string_agg(moment_id || '@' || fmv_usd::int, ',') FROM public.get_user_top_owned_moments(:U4::uuid, 1, 'NFL', NULL)), 't1@60', 'a league filter is answered by the full read, behind dearer holdings of another league');
+SELECT _assert_eq((SELECT string_agg(pg_temp.pg(:U4::uuid, 1, g), ',' ORDER BY g) FROM generate_series(0, 8) g), pg_temp.pg(:U4::uuid, 24, 0), 'pages of one, end to end, are the whole list');
+INSERT INTO public.wallet_moments_cache (wallet_address, moment_id, collection_id, fmv_usd, last_seen_at, serial_number, edition_key) VALUES
+  ('v1', 't7', :TS::uuid, 80, now(), 1, NULL);
+SELECT _assert_eq(pg_temp.pg(:U4::uuid, 2, 0), 't1@95,t7@80', 'a holding with no edition key is not dropped');
 
 SELECT '✓ get_user_top_owned_moments: all assertions passed' AS result;
 
