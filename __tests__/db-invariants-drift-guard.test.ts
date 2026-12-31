@@ -173,6 +173,22 @@ const PINS = [
     migration: "supabase/migrations/20261231010246_audit_20261230_mfl_price_ladders_read_recent_sales_from_an_index.sql",
   },
   {
+    // Added 2026-12-31. The pack page's lifecycle section: a stored answer must equal the live one, and stand in only while it may.
+    fn: "get_pack_lifecycle_page",
+    test: "supabase/tests/get_pack_lifecycle_page.sql",
+    migration: "supabase/migrations/20261231163807_audit_20261231_topshot_big_pack_lifecycle_is_answered_from_a_stored_copy.sql",
+  },
+  {
+    fn: "refresh_topshot_pack_lifecycle_stored",
+    test: "supabase/tests/get_pack_lifecycle_page.sql",
+    migration: "supabase/migrations/20261231163807_audit_20261231_topshot_big_pack_lifecycle_is_answered_from_a_stored_copy.sql",
+  },
+  {
+    fn: "get_pack_lifecycle_row",
+    test: "supabase/tests/get_pack_lifecycle_page.sql",
+    migration: "supabase/migrations/20261002154837_audit_20261002_get_pack_lifecycle_row_sealed_anti_join_two_steps.sql",
+  },
+  {
     // Added 2026-12-30. The Panini Collection tab: a stored answer must equal the live one, and stand in only while it may.
     fn: "panini_profile_holdings",
     test: "supabase/tests/panini_profile_holdings.sql",

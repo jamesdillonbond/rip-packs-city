@@ -95,7 +95,7 @@ import {
   fetchContainerContents,
 } from "@/lib/pack-dist/fetchers"
 import type { ContainerContents } from "@/lib/pack-dist/container-contents"
-import { withAsOf, depletionTileAsOf, packsRemainingTileAsOf } from "@/lib/pack-dist/as-of"
+import { asOfLabel, withAsOf, depletionTileAsOf, packsRemainingTileAsOf } from "@/lib/pack-dist/as-of"
 import { unsoldAtCloseLabel } from "@/lib/pack-dist/unsold-at-close"
 import { collectionHasDropPool } from "@/lib/packs/drop-pool"
 import { pickTierCounts, observedOpensFloorLabel } from "@/lib/pack-dist/tier-counts"
@@ -2575,7 +2575,7 @@ async function PackStreamedTop({
   // AllDay's v_allday_pack_lifecycle count is complete (on-chain open ingest), and
   // so are Pinnacle's v_pinnacle_pack_lifecycle (91,471 opens = Dapper's index, 10-10)
   // and Golazos' v_golazos_pack_lifecycle (78,830 = the index's total, 10-19).
-  // Top Shot's get_pack_lifecycle_row counts only opens ATTRIBUTED to this dist via
+  // Top Shot's get_pack_lifecycle_page counts only opens ATTRIBUTED to this dist via
   // the pack_rips bridge (partial: ~20% and growing) — NOT the complete open history,
   // which lives in the supply counters shown in the KPI row above (total_opened /
   // Depletion). Label the TS number as the sample it is so it never contradicts them.
@@ -2586,6 +2586,8 @@ async function PackStreamedTop({
   const lcSince = chaseOnlyCapsule
     ? "chaser capsules only"
     : hasCompleteOpenHistory(collection) ? "complete open history" : "attributed rips · sample"
+  // A big Top Shot pack is answered from a copy counted earlier: say when.
+  const lcCountedAt = asOfLabel(lifecycle?.stored_at)
 
   // Modeled-vs-realized reality check
   const reModeled = num(realizedEv?.modeled_gross_ev)
@@ -2631,7 +2633,7 @@ async function PackStreamedTop({
       {showLifecycle && (
         <section style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <span style={{ fontFamily: "var(--font-mono)", fontSize: 10, letterSpacing: "0.18em", textTransform: "uppercase", color: "var(--rpc-text-muted)" }}>
-            Observed pack lifecycle
+            Observed pack lifecycle{lcCountedAt ? ` · ${lcCountedAt}` : ""}
           </span>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 10 }}>
             <KpiCell

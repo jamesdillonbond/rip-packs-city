@@ -284,6 +284,8 @@ export interface PackLifecycleRow {
   realized_pull_value_usd: string | number | null
   avg_realized_value_per_pack: string | number | null
   observed_depletion_pct: string | number | null
+  /** When a stored Top Shot answer was counted; null or absent = computed for this request. */
+  stored_at?: string | null
 }
 
 export interface PackRealizedEvRow {
@@ -459,7 +461,7 @@ export async function fetchDistFallback(
 
 /**
  * Observed pack lifecycle. All Day reads `v_allday_pack_lifecycle` and maps into
- * the shared shape; Top Shot uses the per-dist SECDEF RPC; Disney Pinnacle reads
+ * the shared shape; Top Shot uses the per-dist SECDEF RPC (a stored copy for big packs); Disney Pinnacle reads
  * `v_pinnacle_pack_lifecycle` (2026-10-19). Any OTHER collection has no
  * lifecycle source at all — that is `ok: true` with no data, not a failure.
  */
@@ -583,7 +585,9 @@ export async function fetchPackLifecycle(
   }
   if (collectionSlug !== "nba-top-shot") return { data: null, ok: true }
   const { data, error } = await bounded(
-    db.rpc("get_pack_lifecycle_row", { p_dist_id: distId }).maybeSingle(),
+    // 2026-12-31: a pack with 2,000 opens or more is answered from a stored copy (stored_at says when it was
+    // counted); the live read passed the 5 s bound on those, in the hours before the nightly vacuum.
+    db.rpc("get_pack_lifecycle_page", { p_dist_id: distId }).maybeSingle(),
     "pack_lifecycle",
   )
   if (error) {

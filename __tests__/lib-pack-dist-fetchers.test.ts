@@ -360,13 +360,14 @@ describe("fetchPackLifecycle", () => {
   })
 
   it("Top Shot: reads the per-dist RPC and separates error from absence", async () => {
-    const err = makeDb({ "rpc:get_pack_lifecycle_row": { data: null, error: DB_ERR } })
+    const err = makeDb({ "rpc:get_pack_lifecycle_page": { data: null, error: DB_ERR } })
     expect(await fetchPackLifecycle("nba-top-shot", "1", err.db)).toEqual({ data: null, ok: false })
 
-    const ok = makeDb({ "rpc:get_pack_lifecycle_row": { data: { packs_opened: 7 }, error: null } })
+    const ok = makeDb({ "rpc:get_pack_lifecycle_page": { data: { packs_opened: 7, stored_at: "2026-12-31T17:01:00Z" }, error: null } })
     const res = await fetchPackLifecycle("nba-top-shot", "1", ok.db)
     expect(res.ok).toBe(true)
-    expect(res.data).toMatchObject({ packs_opened: 7 })
+    // The page dates a stored answer, so the stamp has to survive the fetcher.
+    expect(res.data).toMatchObject({ packs_opened: 7, stored_at: "2026-12-31T17:01:00Z" })
   })
 })
 
