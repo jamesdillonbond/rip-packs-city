@@ -25,7 +25,8 @@ export const TOPSHOT_UUID = "95f28a17-224a-4025-96ad-adf8a4c63bfd"
 /** More than this for one wallet in one minute is a bulk move: the walk's work. */
 export const MAX_NEW_IDS = 60
 const READ_CONCURRENCY = 5
-const LOCK_TRIES = 8
+/** How long to wait for a running walk. The largest took 93 s at 9:37 PM PT on 12-30 and a 35 s wait barely outlasted it. */
+export const LOCK_WAIT_TOTAL_MS = 80_000
 const LOCK_WAIT_MS = 5_000
 
 /** One Moment, read from the wallet that holds it. Throws "no nft" when it does not. */
@@ -98,6 +99,8 @@ type Db = any
 export interface NewMomentsDeps {
   read?: (wallet: string, id: string) => Promise<Record<string, string>>
   sleep?: (ms: number) => Promise<void>
+  /** at most this long for a running walk; the caller subtracts what its own run has used */
+  waitMs?: number
 }
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -112,7 +115,8 @@ export async function addNewTopShotMoments(db: Db, wallet: string, ids: string[]
 
   const key = walletBackfillLockKey(TOPSHOT_SLUG, wallet)
   let held = false
-  for (let i = 0; i < LOCK_TRIES && !held; i++) {
+  const tries = 1 + Math.max(0, Math.floor((deps.waitMs ?? LOCK_WAIT_TOTAL_MS) / LOCK_WAIT_MS))
+  for (let i = 0; i < tries && !held; i++) {
     if (i > 0) await sleep(LOCK_WAIT_MS)
     const claim = await claimPipelineLockDetailed(key)
     held = claim.claimed

@@ -65,6 +65,12 @@ describe("addNewTopShotMoments", () => {
     expect(await addNewTopShotMoments(db(), W, ["5"], { read: held, sleep })).toEqual({ added: 0, gone: 0, busy: true, errors: [] })
     expect(m.upsert).not.toHaveBeenCalled()
     expect(m.release).not.toHaveBeenCalled()
+    m.claim.mockClear()
+    await addNewTopShotMoments(db(), W, ["5"], { read: held, sleep, waitMs: 10_000 })
+    expect(m.claim).toHaveBeenCalledTimes(3)
+    m.claim.mockClear()
+    await addNewTopShotMoments(db(), W, ["5"], { read: held, sleep, waitMs: -5 })
+    expect(m.claim).toHaveBeenCalledTimes(1)
   })
   it("a bulk move is left to the walk", async () => {
     expect((await addNewTopShotMoments(db(), W, Array.from({ length: MAX_NEW_IDS + 1 }, (_, i) => String(i)), { read: held, sleep })).added).toBe(0)

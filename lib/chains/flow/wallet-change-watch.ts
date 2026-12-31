@@ -19,7 +19,7 @@
 // in `skipped_blocks`: the 12 h wave covers it.
 
 import { TRADE_WALK_PATH } from "@/lib/chains/flow/saved-wallet-trade-walks"
-import { MAX_NEW_IDS, TOPSHOT_SLUG, TOPSHOT_UUID, addNewTopShotMoments, type NewMomentsResult } from "@/lib/chains/flow/topshot-new-moments"
+import { LOCK_WAIT_TOTAL_MS, MAX_NEW_IDS, TOPSHOT_SLUG, TOPSHOT_UUID, addNewTopShotMoments, type NewMomentsResult } from "@/lib/chains/flow/topshot-new-moments"
 
 const NODE = "https://rest-mainnet.onflow.org/v1"
 export const CURSOR_ID = "wallet_changes"
@@ -61,7 +61,7 @@ export interface WalletChange { w: string; slug: string; kind: Kind; in: number;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any
-export interface WatchDeps { fetchImpl?: typeof fetch; sleep?: (ms: number) => Promise<void>; addNew?: (db: Db, wallet: string, ids: string[]) => Promise<NewMomentsResult> }
+export interface WatchDeps { fetchImpl?: typeof fetch; sleep?: (ms: number) => Promise<void>; addNew?: (db: Db, wallet: string, ids: string[], opts: { waitMs: number }) => Promise<NewMomentsResult> }
 
 export interface WatchResult {
   ok: boolean
@@ -76,6 +76,8 @@ export interface WatchResult {
   /** new Moments added between walks, and the wallets they were read for */
   added: number
   addedWallets: number
+  /** wallets whose running walk outlasted the wait: the next spaced walk brings those Moments */
+  waitedOut: number
   ingests: string[]
   filled: number
   errors: string[]
@@ -204,7 +206,8 @@ async function fill(db: Db, out: WatchResult): Promise<void> {
 }
 
 export async function watchWalletChanges(db: Db, origin: string, deps: WatchDeps = {}): Promise<WatchResult> {
-  const out: WatchResult = { ok: true, from: null, to: null, skippedBlocks: 0, events: 0, wallets: 0, claimed: 0, walked: 0, unanswered: 0, added: 0, addedWallets: 0, ingests: [], filled: 0, errors: [] }
+  const out: WatchResult = { ok: true, from: null, to: null, skippedBlocks: 0, events: 0, wallets: 0, claimed: 0, walked: 0, unanswered: 0, added: 0, addedWallets: 0, waitedOut: 0, ingests: [], filled: 0, errors: [] }
+  const startedAt = Date.now()
   const token = process.env.INGEST_SECRET_TOKEN
   if (!token) return { ...out, ok: false, errors: ["INGEST_SECRET_TOKEN unset"] }
   const doFetch = deps.fetchImpl ?? fetch
@@ -275,9 +278,11 @@ export async function watchWalletChanges(db: Db, origin: string, deps: WatchDeps
       for (const [w, ids] of waiting.filter(([x]) => watched.has(x)).slice(0, NEW_MOMENT_WALLETS_PER_TICK)) {
         work.push((async () => {
           try {
-            const r = await addNew(db, w, ids)
+            // the wait counts from the start of the run, so a slow chain read shortens it (maxDuration 120 s)
+            const r = await addNew(db, w, ids, { waitMs: LOCK_WAIT_TOTAL_MS - (Date.now() - startedAt) })
             out.added += r.added
-            if (!r.busy) out.addedWallets++
+            if (r.busy) out.waitedOut++
+            else out.addedWallets++
             if (r.errors.length) out.errors.push(`new moments: ${r.errors[0]}`)
           } catch (e) {
             out.errors.push(`new moments: ${msg(e)}`)
