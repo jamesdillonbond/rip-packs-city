@@ -29,6 +29,7 @@ import {
   fetchEditionNotableSerials,
   fetchActiveListingAsk,
   fetchSerialSales,
+  serialNftId,
 } from "@/lib/moment-detail/fetchers"
 
 type Payload = { data?: unknown; error?: unknown }
@@ -441,5 +442,16 @@ describe("fetchSerialSales", () => {
     const { db, calls } = makeDb({ sales: { data: [{}], error: null } })
     expect(await fetchSerialSales("28480714", null, db)).toEqual({ rows: [], ok: true })
     expect(calls).toEqual([])
+  })
+})
+
+describe("serialNftId", () => {
+  it("a sold Moment with no holder snapshot is read by the id in its own link (/moment/28480714)", () => {
+    expect(serialNftId(null, "28480714")).toBe("28480714")
+    expect(serialNftId("28480714", "3a73acb0-d047-42eb-9e2c-ce351b7115fa")).toBe("28480714")
+  })
+  it("a uuid or an edition key is not an on-chain id", () => {
+    expect(serialNftId(undefined, "3a73acb0-d047-42eb-9e2c-ce351b7115fa")).toBeNull()
+    expect(serialNftId(null, "ROYALTY:Standard:1")).toBeNull()
   })
 })

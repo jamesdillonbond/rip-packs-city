@@ -41,6 +41,7 @@ import {
   fetchEditionNotableSerials,
   fetchActiveListingAsk,
   fetchSerialSales,
+  serialNftId,
   SERIAL_SALES_LIMIT,
   type SerialSaleRow,
   fetchCandyAsks,
@@ -607,6 +608,7 @@ export default async function MomentPage(
   // serials table that had rendered fine from the other. The badges are now
   // derived from the single read below (mapNotableTagsToSpecialSerials).
   const isCandyColl = e.collection_slug === "candy_mlb"
+  const saleNftId = serialNftId(ss?.nft_id, id)
   const [highOfferRes, parallelsRes, badgesRes, momentBestOfferRes, notableSerialsRes, activeListingAskRes, subSiblingsRes, candyAsksRes, printingAskRes, slabStatsRes, cardSlabRes, serialSalesRes] = await Promise.all([
     fetchHighOffer(e.id),
     fetchParallels(e.id),
@@ -643,8 +645,8 @@ export default async function MomentPage(
     // 2026-11-26: a Candy card's back — the season line for the season the card is from.
     fetchCardSlabStats({ id: e.id, collection_slug: e.collection_slug, set_name: e.set_name, player_names: [e.player_name] }),
     // 2026-12-30: this serial's own sales, so a past owner finds what they paid.
-    r?.kind === "moment" && ss?.nft_id
-      ? fetchSerialSales(ss.nft_id, r?.collection_id ?? null)
+    r?.kind === "moment" && saleNftId
+      ? fetchSerialSales(saleNftId, r?.collection_id ?? null)
       : Promise.resolve({ rows: [] as SerialSaleRow[], ok: true }),
   ])
   const highOffer = highOfferRes.data

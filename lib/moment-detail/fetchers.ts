@@ -517,6 +517,16 @@ export interface SerialSaleRow {
 export const SERIAL_SALES_LIMIT = 10
 
 /**
+ * The on-chain id of the serial a /moment page shows. A Moment sold to a wallet RPC does not track has NO holder
+ * snapshot (serial_specific null, moment_id null), which is exactly the page a past owner opens; the id is then the one
+ * in the URL. A moments-table uuid is not an on-chain id.
+ */
+export function serialNftId(snapshotNftId: string | null | undefined, routeId: string): string | null {
+  if (snapshotNftId) return snapshotNftId
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(routeId) || routeId.includes(":") ? null : routeId
+}
+
+/**
  * THIS serial's own recorded sales, newest first (2026-12-30: a collector opened the page of a Moment he had just sold
  * and asked where to see what he paid; the edition-wide table held the sale but not his 2024 purchase).
  * Scoped by collection: an nft_id is unique only inside one.
