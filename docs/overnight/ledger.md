@@ -12,6 +12,16 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-30 · 5:05 PM PT — ⚡ DB — the MFL price ladders read recent sales from an index, and the Market's listing board reads 62 % fewer pages from disk (Claude Code cloud; Trevor: "Keep going")
+
+- **Why.** After this morning's fix the listing board was the read still passing 8 s on `/mfl/market` (6 in 24 h, all background refreshes; "listings not shown" did not appear in the 24 h error list, so visitors kept the saved copy). The hourly job that stores the ladders also passed its 20 s bound at 2:37 PM PT.
+- **`flow_item_sales_ladder_idx`** (8 MB) holds every column the three ladders read. The 30-day sales read went from 6,339 blocks to 108; `get_mfl_comp_ladder` as a whole from about 5,600 to 108.
+- **`flow_item_sales` is now vacuumed after 1,000 inserts.** The table only gets inserts, and at the default it had not been vacuumed since 11-28, so no recent page counted as all-visible and an index-only read was impossible for the rows that matter. It ran by itself within a minute.
+- **`get_mfl_fresh_age_ladder` takes age at mint from `mfl_player_facets`**, with `flow_items` as the fallback for a Player minted since that copy's daily refresh. Equal for all 423,919 Players; same 950 rows over five windows before and after.
+- **Board, cold:** 9,691 pages from disk in 6.4 s before, 3,686 after (3.6 s of disk time). One sample each. It is not free: under a storage stall it can still pass 8 s. What is left is the catalogue read for each open listing and the age lookups.
+- Migration `20261231010246`; test `supabase/tests/get_mfl_fresh_age_ladder.sql` (a planted defect, no fallback, fails it).
+- **Revert:** in the migration's header.
+
 ### 2026-12-30 · 10:07 AM PT — ⚡ DB — the MFL Market's status line no longer reads the Player catalogue; four settled queue items are retired (Claude Code cloud; Trevor 10:00 AM: "Do all you can")
 
 - **`get_mfl_listings_status` counts the open listings without the `flow_items` join** (migration `20261230180255`). It read each Player's name and art only to count rows: 1,939 ms with 3,075 pages from disk before; the new count is 23 ms with its pages in memory, and 539 ms with 749 pages from disk when read cold at 11:01 AM. Same counts for eight age windows on production before the apply (1,143 open), same JSON and permissions after.
