@@ -25,3 +25,7 @@ Gateway durations, 24 h to 9:25 AM PT:
 - **Player list (`get_mfl_player_catalog`):** 5,271 calls, average 0.4 s, 17 past 5 s, 4 past 8 s (9:34 and 9:35 PM on 12-30, 7:19 and 9:09 AM on 12-31).
 - **Cause:** the list walks `mfl_player_facets_rating (overall DESC, nft_id)`, which holds neither position nor age, so a filtered search opens the table row of every Player it passes. Goalkeepers aged 20 or under, third page: 5,118 rows opened to show 51, 4,457 of the read's 4,923 blocks. On a busy disk that is what passes 8 s. The name and holder lookups are cheap (466 blocks).
 - **Fix, not applied:** rebuild that index as `(overall DESC, nft_id) INCLUDE (positions, age_at_mint)` so the filter is answered inside the index. 423,919 rows. A new index for MFL is Trevor's call (focus.md).
+
+## ✅ RESOLVED 2026-12-31 10:31 AM PT (Claude Code; Trevor: "Do what you think is best")
+
+The index was replaced (`20261231183048`) and the table is now vacuumed after each daily refresh (`20261231183121`). Same answers on six filter combinations. Goalkeepers aged 20 or under, page 3: 6,342 → 1,950 blocks. Strikers aged 18 or under, page 100: 264,641 → 6,131. If `[flow-items/mfl-player-catalog]` still passes 8 s after this, the cause is not the filter.

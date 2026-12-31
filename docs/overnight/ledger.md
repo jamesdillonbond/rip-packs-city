@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-31 · 10:34 AM PT — 🗄 migrations — The MFL player list answers its position and age filters inside its index (Claude Code; Trevor "Do what you think is best")
+
+- **Index (`20261231183048`, applied 10:30 AM PT):** `mfl_player_facets_rating_filters`, which also holds position and age, replaces `mfl_player_facets_rating`. 33.5 MB, was 18.8 MB. Only the player list read the old one.
+- **Vacuum (`20261231183121`, applied 10:31 AM PT):** `mfl_player_facets` is vacuumed once 500 rows are dead, so after each daily refresh. Without it the index alone gave less than half the gain: pages the refresh had touched were still opened.
+- **Measured, blocks per call:** goalkeepers aged 20 or under, page 3: 6,342 → 1,950. Strikers aged 18 or under, page 100: 264,641 → 6,131. Six filter combinations gave identical answers before and after.
+- **Closes** the 8:33 AM PT MFL Market filing. This was the open MFL index question in focus.md; the 4:29 to 4:37 AM PT schedule moves there are still Trevor's.
+- **After the entry below:** the insider count's 10:26 AM PT live sample came back counted, the first All Day success in 12 samples; the week-old price search has had no error since 9:28 AM PT (last run 5.0 s).
+- **Revert:** in each migration's header.
+
 ### 2026-12-31 · 10:29 AM PT — 🖥 CODE — what the last 30 days of sales made, above Transaction History; faster pack costs prepared, NOT applied (Cowork cloud; Trevor 9:48 AM: "Keep going")
 
 - **New:** tiles above Transaction History (All and Sells): sold in 30 days, number of sales, profit on the sales with a known cost. Follows @BasketballPurposes' "hard cost" ask. `lib/wallet/sale-summary.ts` sums the same rows and costs the list shows (`/api/wallet/transaction-history?summary=1`). No profit figure if any cost could not be read; above 1,000 sales in 30 days (one saved wallet) it says "Newest 1,000 sales".
