@@ -1240,7 +1240,7 @@ const PINS = [
     fn: "get_top_sales",
     test: "supabase/tests/get_top_sales.sql",
     migration:
-      "supabase/migrations/20261224063600_audit_20261223_get_top_sales_gates_the_original_read_through_its_limit.sql",
+      "supabase/migrations/20261231194251_audit_20261231_get_top_sales_picks_from_the_index.sql",
   },
   {
     // Added 2026-12-23. The set page's "Recent sales" read had no pin through
@@ -2452,7 +2452,7 @@ const PINS = [
     // returned page (MATERIALIZED page CTE); rows and order unchanged.
     // Repointed 2026-12-13: with no name filter the wallet rows are cut to offset+limit BEFORE the editions /
     // Pinnacle joins (wallet_top), and statement_timeout is 30s — whales' Trophy picker failed at 8 s.
-    migration: "supabase/migrations/20261214051221_audit_20261213_top_owned_moments_page_before_joins.sql",
+    migration: "supabase/migrations/20261231194918_audit_20261231_top_owned_moments_chooses_from_the_index.sql",
   },
   {
     fn: "get_trophy_slab_data",

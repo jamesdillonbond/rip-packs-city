@@ -123,13 +123,15 @@ describe("GET /api/analytics/fmv/liquidity-distribution", () => {
   const LONG = "public, max-age=0, s-maxage=600, stale-while-revalidate=1200"
 
   it("a failed fresh read answers the last counts with the time THEY were read, kept one minute at the CDN", async () => {
-    kept.value = answer(MAX_KEPT_AGE_MS / 60_000 + 120, 111)
+    // Halfway between the two limits. It was 120 min past the first, which became the second limit to the
+    // millisecond when MAX_KEPT_AGE_MS went to four hours, so the test failed whenever 1 ms went by (CI, 2026-12-31).
+    kept.value = answer((MAX_KEPT_AGE_MS + LAST_ANSWER_MS) / 2 / 60_000, 111)
     rpc.error = TIMEOUT
     const res = await GET(req("?collections=topshot"))
     expect(res.status).toBe(200)
     const body = await res.json()
     expect(body.rows[0].l5).toBe(111)
-    // Three hours old and it says so: the panel prints this time.
+    // Past its last day and it says so: the panel prints this time.
     expect(body.as_of).toBe(kept.value.as_of)
     expect(Date.now() - Date.parse(body.as_of)).toBeGreaterThan(MAX_KEPT_AGE_MS)
     // The next request must reach the database again, not a CDN copy for half an hour.
