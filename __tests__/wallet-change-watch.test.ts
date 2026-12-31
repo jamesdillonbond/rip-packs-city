@@ -9,18 +9,19 @@ const ORIGIN = "https://www.rippackscity.com"
 const W = "0x10c3e0e964452821"
 const X = "0xaaaaaaaaaaaaaaaa"
 const AT = "2026-12-29T18:00:00Z"
-const event = (dir: "to" | "from", wallet: string | null, tx = "t1") => ({
+const event = (dir: "to" | "from", wallet: string | null, tx = "t1", id = "5") => ({
   transaction_id: tx,
-  payload: Buffer.from(JSON.stringify({ value: { fields: [{ name: "id", value: { value: "5", type: "UInt64" } }, { name: dir, value: { type: "Optional", value: wallet ? { type: "Address", value: wallet } : null } }] } })).toString("base64"),
+  payload: Buffer.from(JSON.stringify({ value: { fields: [{ name: "id", value: { value: id, type: "UInt64" } }, { name: dir, value: { type: "Optional", value: wallet ? { type: "Address", value: wallet } : null } }] } })).toString("base64"),
 })
 
 /** The chain (events by type), our own routes, and the database, in one place. */
-function world(o: { head?: number; events?: Record<string, unknown[]>; cursors?: Record<string, number>; due?: unknown[]; status?: (url: string) => number; short?: boolean; rpcError?: string; queued?: unknown; cursorWriteError?: boolean } = {}) {
+function world(o: { head?: number; events?: Record<string, unknown[]>; cursors?: Record<string, number>; due?: unknown[]; status?: (url: string) => number; short?: boolean; rpcError?: string; queued?: unknown; cursorWriteError?: boolean; watched?: string[]; watchedError?: boolean; addErrors?: string[] } = {}) {
   const head = o.head ?? 10_000
   const posts: Array<{ url: string; body: unknown; auth: string | null }> = []
   const reads: string[] = []
   const rpcs: Array<{ name: string; args: Record<string, unknown> }> = []
   const written: unknown[] = []
+  const added: Array<[string, string[]]> = []
   const fetchImpl = (async (url: string, init?: RequestInit) => {
     const status = o.status?.(url) ?? 200
     const reply = (j: unknown) => ({ ok: status < 400, status, json: async () => j })
@@ -37,7 +38,9 @@ function world(o: { head?: number; events?: Record<string, unknown[]>; cursors?:
     return reply(blocks)
   }) as unknown as typeof fetch
   const db = {
-    from: () => ({
+    from: (table: string) => table === "wallet_change_queue" ? { select: () => ({ eq: () => ({ in: async (_c: string, ws: string[]) => (o.watchedError
+      ? { data: null, error: { message: "down" } }
+      : { data: ws.filter((w) => (o.watched ?? []).includes(w)).map((wallet) => ({ wallet })), error: null }) }) }) } : ({
       select: () => ({ in: async (_c: string, ids: string[]) => ({ data: ids.filter((i) => o.cursors?.[i] != null).map((id) => ({ id, last_processed_block: String(o.cursors![id]) })), error: null }) }),
       upsert: async (row: unknown) => (o.cursorWriteError ? { error: { message: "nope" } } : (written.push(row), { error: null })),
     }),
@@ -49,7 +52,8 @@ function world(o: { head?: number; events?: Record<string, unknown[]>; cursors?:
       return { data: { groups: 1, asked: 1, filled: 2 }, error: null }
     },
   }
-  return { db, posts, reads, rpcs, written, run: () => watchWalletChanges(db, ORIGIN, { fetchImpl, sleep: async () => {} }) }
+  const addNew = async (_db: unknown, w: string, ids: string[]) => { added.push([w, ids]); return { added: ids.length, gone: 0, busy: false, errors: o.addErrors ?? [] } }
+  return { db, posts, reads, rpcs, written, added, run: () => watchWalletChanges(db, ORIGIN, { fetchImpl, sleep: async () => {}, addNew }) }
 }
 const cursorAt = (n: number) => ({ [CURSOR_ID]: n })
 
@@ -87,6 +91,29 @@ describe("watchWalletChanges", () => {
     expect(r).toMatchObject({ ok: true, wallets: 1, claimed: 2, walked: 2, filled: 2 })
     // the origins are filled in after the walks, never before
     expect(w.rpcs.at(-1)!.name).toBe("fill_recent_arrivals")
+  })
+
+  it("a Top Shot wallet whose walk is not due has only its new Moments read; one being walked, or nobody's, does not", async () => {
+    const Y = "0xbbbbbbbbbbbbbbbb"
+    const events = {
+      "A.0b2a3299cc857e29.TopShot.Deposit": [event("to", W, "a", "11"), event("to", W, "b", "12"), event("to", X, "c", "13"), event("to", Y, "d", "14")],
+      "A.0b2a3299cc857e29.TopShot.Withdraw": [event("from", W, "e", "15")],
+      "A.e4cf4bdc1751c65d.AllDay.Deposit": [event("to", W, "f", "16")],
+    }
+    const queued = { wallets: 2, moments: [], packs: [] }
+    const w = world({ cursors: cursorAt(9_990), events, queued, watched: [W, X], due: [{ wallet: X, collection_slug: "nba_top_shot" }] })
+    expect(await w.run()).toMatchObject({ ok: true, claimed: 1, walked: 1, added: 2, addedWallets: 1 })
+    expect(w.added).toEqual([[W, ["11", "12"]]])
+    expect(w.rpcs.at(-1)!.name).toBe("fill_recent_arrivals")
+    // nobody watched moved: no lookup, no read
+    const quiet = world({ cursors: cursorAt(9_990), events, watched: [W] })
+    await quiet.run()
+    expect(quiet.added).toEqual([])
+    // a failure is named and costs nothing else
+    const bad = world({ cursors: cursorAt(9_990), events, queued, watchedError: true })
+    expect(await bad.run()).toMatchObject({ ok: false, errors: ["new moments: down"], to: 10_000 })
+    const lost = world({ cursors: cursorAt(9_990), events, queued, watched: [W], addErrors: ["11: HTTP 503"] })
+    expect(await lost.run()).toMatchObject({ ok: false, errors: ["new moments: 11: HTTP 503"] })
   })
 
   it("runs the sale and pack records behind what moved, unless they have already read that far", async () => {

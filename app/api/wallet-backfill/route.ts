@@ -29,6 +29,7 @@ import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat"
 import { bearerMatches } from "@/lib/auth/bearer-secret"
 import { dispatchContinuation, type ContinuationDispatch } from "@/lib/chains/flow/wallet-backfill-continuation"
 import { enqueueResume } from "@/lib/chains/flow/wallet-backfill-resume"
+import { readTopShotMoment, topShotRow } from "@/lib/chains/flow/topshot-new-moments"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 300
@@ -79,37 +80,6 @@ async function getOwnedMomentIds(wallet: string): Promise<number[]> {
     args: (arg: any) => [arg(wallet, t.Address)],
   })
   return Array.isArray(result) ? (result as number[]) : []
-}
-
-async function getMomentMetadata(wallet: string, id: number): Promise<Record<string, string>> {
-  const cadence = `
-    import TopShot from 0x0b2a3299cc857e29
-    import MetadataViews from 0x1d7e57aa55817448
-    access(all)
-    fun main(address: Address, id: UInt64): {String:String} {
-      let acct = getAccount(address)
-      let col = acct.capabilities.borrow<&{TopShot.MomentCollectionPublic}>(/public/MomentCollection)
-        ?? panic("no collection")
-      let nft = col.borrowMoment(id:id) ?? panic("no nft")
-      let view = nft.resolveView(Type<TopShot.TopShotMomentMetadataView>()) ?? panic("no metadata")
-      let data = view as! TopShot.TopShotMomentMetadataView
-      return {
-        "player": data.fullName ?? "",
-        "team": data.teamAtMoment ?? "",
-        "setName": data.setName ?? "",
-        "series": data.seriesNumber?.toString() ?? "",
-        "serial": data.serialNumber.toString(),
-        "mint": data.numMomentsInEdition?.toString() ?? "",
-        "playID": data.playID.toString(),
-        "setID": data.setID.toString()
-      }
-    }
-  `
-  const result = await fcl.query({
-    cadence,
-    args: (arg: any) => [arg(wallet, t.Address), arg(String(id), t.UInt64)],
-  })
-  return result as Record<string, string>
 }
 
 async function mapWithConcurrency<T, R>(
@@ -430,7 +400,7 @@ async function runBackfill(
 
       const metadataResults = await mapWithConcurrency(batch, CONCURRENCY, async (id) => {
         try {
-          return await getMomentMetadata(wallet, id)
+          return await readTopShotMoment(wallet, id)
         } catch (err) {
           console.warn(
             `[wallet-backfill] meta fail momentId=${id} wallet=${wallet.slice(0, 10)} reason=${
@@ -446,26 +416,7 @@ async function runBackfill(
         if (!meta) continue
         totalFetched++
 
-        const setID = meta.setID ?? null
-        const playID = meta.playID ?? null
-        const editionKey = setID && playID ? `${setID}:${playID}` : ""
-        const serial = meta.serial ? parseInt(meta.serial, 10) : null
-        const seriesNum = meta.series ? parseInt(meta.series, 10) : null
-
-        allRows.push({
-          wallet_address: wallet,
-          collection_id: NBA_TOP_SHOT_UUID,
-          moment_id: String(batch[i]),
-          edition_key: editionKey,
-          serial_number: Number.isFinite(serial) ? serial : null,
-          player_name: meta.player || null,
-          set_name: meta.setName || null,
-          tier: null,
-          series_number: Number.isFinite(seriesNum) ? seriesNum : null,
-          acquired_at: null,
-          fmv_usd: null,
-          last_seen_at: now,
-        })
+        allRows.push(topShotRow(wallet, batch[i], meta, now))
       }
 
       // Flush in flight whenever we cross the chunk threshold so partial

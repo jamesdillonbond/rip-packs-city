@@ -11,13 +11,15 @@
 // ⛔ An event is a reason to LOOK, never a binder row: the walk reads the chain and decides.
 //
 // COST. 20 small public reads a minute (about 45 ms each) and one indexed write. Walks run only for wallets that changed,
-// spaced by size in claim_wallet_change_walks().
+// spaced by size in claim_wallet_change_walks(). A Top Shot wallet whose walk is not due yet has just the Moments that arrived
+// read by id (topshot-new-moments.ts), so a second pack does not wait out the spacing.
 //
 // THE CURSOR (event_cursor 'wallet_changes') moves only when every read of the range succeeded AND the wallets were
 // queued, so a failed minute is read again. After an outage longer than MAX_BLOCKS the older part is skipped and counted
 // in `skipped_blocks`: the 12 h wave covers it.
 
 import { TRADE_WALK_PATH } from "@/lib/chains/flow/saved-wallet-trade-walks"
+import { MAX_NEW_IDS, TOPSHOT_SLUG, TOPSHOT_UUID, addNewTopShotMoments, type NewMomentsResult } from "@/lib/chains/flow/topshot-new-moments"
 
 const NODE = "https://rest-mainnet.onflow.org/v1"
 export const CURSOR_ID = "wallet_changes"
@@ -27,6 +29,8 @@ export const WINDOW = 250
 export const MAX_BLOCKS = 1_000
 export const WALKS_PER_TICK = 6
 export const WALK_WAIT_MS = 50_000
+/** Wallets a minute whose new Top Shot Moments are read by id because their walk is not due. */
+export const NEW_MOMENT_WALLETS_PER_TICK = 6
 const READ_CONCURRENCY = 5
 /** Pack purchases and openings (Top Shot, and All Day purchases). Every 15 minutes on its own schedule. */
 export const PACK_INGEST_URL = "https://pack-events-ingest.tdillonbond.workers.dev/"
@@ -57,7 +61,7 @@ export interface WalletChange { w: string; slug: string; kind: Kind; in: number;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any
-export interface WatchDeps { fetchImpl?: typeof fetch; sleep?: (ms: number) => Promise<void> }
+export interface WatchDeps { fetchImpl?: typeof fetch; sleep?: (ms: number) => Promise<void>; addNew?: (db: Db, wallet: string, ids: string[]) => Promise<NewMomentsResult> }
 
 export interface WatchResult {
   ok: boolean
@@ -69,12 +73,15 @@ export interface WatchResult {
   claimed: number
   walked: number
   unanswered: number
+  /** new Moments added between walks, and the wallets they were read for */
+  added: number
+  addedWallets: number
   ingests: string[]
   filled: number
   errors: string[]
 }
 
-const msg = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 160)
+const msg = (e: unknown) => String((e as { message?: unknown } | null)?.message ?? e).slice(0, 160)
 
 async function getJson(url: string, deps: WatchDeps): Promise<unknown> {
   const doFetch = deps.fetchImpl ?? fetch
@@ -102,14 +109,15 @@ export async function sealedHeight(deps: WatchDeps = {}): Promise<number> {
 }
 
 interface RawBlock { block_height?: string; block_timestamp?: string; events?: Array<{ transaction_id?: string; payload?: string }> }
-interface Seen { slug: string; kind: Kind; dir: "in" | "out" | "opened"; wallet: string | null; tx: string; at: string }
+interface Seen { slug: string; kind: Kind; dir: "in" | "out" | "opened"; wallet: string | null; tx: string; at: string; id?: string | null }
 
-/** `to` / `from` of a Deposit / Withdraw. null = the item came from or went to no account. */
-function addressOf(payload: string): string | null {
+/** `to` / `from` and the item id of a Deposit / Withdraw. A null wallet = the item came from or went to no account. */
+function movedOf(payload: string): { wallet: string | null; id: string | null } {
   const f = JSON.parse(Buffer.from(payload, "base64").toString("utf8"))?.value?.fields as Array<{ name: string; value: { value: unknown } }> | undefined
   if (!Array.isArray(f)) throw new Error("event without fields")
   const v = f.find((x) => x.name === "to" || x.name === "from")?.value?.value as { value?: string } | null | undefined
-  return typeof v?.value === "string" ? v.value.toLowerCase() : null // solana-lower: flow-only
+  const id = f.find((x) => x.name === "id")?.value?.value
+  return { wallet: typeof v?.value === "string" ? v.value.toLowerCase() : null, id: typeof id === "string" ? id : null } // solana-lower: flow-only
 }
 
 async function readWindow(s: Source, dir: Seen["dir"], lo: number, hi: number, deps: WatchDeps): Promise<Seen[]> {
@@ -121,7 +129,7 @@ async function readWindow(s: Source, dir: Seen["dir"], lo: number, hi: number, d
   const out: Seen[] = []
   for (const b of j as RawBlock[]) {
     for (const e of b.events ?? []) {
-      out.push({ slug: s.slug, kind: s.kind, dir, wallet: dir === "opened" ? null : addressOf(e.payload ?? ""), tx: e.transaction_id ?? "", at: b.block_timestamp ?? "" })
+      out.push({ slug: s.slug, kind: s.kind, dir, ...(dir === "opened" ? { wallet: null } : movedOf(e.payload ?? "")), tx: e.transaction_id ?? "", at: b.block_timestamp ?? "" })
     }
   }
   return out
@@ -151,7 +159,7 @@ export function groupChanges(seen: Seen[]): WalletChange[] {
   return [...by.values()]
 }
 
-export async function readChanges(lo: number, hi: number, deps: WatchDeps = {}): Promise<{ changes: WalletChange[]; events: number }> {
+export async function readChanges(lo: number, hi: number, deps: WatchDeps = {}): Promise<{ changes: WalletChange[]; events: number; newTopShot: Map<string, string[]> }> {
   const jobs: Array<() => Promise<Seen[]>> = []
   for (let a = lo; a <= hi; a += WINDOW) {
     const b = Math.min(a + WINDOW - 1, hi)
@@ -164,13 +172,29 @@ export async function readChanges(lo: number, hi: number, deps: WatchDeps = {}):
   await Promise.all(Array.from({ length: Math.min(READ_CONCURRENCY, jobs.length) }, async () => {
     while (next < jobs.length) seen.push(...(await jobs[next++]()))
   }))
-  return { changes: groupChanges(seen), events: seen.length }
+  const newTopShot = new Map<string, string[]>()
+  for (const e of seen) {
+    if (e.slug !== TOPSHOT_SLUG || e.kind !== "moment" || e.dir !== "in" || !e.wallet || !e.id) continue
+    newTopShot.set(e.wallet, [...(newTopShot.get(e.wallet) ?? []), e.id])
+  }
+  return { changes: groupChanges(seen), events: seen.length, newTopShot }
 }
 
 async function cursorOf(db: Db, ids: string[]): Promise<Map<string, number>> {
   const { data, error } = await db.from("event_cursor").select("id, last_processed_block").in("id", ids)
   if (error) throw new Error(`cursor read: ${error.message}`)
   return new Map((data ?? []).map((r: { id: string; last_processed_block: number | string }) => [r.id, Number(r.last_processed_block)]))
+}
+
+/** Of these wallets, the ones somebody saved or follows: queue_wallet_changes keeps a queue row only for those. */
+async function watchedAmong(db: Db, wallets: string[]): Promise<Set<string>> {
+  const out = new Set<string>()
+  for (let i = 0; i < wallets.length; i += 100) {
+    const { data, error } = await db.from("wallet_change_queue").select("wallet").eq("collection_id", TOPSHOT_UUID).in("wallet", wallets.slice(i, i + 100))
+    if (error) throw error
+    for (const r of (data ?? []) as Array<{ wallet: string }>) out.add(r.wallet)
+  }
+  return out
 }
 
 async function fill(db: Db, out: WatchResult): Promise<void> {
@@ -180,7 +204,7 @@ async function fill(db: Db, out: WatchResult): Promise<void> {
 }
 
 export async function watchWalletChanges(db: Db, origin: string, deps: WatchDeps = {}): Promise<WatchResult> {
-  const out: WatchResult = { ok: true, from: null, to: null, skippedBlocks: 0, events: 0, wallets: 0, claimed: 0, walked: 0, unanswered: 0, ingests: [], filled: 0, errors: [] }
+  const out: WatchResult = { ok: true, from: null, to: null, skippedBlocks: 0, events: 0, wallets: 0, claimed: 0, walked: 0, unanswered: 0, added: 0, addedWallets: 0, ingests: [], filled: 0, errors: [] }
   const token = process.env.INGEST_SECRET_TOKEN
   if (!token) return { ...out, ok: false, errors: ["INGEST_SECRET_TOKEN unset"] }
   const doFetch = deps.fetchImpl ?? fetch
@@ -193,6 +217,7 @@ export async function watchWalletChanges(db: Db, origin: string, deps: WatchDeps
 
   // 1. What changed. Its own try: a chain read that failed must not stop the walks already owed.
   let moved: { moments: string[]; packs: string[] } = { moments: [], packs: [] }
+  let arrived = new Map<string, string[]>()
   try {
     const head = await sealedHeight(deps)
     const cur = (await cursorOf(db, [CURSOR_ID])).get(CURSOR_ID)
@@ -204,12 +229,13 @@ export async function watchWalletChanges(db: Db, origin: string, deps: WatchDeps
     }
     if (lo <= head) {
       out.from = lo
-      const { changes, events } = await readChanges(lo, head, deps)
+      const { changes, events, newTopShot } = await readChanges(lo, head, deps)
       out.events = events
       const { data, error } = await db.rpc("queue_wallet_changes", { p_events: changes })
       if (error || !data) throw new Error(`queue: ${error?.message ?? "no answer"}`)
       out.wallets = Number(data.wallets) || 0
       moved = { moments: Array.isArray(data.moments) ? data.moments : [], packs: Array.isArray(data.packs) ? data.packs : [] }
+      if (out.wallets > 0) arrived = newTopShot
       const { error: curErr } = await db.from("event_cursor").upsert({ id: CURSOR_ID, last_processed_block: head, updated_at: new Date().toISOString() }, { onConflict: "id" })
       if (curErr) throw new Error(`cursor write: ${curErr.message}`)
       out.to = head
@@ -237,6 +263,30 @@ export async function watchWalletChanges(db: Db, origin: string, deps: WatchDeps
         else out.errors.push(`walk ${r.collection_slug}: ${msg(e)}`)
       }
     })())
+  }
+  // A Top Shot wallet that received Moments and is not walked this minute: read those Moments alone. (A row the walk of a
+  // moment ago already wrote is simply read again.) What this misses, the spaced walk brings.
+  const walking = new Set(rows.filter((r) => r.collection_slug === TOPSHOT_SLUG).map((r) => r.wallet))
+  const waiting = [...arrived].filter(([w, ids]) => !walking.has(w) && ids.length <= MAX_NEW_IDS)
+  if (waiting.length > 0) {
+    try {
+      const watched = await watchedAmong(db, waiting.map(([w]) => w))
+      const addNew = deps.addNew ?? addNewTopShotMoments
+      for (const [w, ids] of waiting.filter(([x]) => watched.has(x)).slice(0, NEW_MOMENT_WALLETS_PER_TICK)) {
+        work.push((async () => {
+          try {
+            const r = await addNew(db, w, ids)
+            out.added += r.added
+            if (!r.busy) out.addedWallets++
+            if (r.errors.length) out.errors.push(`new moments: ${r.errors[0]}`)
+          } catch (e) {
+            out.errors.push(`new moments: ${msg(e)}`)
+          }
+        })())
+      }
+    } catch (e) {
+      out.errors.push(`new moments: ${msg(e)}`)
+    }
   }
   const ingest = (name: string, url: string) => work.push((async () => {
     try {
