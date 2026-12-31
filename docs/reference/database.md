@@ -3779,3 +3779,6 @@ Two reads, both among the most frequent to run past their limit after a deploy. 
 - **CI runs Postgres 18 and production runs 17.6.** A cast guarded by a `WHERE` can pass on one and fail on the other; put the guard in the expression (`CASE`).
 
 - ⛔ **`moment_acquisitions` alone is not what a wallet paid (2026-12-30).** It is filled for Moments a wallet HOLDS, so a Moment bought and sold between fills has no row. The wallet's own purchase row in `sales` (`buyer_address` = the wallet, same `nft_id` + `collection_id`, at or before the sale) had all 34 of one collector's recent sales against 17. Use `lib/wallet/sale-costs.ts`; take the NEWEST way in at or before the sale, never a later purchase, and never read a missing row as $0.
+
+- ⛔ **A lookup that pages a newest-first list and gives up has not found "none" (2026-12-31).** A sold pack's cost was searched for in the 600 newest sold packs, and a pack beyond them read "Cost not on file". If the page cap ended the search, the answer is "not read". Better, ask by id.
+- **A wallet-wide function called for one page of rows needs an id filter on its base reads**, not a bigger limit: `(p_ids IS NULL OR key = ANY (p_ids))` beside the wallet condition. In PL/pgSQL it becomes an index condition (custom plan, checked over ten calls in one session); in a SQL-language function it does not (see 2026-12-26 above).

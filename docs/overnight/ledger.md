@@ -12,6 +12,16 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-31 · 10:29 AM PT — 🖥 CODE — what the last 30 days of sales made, above Transaction History; faster pack costs prepared, NOT applied (Cowork cloud; Trevor 9:48 AM: "Keep going")
+
+- **New:** tiles above Transaction History (All and Sells): sold in 30 days, number of sales, profit on the sales with a known cost. Follows @BasketballPurposes' "hard cost" ask. `lib/wallet/sale-summary.ts` sums the same rows and costs the list shows (`/api/wallet/transaction-history?summary=1`). No profit figure if any cost could not be read; above 1,000 sales in 30 days (one saved wallet) it says "Newest 1,000 sales".
+- **Found:** a sold pack's cost was looked up in the wallet's 600 newest sold packs. 14 saved wallets have sold more, and their older sales read "Cost not on file" though nobody had looked. Now "didn't load". Those wallets' lookups are also slow: 18 to 23 s from a cold cache against a 6 s limit, so on a first visit even new sales can miss their pack costs.
+- **Prepared, NOT applied:** `get_wallet_pack_history` v52, a new `p_pack_ids` that reads only the packs on the page. Five wallets, 700 packs compared on production in rolled-back probes: every key of every row equal, 0.2 to 4.0 s against 5 to 23 s; ten calls in one session keep the fast plan. DB invariants V52 (53 packs) fail with any row filter removed; the apply script was rehearsed on a scratch database and refuses if the function has changed.
+- **To apply:** run `docs/pending-sql/20261231-sold-pack-costs-by-id.sql`, `git apply` the `.patch`, rename the migration (here and in the drift guard) to the applied version, then push. The new code needs the new parameter: apply first.
+- **Corrects** the 9:25 AM entry: `packs-ticket-price.test.ts` holds 6 tests, not 7.
+- **Checked 9:50 AM:** All Day copies-left EV 955 drops, withheld 36; that walk completes just after midnight. Special serials read on 1,144 Top Shot drops.
+- **Revert:** `git revert` "Transaction History shows what the last 30 days of sales made".
+
 ### 2026-12-31 · 10:19 AM PT — 🔎 SEO — ~55K pages with no search clicks are noindex and out of the sitemap, after search impressions fell ~90 % (Claude Code cloud; Trevor: "Do what you think is best")
 
 - **Read in Search Console (Trevor's Chrome):** ~75 impressions a day → ~5 around 12-11/12-12, inside Google's December core update (12-02 → 12-18). The home page held; pages with an impression went from 1,000+ to 20. No manual action, no 403/429 in Google's crawl responses. Cause probable, not proven. Crawling fell from thousands a day to ~100 on 11-20, before the updates; unexplained.
