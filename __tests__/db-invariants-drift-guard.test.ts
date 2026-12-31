@@ -183,7 +183,8 @@ const PINS = [
     // Added 2026-12-30. Declared beside the status line so the two copies of the "open" filter are compared.
     fn: "get_mfl_open_listings",
     test: "supabase/tests/get_mfl_listings_status.sql",
-    migration: "supabase/migrations/20261206192207_audit_20261206_mfl_listings_three_day_census.sql",
+    migration:
+      "supabase/migrations/20261231013249_audit_20261230_mfl_open_listings_take_names_and_ratings_from_the_listing_copy.sql",
   },
   {
     // Added 2026-12-24 (new). Which open MFL listings answer a price alert: the page's count and the dispatcher share it.
