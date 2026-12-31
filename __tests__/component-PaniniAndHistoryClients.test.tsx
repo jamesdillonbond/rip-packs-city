@@ -78,6 +78,22 @@ describe("TransactionHistoryClient — the three-state ladder", () => {
     await waitFor(() => expect(document.body.textContent).toMatch(/Damian Lillard/))
   })
 
+  // 2026-12-30 — @BasketballPurposes: "I see my tx history but not my hard cost".
+  it("a sold row shows what was paid and the profit; a failed cost read says so and claims nothing", async () => {
+    const SOLD = { ...EVENT, kind: "moment_sell" as const, title: "Herbert Jones #10102", amount_usd: 0.97 }
+    const body = (events: unknown[], costs_failed: boolean) => ({ wallet: "0xmine", kind_filter: "all", limit: 50, offset: 0, total_count: events.length, events, costs_failed })
+    vi.stubGlobal("fetch", routed({ ok: true, body: body([{ ...SOLD, cost: { kind: "paid", usd: 0.34, acquired_at: "2024-12-08T06:08:58Z" } }], false) }))
+    render(<TransactionHistoryClient />)
+    await waitFor(() => expect(document.body.textContent).toMatch(/Herbert Jones #10102/))
+    expect(document.body.textContent).toContain("Paid $0.34 · +$0.63")
+    expect(document.body.textContent).not.toMatch(/didn't load/)
+    cleanup()
+    vi.stubGlobal("fetch", routed({ ok: true, body: body([SOLD], true) }))
+    render(<TransactionHistoryClient />)
+    await waitFor(() => expect(document.body.textContent).toMatch(/Some of what you paid didn't load/))
+    expect(document.body.textContent).not.toMatch(/not on file|Paid \$/)
+  })
+
   // 2026-09-24 — a pack that came from the collection's own contract
   // (pack_purchases.event_kind = primary_withdraw: drops, rewards, set-completion
   // packs) is RECEIVED, not bought from "0x0b2a…7e29" for "—".

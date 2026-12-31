@@ -40,6 +40,9 @@ import {
   fetchBadges,
   fetchEditionNotableSerials,
   fetchActiveListingAsk,
+  fetchSerialSales,
+  SERIAL_SALES_LIMIT,
+  type SerialSaleRow,
   fetchCandyAsks,
   type CandyAsks,
   type SpecialSerialRow,
@@ -604,7 +607,7 @@ export default async function MomentPage(
   // serials table that had rendered fine from the other. The badges are now
   // derived from the single read below (mapNotableTagsToSpecialSerials).
   const isCandyColl = e.collection_slug === "candy_mlb"
-  const [highOfferRes, parallelsRes, badgesRes, momentBestOfferRes, notableSerialsRes, activeListingAskRes, subSiblingsRes, candyAsksRes, printingAskRes, slabStatsRes, cardSlabRes] = await Promise.all([
+  const [highOfferRes, parallelsRes, badgesRes, momentBestOfferRes, notableSerialsRes, activeListingAskRes, subSiblingsRes, candyAsksRes, printingAskRes, slabStatsRes, cardSlabRes, serialSalesRes] = await Promise.all([
     fetchHighOffer(e.id),
     fetchParallels(e.id),
     fetchBadges(e.id),
@@ -639,6 +642,10 @@ export default async function MomentPage(
     fetchSlabStats({ id: e.id, collection_slug: e.collection_slug, game_date: e.game_date }),
     // 2026-11-26: a Candy card's back — the season line for the season the card is from.
     fetchCardSlabStats({ id: e.id, collection_slug: e.collection_slug, set_name: e.set_name, player_names: [e.player_name] }),
+    // 2026-12-30: this serial's own sales, so a past owner finds what they paid.
+    r?.kind === "moment" && ss?.nft_id
+      ? fetchSerialSales(ss.nft_id, r?.collection_id ?? null)
+      : Promise.resolve({ rows: [] as SerialSaleRow[], ok: true }),
   ])
   const highOffer = highOfferRes.data
   const parallels = parallelsRes.rows
@@ -665,7 +672,13 @@ export default async function MomentPage(
     boardStatus("Special serials", notableSerialsRes.ok),
     boardStatus("Live ask", activeListingAskRes.ok && candyAsksRes.ok),
     boardStatus("Printing ladder", subSiblingsRes.ok),
+    boardStatus("This serial's sales", serialSalesRes.ok),
   ])
+  // One sale that the edition table below already lists adds nothing; two or more is this serial's own history.
+  const serialSales = serialSalesRes.rows
+  const showSerialSales =
+    serialSales.length > 1 ||
+    (serialSales.length === 1 && !recentSales.some((s) => s.sold_at === serialSales[0].sold_at && s.serial_number === serial))
 
 
   // Resolve owner/buyer/seller + special-serial holder addresses to Top Shot
@@ -676,6 +689,7 @@ export default async function MomentPage(
     [
       ss?.owner_address ?? null,
       ...recentSales.flatMap((s) => [s.buyer_address, s.seller_address]),
+      ...serialSales.flatMap((s) => [s.buyer_address, s.seller_address]),
       ...notableSerials.map((n) => n.holder_address),
     ].filter((a): a is string => !!a),
   )
@@ -1502,6 +1516,38 @@ export default async function MomentPage(
               </tbody>
             </table>
           </div>
+        </section>
+      ) : null}
+
+      {/* This serial's own sales */}
+      {showSerialSales ? (
+        <section style={{ marginBottom: 32 }}>
+          <SectionTitle>{serial != null ? `Sales of #${serial}` : "Sales of this serial"}</SectionTitle>
+          <div style={{ border: "1px solid var(--rpc-border, rgba(255,255,255,0.08))", borderRadius: 8, overflowX: "auto" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", fontFamily: "var(--font-mono)", fontSize: "var(--text-sm, 13px)" }}>
+              <thead>
+                <tr style={{ borderBottom: "1px solid var(--rpc-border, rgba(255,255,255,0.08))", color: "var(--rpc-text-muted)" }}>
+                  <Th>Price</Th>
+                  <Th>When</Th>
+                  <Th>Buyer</Th>
+                  <Th>Seller</Th>
+                </tr>
+              </thead>
+              <tbody>
+                {serialSales.map((s, i) => (
+                  <tr key={`${s.sold_at}-${i}`} style={{ borderBottom: "1px solid var(--rpc-border, rgba(255,255,255,0.04))" }}>
+                    <Td>{fmtUsd(s.price_usd)}</Td>
+                    <Td>{fmtAbsDate(s.sold_at)}</Td>
+                    <Td><OwnerLink address={s.buyer_address} name={nameFor(s.buyer_address)} collectionUrlSlug={walletSlug} /></Td>
+                    <Td><OwnerLink address={s.seller_address} name={nameFor(s.seller_address)} collectionUrlSlug={walletSlug} /></Td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {serialSales.length === SERIAL_SALES_LIMIT ? (
+            <p style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--rpc-text-muted)", marginTop: 8 }}>The {SERIAL_SALES_LIMIT} most recent.</p>
+          ) : null}
         </section>
       ) : null}
 

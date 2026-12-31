@@ -40,6 +40,7 @@ import {
   soldListComplete,
 } from "@/lib/collection-sold-moments-format"
 import { accentText } from "@/lib/accent-text"
+import { SALE_PROFIT_TITLE, saleCostText, saleProfit, type SaleCost } from "@/lib/wallet/sale-costs"
 
 const mono = "var(--font-mono)"
 const display = "var(--font-display)"
@@ -60,9 +61,13 @@ interface SellEvent {
   occurred_at: string | null
   counterparty: string | null
   collection_slug: string | null
+  /** What the wallet paid. Absent = it could not be read. */
+  cost?: SaleCost | null
 }
 
 interface TxHistory {
+  /** Some costs could not be read, so a blank one is not "not on file". */
+  costsFailed: boolean
   events: SellEvent[]
   total_count: number | null
   /** Every sale the wallet has was read (not cut off by MAX_PAGES). */
@@ -113,10 +118,11 @@ export default function WalletSoldMomentsView({ collection, wallet: walletProp, 
       const events: SellEvent[] = []
       let total: number | null = null
       let lastPageShort = false
+      let costsFailed = false
       for (let page = 0; page < MAX_PAGES; page++) {
         const res = await fetch(
           "/api/wallet/transaction-history?" +
-            new URLSearchParams({ wallet, kind: "sells", limit: String(FETCH_LIMIT), offset: String(page * FETCH_LIMIT) }).toString(),
+            new URLSearchParams({ wallet, kind: "sells", limit: String(FETCH_LIMIT), offset: String(page * FETCH_LIMIT), pack_costs: "0" }).toString(),
           { cache: "no-store" },
         )
         if (!current()) return
@@ -138,11 +144,12 @@ export default function WalletSoldMomentsView({ collection, wallet: walletProp, 
         }
         const pageEvents: SellEvent[] = Array.isArray(json.events) ? json.events : []
         events.push(...pageEvents)
+        if (json.costs_failed === true) costsFailed = true
         if (typeof json.total_count === "number") total = json.total_count
         lastPageShort = pageEvents.length < FETCH_LIMIT
         if (soldListComplete(events.length, total, lastPageShort)) break
       }
-      setData({ events, total_count: total, complete: soldListComplete(events.length, total, lastPageShort) })
+      setData({ events, costsFailed, total_count: total, complete: soldListComplete(events.length, total, lastPageShort) })
     } catch (err) {
       if (!current()) return
       setError(err instanceof Error ? err.message : String(err))
@@ -180,6 +187,13 @@ export default function WalletSoldMomentsView({ collection, wallet: walletProp, 
   }, [loading, data, rows.length, dbSlug, collection])
 
   const totalProceeds = useMemo(() => sumSoldProceeds(rows), [rows])
+  // Profit covers only the sales whose cost is a known dollar amount; the tile says how many that is.
+  const profit = useMemo(() => {
+    const known = rows.map(saleProfit).filter((p): p is number => p != null)
+    return { n: known.length, usd: known.reduce((a, b) => a + b, 0) }
+  }, [rows])
+  const signed = (n: number) => (n < 0 ? "−" : "+") + fmtSoldUsd(Math.abs(n))
+  const profitTint = (n: number) => (n < 0 ? "var(--rpc-danger-text)" : "var(--rpc-success-text)")
 
   // Cut off at MAX_PAGES: the count and proceeds are a floor, and "none" is not known.
   const truncated = data != null && !data.complete
@@ -248,9 +262,25 @@ export default function WalletSoldMomentsView({ collection, wallet: walletProp, 
             {loading || error ? "—" : fmtSoldUsd(totalProceeds) + floor}
           </div>
         </div>
+        {!loading && !error && profit.n > 0 && (
+          <div className="rpc-card" style={{ padding: "12px 14px" }} title={SALE_PROFIT_TITLE}>
+            <div style={{ fontFamily: mono, fontSize: 10, color: "var(--rpc-text-muted)", letterSpacing: "0.12em", textTransform: "uppercase" }}>
+              {profit.n < rows.length ? `Profit on ${profit.n.toLocaleString("en-US")} with a known cost` : "Profit"}
+            </div>
+            <div style={{ fontFamily: display, fontWeight: 800, fontSize: 26, lineHeight: 1.1, color: profitTint(profit.usd), marginTop: 4 }}>
+              {signed(profit.usd)}
+            </div>
+          </div>
+        )}
       </section>
 
       <section className="rpc-card" style={{ padding: 0, overflow: "hidden" }}>
+        {!loading && !error && data?.costsFailed && (
+          <div role="status" style={{ padding: "10px 14px", borderBottom: "1px solid var(--rpc-border)", fontFamily: mono, fontSize: 11, color: "var(--rpc-text-secondary)", display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+            <span>Some of what you paid didn&apos;t load.</span>
+            <button type="button" className="rpc-chip" onClick={() => { void load() }}>Try again</button>
+          </div>
+        )}
         {loading ? (
           <div style={{ padding: 24, textAlign: "center", fontFamily: mono, fontSize: 12, color: "var(--rpc-text-muted)" }}>Loading sold moments…</div>
         ) : error ? (
@@ -263,18 +293,22 @@ export default function WalletSoldMomentsView({ collection, wallet: walletProp, 
           </div>
         ) : (
           <div style={{ overflowX: "auto" }}>
-            <table style={{ width: "100%", minWidth: 640, borderCollapse: "collapse", fontFamily: mono, fontSize: 11 }}>
+            <table style={{ width: "100%", minWidth: 780, borderCollapse: "collapse", fontFamily: mono, fontSize: 11 }}>
               <thead>
                 <tr style={{ borderBottom: "1px solid var(--rpc-border)", color: "var(--rpc-text-muted)", textTransform: "uppercase", letterSpacing: "0.1em", fontSize: 9 }}>
                   <th scope="col" style={{ padding: "9px 12px", textAlign: "left", fontWeight: 700 }}>Moment</th>
                   <th scope="col" style={{ padding: "9px 12px", textAlign: "left", fontWeight: 700 }}>Serial</th>
                   <th scope="col" style={{ padding: "9px 12px", textAlign: "left", fontWeight: 700 }}>When</th>
                   <th scope="col" style={{ padding: "9px 12px", textAlign: "left", fontWeight: 700 }}>Buyer</th>
+                  <th scope="col" style={{ padding: "9px 12px", textAlign: "right", fontWeight: 700 }}>Paid</th>
                   <th scope="col" style={{ padding: "9px 12px", textAlign: "right", fontWeight: 700 }}>Sold for</th>
+                  <th scope="col" title={SALE_PROFIT_TITLE} style={{ padding: "9px 12px", textAlign: "right", fontWeight: 700 }}>Profit</th>
                 </tr>
               </thead>
               <tbody>
-                {rows.map((r, i) => (
+                {rows.map((r, i) => {
+                  const p = saleProfit(r)
+                  return (
                   <tr key={`${r.nft_id ?? "row"}-${i}`} style={{ borderBottom: "1px solid var(--rpc-border)" }}>
                     <td style={{ padding: "9px 12px" }}>
                       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -301,11 +335,18 @@ export default function WalletSoldMomentsView({ collection, wallet: walletProp, 
                     </td>
                     <td style={{ padding: "9px 12px", color: "var(--rpc-text-secondary)" }}>{relativeSaleTime(r.occurred_at)}</td>
                     <td style={{ padding: "9px 12px", color: "var(--rpc-text-secondary)" }}>{shortSellerAddr(r.counterparty)}</td>
-                    <td style={{ padding: "9px 12px", textAlign: "right", fontFamily: display, fontWeight: 700, color: "var(--rpc-success-text)" }}>
+                    <td style={{ padding: "9px 12px", textAlign: "right", color: "var(--rpc-text-secondary)" }}>
+                      {r.cost?.kind === "paid" && r.cost.usd != null ? fmtSoldUsd(r.cost.usd) : saleCostText(r.cost, fmtSoldUsd) ?? "—"}
+                    </td>
+                    <td style={{ padding: "9px 12px", textAlign: "right", fontFamily: display, fontWeight: 700, color: "var(--rpc-text-primary)" }}>
                       {fmtSoldUsd(r.amount_usd)}
                     </td>
+                    <td style={{ padding: "9px 12px", textAlign: "right", fontFamily: display, fontWeight: 700, color: p == null ? "var(--rpc-text-muted)" : profitTint(p) }}>
+                      {p == null ? "—" : signed(p)}
+                    </td>
                   </tr>
-                ))}
+                  )
+                })}
               </tbody>
             </table>
           </div>

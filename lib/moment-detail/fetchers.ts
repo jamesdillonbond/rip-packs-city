@@ -507,6 +507,50 @@ export async function fetchActiveListingAsk(
   }
 }
 
+export interface SerialSaleRow {
+  price_usd: number | null
+  sold_at: string | null
+  buyer_address: string | null
+  seller_address: string | null
+}
+
+export const SERIAL_SALES_LIMIT = 10
+
+/**
+ * THIS serial's own recorded sales, newest first (2026-12-30: a collector opened the page of a Moment he had just sold
+ * and asked where to see what he paid; the edition-wide table held the sale but not his 2024 purchase).
+ * Scoped by collection: an nft_id is unique only inside one.
+ */
+export async function fetchSerialSales(
+  nftId: string,
+  collectionId: string | null,
+  db: Db = supabaseAdmin,
+): Promise<RowsResult<SerialSaleRow>> {
+  if (!collectionId) return { rows: [], ok: true }
+  try {
+    const { data, error } = await bounded(
+      Promise.resolve(
+        db
+          .from("sales")
+          .select("price_usd, sold_at, buyer_address, seller_address")
+          .eq("collection_id", collectionId)
+          .eq("nft_id", String(nftId))
+          .order("sold_at", { ascending: false })
+          .limit(SERIAL_SALES_LIMIT),
+      ),
+      "serial-sales",
+    )
+    if (error) {
+      console.warn(`[moment-page] serial_sales: ${error.message}`)
+      return { rows: [], ok: false }
+    }
+    return { rows: Array.isArray(data) ? (data as SerialSaleRow[]) : [], ok: true }
+  } catch (err) {
+    console.warn(`[moment-page] serial_sales threw: ${err instanceof Error ? err.message : String(err)}`)
+    return { rows: [], ok: false }
+  }
+}
+
 /**
  * Candy MLB (Solana) asks — the edition's confirmed floor and THIS card's own
  * live listing, from Candy's native Magic Eden plane (2026-09-25).

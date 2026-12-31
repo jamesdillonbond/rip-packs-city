@@ -19,6 +19,7 @@ import { useQuietRefresh } from "@/lib/hooks/use-quiet-refresh"
 import { fmtUsd, relativeTime, truncAddr } from "@/lib/dashboard/format"
 import { currencySuffix } from "@/lib/usd-format"
 import { storePriceText } from "@/lib/dashboard/store-price"
+import { SALE_PROFIT_TITLE, saleCostText, saleProfit, type SaleCost } from "@/lib/wallet/sale-costs"
 import Link from "next/link"
 import { DB_SLUG_TO_SLUG } from "@/lib/collections"
 import { proxyIpfsImageUrl } from "@/lib/ipfs-media"
@@ -58,6 +59,8 @@ interface TxEvent {
   nft_id: string | null
   pack_nft_id: string | null
   dist_id: string | null
+  /** Sell rows only: what the wallet paid. Absent = it could not be read (see costs_failed). */
+  cost?: SaleCost | null
 }
 
 interface HistoryResponse {
@@ -67,6 +70,7 @@ interface HistoryResponse {
   offset: number
   total_count: number
   events: TxEvent[]
+  costs_failed?: boolean
   computed_at?: string
   error?: string
 }
@@ -361,6 +365,12 @@ export default function TransactionHistoryClient() {
               </div>
             ) : (
               <div>
+                {history.costs_failed && (
+                  <div role="status" style={{ padding: "10px 14px", borderBottom: "1px solid var(--rpc-border-subtle)", fontFamily: monoFont, fontSize: 11, color: "var(--rpc-text-secondary)", display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+                    <span>Some of what you paid didn&apos;t load.</span>
+                    <button type="button" className="rpc-chip" onClick={() => { void loadHistory() }}>Try again</button>
+                  </div>
+                )}
                 {history.events.map((e, i) => (
                   <TimelineRow key={`${e.kind}-${e.pack_nft_id ?? e.nft_id ?? i}-${e.occurred_at ?? i}-${i}`} e={e} />
                 ))}
@@ -414,6 +424,9 @@ function TimelineRow({ e }: { e: TxEvent }) {
   const amountTint = e.kind === "moment_sell" || e.kind === "pack_sell" ? accentText("#34D399") : "var(--rpc-text-primary)"
   // 2026-09-25: a dollar-pegged unit (USD, Dapper's DUC) shows no ticker — "$35.00", never "$35.00 DUC".
   const amountText = storePriceText(e) ?? (e.amount_usd != null ? fmtUsd(e.amount_usd) + currencySuffix(e.currency) : "—")
+
+  const costText = saleCostText(e.cost, fmtUsd)
+  const profit = saleProfit(e)
 
   const counterpartyLabel =
     (e.kind === "moment_sell" || e.kind === "pack_sell" || e.kind === "moment_send") && e.counterparty
@@ -473,6 +486,16 @@ function TimelineRow({ e }: { e: TxEvent }) {
       {/* Amount + time */}
       <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", flexShrink: 0, gap: 3 }}>
         <span style={{ fontFamily: condensedFont, fontWeight: 700, fontSize: 14, color: amountTint }}>{amountText}</span>
+        {costText && (
+          <span style={{ fontFamily: monoFont, fontSize: 10, color: "var(--rpc-text-secondary)", whiteSpace: "nowrap" }}>
+            {costText}
+            {profit != null && (
+              <span title={SALE_PROFIT_TITLE} style={{ color: profit < 0 ? "var(--rpc-danger-text)" : "var(--rpc-success-text)" }}>
+                {" · " + (profit < 0 ? "−" : "+") + fmtUsd(Math.abs(profit))}
+              </span>
+            )}
+          </span>
+        )}
         <span style={{ fontFamily: monoFont, fontSize: 10, color: "var(--rpc-text-muted)" }}>{relativeTime(e.occurred_at)}</span>
       </div>
     </div>

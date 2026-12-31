@@ -20,12 +20,15 @@
 // carries the marketplace pack buys the on-chain table missed
 // (20260925143056) — the SELLS tab used to list 42 moment sells and none of
 // the 502 packs the wallet sold.
+// 2026-12-30: every sell row carries `cost` (what the wallet paid; lib/wallet/sale-costs.ts). `costs_failed: true`
+// means some costs could not be read, so a missing one is not "unknown". `pack_costs=0` skips the pack half.
 
 import { normalizeAddress } from "@/lib/address"
 import { NextRequest, NextResponse } from "next/server"
 import { apiErrorResponse } from "@/lib/api-error";
 import { boundedRead } from "@/lib/api/bounded-read";
 import { supabaseAdmin } from "@/lib/supabase"
+import { attachSaleCosts } from "@/lib/wallet/sale-costs"
 import { requireUser } from "@/lib/auth/supabase-server"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -121,7 +124,11 @@ export async function GET(req: NextRequest) {
       console.error("[wallet/transaction-history]", error.message)
       return apiErrorResponse(error, "api/wallet/transaction-history");
     }
-    return NextResponse.json(data ?? {}, {
+    const events = Array.isArray(data?.events) ? data.events : null
+    const costs = events
+      ? await attachSaleCosts(sb, wallet, events, { packs: url.searchParams.get("pack_costs") !== "0" })
+      : null
+    return NextResponse.json(costs ? { ...data, events: costs.events, costs_failed: costs.failed } : data ?? {}, {
       headers: { "Cache-Control": "no-cache, no-store, must-revalidate" },
     })
   } catch (err) {

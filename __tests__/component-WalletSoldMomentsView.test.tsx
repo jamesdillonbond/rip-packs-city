@@ -83,6 +83,34 @@ describe("WalletSoldMomentsView", () => {
     expect(fetchMock.mock.calls[0][0]).toContain("kind=sells")
   })
 
+  it("shows what was paid and the profit, and totals only the sales with a known cost (2026-12-30)", async () => {
+    ownerKey = "0xowner"
+    const paid = { ...sell, nft_id: "1", amount_usd: 0.97, cost: { kind: "paid", usd: 0.34, acquired_at: null } }
+    const lost = { ...sell, nft_id: "2", amount_usd: 1, cost: { kind: "paid", usd: 3, acquired_at: null } }
+    const open = { ...sell, nft_id: "3", amount_usd: 500, cost: { kind: "unknown", usd: null, acquired_at: null } }
+    fetchMock = vi.fn(() => res(200, { events: [paid, lost, open], total_count: 3, costs_failed: false }))
+    vi.stubGlobal("fetch", fetchMock)
+    const { getByText, queryByText } = render(<WalletSoldMomentsView collection="nba-top-shot" />)
+    await waitFor(() => expect(getByText("$0.34")).toBeTruthy())
+    expect(getByText("+$0.63")).toBeTruthy()
+    expect(getByText("−$2.00")).toBeTruthy()
+    expect(getByText("Cost not on file")).toBeTruthy()
+    expect(getByText("Profit on 2 with a known cost")).toBeTruthy()
+    expect(getByText("−$1.37")).toBeTruthy()
+    expect(queryByText(/didn't load/)).toBeNull()
+    expect(fetchMock.mock.calls[0][0]).toContain("pack_costs=0")
+  })
+
+  it("says so when costs could not be read, and never calls them 'not on file' (2026-12-30)", async () => {
+    ownerKey = "0xowner"
+    fetchMock = vi.fn(() => res(200, { events: [sell], total_count: 1, costs_failed: true }))
+    vi.stubGlobal("fetch", fetchMock)
+    const { getByText, queryByText } = render(<WalletSoldMomentsView collection="nba-top-shot" />)
+    await waitFor(() => expect(getByText(/Some of what you paid didn't load/)).toBeTruthy())
+    expect(queryByText("Cost not on file")).toBeNull()
+    expect(queryByText(/^Profit on/)).toBeNull()
+  })
+
   it("shows the empty state when the wallet has no sales in this collection", async () => {
     ownerKey = "0xowner"
     // an event for a DIFFERENT collection is filtered out client-side

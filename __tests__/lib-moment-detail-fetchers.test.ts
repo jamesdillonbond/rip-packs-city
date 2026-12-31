@@ -28,6 +28,7 @@ import {
   fetchSpecialSerialsForSerial,
   fetchEditionNotableSerials,
   fetchActiveListingAsk,
+  fetchSerialSales,
 } from "@/lib/moment-detail/fetchers"
 
 type Payload = { data?: unknown; error?: unknown }
@@ -419,5 +420,26 @@ describe("bounds — a hung read is a failed read", () => {
     const res = await fetchParallels("edition-1", emptyDb)
 
     expect(res).toEqual({ rows: [], ok: true })
+  })
+})
+
+// 2026-12-30: this serial's own sales, so a past owner finds what they paid.
+describe("fetchSerialSales", () => {
+  const TS = "95f28a17-224a-4025-96ad-adf8a4c63bfd"
+  it("returns the serial's sales", async () => {
+    const rows = [{ price_usd: 0.97, sold_at: "2026-12-31T01:18:35Z", buyer_address: "0xb", seller_address: "0xme" }]
+    const { db, calls } = makeDb({ sales: { data: rows, error: null } })
+    expect(await fetchSerialSales("28480714", TS, db)).toEqual({ rows, ok: true })
+    expect(calls).toEqual(["sales"])
+  })
+  it("a failed read is ok:false, never 'no sales'", async () => {
+    const { db } = makeDb({ sales: { data: null, error: { message: "timeout" } } })
+    expect(await fetchSerialSales("28480714", TS, db)).toEqual({ rows: [], ok: false })
+    expect(await fetchSerialSales("28480714", TS, throwingDb)).toEqual({ rows: [], ok: false })
+  })
+  it("reads nothing without a collection: the id alone names more than one Moment", async () => {
+    const { db, calls } = makeDb({ sales: { data: [{}], error: null } })
+    expect(await fetchSerialSales("28480714", null, db)).toEqual({ rows: [], ok: true })
+    expect(calls).toEqual([])
   })
 })
