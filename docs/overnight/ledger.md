@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-31 · 8:55 AM PT — 📝 docs — CLOSED, no change: `get_candy_collection_index()` slow reads (Claude Code cloud; Trevor "Do what makes sense")
+
+- **Visitors:** Vercel production logs, the 23 h to 8:55 AM PT, search "collection index": 5 `read exceeded 8000ms` lines, each with a `revalidating cache with key` line, which Next prints only when it has a kept answer to serve. No failed first read seen.
+- **Volume:** `pg_stat_statements` has 353 calls (mean 2.3 s, max 21.6 s, 61k blocks) on the one PostgREST entry, not the 9,422 the 12-31 handoff gave.
+- **Where the time goes:** one `EXPLAIN (ANALYZE, BUFFERS)` of the body took 8.76 s, 6.7 s of it waiting on disk for 1,607 blocks (and 1.6 s writing). `candy_fmv_current` is read twice (directly and inside `candy_listing_floor`), about 17k cached blocks each; dropping the second saves cached blocks, not the disk wait.
+- **Decision:** no stored-answer table or job. It would cost about as many computations a day as the visitors cause now, to cure a wait nobody was seen to have. Reopen if a `[candy] collection index` failure appears without the `revalidating` line beside it, or a page says the catalogue is unavailable.
+- **Revert:** docs only.
+
 ### 2026-12-31 · 8:47 AM PT — 🗄 migration + code — The pack page's lifecycle section no longer runs past its 5 s limit on big Top Shot packs: they are answered from a stored copy (Claude Code; Trevor's "find the cause and fix it")
 
 - **What was wrong.** The section failed on 8 Top Shot pack pages in 23 h (dists 8549 twice, 7799, 8512, 8601, 8767, 8527, 8936), all between 6:29 PM and 3:22 AM PT; the database took 5.2 to 15.5 s against the page's 5 s limit. These were real slow reads, not a timer firing late.
