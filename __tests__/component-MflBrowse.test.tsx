@@ -264,6 +264,16 @@ describe("season strip", () => {
     expect(out).not.toContain('data-fact="window-pace"')
     expect(renderToStaticMarkup(<MflSeasonStrip accent="#000" daily={null} now={Date.parse("2027-01-20T18:00:00Z")} />)).toBe("")
   })
+  it("a date that has passed reads as past: from Dec 30 the window has reopened, from Jan 15 the playoffs have started", () => {
+    const strip = (iso: string) => renderToStaticMarkup(<MflSeasonStrip accent="#000" daily={null} now={Date.parse(iso)} />)
+    const open = strip("2026-12-31T18:00:00Z")
+    expect(open).toMatch(/data-state="past"[^>]*>.*?Dec 30.*?Transfer window reopened/)
+    expect(open).not.toContain("Transfer window reopens")
+    expect(open).toMatch(/data-state="next"[^>]*>.*?Jan 15.*?Playoffs start</)
+    const playoffs = strip("2027-01-16T18:00:00Z")
+    expect(playoffs).toMatch(/data-state="past"[^>]*>.*?Jan 15.*?Playoffs started/)
+    expect(playoffs).not.toContain("Playoffs start<")
+  })
 })
 
 describe("the row between MFL's collections", () => {

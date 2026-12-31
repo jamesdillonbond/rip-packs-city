@@ -31,6 +31,8 @@ export interface MflSeasonDate {
   id: string
   /** What happens, as a short label. */
   label: string
+  /** The same label once the day has come, where `label` would read as still ahead ("reopens"). */
+  labelPast?: string
   /** MFL's date, YYYY-MM-DD (MFL gives a day, not a time). */
   date: string
 }
@@ -47,8 +49,8 @@ export const MFL_SEASON = {
   dates: [
     { id: "matchday-1", label: "Matchday 1", date: "2026-12-16" },
     { id: "window-closed", label: "Transfer window closed", date: "2026-12-18" },
-    { id: "window-opens", label: "Transfer window reopens", date: "2026-12-30" },
-    { id: "playoffs", label: "Playoffs start", date: "2027-01-15" },
+    { id: "window-opens", label: "Transfer window reopens", labelPast: "Transfer window reopened", date: "2026-12-30" },
+    { id: "playoffs", label: "Playoffs start", labelPast: "Playoffs started", date: "2027-01-15" },
     { id: "next-season", label: "Season 20 starts", date: "2027-01-19" },
   ] as const satisfies readonly MflSeasonDate[],
 } as const
@@ -74,11 +76,13 @@ export function mflSeasonNow(now: number = Date.now()): MflSeasonNow | null {
   const today = pacificDate(now)
   const last = MFL_SEASON.dates[MFL_SEASON.dates.length - 1]
   if (today >= last.date) return null
-  const nextIdx = MFL_SEASON.dates.findIndex((d) => d.date > today)
+  const dates: readonly MflSeasonDate[] = MFL_SEASON.dates
+  const nextIdx = dates.findIndex((d) => d.date > today)
   return {
     season: MFL_SEASON.season,
     source: MFL_SEASON.source,
-    dates: MFL_SEASON.dates.map((d, i) => ({ ...d, state: d.date <= today ? "past" : i === nextIdx ? "next" : "later" })),
+    dates: dates.map(({ labelPast, ...d }, i) =>
+      d.date <= today ? { ...d, label: labelPast ?? d.label, state: "past" } : { ...d, state: i === nextIdx ? "next" : "later" }),
   }
 }
 
