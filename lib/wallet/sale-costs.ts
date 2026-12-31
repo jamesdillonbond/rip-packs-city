@@ -153,8 +153,6 @@ const groupBy = <T extends { nft_id: string; collection_id: string }>(rows: T[])
 
 const READ_MS = 6_000
 const ID_CHUNK = 100 // ids per `.in()`, and far under PostgREST's 1,000-row clamp per slice
-const PACK_PAGE = 200
-const MAX_PACK_PAGES = 3
 
 type Read<T> = { rows: T[]; failed: boolean }
 
@@ -165,22 +163,15 @@ async function inChunks<T>(ids: string[], read: (slice: string[]) => PromiseLike
   return { rows: res.flatMap((r) => (r.error ? [] : r.data ?? [])), failed: res.some((r) => r.error != null) }
 }
 
-/** The sold-pack rows for these packs. Newest first in the RPC, so one page nearly always covers a page of history. */
+/** The sold-pack rows for these packs, asked for by id (get_wallet_pack_history v52), so an old sale costs what a new one does. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function readPacks(sb: any, wallet: string, want: Set<string>): Promise<Read<SoldPackRow>> {
-  const rows: SoldPackRow[] = []
-  for (let page = 0; page < MAX_PACK_PAGES; page++) {
+async function readPacks(sb: any, wallet: string, ids: string[]): Promise<Read<SoldPackRow>> {
+  return inChunks<SoldPackRow>(ids, async (s) => {
     const { data, error } = await boundedRead(
-      sb.rpc("get_wallet_pack_history", { p_wallet: wallet, p_status: "sold_any", p_limit: PACK_PAGE, p_offset: page * PACK_PAGE }),
+      sb.rpc("get_wallet_pack_history", { p_wallet: wallet, p_status: "sold_any", p_limit: 2 * ID_CHUNK, p_pack_ids: s }),
       "wallet/sale-costs/packs", READ_MS)
-    if (error || !Array.isArray(data?.packs)) return { rows, failed: true }
-    const got: SoldPackRow[] = data.packs
-    rows.push(...got)
-    for (const p of got) want.delete(keyOf(p.collection_id, p.pack_nft_id))
-    if (want.size === 0 || got.length < PACK_PAGE) return { rows, failed: false }
-  }
-  // Older than the packs read: not found is not "not on file" (2026-12-31; 14 saved wallets have sold more than 600).
-  return { rows, failed: true }
+    return { data: data?.packs ?? null, error: error ?? (Array.isArray(data?.packs) ? null : new Error("no packs in the answer")) }
+  })
 }
 
 /** Adds `cost` to every sell event. `failed` = some costs could not be read; those events carry no `cost` at all. */
@@ -202,7 +193,7 @@ export async function attachSaleCosts<E extends CostableEvent>(
     inChunks<BuyRow>(ids, (s) => boundedRead(sb.from("sales")
       .select("nft_id, collection_id, price_usd, sold_at")
       .eq("buyer_address", wallet).in("collection_id", collections).in("nft_id", s), "wallet/sale-costs/buys", READ_MS)),
-    packs.length ? readPacks(sb, wallet, new Set(packs.map((e) => keyOf(e.collection_id, e.pack_nft_id)))) : { rows: [], failed: false } as Read<SoldPackRow>,
+    readPacks(sb, wallet, [...new Set(packs.map((e) => e.pack_nft_id as string))]),
   ])
   const acqBy = groupBy(acq.rows)
   const buyBy = groupBy(buys.rows)

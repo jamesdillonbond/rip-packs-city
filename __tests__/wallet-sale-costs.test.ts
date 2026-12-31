@@ -173,10 +173,19 @@ describe("attachSaleCosts", () => {
     expect((await attachSaleCosts(off, "0xme", [pack], { packs: false })).events[0]).not.toHaveProperty("cost")
     expect(off.rpcs).toHaveLength(0)
   })
-  it("a pack older than the packs that were read is not called 'not on file'", async () => {
-    const full = { data: { packs: Array.from({ length: 200 }, (_, i) => ({ pack_nft_id: `x${i}`, collection_id: TS, buy_usd: 1, buy_price_source: "retail" })) }, error: null }
-    const pack = { kind: "pack_sell", occurred_at: SOLD, collection_id: TS, pack_nft_id: "old" }
-    const r = await attachSaleCosts(client({}, full), "0xme", [pack])
+  it("asks for the packs by id, 100 at a time, so an old sale is found like a new one", async () => {
+    const c = client({}, { data: { packs: [{ pack_nft_id: "249", collection_id: TS, buy_usd: 9, buy_price_source: "retail" }] }, error: null })
+    const r = await attachSaleCosts(c, "0xme", Array.from({ length: 250 }, (_, i) => ({ kind: "pack_sell", occurred_at: SOLD, collection_id: TS, pack_nft_id: String(i) })))
+    const asked = c.rpcs.map((x) => (x as [string, { p_wallet: string; p_status: string; p_limit: number; p_pack_ids: string[] }])[1])
+    expect(asked.map((a) => a.p_pack_ids.length)).toEqual([100, 100, 50])
+    expect(asked.every((a) => a.p_wallet === "0xme" && a.p_status === "sold_any" && a.p_limit >= a.p_pack_ids.length)).toBe(true)
+    expect((r.events[249] as { cost?: { usd: number } }).cost?.usd).toBe(9)
+    // read, and not there: this one really is not on file
+    expect((r.events[0] as { cost?: { kind: string } }).cost?.kind).toBe("unknown")
+    expect(r.failed).toBe(false)
+  })
+  it("an answer with no pack list is a failure, not packs that are missing", async () => {
+    const r = await attachSaleCosts(client({}, { data: { error: "wallet required" }, error: null }), "0xme", [{ kind: "pack_sell", occurred_at: SOLD, collection_id: TS, pack_nft_id: "9" }])
     expect(r.failed).toBe(true)
     expect(r.events[0]).not.toHaveProperty("cost")
   })

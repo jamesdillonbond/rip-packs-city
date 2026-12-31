@@ -1682,7 +1682,8 @@ const PINS = [
     // Same evening (Trevor): v47, p_sort ev_ask_desc / ev_ask_asc; All Day's rip EV is its pack page's.
     // v50 (2026-12-30): a held read skips a sale the wallet has nothing else on (the issuing account has 376,850).
     // v51 (2026-12-31): a drop whose record carries ticket_price (Forge packs) is priced in Trade Tickets.
-    migration: "supabase/migrations/20261231164124_audit_20261231_ticket_prices_for_origins_and_forge_packs.sql",
+    // v52 (2026-12-31): p_pack_ids reads only the packs asked for (what each pack on a page of sales cost).
+    migration: "supabase/migrations/20261231184157_audit_20261231_sold_pack_costs_read_only_the_packs_asked_for.sql",
   },
   {
     // Added 2026-09-18 with the sibling above: the hero totals (packs_sold,

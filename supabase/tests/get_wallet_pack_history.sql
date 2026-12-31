@@ -244,7 +244,7 @@ AS $function$
 $function$;
 
 -- >>> BEGIN verbatim get_wallet_pack_history (body byte-identical to the migration) >>>
-CREATE OR REPLACE FUNCTION public.get_wallet_pack_history(p_wallet text, p_collection_slug text DEFAULT NULL::text, p_status text DEFAULT NULL::text, p_limit integer DEFAULT 50, p_offset integer DEFAULT 0, p_search text DEFAULT NULL::text, p_tier text DEFAULT NULL::text, p_outcome text DEFAULT NULL::text, p_sort text DEFAULT NULL::text)
+CREATE OR REPLACE FUNCTION public.get_wallet_pack_history(p_wallet text, p_collection_slug text DEFAULT NULL::text, p_status text DEFAULT NULL::text, p_limit integer DEFAULT 50, p_offset integer DEFAULT 0, p_search text DEFAULT NULL::text, p_tier text DEFAULT NULL::text, p_outcome text DEFAULT NULL::text, p_sort text DEFAULT NULL::text, p_pack_ids text[] DEFAULT NULL::text[])
  RETURNS jsonb
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
@@ -300,6 +300,9 @@ DECLARE
   -- never reached as a mass departure -- the same defect pointing the other way.
   v_sync_floor timestamptz;
 BEGIN
+  -- v52 (2026-12-31): p_pack_ids reads only those packs of the wallet (a page of its sales asks what each one cost). Before,
+  -- 50 rows ran the whole wallet: 13 to 21 s cold with 3,000+ packs sold, and past the 600 newest the caller gave up.
+  -- A box's own P/L sums the packs that came out of it, so from such a read take a box's cost, never its P/L.
   IF v_wallet = '' THEN
     RETURN jsonb_build_object('error', 'wallet required');
   END IF;
@@ -323,11 +326,11 @@ BEGIN
   ),
   -- v44: the wallet's own pull lists, each read once by wallet (they sit together on disk) instead of once per pack
   own_values AS MATERIALIZED (
-    SELECT v.* FROM public.pack_open_pull_values v WHERE v.opener_address = v_wallet
+    SELECT v.* FROM public.pack_open_pull_values v WHERE (p_pack_ids IS NULL OR v.pack_nft_id = ANY (p_pack_ids)) AND v.opener_address = v_wallet
   ),
   own_boxes AS MATERIALIZED (
     SELECT DISTINCT ON (bx.collection_id, bx.pack_nft_id) bx.collection_id, bx.pack_nft_id, bx.box_pack_nft_id
-    FROM public.pack_box_contents bx WHERE bx.opener_address = v_wallet
+    FROM public.pack_box_contents bx WHERE (p_pack_ids IS NULL OR bx.pack_nft_id = ANY (p_pack_ids)) AND bx.opener_address = v_wallet
     ORDER BY bx.collection_id, bx.pack_nft_id, bx.box_pack_nft_id
   ),
   own_pulls AS MATERIALIZED (
@@ -344,21 +347,21 @@ BEGIN
     SELECT pack_nft_id, collection_id, sale_price AS price, sale_currency AS currency,
            sealed_at AS at, seller_address AS counterparty, is_primary_drop, event_kind,
            pack_dist_id AS dist_id, 'onchain'::text AS src, 1 AS pri
-    FROM public.pack_purchases WHERE buyer_address = v_wallet
+    FROM public.pack_purchases WHERE (p_pack_ids IS NULL OR pack_nft_id = ANY (p_pack_ids)) AND buyer_address = v_wallet
     UNION ALL
     -- (2) Dapper marketplace history (Atlas walker). Buyer-side rows. USD.
     SELECT pack_nft_id, v_ts, sale_price_usd, 'USD', COALESCE(sold_at, block_time), storefront_address, false,
            'secondary_sale', dist_id, 'marketplace', 2
-    FROM public.topshot_pack_sales_history WHERE buyer_address = v_wallet AND purchased
+    FROM public.topshot_pack_sales_history WHERE (p_pack_ids IS NULL OR pack_nft_id = ANY (p_pack_ids)) AND buyer_address = v_wallet AND purchased
     UNION ALL
     SELECT pack_nft_id, v_ad, sale_price_usd, 'USD', COALESCE(sold_at, block_time), storefront_address, false,
            'secondary_sale', dist_id, 'marketplace', 2
-    FROM public.allday_pack_sales_history WHERE buyer_address = v_wallet AND purchased
+    FROM public.allday_pack_sales_history WHERE (p_pack_ids IS NULL OR pack_nft_id = ANY (p_pack_ids)) AND buyer_address = v_wallet AND purchased
     UNION ALL
     -- 2026-09-26: Golazos marketplace history (same walker shape, same meaning).
     SELECT pack_nft_id, v_gz, sale_price_usd, 'USD', block_time, storefront_address, false,
            'secondary_sale', dist_id, 'marketplace', 2
-    FROM public.golazos_pack_sales_history WHERE buyer_address = v_wallet AND purchased
+    FROM public.golazos_pack_sales_history WHERE (p_pack_ids IS NULL OR pack_nft_id = ANY (p_pack_ids)) AND buyer_address = v_wallet AND purchased
   ),
   -- One buy per pack. The same purchase is often in BOTH sources with DIFFERENT
   -- timestamps: the marketplace row carries the sale moment, the on-chain row
@@ -399,7 +402,7 @@ BEGIN
                      -- 2026-10-19: a Top Shot 'Revealed' pack WAS opened -- its contents were delivered (see header)
                      OR (status = 'Revealed' AND collection_id = v_ts) THEN 'idx_open' ELSE 'idx_hold' END AS role
     FROM public.pack_nft_identity
-    WHERE owner_address = v_wallet
+    WHERE (p_pack_ids IS NULL OR pack_nft_id = ANY (p_pack_ids)) AND owner_address = v_wallet
       AND (status IN ('Sealed', 'Opened') OR (status = 'Revealed' AND collection_id = v_ts))
       -- ... and this wallet's own last clean walk still found it here. Without
       -- this arm a pack that LEFT keeps owner_address = this wallet for ever --
@@ -428,17 +431,17 @@ BEGIN
     SELECT pack_nft_id, collection_id, sale_price AS price, sale_currency AS currency,
            sealed_at AS at, buyer_address AS counterparty, pack_dist_id AS dist_id,
            'onchain'::text AS src, 1 AS pri
-    FROM public.pack_purchases WHERE seller_address = v_wallet
+    FROM public.pack_purchases WHERE (p_pack_ids IS NULL OR pack_nft_id = ANY (p_pack_ids)) AND seller_address = v_wallet
     UNION ALL
     -- (2) marketplace history: storefront_address is the SELLING wallet.
     SELECT pack_nft_id, v_ts, sale_price_usd, 'USD', COALESCE(sold_at, block_time), buyer_address, dist_id, 'marketplace', 2
-    FROM public.topshot_pack_sales_history WHERE storefront_address = v_wallet AND purchased
+    FROM public.topshot_pack_sales_history WHERE (p_pack_ids IS NULL OR pack_nft_id = ANY (p_pack_ids)) AND storefront_address = v_wallet AND purchased
     UNION ALL
     SELECT pack_nft_id, v_ad, sale_price_usd, 'USD', COALESCE(sold_at, block_time), buyer_address, dist_id, 'marketplace', 2
-    FROM public.allday_pack_sales_history WHERE storefront_address = v_wallet AND purchased
+    FROM public.allday_pack_sales_history WHERE (p_pack_ids IS NULL OR pack_nft_id = ANY (p_pack_ids)) AND storefront_address = v_wallet AND purchased
     UNION ALL
     SELECT pack_nft_id, v_gz, sale_price_usd, 'USD', block_time, buyer_address, dist_id, 'marketplace', 2
-    FROM public.golazos_pack_sales_history WHERE storefront_address = v_wallet AND purchased
+    FROM public.golazos_pack_sales_history WHERE (p_pack_ids IS NULL OR pack_nft_id = ANY (p_pack_ids)) AND storefront_address = v_wallet AND purchased
   ),
   sell_src AS (
     SELECT a.* FROM sell_all a
@@ -460,17 +463,17 @@ BEGIN
   wallet_rips AS (
     SELECT id, pack_nft_id, collection_id, sealed_at, moments_pulled, dist_id, pull_value_usd,
            'rip'::text AS rip_source, NULL::int AS rc_pulls, NULL::int AS rc_resolved, NULL::int AS rc_priced
-    FROM public.pack_rips WHERE opener_address = v_wallet
+    FROM public.pack_rips WHERE (p_pack_ids IS NULL OR pack_nft_id = ANY (p_pack_ids)) AND opener_address = v_wallet
     UNION ALL
     -- 2026-09-26: Golazos and Pinnacle opens live in their own tables (pack_rips
     -- holds neither -- 0 rows each), so the Opened tab never listed them.
     SELECT NULL::uuid, pack_nft_id, v_gz, opened_at, moments_pulled, dist_id, pull_value_usd,
            'rip', NULL, NULL, NULL
-    FROM public.golazos_pack_opens WHERE opener_address = v_wallet
+    FROM public.golazos_pack_opens WHERE (p_pack_ids IS NULL OR pack_nft_id = ANY (p_pack_ids)) AND opener_address = v_wallet
     UNION ALL
     SELECT NULL::uuid, pack_nft_id, v_pin, opened_at, moments_pulled, dist_id, pull_value_usd,
            'rip', NULL, NULL, NULL
-    FROM public.pinnacle_pack_opens WHERE opener_address = v_wallet
+    FROM public.pinnacle_pack_opens WHERE (p_pack_ids IS NULL OR pack_nft_id = ANY (p_pack_ids)) AND opener_address = v_wallet
     UNION ALL
     -- 2026-09-26 (v9): packs opened with NO pack NFT (custodial Top Shot packs),
     -- reconstructed from the wallet's pack-pull delivery bursts
@@ -486,7 +489,7 @@ BEGIN
     FROM public.wallet_reconstructed_rips rr
     LEFT JOIN public.wallet_reconstructed_rip_dists md
       ON md.wallet = rr.wallet AND md.collection_id = rr.collection_id AND md.burst_id = rr.burst_id
-    WHERE rr.wallet = v_wallet
+    WHERE (p_pack_ids IS NULL OR rr.burst_id = ANY (p_pack_ids)) AND rr.wallet = v_wallet
   ),
   events AS (
     SELECT collection_id, pack_nft_id, bought_at AS event_at, 'buy'::text AS role FROM latest_buys
@@ -3067,6 +3070,29 @@ BEGIN
   SELECT string_agg((x->>'pack_nft_id') || ':' || (x->>'status'), ',' ORDER BY x->>'pack_nft_id') INTO ids FROM jsonb_array_elements(r->'packs') x;
   PERFORM _assert_eq(ids, 'S1:sold,S2:flipped,S3:sold,S4:sold', 'V50-2 the Sold tab still lists every sale, the one with nothing else on it included');
   RAISE NOTICE '✓ V50 a held read skips sales that cannot be held';
+END $$;
+
+-- v52 (2026-12-31): p_pack_ids reads only the packs asked for, and gives each the row the whole-wallet read gives it.
+DO $$
+DECLARE r jsonb; one jsonb; w text; ids text[]; n int := 0;
+BEGIN
+  FOREACH w IN ARRAY ARRAY['0xv50w', '0xwalletforge', '0xwallet5', '0xwallet', '0xwallet2', '0xwallet4', '0xv41w'] LOOP
+    r := public.get_wallet_pack_history(w, NULL, NULL, 200, 0);
+    SELECT array_agg(x->>'pack_nft_id') INTO ids FROM jsonb_array_elements(r->'packs') x WHERE x->>'box_packs' IS NULL OR x->>'box_packs' = '0';
+    PERFORM _assert(cardinality(ids) >= 3, 'V52-0 ' || w || ' has packs to compare');
+    FOR i IN 1..cardinality(ids) LOOP
+      one := public.get_wallet_pack_history(p_wallet => w, p_limit => 200, p_pack_ids => ARRAY[ids[i]]);
+      PERFORM _assert_eq(jsonb_array_length(one->'packs')::text, '1', 'V52-1 only the pack asked for: ' || ids[i]);
+      PERFORM _assert(one->'packs'->0 = (SELECT x FROM jsonb_array_elements(r->'packs') x WHERE x->>'pack_nft_id' = ids[i]),
+                      'V52-2 the same row as the whole-wallet read: ' || ids[i]);
+      n := n + 1;
+    END LOOP;
+  END LOOP;
+  one := public.get_wallet_pack_history(p_wallet => '0xv50w', p_status => 'sold_any', p_pack_ids => ARRAY['S1', 'S2', 'PF1', 'S5']);
+  PERFORM _assert_eq((SELECT string_agg(x->>'pack_nft_id', ',' ORDER BY x->>'pack_nft_id') FROM jsonb_array_elements(one->'packs') x), 'S1,S2',
+    'V52-3 another wallet''s pack and a pack not sold are not returned');
+  PERFORM _assert_eq(public.get_wallet_pack_history(p_wallet => '0xv50w', p_pack_ids => ARRAY[]::text[])->>'total_count', '0', 'V52-4 an empty list is no packs, not every pack');
+  RAISE NOTICE '✓ V52 % packs read by id equal the whole-wallet read', n;
 END $$;
 
 ROLLBACK;
