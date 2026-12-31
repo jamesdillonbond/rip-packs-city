@@ -3930,7 +3930,17 @@ const PINS = [
     fn: "pinnacle_get_unresolved_batch_v2",
     test: "supabase/tests/pinnacle_get_unresolved_batch_v2.sql",
     migration:
-      "supabase/migrations/20261223002426_audit_20261222_pinnacle_resolver_queue_advances.sql",
+      "supabase/migrations/20261231171626_audit_20261231_pinnacle_first_opening_and_resolver_queue_reads_are_indexed.sql",
+  },
+  {
+    // Added 2026-12-31. fmv-recalc's hourly search for week-old or missing prices.
+    // It shortlists from edition_fmv_current, a cache that can lag: the pin holds
+    // that the newest fmv_snapshots row has the last word, and that an edition the
+    // re-read or the paid-sale test drops never uses up the LIMIT.
+    fn: "fmv_recalc_historical_candidates",
+    test: "supabase/tests/fmv_recalc_historical_candidates.sql",
+    migration:
+      "supabase/migrations/20261231172414_audit_20261231_fmv_recalc_historical_candidates_shortlists_from_the_current_price_table.sql",
   },
   {
     // Added 2026-08-22. Promotes a resolved pinnacle_nft_map entry onto
