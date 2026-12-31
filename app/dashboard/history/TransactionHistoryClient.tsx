@@ -15,6 +15,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import DashboardTabs from "@/components/dashboard/DashboardTabs"
+import SaleSummaryTiles from "@/components/dashboard/SaleSummaryTiles"
 import { useQuietRefresh } from "@/lib/hooks/use-quiet-refresh"
 import { fmtUsd, relativeTime, truncAddr } from "@/lib/dashboard/format"
 import { currencySuffix } from "@/lib/usd-format"
@@ -151,6 +152,8 @@ export default function TransactionHistoryClient() {
   const [history, setHistory] = useState<HistoryResponse | null>(null)
   const [historyLoading, setHistoryLoading] = useState(false)
   const [historyError, setHistoryError] = useState<string | null>(null)
+  /** Counts the changes the quiet refresh brought in, so the sales total is re-read with them. */
+  const [changes, setChanges] = useState(0)
 
   const [filter, setFilter] = useState<FilterKey>("all")
   const [page, setPage] = useState(0)
@@ -232,7 +235,9 @@ export default function TransactionHistoryClient() {
     onRead: (next, shown) => {
       if (!Array.isArray(next.events)) return
       const rows = (h: HistoryResponse) => JSON.stringify([h.events, h.total_count])
-      if (rows(next) !== rows(shown)) setHistory(next)
+      if (rows(next) === rows(shown)) return
+      setHistory(next)
+      setChanges((n) => n + 1)
     },
   })
 
@@ -347,6 +352,11 @@ export default function TransactionHistoryClient() {
               </button>
             ))}
           </div>
+        )}
+
+        {/* 2026-12-31: what the last 30 days of sales made, beside the list it is summed from. */}
+        {activeWallet && (filter === "all" || filter === "sells") && history?.wallet === activeWallet.toLowerCase() && (
+          <SaleSummaryTiles wallet={activeWallet} version={changes} />
         )}
 
         {/* Timeline */}

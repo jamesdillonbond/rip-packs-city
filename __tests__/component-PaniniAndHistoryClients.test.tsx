@@ -65,6 +65,9 @@ describe("TransactionHistoryClient — the three-state ladder", () => {
       if (url.includes("/api/profile/saved-wallets")) {
         return { ok: true, status: 200, json: async () => WALLETS } as unknown as Response
       }
+      if (url.includes("summary=1")) {
+        return { ok: true, status: 200, json: async () => ({ summary: { days: 30, sales: 0, sold_usd: 0, priced: 0, paid_usd: 0, profit_usd: 0, costs_failed: false, capped: false } }) } as unknown as Response
+      }
       if (url.includes("transaction-history")) {
         return { ok: historyResponse.ok, status: historyResponse.ok ? 200 : 500, json: async () => historyResponse.body } as unknown as Response
       }

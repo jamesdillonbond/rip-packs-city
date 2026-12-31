@@ -177,9 +177,10 @@ async function readPacks(sb: any, wallet: string, want: Set<string>): Promise<Re
     const got: SoldPackRow[] = data.packs
     rows.push(...got)
     for (const p of got) want.delete(keyOf(p.collection_id, p.pack_nft_id))
-    if (want.size === 0 || got.length < PACK_PAGE) break
+    if (want.size === 0 || got.length < PACK_PAGE) return { rows, failed: false }
   }
-  return { rows, failed: false }
+  // Older than the packs read: not found is not "not on file" (2026-12-31; 14 saved wallets have sold more than 600).
+  return { rows, failed: true }
 }
 
 /** Adds `cost` to every sell event. `failed` = some costs could not be read; those events carry no `cost` at all. */

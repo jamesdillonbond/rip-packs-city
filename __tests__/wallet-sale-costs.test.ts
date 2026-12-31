@@ -173,6 +173,13 @@ describe("attachSaleCosts", () => {
     expect((await attachSaleCosts(off, "0xme", [pack], { packs: false })).events[0]).not.toHaveProperty("cost")
     expect(off.rpcs).toHaveLength(0)
   })
+  it("a pack older than the packs that were read is not called 'not on file'", async () => {
+    const full = { data: { packs: Array.from({ length: 200 }, (_, i) => ({ pack_nft_id: `x${i}`, collection_id: TS, buy_usd: 1, buy_price_source: "retail" })) }, error: null }
+    const pack = { kind: "pack_sell", occurred_at: SOLD, collection_id: TS, pack_nft_id: "old" }
+    const r = await attachSaleCosts(client({}, full), "0xme", [pack])
+    expect(r.failed).toBe(true)
+    expect(r.events[0]).not.toHaveProperty("cost")
+  })
   it("a failed pack read is a failure, not an unknown cost", async () => {
     const r = await attachSaleCosts(client({}, FAIL), "0xme", [{ kind: "pack_sell", occurred_at: SOLD, collection_id: TS, pack_nft_id: "9" }])
     expect(r.failed).toBe(true)

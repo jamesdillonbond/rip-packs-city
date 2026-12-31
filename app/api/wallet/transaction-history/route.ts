@@ -22,6 +22,7 @@
 // the 502 packs the wallet sold.
 // 2026-12-30: every sell row carries `cost` (what the wallet paid; lib/wallet/sale-costs.ts). `costs_failed: true`
 // means some costs could not be read, so a missing one is not "unknown". `pack_costs=0` skips the pack half.
+// 2026-12-31: `summary=1` answers the last 30 days of sales as totals instead (lib/wallet/sale-summary.ts).
 
 import { normalizeAddress } from "@/lib/address"
 import { NextRequest, NextResponse } from "next/server"
@@ -29,6 +30,7 @@ import { apiErrorResponse } from "@/lib/api-error";
 import { boundedRead } from "@/lib/api/bounded-read";
 import { supabaseAdmin } from "@/lib/supabase"
 import { attachSaleCosts } from "@/lib/wallet/sale-costs"
+import { readSaleSummary } from "@/lib/wallet/sale-summary"
 import { requireUser } from "@/lib/auth/supabase-server"
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -38,6 +40,8 @@ const sb: any = supabaseAdmin
 // still running (boundedRead abandons the wait, not the query). Same lever as /api/wallet/pack-history: 20 s sits
 // at the function's own statement_timeout and under this route's maxDuration.
 export const TRANSACTION_HISTORY_READ_BUDGET_MS = 20_000
+// The summary's pages of sales share this; the costs take up to 12 s more, inside maxDuration.
+const SUMMARY_READ_BUDGET_MS = 16_000
 export const maxDuration = 30
 
 const VALID_KINDS = new Set(["packs", "buys", "sells", "pulls"])
@@ -111,6 +115,15 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ stamp: typeof stamp === "string" ? stamp : null }, {
       headers: { "Cache-Control": "no-cache, no-store, must-revalidate" },
     })
+  }
+
+  if (url.searchParams.get("summary") === "1") {
+    try {
+      const summary = await readSaleSummary(sb, wallet, SUMMARY_READ_BUDGET_MS)
+      return NextResponse.json({ summary }, { headers: { "Cache-Control": "no-cache, no-store, must-revalidate" } })
+    } catch (err) {
+      return apiErrorResponse(err, "api/wallet/transaction-history")
+    }
   }
 
   try {

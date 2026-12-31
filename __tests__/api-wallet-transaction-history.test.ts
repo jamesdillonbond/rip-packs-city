@@ -88,3 +88,24 @@ describe("probe=1", () => {
     expect(await res.json()).not.toHaveProperty("stamp")
   })
 })
+
+describe("summary=1", () => {
+  const URL_ = "https://t.co/api/wallet/transaction-history?wallet=0xabc&summary=1"
+  it("answers the 30-day totals, for a wallet on the account only", async () => {
+    state.user = { id: "u1" }
+    state.rpc = { data: { events: [{ kind: "moment_sell", occurred_at: new Date().toISOString(), amount_usd: 4 }] }, error: null }
+    expect((await GET(req(URL_))).status).toBe(403)
+    state.owned = { data: [{ wallet_addr: "0xabc" }], error: null }
+    const res = await GET(req(URL_))
+    expect(res.status).toBe(200)
+    expect((await res.json()).summary).toMatchObject({ days: 30, sales: 1, sold_usd: 4 })
+  })
+  it("a failed read is an error, not a total of zero", async () => {
+    state.user = { id: "u1" }
+    state.owned = { data: [{ wallet_addr: "0xabc" }], error: null }
+    state.rpc = { data: null, error: { message: "canceling statement due to statement timeout", code: "57014" } }
+    const res = await GET(req(URL_))
+    expect(res.status).toBeGreaterThanOrEqual(500)
+    expect(await res.json()).not.toHaveProperty("summary")
+  })
+})
