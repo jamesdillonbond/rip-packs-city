@@ -12,6 +12,17 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-31 · 9:36 AM PT — 🗄 migrations — Three searches stop running into their time limits: week-old prices, the Pinnacle queue, the insider count (Claude Code; Trevor "Keep going")
+
+- **Week-old and missing prices (`20261231172414`, applied 9:24 AM PT).** fmv-recalc's search for them averaged 50 s and was killed at 60 s on 10 of 30 calls in 24 h. A check for "does this collection have any paid sale?" had become a read of all 7.2M sales, and the newest price of ~121k editions was looked up one by one. It now shortlists from `edition_fmv_current` and re-reads the real history for the few dozen left. First live run, 9:28 AM PT: 14.5 s, no error.
+  - **Same answer:** 44,442 editions of the five collections it can return compared in one snapshot: 0 missed, 5 extra, which the re-read drops. One delay: a price rewritten without a newer date is seen after the nightly 2:36 AM PT rebuild, not within the hour.
+  - **Pin:** new `supabase/tests/fmv_recalc_historical_candidates.sql`; five planted faults all caught.
+- **Pinnacle (`20261231171626`, applied 9:16 AM PT).** (1) New index `idx_pinnacle_pack_opens_dist_opened`: the pack calendar's "first opening" read averaged 9 s (22 s at worst), now 30 to 130 ms. (2) `pinnacle_get_unresolved_batch_v2` picks each Pin's receiver by index: 12.2 s → 1.1 s side by side, same Pins and hints on 3,000 of 3,000. In the live route it takes 5 to 7 s. The pin gained two assertions.
+- **Insider candidate count (`20261231173218`, applied 9:32 AM PT).** The All Day "early buyers" count was killed at 60 s on 11 of 11 samples in three days: it lacked the `MATERIALIZED` its detector got on 11-10. Now 4.8 s. Telemetry only, no page reads it. Next live sample: 10:26 AM PT.
+- **MFL Market filing (8:33 AM PT) measured:** the listing board stays closed. The player list passes 8 s on 4 of 5,271 calls because its rating index lacks position and age. The fix is a new MFL index, so it waits for Trevor; detail in the filing.
+- **Looked at, left alone:** the edition page's pack-pull read (22 of 11,764 calls past 8 s, 1 failed).
+- **Revert:** each migration's header names the file that holds the previous body; for the index, `DROP INDEX public.idx_pinnacle_pack_opens_dist_opened;`. Tests: `git revert` this commit.
+
 ### 2026-12-31 · 9:25 AM PT — 🗄 migration + 🖥 CODE — Ticket packs show their cost, and a ticket count is no longer printed as dollars (Cowork cloud; Trevor 8:41 AM: "Yes")
 
 - **Applied 8:41 AM:** `20261231164124`, the migration prepared at 8:37 AM. Origins Trade Ticket and the hub's Trade Ticket Pack read 10 tickets ($1.80 now), Standard Forge 15 ($2.70), Silver Forge 100 ($18.00); a pack bought on the marketplace keeps the price paid; Star, Gold and Carbon Forge stay blank. 1,924 packs, 40 saved wallets. Function md5 and grants read back.

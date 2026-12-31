@@ -41,7 +41,7 @@
 --      resolver's. Asserted so nobody "fixes" the asymmetry.
 --
 -- The function DDL below is VERBATIM from the committed migration
--- (supabase/migrations/20261223002426_audit_20261222_pinnacle_resolver_queue_advances.sql).
+-- (supabase/migrations/20261231171626_audit_20261231_pinnacle_first_opening_and_resolver_queue_reads_are_indexed.sql).
 -- __tests__/db-invariants-drift-guard.test.ts fails CI on drift.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
@@ -75,10 +75,6 @@ CREATE OR REPLACE FUNCTION public.pinnacle_get_unresolved_batch_v2(p_limit integ
  SET search_path TO 'public'
 AS $function$
   WITH
-  recent AS MATERIALIZED (
-    SELECT ra.nft_id FROM pinnacle_resolver_attempts ra
-    WHERE ra.last_attempt_at > now() - interval '6 hours'
-  ),
   sales_targets AS (
     SELECT DISTINCT ON (ps.nft_id)
       ps.nft_id,
@@ -89,7 +85,7 @@ AS $function$
     WHERE ps.edition_id IS NULL
       AND ps.nft_id IS NOT NULL
       AND ps.buyer_address IS NOT NULL
-      AND NOT EXISTS (SELECT 1 FROM recent r WHERE r.nft_id = ps.nft_id)
+      AND NOT EXISTS (SELECT 1 FROM pinnacle_resolver_attempts ra WHERE ra.nft_id = ps.nft_id AND ra.last_attempt_at > now() - interval '6 hours')
     ORDER BY ps.nft_id, ps.sold_at DESC
     LIMIT p_limit
   ),
@@ -105,27 +101,35 @@ AS $function$
       AND ps.nft_id IS NOT NULL
       AND ps.buyer_address IS NULL
       AND o.owner IS NOT NULL
-      AND NOT EXISTS (SELECT 1 FROM recent r WHERE r.nft_id = ps.nft_id)
+      AND NOT EXISTS (SELECT 1 FROM pinnacle_resolver_attempts ra WHERE ra.nft_id = ps.nft_id AND ra.last_attempt_at > now() - interval '6 hours')
       AND NOT EXISTS (SELECT 1 FROM sales_targets st WHERE st.nft_id = ps.nft_id)
     ORDER BY ps.nft_id, ps.sold_at DESC
     LIMIT p_limit
   ),
   trade_targets AS (
-    SELECT DISTINCT ON (t.nft_id)
-      t.nft_id,
-      'trade'::text AS source,
-      t.to_wallet AS hint_address,
-      t.traded_at
+    -- The Pins first, from the unresolved index alone and in its order, then each one's newest receiver. Read as rows
+    -- this leg scanned the whole table, and compared every row with every recent attempt.
+    SELECT k.nft_id, 'trade'::text AS source, l.to_wallet AS hint_address
+    FROM (
+    SELECT DISTINCT t.nft_id
     FROM pinnacle_trade_events t
     WHERE t.edition_id IS NULL
       AND t.nft_id IS NOT NULL
       AND t.to_wallet IS NOT NULL
       AND NOT EXISTS (SELECT 1 FROM pinnacle_nft_map m WHERE m.nft_id = t.nft_id)
-      AND NOT EXISTS (SELECT 1 FROM recent r WHERE r.nft_id = t.nft_id)
+      AND NOT EXISTS (SELECT 1 FROM pinnacle_resolver_attempts ra WHERE ra.nft_id = t.nft_id AND ra.last_attempt_at > now() - interval '6 hours')
       AND NOT EXISTS (SELECT 1 FROM sales_targets st WHERE st.nft_id = t.nft_id)
       AND NOT EXISTS (SELECT 1 FROM sales_owner_targets so WHERE so.nft_id = t.nft_id)
-    ORDER BY t.nft_id, t.traded_at DESC
+    ORDER BY t.nft_id
     LIMIT p_limit
+    ) k
+    CROSS JOIN LATERAL (
+      SELECT t2.to_wallet FROM pinnacle_trade_events t2
+      WHERE t2.nft_id = k.nft_id AND t2.edition_id IS NULL AND t2.to_wallet IS NOT NULL
+      ORDER BY t2.traded_at DESC
+      LIMIT 1
+    ) l
+    ORDER BY k.nft_id
   ),
   wmc_targets AS (
     SELECT
@@ -135,7 +139,7 @@ AS $function$
     FROM wallet_moments_cache wmc
     WHERE wmc.collection_id = (SELECT id FROM collections WHERE slug = 'disney_pinnacle')
       AND NOT EXISTS (SELECT 1 FROM pinnacle_nft_map m WHERE m.nft_id = wmc.moment_id)
-      AND NOT EXISTS (SELECT 1 FROM recent r WHERE r.nft_id = wmc.moment_id)
+      AND NOT EXISTS (SELECT 1 FROM pinnacle_resolver_attempts ra WHERE ra.nft_id = wmc.moment_id AND ra.last_attempt_at > now() - interval '6 hours')
       AND NOT EXISTS (SELECT 1 FROM sales_targets st WHERE st.nft_id = wmc.moment_id)
       AND NOT EXISTS (SELECT 1 FROM sales_owner_targets so WHERE so.nft_id = wmc.moment_id)
       AND NOT EXISTS (SELECT 1 FROM trade_targets tt WHERE tt.nft_id = wmc.moment_id)
@@ -373,6 +377,31 @@ SELECT _assert_eq(
              FROM public.pinnacle_get_unresolved_batch_v2(50)) q),
   'sales>sales_owner>trade>wmc',
   'and the leg ORDER still holds with the back-off in place'
+);
+
+-- The trade leg picks the Pins first and reads each one's receiver after (2026-12-31): the hint must still be the NEWEST
+-- named receiver among the unresolved trades, one row per Pin, in nft_id order.
+DELETE FROM public.pinnacle_resolver_attempts;
+DELETE FROM public.pinnacle_sales; DELETE FROM public.wallet_moments_cache; DELETE FROM public.pinnacle_trade_events;
+INSERT INTO public.pinnacle_trade_events (nft_id, edition_id, to_wallet, traded_at) VALUES
+  ('z1', NULL, '0xold',  now() - interval '9 days'),
+  ('z1', NULL, '0xnew',  now() - interval '2 days'),
+  ('z1', NULL, NULL,     now() - interval '1 day'),
+  ('z1', 'E',  '0xdone', now()),
+  ('a1', NULL, '0xa',    now() - interval '5 days'),
+  ('m1', NULL, '0xm',    now() - interval '5 days');
+SELECT _assert_eq(
+  (SELECT string_agg(nft_id || '=' || hint_address, ',' ORDER BY ord)
+     FROM (SELECT nft_id, hint_address, row_number() OVER () ord FROM public.pinnacle_get_unresolved_batch_v2(50)) q),
+  'a1=0xa,m1=0xm,z1=0xnew',
+  'one row per Pin in nft_id order, hinted with its newest named receiver among unresolved trades'
+);
+DELETE FROM public.pinnacle_resolver_attempts;
+INSERT INTO public.pinnacle_resolver_attempts VALUES ('a1', 1, now());
+SELECT _assert_eq(
+  (SELECT string_agg(nft_id, ',') FROM public.pinnacle_get_unresolved_batch_v2(1)),
+  'm1',
+  'a backed-off Pin does not use up the batch: the limit counts Pins that can be offered'
 );
 
 ROLLBACK;

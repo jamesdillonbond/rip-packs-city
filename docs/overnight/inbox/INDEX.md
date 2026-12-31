@@ -36,7 +36,7 @@ failure it documents.
 
 ## 2026-12-31 — 2 filings
 
-- [Daytime monitor 12-31 8:33 AM PT — MFL Market listing board and player catalog past 8 s again after the overnight closure (symptom; quiet-window re-measure)](2026-12-31T1645Z-rpc-daytime-monitor-8-33-am-pt-mfl-market-reads-past-8s-again-after-closure.md)
+- [↪ MEASURED 12-31 9:30 AM PT (listing board stays closed; player list needs an index, Trevor's call) — Daytime monitor 12-31 8:33 AM PT — MFL Market listing board and player catalog past 8 s again after the overnight closure (symptom; quiet-window re-measure)](2026-12-31T1645Z-rpc-daytime-monitor-8-33-am-pt-mfl-market-reads-past-8s-again-after-closure.md)
 - [Daytime monitor 12-30 5:33 PM PT — MFL listing board still past 8 s twice after the 5:05 PM index fix (symptom under IO saturation; quiet-window re-measure)](2026-12-31T0135Z-rpc-daytime-monitor-5-33-pm-pt-mfl-listing-board-still-past-8s-after-index-fix.md)
 
 ## 2026-12-29 — 3 filings

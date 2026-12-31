@@ -16,3 +16,12 @@
 - `wallet_held_pack_value` 57014 at 9:37 PM PT 12-30, before the 10:08 PM fix landed, so this is a stale pre-fix row. The overnight pass saw none after 10:04 PM.
 - `atlas-pack-market` 25 and `topshot-store-sales` 11 failed runs in 6 h: the Atlas challenge base rate, already on the ledger.
 - Guards were not run locally because the clone has no node_modules (an environment note).
+
+## ↪ MEASURED 2026-12-31 9:30 AM PT (Claude Code) — listing board: leave closed · player list: cause found, the fix is a new index and waits for Trevor
+
+Gateway durations, 24 h to 9:25 AM PT:
+
+- **Listing board (`get_mfl_listing_board_v2`):** 99 calls. The 4:30 AM PT call (10.2 s) is the only one past 8 s since the 5:05 PM fix window ended at 5:32 PM. By this filing's own test it stays closed.
+- **Player list (`get_mfl_player_catalog`):** 5,271 calls, average 0.4 s, 17 past 5 s, 4 past 8 s (9:34 and 9:35 PM on 12-30, 7:19 and 9:09 AM on 12-31).
+- **Cause:** the list walks `mfl_player_facets_rating (overall DESC, nft_id)`, which holds neither position nor age, so a filtered search opens the table row of every Player it passes. Goalkeepers aged 20 or under, third page: 5,118 rows opened to show 51, 4,457 of the read's 4,923 blocks. On a busy disk that is what passes 8 s. The name and holder lookups are cheap (466 blocks).
+- **Fix, not applied:** rebuild that index as `(overall DESC, nft_id) INCLUDE (positions, age_at_mint)` so the filter is answered inside the index. 423,919 rows. A new index for MFL is Trevor's call (focus.md).
