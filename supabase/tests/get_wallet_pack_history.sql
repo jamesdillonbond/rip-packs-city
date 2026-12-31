@@ -389,7 +389,39 @@ BEGIN
     SELECT collection_id, pack_nft_id, MAX(dist_id) AS dist_id
     FROM buy_src WHERE dist_id IS NOT NULL GROUP BY 1, 2
   ),
-  sell_src AS (
+  -- (3) Dapper's index of what the wallet HOLDS or OPENED (pack_nft_identity,
+  --     filled by the pack-nft-identity lane's wallet sync): the packs our
+  --     buy/rip tables never saw -- reward packs, boxes and drops from before
+  --     on-chain coverage. Ranked below every sale and rip we hold.
+  index_holds AS (
+    SELECT pack_nft_id, collection_id, acquired_at AS at,  -- 2026-09-24: never the CHECK time (see header)
+           CASE WHEN status = 'Opened'
+                     -- 2026-10-19: a Top Shot 'Revealed' pack WAS opened -- its contents were delivered (see header)
+                     OR (status = 'Revealed' AND collection_id = v_ts) THEN 'idx_open' ELSE 'idx_hold' END AS role
+    FROM public.pack_nft_identity
+    WHERE owner_address = v_wallet
+      AND (status IN ('Sealed', 'Opened') OR (status = 'Revealed' AND collection_id = v_ts))
+      -- ... and this wallet's own last clean walk still found it here. Without
+      -- this arm a pack that LEFT keeps owner_address = this wallet for ever --
+      -- pack_nft_identity_queue only ever enqueues a pack carrying a purchase or
+      -- a rip row, so an OPENED pack that leaves is re-checked through its new
+      -- owner's purchase while a SEALED one that leaves by transfer has no
+      -- re-check path at all -- and the reader publishes it to the user as an
+      -- unopened pack they still own. Measured 2026-09-20 across the 27 saved
+      -- wallets: 23 such rows on 5 wallets, and 23 of 23 were Sealed.
+      AND (v_sync_floor IS NULL OR checked_at >= v_sync_floor)
+  ),
+  -- v50 (2026-12-30): on a 'held' read a sale matters only for a pack the wallet also bought, has in the index or got
+  -- out of a box: a pack it sold and has nothing else on is 'sold' and tab_rows drops it. The Top Shot issuing account
+  -- (376,850 sales, 348 packs held) built a row for every sale, spilled to disk and ran to the 20 s limit.
+  sell_keep AS MATERIALIZED (
+    SELECT collection_id, pack_nft_id FROM buy_src WHERE p_status = 'held'
+    UNION
+    SELECT collection_id, pack_nft_id FROM index_holds WHERE p_status = 'held'
+    UNION
+    SELECT collection_id, pack_nft_id FROM own_boxes WHERE p_status = 'held'
+  ),
+  sell_all AS (
     -- (1) on-chain rows whose seller IS this wallet: rows the worker ingests
     --     after its Withdraw.from fix, plus the 68,889 historical rows the
     --     2026-09-18 backfill re-attributed from the marketplace tables.
@@ -407,6 +439,11 @@ BEGIN
     UNION ALL
     SELECT pack_nft_id, v_gz, sale_price_usd, 'USD', block_time, buyer_address, dist_id, 'marketplace', 2
     FROM public.golazos_pack_sales_history WHERE storefront_address = v_wallet AND purchased
+  ),
+  sell_src AS (
+    SELECT a.* FROM sell_all a
+    WHERE p_status IS DISTINCT FROM 'held'
+       OR (a.collection_id, a.pack_nft_id) IN (SELECT sk.collection_id, sk.pack_nft_id FROM sell_keep sk)
   ),
   latest_sells AS (
     SELECT DISTINCT ON (collection_id, pack_nft_id)
@@ -450,28 +487,6 @@ BEGIN
     LEFT JOIN public.wallet_reconstructed_rip_dists md
       ON md.wallet = rr.wallet AND md.collection_id = rr.collection_id AND md.burst_id = rr.burst_id
     WHERE rr.wallet = v_wallet
-  ),
-  -- (3) Dapper's index of what the wallet HOLDS or OPENED (pack_nft_identity,
-  --     filled by the pack-nft-identity lane's wallet sync): the packs our
-  --     buy/rip tables never saw -- reward packs, boxes and drops from before
-  --     on-chain coverage. Ranked below every sale and rip we hold.
-  index_holds AS (
-    SELECT pack_nft_id, collection_id, acquired_at AS at,  -- 2026-09-24: never the CHECK time (see header)
-           CASE WHEN status = 'Opened'
-                     -- 2026-10-19: a Top Shot 'Revealed' pack WAS opened -- its contents were delivered (see header)
-                     OR (status = 'Revealed' AND collection_id = v_ts) THEN 'idx_open' ELSE 'idx_hold' END AS role
-    FROM public.pack_nft_identity
-    WHERE owner_address = v_wallet
-      AND (status IN ('Sealed', 'Opened') OR (status = 'Revealed' AND collection_id = v_ts))
-      -- ... and this wallet's own last clean walk still found it here. Without
-      -- this arm a pack that LEFT keeps owner_address = this wallet for ever --
-      -- pack_nft_identity_queue only ever enqueues a pack carrying a purchase or
-      -- a rip row, so an OPENED pack that leaves is re-checked through its new
-      -- owner's purchase while a SEALED one that leaves by transfer has no
-      -- re-check path at all -- and the reader publishes it to the user as an
-      -- unopened pack they still own. Measured 2026-09-20 across the 27 saved
-      -- wallets: 23 such rows on 5 wallets, and 23 of 23 were Sealed.
-      AND (v_sync_floor IS NULL OR checked_at >= v_sync_floor)
   ),
   events AS (
     SELECT collection_id, pack_nft_id, bought_at AS event_at, 'buy'::text AS role FROM latest_buys
@@ -2997,6 +3012,35 @@ BEGIN
   SELECT x INTO p FROM jsonb_array_elements(r->'packs') x WHERE x->>'pack_nft_id' = 'R6';
   PERFORM _assert(p->>'value_basis' IS DISTINCT FROM 'rip_ev', 'V49-3 an unlisted pack is not valued by a withheld EV');
   RAISE NOTICE '✓ V49 a withheld EV';
+END $$;
+
+-- v50 (2026-12-30): a 'held' read skips a sale the wallet has nothing else on. What it must still see: a sale of a pack the
+-- wallet bought (flipped, not held), a sale out-ranking a stale index row (sold, not held), and a sold pack out of an opened box.
+-- S6 is the no-change control: bought back after the sale, so held. SB is a box the index still calls sealed: its row counts S4's sale.
+INSERT INTO public.pack_purchases (collection_id, pack_nft_id, buyer_address, seller_address, sale_price, sealed_at, is_primary_drop, event_kind, pack_dist_id)
+SELECT '95f28a17-224a-4025-96ad-adf8a4c63bfd', v.id, v.b, v.s, v.usd, v.at::timestamptz, false, 'secondary_sale', 'RD1'
+FROM (VALUES ('S1', '0xx', '0xv50w', 5, '2026-12-05'),
+             ('S2', '0xv50w', '0xs', 4, '2026-12-01'), ('S2', '0xx', '0xv50w', 6, '2026-12-05'),
+             ('S3', '0xx', '0xv50w', 7, '2026-12-05'), ('S4', '0xx', '0xv50w', 8, '2026-12-05'),
+             ('S6', '0xx', '0xv50w', 9, '2026-12-01'), ('S6', '0xv50w', '0xs', 3, '2026-12-08')) v(id, b, s, usd, at);
+INSERT INTO public.pack_nft_identity (collection_id, pack_nft_id, dist_id, status, owner_address, checked_at) VALUES
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'S3', 'RD1', 'Sealed', '0xv50w', now()),
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'S5', 'RD1', 'Sealed', '0xv50w', now()),
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'SB', 'RD2', 'Sealed', '0xv50w', now());
+INSERT INTO public.pack_box_contents (collection_id, box_pack_nft_id, pack_nft_id, opener_address)
+VALUES ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'SB', 'S4', '0xv50w');
+DO $$
+DECLARE r jsonb; ids text;
+BEGIN
+  r := public.get_wallet_pack_history('0xv50w', NULL, 'held', 50, 0);
+  SELECT string_agg(x->>'pack_nft_id', ',' ORDER BY x->>'pack_nft_id') INTO ids FROM jsonb_array_elements(r->'packs') x;
+  PERFORM _assert_eq(ids, 'S5,S6,SB', 'V50-1 held = the two index packs and the one bought back; no sold pack reads held');
+  PERFORM _assert_eq((SELECT x->>'box_packs_realized' FROM jsonb_array_elements(r->'packs') x WHERE x->>'pack_nft_id' = 'SB'), '1',
+    'V50-3 a sold pack out of a box still counts toward its box');
+  r := public.get_wallet_pack_history('0xv50w', NULL, 'sold_any', 50, 0);
+  SELECT string_agg((x->>'pack_nft_id') || ':' || (x->>'status'), ',' ORDER BY x->>'pack_nft_id') INTO ids FROM jsonb_array_elements(r->'packs') x;
+  PERFORM _assert_eq(ids, 'S1:sold,S2:flipped,S3:sold,S4:sold', 'V50-2 the Sold tab still lists every sale, the one with nothing else on it included');
+  RAISE NOTICE '✓ V50 a held read skips sales that cannot be held';
 END $$;
 
 ROLLBACK;

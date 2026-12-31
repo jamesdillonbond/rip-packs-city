@@ -1664,7 +1664,8 @@ const PINS = [
     // v45 (2026-12-22): the tab totals' EXISTS against matched was a nested loop; skipped with no filter, hashed with one.
     // 2026-12-29: v46, a 'held' read skips the packs the wallet's own rows settle.
     // Same evening (Trevor): v47, p_sort ev_ask_desc / ev_ask_asc; All Day's rip EV is its pack page's.
-    migration: "supabase/migrations/20261230180000_audit_20261230_withhold_contradicted_ev_and_keep_special_serials.sql",
+    // v50 (2026-12-30): a held read skips a sale the wallet has nothing else on (the issuing account has 376,850).
+    migration: "supabase/migrations/20261231060400_audit_20261230_held_packs_skip_sales_that_cannot_be_held.sql",
   },
   {
     // Added 2026-09-18 with the sibling above: the hero totals (packs_sold,
