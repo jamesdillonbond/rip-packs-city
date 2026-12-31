@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-31 · 8:37 AM PT — 📝 docs — prepared, NOT applied: ticket prices for the Origins Trade Ticket Pack and the Forge packs (Cowork cloud; Trevor 8:31 AM: "Keep going")
+
+- **Overnight check of last night's ships:** `wallet-changes` 632 of 632 clean since 10 PM, 39 Moments added early for big wallets, `waitedOut` 0. All 19 packs saved collectors opened since 9:50 PM reached the binder within 66 s (one wallet above 20,000 held, two of 8,000 to 20,000). All Day copies-left EV 340 → 907 drops, withheld 52 → 41; special serials 1,071 Top Shot and 892 All Day drops. Sold costs read back signed in on Trevor's own Transaction History.
+- **Found there:** his Trade Ticket Pack and Silver Forge Pack sales read "Cost not on file". Four drops have no ticket count on record: 1,924 packs delivered to 40 saved wallets (Origins Trade Ticket 1,046, Standard Forge 688, Silver Forge 159, the hub's Trade Ticket Pack 31).
+- **Prepared:** counts of 10, 15, 100 and 10 tickets (sources in the migration header), priced by Trevor's 11-14 rule, tickets x the lowest Top Shot listing ($0.18 now). `get_wallet_pack_history` v51 reads a `ticket_price` key, because a Forge title does not say "Trade Ticket". Star, Gold and Carbon Forge (14 packs) have no known price and stay blank. Older blanks (packs bought before April 2026) are deliberate and unchanged.
+- **Tested:** DB invariants with a planted defect; the apply script rehearsed on a scratch database, byte-equal to the committed body, and it refuses if the function has changed since.
+- **To apply:** run the `.sql`, `git apply` the `.patch`, rename the migration to the applied version. Files: `docs/pending-sql/20261231-ticket-prices-origins-and-forge.*`.
+
 ### 2026-12-31 · 1:10 AM PT — 📄 DOCS — Overnight pass: GREEN, nothing shipped (scheduled, cloud clone; review + docs only)
 
 - **Post-ship watch, all held:** held-pack value v50 (no 57014 since 10:04 PM PT), `startDeadline` (the 12:17 AM PT Candy index timeout was a real 8,087 ms gateway read, not a pause), big-wallet new Moments (360 runs, 0 fails), Panini stored holdings (10 runs, 0 fails), Analytics answer store `still_due` 3.
