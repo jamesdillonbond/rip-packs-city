@@ -187,3 +187,13 @@ describe("slugifyTeam", () => {
     expect(slugifyTeam("Peñarol")).toBe("pe-arol")
   })
 })
+
+describe("fmtSaleDay", () => {
+  it("an evening Pacific sale keeps its own day, whatever zone the server runs in", async () => {
+    const { fmtSaleDay } = await import("@/lib/moment-detail-format")
+    expect(fmtSaleDay("2026-12-31T01:18:35Z")).toBe("Dec 30, 2026")
+    expect(fmtSaleDay("2024-12-08T06:08:58Z")).toBe("Dec 7, 2024")
+    expect(fmtSaleDay(null)).toBe("—")
+    expect(fmtSaleDay("nope")).toBe("—")
+  })
+})

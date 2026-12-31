@@ -64,6 +64,7 @@ import {
   fmtUsd,
   fmtRelDate,
   fmtAbsDate,
+  fmtSaleDay,
   tierColorVar,
   collectionLabel,
   urlSlugForCollection,
@@ -1539,7 +1540,7 @@ export default async function MomentPage(
                 {serialSales.map((s, i) => (
                   <tr key={`${s.sold_at}-${i}`} style={{ borderBottom: "1px solid var(--rpc-border, rgba(255,255,255,0.04))" }}>
                     <Td>{fmtUsd(s.price_usd)}</Td>
-                    <Td>{fmtAbsDate(s.sold_at)}</Td>
+                    <Td>{fmtSaleDay(s.sold_at)}</Td>
                     <Td><OwnerLink address={s.buyer_address} name={nameFor(s.buyer_address)} collectionUrlSlug={walletSlug} /></Td>
                     <Td><OwnerLink address={s.seller_address} name={nameFor(s.seller_address)} collectionUrlSlug={walletSlug} /></Td>
                   </tr>

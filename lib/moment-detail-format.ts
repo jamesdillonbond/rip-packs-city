@@ -69,6 +69,14 @@ export function fmtAbsDate(iso: string | null | undefined): string {
   })
 }
 
+/** A sale's calendar day in Pacific time ("Dec 30, 2026"). The server renders in UTC, so an evening sale read as
+ *  tomorrow's date on the page of the person who had just made it (/moment/28480714, 2026-12-30). */
+export function fmtSaleDay(iso: string | null | undefined): string {
+  const ms = iso ? Date.parse(iso) : NaN
+  if (!Number.isFinite(ms)) return "—"
+  return new Date(ms).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "America/Los_Angeles" })
+}
+
 /** Tier → CSS colour var (with a text-muted fallback). Handles the Flow
  *  vocabulary (ULTIMATE/LEGENDARY/RARE/UNCOMMON/FANDOM/COMMON) and UFC Strike's
  *  on-chain TIER trait (adds EPIC and CHAMPION, 2026-10-18). CHALLENGER /
