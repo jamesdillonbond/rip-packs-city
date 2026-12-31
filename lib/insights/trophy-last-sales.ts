@@ -13,6 +13,7 @@
 // accounts in topshot_ownership, but every one of those rows dates from July and 13 of the 34 are on file in a wallet
 // since; and 63 that a collector holds still carry a weight above 0 in a pack's pool. Neither source can say it.
 
+import { startDeadline } from "@/lib/analytics/late-deadline"
 import { supabaseAdmin } from "@/lib/supabase"
 import { readPinnacleOneOfOnes } from "@/lib/insights/pinnacle-one-of-ones"
 import { PINNACLE_TROPHY_COLLECTION } from "@/lib/insights/trophy-collections"
@@ -91,15 +92,15 @@ export async function withLastSales<T extends BoardRow>(
   }
   const blank = () => rows.map((r) => ({ ...r, last_sale_usd: null, last_sale_at: null, not_pulled: null }))
   if (ids.size === 0 && pins.length === 0) return { rows: blank(), ok: true }
-  let timer: ReturnType<typeof setTimeout> | undefined
+  let stopDeadline = () => {}
   try {
     const last = await Promise.race([
       Promise.all([readSales(db, ids), readPinnacleOneOfOnes(db, pins)]),
       new Promise<null>((resolve) => {
-        timer = setTimeout(() => {
+        stopDeadline = startDeadline(budgetMs, () => {
           console.error(`[insights/trophies] last sales over ${budgetMs} ms`)
           resolve(null)
-        }, budgetMs)
+        })
       }),
     ])
     if (!last || !last[0] || !last[1]) return { rows: blank(), ok: false }
@@ -116,6 +117,6 @@ export async function withLastSales<T extends BoardRow>(
     console.error("[insights/trophies] last sales", e instanceof Error ? e.message : e)
     return { rows: blank(), ok: false }
   } finally {
-    clearTimeout(timer)
+    stopDeadline()
   }
 }

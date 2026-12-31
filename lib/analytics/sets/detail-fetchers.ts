@@ -29,6 +29,7 @@
 // The client is injectable so tests can drive both branches; it defaults to the
 // service-role client the page used.
 
+import { startDeadline } from "@/lib/analytics/late-deadline"
 import { supabaseAdmin } from "@/lib/supabase"
 import { rpcWithRetry } from "@/lib/analytics/rpc-with-retry"
 import type { SetsDetailResponse } from "@/lib/analytics-types"
@@ -74,7 +75,7 @@ export async function loadSet(setId: string, db: any = supabaseAdmin): Promise<S
   if (!UUID_RE.test(setId)) return { data: null, ok: true }
   // Catch INSIDE the raced promise so an abandoned query that fails later cannot
   // surface as an unhandled rejection after we have stopped listening.
-  let timer: ReturnType<typeof setTimeout> | undefined
+  let stopDeadline = () => {}
   const attempt = (async (): Promise<SetLoad> => {
     try {
       const { data, error } = await rpcWithRetry<SetsDetailResponse>(
@@ -98,16 +99,16 @@ export async function loadSet(setId: string, db: any = supabaseAdmin): Promise<S
     }
   })()
   const timeout = new Promise<SetLoad>((resolve) => {
-    timer = setTimeout(() => {
+    stopDeadline = startDeadline(SET_DETAIL_TIMEOUT_MS, () => {
       console.log("[sets/detail/page] timeout", setId)
       // A read that is merely SLOW is as unservable as one that errored, and
       // before this only the errored one was modelled.
       resolve({ data: null, ok: false })
-    }, SET_DETAIL_TIMEOUT_MS)
+    })
   })
   try {
     return await Promise.race([attempt, timeout])
   } finally {
-    if (timer) clearTimeout(timer)
+    stopDeadline()
   }
 }

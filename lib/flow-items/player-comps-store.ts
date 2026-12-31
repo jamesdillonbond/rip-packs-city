@@ -28,6 +28,7 @@
 // ⚠ The board that STAMPS a read time (/insights/mfl-player-prices) does not read this copy: it reads
 // the ladders live (readPlayerCompsLive), so its "Prices read" time stays the time of a database read.
 
+import { startDeadline } from "@/lib/analytics/late-deadline"
 import { readBoardSnapshot } from "@/lib/insights/board-cache"
 import type { PlayerComps } from "@/lib/flow-items/read"
 
@@ -87,12 +88,12 @@ export function parseStoredPlayerComps(payload: unknown): PlayerComps | null {
 
 /** The stored ladders, or null when there is no usable copy (absent, unreadable, slow, malformed). Never throws. */
 export async function readStoredPlayerComps(): Promise<StoredPlayerComps | null> {
-  let timer: ReturnType<typeof setTimeout> | undefined
+  let stopDeadline = () => {}
   try {
     const snap = await Promise.race([
       readBoardSnapshot(PLAYER_COMPS_BOARD_KEY),
       new Promise<null>((resolve) => {
-        timer = setTimeout(() => resolve(null), PLAYER_COMPS_STORE_TIMEOUT_MS)
+        stopDeadline = startDeadline(PLAYER_COMPS_STORE_TIMEOUT_MS, () => resolve(null))
       }),
     ])
     if (!snap) return null
@@ -102,6 +103,6 @@ export async function readStoredPlayerComps(): Promise<StoredPlayerComps | null>
   } catch {
     return null
   } finally {
-    if (timer) clearTimeout(timer)
+    stopDeadline()
   }
 }

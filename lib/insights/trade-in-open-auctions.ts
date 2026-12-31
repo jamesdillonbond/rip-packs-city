@@ -18,6 +18,8 @@
 // claims nothing), and a fresh read with no auction open (also nothing). The panel never says "no auctions open".
 // A missing ask or estimate stays null and renders "—", never $0.
 
+import { startDeadline } from "@/lib/analytics/late-deadline"
+
 export type OpenAuctionEdition = {
   external_id: string
   player_name: string | null
@@ -189,20 +191,20 @@ export async function annotateOfficialValues<T extends { edition_id: string; off
   const ids = Array.from(new Set(rows.map((r) => r.edition_id).filter((id) => typeof id === "string" && id !== "")))
   if (ids.length === 0) return rows
   let map: Record<string, OfficialValue> | null = null
-  let timer: ReturnType<typeof setTimeout> | undefined
+  let stopDeadline = () => {}
   try {
     // Bounded here, not by the caller: a slow annotate must hand back the rows as read, never hold or fail them.
     const answer = await Promise.race([
       Promise.resolve(db.rpc("get_topshot_open_auction_values", { p_edition_ids: ids })),
       new Promise<null>((resolve) => {
-        timer = setTimeout(() => resolve(null), timeoutMs)
+        stopDeadline = startDeadline(timeoutMs, () => resolve(null))
       }),
     ])
     if (answer && !answer.error) map = normalizeOfficialValues(answer.data)
   } catch {
     map = null
   } finally {
-    if (timer) clearTimeout(timer)
+    stopDeadline()
   }
   if (!map) return rows
   const found = map

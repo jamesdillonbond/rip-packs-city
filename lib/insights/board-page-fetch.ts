@@ -39,6 +39,7 @@
 // showed "updated just now" beside a failed read would be making exactly the
 // claim this module exists to prevent.
 
+import { startDeadline } from "@/lib/analytics/late-deadline"
 import { supabaseAdmin } from "@/lib/supabase"
 import { BOARD_LIVE_TIMEOUT_MS } from "@/lib/insights/board-cache"
 import { RPC_READ_TIMEOUT_CODE } from "@/lib/api/bounded-read"
@@ -153,12 +154,13 @@ export async function withBoardBudget<T>(
    */
   prefix: string = "insights/",
 ): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined
+  let stopDeadline = () => {}
   try {
     return await Promise.race([
       p,
       new Promise<never>((_, reject) => {
-        timer = setTimeout(
+        stopDeadline = startDeadline(
+          timeoutMs,
           () => {
             // 🚨 Carries `code: RPC_READ_TIMEOUT` (2026-11-13). Without it a bare
             // Error matched nothing in `lib/api-error.ts`, so every API ROUTE that
@@ -173,12 +175,11 @@ export async function withBoardBudget<T>(
             err.code = RPC_READ_TIMEOUT_CODE
             reject(err)
           },
-          timeoutMs,
         )
       }),
     ])
   } finally {
-    if (timer) clearTimeout(timer)
+    stopDeadline()
   }
 }
 
@@ -203,18 +204,18 @@ export async function withPagedBoardBudget<T>(
   label: string,
   timeoutMs: number = BOARD_LIVE_TIMEOUT_MS,
 ): Promise<{ rows: T[]; error: string | null }> {
-  let timer: ReturnType<typeof setTimeout> | undefined
+  let stopDeadline = () => {}
   try {
     return await Promise.race([
       p,
       new Promise<{ rows: T[]; error: string | null }>((resolve) => {
-        timer = setTimeout(
-          () => resolve({ rows: [], error: `[insights/${label}] read exceeded ${timeoutMs}ms` }),
+        stopDeadline = startDeadline(
           timeoutMs,
+          () => resolve({ rows: [], error: `[insights/${label}] read exceeded ${timeoutMs}ms` }),
         )
       }),
     ])
   } finally {
-    if (timer) clearTimeout(timer)
+    stopDeadline()
   }
 }

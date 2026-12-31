@@ -38,6 +38,8 @@ type Db = {
   }
 }
 
+import { startDeadline } from "@/lib/analytics/late-deadline"
+
 export const HAIRCUT_THIN_CONFIDENCES = ["LOW", "ASK_ONLY"] as const
 
 /** A successful, finite count, or null. Never a defaulted zero. */
@@ -58,14 +60,14 @@ export async function hasFloorPricedThinRows(
   collectionId: string,
   boundMs: number = HAIRCUT_PRECHECK_BOUND_MS,
 ): Promise<boolean | null> {
-  let timer: ReturnType<typeof setTimeout> | undefined
+  let stopDeadline = () => {}
   const bound = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), boundMs)
+    stopDeadline = startDeadline(boundMs, () => resolve(null))
   })
   try {
     return await Promise.race([readPrecheck(db, collectionId), bound])
   } finally {
-    if (timer) clearTimeout(timer)
+    stopDeadline()
   }
 }
 

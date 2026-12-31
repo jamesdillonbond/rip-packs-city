@@ -18,6 +18,8 @@
 // lands (app/share/[wallet]/loading.tsx is the boundary that lets the head go
 // out first). The card image carries the numbers and does its own read.
 
+import { startDeadline } from "@/lib/analytics/late-deadline"
+
 export const SHARE_METADATA_SNAPSHOT_BOUND_MS = 2_500
 
 export interface SnapshotRead<T> {
@@ -31,10 +33,10 @@ export function snapshotWithin<T>(
   boundMs: number = SHARE_METADATA_SNAPSHOT_BOUND_MS,
 ): Promise<SnapshotRead<T>> {
   return new Promise((resolve) => {
-    const timer = setTimeout(() => resolve({ data: null, ok: false }), boundMs)
+    const stopDeadline = startDeadline(boundMs, () => resolve({ data: null, ok: false }))
     read.then(
-      (v) => { clearTimeout(timer); resolve(v) },
-      () => { clearTimeout(timer); resolve({ data: null, ok: false }) },
+      (v) => { stopDeadline(); resolve(v) },
+      () => { stopDeadline(); resolve({ data: null, ok: false }) },
     )
   })
 }

@@ -41,6 +41,7 @@
 // The client is injectable so tests can drive both branches; it defaults to the
 // service-role client the page used.
 
+import { startDeadline } from "@/lib/analytics/late-deadline"
 import { supabaseAdmin } from "@/lib/supabase"
 import { rpcWithRetry } from "@/lib/analytics/rpc-with-retry"
 import type {
@@ -80,7 +81,7 @@ async function bounded<T>(
   label: string,
   run: () => Promise<WalletLoad<T>>
 ): Promise<WalletLoad<T>> {
-  let timer: ReturnType<typeof setTimeout> | undefined
+  let stopDeadline = () => {}
   const attempt = (async (): Promise<WalletLoad<T>> => {
     try {
       return await run()
@@ -90,17 +91,17 @@ async function bounded<T>(
     }
   })()
   const timeout = new Promise<WalletLoad<T>>((resolve) => {
-    timer = setTimeout(() => {
+    stopDeadline = startDeadline(WALLET_DETAIL_TIMEOUT_MS, () => {
       console.log(`[wallet/page] ${label}_timeout`)
       // A read that is merely SLOW is as unservable as one that errored, and
       // before this only the errored one was modelled.
       resolve({ data: null, ok: false })
-    }, WALLET_DETAIL_TIMEOUT_MS)
+    })
   })
   try {
     return await Promise.race([attempt, timeout])
   } finally {
-    if (timer) clearTimeout(timer)
+    stopDeadline()
   }
 }
 

@@ -1,6 +1,8 @@
 import { describe, it, expect, afterEach, vi } from "vitest"
 import { startDeadline, LATE_BY_MS, LATE_GRACE_MS } from "@/lib/analytics/late-deadline"
 import { rpcWithRetry, withQueryDeadline, RPC_TIMEOUT_CODE } from "@/lib/analytics/rpc-with-retry"
+import { withBoardBudget, withPagedBoardBudget } from "@/lib/insights/board-page-fetch"
+import { snapshotWithin } from "@/lib/share/snapshot-within"
 import { boundedRead, RPC_READ_TIMEOUT_CODE } from "@/lib/api/bounded-read"
 
 /**
@@ -29,6 +31,8 @@ const LANES: [string, (r: any) => Promise<any>, string][] = [
   ["withQueryDeadline", (r) => withQueryDeadline(r, "t", 8_000), RPC_TIMEOUT_CODE],
   ["rpcWithRetry", (r) => rpcWithRetry({ rpc: () => r } as never, "t", {}, { timeoutMs: 8_000, attempts: 1 }), RPC_TIMEOUT_CODE],
   ["boundedRead", (r) => boundedRead(r, "t", 8_000), RPC_READ_TIMEOUT_CODE],
+  // 2026-12-30: the Candy collection index logged "read exceeded 8000ms" 3.5 minutes after a 470 ms answer.
+  ["withBoardBudget", (r) => withBoardBudget(r, "t", 8_000).catch((error) => ({ data: null, error })), RPC_READ_TIMEOUT_CODE],
 ]
 
 describe.each(LANES)("%s", (_name, run, code) => {
@@ -59,6 +63,20 @@ describe.each(LANES)("%s", (_name, run, code) => {
     expect(settled).toBeUndefined()
     await vi.advanceTimersByTimeAsync(1)
     expect(settled).toMatchObject({ data: null, error: { code } })
+  })
+})
+
+describe("the bounds that answer in their own shape", () => {
+  const after = <T>(v: T, ms: number) => new Promise<T>((r) => setTimeout(() => r(v), ms))
+  it.each([
+    ["withPagedBoardBudget", () => withPagedBoardBudget(after({ rows: [1], error: null as string | null }, 8_050), "t", 8_000), { rows: [1], error: null }],
+    ["snapshotWithin", () => snapshotWithin(after({ data: 1, ok: true }, 8_050), 8_000), { data: 1, ok: true }],
+  ])("%s returns an answer that was waiting when a paused server woke", async (_n, run, want) => {
+    vi.useFakeTimers()
+    const out = (run as () => Promise<unknown>)()
+    sleepProcess(30_000)
+    await vi.advanceTimersByTimeAsync(8_100)
+    expect(await out).toEqual(want)
   })
 })
 

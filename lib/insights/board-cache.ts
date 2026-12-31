@@ -25,6 +25,7 @@
 // then gain resilience once warm. The table is service_role only (anon/authenticated
 // SELECT-revoked); all access is via supabaseAdmin.
 
+import { startDeadline } from "@/lib/analytics/late-deadline"
 import { supabaseAdmin } from "@/lib/supabase"
 
 /** How long a snapshot counts as "fresh" for the fast path. MUST stay above the
@@ -474,7 +475,7 @@ export const BOARD_SNAPSHOT_TIMEOUT_MS = 3_000
  *  path and a broken path collapse into one branch — the property the live bound
  *  was added for, now available to every leg of the ladder. */
 async function withinBudget<T>(run: () => Promise<T | null>, ms: number): Promise<T | null> {
-  let timer: ReturnType<typeof setTimeout> | undefined
+  let stopDeadline = () => {}
   // Catch INSIDE, so the raced promise can never reject — an abandoned query that
   // fails later would otherwise surface as an unhandled rejection long after we
   // stopped listening.
@@ -489,11 +490,11 @@ async function withinBudget<T>(run: () => Promise<T | null>, ms: number): Promis
     return await Promise.race([
       attempt,
       new Promise<null>((resolve) => {
-        timer = setTimeout(() => resolve(null), ms)
+        stopDeadline = startDeadline(ms, () => resolve(null))
       }),
     ])
   } finally {
-    if (timer) clearTimeout(timer)
+    stopDeadline()
   }
 }
 
