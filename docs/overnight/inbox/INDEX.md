@@ -1,4 +1,4 @@
-# Inbox index — 826 live filings
+# Inbox index — 827 live filings
 
 **Generated 2026-08-22 (PT) by Claude Code, deep-audit R27. Reconciled twice on 2026-08-22 evening: first from rot (193 listed / 196 on disk), then from a CONCURRENT CLOBBER — `a2bc6e9a` wrote back a copy read before the first reconciliation and took the file 198 → 192, burying nine filings including a HIGH-PRIORITY one. Both were caught by `__tests__/inbox-index-lists-every-filing.test.ts`, not by a reader. Counts here are asserted against the directory on every CI run, so do not hand-edit one without adding the entry it counts. ⚠ **ARCHIVING a filing means DELETING its entry here in the same commit** — this file maps the LIVE queue, and an entry for an archived filing tells the next session an item is open when it is closed (that happened 2026-08-23 and the guard caught it).**
 
@@ -34,8 +34,9 @@ failure it documents.
 
 ---
 
-## 2026-12-31 — 1 filing
+## 2026-12-31 — 2 filings
 
+- [Daytime monitor 12-31 8:33 AM PT — MFL Market listing board and player catalog past 8 s again after the overnight closure (symptom; quiet-window re-measure)](2026-12-31T1645Z-rpc-daytime-monitor-8-33-am-pt-mfl-market-reads-past-8s-again-after-closure.md)
 - [Daytime monitor 12-30 5:33 PM PT — MFL listing board still past 8 s twice after the 5:05 PM index fix (symptom under IO saturation; quiet-window re-measure)](2026-12-31T0135Z-rpc-daytime-monitor-5-33-pm-pt-mfl-listing-board-still-past-8s-after-index-fix.md)
 
 ## 2026-12-29 — 3 filings

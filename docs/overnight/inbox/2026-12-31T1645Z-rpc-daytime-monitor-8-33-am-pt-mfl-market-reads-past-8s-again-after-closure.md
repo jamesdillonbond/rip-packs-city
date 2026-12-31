@@ -1,0 +1,18 @@
+# Daytime monitor 12-31 8:33 AM PT — MFL Market reads past 8 s again after the overnight closure
+
+**Run state:** healthy. `rpc_ops_snapshot()` clean (security 0/0/0/0, stalled `[]`, trust 44/44 ok, sentinel 0, all six pipeline alerts at info), `check_pgcron_recent_failures()` empty, every CI run on `2a4fde3` green except Clock sweep (still in progress at 8:35 AM PT), latest code deploy `f4deb26` READY (tip `2a4fde3` docs-only, CANCELED by ignoreCommand as expected). Cross-collection refresh: step 1 at 2:02 AM and step 2 at 2:35 AM PT both succeeded, cohort table 545 rows. Client-error beacon: 0 in 24 h (7-day average 0.6 a day). Both live dashboards' 24 objects exist. Positive control at 8:35 AM PT: 0 of 1 active sessions in IO wait, so this is a quiet window.
+
+## Candidate — MFL Market timed out again on two reads after inbox `2026-12-31T0135Z` was closed
+
+- **Source:** Vercel runtime errors, route `/[collection]/market`:
+  - `[flow-items/listing-board] read exceeded 8000ms`: one at 4:30 AM PT. The kept-read revalidation (`rpc-kept-read-mfl-listings-v1-["every-age"]`) failed at the same moment.
+  - `[flow-items/mfl-player-catalog] read exceeded 8000ms`: three since 12-26, the latest at 7:19 AM PT today.
+- **Why it matters:** the 1:10 AM PT overnight pass closed the listing-board filing because 29 gateway calls between 6 PM and 1 AM PT all stayed under 8 s (max 6.1 s). The 4:30 AM read went past 8 s after that window. The player-catalog read is a separate lane, and the 12-27 filing already named it.
+- **Risk read:** low. Two users hit it, and the kept read means the board still serves its stored copy. I didn't check whether 4:30 AM or 7:19 AM fell in an IO spell, so this is a symptom, not a cause.
+- **Suggested action:** re-read gateway call durations for both MFL reads from 1 AM to noon PT. If the 4:30 AM call is the only one over 8 s, leave the filing closed. If more calls ran past 8 s, or the catalog read keeps timing out, the catalog read is a candidate for the same index or stored-answer treatment as the listing board.
+
+## Noted, not filed
+
+- `wallet_held_pack_value` 57014 at 9:37 PM PT 12-30, before the 10:08 PM fix landed, so this is a stale pre-fix row. The overnight pass saw none after 10:04 PM.
+- `atlas-pack-market` 25 and `topshot-store-sales` 11 failed runs in 6 h: the Atlas challenge base rate, already on the ledger.
+- Guards were not run locally because the clone has no node_modules (an environment note).
