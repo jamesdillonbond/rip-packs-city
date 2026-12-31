@@ -18,7 +18,8 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **Why both sources:** of his 34 Moment sales in three days, `moment_acquisitions` priced 17 and `sales` all 34 (last 30 days: 164 of 168).
 - **Honest states:** no purchase found reads "Cost not on file"; a failed read shows "Some of what you paid didn't load" with a retry and claims nothing. A pull, reward or gift says so and gets no profit figure.
 - **Moment page:** "Sales of #<serial>" lists that serial's own sales (up to 10), so his page shows the 2024 purchase too.
-- **Revert:** `git revert` the commit titled "Sold Moments and packs show what they cost".
+- **Follow-up:** the Moment page section was missing on the very page he sent. A Moment sold to a wallet we do not track has no holder record, so the page now takes the id from its own link (`serialNftId`).
+- **Revert:** `git revert` the commits titled "Sold Moments and packs show what they cost" and "Moment page: a sold serial's own sales show without a holder record".
 
 ### 2026-12-30 · 5:42 PM PT — ⚡ DB — the MFL Market's listing board takes names and ratings from the small listing copy: 2.9 s cold, was 6.4 s (Claude Code cloud; Trevor: "Keep going")
 
