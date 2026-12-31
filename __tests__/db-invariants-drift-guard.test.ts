@@ -1549,7 +1549,8 @@ const PINS = [
     // unread for 7 days retires its row so the older estimate returns.
     fn: "refresh_allday_pack_copies_left_ev",
     test: "supabase/tests/refresh_allday_pack_copies_left_ev.sql",
-    migration: "supabase/migrations/20261230154229_audit_20261229_allday_pack_ev_counts_copies_left.sql",
+    // Re-pinned 2026-12-30: adds the special serials still in the packs.
+    migration: "supabase/migrations/20261231013300_audit_20261230_special_sale_ceiling_and_rip_ev_special_serials.sql",
   },
   {
     // Added 2026-10-10 (#188). A Top Shot box / case is valued as the sum of what it yields:
@@ -3216,6 +3217,12 @@ const PINS = [
     migration: "supabase/migrations/20261105040000_audit_20261104_fmv_accuracy_weekly.sql",
   },
   {
+    // 2026-12-30: a newest special-serial sale BELOW a STALE / ASK_ONLY price caps it (Joe Montana Marquee: $9,999 -> $1,312).
+    fn: "fmv_snapshots_cap_thin_to_newest_special_sale",
+    test: "supabase/tests/fmv_snapshots_cap_thin_to_newest_special_sale.sql",
+    migration: "supabase/migrations/20261231013300_audit_20261230_special_sale_ceiling_and_rip_ev_special_serials.sql",
+  },
+  {
   // 2026-10-23 (#209): a Top Shot / All Day STALE price is capped at the edition's LAST market sale.
   // Backtested 60 d on sales under a CURRENT STALE snapshot: published 2.0× (TS) / 5.0× (AD) realised,
   // min(published, last sale) 1.25× / 1.40×, best on every axis, never worse by last-sale age.
@@ -4065,9 +4072,11 @@ const PINS = [
     test: "supabase/tests/refresh_atlas_pack_ev.sql",
     // 2026-10-10 (#65 follow-up): clamp, NOT NULL flag, unkeyed dists skipped, failures logged.
     // 2026-10-10 (#188): a dist with no Dapper uuid is keyed by its dist_id.
+    // 2026-10-10 (#188): a dist with no Dapper uuid is keyed by its dist_id.
     // 2026-10-19: a never-read dist's default 0 / 0 supply is withheld as NULL.
+    // Re-pinned 2026-12-30: adds the special serials still in the packs.
     migration:
-      "supabase/migrations/20261020060107_audit_20261019_ev_writers_withhold_supply_never_read.sql",
+      "supabase/migrations/20261231013300_audit_20261230_special_sale_ceiling_and_rip_ev_special_serials.sql",
   },
   {
     // pg_cron `13 * * * *` — one of the three heavy jobs CLAUDE.md names as

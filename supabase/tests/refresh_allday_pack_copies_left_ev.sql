@@ -6,6 +6,7 @@
 --   3. An unpriced edition lowers priced_share_pct, it is never averaged in as $0. A pool with no price at all gets no row.
 --   4. A pool unread for 7 days, or gone back to 'gql', RETIRES its row; the older estimate shows again.
 --   5. An unchanged row is not rewritten.
+--   7. (2026-12-30) The special serials still in the packs add premium / copies priced per Moment, from a read under 7 days old.
 --   6. The view shows the copies-left figure when there is one, with its ratio and net recomputed, else the old one untouched.
 --
 -- The function DDL below is VERBATIM from the committed migration.
@@ -17,6 +18,8 @@ BEGIN;
 
 CREATE TABLE public.pack_drop_pool (collection_id uuid, dist_id text, edition_id uuid, drop_weight numeric(8,6), pool_source text,
   last_refreshed_at timestamptz DEFAULT now());
+CREATE TABLE public.pack_special_serials_left (collection_id uuid, dist_id text, copies_priced bigint, base_value_usd numeric,
+  specials_left integer, premium_usd numeric, read_at timestamptz, updated_at timestamptz DEFAULT now(), PRIMARY KEY (collection_id, dist_id));
 CREATE TABLE public.allday_pack_supply (dist_id text PRIMARY KEY, slots int);
 CREATE TABLE public.edition_fmv_current (edition_id uuid PRIMARY KEY, collection_id uuid, fmv_usd numeric, confidence text);
 CREATE TABLE public.mv_allday_pack_ev_corrected (dist_id text PRIMARY KEY, title text, drop_size int, slots int, eff_slots int,
@@ -61,8 +64,9 @@ BEGIN
   -- re-read for 7 days is not "what is left" any more, so its row is retired and the circulation estimate returns.
   CREATE TEMP TABLE _cl ON COMMIT DROP AS
   SELECT p.dist_id,
-         round(sum(p.drop_weight * f.fmv_usd) / NULLIF(sum(p.drop_weight) FILTER (WHERE f.fmv_usd IS NOT NULL), 0)
-               * max(s.slots), 2) AS gross_ev,
+         -- 2026-12-30: plus what the #1s, jersey matches and last mints still in the packs are worth over an ordinary copy
+         round((sum(p.drop_weight * f.fmv_usd) / NULLIF(sum(p.drop_weight) FILTER (WHERE f.fmv_usd IS NOT NULL), 0)
+                + COALESCE(max(sp.premium_usd / NULLIF(sp.copies_priced, 0)), 0)) * max(s.slots), 2) AS gross_ev,
          count(*)::int AS pool_editions,
          count(f.fmv_usd)::int AS priced_editions,
          round(100 * COALESCE(sum(p.drop_weight) FILTER (WHERE f.fmv_usd IS NOT NULL), 0) / sum(p.drop_weight), 1) AS priced_share_pct,
@@ -71,6 +75,8 @@ BEGIN
          max(p.last_refreshed_at) AS pool_read_at
     FROM pack_drop_pool p
     JOIN allday_pack_supply s ON s.dist_id = p.dist_id AND s.slots > 0
+    LEFT JOIN pack_special_serials_left sp ON sp.collection_id = v_cid AND sp.dist_id = p.dist_id
+                                          AND sp.read_at > now() - interval '7 days'
     LEFT JOIN edition_fmv_current f ON f.edition_id = p.edition_id AND f.collection_id = p.collection_id
    WHERE p.collection_id = v_cid AND p.pool_source = 'atlas_remaining' AND p.drop_weight > 0
      AND p.last_refreshed_at > now() - interval '7 days'
@@ -191,11 +197,20 @@ BEGIN
   PERFORM _assert_eq(v->>'written', '1', 'a price move alone re-values the pack');
   PERFORM _assert_eq((SELECT gross_ev::text FROM public.allday_pack_copies_left_ev WHERE dist_id = 'A'), '5.96', 'at the new price');
 
+  -- 2026-12-30: $50 of premium over 100 copies = $0.50 a Moment, x 2 slots. An 8-day-old read adds nothing.
+  INSERT INTO public.pack_special_serials_left (collection_id, dist_id, copies_priced, base_value_usd, specials_left, premium_usd, read_at)
+  VALUES ('dee28451-5d62-409e-a1ad-a83f763ac070', 'A', 100, 298, 1, 50, now() - interval '8 days');
+  PERFORM public.refresh_allday_pack_copies_left_ev();
+  PERFORM _assert_eq((SELECT gross_ev::text FROM public.allday_pack_copies_left_ev WHERE dist_id = 'A'), '5.96', 'an old special-serial read is not used');
+  UPDATE public.pack_special_serials_left SET read_at = now();
+  PERFORM public.refresh_allday_pack_copies_left_ev();
+  PERFORM _assert_eq((SELECT gross_ev::text FROM public.allday_pack_copies_left_ev WHERE dist_id = 'A'), '6.96', 'special serials still in the packs are added per Moment pulled');
+
   UPDATE public.pack_drop_pool SET pool_source = 'gql' WHERE dist_id = 'A';
   v := public.refresh_allday_pack_copies_left_ev();
   PERFORM _assert_eq(v->>'retired', '1', 'a pool back on circulation retires its row');
   PERFORM _assert_eq((SELECT best_gross_ev || '|' || ev_method FROM public.v_allday_pack_ev_corrected WHERE dist_id = 'A'), '100|circulation_weighted', 'and the old estimate shows again');
-  PERFORM _assert_eq((SELECT count(*)::text FROM public.pipeline_runs_stub WHERE pipeline = 'allday-pack-copies-left-ev' AND ok), '4', 'every run is logged');
+  PERFORM _assert_eq((SELECT count(*)::text FROM public.pipeline_runs_stub WHERE pipeline = 'allday-pack-copies-left-ev' AND ok), '6', 'every run is logged');
 END $$;
 
 -- 2026-12-30: an estimate 3x off what 30+ opened packs paid is withheld; copies left never is.

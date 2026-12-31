@@ -47,9 +47,18 @@ export function pickCapSale(
   const rows = sales
     .map((s) => ({ ...s, price: Number(s.price_usd), t: new Date(s.sold_at).getTime() }))
     .filter((s) => s.price > 0 && s.t <= at && s.t > floor)
-    .filter((s) => opts.kind === "stalecap" || isOrdinaryCapSale(s.serial_number, opts.circulation, opts.jersey))
+    .filter((s) => (opts.kind === "stalecap" && s.serial_number == null) || isOrdinaryCapSale(s.serial_number, opts.circulation, opts.jersey))
     .sort((a, b) => b.t - a.t)
-  const top = rows[0]
+  // 2026-12-30 (fmv_snapshots_cap_thin_to_newest_special_sale): a special serial's sale also sets the price when it is
+  // the edition's NEWEST sale and lower than the last ordinary one. A 1-of-1 is out of that rule.
+  const newest = sales
+    .map((s) => ({ ...s, price: Number(s.price_usd), t: new Date(s.sold_at).getTime() }))
+    .filter((s) => s.price > 0 && s.t <= at && s.t > floor)
+    .sort((a, b) => b.t - a.t)[0]
+  const special =
+    newest != null && newest.serial_number != null && (opts.circulation ?? 0) > 1 &&
+    !isOrdinaryCapSale(newest.serial_number, opts.circulation, opts.jersey)
+  const top = special && (rows[0] == null || newest.price < rows[0].price) ? newest : rows[0]
   return top ? { price_usd: top.price, sold_at: top.sold_at, serial_number: top.serial_number ?? null } : null
 }
 

@@ -61,6 +61,28 @@ describe("pickCapSale", () => {
   })
 })
 
+describe("pickCapSale: a special serial that sold for less (2026-12-30)", () => {
+  // Joe Montana Marquee /10: the last mint sold under every ordinary sale, and that is what caps the price now.
+  const opts = { computedAt: "2026-12-30T00:00:00Z", circulation: 10, jersey: 16 }
+  const ordinary = { price_usd: 5000, sold_at: "2025-06-01T00:00:00Z", serial_number: 4 }
+  const lastMint = { price_usd: 1312, sold_at: "2026-12-05T20:00:00Z", serial_number: 10 }
+  it("names the special sale when it is the newest and lower", () => {
+    expect(pickCapSale([lastMint, ordinary], { ...opts, kind: "stalecap" })?.price_usd).toBe(1312)
+    expect(pickCapSale([lastMint], { ...opts, kind: "salescap" })?.serial_number).toBe(10)
+  })
+  it("keeps the ordinary sale when the special one sold for more", () => {
+    expect(pickCapSale([{ ...lastMint, price_usd: 9000 }, ordinary], { ...opts, kind: "stalecap" })?.price_usd).toBe(5000)
+  })
+  it("keeps the ordinary sale when the cheaper special one is older", () => {
+    const older = { ...lastMint, sold_at: "2024-01-01T00:00:00Z" }
+    expect(pickCapSale([older, ordinary], { ...opts, kind: "histcap" })?.price_usd).toBe(5000)
+  })
+  it("never uses the rule on a 1-of-1", () => {
+    const only = { price_usd: 90, sold_at: "2026-12-05T20:00:00Z", serial_number: 1 }
+    expect(pickCapSale([only], { ...opts, circulation: 1, kind: "salescap" })).toBeNull()
+  })
+})
+
 describe("capSaleSentence", () => {
   it("states the price, date and serial of the sale in PT", () => {
     const s = capSaleSentence({ price_usd: 1380, sold_at: "2026-09-17T20:00:00Z", serial_number: 35 }, "salescap")

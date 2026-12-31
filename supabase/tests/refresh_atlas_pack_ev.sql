@@ -105,6 +105,9 @@ CREATE TABLE public.pack_distributions (
   total_minted  int
 );
 
+CREATE TABLE public.pack_special_serials_left (collection_id uuid, dist_id text, copies_priced bigint, base_value_usd numeric,
+  specials_left integer, premium_usd numeric, read_at timestamptz, updated_at timestamptz DEFAULT now(), PRIMARY KEY (collection_id, dist_id));
+
 CREATE TABLE public.pack_ask_state (
   collection_slug text,
   dist_id         text,
@@ -194,6 +197,7 @@ DECLARE
   v_typical numeric;
   v_written int := 0;
   v_keyed_by_dist int := 0;
+  v_with_specials int := 0;
   v_now timestamptz := now();
 BEGIN
   -- 2026-10-10 (#188): a dist with no Dapper listing uuid is keyed by its dist_id, the key
@@ -209,6 +213,9 @@ BEGIN
            COALESCE(pd.title, pd.metadata->>'name') AS title,
            GREATEST(COALESCE((pd.metadata->>'number_of_pack_slots')::int, 1), 1) AS slots,
            pas.lowest_ask,
+           -- 2026-12-30: what the #1s, jersey matches and last mints still in the packs add per Moment pulled, over an
+           -- ordinary copy (pack_special_serials_left). 0 when the drop's flags were never read or are over 7 days old.
+           COALESCE(sp.premium_usd / NULLIF(sp.copies_priced, 0), 0) AS special_per_moment,
            -- 2026-10-19: a dist with no minted count was never read -- its counters are column defaults (0 of 1,093 carry a non-zero one), so withhold them
            CASE WHEN COALESCE(pd.total_minted, 0) > 0 THEN pd.total_sealed END AS total_sealed,
            CASE WHEN COALESCE(pd.total_minted, 0) > 0 THEN pd.depletion_pct END AS depletion_pct
@@ -216,6 +223,8 @@ BEGIN
     JOIN pack_distributions pd ON pd.collection_id = v_cid AND pd.dist_id = p.dist_id
     LEFT JOIN pack_ask_state pas ON pas.collection_slug = 'nba-top-shot' AND pas.dist_id = p.dist_id
                                  AND pas.is_listed IS TRUE AND pas.lowest_ask > 0
+    LEFT JOIN pack_special_serials_left sp ON sp.collection_id = v_cid AND sp.dist_id = p.dist_id
+                                          AND sp.read_at > now() - interval '7 days'
     WHERE p.collection_id = v_cid AND p.pool_source = 'atlas'
   LOOP
     ev := public.compute_pack_ev_per_edition_weighted(v_cid, r.dist_id, COALESCE(r.lowest_ask, 0), r.slots);
@@ -230,7 +239,8 @@ BEGIN
       IF r.keyed_by_dist THEN v_keyed_by_dist := v_keyed_by_dist + 1; END IF;
       CONTINUE;
     END IF;
-    v_gross := (ev->>'gross_ev')::numeric;
+    v_gross := round((ev->>'gross_ev')::numeric + r.special_per_moment * r.slots, 2);
+    IF r.special_per_moment > 0 THEN v_with_specials := v_with_specials + 1; END IF;
     v_typical := (ev->>'typical_pull_ev')::numeric;
     INSERT INTO pack_ev_history (pack_listing_id, collection_id, dist_id, pack_name, pack_price,
       primary_price, secondary_ask, price_source, primary_available, secondary_available,
@@ -253,7 +263,7 @@ BEGIN
   END LOOP;
 
   PERFORM public.log_pipeline_run('topshot-atlas-pack-ev', v_now, v_written, v_written, 0, true, NULL,
-    'nba-top-shot', NULL, NULL, jsonb_build_object('rows', v_written, 'keyed_by_dist_id', v_keyed_by_dist));
+    'nba-top-shot', NULL, NULL, jsonb_build_object('rows', v_written, 'keyed_by_dist_id', v_keyed_by_dist, 'with_special_serials', v_with_specials));
   RETURN jsonb_build_object('ok', true, 'written', v_written, 'keyed_by_dist_id', v_keyed_by_dist, 'finished_at', now());
 EXCEPTION WHEN query_canceled OR OTHERS THEN
   -- a failed sweep LOGS (it used to return silently, leaving no pipeline_runs row); the
@@ -619,6 +629,22 @@ SELECT _assert_eq(
   'true/14/nba-top-shot/14/1',
   'the success path logs its own pipeline_runs row, with the dist_id-keyed dists counted'
 );
+
+-- ── 2026-12-30: #1s, jersey matches and last mints still in the packs ─────────
+-- D-ASK asks $20 with a $50 EV. $300 of premium over 100 copies is $3 a Moment, times its slots. A read over 7 days old, a
+-- drop with no row, and another collection's row of the same number add nothing.
+INSERT INTO public.pack_special_serials_left (collection_id, dist_id, copies_priced, base_value_usd, specials_left, premium_usd, read_at) VALUES
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'D-ASK', 100, 1000, 2, 300, now() - interval '6 days'),
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'D-UNDER', 100, 1000, 2, 300, now() - interval '8 days'),
+  ('dee28451-5d62-409e-a1ad-a83f763ac070', 'D-NOASK', 100, 1000, 2, 300, now());
+TRUNCATE public.pack_ev_history;
+SELECT _assert_eq((public.refresh_atlas_pack_ev() ->> 'ok'), 'true', 'the sweep completes with special serials');
+SELECT _assert_eq(
+  (SELECT string_agg(dist_id || ':' || gross_ev::text || ':' || typical_ev::text, ' ' ORDER BY dist_id)
+     FROM public.pack_ev_history WHERE dist_id IN ('D-ASK', 'D-UNDER', 'D-NOASK')),
+  'D-ASK:65.00:12.00 D-NOASK:50.00:12.00 D-UNDER:50.00:12.00', 'only a fresh read of the same collection adds the special serials, once per Moment pulled; the typical pull never moves');
+SELECT _assert_eq((SELECT extra ->> 'with_special_serials' FROM public.pipeline_runs WHERE ok AND extra ? 'with_special_serials' AND extra ->> 'with_special_serials' <> '0'),
+  '1', 'the run says how many drops carried them');
 
 -- ⚠ A FAILED SWEEP LOGS (2026-10-10; it used to return {ok:false} and log nothing)
 ALTER TABLE public.pack_ev_history RENAME TO pack_ev_history_x;
