@@ -26,6 +26,7 @@
 // packs. See CLAUDE.md on the silently-sliced-ranking class.
 
 import { supabaseAdmin } from "@/lib/supabase"
+import { withoutTicketRetail } from "@/lib/packs/ticket-price"
 import { fetchAllPaged } from "@/lib/supabase-paginate"
 import { withPagedBoardBudget } from "@/lib/insights/board-page-fetch"
 
@@ -200,5 +201,5 @@ export async function fetchPackMarketBuckets(
     console.error(`[insights/${src.label}] market`, error)
     return { ...EMPTY, ok: false }
   }
-  return { ...bucketPackMarketRows((data ?? []) as PackMarketRow[]), ok: true }
+  return { ...bucketPackMarketRows(((data ?? []) as PackMarketRow[]).map(withoutTicketRetail)), ok: true }
 }

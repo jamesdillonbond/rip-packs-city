@@ -32,6 +32,7 @@
 //   shape later (Trevor 2026-12-20: "We want to add physical cards at some point").
 
 import { fromDbSlug } from "@/lib/collections"
+import { isTicketPricedPack } from "@/lib/packs/ticket-price"
 import { editionRouteHref } from "@/lib/entity-href"
 import { usdSignFirst } from "@/lib/usd-format"
 import { proxyIpfsImageUrl, thumbWidthFor } from "@/lib/ipfs-media"
@@ -152,6 +153,8 @@ export function shapeRow(r: any): PullRow | null {
   const pack_nft_id = strOrNull(r.pack_nft_id)
   const opened_at = strOrNull(r.opened_at)
   if (!collection || !pack_nft_id || !opened_at) return null
+  // A Trade Ticket pack's drop price is a ticket count: no dollar price, so no multiple of one (lib/packs/ticket-price.ts).
+  const ticketPrice = r.price_kind === "drop" && isTicketPricedPack(strOrNull(r.pack))
   return {
     source: r.source === "physical" ? "physical" : "onchain",
     collection,
@@ -159,8 +162,8 @@ export function shapeRow(r: any): PullRow | null {
     dist_id: strOrNull(r.dist_id),
     pack: strOrNull(r.pack),
     pack_image: strOrNull(r.pack_image),
-    price_usd: numOrNull(r.price_usd),
-    price_kind: r.price_kind === "drop" || r.price_kind === "market" ? r.price_kind : null,
+    price_usd: ticketPrice ? null : numOrNull(r.price_usd),
+    price_kind: ticketPrice ? null : r.price_kind === "drop" || r.price_kind === "market" ? r.price_kind : null,
     opened_at,
     username: strOrNull(r.username),
     wallet: strOrNull(r.wallet),
@@ -169,7 +172,7 @@ export function shapeRow(r: any): PullRow | null {
     pulls: Array.isArray(r.pulls) ? numOrNull(r.pulls_count) : numOrNull(r.pulls ?? r.pulls_count),
     pct: numOrNull(r.pct),
     drop_opens: numOrNull(r.drop_opens),
-    mult: numOrNull(r.mult),
+    mult: ticketPrice ? null : numOrNull(r.mult),
     hit: shapeHit(r.hit),
   }
 }
@@ -248,7 +251,7 @@ export function shapePullsBoard(raw: any, computedAt: string | null): PullsBoard
       latest: list(raw?.lists?.latest),
       biggest: list(raw?.lists?.biggest),
       best_24h: list(raw?.lists?.best_24h),
-      best_roi: list(raw?.lists?.best_roi),
+      best_roi: list(raw?.lists?.best_roi).filter((r) => r.mult !== null),
     },
     panini: shapePaniniPulls(raw?.panini),
   }

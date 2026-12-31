@@ -19,6 +19,7 @@
  * "0%" — 99 points cannot tell a rare hit from none, and "0%" would be a claim.
  */
 import { supabaseAdmin } from "@/lib/supabase"
+import { withoutTicketRetail } from "@/lib/packs/ticket-price"
 import { withBoardBudget } from "@/lib/insights/board-page-fetch"
 
 /** Fewer valued openings than this and the distribution is noise (same floor as Pulls rank). */
@@ -61,7 +62,7 @@ export type RealizedPulls =
     }
 
 export type RealizedPullsRow = { n: number | null; q: Array<number | string> | null; computed_at?: string | null }
-export type RealizedPriceRow = { retail_price_usd: number | string | null; ev_pack_price: number | string | null }
+export type RealizedPriceRow = { title?: string | null; retail_price_usd: number | string | null; ev_pack_price: number | string | null }
 
 function num(v: unknown): number | null {
   if (v === null || v === undefined || v === "") return null
@@ -90,7 +91,8 @@ export function shapeRealizedPulls(row: RealizedPullsRow | null, priceRow: Reali
   const computedAt = row.computed_at ?? null
   if (q[0] === q[98]) return { kind: "flat", n, value: q[0], computedAt }
 
-  const retail = num(priceRow?.retail_price_usd)
+  // A Trade Ticket pack's retail is a ticket count: its pulls are measured against the market price.
+  const retail = num(priceRow ? withoutTicketRetail(priceRow).retail_price_usd : null)
   const market = num(priceRow?.ev_pack_price)
   const price = retail && retail > 0 ? retail : market && market > 0 ? market : null
   const priceKind = retail && retail > 0 ? "drop" : market && market > 0 ? "market" : null
@@ -132,7 +134,7 @@ export async function fetchRealizedPulls(collectionId: string, distId: string, d
     const [qRes, pRes] = await withBoardBudget(
       Promise.all([
         db.from("pack_rip_value_quantiles").select("n, q, computed_at").eq("collection_id", collectionId).eq("dist_id", distId).maybeSingle(),
-        db.from("pack_table_rows").select("retail_price_usd, ev_pack_price").eq("collection_id", collectionId).eq("dist_id", distId).limit(1),
+        db.from("pack_table_rows").select("title, retail_price_usd, ev_pack_price").eq("collection_id", collectionId).eq("dist_id", distId).limit(1),
       ]),
       "realized_pulls",
       5_000,

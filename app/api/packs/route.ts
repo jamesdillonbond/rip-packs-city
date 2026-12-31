@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
+import { withoutTicketRetail } from "@/lib/packs/ticket-price"
 import { PACK_LISTING_COLLECTIONS } from "@/lib/packs/pack-listing-collections"
 import { createClient } from "@supabase/supabase-js"
 import { derivePackAvailability, packEvBasis } from "@/lib/pack-availability"
@@ -125,7 +126,8 @@ export async function GET(req: NextRequest) {
     return apiErrorResponse(error, "api/packs")
   }
 
-  let rows = data ?? []
+  // A Trade Ticket pack's retail is a ticket count, never dollars (lib/packs/ticket-price.ts).
+  let rows = (data ?? []).map(withoutTicketRetail)
 
   // dist_ids for the packs actually on this page. The EV-merge views below are
   // fetched scoped to these ids (`.in("dist_id", distIds)`) rather than whole:

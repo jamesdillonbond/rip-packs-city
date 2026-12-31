@@ -12,6 +12,7 @@
  */
 
 import { ImageResponse } from "next/og"
+import { withoutTicketRetail } from "@/lib/packs/ticket-price"
 import { NextRequest } from "next/server"
 import { createClient } from "@supabase/supabase-js"
 import { brandFonts, brandFamilies, OG_CACHE_HEADERS } from "@/lib/og/brand-fonts"
@@ -244,7 +245,7 @@ export async function GET(req: NextRequest) {
   const accent = tierColor(tier)
   const tierLabel = tier ? tier.charAt(0).toUpperCase() + tier.slice(1) : "Pack"
 
-  const retail = num(row?.retail_price_usd)
+  const retail = num(row ? withoutTicketRetail(row).retail_price_usd : null)
   const grossEv = num(row?.gross_ev)
   const evDepPct = num(row?.ev_depletion_pct)
   // A one-edition pool, or one whose remaining mix is MEASURED to match launch, is not

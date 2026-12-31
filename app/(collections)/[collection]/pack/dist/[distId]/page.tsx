@@ -53,6 +53,7 @@ import {
   tsTileImg,
 } from "@/lib/pack-dist-format"
 import { sumPoolRemaining, orderedTiersWithSupply, pctOfPoolLabel, deriveDualPrice, legacyPackPriceIsKnown } from "@/lib/pack-dist-odds"
+import { packTicketCount, withoutTicketRetail } from "@/lib/packs/ticket-price"
 import {
   detectHoldingPack,
   deriveSecondaryAskAnchor,
@@ -356,7 +357,9 @@ export default async function PackDetailPage(
   // When pack_table_rows misses (newly minted dist the cron hasn't picked up),
   // synthesize a minimal shape from pack_distributions. EV / depletion will
   // render as em-dash but the page still resolves with a hero + buy link.
-  const merged: PackTableRow = row ?? {
+  // ⛔ A Trade Ticket pack's retail is a ticket count: the page has no dollar retail for it (lib/packs/ticket-price.ts).
+  const ticketCount = packTicketCount(row?.title ?? fallback?.title, row?.retail_price_usd ?? fallback?.metadata?.retail_price_usd, fallback?.metadata?.ticket_price)
+  const merged: PackTableRow = withoutTicketRetail<PackTableRow>(row ?? {
     dist_id: distId,
     collection_id: coll.id,
     collection_name: coll.displayName,
@@ -408,7 +411,7 @@ export default async function PackDetailPage(
     depletion_as_of: null,
     tier_counts_contradicted: null,
     observed_packs_opened: null,
-  }
+  })
 
   const distMetadata = fallback?.metadata ?? null
 
@@ -1020,6 +1023,23 @@ export default async function PackDetailPage(
                   +EV
                 </span>
               )}
+              {ticketCount !== null && (
+                <span
+                  style={{
+                    display: "inline-block",
+                    padding: "3px 10px",
+                    borderRadius: 4,
+                    fontSize: 11,
+                    fontWeight: 700,
+                    color: accentText("rgb(125,211,252)"),
+                    background: "rgba(14,165,233,0.10)",
+                    border: "1px solid rgba(14,165,233,0.40)",
+                  }}
+                  title="What this pack costs on Top Shot. Trade Tickets come from trading in Moments; they are not sold for dollars."
+                >
+                  {ticketCount.toLocaleString("en-US")} Trade Tickets
+                </span>
+              )}
               {isRewardPack && (
                 <span
                   style={{
@@ -1306,6 +1326,7 @@ export default async function PackDetailPage(
         <PackStreamedTop
           collection={collection}
           distId={distId}
+          title={merged.title}
           authoritativeDepletionPct={collection === "nfl-all-day" ? num(correctedEv?.opened_pct_of_minted) : null}
         />
       </Suspense>
@@ -2531,10 +2552,12 @@ function PinnacleDistPinsSection({ pins, listed }: { pins: PinnacleDistPin[]; li
 async function PackStreamedTop({
   collection,
   distId,
+  title,
   authoritativeDepletionPct,
 }: {
   collection: string
   distId: string
+  title: string | null
   authoritativeDepletionPct: number | null
 }) {
   const [lifecycleRes, realizedEvRes, evContributorsRes, packMarketRes] = await Promise.all([
@@ -2546,7 +2569,7 @@ async function PackStreamedTop({
   const lifecycle = lifecycleRes.data
   const realizedEv = realizedEvRes.data
   const evContributors = evContributorsRes.rows
-  const packMarket = packMarketRes.data
+  const packMarket = packMarketRes.data && withoutTicketRetail({ ...packMarketRes.data, title })
   // Every panel in this group SELF-HIDES when its data is absent, so a failed
   // read is indistinguishable from "this pack has no opens / no resale history"
   // — the reader sees a shorter page and no reason for it. The notice is the

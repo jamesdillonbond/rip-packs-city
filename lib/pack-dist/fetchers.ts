@@ -42,6 +42,7 @@
 // without a database — the same shape `lib/insights/candy-board.ts` uses.
 
 import { readOldSaleHeavy } from "@/lib/packs/old-sale-share"
+import { withoutTicketRetail } from "@/lib/packs/ticket-price"
 import { observedOpensAsOf } from "@/lib/pack-dist/observed-as-of"
 import { supabaseAdmin } from "@/lib/supabase"
 import { getCollection } from "@/lib/collections"
@@ -432,7 +433,7 @@ export async function fetchPackRow(
     console.error("[pack-detail] pack_table_rows error", error.message)
     return { data: null, ok: false }
   }
-  return { data: (data as PackTableRow | null) ?? null, ok: true }
+  return { data: data ? withoutTicketRetail(data as PackTableRow) : null, ok: true }
 }
 
 export async function fetchDistFallback(

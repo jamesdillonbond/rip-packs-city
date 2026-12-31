@@ -14,6 +14,7 @@
 export const maxDuration = 60;
 
 import { setEntityHref } from "@/lib/entity-href";
+import { withoutTicketRetail } from "@/lib/packs/ticket-price"
 import { fetchCandyPrintingPremiums } from "@/lib/candy/printing-premiums-server";
 import { PRINTING_PREMIUM_WINDOW_DAYS } from "@/lib/candy/printing-premiums";
 import { brandedOpsHtml } from "@/lib/ops-alert";
@@ -2893,7 +2894,7 @@ async function executeToolInner(
         adEv = adErr ? null : ad ?? [];
       }
       const maxPrice = typeof toolInput.maxPrice === "number" ? toolInput.maxPrice : null;
-      const ranked = applyAllDayEv((packs ?? []) as any[], adEv)
+      const ranked = applyAllDayEv(((packs ?? []) as any[]).map(withoutTicketRetail), adEv)
         .map((p: any) => {
           const price = p.price_source === "primary" ? Number(p.primary_price ?? p.retail_price_usd) : Number(p.secondary_ask ?? p.primary_price ?? p.retail_price_usd);
           // ⛔ 2026-10-25 replay: pack_table_rows.pack_ev is the NET figure — gross EV

@@ -10,6 +10,7 @@
 // to sum to 1.0 across the surviving pool.
 
 import { NextRequest, NextResponse } from "next/server"
+import { withoutTicketRetail } from "@/lib/packs/ticket-price"
 import { apiErrorResponse } from "@/lib/api-error";
 import { boundedRead } from "@/lib/api/bounded-read";
 import { supabaseAdmin } from "@/lib/supabase"
@@ -38,7 +39,9 @@ export async function GET(req: NextRequest) {
       console.error("[pack-simulator]", error.message)
       return apiErrorResponse(error, "api/pack-simulator");
     }
-    return NextResponse.json(data ?? { error: "pack not found", dist_id: distId }, {
+    // The simulator counts rips that beat retail, and a Trade Ticket pack's retail is a ticket count.
+    const payload = data?.pack ? { ...data, pack: withoutTicketRetail(data.pack) } : data
+    return NextResponse.json(payload ?? { error: "pack not found", dist_id: distId }, {
       headers: { "Cache-Control": "s-maxage=60, stale-while-revalidate=300" },
     })
   } catch (err) {

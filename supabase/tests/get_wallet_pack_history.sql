@@ -695,8 +695,11 @@ BEGIN
              -- v30: a Top Shot Trade Ticket pack's price is its ticket count (retail_price_usd,
              -- UFix64-normalised) x the lowest listed Top Shot moment -- Trevor's ticket value.
              -- The min is uncorrelated (one InitPlan, run only when a ticket pack is reached).
-             CASE WHEN r.collection_id = v_ts AND pd.title ILIKE '%trade ticket%'
-                  THEN round(public.pack_retail_usd(pd.metadata->>'retail_price_usd')
+             -- v51 (2026-12-31): Forge packs are sold only for tickets and their titles do not say so. A drop whose
+             -- record carries ticket_price (a whole number of tickets) is priced the same way, at that count.
+             CASE WHEN r.collection_id = v_ts AND (pd.title ILIKE '%trade ticket%' OR pd.metadata->>'ticket_price' ~ '^[0-9]{1,6}$')
+                  THEN round(CASE WHEN pd.metadata->>'ticket_price' ~ '^[0-9]{1,6}$' THEN (pd.metadata->>'ticket_price')::numeric
+                                  ELSE public.pack_retail_usd(pd.metadata->>'retail_price_usd') END
                              * (SELECT tm.usd FROM ticket_min tm), 2)
              END AS ticket_usd,
              coalesce((r.collection_id = v_ts
@@ -1966,6 +1969,29 @@ END $$;
 
 -- v30 (2026-11-14, Trevor): a Trade Ticket = the lowest listed Top Shot moment. A $0 row is not an ask.
 INSERT INTO public.ts_listings VALUES ('L1', 0.17), ('L2', 0.15), ('L3', 0), ('L4', 40);
+-- v51 (2026-12-31): a Forge pack is sold only for tickets and its title does not say so
+INSERT INTO public.pack_distributions VALUES
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'DF1', 'Silver Forge Pack', NULL, '{"tier":"rare","ticket_price":"100"}', 1, 1),
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'DF2', 'Gold Forge Pack', NULL, '{"tier":"legendary"}', 1, 1),
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'DF3', 'Star Forge Pack', NULL, '{"ticket_price":"soon"}', 1, 1);
+INSERT INTO public.pack_purchases (collection_id, pack_nft_id, buyer_address, seller_address, sale_price, sealed_at, is_primary_drop, event_kind, pack_dist_id)
+VALUES ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'PF1', '0xwalletforge', '0x0b2a3299cc857e29', NULL, '2026-12-18', true, 'primary_withdraw', 'DF1'),
+       ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'PF2', '0xwalletforge', '0x0b2a3299cc857e29', NULL, '2026-12-18', true, 'primary_withdraw', 'DF2'),
+       ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'PF3', '0xwalletforge', '0x0b2a3299cc857e29', NULL, '2026-12-18', true, 'primary_withdraw', 'DF3'),
+       ('95f28a17-224a-4025-96ad-adf8a4c63bfd', 'PF4', '0xwalletforge', '0xseller', 16, '2026-12-19', false, 'secondary_sale', 'DF1');
+DO $$
+DECLARE r jsonb; row_ jsonb;
+BEGIN
+  r := public.get_wallet_pack_history('0xwalletforge', NULL, NULL, 50, 0);
+  SELECT p INTO row_ FROM jsonb_array_elements(r->'packs') p WHERE p->>'pack_nft_id' = 'PF1';
+  PERFORM _assert(row_->>'buy_usd' = '15.00' AND row_->>'buy_price_source' = 'trade_tickets', 'PF1 (v51) a Forge pack -> 100 tickets x $0.15 = $15.00');
+  SELECT p INTO row_ FROM jsonb_array_elements(r->'packs') p WHERE p->>'pack_nft_id' = 'PF2';
+  PERFORM _assert(row_ IS NOT NULL AND row_->>'buy_usd' IS NULL AND row_->>'buy_price_source' IS NULL, 'PF2 (v51) no ticket price on record -> NULL, never $0');
+  SELECT p INTO row_ FROM jsonb_array_elements(r->'packs') p WHERE p->>'pack_nft_id' = 'PF3';
+  PERFORM _assert(row_ IS NOT NULL AND row_->>'buy_usd' IS NULL, 'PF3 (v51) a ticket price that is not a number -> NULL, not an error');
+  SELECT p INTO row_ FROM jsonb_array_elements(r->'packs') p WHERE p->>'pack_nft_id' = 'PF4';
+  PERFORM _assert((row_->>'buy_usd')::numeric = 16 AND row_->>'buy_price_source' <> 'trade_tickets', 'PF4 (v51) bought on the marketplace -> the price paid, not tickets');
+END $$;
 DO $$
 DECLARE r jsonb; row_ jsonb;
 BEGIN
