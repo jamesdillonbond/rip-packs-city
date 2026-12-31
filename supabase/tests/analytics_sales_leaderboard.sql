@@ -8,10 +8,11 @@
 --   4. (2026-11-20) a Pinnacle-only board ranks pinnacle_sales alone and takes is_returning from Pinnacle
 --      history alone (the Flow sales table is not read for it); a mixed board sums both legs;
 --   5. (2026-12-29) the window is filtered by collection_id: a board holds its own collection's sales only,
---      a long-form name works too, and a name that is no collection returns no rows (never every sale).
+--      a long-form name works too, and a name that is no collection returns no rows (never every sale);
+--   6. (2026-12-31) an all-collections board holds every sale, one with no collection id included.
 --
 -- The function DDL below is VERBATIM from the committed migration
--- (supabase/migrations/20261230015707_audit_20261229_sales_leaderboard_filters_by_collection_id.sql).
+-- (supabase/migrations/20261231184157_audit_20261231_sales_summary_and_leaderboard_name_every_collection.sql).
 -- __tests__/db-invariants-drift-guard.test.ts fails CI on drift.
 
 BEGIN;
@@ -73,6 +74,10 @@ BEGIN
   -- indexed only from 2026 on, so a small collection's board read all of sales_2025 (85,000 blocks for no rows).
   IF v_long IS NOT NULL THEN
     v_ids := ARRAY(SELECT c.id FROM public.collections c WHERE c.slug = ANY(v_long));
+  ELSIF NOT EXISTS (SELECT 1 FROM sales x WHERE x.collection_id IS NULL AND x.sold_at >= sales_floor) THEN
+    -- 2026-12-31: a board over every collection NAMES them all: the 2026+ covering index leads with collection_id, so a
+    -- read that names none walks the whole index. A sale with no collection would be missed; with one, name none.
+    v_ids := ARRAY(SELECT c.id FROM public.collections c);
   END IF;
   v_start := GREATEST(COALESCE(p_start_at, sales_floor), sales_floor);
 
@@ -128,7 +133,6 @@ BEGIN
   ORDER BY t.w_volume_usd DESC, t.w_sale_count DESC;
 END;
 $function$;
-
 -- <<< END verbatim <<<
 
 INSERT INTO public.collections VALUES ('00000000-0000-0000-0000-0000000000a1', 'nba_top_shot'), ('00000000-0000-0000-0000-0000000000a2', 'nfl_all_day'),
@@ -174,6 +178,15 @@ BEGIN
     '0x00000000000000s9:400.00', 'a long-form name reads the same board (claim 5)');
   PERFORM _assert_eq((SELECT count(*)::text FROM public.analytics_sales_leaderboard('seller', NULL, NULL, ARRAY['no_such'], 25, 100, false)),
     '0', 'an unknown name returns no rows, never every sale (claim 5)');
+  PERFORM _assert_eq((SELECT string_agg(addr || ':' || total_volume_usd, ',' ORDER BY addr)
+                        FROM public.analytics_sales_leaderboard('seller', NULL, NULL, NULL, 25, 100, false)),
+    '0x00000000000000s1:550.00,0x00000000000000s2:500.00,0x00000000000000s3:150.00,0x00000000000000s9:520.00',
+    'an all-collections board sums every collection (claim 6)');
+  INSERT INTO public.sales VALUES ('0x00000000000000c4', '0x00000000000000s4', 175, now() - interval '1 day', 'nba_top_shot', NULL);
+  PERFORM _assert_eq((SELECT string_agg(addr || ':' || total_volume_usd, ',' ORDER BY addr)
+                        FROM public.analytics_sales_leaderboard('seller', NULL, NULL, NULL, 25, 100, false)),
+    '0x00000000000000s1:550.00,0x00000000000000s2:500.00,0x00000000000000s3:150.00,0x00000000000000s4:175.00,0x00000000000000s9:520.00',
+    'a sale with no collection id is still on the all-collections board (claim 6)');
 END
 $do$;
 

@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-31 · 10:58 AM PT — 🗄 migrations — The Analytics sales figures, leaderboards and period comparison stop walking whole indexes (Claude Code; Trevor "Keep going")
+
+- **What was wrong.** In the 24 h to 10:45 AM PT three Analytics reads hit their 30 s limit 9 times (`analytics_sales_summary` 4 of 30, `get_period_comparison_stored` 4 of 116, `analytics_sales_leaderboard` 1 of 263) and passed 8 s far more often. Each read a whole index to answer for one month.
+- **Summary and leaderboard (`20261231184157`, 10:41 AM PT).** With every collection asked for, they now name each one, which is the order the index is kept in. A 30-day summary: 62,929 → 15,891 blocks. A 30-day buyer board: 34,980 → 16,523. If a sale ever has no collection id, both read as before, so none is dropped.
+- **Period comparison (`20261231185820`, 10:58 AM PT).** `idx_sales_2026_fmv_recalc_window` now also holds the price (107 MB, was 141 MB), and the 2027 copy matches. One half of a Top Shot 30-day comparison: 29,462 → 4,109 blocks, 7.1 s → 0.3 s (the 7.1 s was with a cold cache).
+- **Checked.** Six closed-window answers from the two functions identical before and after; per-edition counts and sums identical with and without the new index. New pin `analytics_sales_summary` (it had none) and a new claim on the leaderboard's; six planted faults, each caught.
+- **Read next.** `edge_logs` for the three functions: 30 s failures should stop. Windows over 90 days still come from the stored answers.
+- **Revert:** in each migration's header.
+
 ### 2026-12-31 · 10:46 AM PT — 🗄 migration + 🖥 CODE — a sold pack's cost is looked up by the packs on the page (Cowork cloud; Trevor 10:41 AM: "Yes")
 
 - **Applied 10:41 AM:** `20261231184157`, `get_wallet_pack_history` v52 as prepared at 10:29 AM. Function md5, grants, single signature and the old-style calls read back. The pending files are removed.
