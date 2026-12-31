@@ -12,6 +12,16 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-30 · 5:42 PM PT — ⚡ DB — the MFL Market's listing board takes names and ratings from the small listing copy: 2.9 s cold, was 6.4 s (Claude Code cloud; Trevor: "Keep going")
+
+- **`get_mfl_open_listings` takes each listing's name, rating, positions and art from `mfl_open_listings_cache`** (83 pages) in place of one row each from `flow_items` (1,631 listings on about 1,560 wide pages). Only when the copy was written for the same marketplace read, holds a rating and art, and no rating change was logged since an hour before it; otherwise `flow_items` as before. Which listings are open is decided exactly as before.
+- **`get_mfl_listing_board_v2` reads age at mint only for fresh pulls** (319 of 1,631), from `mfl_player_facets`.
+- **Same answers:** the open list and three board queries were identical byte for byte before and after. ⚠ New: a changed name, position list or image with no rating change can lag until the next marketplace read (twice a day).
+- **Cold read at 5:39 PM:** 2.9 s, 5,599 pages from disk, against 6.4 s and 9,691 at 4:58 PM. One sample each. With the pages in memory both reads together take 1.1 s.
+- Migration `20261231013249`; `supabase/tests/get_mfl_listings_status.sql` now also pins when the copy may be used (a planted defect, any walk's copy accepted, fails it).
+- **To judge it:** count `[flow-items/listing-board] read exceeded 8000ms` for a full day from 5:33 PM PT 12-30; it was 6 in the 24 h before.
+- **Revert:** in the migration's header.
+
 ### 2026-12-30 · 5:33 PM PT — 🖥 CODE — Pinnacle: The Muppets is back on the drops and set-locks pages, and two sales RPC called closed are open again (Claude Code cloud; Trevor: "Do what makes sense")
 
 - **The Muppets.** The official rules carry dates again (read 5 PM PT), with a different table: sets from the first two drops and four past Legendary sets now qualify. Three lock events, one per window: draws to Tue 1/5 9 AM PT, Vol.2 sets Mon 1/4 to Tue 1/5, the Vol.1 background to 1/17. Early Access ends a day before the draws (Mon 1/4 9 AM), so a reward can now have its own deadline (`reward_closes`) and stops being offered after it on the board, the set pages and in the concierge.
@@ -45,7 +55,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **`flow_item_sales_ladder_idx`** (8 MB) holds every column the three ladders read. The 30-day sales read went from 6,339 blocks to 108; `get_mfl_comp_ladder` as a whole from about 5,600 to 108.
 - **`flow_item_sales` is now vacuumed after 1,000 inserts.** The table only gets inserts, and at the default it had not been vacuumed since 11-28, so no recent page counted as all-visible and an index-only read was impossible for the rows that matter. It ran by itself within a minute.
 - **`get_mfl_fresh_age_ladder` takes age at mint from `mfl_player_facets`**, with `flow_items` as the fallback for a Player minted since that copy's daily refresh. Equal for all 423,919 Players; same 950 rows over five windows before and after.
-- **Board, cold:** 9,691 pages from disk in 6.4 s before, 3,686 after (3.6 s of disk time). One sample each. It is not free: under a storage stall it can still pass 8 s. What is left is the catalogue read for each open listing and the age lookups.
+- ⚠ **Corrected 5:42 PM PT: the 62 % in this heading is wrong.** That sample (3,686 pages, against 9,691 before) ran after an earlier part of the same statement had already loaded some of the board's pages. And this change was not enough by itself: the board passed 8 s again at 5:08 PM, six minutes after it went live. What was left was one catalogue read per open listing: the 5:42 PM entry.
 - Migration `20261231010246`; test `supabase/tests/get_mfl_fresh_age_ladder.sql` (a planted defect, no fallback, fails it).
 - **Revert:** in the migration's header.
 
