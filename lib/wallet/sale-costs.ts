@@ -3,11 +3,16 @@
 // What a wallet PAID for the Moments and packs it sold, attached to the sell rows of
 // /api/wallet/transaction-history (2026-12-30, @BasketballPurposes: "I see my tx history but not my hard cost").
 //
-// A Moment's cost is on file in up to three places, and none alone is enough. On that wallet's 34 sales of the last three
+// A Moment's cost is on file in up to four places, and none alone is enough. On that wallet's 34 sales of the last three
 // days moment_acquisitions had 17; the wallet's own purchase row in `sales` had all 34.
 //   1. moment_acquisitions  how it arrived (bought, pack, reward, loan ...) and the price
 //   2. sales                the row where this wallet is the BUYER of the same Moment
-//   3. wallet_chain_history older on-chain buys, read only for sells the first two leave open
+// and, read only for sells those two leave open:
+//   3. wallet_chain_history    older on-chain buys
+//   4. atlas_wallet_purchases  the wallet's purchase history as Top Shot records it (2026-12-30; it filled 343 of the 982
+//      sales one wallet had with no cost in 90 days: buys older than our ledger, of Moments sold before it was saved)
+// A Moment with no purchase anywhere, that a record says another wallet SENT, is `kind: "transfer"`: nothing is missing,
+// there is no price. It is a fallback only, so a Moment bought, sent away and sent back keeps what was paid for it.
 // The purchase used is the newest one at or before the sale, so a Moment bought twice gets the right one.
 // A pack's cost comes from get_wallet_pack_history, which already owns the retail / reward / ticket rules.
 //
@@ -15,7 +20,7 @@
 
 import { boundedRead } from "@/lib/api/bounded-read"
 
-export type SaleCostKind = "paid" | "tickets" | "loan" | "pack" | "box" | "reward" | "gift" | "unknown"
+export type SaleCostKind = "paid" | "tickets" | "loan" | "pack" | "box" | "reward" | "gift" | "transfer" | "unknown"
 
 export interface SaleCost {
   kind: SaleCostKind
@@ -41,15 +46,26 @@ export interface AcquisitionRow {
   buy_price: number | string | null
   loan_principal: number | string | null
   acquired_date: string | null
+  source?: string | null
 }
 export interface BuyRow { nft_id: string; collection_id: string; price_usd: number | string | null; sold_at: string }
 export interface ChainInRow { nft_id: string; collection_id: string; kind: string; price_usd: number | string | null; occurred_at: string }
+export interface MarketBuyRow { product: string; nft_id: string; price_usd: number | string | null; completed_at: string }
+export interface OwnershipRow { nft_id: string; collection_id: string; acquisition_type: string | null; deposited_at: string | null }
 export interface SoldPackRow { pack_nft_id: string | null; collection_id: string | null; buy_usd: number | string | null; buy_price_source: string | null; bought_at?: string | null }
 
 const UNKNOWN: SaleCost = { kind: "unknown", usd: null, acquired_at: null }
 // The purchase and the sale can land in one block; a clock wobble must not drop the purchase.
 const SKEW_MS = 60_000
 const PAID = new Set(["marketplace", "offer_accepted", "flowty_purchase"])
+
+// atlas_wallet_purchases names the marketplace's product, not our collection.
+const PRODUCT_COLLECTION: Record<string, string> = {
+  nba: "95f28a17-224a-4025-96ad-adf8a4c63bfd",
+  nfl: "dee28451-5d62-409e-a1ad-a83f763ac070",
+  laliga: "06248cc4-b85f-47cd-af67-1855d14acd75",
+  disney: "7dd9dd11-e8b6-45c4-ac99-71331f959714",
+}
 
 const positive = (v: number | string | null | undefined): number | null => {
   const n = v == null ? NaN : Number(v)
@@ -76,15 +92,16 @@ function fromChain(c: ChainInRow): SaleCost | null {
     const usd = positive(c.price_usd)
     return usd == null ? null : { kind: "paid", usd, acquired_at: c.occurred_at }
   }
-  return null // a transfer or a non-dollar trade: what it cost is not on file
+  return null // a transfer (transferAt) or a non-dollar trade: neither has a price
 }
 
-/** The newest known way this Moment came in, at or before `soldAt`. */
+/** The newest known way this Moment came in, at or before `soldAt`; else that it was sent, when a record says so. */
 export function pickMomentCost(
   soldAt: string | null | undefined,
   acquisitions: AcquisitionRow[],
   buys: BuyRow[],
   chain: ChainInRow[] = [],
+  ownership: OwnershipRow[] = [],
 ): SaleCost {
   const limit = soldAt ? new Date(soldAt).getTime() + SKEW_MS : NaN
   if (!Number.isFinite(limit)) return UNKNOWN
@@ -98,7 +115,14 @@ export function pickMomentCost(
   for (const c of chain) add(fromChain(c))
   // stable sort: on a tie the acquisition row (added first) wins, since it also says how
   dated.sort((x, y) => y.t - x.t)
-  return dated[0]?.cost ?? UNKNOWN
+  if (dated[0]) return dated[0].cost
+  const sent = [
+    ...acquisitions.filter((a) => a.source === "chain_arrival_transfer").map((a) => a.acquired_date),
+    ...chain.filter((c) => c.kind === "T").map((c) => c.occurred_at),
+    ...ownership.filter((o) => o.acquisition_type === "ACQUISITION_TYPE_TRANSFER").map((o) => o.deposited_at),
+  ].filter((at): at is string => at != null && new Date(at).getTime() <= limit)
+    .sort((x, y) => new Date(y).getTime() - new Date(x).getTime())
+  return sent[0] ? { kind: "transfer", usd: null, acquired_at: sent[0] } : UNKNOWN
 }
 
 /** A sold pack's cost, from its get_wallet_pack_history row. */
@@ -172,7 +196,7 @@ export async function attachSaleCosts<E extends CostableEvent>(
   const collections = [...new Set(moments.map((e) => e.collection_id as string))]
   const [acq, buys, packRows] = await Promise.all([
     inChunks<AcquisitionRow>(ids, (s) => boundedRead(sb.from("moment_acquisitions")
-      .select("nft_id, collection_id, acquisition_method, buy_price, loan_principal, acquired_date")
+      .select("nft_id, collection_id, acquisition_method, buy_price, loan_principal, acquired_date, source")
       .eq("wallet", wallet).in("collection_id", collections).in("nft_id", s), "wallet/sale-costs/acquisitions", READ_MS)),
     inChunks<BuyRow>(ids, (s) => boundedRead(sb.from("sales")
       .select("nft_id, collection_id, price_usd, sold_at")
@@ -181,30 +205,47 @@ export async function attachSaleCosts<E extends CostableEvent>(
   ])
   const acqBy = groupBy(acq.rows)
   const buyBy = groupBy(buys.rows)
-  const costOf = (e: E, chainBy?: Map<string, ChainInRow[]>) => {
+  const isOpen = (c: SaleCost) => c.kind === "unknown" || c.kind === "transfer"
+  const costFrom = (e: E, late?: { buys: Map<string, BuyRow[]>; chain: Map<string, ChainInRow[]>; ownership: Map<string, OwnershipRow[]> }) => {
     const k = keyOf(e.collection_id, e.nft_id)
-    return pickMomentCost(e.occurred_at, acqBy.get(k) ?? [], buyBy.get(k) ?? [], chainBy?.get(k) ?? [])
+    return pickMomentCost(e.occurred_at, acqBy.get(k) ?? [], [...(buyBy.get(k) ?? []), ...(late?.buys.get(k) ?? [])],
+      late?.chain.get(k) ?? [], late?.ownership.get(k) ?? [])
   }
 
-  const open = moments.filter((e) => costOf(e).kind === "unknown")
-  const chain = open.length
-    ? await inChunks<ChainInRow>([...new Set(open.map((e) => e.nft_id as string))], (s) => boundedRead(sb.from("wallet_chain_history")
-        .select("nft_id, collection_id, kind, price_usd, occurred_at")
-        .eq("wallet", wallet).eq("direction", "in").in("collection_id", collections).in("nft_id", s),
-        "wallet/sale-costs/chain", READ_MS))
-    : { rows: [], failed: false } as Read<ChainInRow>
-  const chainBy = groupBy(chain.rows)
+  const openIds = [...new Set(moments.filter((e) => isOpen(costFrom(e))).map((e) => e.nft_id as string))]
+  const products = Object.keys(PRODUCT_COLLECTION).filter((p) => collections.includes(PRODUCT_COLLECTION[p]))
+  const [chain, market, ownership] = await Promise.all([
+    inChunks<ChainInRow>(openIds, (s) => boundedRead(sb.from("wallet_chain_history")
+      .select("nft_id, collection_id, kind, price_usd, occurred_at")
+      .eq("wallet", wallet).eq("direction", "in").in("collection_id", collections).in("nft_id", s),
+      "wallet/sale-costs/chain", READ_MS)),
+    inChunks<MarketBuyRow>(products.length ? openIds : [], (s) => boundedRead(sb.from("atlas_wallet_purchases")
+      .select("product, nft_id, price_usd, completed_at")
+      .eq("wallet", wallet).in("product", products).in("nft_id", s),
+      "wallet/sale-costs/market-history", READ_MS)),
+    inChunks<OwnershipRow>(openIds, (s) => boundedRead(sb.from("atlas_ownership_stage")
+      .select("nft_id, collection_id, acquisition_type, deposited_at")
+      .eq("wallet", wallet).eq("status", "ok").in("collection_id", collections).in("nft_id", s),
+      "wallet/sale-costs/ownership", READ_MS)),
+  ])
+  const late = {
+    chain: groupBy(chain.rows),
+    buys: groupBy(market.rows.map((m): BuyRow => ({ nft_id: m.nft_id, collection_id: PRODUCT_COLLECTION[m.product] ?? "", price_usd: m.price_usd, sold_at: m.completed_at }))),
+    ownership: groupBy(ownership.rows),
+  }
+  const lateFailed = chain.failed || market.failed || ownership.failed
   const packBy = new Map(packRows.rows.map((p) => [keyOf(p.collection_id, p.pack_nft_id), p]))
   // A source that failed can hide a NEWER purchase, so no Moment cost is claimed from the ones that answered.
   const momentsFailed = acq.failed || buys.failed
 
   return {
-    failed: momentsFailed || chain.failed || packRows.failed,
+    failed: momentsFailed || lateFailed || packRows.failed,
     events: events.map((e) => {
       if (e.kind === "moment_sell" && e.nft_id && e.collection_id) {
         if (momentsFailed) return e
-        const cost = costOf(e, chainBy)
-        return cost.kind === "unknown" && chain.failed ? e : { ...e, cost }
+        const cost = costFrom(e, late)
+        // With a late source unread, neither "not on file" nor "transferred in" is known: a purchase may be in it.
+        return isOpen(cost) && lateFailed ? e : { ...e, cost }
       }
       if (opts.packs !== false && e.kind === "pack_sell" && e.pack_nft_id && e.collection_id) {
         const row = packBy.get(keyOf(e.collection_id, e.pack_nft_id))
@@ -226,6 +267,7 @@ export function saleCostText(cost: SaleCost | null | undefined, money: (n: numbe
     case "box": return "From a box"
     case "reward": return "Reward"
     case "gift": return "Gift"
+    case "transfer": return "Transferred in"
     default: return "Cost not on file"
   }
 }

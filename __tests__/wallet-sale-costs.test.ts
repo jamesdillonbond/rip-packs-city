@@ -39,11 +39,26 @@ describe("pickMomentCost", () => {
     expect(pickMomentCost(SOLD, [acq({ acquisition_method: "unknown", acquired_date: "2026-02-01T00:00:00Z" })], [buy({ price_usd: 3 })]).usd).toBe(3)
     expect(pickMomentCost(SOLD, [acq({ acquired_date: null })], []).kind).toBe("unknown")
   })
+  it("a Moment another wallet sent says so, from any of the three records, and claims no price", () => {
+    const at = "2026-03-01T00:00:00Z"
+    const sent = { kind: "transfer", usd: null, acquired_at: at }
+    expect(pickMomentCost(SOLD, [acq({ acquisition_method: "unknown", buy_price: null, source: "chain_arrival_transfer", acquired_date: at })], [])).toEqual(sent)
+    expect(pickMomentCost(SOLD, [], [], [{ nft_id: "1", collection_id: TS, kind: "T", price_usd: null, occurred_at: at }])).toEqual(sent)
+    const own = (acquisition_type: string, deposited_at: string | null = at) => pickMomentCost(SOLD, [], [], [], [{ nft_id: "1", collection_id: TS, acquisition_type, deposited_at }])
+    expect(own("ACQUISITION_TYPE_TRANSFER")).toEqual(sent)
+    expect(own("ACQUISITION_TYPE_UNSPECIFIED").kind).toBe("unknown")
+    expect(own("ACQUISITION_TYPE_TRANSFER", "2027-02-01T00:00:00Z").kind).toBe("unknown")
+    expect(saleProfit({ amount_usd: 9, cost: own("ACQUISITION_TYPE_TRANSFER") })).toBeNull()
+  })
+  it("bought, sent away, then sent back: still what was paid", () => {
+    const c = pickMomentCost(SOLD, [], [buy({ price_usd: 6 })], [{ nft_id: "1", collection_id: TS, kind: "T", price_usd: null, occurred_at: "2026-06-01T00:00:00Z" }])
+    expect(c).toMatchObject({ kind: "paid", usd: 6 })
+  })
   it("reads the older on-chain ledger last, and never prices a transfer or a non-dollar trade", () => {
     const c = (kind: string, price: number | null) => pickMomentCost(SOLD, [], [], [{ nft_id: "1", collection_id: TS, kind, price_usd: price, occurred_at: "2021-01-01T00:00:00Z" }])
     expect(c("MP", 12)).toMatchObject({ kind: "paid", usd: 12 })
     expect(c("P", null).kind).toBe("pack")
-    expect(c("T", null).kind).toBe("unknown")
+    expect(c("T", null)).toMatchObject({ kind: "transfer", usd: null })
     expect(c("X", null).kind).toBe("unknown")
   })
 })
@@ -67,6 +82,7 @@ describe("saleCostText", () => {
     expect(saleCostText({ kind: "paid", usd: 0.34, acquired_at: null }, $)).toBe("Paid $0.34")
     expect(saleCostText({ kind: "unknown", usd: null, acquired_at: null }, $)).toBe("Cost not on file")
     expect(saleCostText({ kind: "pack", usd: null, acquired_at: null }, $)).toBe("From a pack")
+    expect(saleCostText({ kind: "transfer", usd: null, acquired_at: null }, $)).toBe("Transferred in")
     expect(saleCostText(undefined, $)).toBeNull()
   })
 })
@@ -126,6 +142,25 @@ describe("attachSaleCosts", () => {
     expect(r.failed).toBe(true)
     expect((r.events[0] as { cost?: { usd: number } }).cost?.usd).toBe(2)
     expect(r.events[1]).not.toHaveProperty("cost")
+  })
+  it("a purchase only Top Shot's own history has prices the sale, scoped by wallet and product", async () => {
+    const c = client({ atlas_wallet_purchases: { data: [
+      { product: "nfl", nft_id: "1", price_usd: 500, completed_at: "2022-01-01T00:00:00Z" },
+      { product: "nba", nft_id: "1", price_usd: 4.25, completed_at: "2021-01-01T00:00:00Z" },
+    ], error: null } })
+    const r = await attachSaleCosts(c, "0xme", [sell()])
+    expect((r.events[0] as { cost?: unknown }).cost).toMatchObject({ kind: "paid", usd: 4.25 })
+    const f = c.calls.find((x) => x.table === "atlas_wallet_purchases")!.filters
+    expect(f).toContainEqual(["eq", "wallet", "0xme"])
+    expect(f).toContainEqual(["in", "product", ["nba"]])
+  })
+  it("a transfer is not claimed while a purchase source is unread", async () => {
+    const t = { data: [{ nft_id: "1", collection_id: TS, kind: "T", price_usd: null, occurred_at: "2026-01-01T00:00:00Z" }], error: null }
+    const ok = await attachSaleCosts(client({ wallet_chain_history: t }), "0xme", [sell()])
+    expect((ok.events[0] as { cost?: { kind: string } }).cost?.kind).toBe("transfer")
+    const bad = await attachSaleCosts(client({ wallet_chain_history: t, atlas_wallet_purchases: FAIL }), "0xme", [sell()])
+    expect(bad.failed).toBe(true)
+    expect(bad.events[0]).not.toHaveProperty("cost")
   })
   it("prices sold packs from the pack history, and skips them when told to", async () => {
     const pack = { kind: "pack_sell", occurred_at: SOLD, collection_id: TS, pack_nft_id: "9", amount_usd: 39.97 }
