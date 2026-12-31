@@ -32,7 +32,7 @@ export interface QualifyingSet {
   variant: string
   designs: number
   earns: LockReward[]
-  /** Every complete set locked earns another entry (Limited Release Digital Display). */
+  /** Every complete set locked earns another entry (Limited Release Digital Display); the event's `stacks_note` says which. */
   stacks?: boolean
 }
 
@@ -43,6 +43,10 @@ export interface LockEvent {
   closes: string
   /** What each reward is, in this event. */
   rewards: Partial<Record<LockReward, string>>
+  /** A reward whose lock deadline is BEFORE the event's close. Past it, no surface offers the reward (liveEarns). */
+  reward_closes?: Partial<Record<LockReward, string>>
+  /** What each further complete set adds, for the sets that stack. */
+  stacks_note?: string
   sets: QualifyingSet[]
   source: string
   verified_at: string
@@ -70,7 +74,7 @@ const limitedRelease = (key: string, set: string): QualifyingSet[] => [
 const backgroundOnly = (key: string, set: string, designs: number): QualifyingSet[] =>
   ["Standard", "Silver Sparkle", "Golden", "Digital Display"].map((variant) => ({ key, set, variant, designs, earns: ["background"] }))
 
-/** `boxes` = Collector Boxes OFFERED (rules, sections 4a and 6: five of each, one Muppets box kept by Disney Pinnacle). */
+/** `boxes` = Collector Boxes OFFERED (rules, sections 4a and 6: five each for Princess and Pixar). */
 const holidayRewards = (le: string, boxes: number): LockEvent["rewards"] => ({
   early_access: `An entry in the Early Access stage of the ${le.replace(/^The /, "")} Limited Edition Pack draw ($50 a pack)`,
   collector_pack: "The right to request Collector Packs ($20 each) in their draw",
@@ -78,7 +82,92 @@ const holidayRewards = (le: string, boxes: number): LockEvent["rewards"] => ({
   background: "The set's pinbook background",
 })
 
+const CP_BG: LockReward[] = ["early_access", "collector_pack", "background"]
+const ALL4: LockReward[] = [...ALL3, "background"]
+const MUPPETS_PACK_BOX = {
+  collector_pack: "The right to request Collector Packs ($20 each) in their draw; 168 are offered",
+  collector_box: "The right to request a Collector Box ($500) in its draw. Every box holds a Sapphire Flare, a one-of-one pin; 4 boxes are offered",
+}
+const MUPPETS_STACKS = "Each complete set adds a Collector Pack and a Collector Box entry, up to 100"
+
+/**
+ * The Muppets (rules re-read 2026-12-30, 5 PM PT). The dates came down 12/26 and came back 12/30 with a DIFFERENT
+ * table: sets from the first two drops and four past Legendary sets now qualify, and Disney Holiday Vol.1 earns more.
+ * Three windows, so three events: the draws (locks to Tue 1/5 9 AM PT; Early Access only to Mon 1/4 9 AM), The Muppets
+ * Vol.2 (its pins do not exist to buy before Mon 1/4 9 AM), and the Vol.1 background on its own to 1/17.
+ */
+const MUPPETS_EVENTS: LockEvent[] = [
+  {
+    id: "holiday-2026-muppets",
+    title: "Holiday 2026: The Muppets",
+    opens: "2026-12-30T20:00:00Z",
+    closes: "2027-01-05T17:00:00Z",
+    rewards: {
+      early_access: "The first chance to buy The Muppets Vol.2 Limited Edition Pack ($50), first come, first served, from Mon 1/4 9 AM PT. Lock by then; everyone else can buy from Tue 1/5 9 AM PT",
+      ...MUPPETS_PACK_BOX,
+      background: "The pinbook background of the set you lock",
+    },
+    reward_closes: { early_access: "2027-01-04T17:00:00Z" },
+    stacks_note: MUPPETS_STACKS,
+    source: HOLIDAY_RULES,
+    verified_at: "2026-12-30",
+    sets: [
+      ...["Standard", "Silver Sparkle", "Golden"].map((variant): QualifyingSet => ({ key: "LRV1-MUPP", set: "The Muppets Vol.1", variant, designs: 6, earns: CP_BG })),
+      { key: "LRV1-MUPP", set: "The Muppets Vol.1", variant: "Digital Display", designs: 6, earns: ALL4, stacks: true },
+      ...([
+        ["LEV2-DPHL", "Disney Princess Holiday Vol.2"],
+        ["LEV1-PXWH", "Pixar Winter Holiday Vol.1"],
+      ] as const).flatMap(([key, set]): QualifyingSet[] => [
+        { key, set, variant: "Standard", designs: 5, earns: CP_BG },
+        { key, set, variant: "Celestial Charge", designs: 5, earns: ALL4, stacks: true },
+      ]),
+      ...([
+        ["LRV1-DIGB", "Disney Princess Gingerbread Vol.1"],
+        ["LRV1-PXGB", "Pixar Gingerbread Vol.1"],
+      ] as const).flatMap(([key, set]) =>
+        ["Digital Display", "Radiant Glass", "Holographic Titanium"].map((variant): QualifyingSet => ({ key, set, variant, designs: 6, earns: ALL4, stacks: true })),
+      ),
+      { key: "OEEV1-WDHL", set: "Disney Holiday Vol.1", variant: "Colored Enamel", designs: 6, earns: EA_CP },
+      { key: "OEEV1-WDHL", set: "Disney Holiday Vol.1", variant: "Embellished Enamel", designs: 6, earns: EA_CP },
+      { key: "OEEV1-WDHL", set: "Disney Holiday Vol.1", variant: "Color Splash", designs: 6, earns: ALL3 },
+      // "any variant" of the four past Legendary sets.
+      ...([
+        ["LGEV3-MNF", "Disney Mickey & Friends Vol.3"],
+        ["LGEV4-TOYS", "Toy Story Vol.4"],
+        ["LGEV1-CWDA", "Celebration of Walt Disney Animation Vol.1"],
+        ["LGEV2-DVHA", "A Disney Villains Halloween Vol.2"],
+      ] as const).flatMap(([key, set]) =>
+        ["Quartis", "Quinova", "Xenith", "Apex"].map((variant): QualifyingSet => ({ key, set, variant, designs: 4, earns: ALL3, stacks: true })),
+      ),
+    ],
+  },
+  {
+    id: "holiday-2026-muppets-vol-2",
+    title: "Holiday 2026: The Muppets Vol.2 sets",
+    opens: "2027-01-04T17:00:00Z",
+    closes: "2027-01-05T17:00:00Z",
+    rewards: { ...MUPPETS_PACK_BOX, background: "The Muppets Vol.2 pinbook background" },
+    stacks_note: MUPPETS_STACKS,
+    source: HOLIDAY_RULES,
+    verified_at: "2026-12-30",
+    sets: ["Standard", "Celestial Charge"].map((variant): QualifyingSet => ({
+      key: "LEV2-MUPP", set: "The Muppets Vol.2", variant, designs: 5, earns: ["collector_pack", "collector_box", "background"], stacks: true,
+    })),
+  },
+  {
+    id: "holiday-2026-muppets-background",
+    title: "The Muppets Vol.1 background, after the draws",
+    opens: "2027-01-05T17:00:00Z",
+    closes: "2027-01-17T17:00:00Z",
+    rewards: { background: "The Muppets Vol.1 pinbook background only; no draw entries" },
+    source: HOLIDAY_RULES,
+    verified_at: "2026-12-30",
+    sets: backgroundOnly("LRV1-MUPP", "The Muppets Vol.1", 6),
+  },
+]
+
 export const LOCK_EVENTS: LockEvent[] = [
+  ...MUPPETS_EVENTS,
   {
     id: "holiday-2026-princess",
     title: "Holiday 2026: Disney Princess",
@@ -156,39 +245,32 @@ export const LOCK_EVENTS: LockEvent[] = [
     closes: "2027-01-10T17:00:00Z",
     rewards: { background: "The set's pinbook background only; no draw entries" },
     source: HOLIDAY_RULES,
-    verified_at: "2026-12-24",
+    verified_at: "2026-12-30",
+    // Not Digital Display: its background is earned in The Muppets' quests (rules, section 5d; re-read 12-30).
     sets: [
       ...backgroundOnly("LRV1-DIGB", "Disney Princess Gingerbread Vol.1", 6),
       ...backgroundOnly("LRV1-PXGB", "Pixar Gingerbread Vol.1", 6),
-    ],
+    ].filter((s) => s.variant !== "Digital Display"),
   },
 ]
-
-/**
- * NOT in LOCK_EVENTS, so on no surface (2026-12-26). On 12/24 the rules dated The Muppets' locks 12/24 9 AM to 12/29
- * 9 AM PT; since 12/26 they say "the date is coming soon", and only sets locked inside the window earn an entry. A
- * board calling it open would have a collector lock pins for a year for nothing. When dates return: move this into
- * LOCK_EVENTS with them, and add backgroundOnly("LRV1-MUPP", …) to the late backgrounds.
- */
-export const MUPPETS_DATES_PENDING: Omit<LockEvent, "opens" | "closes"> = {
-  id: "holiday-2026-muppets",
-  title: "Holiday 2026: The Muppets",
-  rewards: holidayRewards("The Muppets Vol.2", 4),
-  source: HOLIDAY_RULES,
-  verified_at: "2026-12-26",
-  sets: [
-    ...limitedRelease("LRV1-MUPP", "The Muppets Vol.1"),
-    { key: "OEEV1-WDHL", set: "Disney Holiday Vol.1", variant: "Colored Enamel", designs: 6, earns: ["collector_box"] },
-    { key: "OEEV1-WDHL", set: "Disney Holiday Vol.1", variant: "Embellished Enamel", designs: 6, earns: ["collector_box"] },
-    { key: "OEEV1-WDHL", set: "Disney Holiday Vol.1", variant: "Color Splash", designs: 6, earns: ["collector_box"] },
-  ],
-}
 
 export type LockEventState = "upcoming" | "open" | "closed"
 
 export function lockEventState(e: Pick<LockEvent, "opens" | "closes">, now: number): LockEventState {
   if (now < Date.parse(e.opens)) return "upcoming"
   return now < Date.parse(e.closes) ? "open" : "closed"
+}
+
+/**
+ * What a set still earns at `now`: a reward past its own deadline (reward_closes) is no longer offered while the event
+ * runs on. A closed event keeps its full record.
+ */
+export function liveEarns(e: Pick<LockEvent, "opens" | "closes" | "reward_closes">, earns: LockReward[], now: number): LockReward[] {
+  if (lockEventState(e, now) === "closed") return earns
+  return earns.filter((w) => {
+    const by = e.reward_closes?.[w]
+    return !by || now < Date.parse(by)
+  })
 }
 
 /** "Tue, Dec 29, 9 AM PT". Fixed zone, so server and client renders agree. */
@@ -279,7 +361,7 @@ export function shapeSetLocks(
         set_href: setName ? `/disney-pinnacle/set/${encodeURIComponent(slugifyName(setName))}` : null,
         variant: s.variant,
         designs: s.designs,
-        earns: s.earns,
+        earns: liveEarns(e, s.earns, now),
         stacks: s.stacks === true,
         checked,
       }
@@ -318,6 +400,8 @@ export function shapeSetLocks(
       return x === y ? 0 : x < y ? -1 : 1
     })
     const { sets: _sets, ...meta } = e
+    const live = liveEarns(e, Object.keys(e.rewards) as LockReward[], now)
+    meta.rewards = Object.fromEntries(live.map((w) => [w, e.rewards[w]]))
     return { ...meta, state: lockEventState(e, now), cheapest, rows }
   })
   const rank = { open: 0, upcoming: 1, closed: 2 } as const
@@ -330,7 +414,10 @@ export function lockEventsForSet(setName: string, now: number): { event: LockEve
   const short = (setName.split("•").slice(1).join("•") || setName).trim().toLowerCase()
   return LOCK_EVENTS.flatMap((event) => {
     const state = lockEventState(event, now)
-    const sets = event.sets.filter((s) => s.set.toLowerCase() === short)
+    const sets = event.sets
+      .filter((s) => s.set.toLowerCase() === short)
+      .map((s) => ({ ...s, earns: liveEarns(event, s.earns, now) }))
+      .filter((s) => s.earns.length > 0)
     return state === "closed" || sets.length === 0 ? [] : [{ event, state, sets }]
   })
 }

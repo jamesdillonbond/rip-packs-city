@@ -99,7 +99,7 @@ function DropCard({ d }: { d: DropsBoardItem }) {
       ) : null}
       {desc ? <p className="dr-desc">{desc}</p> : null}
       {/* What the official rules add: who can request, and when leftovers go on sale. */}
-      {d.collection === "disney_pinnacle" && d.kind === "rsvp" && d.status !== "ended" && d.detail ? <p className="dr-desc">{d.detail}</p> : null}
+      {d.collection === "disney_pinnacle" && (d.kind === "rsvp" || d.kind === "sale") && d.status !== "ended" && d.detail ? <p className="dr-desc">{d.detail}</p> : null}
       {d.container && (d.container.rip_ev != null || d.container.sealed_value != null) ? (
         <dl className="dr-ev">
           {d.container.rip_ev != null ? (

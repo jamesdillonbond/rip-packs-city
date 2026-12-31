@@ -177,7 +177,7 @@ function EventSection({ e, tracking }: { e: SetLockEventView; tracking: boolean 
                 {rewards.length > 1 ? (
                   <td style={{ ...cell, fontSize: 11 }}>
                     {REWARD_ORDER.filter((w) => r.earns.includes(w)).map((w) => LOCK_REWARD_LABEL[w]).join(" · ")}
-                    {r.stacks ? <div style={{ color: "var(--rpc-text-muted)" }}>Each complete set adds an Early Access and a Collector Pack entry</div> : null}
+                    {r.stacks ? <div style={{ color: "var(--rpc-text-muted)" }}>{e.stacks_note ?? "Each complete set adds an Early Access and a Collector Pack entry"}</div> : null}
                   </td>
                 ) : null}
               </tr>

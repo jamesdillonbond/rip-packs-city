@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs"
 vi.mock("@/lib/supabase", () => ({ supabaseAdmin: {} }))
 vi.mock("@/lib/hooks/useSessionOwner", () => ({ useSessionOwner: () => ({ loading: false, degraded: false, walletAddr: null }) }))
 
-import { LOCK_EVENTS, MUPPETS_DATES_PENDING, lockEventState, lockEventsForSet, lockTimePT, shapeSetLocks, type LockCatalogPin, type LockEvent } from "@/lib/pinnacle/set-locks-view"
+import { LOCK_EVENTS, liveEarns, lockEventState, lockEventsForSet, lockTimePT, shapeSetLocks, type LockCatalogPin, type LockEvent } from "@/lib/pinnacle/set-locks-view"
 import { fetchSetLocks } from "@/lib/pinnacle/set-locks"
 import { readPinnacleSetLocksForConcierge } from "@/lib/concierge/pinnacle-set-locks"
 import PinnacleSetLocksBoard, { costLine, walletLine } from "@/components/pinnacle/PinnacleSetLocksBoard"
@@ -35,15 +35,44 @@ describe("the Holiday 2026 registry matches the official rules (Section 5a)", ()
   it("counts: 13 Princess rows, 28 Pixar", () => {
     expect(["princess", "pixar"].map((k) => ev(`holiday-2026-${k}`).sets.length)).toEqual([13, 28])
   })
-  // 2026-12-26: the rules say "For The Muppets drop, the date is coming soon." A lock lasts a year and earns nothing
-  // outside the window, so no surface may offer one.
-  it("The Muppets is offered nowhere while its dates are pending", () => {
-    expect(LOCK_EVENTS.some((e) => e.id === MUPPETS_DATES_PENDING.id)).toBe(false)
-    for (const q of MUPPETS_DATES_PENDING.sets) {
-      expect(LOCK_EVENTS.some((e) => e.sets.some((s) => s.key === q.key)), `${q.set} ${q.variant}`).toBe(false)
-      expect(lockEventsForSet(q.set, Date.parse("2026-12-26T20:00:00Z")), q.set).toEqual([])
-    }
-    expect(MUPPETS_DATES_PENDING.sets).toHaveLength(7)
+  // 2026-12-30: the rules dated The Muppets again (they had come down 12/26). A lock lasts a year and earns nothing
+  // outside its window, so each reward is offered only while a lock still earns it.
+  it("The Muppets: nothing open before its window, and the three windows are the rules' own", () => {
+    const m = ev("holiday-2026-muppets")
+    expect(lockEventState(m, Date.parse("2026-12-30T19:59:00Z"))).toBe("upcoming")
+    expect([lockTimePT(m.opens), lockTimePT(m.closes)]).toEqual(["Wed, Dec 30, 12 PM PT", "Tue, Jan 5, 9 AM PT"])
+    expect([lockTimePT(ev("holiday-2026-muppets-vol-2").opens), lockTimePT(ev("holiday-2026-muppets-vol-2").closes)]).toEqual(["Mon, Jan 4, 9 AM PT", "Tue, Jan 5, 9 AM PT"])
+    expect(lockTimePT(ev("holiday-2026-muppets-background").closes)).toBe("Sun, Jan 17, 9 AM PT")
+    expect(m.sets).toHaveLength(33)
+  })
+  it("The Muppets: what each set earns, as the rules' table has it", () => {
+    const earns = (set: string, variant: string) => ev("holiday-2026-muppets").sets.find((s) => s.set === set && s.variant === variant)
+    expect(earns("The Muppets Vol.1", "Standard")).toMatchObject({ earns: ["early_access", "collector_pack", "background"] })
+    expect(earns("The Muppets Vol.1", "Standard")!.stacks).toBeUndefined()
+    expect(earns("The Muppets Vol.1", "Digital Display")).toMatchObject({ earns: ["early_access", "collector_pack", "collector_box", "background"], stacks: true })
+    expect(earns("Disney Holiday Vol.1", "Colored Enamel")!.earns).toEqual(["early_access", "collector_pack"])
+    expect(earns("Disney Holiday Vol.1", "Color Splash")!.earns).toEqual(["early_access", "collector_pack", "collector_box"])
+    expect(earns("Toy Story Vol.4", "Quinova")).toMatchObject({ designs: 4, stacks: true })
+    expect(earns("Disney Princess Gingerbread Vol.1", "Standard")).toBeUndefined()
+    expect(ev("holiday-2026-muppets-vol-2").sets.some((s) => s.earns.includes("early_access"))).toBe(false)
+  })
+  it("Early Access is no longer offered once its own deadline has passed, while the draws run on", () => {
+    const m = ev("holiday-2026-muppets")
+    const [before, after] = ["2027-01-04T16:59:00Z", "2027-01-04T17:00:00Z"].map((x) => Date.parse(x))
+    expect(liveEarns(m, ["early_access", "collector_pack"], before)).toEqual(["early_access", "collector_pack"])
+    expect(liveEarns(m, ["early_access", "collector_pack"], after)).toEqual(["collector_pack"])
+    const view = shapeSetLocks([], after, { events: [m] }).events[0]
+    expect(view.state).toBe("open")
+    expect(view.rewards.early_access).toBeUndefined()
+    expect(view.rows.some((r) => r.earns.includes("early_access"))).toBe(false)
+    expect(view.rows.every((r) => r.earns.length > 0)).toBe(true)
+    const name = "Disney • The Muppets Vol.1"
+    expect(renderToStaticMarkup(<PinnacleSetLockNotice setName={name} now={before} />)).toContain("Early Access")
+    expect(renderToStaticMarkup(<PinnacleSetLockNotice setName={name} now={after} />)).not.toContain("Early Access")
+  })
+  it("Gingerbread Digital Display earns its background in The Muppets' quests, not in the late-background window", () => {
+    expect(ev("holiday-2026-late-backgrounds").sets.map((s) => s.variant)).not.toContain("Digital Display")
+    expect(ev("holiday-2026-late-backgrounds").sets).toHaveLength(6)
   })
   it("no set-and-finish is listed twice in one event", () => {
     for (const e of LOCK_EVENTS) {

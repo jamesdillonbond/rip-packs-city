@@ -42,7 +42,7 @@
 
 import { slugifyName } from "@/lib/entity-labels"
 import { COLLECTION_UUID_BY_SLUG } from "@/lib/collections"
-import { applyDropCorrections, buildManualDrops, DROP_CORRECTIONS, MANUAL_DROPS, releaseBookCorrections, releaseBookDrops, type DropCorrection, type ManualDrop, type ReleaseBookRow, type ReleaseStockRow } from "@/lib/insights/manual-drops"
+import { applyDropCorrections, buildManualDrops, DROP_CORRECTIONS, MANUAL_DROPS, openLeftoverSales, releaseBookCorrections, releaseBookDrops, type DropCorrection, type ManualDrop, type ReleaseBookRow, type ReleaseStockRow } from "@/lib/insights/manual-drops"
 import { errorKeepingCode } from "@/lib/error-keeping-code"
 
 export type PackCalendarProduct = "nba" | "nfl" | "laliga" | "disney"
@@ -735,6 +735,9 @@ async function markDeliveredDraws(sb: any, drops: PackCalendarDrop[]): Promise<v
     if (d.kind !== "rsvp" || d.status !== "open") continue
     const o = await firstOpen(sb, d)
     if (!o.any) continue
+    // Packs opened before this draw began came from an earlier direct sale of the same pool (Disney Princess Daily
+    // Chance Pack, 12-30), so they do not show the draw is over; its own close decides.
+    if (o.at && Date.parse(o.at) < Date.parse(d.start_time)) continue
     d.status = "ended"
     // Pinnacle: the first open is when it was demonstrably over. Top Shot: keep Dapper's own close.
     if (o.at) d.end_time = new Date(o.at).toISOString()
@@ -866,6 +869,7 @@ export async function fetchPackCalendar(
   drops.push(...releaseBookDrops(book.rows, book.stock, drops, now, drawDists))
   dropOpenEditionsSoldAsCapsules(drops)
   await markDeliveredDraws(sb, drops)
+  openLeftoverSales(drops, book.rows, book.stock, now)
   await attachPinnacleMinted(sb, drops)
   await attachDapperDescriptions(sb, drops)
   await attachPinnacleArt(sb, drops)

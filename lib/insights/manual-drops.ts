@@ -211,12 +211,37 @@ export const DROP_CORRECTIONS: DropCorrection[] = [
   // Three drops, each with three timed draws. The pack book ends every one at the LEFTOVER sale's close (1/4, and
   // 1/9 for The Muppets), so the calendar told collectors the draws closed 1/4. The Princess and Pixar draws opened
   // Wed 12/23 noon PT and close Tue 12/29 9 AM PT.
-  // The Muppets (re-read 2026-12-26): the rules now say "Date coming soon" on all eight rows of its schedule, where on
-  // 12/24 they gave 12/24 9 AM to 12/29 9 AM PT. Its four products are withheld until the rules carry dates again.
+  // The Muppets: dates came down 12/26 ("Date coming soon") and came back 12/30, different from the first set.
   ...holiday2026Draws(),
 ]
 
-/** The six dated Holiday 2026 timed draws, and The Muppets' four products, which have no dates (2026-12-26). */
+/** The Muppets, from the official rules as re-read 2026-12-30, 5 PM PT. The LE Pack is a first-come sale, not a draw. */
+function muppetsDrops(source: string): DropCorrection[] {
+  const verified_at = "2026-12-30"
+  const start_time = "2026-12-30T20:00:00Z"
+  const end_time = "2027-01-05T17:00:00Z"
+  const locked = (what: string) =>
+    `Requests need a ${what} entry from a locked qualifying set. Anything left after the draw goes on sale Tue 1/5 9:15 AM PT, until Mon 1/11 9 AM PT, to collectors with that entry.`
+  return [
+    { dist_id: "9089", kind: "rsvp", start_time, end_time, detail: locked("Collector Pack"), source, verified_at },
+    { dist_id: "9087", kind: "rsvp", start_time, end_time, detail: locked("Collector Box"), source, verified_at },
+    {
+      dist_id: "9088", kind: "sale", start_time: end_time, end_time: "2027-01-11T17:00:00Z",
+      detail: "First come, first served, one per purchase. Early Access starts Mon 1/4 9 AM PT for collectors who locked a qualifying set by then.",
+      source, verified_at,
+    },
+    // The first Daily Chance entry, replaced by one entry per day (below); the pack book still carries it to 1/11.
+    { dist_id: "9091", withheld: true, source, verified_at },
+    ...(["9099", "9101", "9098", "9100", "9102", "9103"] as const).map((dist_id, i): DropCorrection => ({
+      dist_id, kind: "rsvp",
+      start_time: new Date(Date.UTC(2026, 11, 31 + i, 11)).toISOString(), // 3 AM PT
+      end_time: new Date(Date.UTC(2026, 11, 31 + i, 21)).toISOString(), // 1 PM PT
+      detail: "A draw for up to 100 packs, open to everyone from 3 AM to 1 PM PT; no locked set needed.", source, verified_at,
+    })),
+  ]
+}
+
+/** The Holiday 2026 timed draws and sales. */
 function holiday2026Draws(): DropCorrection[] {
   const source = "disneypinnacle.com/blog/disney-pinnacle-holiday-2026-official-rules"
   const verified_at = "2026-12-24"
@@ -234,9 +259,12 @@ function holiday2026Draws(): DropCorrection[] {
       { dist_id: pack, kind: "rsvp" as const, start_time, end_time, detail: locked("Collector Pack"), source, verified_at },
       { dist_id: box, kind: "rsvp" as const, start_time, end_time, detail: locked("Collector Box"), source, verified_at },
     ]),
-    // The Muppets: LE Pack, Collector Pack, Collector Box, Daily Chance Pack. When dates return, give each its window
-    // here and restore the two rows in lib/pinnacle/set-locks-view.ts (MUPPETS_DATES_PENDING).
-    ...["9088", "9089", "9087", "9091"].map((dist_id) => ({ dist_id, withheld: true as const, source, verified_at: "2026-12-26" })),
+    // Disney Princess Daily Chance Pack: sold direct to 12/30 5 PM PT, then a timed draw for 100 more.
+    {
+      dist_id: "9071", kind: "rsvp", start_time: "2026-12-31T01:00:00Z", end_time: "2026-12-31T20:00:00Z",
+      detail: "Timed draw for 100 packs, open to everyone; no locked set needed.", source, verified_at: "2026-12-30",
+    },
+    ...muppetsDrops(source),
   ]
 }
 
@@ -364,6 +392,41 @@ export function releaseBookDrops(
     })
   }
   return out
+}
+
+/**
+ * A draw that did not sell out: Disney Pinnacle sells what is left on the same release page, first come, first served
+ * (2026-12-30: the Pixar $50 LE Pack was filed under "Ended" with 193 of 335 left). The release book then carries a
+ * window that starts AT OR AFTER the draw's close, which is what tells a leftover sale from the draw's own waiting
+ * room (11-08), and its count is of the leftovers. Only while purchasable, unsold and freshly read; a sale kept for
+ * collectors with an entry stays a closed draw. In place; run it once the draws are marked closed.
+ */
+export function openLeftoverSales(drops: PackCalendarDrop[], rows: ReleaseBookRow[], stock: ReleaseStockRow[], now: Date): void {
+  const t = now.getTime()
+  const byId = new Map(stock.map((s) => [s.release_id, s]))
+  for (const d of drops) {
+    if (d.collection !== "disney_pinnacle" || d.kind !== "rsvp" || d.status !== "ended" || !d.end_time) continue
+    if (/with that entry/.test(d.detail ?? "")) continue
+    const closed = Date.parse(d.end_time)
+    for (const r of rows) {
+      if (!(r.dist_ids ?? []).includes(d.dist_id)) continue
+      const start = r.purchase_start ? Date.parse(r.purchase_start) : NaN
+      const end = r.purchase_end ? Date.parse(r.purchase_end) : NaN
+      const seen = r.last_seen_at ? Date.parse(r.last_seen_at) : NaN
+      const s = byId.get(r.release_id)
+      const cap = s?.max_total != null ? Number(s.max_total) : NaN
+      const sold = s?.total_purchase_count != null ? Number(s.total_purchase_count) : NaN
+      if (!(start >= closed && start <= t && end > t) || !(t - seen <= 12 * 3_600_000)) continue
+      if (s?.is_purchasable !== true || !(cap > 0) || !(sold < cap)) continue
+      d.kind = "sale"
+      d.status = "open"
+      d.start_time = new Date(start).toISOString()
+      d.end_time = new Date(end).toISOString()
+      d.detail = "Left over from the draw: on sale to everyone while they last."
+      delete d.close_unconfirmed
+      break
+    }
+  }
 }
 
 /** Applies DROP_CORRECTIONS in place (matched by dist_id within the collection's feed); a withheld drop is removed. */

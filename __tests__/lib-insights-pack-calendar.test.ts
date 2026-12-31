@@ -321,6 +321,12 @@ describe("a delivered pre-order or draw is over", () => {
     expect(r2.drops.find((d) => d.dist_id === "8912")?.status).toBe("open")
   })
 
+  // 2026-12-30: Disney Princess Daily Chance sold 200 packs direct, then ran a draw for 100 more from the same pool.
+  it("packs opened BEFORE the draw began came from an earlier sale and do not end it", async () => {
+    const r = await cal(fakeSb({ ...base, pinnacle_pack_opens: { data: [{ opened_at: "2026-10-30T17:00:00Z" }] } }), NOW)
+    expect(r.drops.find((d) => d.dist_id === "8912")?.status).toBe("open")
+  })
+
   it("pack MINTS do not end a draw — Pinnacle mints a release's whole supply on day one", async () => {
     const r = await cal(fakeSb({ ...base, pack_nft_mints: { data: [{ minted_at: "2026-10-30T18:59:31Z" }] } }), NOW)
     expect(r.drops.find((d) => d.dist_id === "8912")?.status).toBe("open")
