@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-31 · 9:25 AM PT — 🗄 migration + 🖥 CODE — Ticket packs show their cost, and a ticket count is no longer printed as dollars (Cowork cloud; Trevor 8:41 AM: "Yes")
+
+- **Applied 8:41 AM:** `20261231164124`, the migration prepared at 8:37 AM. Origins Trade Ticket and the hub's Trade Ticket Pack read 10 tickets ($1.80 now), Standard Forge 15 ($2.70), Silver Forge 100 ($18.00); a pack bought on the marketplace keeps the price paid; Star, Gold and Carbon Forge stay blank. 1,924 packs, 40 saved wallets. Function md5 and grants read back.
+- ⚠ **Side effect, live 8:41 AM until this deploy:** filling the count on dists 8973 and 9015 made their pack pages read "Retail $10.00", "0.18× retail" and "the drop price ($10)". About 40 older ticket packs already said the same: `pack_retail_usd(value, title)` blanks a ticket pack, but `pack_table_rows`, `get_pack_market_row`, `v_topshot_pack_market` and `get_pack_for_simulator` pass the number on.
+- **Fix (code, no DB change):** `lib/packs/ticket-price.ts`, applied to the pack page and its share card, the packs board, simulator, Top Shot pack market board, pull history, Pulls feed and concierge. The pack page says "10 Trade Tickets" instead, Forge packs included. EV was never affected (it anchors on the ask).
+- **Tests:** `packs-ticket-price.test.ts` (7), DB invariant PF1–PF4 with a planted defect, full preflight green.
+- **Revert:** the code commit; for the DB, the steps in the migration header.
+
 ### 2026-12-31 · 8:55 AM PT — 📝 docs — CLOSED, no change: `get_candy_collection_index()` slow reads (Claude Code cloud; Trevor "Do what makes sense")
 
 - **Visitors:** Vercel production logs, the 23 h to 8:55 AM PT, search "collection index": 5 `read exceeded 8000ms` lines, each with a `revalidating cache with key` line, which Next prints only when it has a kept answer to serve. No failed first read seen.
@@ -36,7 +44,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **Found there:** his Trade Ticket Pack and Silver Forge Pack sales read "Cost not on file". Four drops have no ticket count on record: 1,924 packs delivered to 40 saved wallets (Origins Trade Ticket 1,046, Standard Forge 688, Silver Forge 159, the hub's Trade Ticket Pack 31).
 - **Prepared:** counts of 10, 15, 100 and 10 tickets (sources in the migration header), priced by Trevor's 11-14 rule, tickets x the lowest Top Shot listing ($0.18 now). `get_wallet_pack_history` v51 reads a `ticket_price` key, because a Forge title does not say "Trade Ticket". Star, Gold and Carbon Forge (14 packs) have no known price and stay blank. Older blanks (packs bought before April 2026) are deliberate and unchanged.
 - **Tested:** DB invariants with a planted defect; the apply script rehearsed on a scratch database, byte-equal to the committed body, and it refuses if the function has changed since.
-- **To apply:** run the `.sql`, `git apply` the `.patch`, rename the migration to the applied version. Files: `docs/pending-sql/20261231-ticket-prices-origins-and-forge.*`.
+- **To apply:** run the `.sql`, `git apply` the `.patch`, rename the migration to the applied version. Applied 8:41 AM as `20261231164124`; the pending files are removed.
 
 ### 2026-12-31 · 1:10 AM PT — 📄 DOCS — Overnight pass: GREEN, nothing shipped (scheduled, cloud clone; review + docs only)
 

@@ -404,3 +404,10 @@ Trevor, 11-27 (screenshot of Memphis Grizzlies Leaderboard Reward: Fit Check (Di
 - **The rule:** when the EV beats the ask AND at least half of it is on STALE prices (no sale in over 60 days, nothing listed), the number stays and the claim goes. `readOldSaleHeavy(db, collection, distIds)` (`lib/packs/old-sale-share.ts`) is the one test; All Day reads `stale_value_share_pct` off its view, Top Shot is computed from the pool.
 - **Where:** packs board (grey margin, "old sales" chip, out of the +EV filter), pack page and share card (no +EV), Pack Sniper (`old_sales` = high variance, not counted), concierge best-value list (left out), binder Sealed tab EV / ask (not green, hint says why).
 - ⛔ Pass only packs already above their ask: it withdraws a positive claim, nothing else. A failed read withdraws nothing and logs.
+
+## A Trade Ticket pack's retail is a ticket count (2026-12-31)
+
+- `metadata.retail_price_usd` on a title containing "Trade Ticket" is the number of TICKETS (10, or 1e9 in the older 1e-8 units). ⛔ Never print it as dollars, divide by it, or measure pulls against it. SQL: `pack_retail_usd(value, title)`. Code: `withoutTicketRetail(row)` / `packTicketCount()` in `lib/packs/ticket-price.ts`.
+- A drop sold only for tickets whose title does not say so (the Forge packs) carries `metadata.ticket_price` instead, so no dollar reader can pick it up. Use that key for any new one.
+- Cost in a wallet's pack history = tickets x the lowest Top Shot listing (`get_wallet_pack_history` v51). No known count = blank, never a guess.
+- ⚠ **Filling a blank field feeds every reader of it.** Two counts filled for the cost column put "Retail $10.00" on two pack pages. List the readers of a field before writing it.
