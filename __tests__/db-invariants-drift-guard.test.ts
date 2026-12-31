@@ -703,7 +703,7 @@ const PINS = [
     // username; a refused answer is never "no sales".
     fn: "run_topshot_store_sales_lane",
     test: "supabase/tests/run_topshot_store_sales_lane.sql",
-    migration: "supabase/migrations/20261225075636_audit_20261225_topshot_store_moments_are_asked_before_editions.sql",
+    migration: "supabase/migrations/20261231194739_audit_20261231_topshot_store_points_purchases_and_quiet_editions.sql",
   },
   {
     // Added 2026-12-24. The bid to beat on Top Shot's open auctions, asked on demand: once a minute per
@@ -1500,7 +1500,7 @@ const PINS = [
     fn: "rebuild_wallet_reconstructed_rips",
     test: "supabase/tests/rebuild_wallet_reconstructed_rips.sql",
     migration:
-      "supabase/migrations/20261215031708_audit_20261214_wallet_chain_mints_and_trade_ins.sql",
+      "supabase/migrations/20261231194739_audit_20261231_topshot_store_points_purchases_and_quiet_editions.sql",
   },
   {
     // Added 2026-09-26. Rebuilds what each drop's opened packs yielded (mean

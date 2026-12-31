@@ -253,7 +253,7 @@ export function saleCostText(cost: SaleCost | null | undefined, money: (n: numbe
   if (!cost) return null
   switch (cost.kind) {
     case "paid": return cost.usd != null ? `Paid ${money(cost.usd)}` : "Cost not on file"
-    case "tickets": return cost.usd != null ? `Tickets, about ${money(cost.usd)}` : "Bought with tickets"
+    case "tickets": return cost.usd != null ? `Tickets, about ${money(cost.usd)}` : "From the rewards store"
     case "loan": return cost.usd != null ? `Loan ${money(cost.usd)}` : "From a loan"
     case "pack": return "From a pack"
     case "box": return "From a box"

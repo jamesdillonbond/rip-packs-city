@@ -83,6 +83,8 @@ describe("saleCostText", () => {
     expect(saleCostText({ kind: "unknown", usd: null, acquired_at: null }, $)).toBe("Cost not on file")
     expect(saleCostText({ kind: "pack", usd: null, acquired_at: null }, $)).toBe("From a pack")
     expect(saleCostText({ kind: "transfer", usd: null, acquired_at: null }, $)).toBe("Transferred in")
+    // a points purchase has no dollar cost, and was not bought with tickets
+    expect(saleCostText({ kind: "tickets", usd: null, acquired_at: null }, $)).toBe("From the rewards store")
     expect(saleCostText(undefined, $)).toBeNull()
   })
 })

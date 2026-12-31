@@ -15,9 +15,11 @@
 --      is read too: a pull the wallet no longer holds (no moment_acquisitions row) still forms
 --      a burst, and the chain's exact time wins over a date-only acquisition row; such a pull is named
 --      by its mint (wallet_chain_mints) when moments and wmc cannot name it.
+--   6. (2026-12-31) A ledger pull that Top Shot's rewards store sold to this wallet within the hour is a
+--      purchase, not a reveal; the same Moment pulled at another time, or sold to someone else, still is one.
 --
 -- The function DDL below is VERBATIM from the committed migration
--- (supabase/migrations/20261215031708_audit_20261214_wallet_chain_mints_and_trade_ins.sql).
+-- (supabase/migrations/20261231194739_audit_20261231_topshot_store_points_purchases_and_quiet_editions.sql).
 -- __tests__/db-invariants-drift-guard.test.ts fails CI on drift.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
@@ -32,6 +34,7 @@ CREATE TABLE public.fmv_snapshots (collection_id uuid, edition_id uuid, fmv_usd 
 CREATE TABLE public.moment_acquisitions (wallet text, collection_id uuid, nft_id text, acquired_date timestamptz, acquisition_method text, source text);
 CREATE TABLE public.pack_open_pulls (collection_id uuid, pack_nft_id text, nft_id text);
 CREATE TABLE public.wallet_chain_history (collection_id uuid, wallet text, nft_id text, direction text, kind text, occurred_at timestamptz);
+CREATE TABLE public.topshot_store_sales (nft_id text, buyer_address text, sold_at timestamptz);
 CREATE TABLE public.wallet_chain_mints (collection_id uuid, nft_id text, edition_id uuid);
 CREATE TABLE public.wallet_reconstructed_rips (
   wallet text NOT NULL, collection_id uuid NOT NULL, burst_id text NOT NULL, opened_at timestamptz NOT NULL,
@@ -71,6 +74,11 @@ BEGIN
       WHERE ch.wallet = v_wallet
         AND ch.direction = 'in'
         AND ch.kind = 'P'
+        -- 2026-12-31: Top Shot's rewards store delivers from the same account; a Moment sold there is not a pull
+        AND NOT EXISTS (SELECT 1 FROM public.topshot_store_sales ss
+                         WHERE ss.nft_id = ch.nft_id AND ss.buyer_address = v_wallet
+                           AND ch.collection_id = '95f28a17-224a-4025-96ad-adf8a4c63bfd'
+                           AND ch.occurred_at BETWEEN ss.sold_at - interval '1 hour' AND ss.sold_at + interval '1 hour')
       UNION ALL
       SELECT ma.collection_id, ma.nft_id, ma.acquired_date, 1 AS pri
       FROM public.moment_acquisitions ma
@@ -269,6 +277,17 @@ BEGIN
   PERFORM _assert(NOT EXISTS (SELECT 1 FROM public.wallet_reconstructed_rips WHERE burst_id = 'burst:4'), 'B gone');
   PERFORM _assert((SELECT count(*) = 2 FROM public.wallet_reconstructed_rips WHERE wallet = '0xv'), 'another wallet''s rows (its acquisition burst and its chain burst) survive');
   PERFORM _assert((public.rebuild_wallet_reconstructed_rips(''))->>'ok' = 'false', 'empty wallet refused');
+
+  -- store purchases in the ledger: 60 was sold to 0xs that minute; 61 to someone else; 62 to 0xs months earlier
+  INSERT INTO public.wallet_chain_history VALUES
+    ('95f28a17-224a-4025-96ad-adf8a4c63bfd', '0xs', '60', 'in', 'P', '2026-05-01 10:00:00'),
+    ('95f28a17-224a-4025-96ad-adf8a4c63bfd', '0xs', '61', 'in', 'P', '2026-05-01 11:00:00'),
+    ('95f28a17-224a-4025-96ad-adf8a4c63bfd', '0xs', '62', 'in', 'P', '2026-05-01 12:00:00');
+  INSERT INTO public.topshot_store_sales VALUES
+    ('60', '0xs', '2026-05-01 09:59:50'), ('61', '0xother', '2026-05-01 10:59:50'), ('62', '0xs', '2026-01-01 12:00:00');
+  PERFORM public.rebuild_wallet_reconstructed_rips('0xs');
+  PERFORM _assert_eq((SELECT string_agg(burst_id, ',' ORDER BY burst_id) FROM public.wallet_reconstructed_rips WHERE wallet = '0xs'),
+                     'burst:61,burst:62', 'a store purchase is not a reveal; the other two are');
 END $$;
 
 ROLLBACK;

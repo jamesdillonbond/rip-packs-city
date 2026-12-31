@@ -3,13 +3,15 @@
 --   · a sale is stored once, as a count of tickets or points, with the buyer's address and nobody's username or account id;
 --   · an unknown currency or a malformed row is left out, never stored as something else;
 --   · a Moment with no sale ends as read with no row (not a store sale), a failed answer does not;
---   · an edition found through a Moment is read next; sold in the last week = asked again in 12 h, else in 10 days;
+--   · an edition found through a Moment is read next; sold in the last week = asked again in 12 h, ever sold for
+--     tickets = in a day, else in 10 days (points alone never shortens it);
+--   · a purchase seen through a Moment brings an edition read before it forward, never one read after it;
 --   · a full page of new sales asks for the next page; a repeat read does not;
 --   · a Moment asked again after a refused answer goes before the edition backlog;
 --   · every request is logged for the 4xx alert; nothing is written to moment_acquisitions.
 --
 -- The function DDL below is a VERBATIM copy of the committed migration
--- (supabase/migrations/20261225075636_audit_20261225_topshot_store_moments_are_asked_before_editions.sql);
+-- (supabase/migrations/20261231194739_audit_20261231_topshot_store_points_purchases_and_quiet_editions.sql);
 -- __tests__/db-invariants-drift-guard.test.ts fails CI if a copy drifts from it.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
@@ -75,7 +77,7 @@ DECLARE
   c_opened constant timestamptz := '2026-12-11 21:00:00+00';
   c_page   constant integer := 100;
   v_started timestamptz := clock_timestamp();
-  v_r record; v_body jsonb; v_err text; v_id bigint; v_total integer; v_n integer; v_new integer; v_fresh boolean;
+  v_r record; v_body jsonb; v_err text; v_id bigint; v_total integer; v_n integer; v_new integer; v_wait interval;
   v_ok integer := 0; v_failed integer := 0; v_seen integer := 0; v_written integer := 0; v_pending integer := 0;
   v_sent integer := 0; v_seed_m integer := 0; v_seed_e integer := 0; v_more boolean;
 BEGIN
@@ -137,23 +139,28 @@ BEGIN
     v_seen := v_seen + v_n; v_written := v_written + v_new;
     v_total := CASE WHEN v_body #>> '{pagination,totalCount}' ~ '^\d{1,9}$' THEN (v_body #>> '{pagination,totalCount}')::integer ELSE v_n END;
 
-    -- an edition found through a Moment is read next, whatever its turn was
+    -- an edition found through a Moment is read next, whatever its turn was, unless it was read after that sale
     IF v_r.kind = 'moment' THEN
       INSERT INTO public.topshot_store_reads AS q (kind, key, due_at)
       SELECT DISTINCT 'edition', s.atlas_edition_id, now() - interval '1 day'
         FROM public.topshot_store_sales s WHERE s.nft_id = v_r.key
-      ON CONFLICT (kind, key) DO UPDATE SET due_at = EXCLUDED.due_at WHERE q.read_at IS NULL AND q.request_id IS NULL;
+      ON CONFLICT (kind, key) DO UPDATE SET due_at = EXCLUDED.due_at
+        WHERE q.request_id IS NULL
+          AND (q.read_at IS NULL OR q.read_at < (SELECT max(t.sold_at) FROM public.topshot_store_sales t WHERE t.nft_id = v_r.key));
       UPDATE public.topshot_store_reads
          SET request_id = NULL, read_at = v_r.requested_at, sales_known = v_total, attempts = 0, last_error = NULL, due_at = 'infinity'
        WHERE kind = 'moment' AND key = v_r.key;
     ELSE
       v_more := (v_body #>> '{pagination,hasMore}') = 'true' AND v_n > 0 AND v_new = v_n;
-      SELECT EXISTS (SELECT 1 FROM public.topshot_store_sales s
-                      WHERE s.atlas_edition_id = v_r.key AND s.sold_at > now() - interval '7 days') INTO v_fresh;
+      -- sold this week: 12 hours; ever sold for tickets: a day (14 of the 15 sales missed by 12-31 were in one); else 10 days
+      SELECT CASE WHEN max(s.sold_at) > now() - interval '7 days' THEN interval '12 hours'
+                  WHEN bool_or(s.currency = 'tickets') THEN interval '1 day'
+                  ELSE interval '10 days' END
+        INTO v_wait FROM public.topshot_store_sales s WHERE s.atlas_edition_id = v_r.key;
       UPDATE public.topshot_store_reads
          SET request_id = NULL, read_at = v_r.requested_at, sales_known = v_total, attempts = 0, last_error = NULL,
              next_offset = CASE WHEN v_more THEN v_r.next_offset + c_page ELSE 0 END,
-             due_at = CASE WHEN v_more THEN now() - interval '1 day' WHEN v_fresh THEN now() + interval '12 hours' ELSE now() + interval '10 days' END
+             due_at = CASE WHEN v_more THEN now() - interval '1 day' ELSE now() + v_wait END
        WHERE kind = 'edition' AND key = v_r.key;
     END IF;
   END LOOP;
@@ -266,5 +273,27 @@ INSERT INTO public.topshot_store_reads (kind, key, due_at, attempts, last_error)
   ('edition', '80', now() - interval '3 hours', 0, NULL), ('moment', '505', now() - interval '1 minute', 1, 'HTTP 403');
 SELECT _assert_eq((public.run_topshot_store_sales_lane(1) ->> 'sent'), '1', 'T6 one asked');
 SELECT _assert_eq((SELECT body ->> 'nftId' FROM net.sent ORDER BY id DESC LIMIT 1), '505', 'T6 the Moment, not the edition');
+
+-- T7: sold for tickets, but not this week: a day. Sold for points only: ten days.
+UPDATE public.topshot_store_reads SET due_at = 'infinity', request_id = NULL;
+INSERT INTO public.topshot_store_sales (order_id, nft_id, atlas_edition_id, currency, price, buyer_address, sold_at) VALUES
+  ('q1', '901', '90', 'tickets', 3, '0x00000000000000aa', now() - interval '9 days'),
+  ('q2', '911', '91', 'points', 900, '0x00000000000000aa', now() - interval '200 days');
+INSERT INTO public.topshot_store_reads (kind, key, due_at) VALUES ('edition', '90', now() - interval '2 minutes'), ('edition', '91', now() - interval '1 minute');
+SELECT _assert_eq((public.run_topshot_store_sales_lane(8) ->> 'sent'), '2', 'T7 both asked');
+INSERT INTO net._http_response SELECT id, 200, NULL, '{"sales":[],"pagination":{"totalCount":"1"}}' FROM net.sent WHERE body ->> 'editionId' IN ('90', '91');
+SELECT _assert_eq((public.run_topshot_store_sales_lane(8) ->> 'answered'), '2', 'T7 both answered');
+SELECT _assert((SELECT due_at = now() + interval '1 day' FROM public.topshot_store_reads WHERE kind = 'edition' AND key = '90'), 'T7 tickets once: a day');
+SELECT _assert((SELECT due_at = now() + interval '10 days' FROM public.topshot_store_reads WHERE kind = 'edition' AND key = '91'), 'T7 points only: ten days');
+
+-- T8: a purchase seen through a Moment: the edition read before it is due now, the one read after it keeps its turn
+UPDATE public.topshot_store_reads SET due_at = now() + interval '1 day', read_at = CASE key WHEN '90' THEN now() - interval '3 days' ELSE now() END WHERE kind = 'edition' AND key IN ('90', '91');
+INSERT INTO public.topshot_store_reads (kind, key, due_at) VALUES ('moment', '902', now() - interval '1 minute'), ('moment', '912', now() - interval '1 minute');
+SELECT _assert_eq((public.run_topshot_store_sales_lane(2) ->> 'sent'), '2', 'T8 both Moments asked');
+INSERT INTO net._http_response SELECT id, 200, NULL, jsonb_build_object('sales', jsonb_build_array(pg_temp.sale('m' || (body ->> 'nftId'), body ->> 'nftId',
+    CASE body ->> 'nftId' WHEN '902' THEN '90' ELSE '91' END, 'STOREFRONT_CURRENCY_TYPE_TICKETS', '4', now() - interval '1 hour')), 'pagination', '{"totalCount":"1"}'::jsonb)::text
+  FROM net.sent WHERE body ->> 'nftId' IN ('902', '912');
+SELECT _assert_eq((public.run_topshot_store_sales_lane(8) ->> 'sent'), '1', 'T8 one edition brought forward');
+SELECT _assert_eq((SELECT body ->> 'editionId' FROM net.sent ORDER BY id DESC LIMIT 1), '90', 'T8 the one read before the sale');
 
 ROLLBACK;
