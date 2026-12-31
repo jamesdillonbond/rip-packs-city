@@ -184,3 +184,33 @@ Other buckets 11-09: alternate canonical 2,800 · noindex 862 · page with redir
 **Reading.** Clicks keep rising (9 → 41 → 58). The not-indexed total more than doubled because the sitemap grew: it lists 111,866 URLs today (counted from the nine children at ~11:40 PM PT), of which 42,946 are Panini editions and **21,961 are Candy editions — about 21.7k of them the legacy collections catalogued on 11-08, with no price**. Blocked-by-robots rising to 4,715 is the 10-21 `?_rsc=` disallow doing its job.
 
 **Decision recorded (#66, not changed tonight):** no sitemap prune for the legacy Candy editions. It is the obvious crawl-budget lever, but the 10-20 read found that Panini's "crawled, not indexed" editions were also the top organic surface, so the same shape is not evidence of waste. Re-read around 11-23: if `candy-mlb/edition` pages have earned no impressions by then while the crawled-not-indexed bucket keeps growing, list a Candy edition only once it has a price (`edition_fmv_current`) or belongs to a 2026 set.
+
+## 2026-12-31 read (Claude Code cloud via Trevor's Chrome, ~9:15–9:50 AM PT) — index report through 12/27; performance to 12-29
+
+**Search visibility fell off a cliff around 12-11/12-12.**
+
+| | 11-12 → 12-10 (29 d) | 12-13 → 12-29 (17 d) |
+|---|---|---|
+| Clicks / impressions | 40 / 2.17K (~75 a day) | 3 / 90 (~5 a day) |
+| Pages with an impression | 1,000+ (list capped) | 20 |
+| Home page impressions | 158 (~5.4 a day) | 74 (~4.4 a day) |
+
+**Cause: probable, not proven.** Google's core update ran 12-02 → 12-18 and a spam update 12-08 → 12-09. The drop is inside the first and two to three days after the second; nothing here separates them. "Catalogue gone, home page kept" fits a sitewide judgement on mass-produced pages; that is an inference. The sitemap went ~84K URLs (10-28) → 193,541 (12-31).
+
+**Ruled out:** no manual action. 90-day crawl responses have no 403 or 429 class (200 94 %, 404 4 %, 301/302/5xx < 1 % each, robots.txt unavailable 6 requests on ~10-02), so the firewall was not refusing Googlebot. Pages answer 200 and self-canonical to a Googlebot user agent. Not read: the Security issues page, the Vercel firewall dashboard.
+
+**Unexplained: the crawl rate.** Thousands a day through 11-19, then 89 on 11-20 and about 100 a day since, one bump ~12-10. It precedes both updates. No deploy of 11-19/20 was matched to it.
+
+**Index:** 45.4K indexed · 128K not (Discovered 71,387 · Crawled 45,051 · robots 4,824 · 404 3,866 · alternate canonical 1,676 · noindex 798 · redirect 534 · other canonical 99 · 5xx 24 · soft 404 1).
+
+**What each family earned, 10-01 → 12-10:** Panini editions 69 clicks / 2.28K impressions · all `/edition/` pages 74 / 3.42K · Candy editions 0 / 282 · BALLERZ 0 / 0. MFL, 90 days to 12-29: 0 / 1.
+
+**Shipped the same day (Trevor: "Do what you think is best"):** unpriced Candy cards (18,674 of 22,033), BALLERZ Ballerz and Sneakerz (~30.6K) and MFL Players and Clubs (~5.7K) are `noindex, follow` and out of the sitemap. Pages stay up and linked. One rule: `lib/seo-index-policy.ts`. This closes the 11-09 decision to wait on Candy. It differs from the rule written there in two ways: those pages had earned 282 impressions rather than none, and a 2026 card also needs a price (178 of 612 had none).
+
+**Not a cure by itself.** Panini is still 80K URLs, and Google says a site may need months.
+
+**Open**
+- Edition and player pages send their h1 and facts inside `<div hidden id="S:…">`, un-hidden by script; `<main>` in the raw HTML holds only the route `loading.tsx` line. The same shape ranked on 12-09, so it is not the cause. Moving the main facts ahead of the first flush is a page-speed trade (the skeleton goes), so it needs its own measurement.
+- External links: 2 in total (github.com, t.co). Held by the accuracy gate (#66).
+
+**Next read: about 2027-01-28.** Impressions a day against ~5; the noindex count rising toward the pages Google revisits; crawl requests a day against ~100. Do not use "Validate fix" for any of this.

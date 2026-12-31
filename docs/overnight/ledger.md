@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-31 · 10:19 AM PT — 🔎 SEO — ~55K pages with no search clicks are noindex and out of the sitemap, after search impressions fell ~90 % (Claude Code cloud; Trevor: "Do what you think is best")
+
+- **Read in Search Console (Trevor's Chrome):** ~75 impressions a day → ~5 around 12-11/12-12, inside Google's December core update (12-02 → 12-18). The home page held; pages with an impression went from 1,000+ to 20. No manual action, no 403/429 in Google's crawl responses. Cause probable, not proven. Crawling fell from thousands a day to ~100 on 11-20, before the updates; unexplained.
+- **Shipped:** `lib/seo-index-policy.ts`, one rule read by the page's robots tag and the sitemap. Noindex (follow stays) and unlisted: Candy cards with no price (18,674 of 22,033), BALLERZ Ballerz and Sneakerz (~30.6K), MFL Players, Clubs and Packs (~5.7K listed). Pages stay up, linked and shareable. Segment 11 leaves the index. Panini is untouched: 69 of the 74 clicks edition pages earned.
+- **Checks:** 4 planted defects red, full preflight green (7 steps). Evidence and the next read (~2027-01-28): `docs/strategy/seo-2026-09-06-search-console-read.md`, 12-31 section.
+- **Revert:** `git revert` the commit titled "Ask search engines to skip unpriced Candy cards and single-NFT item pages"; or add a kind back in `lib/seo-index-policy.ts`.
+
 ### 2026-12-31 · 9:36 AM PT — 🗄 migrations — Three searches stop running into their time limits: week-old prices, the Pinnacle queue, the insider count (Claude Code; Trevor "Keep going")
 
 - **Week-old and missing prices (`20261231172414`, applied 9:24 AM PT).** fmv-recalc's search for them averaged 50 s and was killed at 60 s on 10 of 30 calls in 24 h. A check for "does this collection have any paid sale?" had become a read of all 7.2M sales, and the newest price of ~121k editions was looked up one by one. It now shortlists from `edition_fmv_current` and re-reads the real history for the few dozen left. First live run, 9:28 AM PT: 14.5 s, no error.
