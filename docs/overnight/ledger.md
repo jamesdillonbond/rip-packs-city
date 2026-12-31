@@ -12,6 +12,16 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-31 · 8:47 AM PT — 🗄 migration + code — The pack page's lifecycle section no longer runs past its 5 s limit on big Top Shot packs: they are answered from a stored copy (Claude Code; Trevor's "find the cause and fix it")
+
+- **What was wrong.** The section failed on 8 Top Shot pack pages in 23 h (dists 8549 twice, 7799, 8512, 8601, 8767, 8527, 8936), all between 6:29 PM and 3:22 AM PT; the database took 5.2 to 15.5 s against the page's 5 s limit. These were real slow reads, not a timer firing late.
+- **Cause, measured.** `get_pack_lifecycle_row` reads every open of the pack from an index, which is enough only for rows untouched since the nightly vacuum of `pack_rips` (3:37 AM PT). The re-valuing jobs rewrite opens all day, and each rewritten open sends the read to the table: 745 to 1,600 such visits on the largest packs five hours after the 12-31 vacuum, and 3,277 on dist 1507 on 12-26. A pack page is opened about once a day, so those blocks come from disk.
+- **Database (`20261231163807`).** The answer of a Top Shot pack with 2,000 observed opens or more (117 of 2,725) is stored in `topshot_pack_lifecycle_stored` by pg_cron `rpc-topshot-pack-lifecycle-stored` (minutes 1 and 25, up to 15 packs a run, each about every six hours). `get_pack_lifecycle_page(dist)` returns it while it is under twelve hours old, with `stored_at`; anything else is the unchanged `get_pack_lifecycle_row`, computed for the request. Watchlist row added.
+- **Page.** It reads `get_pack_lifecycle_page` and, for a stored answer, says when it was counted ("Observed pack lifecycle · as of 3h ago").
+- **Proof.** Stored equals live on 25 of 25 packs read in one statement. Dist 8512: 3.5 ms (its live read passed 5 s last night). Pin `supabase/tests/get_pack_lifecycle_page.sql`; five planted defects each turn it red. First fill: 112 packs in 68 s over three runs.
+- **What can lag, and what is not covered.** The section's counts and values on those 117 packs can be about six hours old. Smaller packs and All Day (0 calls over 5 s in the same 24 h) still read live. No change to the nightly vacuum or the re-valuing jobs.
+- **Revert:** `git revert` the code commit first, then the four statements in the migration's header.
+
 ### 2026-12-31 · 8:37 AM PT — 📝 docs — prepared, NOT applied: ticket prices for the Origins Trade Ticket Pack and the Forge packs (Cowork cloud; Trevor 8:31 AM: "Keep going")
 
 - **Overnight check of last night's ships:** `wallet-changes` 632 of 632 clean since 10 PM, 39 Moments added early for big wallets, `waitedOut` 0. All 19 packs saved collectors opened since 9:50 PM reached the binder within 66 s (one wallet above 20,000 held, two of 8,000 to 20,000). All Day copies-left EV 340 → 907 drops, withheld 52 → 41; special serials 1,071 Top Shot and 892 All Day drops. Sold costs read back signed in on Trevor's own Transaction History.
