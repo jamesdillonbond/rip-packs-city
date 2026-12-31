@@ -167,6 +167,12 @@ const PINS = [
       "supabase/migrations/20261225191607_audit_20261224_sold_pack_opener_names_reads_the_work_list_and_allday_naming_off_minute_27.sql",
   },
   {
+    // Added 2026-12-30. Age at mint comes from the narrow facets copy; the prices must equal the replaced body's.
+    fn: "get_mfl_fresh_age_ladder",
+    test: "supabase/tests/get_mfl_fresh_age_ladder.sql",
+    migration: "supabase/migrations/20261231010246_audit_20261230_mfl_price_ladders_read_recent_sales_from_an_index.sql",
+  },
+  {
     // Added 2026-12-30. The MFL Market's status line counts without the Player catalogue; its counts must equal the list's.
     fn: "get_mfl_listings_status",
     test: "supabase/tests/get_mfl_listings_status.sql",
