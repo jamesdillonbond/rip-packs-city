@@ -3774,3 +3774,5 @@ Two reads, both among the most frequent to run past their limit after a deploy. 
 - ⚠ **A sort by a column the index does not carry opens every row the filter keeps.** A binder's first page read all of the wallet's Moments to show fifty.
 - ⚠ **`count(DISTINCT edition)` over a year of sales walks the edition index in edition order.** Group by edition first, then aggregate the groups.
 - **CI runs Postgres 18 and production runs 17.6.** A cast guarded by a `WHERE` can pass on one and fail on the other; put the guard in the expression (`CASE`).
+
+- ⛔ **`moment_acquisitions` alone is not what a wallet paid (2026-12-30).** It is filled for Moments a wallet HOLDS, so a Moment bought and sold between fills has no row. The wallet's own purchase row in `sales` (`buyer_address` = the wallet, same `nft_id` + `collection_id`, at or before the sale) had all 34 of one collector's recent sales against 17. Use `lib/wallet/sale-costs.ts`; take the NEWEST way in at or before the sale, never a later purchase, and never read a missing row as $0.

@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-30 · 6:51 PM PT — 🖥 CODE — a sold Moment or pack shows what it cost (Cowork cloud; Trevor 6:20 PM, feedback from @BasketballPurposes: "I see my tx history but not my hard cost")
+
+- **Transaction History and the binder's Sold Moments** now show what was paid and the profit on every sale. His Herbert Jones #10102: paid $0.34 on Dec 7, 2024, sold $0.97, +$0.63. No database change: `lib/wallet/sale-costs.ts` reads `moment_acquisitions`, then the wallet's own purchase row in `sales`, then `wallet_chain_history`; packs come from `get_wallet_pack_history`.
+- **Why both sources:** of his 34 Moment sales in three days, `moment_acquisitions` priced 17 and `sales` all 34 (last 30 days: 164 of 168).
+- **Honest states:** no purchase found reads "Cost not on file"; a failed read shows "Some of what you paid didn't load" with a retry and claims nothing. A pull, reward or gift says so and gets no profit figure.
+- **Moment page:** "Sales of #<serial>" lists that serial's own sales (up to 10), so his page shows the 2024 purchase too.
+- **Revert:** `git revert` the commit titled "Sold Moments and packs show what they cost".
+
 ### 2026-12-30 · 5:42 PM PT — ⚡ DB — the MFL Market's listing board takes names and ratings from the small listing copy: 2.9 s cold, was 6.4 s (Claude Code cloud; Trevor: "Keep going")
 
 - **`get_mfl_open_listings` takes each listing's name, rating, positions and art from `mfl_open_listings_cache`** (83 pages) in place of one row each from `flow_items` (1,631 listings on about 1,560 wide pages). Only when the copy was written for the same marketplace read, holds a rating and art, and no rating change was logged since an hour before it; otherwise `flow_items` as before. Which listings are open is decided exactly as before.
@@ -38,6 +46,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **Prices moved: 149, all down.** 38 All Day $24,572 → $4,610, 111 Top Shot $18,104 → $8,861. Joe Montana Marquee $9,999 → $1,312, John Elway $7,000 → $1,010, TreVeyon Henderson $2,199 → $163. Read right after: the current-price table and every held copy in the wallet cache agree with the new price.
 - **Code:** `lib/concierge/cap-sale.ts` names the special sale when that is what capped the price, and no longer names a special one that did not.
 - **Tests:** new `supabase/tests/fmv_snapshots_cap_thin_to_newest_special_sale.sql`; both EV pins extended. Evidence and backtest: the "prepared" entry below.
+- **Read at 5:51 and 6:28 PM PT:** the 5:48 PM price run wrote 506 rows with the new trigger, 0 errors; none of the 149 prices has gone back up; the 6:25 PM Top Shot EV run wrote 2,207 rows, 85 of them carrying special serials; CI and Smoke green on `caed80c`.
 - **Revert:** `DROP TRIGGER fmv_snapshots_cap_thin_to_newest_sale_trg ON fmv_snapshots`; restore `old_fmv_usd` / `old_algo_version` from `audit_20261230_special_sale_cap_backup` (snapshot, `edition_fmv_current`, wallet cache); re-run the two EV bodies from `20261020060107` and `20261230154229`; `git revert` the code commit.
 
 ### 2026-12-30 · 5:30 PM PT — 📝 docs — prepared, NOT applied: a special serial that sold for less caps the price; rip EV adds the special serials left (Cowork cloud; Trevor 4:58 PM: "Keep going")
