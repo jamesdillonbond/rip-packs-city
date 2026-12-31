@@ -4646,11 +4646,18 @@ const PINS = [
     migration: "supabase/migrations/20261108171910_audit_20261108_run_topshot_collector_sale_backfill_floor_at_mainnet27.sql",
   },
   {
+    // Added 2026-12-31. The Sales Analytics figures: every collection read by naming each one, and a sale
+    // with no collection id still counted.
+    fn: "analytics_sales_summary",
+    test: "supabase/tests/analytics_sales_summary.sql",
+    migration: "supabase/migrations/20261231184157_audit_20261231_sales_summary_and_leaderboard_name_every_collection.sql",
+  },
+  {
     // Added 2026-10-03 (#169). The buyer board excludes registry buy-back wallets (unless contracts
     // are asked for); the seller board keeps sell-back proceeds; the registry is per collection.
     fn: "analytics_sales_leaderboard",
     test: "supabase/tests/analytics_sales_leaderboard.sql",
-    migration: "supabase/migrations/20261230015707_audit_20261229_sales_leaderboard_filters_by_collection_id.sql",
+    migration: "supabase/migrations/20261231184157_audit_20261231_sales_summary_and_leaderboard_name_every_collection.sql",
   },
   {
     // Added 2026-10-10 (#65). Writes the latest Atlas edition list of a Top Shot dist into
@@ -4954,7 +4961,8 @@ describe("DB-invariant pin files must not contain a LONE `$`", () => {
   // A rule that only passed [A] would be indistinguishable from one that inspects nothing.
 
   /** A `$` is legitimate only as a dollar-quote tag ($$ / $tag$) or a positional
-   *  parameter ($1). Line comments are stripped first because prose in these files
+   *  parameter ($1), or inside a numbered format() placeholder (%1$s, %2$I, %3$L;
+   *  2026-12-31, analytics_sales_summary builds its read that way). Line comments are stripped first because prose in these files
    *  legitimately contains prices like `$100`. */
   function loneDollarLines(src: string): { line: number; text: string }[] {
     const hits: { line: number; text: string }[] = []
@@ -4963,6 +4971,7 @@ describe("DB-invariant pin files must not contain a LONE `$`", () => {
         .replace(/--.*$/, "")
         .replace(/\$[a-zA-Z_][a-zA-Z0-9_]*\$/g, "")
         .replace(/\$\$/g, "")
+        .replace(/%\d+\$[sIL]/g, "")
         .replace(/\$\d+/g, "")
         .replace(/'[^']*'/g, "")
       if (cleaned.includes("$")) hits.push({ line: i + 1, text: rawLine.trim().slice(0, 90) })
@@ -5000,5 +5009,11 @@ describe("DB-invariant pin files must not contain a LONE `$`", () => {
     const broken = good.replace("$function$;\n-- <<< END verbatim", "$function$;$\n-- <<< END verbatim")
     expect(broken, "anchor moved — update this control rather than deleting it").not.toBe(good)
     expect(loneDollarLines(broken).length).toBeGreaterThan(0)
+  })
+
+  it("a numbered format() placeholder is not a lone `$`, and does not hide one beside it", () => {
+    expect(loneDollarLines("WHERE s.sold_at < $2 %1$s AND %2$I = %3$L")).toEqual([])
+    expect(loneDollarLines("WHERE s.sold_at < $2 %1$s $")).toHaveLength(1)
+    expect(loneDollarLines("WHERE s.sold_at < $2 %1$x")).toHaveLength(1)
   })
 })
