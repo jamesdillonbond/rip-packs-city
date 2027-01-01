@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-31 · 6:38 PM PT — 🗄 DB — two scratch tables from 12-28 dropped (Cowork cloud; Trevor 6:37 PM: "Do it")
+
+- **Dropped:** `flowty_archive.scratch_20261228_pull_busy` (1.2 MB) and `scratch_20261228_study_busy` (4.2 MB), the scored rows behind the 12-28 offer-pull test. No view, constraint, function or cron job used them.
+- **Revert:** none; the rows can be worked out again from `fmv_offer_pull_log` and sales. The result is kept in the 12-28 7:41 PM entry.
+
 ### 2026-12-31 · 6:36 PM PT — 🗓 SCHEDULED — one-time task to set the Top Shot pack lane back to 2 requests a minute (Cowork cloud; Trevor 6:32 PM: "Yes")
 
 - **Task:** `trig_01E4iH5Mg5crGzUgmNK3Txfu`, Sun 2027-01-03 12:20 PM PT, standalone, Opus 5.6, runs without asking. It applies `docs/pending-sql/20261231-topshot-pack-supply-tick-back-to-2.sql` only if 25 or fewer drops are left to read and the live command is exactly `topshot_pack_supply_tick(3)`. Its other checks are read-only.

@@ -27,7 +27,7 @@ Standalone scheduled task `trig_01E4iH5Mg5crGzUgmNK3Txfu` (Sun 2027-01-03 12:20 
 
 ## Needs Trevor's yes
 
-- **Drop two scratch tables** (5 MB): `flowty_archive.scratch_20261228_pull_busy` and `scratch_20261228_study_busy`.
+Nothing. The two scratch tables from 12-28 were dropped on 12-31 (Trevor 6:37 PM PT: "Do it").
 
 ## Known limits, decided or accepted
 
