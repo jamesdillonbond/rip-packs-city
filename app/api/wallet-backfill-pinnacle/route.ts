@@ -23,7 +23,7 @@ import {
   PINNACLE_COLLECTION_UUID,
 } from "@/lib/chains/flow/wallet-backfill-helpers"
 import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat"
-import { fillWalletPins, type PinFillResult } from "@/lib/pinnacle/first-read"
+import { readWalletPins } from "@/lib/pinnacle/first-read"
 
 export const dynamic = "force-dynamic"
 // 600s ceiling supports the paginated mega-wallet recovery path
@@ -43,12 +43,12 @@ const CONFIG = {
   pipelineName: "wallet-backfill-pinnacle",
 } as const
 
-// A look-up's first read of a wallet (2026-12-31): the walk, then naming and pricing its pins. Its own
-// pipeline name, because the walk logs its terminal row BEFORE the pins are priced, and the binder waits on
-// this one (lib/wallet-search/first-read.ts) so it never shows "$0 · 2,333 Pins".
+// A look-up's first read of a wallet (2026-12-31): lib/pinnacle/first-read.ts stores every pin named and priced,
+// in seconds to a few minutes, where the walk below takes up to ten and leaves names and prices to hourly lanes.
+// Its own pipeline name: the binder waits on its terminal row (lib/wallet-search/first-read.ts).
 const FIRST_READ_PIPELINE = "pinnacle-first-read"
 // Leaves room for the terminal row inside maxDuration.
-const FIRST_READ_FILL_DEADLINE_MS = 540_000
+const FIRST_READ_DEADLINE_MS = 540_000
 
 export async function POST(req: NextRequest) {
   // Constant-time, fail-closed (lib/auth/bearer-secret.ts; review S4 2026-10-11).
@@ -144,6 +144,19 @@ export async function POST(req: NextRequest) {
   }
 
   const firstRead = body.first_read === true
+  const recordScan = async (found: number) => {
+    try {
+      await (supabaseAdmin as any).rpc("record_wallet_backfill_scan", {
+        p_wallet: wallet,
+        p_collection_slug: CONFIG.slug,
+        p_found_count: found,
+      })
+    } catch (err) {
+      console.warn(
+        `[${CONFIG.pipelineName}] record_wallet_backfill_scan failed wallet=${wallet}: ${err instanceof Error ? err.message : String(err)}`
+      )
+    }
+  }
 
   after(async () => {
     if (firstRead) {
@@ -153,6 +166,23 @@ export async function POST(req: NextRequest) {
         collectionSlug: CONFIG.slug,
         extra: { wallet },
       })
+      const result = await readWalletPins(supabaseAdmin, wallet, startedMs + FIRST_READ_DEADLINE_MS)
+      const { error: logError } = await (supabaseAdmin as any).rpc("log_pipeline_run", {
+        p_pipeline: FIRST_READ_PIPELINE,
+        p_started_at: startedAtIso,
+        p_rows_found: result.onChain,
+        p_rows_written: result.written,
+        p_rows_skipped: null,
+        p_ok: result.complete,
+        p_error: result.error,
+        p_collection_slug: CONFIG.slug,
+        p_cursor_before: null,
+        p_cursor_after: null,
+        p_extra: { wallet, ...result },
+      })
+      if (logError) console.warn(`[${FIRST_READ_PIPELINE}] log_pipeline_run failed: ${logError.message}`)
+      if (result.complete) await recordScan(result.onChain ?? 0)
+      return
     }
     await writeInvocationHeartbeat({
       pipeline: CONFIG.pipelineName,
@@ -168,37 +198,8 @@ export async function POST(req: NextRequest) {
       skipCached,
       force,
     })
-    if (firstRead) {
-      const fill: PinFillResult = await fillWalletPins(supabaseAdmin, wallet, startedMs + FIRST_READ_FILL_DEADLINE_MS)
-      const { error: logError } = await (supabaseAdmin as any).rpc("log_pipeline_run", {
-        p_pipeline: FIRST_READ_PIPELINE,
-        p_started_at: startedAtIso,
-        p_rows_found: rowsFound,
-        p_rows_written: fill.filled,
-        p_rows_skipped: null,
-        p_ok: scanned && fill.complete && !fill.error,
-        p_error: fill.error ?? (!scanned ? "walk did not finish" : !fill.complete ? "pin fill hit its deadline" : null),
-        p_collection_slug: CONFIG.slug,
-        p_cursor_before: null,
-        p_cursor_after: null,
-        p_extra: { wallet, ...fill },
-      })
-      if (logError) console.warn(`[${FIRST_READ_PIPELINE}] log_pipeline_run failed: ${logError.message}`)
-    }
     // A failed walk must not record a scan (BackfillRunResult.scanned, 2026-10-27).
-    if (scanned) {
-      try {
-        await (supabaseAdmin as any).rpc("record_wallet_backfill_scan", {
-          p_wallet: wallet,
-          p_collection_slug: CONFIG.slug,
-          p_found_count: rowsFound,
-        })
-      } catch (err) {
-        console.warn(
-          `[${CONFIG.pipelineName}] record_wallet_backfill_scan failed wallet=${wallet}: ${err instanceof Error ? err.message : String(err)}`
-        )
-      }
-    }
+    if (scanned) await recordScan(rowsFound)
   })
 
   return NextResponse.json(

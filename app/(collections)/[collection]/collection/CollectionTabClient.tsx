@@ -851,7 +851,8 @@ function WalletMomentsBody() {
   function followFirstRead(trimmed: string, sort: string, expected: number | null) {
     const quiet = expected === 0
     chainPollRef.current.forEach(function(t) { clearTimeout(t) })
-    const delays = quiet ? [4000, 9000, 20000, 45000, 90000, 150000, 240000, 360000] : [8000, 20000, 40000, 75000, 120000, 180000, 240000, 300000]
+    // To 11 minutes, just past the longest a read can run: a 25,000-pin wallet was still loading when this stopped at 5.
+    const delays = (quiet ? [4000, 9000, 20000, 45000, 90000] : [8000, 20000, 40000, 75000, 120000]).concat([150, 200, 250, 300, 360, 420, 480, 540, 600, 660].map(function(s) { return s * 1000 }))
     let busy = false
     let sawWalk = false
     let idleLooks = 0
@@ -1279,7 +1280,7 @@ function WalletMomentsBody() {
               // All Day: a wallet whose moments are all in Dapper custody reads 0 on chain too,
               // yet the queued walk's studio-index union fills it (live 11-30: 0 on chain → 6,415 in
               // ~90 s). Re-read quietly — no "still reading" claim about a wallet that may be empty.
-              // Pinnacle: the same, and its walk also names and prices the pins before it counts as finished.
+              // Pinnacle: the same, and its read stores every pin named and priced.
               if (collectionSlug === "nfl-all-day" || collectionSlug === "laliga-golazos" || collectionSlug === "disney-pinnacle") followFirstRead(trimmed, sort, 0)
               else setFirstRead(null)
             }

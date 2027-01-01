@@ -1389,8 +1389,8 @@ const PINNACLE_COLLECTION_UUID = "7dd9dd11-e8b6-45c4-ac99-71331f959714"
 
 // 2026-12-31: Disney Pinnacle was refused here (400), and nothing else a signed-out visitor can reach queues
 // a Pinnacle walk, so a wallet RPC had never read showed "$0 · 0 Pins" for good (394 of 442 buyers in 60
-// days). Now queued like Golazos. `first_read` has the route name and price the pins too. A wallet too big
-// for one chain call takes minutes, so the global cap is far tighter than Golazos'.
+// days). Now queued like Golazos. `first_read` picks the route's fast path, which stores pins named and priced.
+// These wallets run to 25,000 pins, a write each, so the global cap is far tighter than Golazos'.
 async function triggerPinnacleFirstRead(req: NextRequest, wallet: string): Promise<void> {
   const token = process.env.INGEST_SECRET_TOKEN
   if (!token) return

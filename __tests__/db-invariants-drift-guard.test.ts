@@ -15,11 +15,11 @@ const root = process.cwd()
 
 const PINS = [
   {
-    // Added 2026-12-31 (new). Names and prices one wallet's pins during its first read: one write per pin, fill-only,
-    // wallet- and collection-scoped, an unpriced pin stays NULL, and a pin the hourly lane named meanwhile is priced.
-    fn: "fill_pinnacle_wallet_pins",
-    test: "supabase/tests/fill_pinnacle_wallet_pins.sql",
-    migration: "supabase/migrations/20270101041602_audit_20261231_fill_pinnacle_wallet_pins.sql",
+    // Added 2026-12-31 (new). Stores a never-read wallet's pins complete, one write each, from the chain's edition
+    // number: an unpriced pin stays NULL, a half-written row is finished and never undone, wallet- and collection-scoped.
+    fn: "write_pinnacle_first_read",
+    test: "supabase/tests/write_pinnacle_first_read.sql",
+    migration: "supabase/migrations/20270101044720_audit_20261231_write_pinnacle_first_read.sql",
   },
   {
     // Added 2026-12-26 (new). One md5 over what the Top Shot name walk reads: player ids, both name columns, each alias

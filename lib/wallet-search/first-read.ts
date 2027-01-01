@@ -17,7 +17,7 @@ export const WALK_PIPELINE_BY_COLLECTION: Record<string, string> = {
   "dee28451-5d62-409e-a1ad-a83f763ac070": "wallet-backfill-allday",
   // 2026-12-31: Golazos' look-up gives no chain count, so an open walk is the only sign the 0 is unread.
   "06248cc4-b85f-47cd-af67-1855d14acd75": "wallet-backfill-golazos",
-  // Not "wallet-backfill-pinnacle": that row lands before the pins are named and priced.
+  // Not "wallet-backfill-pinnacle": a look-up's first read has its own faster path and its own row.
   "7dd9dd11-e8b6-45c4-ac99-71331f959714": "pinnacle-first-read",
 }
 

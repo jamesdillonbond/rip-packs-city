@@ -24,7 +24,7 @@ const st = vi.hoisted(() => ({
   scanThrows: false,
   order: [] as string[],
   logs: [] as any[],
-  fill: { unnamed: 12, filled: 12, unresolvable: 0, atlasErrors: 0, complete: true, error: null } as any,
+  read: { onChain: 12, read: 12, written: 12, complete: true, error: null } as any,
   resolve: { ok: true, wallet: "0xbd94cade097e50ac", input: "", reason: null } as any,
 }))
 
@@ -49,7 +49,7 @@ vi.mock("@/lib/pipeline/heartbeat", () => ({
   writeInvocationHeartbeat: async (o: any) => { st.order.push("start:" + o.pipeline); return true },
 }))
 vi.mock("@/lib/pinnacle/first-read", () => ({
-  fillWalletPins: async () => { st.order.push("fill"); return st.fill },
+  readWalletPins: async () => { st.order.push("read"); return st.read },
 }))
 vi.mock("@/lib/chains/flow/wallet-backfill-helpers", async (importOriginal) => ({
   ...(await importOriginal<any>()),
@@ -75,7 +75,7 @@ beforeEach(() => {
   st.scanThrows = false
   st.order = []
   st.logs = []
-  st.fill = { unnamed: 12, filled: 12, unresolvable: 0, atlasErrors: 0, complete: true, error: null }
+  st.read = { onChain: 12, read: 12, written: 12, complete: true, error: null }
   st.resolve = { ok: true, wallet: "0xbd94cade097e50ac", input: "", reason: null }
 })
 afterEach(() => { delete process.env.INGEST_SECRET_TOKEN })
@@ -149,24 +149,22 @@ describe("POST /api/wallet-backfill-pinnacle — default fire-and-forget", () =>
     await expect(st.cap!()).resolves.toBeUndefined()
   })
 
-  // 2026-12-31: the binder waits on "pinnacle-first-read", so its terminal row must come after the pins are priced.
-  it("first_read: start row, walk, name and price, THEN the terminal row", async () => {
+  // 2026-12-31: a look-up's first read takes the fast path ONLY, and the binder waits on its terminal row.
+  it("first_read: start row, read, terminal row, and no slow walk", async () => {
     await POST(ok({ wallet: "0xbd94cade097e50ac", first_read: true }))
     await st.cap!()
-    expect(st.order).toEqual(["start:pinnacle-first-read", "start:wallet-backfill-pinnacle", "walk", "fill", "log:pinnacle-first-read"])
+    expect(st.order).toEqual(["start:pinnacle-first-read", "read", "log:pinnacle-first-read"])
     expect(st.logs[0]).toMatchObject({ p_ok: true, p_error: null, p_rows_found: 12, p_rows_written: 12, p_extra: { wallet: "0xbd94cade097e50ac" } })
+    expect(st.scanCalls[0]).toMatchObject({ p_found_count: 12 })
   })
-  it("first_read: an unfinished walk or fill ends the read but is not ok", async () => {
-    st.fill = { ...st.fill, complete: false }
+  it("first_read: an unfinished read is logged not ok and records no scan", async () => {
+    st.read = { onChain: 9000, read: 4000, written: 4000, complete: false, error: "stopped at its deadline" }
     await POST(ok({ wallet: "0xbd94cade097e50ac", first_read: true }))
     await st.cap!()
-    expect(st.logs[0]).toMatchObject({ p_ok: false, p_error: "pin fill hit its deadline" })
-    st.result = { rowsFound: 0, complete: true, nextStartIndex: null, scanned: false }
-    await POST(ok({ wallet: "0xbd94cade097e50ac", first_read: true }))
-    await st.cap!()
-    expect(st.logs[1]).toMatchObject({ p_ok: false, p_error: "walk did not finish" })
+    expect(st.logs[0]).toMatchObject({ p_ok: false, p_error: "stopped at its deadline", p_rows_found: 9000 })
+    expect(st.scanCalls).toHaveLength(0)
   })
-  it("without first_read nothing is filled or logged here", async () => {
+  it("without first_read the regular walk runs and nothing is logged here", async () => {
     await POST(ok())
     await st.cap!()
     expect(st.order).toEqual(["start:wallet-backfill-pinnacle", "walk"])
