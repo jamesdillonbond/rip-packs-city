@@ -35,9 +35,16 @@ describe("Top 9 card", () => {
   })
 
   it("an empty wallet with no art to fetch is a full card", async () => {
-    fetchTopNine.mockResolvedValue({ ok: true, items: [] })
+    fetchTopNine.mockResolvedValue({ ok: true, items: [], unread: [] })
     const { GET } = await import("@/app/api/og/share/top9/route")
     const res = await GET(req("?wallet=0xbd94cade097e50ac"))
     expect(res.headers.get("Cache-Control")).toMatch(/s-maxage=3600/)
+  })
+
+  // 2027-01-01: nine Top Shot Moments were drawn as "most valuable" for a wallet whose $34,521 of Pins were never read.
+  it("nine chosen before every collection was read are not cached as the answer", async () => {
+    fetchTopNine.mockResolvedValue({ ok: true, items: [], unread: ["Disney Pinnacle"] })
+    const { GET } = await import("@/app/api/og/share/top9/route")
+    expect((await GET(req("?wallet=0xbd94cade097e50ac"))).headers.get("Cache-Control")).toMatch(/s-maxage=60\b/)
   })
 })

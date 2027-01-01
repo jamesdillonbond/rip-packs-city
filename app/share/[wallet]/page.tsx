@@ -9,7 +9,7 @@ import ShareHeroSignUp from "./ShareHeroSignUp"
 import WalletSearch from "@/components/WalletSearch"
 import ShareEmptyState from "./ShareEmptyState"
 import ShareStillReading from "./ShareStillReading"
-import { LOCKED_ALL_DAY_NOTE } from "@/lib/share/name-list"
+import ShareLockedNote from "./ShareLockedNote"
 import DealWatchCapture from "@/components/DealWatchCapture"
 import FunnelTracker from "@/components/FunnelTracker"
 import { proxyIpfsImageUrl } from "@/lib/ipfs-media"
@@ -376,11 +376,7 @@ export default async function SharePage(props: { params: Promise<{ wallet: strin
             {formatCount((Number(data.totalMoments) || 0) + (!packs.failed && packs.total ? packs.total.held : 0))} assets &middot; {formatCount(data.badgeCount)} badges
           </div>
           {unfinished.length > 0 ? <ShareStillReading wallet={wallet} names={unfinished.map((c) => c.name)} /> : null}
-          {unfinished.length === 0 && lockedNote ? (
-            <div style={{ fontSize: 13, color: "var(--rpc-text-secondary)", lineHeight: 1.5, margin: "10px auto 0", maxWidth: 460, padding: "0 16px" }}>
-              {LOCKED_ALL_DAY_NOTE}
-            </div>
-          ) : null}
+          {unfinished.length === 0 && lockedNote ? <ShareLockedNote wallet={wallet} /> : null}
         </div>
 
         {/* Account CTA at the value moment (2026-11-16). The bottom CTA below sits

@@ -14,6 +14,7 @@ import { NextRequest } from "next/server"
 import { brandFonts, brandFamilies, ogCacheHeaders } from "@/lib/og/brand-fonts"
 import { ogImageDataUriSlots } from "@/lib/og/img-data"
 import { fetchTopNine, serialLabel, topNineMoney } from "@/lib/share/top-nine"
+import { nameList } from "@/lib/share/name-list"
 import { isSupportedAddress, normalizeAddress, truncateAddressForDisplay } from "@/lib/address"
 import { resolveUsernames, nameKey } from "@/lib/flowty-username"
 
@@ -49,7 +50,8 @@ export async function GET(req: NextRequest) {
   const items = res.ok ? res.items : []
   const art = items.length ? await ogImageDataUriSlots(items.map((i) => i.image), { timeoutMs: 4_000 }) : []
   const artless = items.filter((it, i) => it.image && !art[i]).length
-  const degraded = !res.ok || artless > 0
+  const unread = res.ok ? res.unread : []
+  const degraded = !res.ok || artless > 0 || unread.length > 0
 
   const message = !wallet
     ? "NO WALLET GIVEN"
@@ -71,8 +73,13 @@ export async function GET(req: NextRequest) {
             <div style={{ display: "flex", marginTop: 40, fontSize: 112, fontWeight: 900, color: "#fff", lineHeight: 0.9 }}>TOP 9</div>
             <div style={{ display: "flex", marginTop: 18, fontSize: 34, fontWeight: 900, color: RED, maxWidth: 330, overflow: "hidden" }}>{who || " "}</div>
             <div style={{ display: "flex", marginTop: 10, fontSize: 16, fontFamily: fam.mono, color: "rgba(255,255,255,0.55)", letterSpacing: 1 }}>
-              MOST VALUABLE · AT TODAY&apos;S PRICES
+              {unread.length > 0 ? "MOST VALUABLE SO FAR" : "MOST VALUABLE · AT TODAY'S PRICES"}
             </div>
+            {unread.length > 0 && (
+              <div style={{ display: "flex", marginTop: 10, fontSize: 16, fontFamily: fam.mono, color: "rgba(255,255,255,0.55)", maxWidth: 330 }}>
+                {`Not counted yet: ${nameList(unread)}`}
+              </div>
+            )}
           </div>
           <div style={{ display: "flex", fontSize: 14, fontFamily: fam.mono, color: "rgba(255,255,255,0.4)", letterSpacing: 2 }}>RIPPACKSCITY.COM</div>
         </div>

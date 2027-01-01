@@ -4,7 +4,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
 import { render, screen, cleanup, act } from "@testing-library/react"
 import { readFileSync } from "node:fs"
-import { ACCOUNT_COLLECTIONS, allDayLockedUnread, readFinishedReads, unfinishedCollections } from "@/lib/wallet-search/account-read"
+import { ACCOUNT_COLLECTIONS, allDayLockedUnread, readFinishedReads, unfinishedCollections, unreadNames } from "@/lib/wallet-search/account-read"
 import { nameList } from "@/lib/share/name-list"
 import { COLLECTIONS } from "@/lib/collections"
 
@@ -12,6 +12,8 @@ const refresh = vi.hoisted(() => vi.fn())
 const router = vi.hoisted(() => ({ refresh }))
 vi.mock("next/navigation", () => ({ useRouter: () => router }))
 import ShareStillReading from "@/app/share/[wallet]/ShareStillReading"
+import ShareLockedNote from "@/app/share/[wallet]/ShareLockedNote"
+import { fetchTopNine } from "@/lib/share/top-nine"
 
 const W = "0xbf625ec65e10f04c"
 const ID = Object.fromEntries(ACCOUNT_COLLECTIONS.map((c) => [c.slug, c.id]))
@@ -72,8 +74,7 @@ describe("which collections an account total leaves out", () => {
     expect(unfinishedCollections(null, [])).toEqual([])
   })
 
-  // Dapper's custody index refuses some wallets every time (88 of 92 read again were refused again), and no finished
-  // read is recorded then. Without this their card said "Still reading NFL All Day" for 2.5 min on every visit.
+  // Cloudflare challenges some of our requests to Dapper's custody index, and no finished read is recorded then. Without this their card said "Still reading NFL All Day" for 2.5 min on every visit.
   it("All Day read whole on chain with its locked Moments refused is settled, and flagged", async () => {
     const others = { data: [scan("nba_top_shot", 1), scan("disney_pinnacle", 0), scan("laliga_golazos", 0), scan("ufc_strike", 0)], error: null }
     const held = [{ slug: "nba_top_shot", moments: 1 }, { slug: "nfl_all_day", moments: 2263 }]
@@ -183,6 +184,19 @@ describe("the notice under the card's figure", () => {
     expect(calls.length).toBe(n)
   })
 
+  it("the locked-Moments note asks for one more read and waits for nothing; a crawler's view asks for none", async () => {
+    await act(async () => { render(<ShareLockedNote wallet={W} />) })
+    expect(screen.getByTestId("share-locked-note").textContent).toMatch(/Locked NFL All Day Moments couldn’t be checked/)
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000) })
+    expect(calls).toEqual(["POST /api/public/queue-wallet"])
+    expect(refresh).not.toHaveBeenCalled()
+    cleanup()
+    calls = []
+    ua("Mozilla/5.0 (compatible; Googlebot/2.1)")
+    await act(async () => { render(<ShareLockedNote wallet={W} />) })
+    expect(calls).toEqual([])
+  })
+
   it("a crawler queues nothing", async () => {
     ua("Mozilla/5.0 (compatible; Googlebot/2.1)")
     await show()
@@ -191,11 +205,29 @@ describe("the notice under the card's figure", () => {
   })
 })
 
+describe("the Top 9", () => {
+  const withRpc = (scans: T) => ({ ...db(scans), rpc: async () => ({ data: [], error: null }) })
+  it("names the collections its nine were not chosen from; none when all are read, or when it could not tell", async () => {
+    const all = ACCOUNT_COLLECTIONS.map((c) => scan(c.slug, 0))
+    expect(await fetchTopNine(W, withRpc({ data: [scan("nba_top_shot", 5)], error: null }))).toEqual({
+      ok: true, items: [], unread: ["NFL All Day", "Disney Pinnacle", "LaLiga Golazos", "UFC Strike"],
+    })
+    expect(await fetchTopNine(W, withRpc({ data: all, error: null }))).toMatchObject({ unread: [] })
+    expect(await fetchTopNine(W, withRpc({ data: null, error: { message: "timeout" } }))).toMatchObject({ unread: [] })
+    expect(unreadNames(null)).toEqual([])
+  })
+  it("the page re-renders per request, or it could not follow a read", () => {
+    const src = readFileSync("app/share/[wallet]/top9/page.tsx", "utf8")
+    expect(src).toMatch(/export const dynamic = "force-dynamic"/)
+    expect(src).not.toMatch(/^export const revalidate/m)
+  })
+})
+
 describe("the surfaces that print the account total", () => {
   it("the page never calls a short figure the total", () => {
     const src = readFileSync("app/share/[wallet]/page.tsx", "utf8")
     expect(src).toMatch(/unfinished\.length > 0 \? "Collection FMV so far" : lockedNote \? "Collection FMV" : "Total Collection FMV"/)
-    expect(src).toMatch(/unfinished\.length === 0 && lockedNote \? \(/)
+    expect(src).toMatch(/unfinished\.length === 0 && lockedNote \? <ShareLockedNote/)
     expect(src.match(/Total Collection FMV/g)).toHaveLength(1)
     expect(src).toMatch(/intel && !topShotUnfinished/)
   })

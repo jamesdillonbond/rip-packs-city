@@ -15,6 +15,7 @@ import { fromDbSlug, getCollectionUuid } from "@/lib/collections"
 import { editionRouteHref } from "@/lib/entity-href"
 import { withBoardBudget } from "@/lib/insights/board-page-fetch"
 import { usdSignFirst } from "@/lib/usd-format"
+import { readFinishedReads, unreadNames } from "@/lib/wallet-search/account-read"
 export { topNineShareUrl } from "@/lib/share/top-nine-url"
 
 export type TopNineItem = {
@@ -29,7 +30,8 @@ export type TopNineItem = {
   image: string | null
 }
 
-export type TopNineResult = { ok: true; items: TopNineItem[] } | { ok: false }
+/** `unread`: collections no finished read covers, so the nine were not chosen from them. */
+export type TopNineResult = { ok: true; items: TopNineItem[]; unread: string[] } | { ok: false }
 
 function str(v: unknown): string | null {
   return typeof v === "string" && v.trim() ? v.trim() : null
@@ -113,6 +115,8 @@ async function editionNamesFor(raw: unknown, db: any): Promise<NameByKey> {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function fetchTopNine(wallet: string, db: any = supabaseAdmin): Promise<TopNineResult> {
   try {
+    // 2027-01-01: asked first. Nine from Top Shot were "the most valuable" of a wallet whose Pins had never been read.
+    const reads = await readFinishedReads(db, wallet)
     const { data, error } = await withBoardBudget(
       Promise.resolve(db.rpc("get_wallet_top_nine", { p_wallet: wallet })) as Promise<{ data: unknown; error: { message: string } | null }>,
       "top_nine",
@@ -123,7 +127,7 @@ export async function fetchTopNine(wallet: string, db: any = supabaseAdmin): Pro
       console.error("[share/top9] read error", error.message)
       return { ok: false }
     }
-    return { ok: true, items: shapeTopNine(data, await editionNamesFor(data, db)) }
+    return { ok: true, items: shapeTopNine(data, await editionNamesFor(data, db)), unread: unreadNames(reads) }
   } catch (e) {
     console.error("[share/top9] read bound", e instanceof Error ? e.message : e)
     return { ok: false }

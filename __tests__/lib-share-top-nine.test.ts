@@ -25,7 +25,7 @@ describe("fetchTopNine", () => {
   })
   it("an empty wallet is ok with no items", async () => {
     const r = await fetchTopNine("0xabc", { rpc: () => Promise.resolve({ data: [], error: null }) })
-    expect(r).toEqual({ ok: true, items: [] })
+    expect(r).toEqual({ ok: true, items: [], unread: [] })
   })
   it("passes the wallet through", async () => {
     let arg: unknown

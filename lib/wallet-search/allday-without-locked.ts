@@ -5,9 +5,11 @@ import { loggedBoundedRead } from "@/lib/api/logged-bounded-read"
 import type { FinishedRead } from "@/lib/wallet-search/account-read"
 
 /**
- * A walk that read All Day whole on chain but leaves no finished-read record, because Dapper's custody index (the only
- * place a LOCKED All Day Moment shows) refused it. That is settled, not "still reading": of 92 refused wallets read
- * again within 72 h, 88 were refused again. `studio_ok: true` is left out because its record follows within a second.
+ * A walk that read All Day whole on chain but leaves no finished-read record, because Cloudflare challenged our request
+ * to Dapper's custody index (the only place a LOCKED All Day Moment shows). That walk has ended, so the card does not
+ * wait on it. The next walk is usually answered (61 of 96 in 72 h to 2027-01-01; an earlier note here said the same
+ * wallets were always refused, from a query that dropped the answered ones), and more pages mean more chances to be
+ * challenged: 8 % of walks under 100 Moments, 40 % at 1,000 and over. `studio_ok: true` is left out because its record follows within a second.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function readAllDayWithoutLocked(client: any, addr: string): Promise<FinishedRead | null> {

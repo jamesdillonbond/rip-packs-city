@@ -113,3 +113,8 @@ export function unfinishedCollections(reads: FinishedReads | null, perCollection
 export function allDayLockedUnread(reads: FinishedReads | null): boolean {
   return reads?.nfl_all_day?.lockedUnread === true
 }
+
+/** The names of the collections no finished read covers. Empty when it could not be told. */
+export function unreadNames(reads: FinishedReads | null): string[] {
+  return reads ? ACCOUNT_COLLECTIONS.filter((c) => !reads[c.slug]).map((c) => c.name) : []
+}

@@ -78,7 +78,7 @@ export default function ShareStillReading({ wallet, names }: { wallet: string; n
       style={{ fontSize: 13, color: "var(--rpc-text-secondary)", lineHeight: 1.5, margin: "10px auto 0", maxWidth: 460, padding: "0 16px" }}
     >
       {gaveUp
-        ? `We couldn’t finish reading ${nameList(names)} just now, so this total may be missing some. Try again later.`
+        ? `We couldn’t finish reading ${nameList(names)} just now, so this may be missing some. Try again later.`
         : `Still reading ${nameList(names)}. ${slow ? "A big collection can take 10 minutes. " : ""}This page updates by itself.`}
     </div>
   )

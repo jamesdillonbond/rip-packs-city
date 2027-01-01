@@ -8,12 +8,14 @@ import { resolveUsernames, nameKey } from "@/lib/flowty-username"
 import { fetchTopNine, serialLabel, topNineItemHref, topNineMoney } from "@/lib/share/top-nine"
 import { pullThumb } from "@/lib/insights/pulls-board"
 import TopNineShareButton from "./TopNineShareButton"
+import ShareStillReading from "../ShareStillReading"
 
 // /share/<wallet>/top9 — a collector's nine most valuable Moments/Pins at today's prices, made to
 // be posted (2026-12-20, Trevor: "Yes do it all" on the Rare Candy intel's "My Top 9"). Its card is
 // /api/og/share/top9. A failed read says so; a wallet with nothing valued says that, never "$0".
 
-export const revalidate = 300
+// Per request since 2027-01-01 (was 300 s): the page re-renders itself as each collection finishes reading.
+export const dynamic = "force-dynamic"
 
 function siteUrl() {
   return process.env.NEXT_PUBLIC_SITE_URL || "https://www.rippackscity.com"
@@ -66,8 +68,9 @@ export default async function TopNinePage(props: { params: Promise<{ wallet: str
         <div style={{ fontWeight: 900, fontSize: 22, letterSpacing: "0.08em", color: "var(--rpc-red-text)" }}>RIP PACKS CITY</div>
         <h1 style={{ margin: "18px 0 4px", fontWeight: 900, fontSize: 44, letterSpacing: "0.02em" }}>Top 9</h1>
         <div title={who === wallet ? undefined : wallet} style={{ fontFamily: "var(--font-mono)", fontSize: 14, color: "var(--rpc-text-secondary)", overflowWrap: "anywhere" }}>
-          {who} · most valuable at today&apos;s prices
+          {who} · most valuable{res.ok && res.unread.length > 0 ? " so far," : ""} at today&apos;s prices
         </div>
+        {res.ok && res.unread.length > 0 ? <ShareStillReading wallet={wallet} names={res.unread} /> : null}
 
         {!res.ok ? (
           <p data-testid="top9-unavailable" style={{ marginTop: 24, fontFamily: "var(--font-mono)", fontSize: 13, color: "var(--rpc-text-muted)" }}>
