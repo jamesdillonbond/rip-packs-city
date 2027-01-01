@@ -12,6 +12,17 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-31 · 9:05 PM PT — 🗄 migrations + 🖥 CODE — The Pinnacle first read takes about a minute for the largest wallets, not ten (Cowork cloud; same ask as the entry below)
+
+- **Found on the live check of the entry below:** these wallets are far bigger than their recent buying suggests. 11,873 pins took 6 min 20 s; `superpigeon` (25,628) hit the route's 10-minute wall with nothing priced, and its 22,849 unnamed pins queued ahead of everybody's in the hourly lane (1,000 an hour).
+- **Shipped.** The chain is asked for each pin's edition number and serial only: 8,000 pins in about 2 s, against ~125 per 3 s. `pinnacle_catalog` is unique on `edition_id` and holds the rest, so `write_pinnacle_first_read` (`20270101044720`, pinned, four planted faults caught) stores a pin complete in one write, not three. `lib/pinnacle/first-read.ts` replaces the walk for `first_read` only; the regular walk is unchanged.
+- **Checked before trusting it:** 60 of 60 sampled pins match the old walk on key and serial, 30 of 30 their mint record; the edition key agrees on all 100,674 named rows.
+- **Data:** `superpigeon` finished by hand with the same function: 25,609 pins, all the chain lists, about 45 s of database time. Backlog 22,849 → 9.
+- **Binder:** keeps checking for 11 minutes (was 5).
+- **Dropped after the deploy:** `fill_pinnacle_wallet_pins`, the function from the entry below.
+- **Next candidate, not done:** the regular Pinnacle walk could read the same way.
+- **Revert:** `git revert` "The Pinnacle first read asks the chain for editions, not traits" together with the commit in the entry below, then `DROP FUNCTION public.write_pinnacle_first_read(text, jsonb);`
+
 ### 2026-12-31 · 8:24 PM PT — 🖥 CODE — The insights refresh builds five boards at a time instead of all at once
 
 - **Why:** the refresh started about 25 boards (some 45 reads) in the same second every 15 minutes, and visitor reads over 3 s clustered in exactly those minutes (see the 7:14 PM PT entry).
