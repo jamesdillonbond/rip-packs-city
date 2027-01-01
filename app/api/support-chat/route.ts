@@ -177,7 +177,7 @@ import { paniniEditionUrl } from "@/lib/panini/edition-url";
 import { isSqueezeCollection, SQUEEZE_LABEL, SQUEEZE_RANKING_MIN_MINT, type SqueezeCollection } from "@/lib/insights/squeeze-collections";
 import { TEAM_SQUEEZE_READ_ROWS, rankedTeamSqueeze } from "@/lib/entity/team-squeeze-rank";
 import { readCollectionScanState, readSqueezeCheck, readWalletScanState } from "@/lib/insights/squeeze-check";
-import { readFinishedReads, unfinishedCollections } from "@/lib/wallet-search/account-read";
+import { allDayLockedUnread, readFinishedReads, unfinishedCollections } from "@/lib/wallet-search/account-read";
 import { boundedRead } from "@/lib/api/bounded-read";
 import { TROPHY_COLLECTIONS } from "@/lib/insights/trophy-collections";
 import { REPLY_TO } from "@/lib/emails/sender-identity";
@@ -3251,6 +3251,7 @@ async function executeToolInner(
           ...(unfinished.length > 0
             ? { not_fully_read: unfinished.map((c) => c.name), not_fully_read_note: `The two all_collections totals leave out some or all of these collections, which RPC has not finished reading for this wallet. Call the totals "so far", name what is missing, never say the wallet holds none of them, and link https://www.rippackscity.com/share/${walletKey}, which reads the rest when opened.` }
             : {}),
+          ...(allDayLockedUnread(finishedReads) ? { locked_all_day_note: "This wallet's LOCKED NFL All Day Moments could not be checked. Say the All Day figures may be missing some." } : {}),
           top_moments_overall: snap.topMoments ?? [],
           // 2026-11-04: the RPC COALESCEs an unpriced Moment's FMV to 0 — the rarest holding of the
           // largest wallet is an unpriced 1-of-1 — so a non-positive fmv is null here, never "$0".

@@ -818,6 +818,23 @@ describe("runIdOnlyBackfill", () => {
 
 // ── runAllDayDetailsBackfill ─────────────────────────────────────────────────
 describe("runAllDayDetailsBackfill", () => {
+  // 2027-01-01: a first read of 2,263 Moments was recorded as finished with every one at $0, for up to 20 minutes.
+  it("prices the rows it wrote BEFORE the run is logged; a walk that wrote nothing prices nothing", async () => {
+    const names = () => H.state.rpcCalls.map((c: any) => c.name)
+    H.state.fclQuery = async () => [["1", "10", "5"], ["2", "11", "6"]]
+    H.state.upsertResult = { data: { written: 2 }, error: null }
+    const out = await runAllDayDetailsBackfill(baseArgs({ config: GOLAZOS_CFG }))
+    expect(out.scanned).toBe(true)
+    const at = names().indexOf("reconcile_wmc_fmv_for_wallet")
+    expect(at).toBeGreaterThan(names().indexOf("upsert_wmc_batch"))
+    expect(at).toBeLessThan(names().indexOf("log_pipeline_run"))
+
+    H.state.rpcCalls = []
+    H.state.upsertResult = { data: { written: 0 }, error: null }
+    await runAllDayDetailsBackfill(baseArgs({ config: GOLAZOS_CFG }))
+    expect(names()).not.toContain("reconcile_wmc_fmv_for_wallet")
+  })
+
   it("no-ops (complete) with skipped_in_progress when the lock is held", async () => {
     H.state.lockClaim = false
     const out = await runAllDayDetailsBackfill(baseArgs())

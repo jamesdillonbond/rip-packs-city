@@ -10,6 +10,7 @@
 
 import { normalizeFlowAddress } from "@/lib/address"
 import { loggedBoundedRead } from "@/lib/api/logged-bounded-read"
+import { readAllDayWithoutLocked } from "@/lib/wallet-search/allday-without-locked"
 
 /** What /api/wallet-backfill-multicollection reads, in the order the site names them. */
 export const ACCOUNT_COLLECTIONS = [
@@ -20,7 +21,12 @@ export const ACCOUNT_COLLECTIONS = [
   { slug: "ufc_strike", name: "UFC Strike", id: "9b4824a8-736d-4a96-b450-8dcc0c46b023" },
 ] as const
 
-export interface FinishedRead { found: number; at: string | null }
+export interface FinishedRead {
+  found: number
+  at: string | null
+  /** All Day only: everything on chain was read, but Dapper would not say what this wallet has LOCKED. */
+  lockedUnread?: true
+}
 /** slug → its last finished read. A slug that is absent has never had one. */
 export type FinishedReads = Record<string, FinishedRead>
 
@@ -53,6 +59,10 @@ export async function readFinishedReads(client: any, wallet: string): Promise<Fi
       if (s) out[c.slug] = { found: Number(s.last_found_count ?? 0) || 0, at: s.last_scanned_at }
       else if (w) out[c.slug] = { found: Number(w.observed_count ?? 0) || 0, at: w.last_clean_walk_at }
     }
+    if (!out.nfl_all_day) {
+      const chainOnly = await readAllDayWithoutLocked(client, addr).catch(() => null)
+      if (chainOnly) out.nfl_all_day = chainOnly
+    }
     return out
   } catch {
     return null
@@ -71,4 +81,9 @@ export function unfinishedCollections(reads: FinishedReads | null, perCollection
     const read = reads[c.slug]
     return read && held >= read.found * 0.9 ? [] : [{ slug: c.slug, name: c.name, part: held > 0 }]
   })
+}
+
+/** True when the totals hold every All Day Moment on chain but the wallet's LOCKED ones could not be checked. */
+export function allDayLockedUnread(reads: FinishedReads | null): boolean {
+  return reads?.nfl_all_day?.lockedUnread === true
 }

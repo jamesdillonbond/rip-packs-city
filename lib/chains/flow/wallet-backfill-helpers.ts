@@ -562,6 +562,21 @@ const STATS_MAX_AGE_MS = 6 * 60 * 60 * 1000
 //      over keys, which the last write always is. ⛔ Do not build a per-slug
 //      reader on it without merging here first, and do not read it as proof of
 //      a COMPLETE walk: that is `wmc_clean_walks` (wmc-unseen-delete.ts).
+/**
+ * 2027-01-01: price the rows this walk just wrote. They land with fmv_usd null and the 20-minute populate job filled
+ * them, so a first All Day read of 2,263 Moments ($1,344) sat at $0 in the account total while its record said it was
+ * finished. Once per walk that wrote something (about 120 a day); fail-soft, the job is still behind it.
+ */
+async function priceNewRows(wallet: string, pipelineName: string, written: number): Promise<void> {
+  if (written <= 0) return
+  try {
+    const { error } = await (supabaseAdmin as any).rpc("reconcile_wmc_fmv_for_wallet", { p_wallet: wallet })
+    if (error) console.warn(`[${pipelineName}] pricing new rows failed wallet=${wallet}: ${error.message}`)
+  } catch (err) {
+    console.warn(`[${pipelineName}] pricing new rows threw wallet=${wallet}: ${err instanceof Error ? err.message : String(err)}`)
+  }
+}
+
 async function stampLastRefreshed(wallet: string, slug: string, changedRows?: number) {
   // A collector's saved cards follow the walk that changed their cache (2026-11-07:
   // a signup's NBA card sat at the 50-row first-paint count for ~6 h). No-op on 0.
@@ -1188,6 +1203,7 @@ export async function runAllDayDetailsBackfill(args: BackfillArgs): Promise<Back
       )
     }
 
+    await priceNewRows(wallet, config.pipelineName, totalUpserted)
     await stampLastRefreshed(wallet, config.slug, totalUpserted + postPassUpdated + unseen.deleted)
     await logRun({
       pipelineName: config.pipelineName,
@@ -1828,6 +1844,7 @@ export async function runPaginatedDetailsBackfill(args: PaginatedBackfillArgs): 
         // Skipping the delete here would leave fully-enriched whales (the only
         // wallets that reach this branch) permanently unprunable.
         const unseenPreflight = await runUnseenDelete()
+        await priceNewRows(wallet, config.pipelineName, totalUpserted + studioCustodyWritten)
         await stampLastRefreshed(wallet, config.slug, totalUpserted + postPassUpdated + unseenPreflight.deleted)
         await logRun({
           pipelineName: config.pipelineName,
@@ -2004,6 +2021,7 @@ export async function runPaginatedDetailsBackfill(args: PaginatedBackfillArgs): 
       ? await runUnseenDelete()
       : { deleted: 0, skippedReason: "incomplete_pass" as const }
 
+    await priceNewRows(wallet, config.pipelineName, totalUpserted)
     await stampLastRefreshed(wallet, config.slug, totalUpserted + postPassUpdated + unseen.deleted)
 
     await logRun({

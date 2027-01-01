@@ -4,7 +4,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
 import { render, screen, cleanup, act } from "@testing-library/react"
 import { readFileSync } from "node:fs"
-import { ACCOUNT_COLLECTIONS, readFinishedReads, unfinishedCollections } from "@/lib/wallet-search/account-read"
+import { ACCOUNT_COLLECTIONS, allDayLockedUnread, readFinishedReads, unfinishedCollections } from "@/lib/wallet-search/account-read"
 import { nameList } from "@/lib/share/name-list"
 import { COLLECTIONS } from "@/lib/collections"
 
@@ -16,8 +16,11 @@ import ShareStillReading from "@/app/share/[wallet]/ShareStillReading"
 const W = "0xbf625ec65e10f04c"
 const ID = Object.fromEntries(ACCOUNT_COLLECTIONS.map((c) => [c.slug, c.id]))
 type T = { data: unknown; error: unknown }
-const db = (scans: T, walks: T = { data: [], error: null }) => ({
-  from: (t: string) => ({ select: () => ({ eq: () => ({ limit: async () => (t === "wallet_backfill_state" ? scans : walks) }) }) }),
+const db = (scans: T, walks: T = { data: [], error: null }, runs: T = { data: [], error: null }) => ({
+  from: (t: string) => {
+    const q = { eq: () => q, gte: () => q, order: () => q, select: () => q, limit: async () => (t === "wallet_backfill_state" ? scans : t === "wmc_clean_walks" ? walks : runs) }
+    return q
+  },
 })
 const scan = (slug: string, found: number) => ({ collection_id: ID[slug], last_found_count: found, last_scanned_at: "2027-01-01T00:00:00Z" })
 
@@ -67,6 +70,32 @@ describe("which collections an account total leaves out", () => {
     expect(await readFinishedReads(db({ data: [], error: null }, { data: null, error: { message: "timeout" } }), W)).toBeNull()
     expect(await readFinishedReads(db({ data: [], error: null }), "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU")).toBeNull()
     expect(unfinishedCollections(null, [])).toEqual([])
+  })
+
+  // Dapper's custody index refuses some wallets every time (88 of 92 read again were refused again), and no finished
+  // read is recorded then. Without this their card said "Still reading NFL All Day" for 2.5 min on every visit.
+  it("All Day read whole on chain with its locked Moments refused is settled, and flagged", async () => {
+    const others = { data: [scan("nba_top_shot", 1), scan("disney_pinnacle", 0), scan("laliga_golazos", 0), scan("ufc_strike", 0)], error: null }
+    const held = [{ slug: "nba_top_shot", moments: 1 }, { slug: "nfl_all_day", moments: 2263 }]
+    const run = (extra: Record<string, unknown>, rows_found = 2263) => ({ data: [{ rows_found, finished_at: "x", extra }], error: null })
+    const ask = (r: T) => readFinishedReads(db(others, undefined, r), W)
+
+    const refused = await ask(run({ studio_ok: false, terminated_reason: "no_more_moments" }))
+    expect(unfinishedCollections(refused, held)).toEqual([])
+    expect(allDayLockedUnread(refused)).toBe(true)
+    const nothingOnChain = await ask(run({ studio_ok: false, terminated_reason: "empty_scan_custody_unread" }, 0))
+    expect(unfinishedCollections(nothingOnChain, held.slice(0, 1))).toEqual([])
+    expect(allDayLockedUnread(nothingOnChain)).toBe(true)
+
+    // still unfinished: no run, a failed run, one whose own record is about to land, a failed look
+    for (const r of [{ data: [], error: null }, run({ studio_ok: false, terminated_reason: "error" }), run({ studio_ok: true, terminated_reason: "no_more_moments" }), { data: null, error: { message: "timeout" } }]) {
+      const reads = await ask(r)
+      expect(unfinishedCollections(reads, held).map((c) => c.slug)).toEqual(["nfl_all_day"])
+      expect(allDayLockedUnread(reads)).toBe(false)
+    }
+    // a finished read on record wins
+    const whole = await readFinishedReads(db({ data: [...others.data, scan("nfl_all_day", 2263)], error: null }, undefined, run({ studio_ok: false, terminated_reason: "no_more_moments" })), W)
+    expect(allDayLockedUnread(whole)).toBe(false)
   })
 
   it("names read as a list", () => {
@@ -125,7 +154,8 @@ describe("the notice under the card's figure", () => {
 describe("the surfaces that print the account total", () => {
   it("the page never calls a short figure the total", () => {
     const src = readFileSync("app/share/[wallet]/page.tsx", "utf8")
-    expect(src).toMatch(/unfinished\.length > 0 \? "Collection FMV so far" : "Total Collection FMV"/)
+    expect(src).toMatch(/unfinished\.length > 0 \? "Collection FMV so far" : lockedNote \? "Collection FMV" : "Total Collection FMV"/)
+    expect(src).toMatch(/unfinished\.length === 0 && lockedNote \? \(/)
     expect(src.match(/Total Collection FMV/g)).toHaveLength(1)
     expect(src).toMatch(/intel && !topShotUnfinished/)
   })

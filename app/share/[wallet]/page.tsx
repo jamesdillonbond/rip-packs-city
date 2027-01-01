@@ -9,6 +9,7 @@ import ShareHeroSignUp from "./ShareHeroSignUp"
 import WalletSearch from "@/components/WalletSearch"
 import ShareEmptyState from "./ShareEmptyState"
 import ShareStillReading from "./ShareStillReading"
+import { LOCKED_ALL_DAY_NOTE } from "@/lib/share/name-list"
 import DealWatchCapture from "@/components/DealWatchCapture"
 import FunnelTracker from "@/components/FunnelTracker"
 import { proxyIpfsImageUrl } from "@/lib/ipfs-media"
@@ -29,6 +30,8 @@ interface SnapshotData {
   wallet: string
   /** Collections these totals leave out, because no finished read covers them (2027-01-01). Absent = none known. */
   unfinished?: UnfinishedCollection[]
+  /** Every collection is read, but Dapper would not show this wallet's locked All Day Moments. */
+  locked_all_day_unread?: boolean
   totalMoments: number
   totalFmv: number
   staleFmv?: number
@@ -320,6 +323,7 @@ export default async function SharePage(props: { params: Promise<{ wallet: strin
 
   // 2027-01-01: a figure that leaves a collection out is never called the total. See lib/wallet-search/account-read.ts.
   const unfinished = Array.isArray(data.unfinished) ? data.unfinished : []
+  const lockedNote = data.locked_all_day_unread === true
   const topShotUnfinished = unfinished.some((c) => c.slug === "nba_top_shot")
 
   // Series bars + closed-market note extracted to lib/share-card-view.ts (tested).
@@ -345,7 +349,7 @@ export default async function SharePage(props: { params: Promise<{ wallet: strin
 
         {/* Total FMV hero */}
         <div style={{ textAlign: "center", marginBottom: 40, padding: "40px 0", border: "1px solid var(--rpc-border)", borderRadius: 12, background: "linear-gradient(180deg, var(--rpc-surface) 0%, var(--rpc-black) 100%)" }}>
-          <div style={{ fontSize: 14, letterSpacing: "0.15em", color: "var(--rpc-text-secondary)", marginBottom: 8, textTransform: "uppercase" }}>{unfinished.length > 0 ? "Collection FMV so far" : "Total Collection FMV"}</div>
+          <div style={{ fontSize: 14, letterSpacing: "0.15em", color: "var(--rpc-text-secondary)", marginBottom: 8, textTransform: "uppercase" }}>{unfinished.length > 0 ? "Collection FMV so far" : lockedNote ? "Collection FMV" : "Total Collection FMV"}</div>
           {(() => {
             // 2026-11-22 (Trevor: "one number that encompasses everything in the wallet"):
             // every Moment (stale-priced included) + sealed packs at capped low ask — same
@@ -372,6 +376,11 @@ export default async function SharePage(props: { params: Promise<{ wallet: strin
             {formatCount((Number(data.totalMoments) || 0) + (!packs.failed && packs.total ? packs.total.held : 0))} assets &middot; {formatCount(data.badgeCount)} badges
           </div>
           {unfinished.length > 0 ? <ShareStillReading wallet={wallet} names={unfinished.map((c) => c.name)} /> : null}
+          {unfinished.length === 0 && lockedNote ? (
+            <div style={{ fontSize: 13, color: "var(--rpc-text-secondary)", lineHeight: 1.5, margin: "10px auto 0", maxWidth: 460, padding: "0 16px" }}>
+              {LOCKED_ALL_DAY_NOTE}
+            </div>
+          ) : null}
         </div>
 
         {/* Account CTA at the value moment (2026-11-16). The bottom CTA below sits

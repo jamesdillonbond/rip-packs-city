@@ -3,7 +3,7 @@ import { apiErrorResponse } from "@/lib/api-error"
 import { boundedRead } from "@/lib/api/bounded-read"
 import { createClient } from "@supabase/supabase-js"
 import { walletIndexState } from "@/lib/wallet-indexed"
-import { readFinishedReads, unfinishedCollections } from "@/lib/wallet-search/account-read"
+import { allDayLockedUnread, readFinishedReads, unfinishedCollections } from "@/lib/wallet-search/account-read"
 import { normalizeAddress } from "@/lib/address"
 
 const supabase: any = createClient(
@@ -102,6 +102,7 @@ export async function GET(req: NextRequest) {
       {
         wallet,
         unfinished,
+        locked_all_day_unread: allDayLockedUnread(reads),
         totalMoments: snap.totalMoments ?? 0,
         indexed,
         totalFmv: snap.totalFmv ?? 0,
