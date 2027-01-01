@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-31 · 7:59 PM PT — 🖥 CODE — A Golazos wallet RPC has never read no longer settles on "$0 · 0 Moments" (Cowork cloud; Trevor "Yes")
+
+- **Follow-up to tonight's Top Shot / All Day fix.** Golazos' look-up (`/api/wallet-search`) reads only the cache, then queues the walk, so a never-read wallet's 0 was shown as final and the page never looked again.
+- **Shipped.** Golazos joins the first-read check. The binder waits at "—" ("Checking this wallet for moments…"), looks at 4, 9, 20, 45, 90 and 150 s, fills when the walk lands, and shows $0 only after two looks in a row with no walk open. Walks over 3 days: half under 0.6 s, 99 % under 28 s.
+- **All Day wallets reading 0 on chain** use the same rule: an empty one settles when its walk ends instead of always at 90 s, and its table no longer says its Moments "will appear".
+- **Guard:** every walk route `/api/wallet-search` can queue must be in the first-read map.
+- **Not covered:** Disney Pinnacle. A signed-out look-up of a never-read Pinnacle wallet queues no walk at all, so waiting would not help.
+- **Revert:** `git revert` "A Golazos wallet RPC has never read waits for its first read".
+
 ### 2026-12-31 · 7:34 PM PT — Pack-drops pricing is 27 times faster with the same answers
 
 - **Was:** `get_pack_drop_pricing` tried each card of a drop as a pattern against all 10,197 Top Shot editions: 1,454 ms and 93,000 blocks for 300 cards. The insights refresh calls it four times every 15 minutes, about 3.1 s each.
