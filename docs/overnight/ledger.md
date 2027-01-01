@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-31 · 6:29 PM PT — Popular Top Shot edition pages stop waiting on their pack-pulls and top-owners sections (database only)
+
+- **What was wrong.** From 12:35 to 6:20 PM PT, 92 of 3,831 pack-pulls reads (`v_topshot_edition_pull_provenance`) and 41 of 3,834 top-owners reads (`get_edition_top_owners`) took over 3 s, 28 s and 13 s at worst. Each opened one table row per Moment of the edition.
+- **Fix.** Three covering indexes, built concurrently 6:18 to 6:28 PM PT: `idx_ma_pack_rip_nft_cover` (104 MB), `idx_moments_edition_nft` (108 MB), `idx_topshot_ownership_edition_holders` (39 MB). Pack pulls 8.1 s and 3,106 disk blocks to 40 ms and 58 to 117; holders 1.6 s and 948 blocks to 0.2 s and 316. Record: `20270101022700`. The holders build timed out once at 6:25 waiting on `rpc-heavy-wallet-pack-history-cache` (minute 23, 128 s); its invalid remains were dropped and it was rebuilt at 6:27.
+- **Also.** `20270101022855`, applied 6:28 PM PT: the two Rookie Index views count 30-day sales from the price the index holds, not by opening each sale. 114 of 114 players identical (9,217 sales); the header read took 0.26 s, mostly cached. The refreshes had been about 8 s each, four times an hour.
+- **Read next.** Edge logs: both edition reads over 3 s should be near zero; `topshot_202*_rookie_*` well under 8 s at minutes 7, 22, 37 and 52.
+- **Revert.** The three `DROP INDEX CONCURRENTLY` lines in `20270101022700`; re-create the views from `20260906213503` and `20261023052044`.
+
 ### 2026-12-31 · 6:26 PM PT — 📝 docs — thread closed: wallet freshness, pack EV and what things cost (Cowork cloud; Trevor 6:21 PM: "Keep going … before I archive this thread")
 
 - **Record:** `docs/handoff-2026-12-31-wallet-freshness-and-costs-thread-close.md` (what is live, what is still running, what needs Trevor's yes, known limits).
