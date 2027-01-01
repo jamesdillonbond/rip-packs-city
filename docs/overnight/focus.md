@@ -4,6 +4,15 @@
 
 **Rewrite rule for whoever edits this next: a focus file STEERS the next night, it is not an archive.** If a section is describing something that shipped more than ~a week ago and is not still a live trap, move it to the ledger and delete it here. A stale steer is worse than no steer.
 
+## STEER — added 2026-12-31 11:30 PM PT (Cowork cloud) — first real runs of the new Pinnacle refresh; REPORT, do not change
+
+From the first pass after 6:30 AM PT on 2027-01-01, then delete this block. Code: `4780cba`, live 10:51 PM PT 12-31; no scheduled run had used it by 11:25 PM PT. Background: ledger 12-31 10:48 PM.
+
+1. `pipeline_runs`, pipeline `wallet-backfill-pinnacle`, since 10:52 PM PT 12-31: any `ok = false`; median, max and total `extra.elapsed_ms`, with `rows_found > 2000` on its own. New rows carry `extra.mode = pinnacle_by_id`. Before, in 24 h: 71 minutes in all, 64.5 of them on 19 big wallets (59.5 s average).
+2. No wallet lost pins it holds: 12-31 evening counts were `0x5f71947aea94eb43` 10,236, `0xb6f2481eba4df97b` 9,538, `0x23dde701491082ad` 25,590. Compare `on_chain_count` with the cached rows.
+3. Pinnacle rows in `wallet_moments_cache` with `edition_key IS NULL`: 0 before. A few from a brand-new drop are expected; they fill once the catalog lists it.
+4. If runs fail or held pins are gone, put it at the top of the report with the revert from the ledger entry.
+
 ## STEER — added 2026-12-31 9:40 PM PT (Claude Code cloud; Trevor: "Work through anything still open") — five read-backs from New Year's Eve; REPORT, do not change
 
 From the first pass after 7:20 PM PT on 2027-01-01. Skip it if the ledger already has an entry from the one-time task `trig_01UKTMyvjYYi7zCNKCKg96zo` with these results; that task may have no database access. Then delete this block. Log windows can end in the past but span 24 hours at most.
