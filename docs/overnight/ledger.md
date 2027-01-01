@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-01 · 12:07 PM PT — 🖥 CODE — Share card: an All Day read with its locked Moments refused is settled again, and pricing that loses a lock is retried (Cowork cloud)
+
+- **Checked live** after `7bee933` (CI green): `0x8976af96c9ab0710` (3,835 Top Shot Moments) handed its finish to a continuation that took 9 s, and the first "finished" figure, $4,353, was final. 12 Top Shot walks since the deploy, 0 failed.
+- **Broken by `7bee933`, still live until this ships:** `0xed8b366ab0d82c70` waited on "Still reading NFL All Day" for a walk that had ended. Its old All Day record was set aside (its rows had expired) AFTER the look for a walk with its locked Moments refused, so nothing replaced it. 15 of the 94 recently viewed wallets with an All Day record have one like that; only those Dapper refuses are affected. The look now comes last.
+- **Same wallet:** its Top Shot read was recorded as finished at $14,489; the prices for $16,112 were there. `reconcile_wmc_fmv_for_wallet` hit the 8 s lock timeout (55P03, 11:48:59 AM PT) against the 20-minute populate job. `priceNewRows` now tries three times, 12 s apart, and a Top Shot walk still unpriced leaves its finish to a continuation (`unpriced` in the run row; at most 8).
+- **Checked:** 6,598 guard and affected tests passed; five planted faults caught (the All Day order by removing the fix).
+- **Revert:** `git revert` the code commit ("Retry pricing that loses a lock; settle a refused All Day read").
+
 ### 2027-01-01 · 11:45 AM PT — Golazos edition pages show "% Listed" again, and the busiest edition-page read costs a fifteenth on All Day (Claude Code cloud)
 
 **What was wrong.** The tile counts listings only while the feed is alive, tested by `cached_listings_v2.ingested_at` inside 48 hours. That column is the day a listing was first stored; the two-hourly storefront re-check stamps `verified_at`. No new Golazos listing since 12-29 8:37 PM PT, so every Golazos edition page showed a dash from 12-31 8:37 PM PT, over a book of 4,235 open listings re-checked at 10:44 this morning.
