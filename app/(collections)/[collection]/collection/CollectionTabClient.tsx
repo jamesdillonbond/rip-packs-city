@@ -1,5 +1,6 @@
 "use client"
 
+import { forgetFirstRead, recallFirstRead, rememberFirstRead } from "@/lib/wallet-search/first-read-memory"
 import { labelOn, accentFill } from "@/lib/accent-text"
 import { useNarrowViewport } from "@/lib/hooks/use-narrow-viewport"
 import { useMemo, useState, useReducer, useEffect, useCallback, useRef, Suspense } from "react"
@@ -875,6 +876,7 @@ function WalletMomentsBody() {
           if (lastSearchedRef.current !== trimmed) return
           setChainReadNote("")
           setFirstRead(null)
+          forgetFirstRead(collectionSlug, trimmed)
           track("binder-first-read-filled", { collection: collectionSlug, total: whole.totalCount, after_ms: delay, ...(quiet ? { quiet: true } : {}) })
           return
         }
@@ -1105,7 +1107,7 @@ function WalletMomentsBody() {
     setWalletTotalFmv(null)
     setWalletSummary(null)
     setAcquisitionStats(null)
-    setFirstRead(null)
+    setFirstRead(recallFirstRead(collectionSlug, trimmed))
     setPacksByTitle({})
     setPaginatedPage(1)
     setPaginatedTotal(0)
@@ -1226,8 +1228,14 @@ function WalletMomentsBody() {
       // via get_wallet_summary RPC — covers ALL moments, not just the loaded page.
       void loadWalletSummary(trimmed).then(function(reading) {
         // A reload part-way through a first read: the cache holds some of the wallet, so say so and follow it.
-        if (reading !== true || totalCount === 0 || lastSearchedRef.current !== trimmed) return
-        setFirstRead({ total: null })
+        if (totalCount === 0 || lastSearchedRef.current !== trimmed) return
+        if (reading !== true) {
+          // Finished since this tab last looked (or this read failed): the card may show what it has.
+          setFirstRead(null)
+          forgetFirstRead(collectionSlug, trimmed)
+          return
+        }
+        setFirstRead(function(prev) { return prev ?? { total: null } })
         setChainReadNote("Still reading this wallet for the first time — " + totalCount.toLocaleString("en-US") + " moments in so far. Its value appears when the read finishes; no need to search again.")
         followFirstRead(trimmed, sort, null)
       })
@@ -1265,6 +1273,7 @@ function WalletMomentsBody() {
             }
             if (totalCount === 0 && chainTotal > 0) {
               setFirstRead({ total: chainTotal })
+              rememberFirstRead(collectionSlug, trimmed, chainTotal)
               setChainReadNote(
                 "Reading this wallet from the blockchain for the first time — it holds " +
                 chainTotal.toLocaleString("en-US") + " moment" + (chainTotal === 1 ? "" : "s") +

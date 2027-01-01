@@ -455,6 +455,30 @@ describe("CollectionTabClient — a failed wallet read must not read as an empty
     expect(screen.getByTestId("portfolio").getAttribute("data-first-read")).toBe(JSON.stringify({ total: null }))
   })
 
+  // Live, 2026-12-31: the list answers before the summary, so a reload flashed "$1,022 · 1,200 Moments".
+  it("a reload part-way through never shows the part, even before the summary answers", async () => {
+    const W = "0x76e47ffc0bafb573"
+    searchParams = new URLSearchParams("wallet=" + W)
+    sessionStorage.setItem("rpc_first_read:nba-top-shot:" + W, JSON.stringify({ at: Date.now(), total: 2231 }))
+    try {
+      momentsResponse = () => json(200, { moments: [MOMENT()], wallet: W, page: 1, total_count: 1200, total_pages: 24, total_fmv: 1022 })
+      let answer: (r: Response) => void = () => {}
+      const base = fetchMock.getMockImplementation()! as (input: unknown, init?: unknown) => Promise<Response>
+      fetchMock.mockImplementation(async (input: unknown, init?: unknown) =>
+        String(input).startsWith("/api/wallet-summary") ? new Promise<Response>((res) => { answer = res }) : base(input, init))
+      render(<CollectionTabClient />)
+      await waitFor(() => expect(screen.getByTestId("moment-table").getAttribute("data-rows")).toBe("1"))
+      const card = () => screen.getByTestId("portfolio").getAttribute("data-first-read")
+      expect(card()).toBe(JSON.stringify({ total: 2231 }))
+      // The read finished meanwhile: the summary clears it, and the note is dropped.
+      await act(async () => { answer(json(200, { wallet_fmv: 1900, total_moments: 2231 }) as Response) })
+      await waitFor(() => expect(card()).toBe("null"))
+      expect(sessionStorage.getItem("rpc_first_read:nba-top-shot:" + W)).toBeNull()
+    } finally {
+      sessionStorage.clear()
+    }
+  })
+
   // All Day custody: chain count 0, yet the walk fills it (live 11-30: 0 → 6,415). Quiet re-read.
   it("All Day: a wallet reading 0 on chain is re-read quietly and fills, with no 'still reading' claim", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
