@@ -146,6 +146,7 @@ export default function LenderPerformanceTable({
                           style={{ background: identicon(r.addr) }}
                         />
                         <Link
+                          prefetch={false}
                           href={`/analytics/wallets/${r.addr}`}
                           className="min-w-0 hover:text-emerald-400 transition-colors"
                           title={r.addr}

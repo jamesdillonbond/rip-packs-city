@@ -2226,6 +2226,7 @@ function ShortWallet({ address, name }: { address: string | null; name?: string 
   const trunc = address.length > 12 ? `${address.slice(0, 6)}…${address.slice(-4)}` : address
   return (
     <Link
+      prefetch={false}
       // A pack buyer / seller is a MARKET context: the holdings card, not the
       // loan profile (lib/analytics/wallet-href.ts, 2026-10-25).
       href={marketWalletHref(address.toLowerCase())}

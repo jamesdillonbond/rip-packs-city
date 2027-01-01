@@ -164,6 +164,7 @@ export default function TopBuyers({ collection = "nba_top_shot" }: { collection?
                     <td className="py-1.5 pr-2 text-[color:var(--rpc-text-muted)]">{r.rank}</td>
                     <td className="py-1.5 pr-2 text-[color:var(--rpc-text-secondary)]">
                       <Link
+                        prefetch={false}
                         href={marketWalletHref(r.buyer_address)}
                         title={r.buyer_address}
                         className="hover:underline"

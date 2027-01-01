@@ -143,6 +143,7 @@ export default function LeaderboardTable({ rows, party: role, window }: Leaderbo
                       />
                       <div className="min-w-0">
                         <Link
+                          prefetch={false}
                           href={`/analytics/wallets/${r.addr}`}
                           className="text-[color:var(--rpc-text-secondary)] truncate hover:text-emerald-400 transition-colors block"
                           title={r.addr}

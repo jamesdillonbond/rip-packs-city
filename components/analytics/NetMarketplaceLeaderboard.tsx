@@ -177,6 +177,7 @@ export default function NetMarketplaceLeaderboard() {
                       <td className="py-2.5 px-3 text-[color:var(--rpc-text-muted)] tabular-nums">{row.rank}</td>
                       <td className="py-2.5 px-3">
                         <Link
+                          prefetch={false}
                           href={`/analytics/wallets/${row.address}`}
                           className="flex items-center gap-2 min-w-0"
                         >
@@ -208,6 +209,7 @@ export default function NetMarketplaceLeaderboard() {
                       </td>
                       <td className="py-2.5 px-3 text-right">
                         <Link
+                          prefetch={false}
                           href={`/analytics/wallets/${row.address}`}
                           className="inline-flex items-center text-[color:var(--rpc-text-muted)] hover:text-emerald-400 transition-colors"
                           aria-label="View wallet profile"

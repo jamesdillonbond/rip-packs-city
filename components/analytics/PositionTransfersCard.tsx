@@ -278,6 +278,7 @@ function TopWalletsTable({
                 <tr key={r.addr} className="border-b border-[color:var(--rpc-border-subtle)] last:border-b-0">
                   <td className="py-2 px-3 min-w-0">
                     <Link
+                      prefetch={false}
                       href={`/analytics/wallets/${r.addr}`}
                       className="text-[color:var(--rpc-text-secondary)] hover:text-emerald-400 transition-colors"
                       title={r.addr}
@@ -363,6 +364,7 @@ function RecentTransfersTable({
                     </td>
                     <td className="py-2 px-3 text-xs">
                       <Link
+                        prefetch={false}
                         href={`/analytics/wallets/${r.origin_addr}`}
                         className="text-[color:var(--rpc-text-secondary)] hover:text-emerald-400 transition-colors"
                         title={r.origin_addr}
@@ -371,6 +373,7 @@ function RecentTransfersTable({
                       </Link>
                       <span className="text-[color:var(--rpc-text-muted)] mx-1.5">→</span>
                       <Link
+                        prefetch={false}
                         href={`/analytics/wallets/${r.recipient_addr}`}
                         className="text-[color:var(--rpc-text-secondary)] hover:text-emerald-400 transition-colors"
                         title={r.recipient_addr}

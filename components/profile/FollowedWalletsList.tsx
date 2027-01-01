@@ -70,7 +70,7 @@ export default function FollowedWalletsList() {
           const name = r.username ? "@" + r.username : truncateAddressForDisplay(r.wallet_addr)
           return (
             <span key={r.wallet_addr} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 8px", border: "1px solid var(--rpc-border)", borderRadius: 6, fontFamily: mono, fontSize: 11 }}>
-              <Link href={"/share/" + encodeURIComponent(r.wallet_addr)} style={{ color: "var(--rpc-text-secondary)", textDecoration: "none" }}>
+              <Link prefetch={false} href={"/share/" + encodeURIComponent(r.wallet_addr)} style={{ color: "var(--rpc-text-secondary)", textDecoration: "none" }}>
                 {name}
               </Link>
               <button

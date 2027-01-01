@@ -137,6 +137,7 @@ export default function BiggestSales({ rows }: BiggestSalesProps) {
                 <span className="text-[color:var(--rpc-text-muted)]">Buyer</span>
                 {isLinkableAddr(r.buyer_address) ? (
                   <Link
+                    prefetch={false}
                     href={`/analytics/wallets/${r.buyer_address}`}
                     title={r.buyer_address}
                     className="font-mono text-[color:var(--rpc-text-secondary)] hover:text-emerald-400 transition-colors"
@@ -151,6 +152,7 @@ export default function BiggestSales({ rows }: BiggestSalesProps) {
                 <span className="text-[color:var(--rpc-text-muted)]">Seller</span>
                 {isLinkableAddr(r.seller_address) ? (
                   <Link
+                    prefetch={false}
                     href={`/analytics/wallets/${r.seller_address}`}
                     title={r.seller_address}
                     className="font-mono text-[color:var(--rpc-text-secondary)] hover:text-emerald-400 transition-colors"

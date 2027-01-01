@@ -231,6 +231,7 @@ function ActivityRow({
               <span className="text-[color:var(--rpc-text-muted)]">addr</span>
               {isLinkableAddr(row.primary_addr) ? (
                 <Link
+                  prefetch={false}
                   href={`/analytics/wallets/${row.primary_addr}`}
                   className="font-mono text-[color:var(--rpc-text-secondary)] hover:text-emerald-400 transition-colors"
                 >
@@ -246,6 +247,7 @@ function ActivityRow({
               <span className="text-[color:var(--rpc-text-muted)]">cp</span>
               {isLinkableAddr(row.counterparty) ? (
                 <Link
+                  prefetch={false}
                   href={`/analytics/wallets/${row.counterparty}`}
                   className="font-mono text-[color:var(--rpc-text-secondary)] hover:text-emerald-400 transition-colors"
                 >

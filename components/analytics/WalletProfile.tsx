@@ -765,6 +765,7 @@ function RowGroup({
         </td>
         <td className="py-2.5 px-3">
           <Link
+            prefetch={false}
             href={`/analytics/wallets/${loan.counterparty_addr}`}
             className="text-[color:var(--rpc-text-secondary)] hover:text-emerald-400 transition-colors text-xs"
             onClick={(e) => e.stopPropagation()}
@@ -1001,6 +1002,7 @@ function PositionTransferPanel({
                     </td>
                     <td className="py-1.5 px-2">
                       <Link
+                        prefetch={false}
                         href={`/analytics/wallets/${otherAddr}`}
                         className="text-[color:var(--rpc-text-secondary)] hover:text-emerald-400 transition-colors"
                         title={otherAddr}
@@ -1010,6 +1012,7 @@ function PositionTransferPanel({
                     </td>
                     <td className="py-1.5 px-2">
                       <Link
+                        prefetch={false}
                         href={`/analytics/wallets/${loan.borrower_addr}`}
                         className="text-[color:var(--rpc-text-secondary)] hover:text-emerald-400 transition-colors"
                         title={loan.borrower_addr}

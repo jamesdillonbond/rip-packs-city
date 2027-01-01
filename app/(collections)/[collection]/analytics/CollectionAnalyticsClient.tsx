@@ -966,6 +966,7 @@ function WhaleLeaderboard({ short, urlSlug }: { short: string; urlSlug: string }
                 <td className="py-1.5 pr-2 text-[color:var(--rpc-text-muted)]">{r.rank}</td>
                 <td className="py-1.5 pr-2 text-[color:var(--rpc-text-primary)]">
                   <Link
+                    prefetch={false}
                     // /analytics/wallets/<addr> is the Flow (Flowty loan) wallet page and
                     // 404s any other key, so a Candy (Solana) whale links to this
                     // collection's own wallet view instead.

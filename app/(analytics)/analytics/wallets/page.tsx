@@ -176,6 +176,7 @@ export default async function WalletsIndexPage() {
                         </td>
                         <td className="py-2.5 px-3">
                           <Link
+                            prefetch={false}
                             href={`/analytics/wallets/${row.addr}`}
                             className="flex items-center gap-2 min-w-0"
                           >
@@ -217,6 +218,7 @@ export default async function WalletsIndexPage() {
                         </td>
                         <td className="py-2.5 px-3 text-right">
                           <Link
+                            prefetch={false}
                             href={`/analytics/wallets/${row.addr}`}
                             className="inline-flex items-center text-[color:var(--rpc-text-muted)] hover:text-emerald-400 transition-colors"
                             aria-label={`View ${display} profile`}

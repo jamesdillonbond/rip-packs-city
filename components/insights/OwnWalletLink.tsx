@@ -33,6 +33,7 @@ export default function OwnWalletLink({
   if (!own.wallet) return null
   return (
     <Link
+      prefetch={false}
       href={ownWalletHref(to, own.wallet)}
       style={{
         display: "inline-block",

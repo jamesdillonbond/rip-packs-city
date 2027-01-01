@@ -76,7 +76,7 @@ export default async function TopNinePage(props: { params: Promise<{ wallet: str
         ) : res.items.length === 0 ? (
           <p data-testid="top9-empty" style={{ marginTop: 24, fontFamily: "var(--font-mono)", fontSize: 13, color: "var(--rpc-text-muted)" }}>
             Nothing valued to show yet. If this wallet was just added, its collection may still be loading — check{" "}
-            <Link href={`/share/${encodeURIComponent(wallet)}`} style={{ color: "var(--rpc-red-text)" }}>its collection card</Link>.
+            <Link prefetch={false} href={`/share/${encodeURIComponent(wallet)}`} style={{ color: "var(--rpc-red-text)" }}>its collection card</Link>.
           </p>
         ) : (
           <ol data-testid="top9-grid" style={{ listStyle: "none", padding: 0, margin: "24px 0 0", display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10 }}>
@@ -112,7 +112,7 @@ export default async function TopNinePage(props: { params: Promise<{ wallet: str
 
         <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 24 }}>
           {res.ok && res.items.length > 0 && <TopNineShareButton wallet={wallet} />}
-          <Link href={`/share/${encodeURIComponent(wallet)}`} style={{ padding: "12px 24px", border: "1px solid var(--rpc-border)", borderRadius: 8, color: "var(--rpc-text-secondary)", fontWeight: 700, fontSize: 14, textDecoration: "none" }}>
+          <Link prefetch={false} href={`/share/${encodeURIComponent(wallet)}`} style={{ padding: "12px 24px", border: "1px solid var(--rpc-border)", borderRadius: 8, color: "var(--rpc-text-secondary)", fontWeight: 700, fontSize: 14, textDecoration: "none" }}>
             Full collection card
           </Link>
         </div>

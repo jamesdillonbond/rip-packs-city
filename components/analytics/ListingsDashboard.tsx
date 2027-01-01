@@ -385,6 +385,7 @@ export default function ListingsDashboard() {
                           <div className="flex flex-col leading-tight">
                             {isLinkableAddr(row.borrower_addr) ? (
                               <Link
+                                prefetch={false}
                                 href={`/analytics/wallets/${row.borrower_addr}`}
                                 className="font-mono text-xs text-[color:var(--rpc-text-secondary)] hover:text-emerald-400 transition-colors"
                               >
