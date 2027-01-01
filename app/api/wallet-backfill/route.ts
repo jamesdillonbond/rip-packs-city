@@ -8,7 +8,7 @@ import {
   isWalletAddress,
   resolveTopShotUsernameCacheAware,
 } from "@/lib/chains/flow/topshot-username-resolve"
-import { isStorageLimitError, isComputationLimitError, isNoCollectionCapabilityError } from "@/lib/chains/flow/wallet-backfill-helpers"
+import { isStorageLimitError, isComputationLimitError, isNoCollectionCapabilityError, priceNewRows } from "@/lib/chains/flow/wallet-backfill-helpers"
 // Imported from its own module for the same reason as the chunk writer below:
 // this route's suite stubs wallet-backfill-helpers wholesale, and a delete
 // routed through that stub would never run on the Top Shot path.
@@ -53,6 +53,13 @@ const NBA_TOP_SHOT_UUID = "95f28a17-224a-4025-96ad-adf8a4c63bfd"
 // A cut walk re-dispatches itself, so a smaller slice costs one more hop, not
 // coverage. Margin pinned ≥ 60 s by __tests__/wallet-backfill-deadline-margin.test.ts.
 const SOFT_DEADLINE_MS = 220_000
+// 2027-01-01: new rows land unpriced, and a walk that called itself finished before the price job ran put $36,673 on a
+// $69,640 account. A walk that wrote this many prices them itself; fewer than that wait for the job (963 of 1,098
+// writing walks in 72 h, a Moment or two each). The post-pass ahead of it has taken 117 s and one walk ended at 299 s
+// of 300, so a walk whose Moments are all in later than this leaves both to its continuation, which finds nothing to
+// walk; only that one records the finished read.
+const PRICE_AT_ROWS = 25
+const FINISH_LATEST_START_MS = 150_000
 // Defensive cap. Largest known TopShot wallet is ~70k; 200k leaves room and
 // also short-circuits any pathological response. Beyond this we mark the
 // run safety_ceiling and stop walking.
@@ -223,7 +230,8 @@ async function runBackfill(
   startedAtIso: string,
   startedMs: number,
   wallet: string,
-  skipCached: boolean
+  skipCached: boolean,
+  depth = 0
 ): Promise<{ rowsFound: number; scanned: boolean; continueWalk?: boolean }> {
   let totalFetched = 0
   let totalUpserted = 0
@@ -458,12 +466,16 @@ async function runBackfill(
 
     markPhase("flush")
 
+    const walkedAll = terminatedReason === "no_more_moments"
+    const finishLater =
+      walkedAll && totalUpserted >= PRICE_AT_ROWS && Date.now() - startedMs > FINISH_LATEST_START_MS && depth < MAX_CONTINUATIONS
+
     // Post-pass JOIN UPDATE: upsert_wmc_batch is authoritative only for
     // edition_key / serial_number / last_seen_at, so tier / player_name /
     // set_name are filled here NULL-only against editions (mirrors the
     // wallet-backfill-helpers details path). Without this, new TS rows would
     // wait for the platform-wide wmc-fmv-populate cron to fill metadata.
-    try {
+    if (!finishLater) try {
       const { data: updResult, error: updErr } = await (supabaseAdmin as any).rpc(
         "backfill_wmc_metadata_from_editions",
         { p_wallet_address: wallet, p_collection_id: NBA_TOP_SHOT_UUID }
@@ -510,6 +522,9 @@ async function runBackfill(
     await stampLastRefreshed(wallet, totalUpserted + postPassUpdated + unseen.deleted)
     markPhase("stamp")
 
+    if (walkedAll && !finishLater && (totalUpserted >= PRICE_AT_ROWS || depth > 0)) await priceNewRows(wallet, "wallet-backfill", 1)
+    markPhase("price")
+
     await logRun({
       startedAt: startedAtIso,
       wallet,
@@ -532,16 +547,17 @@ async function runBackfill(
         skip_cached: skipCached,
         elapsed_ms: Date.now() - startedMs,
         phase_ms: phaseMs,
+        ...(finishLater ? { finish_handed_off: true } : {}),
       },
     })
     // A scan is a FINISHED walk: not cut at the soft deadline or the safety ceiling, every metadata read landed
     // (a per-moment failure degrades that row, but the wallet was then not fully read), every chunk written.
     return {
       rowsFound: onChainIds.length,
-      scanned: terminatedReason === "no_more_moments" && totalFetched === idsToWalk.length && chunkTally.chunkErrors === 0,
+      scanned: !finishLater && terminatedReason === "no_more_moments" && totalFetched === idsToWalk.length && chunkTally.chunkErrors === 0,
       // Cut by the clock, but it named Moments and wrote them: there is more to do
       // and the next walk will start past what this one wrote.
-      continueWalk: terminatedReason === "timeout" && totalFetched > 0 && totalUpserted > 0 && chunkTally.chunkErrors === 0,
+      continueWalk: finishLater || (terminatedReason === "timeout" && totalFetched > 0 && totalUpserted > 0 && chunkTally.chunkErrors === 0),
     }
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
@@ -783,8 +799,8 @@ export async function POST(req: NextRequest) {
       collectionSlug: "nba_top_shot",
       extra: { wallet, skip_cached: skipCached, soft_deadline_ms: SOFT_DEADLINE_MS },
     })
-    const { rowsFound, scanned, continueWalk } = await runBackfill(startedAtIso, startedMs, wallet, skipCached)
     const depth = Number.isInteger(body.continuation) && (body.continuation as number) > 0 ? (body.continuation as number) : 0
+    const { rowsFound, scanned, continueWalk } = await runBackfill(startedAtIso, startedMs, wallet, skipCached, depth)
     // ⛔ NOT gated on `skipCached` (2026-11-09): a new user's FIRST walk is sent
     // with skip_cached=false, so that gate stopped geds' 9,112-Moment signup walk
     // at 900 named and left 7,027 unnamed — his Dame Moments unsearchable in the

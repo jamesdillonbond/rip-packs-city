@@ -11,11 +11,15 @@ import { nameList } from "@/lib/share/name-list"
 // costs a large wallet seconds. When the time runs out it says the figure is short; it never goes quiet.
 
 const POLL_MS = 5_000
-const MAX_POLLS = 30 // 2.5 min; a whole-account read took a median 41 s, at most 5 min
+const FAST_POLLS = 30 // 2.5 min; a whole-account read took a median 41 s
+// 2027-01-01: a 9,517-Moment wallet took 9 minutes, and the page said it had given up at 2.5 while the read went on.
+const SLOW_POLL_MS = 15_000
+const MAX_POLLS = FAST_POLLS + 40 // 12.5 min in all
 
 export default function ShareStillReading({ wallet, names }: { wallet: string; names: string[] }) {
   const router = useRouter()
   const [gaveUp, setGaveUp] = useState(false)
+  const [slow, setSlow] = useState(false)
 
   useEffect(() => {
     // A crawler reading the card must not spend five chain reads on it.
@@ -49,7 +53,8 @@ export default function ShareStillReading({ wallet, names }: { wallet: string; n
         setGaveUp(true)
         return
       }
-      timer = setTimeout(poll, POLL_MS)
+      if (polls === FAST_POLLS) setSlow(true)
+      timer = setTimeout(poll, polls < FAST_POLLS ? POLL_MS : SLOW_POLL_MS)
     }
 
     // The record is read BEFORE the read is queued, so the first collection to finish is seen as a change.
@@ -74,7 +79,7 @@ export default function ShareStillReading({ wallet, names }: { wallet: string; n
     >
       {gaveUp
         ? `We couldn’t finish reading ${nameList(names)} just now, so this total may be missing some. Try again later.`
-        : `Still reading ${nameList(names)}. This page updates by itself.`}
+        : `Still reading ${nameList(names)}. ${slow ? "A big collection can take 10 minutes. " : ""}This page updates by itself.`}
     </div>
   )
 }

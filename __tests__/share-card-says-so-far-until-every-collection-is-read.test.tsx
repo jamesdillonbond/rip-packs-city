@@ -18,7 +18,7 @@ const ID = Object.fromEntries(ACCOUNT_COLLECTIONS.map((c) => [c.slug, c.id]))
 type T = { data: unknown; error: unknown }
 const db = (scans: T, walks: T = { data: [], error: null }, runs: T = { data: [], error: null }) => ({
   from: (t: string) => {
-    const q = { eq: () => q, gte: () => q, order: () => q, select: () => q, limit: async () => (t === "wallet_backfill_state" ? scans : t === "wmc_clean_walks" ? walks : runs) }
+    const q = { eq: () => q, gte: () => q, lte: () => q, order: () => q, select: () => q, limit: async () => (t === "wallet_backfill_state" ? scans : t === "wmc_clean_walks" ? walks : t === "wallet_moments_cache" ? { data: [{ id: 1 }], error: null } : runs) }
     return q
   },
 })
@@ -98,23 +98,23 @@ describe("which collections an account total leaves out", () => {
     expect(allDayLockedUnread(whole)).toBe(false)
   })
 
-  it("a collection being read again from nothing is unfinished, whatever its old record says", async () => {
-    // rows expired, 2,400 of 2,552 back, the walk still open: no terminal row for its heartbeat
-    const all = { data: ACCOUNT_COLLECTIONS.map((c) => scan(c.slug, c.slug === "nba_top_shot" ? 2552 : 0)), error: null }
+  it("a record older than every stored row is about rows that are gone: unfinished until the new one lands", async () => {
+    // rows expired, 2,400 of 2,552 back; the record is from the read before
+    const scans = ACCOUNT_COLLECTIONS.map((c) => scan(c.slug, c.slug === "nba_top_shot" ? 2552 : 0))
     const held = [{ slug: "nba_top_shot", moments: 2400 }]
-    const at = new Date(Date.now() - 60_000).toISOString()
-    const beat = { pipeline: "wallet-backfill-heartbeat", started_at: at }
-    const client = (runs: unknown[], olderRows: unknown[]) => ({
+    const asked: string[] = []
+    const client = (older: T) => ({
       from: (t: string) => {
-        const data = t === "wallet_backfill_state" ? all.data : t === "pipeline_runs" ? runs : t === "wallet_moments_cache" ? olderRows : []
-        const q = { eq: () => q, in: () => q, gte: () => q, lt: () => q, order: () => q, select: () => q, limit: async () => ({ data, error: null }) }
+        const res = t === "wallet_backfill_state" ? { data: scans, error: null } : t === "wallet_moments_cache" ? older : { data: [], error: null }
+        const q = { eq: () => q, gte: () => q, order: () => q, select: () => q, lte: (_c: string, v: string) => { asked.push(v); return q }, limit: async () => res }
         return q
       },
     })
-    const ask = async (runs: unknown[], older: unknown[]) => unfinishedCollections(await readFinishedReads(client(runs, older), W), held).map((c) => [c.slug, c.part])
-    expect(await ask([beat], [])).toEqual([["nba_top_shot", true]])
-    expect(await ask([beat, { pipeline: "wallet-backfill", started_at: at }], [])).toEqual([]) // it ended
-    expect(await ask([beat], [{ id: 1 }])).toEqual([]) // a routine re-walk of a wallet already held
+    const ask = async (older: T) => unfinishedCollections(await readFinishedReads(client(older), W), held).map((c) => [c.slug, c.part])
+    expect(await ask({ data: [], error: null })).toEqual([["nba_top_shot", true]])
+    expect(asked).toEqual(["2027-01-01T00:00:00Z"]) // against the record's own time, and only where something was found
+    expect(await ask({ data: [{ id: 1 }], error: null })).toEqual([])
+    expect(await ask({ data: null, error: { message: "timeout" } })).toEqual([]) // could not look: as before
   })
 
   it("names read as a list", () => {
@@ -153,9 +153,12 @@ describe("the notice under the card's figure", () => {
     expect(calls.filter((c) => c.startsWith("POST"))).toEqual(["POST /api/public/queue-wallet"])
   })
 
-  it("when the time runs out it says the total may be short, and stops asking", async () => {
+  it("a long read says so and keeps going; when the time runs out it says the total may be short, and stops asking", async () => {
     await show()
-    await act(async () => { await vi.advanceTimersByTimeAsync(200_000) })
+    expect(screen.getByTestId("share-still-reading").textContent).not.toMatch(/10 minutes/)
+    await act(async () => { await vi.advanceTimersByTimeAsync(540_000) }) // 9 minutes, as measured
+    expect(screen.getByTestId("share-still-reading").textContent).toMatch(/Still reading NFL All Day and UFC Strike\. A big collection can take 10 minutes/)
+    await act(async () => { await vi.advanceTimersByTimeAsync(300_000) })
     expect(screen.getByTestId("share-still-reading").textContent).toMatch(/couldn’t finish reading NFL All Day and UFC Strike/)
     const n = calls.length
     await act(async () => { await vi.advanceTimersByTimeAsync(60_000) })

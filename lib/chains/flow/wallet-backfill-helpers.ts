@@ -567,7 +567,7 @@ const STATS_MAX_AGE_MS = 6 * 60 * 60 * 1000
  * them, so a first All Day read of 2,263 Moments ($1,344) sat at $0 in the account total while its record said it was
  * finished. Once per walk that wrote something (about 120 a day); fail-soft, the job is still behind it.
  */
-async function priceNewRows(wallet: string, pipelineName: string, written: number): Promise<void> {
+export async function priceNewRows(wallet: string, pipelineName: string, written: number): Promise<void> {
   if (written <= 0) return
   try {
     const { error } = await (supabaseAdmin as any).rpc("reconcile_wmc_fmv_for_wallet", { p_wallet: wallet })

@@ -10,7 +10,6 @@
 
 import { normalizeFlowAddress } from "@/lib/address"
 import { loggedBoundedRead } from "@/lib/api/logged-bounded-read"
-import { isFirstReadInProgress } from "@/lib/wallet-search/first-read"
 import { readAllDayWithoutLocked } from "@/lib/wallet-search/allday-without-locked"
 
 /** What /api/wallet-backfill-multicollection reads, in the order the site names them. */
@@ -34,17 +33,26 @@ export type FinishedReads = Record<string, FinishedRead>
 /** One collection the account total is missing, wholly (`part: false`) or in part. */
 export interface UnfinishedCollection { slug: string; name: string; part: boolean }
 
+/** A failed look answers false: the record then counts, as it did before this was asked. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function everyRowIsNewerThan(client: any, addr: string, collectionId: string, at: string): Promise<boolean> {
+  try {
+    const { data, error } = await loggedBoundedRead(
+      client.from("wallet_moments_cache").select("id").eq("wallet_address", addr).eq("collection_id", collectionId).lte("created_at", at).limit(1),
+      "account-read/row-older-than-record",
+    )
+    return !error && Array.isArray(data) && data.length === 0
+  } catch {
+    return false
+  }
+}
+
 /** null = could not tell (not a Flow address, or the look failed): say nothing, never "unread". */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function readFinishedReads(client: any, wallet: string): Promise<FinishedReads | null> {
   const addr = normalizeFlowAddress(wallet)
   if (!addr) return null
   try {
-    // 2027-01-01: asked first. A wallet whose rows expired and are being read again keeps its OLD record, so the card
-    // called 2,400 of 2,552 Top Shot Moments the total, ten seconds before that read ended. These two land in chunks.
-    const running = await Promise.all(
-      ACCOUNT_COLLECTIONS.slice(0, 2).map(async (c) => ((await isFirstReadInProgress(client, addr, c.id)) ? c.slug : null)),
-    )
     const [scans, walks] = await Promise.all([
       loggedBoundedRead(
         client.from("wallet_backfill_state").select("collection_id, last_found_count, last_scanned_at").eq("wallet_address", addr).limit(50),
@@ -65,11 +73,20 @@ export async function readFinishedReads(client: any, wallet: string): Promise<Fi
       if (s) out[c.slug] = { found: Number(s.last_found_count ?? 0) || 0, at: s.last_scanned_at }
       else if (w) out[c.slug] = { found: Number(w.observed_count ?? 0) || 0, at: w.last_clean_walk_at }
     }
-    for (const slug of running) if (slug) delete out[slug]
-    if (!out.nfl_all_day && !running.includes("nfl_all_day")) {
+    if (!out.nfl_all_day) {
       const chainOnly = await readAllDayWithoutLocked(client, addr).catch(() => null)
       if (chainOnly) out.nfl_all_day = chainOnly
     }
+    // 2027-01-01: a record is about the rows it read. Once those expire and the wallet is read again from nothing, the
+    // OLD record still stands until the new one lands: the card called 2,400 of 2,552 Moments the total, and $36,673 of
+    // $69,640. So it counts only while some stored row is at least as old as it is.
+    const outlived = await Promise.all(
+      ACCOUNT_COLLECTIONS.map(async (c) => {
+        const r = out[c.slug]
+        return r && r.at && r.found > 0 && (await everyRowIsNewerThan(client, addr, c.id, r.at)) ? c.slug : null
+      }),
+    )
+    for (const slug of outlived) if (slug) delete out[slug]
     return out
   } catch {
     return null

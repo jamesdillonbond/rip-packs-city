@@ -77,6 +77,9 @@ vi.mock("@/lib/chains/flow/topshot-username-resolve", () => ({
   },
 }))
 vi.mock("@/lib/chains/flow/wallet-backfill-helpers", () => ({
+  priceNewRows: async (wallet: string) => {
+    await (state.sb as any).rpc("reconcile_wmc_fmv_for_wallet", { p_wallet: wallet })
+  },
   isStorageLimitError: (err: unknown) =>
     String(err instanceof Error ? err.message : err).includes("1106"),
   isComputationLimitError: (err: unknown) =>
@@ -189,6 +192,63 @@ beforeEach(() => {
 })
 
 describe("wallet-backfill — walk + upsert contract", () => {
+  // 2027-01-01: a walk recorded as finished with its rows unpriced put $36,673 on a $69,640 account.
+  it("prices a big walk before its read counts as finished; a late one leaves that, and the record, to its continuation", async () => {
+    const ids = Array.from({ length: 30 }, (_, i) => i + 1)
+    const load = (n: number) => {
+      state.ownedIds = ids.slice(0, n)
+      state.metadataById = Object.fromEntries(ids.map((i) => [String(i), meta({ serial: String(i) })]))
+      return install({
+        "rpc:upsert_wmc_batch": { data: { written: n }, error: null },
+        "rpc:backfill_wmc_metadata_from_editions": { data: 0, error: null },
+      })
+    }
+    const order = (spy: { rpcCalls: RecordedRpcCall[] }) =>
+      spy.rpcCalls.map((c) => c.name).filter((n) => ["backfill_wmc_metadata_from_editions", "reconcile_wmc_fmv_for_wallet", "record_wallet_backfill_scan"].includes(n))
+    const ALL = ["backfill_wmc_metadata_from_editions", "reconcile_wmc_fmv_for_wallet", "record_wallet_backfill_scan"]
+
+    let spy = load(30)
+    await POST(post({ wallet: WALLET, skip_cached: false }))
+    await runDeferred()
+    expect(order(spy)).toEqual(ALL)
+
+    spy = load(3) // a Moment or two waits for the job
+    await POST(post({ wallet: WALLET, skip_cached: false }))
+    await runDeferred()
+    expect(order(spy)).toEqual([ALL[0], ALL[2]])
+
+    // the same 30, all in only after 150 s: nothing finishing is started, and the next leg is asked for
+    spy = load(30)
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 202 }))
+    const realNow = Date.now
+    try {
+      await POST(post({ wallet: WALLET, skip_cached: false }))
+      const t0 = realNow()
+      Date.now = () => realNow() + (state.metadataCalls.length >= 60 + 3 ? 160_000 : 0)
+      expect(realNow()).toBeGreaterThanOrEqual(t0)
+      await runDeferred()
+      expect(order(spy)).toEqual([])
+      expect((walkLog(spy.rpcCalls)?.p_extra as Record<string, unknown>).finish_handed_off).toBe(true)
+      const self = fetchSpy.mock.calls.filter((c) => String(c[0]).includes("/api/wallet-backfill"))
+      expect(JSON.parse(String(self[0][1]?.body))).toEqual({ wallet: WALLET, skip_cached: true, continuation: 1 })
+    } finally {
+      Date.now = realNow
+    }
+
+    // and that leg, which writes nothing, does all three
+    spy = load(0)
+    state.ownedIds = ids
+    spy = install({
+      "rpc:upsert_wmc_batch": { data: { written: 0 }, error: null },
+      "rpc:backfill_wmc_metadata_from_editions": { data: 0, error: null },
+      wallet_moments_cache: { data: ids.map((i) => ({ moment_id: String(i), edition_key: "3:45" })), error: null },
+    })
+    await POST(post({ wallet: WALLET, continuation: 1 }))
+    await runDeferred()
+    expect(order(spy)).toEqual(ALL)
+    fetchSpy.mockRestore()
+  })
+
   it("full walk (skip_cached=false): exact wmc rows, post-pass, stats stamp, scan record, ok log", async () => {
     state.ownedIds = [1, 2, 3]
     state.metadataById = {
@@ -278,7 +338,7 @@ describe("wallet-backfill — walk + upsert contract", () => {
     // 2026-12-09: a run past the soft deadline must say WHERE its time went —
     // every phase of a completed walk is recorded, as a non-negative number.
     const phases = (log?.p_extra as Record<string, unknown>).phase_ms as Record<string, unknown>
-    expect(Object.keys(phases)).toEqual(["list", "cache", "walk", "flush", "post_pass", "unseen", "stamp"])
+    expect(Object.keys(phases)).toEqual(["list", "cache", "walk", "flush", "post_pass", "unseen", "stamp", "price"])
     for (const v of Object.values(phases)) {
       expect(typeof v).toBe("number")
       expect(v as number).toBeGreaterThanOrEqual(0)
