@@ -6,7 +6,7 @@
 
 ## STEER — added 2026-12-31 PT (Cowork cloud) — two reads that finish by themselves; REPORT, do not change
 
-1. **Top Shot special serials, from the pass of 2027-01-03.** Run the count in `docs/pending-sql/20261231-topshot-pack-supply-tick-back-to-2.sql`. At 25 or fewer, tell Trevor it is ready and needs his yes. ⛔ Do not apply it unattended.
+1. **Top Shot special serials, from the pass of 2027-01-03.** Run the count in `docs/pending-sql/20261231-topshot-pack-supply-tick-back-to-2.sql`. Report the number. ⛔ Do not apply it: Trevor approved it on 12-31 for the one-time task `trig_01E4iH5Mg5crGzUgmNK3Txfu` (Sun 2027-01-03 12:20 PM PT), which applies it only if the read has finished, then removes this block. If that task has run and this is still here, read its ledger entry.
 2. **All Day's first full pack read, from the pass of 2027-01-02.** `select ev_method, count(*) from v_allday_pack_ev_corrected group by 1`: say how many drops are still `withheld` (15 on 12-31). A few are expected. Then delete this item.
 
 ## STEER — added 2026-12-31 6:30 PM PT (Claude Code cloud, Search Console thread, archived after this; Trevor: "Do what you think is best") — ~55K pages are out of Google's reach ON PURPOSE; do not put them back

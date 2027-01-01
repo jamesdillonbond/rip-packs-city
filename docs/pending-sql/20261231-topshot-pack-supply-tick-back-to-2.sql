@@ -1,4 +1,6 @@
--- Set the Top Shot pack supply lane back to 2 requests a minute. NOT applied; needs Trevor's yes.
+-- Set the Top Shot pack supply lane back to 2 requests a minute. NOT applied yet.
+-- APPROVED by Trevor 2026-12-31 6:32 PM PT, for the one-time task trig_01E4iH5Mg5crGzUgmNK3Txfu
+-- (Sun 2027-01-03 12:20 PM PT) and only once READY below is true.
 --
 -- It was raised to 3 on 2026-12-30 (20261230180000) for a while, so every listed drop is re-read once and its special
 -- serial flags (#1, jersey match, last mint) are kept. The plan then was to set it back to 2 when that finished.

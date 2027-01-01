@@ -19,9 +19,14 @@ Started from a collector's screenshot (S3 Base Herbert Jones at $0.30) and Trevo
 2. **Top Shot special serials:** 1,430 of 2,119 listed drops read, 658 to go, all due by the evening of 01-02.
 3. **Sales with no cost on file:** 1,056 of 7,710 Top Shot sales in 30 days, 819 of them AbsolutSiikness. It was about 1,500 on 12-30; the purchase-history lane is still filling it.
 
-## Needs Trevor's yes
+## Approved 2026-12-31 6:32 PM PT, runs once on 2027-01-03
+
+Standalone scheduled task `trig_01E4iH5Mg5crGzUgmNK3Txfu` (Sun 2027-01-03 12:20 PM PT) does the next item only if the read has finished, and reports to Trevor.
 
 - **Set the Top Shot pack lane back to 2 requests a minute** once item 2 is done: `docs/pending-sql/20261231-topshot-pack-supply-tick-back-to-2.sql` (check, statement, revert). Nothing breaks if it waits; it asks Atlas for one more page a minute than it needs to.
+
+## Needs Trevor's yes
+
 - **Drop two scratch tables** (5 MB): `flowty_archive.scratch_20261228_pull_busy` and `scratch_20261228_study_busy`.
 
 ## Known limits, decided or accepted
