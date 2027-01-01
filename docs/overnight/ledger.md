@@ -19,7 +19,8 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **Checked before trusting it:** 60 of 60 sampled pins match the old walk on key and serial, 30 of 30 their mint record; the edition key agrees on all 100,674 named rows.
 - **Data:** `superpigeon` finished by hand with the same function: 25,609 pins, all the chain lists, about 45 s of database time. Backlog 22,849 → 9.
 - **Binder:** keeps checking for 11 minutes (was 5).
-- **Dropped after the deploy:** `fill_pinnacle_wallet_pins`, the function from the entry below.
+- **Dropped after the deploy:** `fill_pinnacle_wallet_pins`, the function from the entry below (`20270101051334`).
+- **Live at 390 px, signed out:** `DrChad`, 21,063 pins in 43 s, all named, "—" until done and through a reload; `Energizer`, 52 pins in half a second.
 - **Next candidate, not done:** the regular Pinnacle walk could read the same way.
 - **Revert:** `git revert` "The Pinnacle first read asks the chain for editions, not traits" together with the commit in the entry below, then `DROP FUNCTION public.write_pinnacle_first_read(text, jsonb);`
 
