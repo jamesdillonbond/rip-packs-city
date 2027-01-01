@@ -177,6 +177,7 @@ import { paniniEditionUrl } from "@/lib/panini/edition-url";
 import { isSqueezeCollection, SQUEEZE_LABEL, SQUEEZE_RANKING_MIN_MINT, type SqueezeCollection } from "@/lib/insights/squeeze-collections";
 import { TEAM_SQUEEZE_READ_ROWS, rankedTeamSqueeze } from "@/lib/entity/team-squeeze-rank";
 import { readCollectionScanState, readSqueezeCheck, readWalletScanState } from "@/lib/insights/squeeze-check";
+import { readFinishedReads, unfinishedCollections } from "@/lib/wallet-search/account-read";
 import { boundedRead } from "@/lib/api/bounded-read";
 import { TROPHY_COLLECTIONS } from "@/lib/insights/trophy-collections";
 import { REPLY_TO } from "@/lib/emails/sender-identity";
@@ -3176,6 +3177,9 @@ async function executeToolInner(
       // collectionId fell through to the Top Shot walk — the "UFC mirrors
       // Top Shot" bug seen live on 2026-07-07).
       const walletKey = isSolana ? inputAddr : resolvedAddr.startsWith("0x") ? resolvedAddr : `0x${resolvedAddr}`;
+      // 2027-01-01: which collections no finished read covers, asked before the totals. "Genuinely 0" below was said of
+      // collections this wallet had never had read.
+      const finishedReads = isSolana ? null : await readFinishedReads(supabase, walletKey);
       const { data: snap, error: snapErr } = await (supabase as any).rpc("get_wallet_collection_snapshot", {
         p_wallet: walletKey,
       });
@@ -3183,6 +3187,7 @@ async function executeToolInner(
       const sealedCandy = isSolana && !snapErr ? await readCandySealedPacksForConcierge(supabase, walletKey) : null;
       if (!snapErr && snap && Number(snap.totalMoments ?? 0) > 0) {
         const perCollection = Array.isArray(snap.perCollection) ? snap.perCollection : [];
+        const unfinished = unfinishedCollections(finishedReads, perCollection);
         let collectionDetail: any = null;
         if (effectiveCollectionUuid) {
           const { data: top, error: topErr } = await (supabase as any)
@@ -3197,6 +3202,7 @@ async function executeToolInner(
           // panini-blockchain, so its totals read as a fabricated 0 / $0).
           const dbSlug = effectiveCollectionId ? toDbSlug(effectiveCollectionId) : null;
           const totals = dbSlug ? perCollection.find((c: any) => c?.slug === dbSlug) ?? null : null;
+          const unread = unfinished.find((c) => c.slug === dbSlug) ?? null;
           // Badges + supply on the top-5 — "what's my best moment and why" is
           // half metadata. Fail-soft: a failed read shows as badges_status
           // "unavailable", never as an empty list.
@@ -3206,8 +3212,9 @@ async function executeToolInner(
             // 2026-10-11: three states. Snapshot read ok + collection absent
             // from perCollection = genuinely 0; an unmapped collection is
             // UNKNOWN (null), never a measured zero.
-            total_moments: dbSlug ? Number(totals?.moments ?? 0) : null,
-            portfolio_fmv: dbSlug ? Number(totals?.fmv ?? 0) : null,
+            total_moments: dbSlug && !(unread && !unread.part) ? Number(totals?.moments ?? 0) : null,
+            portfolio_fmv: dbSlug && !(unread && !unread.part) ? Number(totals?.fmv ?? 0) : null,
+            ...(unread ? { totals_note: unread.part ? "RPC has read only PART of this collection for this wallet. Call these figures partial." : "RPC has not read this collection for this wallet yet, so its totals are UNKNOWN. Do not say the wallet holds none." } : {}),
             ...(dbSlug ? {} : { totals_note: "This collection is not in the indexed portfolio snapshot — its totals are UNKNOWN. Do not say the wallet holds none." }),
             top_moments_status: topErr ? "unavailable" : "ok",
             ...(topErr ? { top_moments_note: "The top-moments read FAILED — say it could not be loaded; do NOT say the wallet has no priced moments." } : {}),
@@ -3241,6 +3248,9 @@ async function executeToolInner(
           total_moments_all_collections: snap.totalMoments,
           total_fmv_all_collections: snap.totalFmv,
           per_collection: perCollection,
+          ...(unfinished.length > 0
+            ? { not_fully_read: unfinished.map((c) => c.name), not_fully_read_note: `The two all_collections totals leave out some or all of these collections, which RPC has not finished reading for this wallet. Call the totals "so far", name what is missing, never say the wallet holds none of them, and link https://www.rippackscity.com/share/${walletKey}, which reads the rest when opened.` }
+            : {}),
           top_moments_overall: snap.topMoments ?? [],
           // 2026-11-04: the RPC COALESCEs an unpriced Moment's FMV to 0 — the rarest holding of the
           // largest wallet is an unpriced 1-of-1 — so a non-positive fmv is null here, never "$0".
@@ -3251,7 +3261,7 @@ async function executeToolInner(
           ...(sealedCandy ? { sealed_packs: sealedCandy } : {}),
           ...(collectionDetail ? { collection_detail: collectionDetail } : {}),
           ...(standingBestOfferTotalUsd != null ? { standing_best_offer_total_usd: standingBestOfferTotalUsd } : {}),
-          note: "Totals cover the FULL wallet across all indexed collections (rolling refresh). Cite these numbers; never present a page count as the portfolio. standing_best_offer_total_usd (when present) is what the wallet would receive by accepting the single highest live on-chain offer on each held moment — a marketplace bid signal, NOT FMV.",
+          note: "Totals cover the FULL wallet across all indexed collections (rolling refresh), except any named in not_fully_read. Cite these numbers; never present a page count as the portfolio. standing_best_offer_total_usd (when present) is what the wallet would receive by accepting the single highest live on-chain offer on each held moment — a marketplace bid signal, NOT FMV.",
         });
       }
 

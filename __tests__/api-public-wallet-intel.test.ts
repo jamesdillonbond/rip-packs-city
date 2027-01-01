@@ -112,7 +112,8 @@ describe("GET /api/public/wallet-intel", () => {
     for (const k of ["ts_moments", "ts_fmv", "rookie_count", "trophy_count", "squeezed_count"]) expect(body[k]).toBeNull()
     expect(body.wallet).toBe("0xbd94cade097e50ac")
     // both kinds of evidence were consulted, on the normalised address
-    expect(state.reads).toEqual(["wallet_moments_cache:0xbd94cade097e50ac", "wmc_clean_walks:0xbd94cade097e50ac"])
+    // (after the two finished-read records every request reads first, 2027-01-01)
+    expect(state.reads.slice(2)).toEqual(["wallet_moments_cache:0xbd94cade097e50ac", "wmc_clean_walks:0xbd94cade097e50ac"])
   })
 
   it("a wallet walked clean that holds nothing keeps its measured zeros (indexed:true)", async () => {
@@ -137,7 +138,17 @@ describe("GET /api/public/wallet-intel", () => {
     state.data = { ...ZEROS, ts_moments: 12 }
     const body = await (await GET(req(`${BASE}?wallet=0xbd94cade097e50ac`))).json()
     expect(body.indexed).toBe(true)
-    expect(state.reads).toEqual([])
+    expect(state.reads.slice(2)).toEqual([])
+  })
+
+  // 2027-01-01: rookie / trophy counts of a part-read Top Shot wallet were stored at the CDN.
+  it("counts taken before Top Shot is fully read are not stored; a fully read wallet's are", async () => {
+    state.data = { ts_moments: 61, highlights: [] }
+    const row = (n: number) => ({ data: [{ collection_id: "95f28a17-224a-4025-96ad-adf8a4c63bfd", last_found_count: n, last_scanned_at: "2027-01-01T00:00:00Z" }], error: null })
+    state.tables = { ...state.tables, wallet_backfill_state: row(5444) }
+    expect((await GET(req(`${BASE}?wallet=0xbd94cade097e50ac`))).headers.get("Cache-Control")).toBe("no-store")
+    state.tables = { ...state.tables, wallet_backfill_state: row(61) }
+    expect((await GET(req(`${BASE}?wallet=0xbd94cade097e50ac`))).headers.get("Cache-Control")).toContain("s-maxage=300")
   })
 
   it("500s on an RPC error without passing the driver's message through, and logs it at error level", async () => {

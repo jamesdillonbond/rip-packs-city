@@ -8,6 +8,7 @@ import ShareSignUpLink from "./ShareSignUpLink"
 import ShareHeroSignUp from "./ShareHeroSignUp"
 import WalletSearch from "@/components/WalletSearch"
 import ShareEmptyState from "./ShareEmptyState"
+import ShareStillReading from "./ShareStillReading"
 import DealWatchCapture from "@/components/DealWatchCapture"
 import FunnelTracker from "@/components/FunnelTracker"
 import { proxyIpfsImageUrl } from "@/lib/ipfs-media"
@@ -17,6 +18,7 @@ import { buildSeriesBarsFrom, compactSeriesLabel, shareHeadline, fullCollectionH
 import { OG_INHERITED } from "@/lib/seo"
 import { normalizeAddress, truncateAddressForDisplay } from "@/lib/address"
 import { snapshotWithin } from "@/lib/share/snapshot-within"
+import type { UnfinishedCollection } from "@/lib/wallet-search/account-read"
 import { momentSubjectName } from "@/lib/entity-href"
 import { accentText } from "@/lib/accent-text"
 import { resolveUsernames, nameKey } from "@/lib/flowty-username"
@@ -25,6 +27,8 @@ import { shareWalletTotalUsd, walletTotalCaption, sealedPacksIncludedCaption, ty
 
 interface SnapshotData {
   wallet: string
+  /** Collections these totals leave out, because no finished read covers them (2027-01-01). Absent = none known. */
+  unfinished?: UnfinishedCollection[]
   totalMoments: number
   totalFmv: number
   staleFmv?: number
@@ -137,8 +141,9 @@ interface WalletIntel {
 
 async function fetchWalletIntel(wallet: string): Promise<WalletIntel | null> {
   try {
+    // no-store here, CDN-cached there (s-maxage=300): the route alone knows when its counts are of a part-read wallet.
     const res = await fetch(`${siteUrl()}/api/public/wallet-intel?wallet=${encodeURIComponent(wallet)}`, {
-      next: { revalidate: 300 },
+      cache: "no-store",
     })
     if (!res.ok) return null
     const data = await res.json()
@@ -313,6 +318,10 @@ export default async function SharePage(props: { params: Promise<{ wallet: strin
     return <ShareEmptyState wallet={wallet} />
   }
 
+  // 2027-01-01: a figure that leaves a collection out is never called the total. See lib/wallet-search/account-read.ts.
+  const unfinished = Array.isArray(data.unfinished) ? data.unfinished : []
+  const topShotUnfinished = unfinished.some((c) => c.slug === "nba_top_shot")
+
   // Series bars + closed-market note extracted to lib/share-card-view.ts (tested).
   const { entries: seriesEntries, max: maxSeries } = buildSeriesBarsFrom(data.seriesBars, data.seriesBreakdown)
   const seriesHeading = data.seriesCollection?.name ? `${data.seriesCollection.name} · Series Breakdown` : "Series Breakdown"
@@ -336,7 +345,7 @@ export default async function SharePage(props: { params: Promise<{ wallet: strin
 
         {/* Total FMV hero */}
         <div style={{ textAlign: "center", marginBottom: 40, padding: "40px 0", border: "1px solid var(--rpc-border)", borderRadius: 12, background: "linear-gradient(180deg, var(--rpc-surface) 0%, var(--rpc-black) 100%)" }}>
-          <div style={{ fontSize: 14, letterSpacing: "0.15em", color: "var(--rpc-text-secondary)", marginBottom: 8, textTransform: "uppercase" }}>Total Collection FMV</div>
+          <div style={{ fontSize: 14, letterSpacing: "0.15em", color: "var(--rpc-text-secondary)", marginBottom: 8, textTransform: "uppercase" }}>{unfinished.length > 0 ? "Collection FMV so far" : "Total Collection FMV"}</div>
           {(() => {
             // 2026-11-22 (Trevor: "one number that encompasses everything in the wallet"):
             // every Moment (stale-priced included) + sealed packs at capped low ask — same
@@ -362,6 +371,7 @@ export default async function SharePage(props: { params: Promise<{ wallet: strin
           <div style={{ fontSize: 16, color: "var(--rpc-text-secondary)", marginTop: 8 }}>
             {formatCount((Number(data.totalMoments) || 0) + (!packs.failed && packs.total ? packs.total.held : 0))} assets &middot; {formatCount(data.badgeCount)} badges
           </div>
+          {unfinished.length > 0 ? <ShareStillReading wallet={wallet} names={unfinished.map((c) => c.name)} /> : null}
         </div>
 
         {/* Account CTA at the value moment (2026-11-16). The bottom CTA below sits
@@ -395,7 +405,7 @@ export default async function SharePage(props: { params: Promise<{ wallet: strin
             doesn't surface. TS-scoped, so framed explicitly as Top Shot (the
             rest of this card is cross-collection). Hidden entirely when the
             wallet holds no TS moments — never render "0 rookies". */}
-        {intel && intel.ts_moments != null && intel.ts_moments > 0 ? (
+        {intel && !topShotUnfinished && intel.ts_moments != null && intel.ts_moments > 0 ? (
           <div style={{ marginBottom: 32 }}>
             <div style={{ fontSize: 14, letterSpacing: "0.15em", color: "var(--rpc-text-secondary)", marginBottom: 12, textTransform: "uppercase" }}>
               Your Top Shot Intelligence

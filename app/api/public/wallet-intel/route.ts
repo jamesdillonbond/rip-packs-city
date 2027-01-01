@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js"
 import { boundedRead } from "@/lib/api/bounded-read"
 import { readCappedByExternalId } from "@/lib/fmv-capped"
 import { walletIndexState } from "@/lib/wallet-indexed"
+import { readFinishedReads, unfinishedCollections } from "@/lib/wallet-search/account-read"
 import { normalizeFlowAddress } from "@/lib/address"
 import { apiErrorResponse } from "@/lib/api-error"
 
@@ -46,6 +47,8 @@ export async function GET(req: NextRequest) {
   }
 
   try {
+    // 2027-01-01: counts taken while Top Shot is unread or part-read are not stored at the CDN (see account-read.ts).
+    const reads = await readFinishedReads(supabase, wallet)
     const { data, error } = await boundedRead(
       supabase.rpc("get_wallet_intel_summary", { p_wallet: wallet }),
       "api/public/wallet-intel/get_wallet_intel_summary",
@@ -102,8 +105,10 @@ export async function GET(req: NextRequest) {
       intel.highlights = intel.highlights.map((h: any) => ({ ...h, fmv_capped: capped.get(String(h?.external_id)) ?? null }))
     }
 
+    const partRead = unfinishedCollections(reads, [{ slug: "nba_top_shot", moments }]).some((c) => c.slug === "nba_top_shot")
+
     return NextResponse.json(intel, {
-      headers: {
+      headers: partRead ? { "Cache-Control": "no-store" } : {
         // wmc + fmv refresh slowly and squeeze metrics are hourly, so a 5-minute
         // edge cache matches the data's freshness.
         "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",

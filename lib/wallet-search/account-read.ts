@@ -1,0 +1,74 @@
+// Which collections has a FINISHED read NOT covered, for a page that adds a whole account up (2027-01-01)?
+//
+// /share/<wallet> calls its figure "Total Collection FMV". A wallet looked up once in the Top Shot binder has only Top
+// Shot read, and a new wallet's card loaded as soon as the FIRST collection landed. Measured on the 152 wallets viewed
+// there in 30 days: 61 had never had All Day read, and the chain shows 44 of the 64 with any unread collection holding
+// something outside Top Shot (0xbf625ec65e10f04c: 2,263 All Day Moments and 2,812 Pins its total never mentioned).
+//
+// Same records as finished-read.ts (wallet_backfill_state, else wmc_clean_walks), asked once for all five Flow
+// collections. Of 306 wallets a whole-account read finished for in 72 h, none came back short of its own count.
+
+import { normalizeFlowAddress } from "@/lib/address"
+import { loggedBoundedRead } from "@/lib/api/logged-bounded-read"
+
+/** What /api/wallet-backfill-multicollection reads, in the order the site names them. */
+export const ACCOUNT_COLLECTIONS = [
+  { slug: "nba_top_shot", name: "NBA Top Shot", id: "95f28a17-224a-4025-96ad-adf8a4c63bfd" },
+  { slug: "nfl_all_day", name: "NFL All Day", id: "dee28451-5d62-409e-a1ad-a83f763ac070" },
+  { slug: "disney_pinnacle", name: "Disney Pinnacle", id: "7dd9dd11-e8b6-45c4-ac99-71331f959714" },
+  { slug: "laliga_golazos", name: "LaLiga Golazos", id: "06248cc4-b85f-47cd-af67-1855d14acd75" },
+  { slug: "ufc_strike", name: "UFC Strike", id: "9b4824a8-736d-4a96-b450-8dcc0c46b023" },
+] as const
+
+export interface FinishedRead { found: number; at: string | null }
+/** slug → its last finished read. A slug that is absent has never had one. */
+export type FinishedReads = Record<string, FinishedRead>
+
+/** One collection the account total is missing, wholly (`part: false`) or in part. */
+export interface UnfinishedCollection { slug: string; name: string; part: boolean }
+
+/** null = could not tell (not a Flow address, or the look failed): say nothing, never "unread". */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function readFinishedReads(client: any, wallet: string): Promise<FinishedReads | null> {
+  const addr = normalizeFlowAddress(wallet)
+  if (!addr) return null
+  try {
+    const [scans, walks] = await Promise.all([
+      loggedBoundedRead(
+        client.from("wallet_backfill_state").select("collection_id, last_found_count, last_scanned_at").eq("wallet_address", addr).limit(50),
+        "account-read/wallet_backfill_state",
+      ),
+      loggedBoundedRead(
+        client.from("wmc_clean_walks").select("collection_id, observed_count, last_clean_walk_at").eq("wallet_address", addr).limit(50),
+        "account-read/wmc_clean_walks",
+      ),
+    ])
+    if (scans.error || walks.error || !Array.isArray(scans.data) || !Array.isArray(walks.data)) return null
+    const scanRows = scans.data as Array<{ collection_id: string; last_found_count: number | null; last_scanned_at: string | null }>
+    const walkRows = walks.data as Array<{ collection_id: string; observed_count: number | null; last_clean_walk_at: string | null }>
+    const out: FinishedReads = {}
+    for (const c of ACCOUNT_COLLECTIONS) {
+      const s = scanRows.find((r) => r.collection_id === c.id && r.last_scanned_at)
+      const w = walkRows.find((r) => r.collection_id === c.id)
+      if (s) out[c.slug] = { found: Number(s.last_found_count ?? 0) || 0, at: s.last_scanned_at }
+      else if (w) out[c.slug] = { found: Number(w.observed_count ?? 0) || 0, at: w.last_clean_walk_at }
+    }
+    return out
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The collections an account total leaves out: never read to the end, or far less stored than the last finished read
+ * found (the rows have since expired). A collector who sold a tenth or more since looks the same until the re-read.
+ */
+export function unfinishedCollections(reads: FinishedReads | null, perCollection: unknown): UnfinishedCollection[] {
+  if (!reads) return []
+  const rows = Array.isArray(perCollection) ? (perCollection as Array<{ slug?: unknown; moments?: unknown }>) : []
+  return ACCOUNT_COLLECTIONS.flatMap((c) => {
+    const held = Number(rows.find((r) => r?.slug === c.slug)?.moments ?? 0) || 0
+    const read = reads[c.slug]
+    return read && held >= read.found * 0.9 ? [] : [{ slug: c.slug, name: c.name, part: held > 0 }]
+  })
+}

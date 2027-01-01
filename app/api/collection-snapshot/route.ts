@@ -3,6 +3,7 @@ import { apiErrorResponse } from "@/lib/api-error"
 import { boundedRead } from "@/lib/api/bounded-read"
 import { createClient } from "@supabase/supabase-js"
 import { walletIndexState } from "@/lib/wallet-indexed"
+import { readFinishedReads, unfinishedCollections } from "@/lib/wallet-search/account-read"
 import { normalizeAddress } from "@/lib/address"
 
 const supabase: any = createClient(
@@ -42,6 +43,9 @@ export async function GET(req: NextRequest) {
   const started = Date.now()
 
   try {
+    // 2027-01-01: asked BEFORE the totals, so a read that finishes in between is still called unfinished (the next
+    // request corrects it) and never the other way round.
+    const reads = await readFinishedReads(supabase, wallet)
     const { data, error } = await boundedRead(supabase.rpc("get_wallet_collection_snapshot", {
       p_wallet: wallet,
     }), "api/collection-snapshot/get_wallet_collection_snapshot", SNAPSHOT_READ_BUDGET_MS)
@@ -90,9 +94,14 @@ export async function GET(req: NextRequest) {
     // so a copy served stale still says when it was true. A failed or empty read is never stored here
     // (apiErrorResponse → no-store; isEmpty → no-store), so the window can only hold a success.
 
+    // 2027-01-01: the collections these totals leave out. An account total missing some is never stored at the CDN:
+    // the first collection of a new wallet was, and the card could then be served short for up to 6 h.
+    const unfinished = unfinishedCollections(reads, snap.perCollection)
+
     return NextResponse.json(
       {
         wallet,
+        unfinished,
         totalMoments: snap.totalMoments ?? 0,
         indexed,
         totalFmv: snap.totalFmv ?? 0,
@@ -116,7 +125,7 @@ export async function GET(req: NextRequest) {
       },
       {
         headers: {
-          "Cache-Control": isEmpty ? "no-store" : "public, s-maxage=300, stale-while-revalidate=21600",
+          "Cache-Control": isEmpty || unfinished.length > 0 ? "no-store" : "public, s-maxage=300, stale-while-revalidate=21600",
         },
       }
     )

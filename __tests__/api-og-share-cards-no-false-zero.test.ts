@@ -57,7 +57,7 @@ afterEach(() => {
 
 // ── /api/og/share ───────────────────────────────────────────────────────────
 
-function mockSnapshot(mode: "rows" | "empty" | "notok" | "throws" | "never-walked" | "unknown-index") {
+function mockSnapshot(mode: "rows" | "empty" | "notok" | "throws" | "never-walked" | "unknown-index" | "unread" | "part") {
   globalThis.fetch = vi.fn(async () => {
     if (mode === "throws") throw new Error("socket hang up")
     if (mode === "notok") return new Response("upstream down", { status: 503 })
@@ -72,7 +72,14 @@ function mockSnapshot(mode: "rows" | "empty" | "notok" | "throws" | "never-walke
           ? { totalFmv: 0, totalMoments: 0, topMoments: [], indexed: false }
           : mode === "unknown-index"
             ? { totalFmv: 0, totalMoments: 0, topMoments: [], indexed: null }
-            : { totalFmv: 0, totalMoments: 0, topMoments: [] }
+            : mode === "unread" || mode === "part"
+              ? {
+                  totalFmv: 61,
+                  totalMoments: 153,
+                  topMoments: [{ playerName: "Damian Lillard" }],
+                  unfinished: [{ slug: "nba_top_shot", name: "NBA Top Shot", part: true }, { slug: "nfl_all_day", name: "NFL All Day", part: false }, { slug: "ufc_strike", name: "UFC Strike", part: false }].slice(mode === "part" ? 0 : 1),
+                }
+              : { totalFmv: 0, totalMoments: 0, topMoments: [] }
     return new Response(JSON.stringify(body), {
       status: 200,
       headers: { "content-type": "application/json" },
@@ -98,6 +105,23 @@ describe("/api/og/share — a failed read must not publish a $0 portfolio", () =
     expect(compact(text)).toContain("19,981assets")
     expect(compact(text)).not.toContain("19981assets")
     expect(text).toContain("Damian Lillard")
+  })
+
+  // 2027-01-01: a Top Shot-only figure was posted as the whole collection's.
+  it("a figure that leaves collections out says so and names them", async () => {
+    mockSnapshot("unread")
+    const text = await renderShare()
+    expect(compact(text)).toContain("$61.00")
+    expect(text).toContain("COLLECTION FMV SO FAR")
+    expect(text).toContain("Not counted yet: NFL All Day and UFC Strike")
+  })
+
+  it("a collection held in part gets no figure and no names at all", async () => {
+    mockSnapshot("part")
+    const text = await renderShare()
+    expect(compact(text)).not.toContain("$61")
+    expect(text).not.toContain("Damian Lillard")
+    expect(text).toContain("Open the page for this wallet")
   })
 
   it.each([

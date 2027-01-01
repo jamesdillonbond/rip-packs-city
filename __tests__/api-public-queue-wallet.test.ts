@@ -151,3 +151,21 @@ describe("POST /api/public/queue-wallet", () => {
     expect(A.dispatched).toBe(0)
   })
 })
+
+// 2027-01-01: what the share card polls while a read it queued is landing.
+describe("GET /api/public/queue-wallet", () => {
+  const get = async (w: string) => {
+    const { GET } = await import("@/app/api/public/queue-wallet/route")
+    return GET({ nextUrl: new URL(`${BASE}?wallet=${w}`) } as any)
+  }
+  it("refuses anything that is not a Flow address", async () => {
+    expect((await get("nope")).status).toBe(400)
+  })
+  it("queues nothing, is never stored, and answers reads:null when it could not look", async () => {
+    const res = await get("0xbd94cade097e50ac")
+    expect(res.headers.get("Cache-Control")).toBe("no-store")
+    expect((await res.json()).reads).toBeNull() // this suite's client has no .from
+    expect(A.dispatched).toBe(0)
+    expect(A.calls).toEqual([])
+  })
+})

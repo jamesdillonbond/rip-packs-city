@@ -25,6 +25,8 @@
 
 import { NextRequest, NextResponse, after } from "next/server"
 import { anonIpKey, bumpAnonRates } from "@/lib/abuse/anon-rate"
+import { supabaseAdmin } from "@/lib/supabase"
+import { readFinishedReads } from "@/lib/wallet-search/account-read"
 
 export const dynamic = "force-dynamic"
 export const maxDuration = 60
@@ -45,6 +47,19 @@ function recentlyQueued(wallet: string): boolean {
   }
   const last = RECENT.get(wallet)
   return last != null && now - last < DEDUP_TTL_MS
+}
+
+/**
+ * GET ?wallet= → which collections have a finished read on record, and when (2027-01-01). Two indexed reads, so the
+ * share card can ask every few seconds whether the read it queued has landed. `reads: null` = could not tell.
+ */
+export async function GET(req: NextRequest) {
+  const wallet = (req.nextUrl.searchParams.get("wallet") || "").trim().toLowerCase()
+  if (!FLOW_ADDRESS.test(wallet)) {
+    return NextResponse.json({ error: "invalid_wallet" }, { status: 400, headers: { "Cache-Control": "no-store" } })
+  }
+  const reads = await readFinishedReads(supabaseAdmin, wallet)
+  return NextResponse.json({ wallet, reads }, { headers: { "Cache-Control": "no-store" } })
 }
 
 export async function POST(req: NextRequest) {

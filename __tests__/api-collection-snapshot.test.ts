@@ -36,6 +36,10 @@ vi.mock("@supabase/supabase-js", () => ({
 }))
 
 import { GET } from "@/app/api/collection-snapshot/route"
+import { ACCOUNT_COLLECTIONS } from "@/lib/wallet-search/account-read"
+
+/** Every collection read to the end and found empty: nothing is missing from the totals (2027-01-01). */
+const ALL_READ = { wallet_backfill_state: { data: ACCOUNT_COLLECTIONS.map((c) => ({ collection_id: c.id, last_found_count: 0, last_scanned_at: "2027-01-01T00:00:00Z" })), error: null } }
 
 function req(url: string) {
   return { nextUrl: new URL(url) } as any
@@ -85,7 +89,26 @@ describe("GET /api/collection-snapshot — indexed (#237)", () => {
   it("a populated snapshot is indexed:true and pays no index read", async () => {
     rpcState.data = { ...EMPTY, totalMoments: 3 }
     expect((await (await GET(req(W))).json()).indexed).toBe(true)
-    expect(idxState.reads).toEqual([])
+    // re-pinned 2027-01-01: the finished-read records are read for every wallet; the index existence read is not
+    expect(idxState.reads).toEqual(["wallet_backfill_state", "wmc_clean_walks"])
+  })
+
+  // 2027-01-01: a Top Shot-only figure was called the account's total, and stored at the CDN for up to 6 h.
+  it("names the collections the totals leave out, and never stores such an answer", async () => {
+    const IDS = ["95f28a17-224a-4025-96ad-adf8a4c63bfd", "dee28451-5d62-409e-a1ad-a83f763ac070", "7dd9dd11-e8b6-45c4-ac99-71331f959714", "06248cc4-b85f-47cd-af67-1855d14acd75", "9b4824a8-736d-4a96-b450-8dcc0c46b023"]
+    const row = (collection_id: string, n: number) => ({ collection_id, last_found_count: n, last_scanned_at: "2027-01-01T00:00:00Z" })
+    rpcState.data = { ...EMPTY, totalMoments: 3, perCollection: [{ slug: "nba_top_shot", moments: 3 }] }
+    idxState.tables = { wallet_backfill_state: { data: [row(IDS[0], 3)], error: null } }
+    const short = await GET(req(W))
+    expect(short.headers.get("Cache-Control")).toBe("no-store")
+    expect((await short.json()).unfinished.map((c: any) => c.slug)).toEqual(["nfl_all_day", "disney_pinnacle", "laliga_golazos", "ufc_strike"])
+    idxState.tables = { wallet_backfill_state: { data: [row(IDS[0], 3), ...IDS.slice(1).map((i) => row(i, 0))], error: null } }
+    const whole = await GET(req(W))
+    expect(whole.headers.get("Cache-Control")).toContain("s-maxage=300")
+    expect((await whole.json()).unfinished).toEqual([])
+    // a failed look names nothing and keeps the answer cacheable, as before
+    idxState.tables = { wallet_backfill_state: { data: null, error: { message: "timeout" } } }
+    expect((await (await GET(req(W))).json()).unfinished).toEqual([])
   })
 })
 
@@ -93,6 +116,7 @@ describe("GET /api/collection-snapshot", () => {
   // 2026-10-22: an EMPTY snapshot is transitional (the share page's empty state polls and reloads
   // on it); pinned at the CDN for 300 s it made /share/<wallet> reload every ~9 s for ~6 minutes.
   it("an empty snapshot is never CDN-cached; a populated one is (control)", async () => {
+    idxState.tables = ALL_READ
     rpcState.data = { totalMoments: 0 }
     const empty = await GET(req("https://t/api/collection-snapshot?wallet=0xABC"))
     expect(empty.status).toBe(200)
@@ -105,6 +129,7 @@ describe("GET /api/collection-snapshot", () => {
   // #228 lever (b), 2026-11-08: a whale's snapshot reads 11–24 s cold, and its visits come hours
   // apart, so the CDN must keep answering from the last good copy while it recomputes.
   it("a populated snapshot is served stale for 6 h while it revalidates; a failed read is never stored", async () => {
+    idxState.tables = ALL_READ
     rpcState.data = { totalMoments: 53604 }
     const full = await GET(req("https://t/api/collection-snapshot?wallet=0xf5d1b36f376ee7f3"))
     const cc = full.headers.get("Cache-Control") ?? ""
