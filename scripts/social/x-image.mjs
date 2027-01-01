@@ -120,6 +120,48 @@ function paniniSerialArt(r) {
   return url.replace(/_(\d+)_(\d+)\.png$/, `_${serial}_${m[2]}.png`)
 }
 
+// The sold serial's art, and where to find it when the usual URL misses (01-01). Panini hosts some
+// serials of one card under a DIFFERENT pack folder (Messi Prizm WC Base Prizms Gold: serials 1-6 and
+// 10 under pack/1038/, 7-9 under pack/1039/), so the swapped URL 403s and the card fell back to the
+// catalog thumbnail — ANOTHER serial's art, printing the wrong number. The card's own store page
+// (nft.paniniamerica.net/<sku>.html) names its image; read it there. Never another serial's art.
+async function paniniSoldArt(r) {
+  const direct = paniniSerialArt(r)
+  if (!direct) return null
+  const first = await imageData(direct)
+  if (first) return first
+  const page = await paniniCardPageArt(r)
+  return page ? imageData(page) : null
+}
+async function paniniCardPageArt(r) {
+  const ext = String(r?.external_id ?? "")
+  const serial = Number(r?.serial_number)
+  const cap = Number(String(r?.thumbnail_url ?? "").match(/_(\d+)_(\d+)\.png$/)?.[2])
+  if (!/^packcard-[\w-]+$/.test(ext) || !Number.isInteger(serial) || !Number.isInteger(cap)) return null
+  const want = `_${serial}_${cap}.png`
+  let browser
+  try {
+    browser = await launchChromium()
+    const pg = await browser.newPage()
+    // Two SKU spellings exist: "<edition>__<serial>_<cap>" and, on older sets, "<edition>_<serial>_<cap>".
+    for (const sku of [`${ext}__${serial}_${cap}`, `${ext}_${serial}_${cap}`]) {
+      try {
+        await pg.goto(`https://nft.paniniamerica.net/${sku}.html`, { waitUntil: "networkidle", timeout: 45_000 })
+      } catch {}
+      const src = await pg
+        .waitForFunction((w) => [...document.images].map((i) => i.currentSrc || i.src).find((s) => s.includes("/thumbnail/") && s.endsWith(w)), want, { timeout: 10_000 })
+        .then((h) => h.jsonValue())
+        .catch(() => null)
+      if (src) return src
+    }
+    return null
+  } catch {
+    return null
+  } finally {
+    await browser?.close().catch(() => {})
+  }
+}
+
 // WAS IT ACTUALLY POSTED? (12-06). "Opened 36 h+ ago" was the whole test for "on an earlier report",
 // and Dapper opens a big drop's PRIORITY-ACCESS pre-orders days before the public ones: the 12-06
 // draft left out the Origins Case, Box and Collector Pack (priority pre-orders from Thu 12-03, public
@@ -432,7 +474,7 @@ async function topSalesItems(warnings) {
       (r.collection === "nba_top_shot" && /^\d+$/.test(String(r.nft_id ?? ""))
         ? padded(await imageData(`https://assets.nbatopshot.com/media/${r.nft_id}/transparent/image?width=600`))
         : null) ??
-      (paniniSerialArt(r) ? await imageData(paniniSerialArt(r)) : null) ??
+      (await paniniSoldArt(r)) ??
       (await imageData(r.thumbnail_url)) ??
       (r.collection === "disney_pinnacle" ? await pinnaclePinImage(r) : null),
     ),
@@ -887,7 +929,7 @@ async function bigSaleItem(warnings) {
   const img =
     hero ??
     alldayBig ??
-    (paniniSerialArt(r) ? await imageData(paniniSerialArt(r)) : null) ??
+    (await paniniSoldArt(r)) ??
       (await imageData(r.thumbnail_url)) ??
     (r.collection === "disney_pinnacle" ? await pinnaclePinImage(r) : null)
   if (!img) warnings.push(`no image for ${r.player_name} — the art area is empty`)
