@@ -140,7 +140,7 @@ Run from the connected repo. Flag only NEW violations.
 - `app/sitemap.ts` / `/sitemap.xml` — an index of child sitemaps; sum `<loc>` across children. **Dated
   samples, not a target:** 33,423 on 2026-08-27; **~75.2K on 2026-10-17** (9 children, 0–8, all 200;
   children 1–8 = 75,078); **~130.4K on 2026-12-02** (9 children all 200; child 0 = 202 incl. Pinnacle hubs, child 4 = 8,649 incl.
-  4,023 Pinnacle); **188,849 on 2026-12-24 (13 children, 0–12, all 200, 0 duplicates)**. ⚠ 2026-12-24:
+  4,023 Pinnacle); **188,849 on 2026-12-24 (13 children, 0–12, all 200, 0 duplicates)**; **139,007 on 2026-12-31 (12 children: 0–10 and 12, all 200)**. ⚠ **The fall from 193,541 to ~138.5K on 2026-12-31 was deliberate**: unpriced Candy cards, BALLERZ Ballerz and Sneakerz, and MFL Players and Clubs left the sitemap and are `noindex, follow` (`lib/seo-index-policy.ts`), and `/sitemap/11.xml` is a 404 on purpose. Compare with 139,007 from now on. ⚠ 2026-12-24:
   even a cloud Playwright Chromium was handed the Checkpoint after ~25 spaced requests (the 13 sitemap
   children plus a handful of page fetches), and every page after that read 403 at both widths. Do the
   sitemap count and the page loads in DIFFERENT browsers (sitemap in cloud Playwright, pages in Claude in
@@ -149,7 +149,8 @@ Run from the connected repo. Flag only NEW violations.
   The growth is catalogue growth (more collections and editions), not a defect. Flag a
   child that is not 200, or a total that FALLS sharply, not a total above an old sample.
 - Spot-check 2–3 entity/insights pages (raw HTML): self-canonical + `application/ld+json` +
-  `<meta name="robots" content="index, follow">`. **Home page** was the known gap (no canonical / no
+  `<meta name="robots" content="index, follow">` (for a page kind `lib/seo-index-policy.ts` leaves out of
+  search, `noindex, follow` is the right answer, not a defect). **Home page** was the known gap (no canonical / no
   og:url as of 2026-08-23; canonical shipped by 2026-08-27). **CLOSED 2026-09-25:** the anon home now
   emits both `canonical` and `og:url` (`https://www.rippackscity.com`) — just confirm, do not re-chase.
 - `/insights` hub and the footer must both link `/insights/pack-sniper` (it shipped orphaned once).

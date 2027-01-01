@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-31 · 6:30 PM PT — 📄 DOCS — Search Console thread closed: crawl note corrected, loading-screen idea dropped, QA told the smaller sitemap is deliberate (Claude Code cloud; Trevor: "update any relevant documentation ... before I archive this thread")
+
+- **Corrects the 10:19 AM entry:** crawling did not "fall from thousands a day to ~100 on 11-20; unexplained". It comes in bursts with near-zero stretches between them (also ~10-29 → 11-06).
+- **Closed by measurement:** sending card facts ahead of the loading screen. On 60 live pages the heading arrives a median 65 to 130 ms after the first HTML. No change.
+- **Read back 6:22 PM PT:** the 10:19 AM change holds (139,007 URLs, none of the unlisted kinds, 16 of 16 sampled pages indexable). Search Console's security page: no issues.
+- **Docs:** surface-QA checklist and its bundle, focus.md steer, roadmap-status.md, known-issues #66, insights-and-seo.md, the SEO doc, this month's sessions file.
+- **Open:** the 2027-01-28 recheck (`trig_015q4eqYBCvwtR1GwAPS9i1w`) is standalone but not tied to the laptop; focus.md holds the handoff. Outreach waits on the accuracy gate (#66).
+- **Revert:** `git revert` the commit titled "docs: close the Search Console thread".
+
 ### 2026-12-31 · 6:25 PM PT — nightly Trade Ticket shelf scan set up; docs only (Cowork, Trevor asked)
 
 - **Live:** scheduled task `Trade-in Hub shelf flip scan (laptop)` `trig_01JFmkVJp7Ujr52jJ7AmeiAP`, daily 12:04 AM PT, tied to the laptop, read-only. Tested 10:44 AM PT: its database reads match the shelf. The first midnight run has not happened yet.

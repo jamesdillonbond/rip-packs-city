@@ -4,6 +4,13 @@
 
 **Rewrite rule for whoever edits this next: a focus file STEERS the next night, it is not an archive.** If a section is describing something that shipped more than ~a week ago and is not still a live trap, move it to the ledger and delete it here. A stale steer is worse than no steer.
 
+## STEER — added 2026-12-31 6:30 PM PT (Claude Code cloud, Search Console thread, archived after this; Trevor: "Do what you think is best") — ~55K pages are out of Google's reach ON PURPOSE; do not put them back
+
+- **The sitemap fell from 193,541 to ~138.5K URLs on 12-31 by design** (139,007 at 6:22 PM PT). Unpriced Candy cards, BALLERZ Ballerz and Sneakerz, and MFL Players and Clubs are `noindex, follow` and unlisted; `/sitemap/11.xml` is a 404 on purpose. One rule: `lib/seo-index-policy.ts`. ⛔ Do not file the fall, the missing segment or those `noindex` tags as defects, and do not re-list a page kind without search evidence.
+- **Do not judge it early.** Google crawls us in bursts and is in a quiet stretch, so its noindex count will lag. The dated read is a standalone task: `trig_015q4eqYBCvwtR1GwAPS9i1w`, Thu 2027-01-28 1:20 PM PT. It answers from RPC's own data without Chrome.
+- **Cowork, from a chat linked to Trevor's laptop, before 01-28:** recreate that task tied to the computer (same prompt and time), confirm it shows a `bound_device`, then switch the untied copy off. Without this it has no Chrome and the exact Search Console figures will be missing. ⛔ Do not repurpose the tied task `trig_0131PCJqH99WTGzbAVz7Dgzh`: it only counts Baller pages and may change code.
+- Remove this block after the 01-28 read.
+
 ## STEER — added 2026-12-30 10:07 AM PT (Claude Code cloud; Trevor 10:00 AM PT: "Do all you can") — four carried queue items are settled; do not re-carry them
 
 - **"Supabase Support question: the storage fsync stalls" is CLOSED** — it was sent on 12-19 (ticket SU-604983, follow-up 12-22, no human reply by 10 AM PT 12-30). Only Trevor can link the ticket to the account. The stalls eased: the longest single checkpoint sync was 3.2 s on 12-26 and 4.2 s on 12-27, against 66 s earlier in December. ⚠ Checkpoint lines have not reached the log store since 7:13 PM PT 12-27 although `log_checkpoints` is on, so an empty checkpoint search is a missing log, not a calm disk. Read `pg_stat_checkpointer.sync_time` twice instead.
