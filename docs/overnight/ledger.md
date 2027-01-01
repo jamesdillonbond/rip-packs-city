@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-01 · 1:25 PM PT — 🖥 CODE — A Share card's "Total" is checked against sales and burns, not a flat 10 % (Cowork cloud; Trevor "Keep going")
+
+- **Why:** the card called a collection whole while it held 90 % of what its last finished read found. Stored rows leave between reads only when sold (`sync_wmc_sold_away`, logged), burned (`pinnacle_burn_events`) or expired, so the gap can be explained exactly.
+- **Measured** on the 274 stored collections holding less than their last read found: 225 explained to the Moment. Replaying the new rule over all 3,635 stored collections: 15 that read "Still reading" only because the collector sold or burned over 10 % are now whole; 10 All Day ones short for no reason (read 11-21 to 12-18) are now parts and get a re-read on a visit. None read in the last 24 h is flagged.
+- **Shipped:** `lib/wallet-search/account-read.ts` `isShort` (found, less what was sold or burned since, less 1 %). A failed look falls back to the flat 10 %. An old All Day record the rows fall short of gives way to a NEWER walk refused its locked Moments, so those cards settle with the note and not after 12 minutes. Same rule on the share card, `/api/public/wallet-intel` and the concierge.
+- **Cost:** two or three small reads per card (4 ms and 17 ms on the two logs, neither indexed by wallet: about 5,400 and 68,000 rows).
+- **Checked:** six planted faults caught; 5,219 related and guard tests pass.
+- **Revert:** `git revert` the code commit ("A total is short only by what was not sold or burned").
+
 ### 2027-01-01 · 1:00 PM PT — 🖥 CODE — The Top 9 waits for every collection too, and a refused locked-Moments look is asked again (Cowork cloud; Trevor "keep going until there's nothing left for you to do")
 
 - **Checked live** after `552c57e` (CI green): `0xed8b366ab0d82c70` settles at once ($16,657, with the locked-Moments note). Four expired wallets read from nothing at 12:26 PM PT (1,326 to 3,170 Top Shot Moments, ending around the 12:28 price job; two handed their finish to a continuation) each had their final figure the moment they read as finished. No lock timeout in the Postgres log since the deploy, so the new pricing retry has been seen in tests only.
