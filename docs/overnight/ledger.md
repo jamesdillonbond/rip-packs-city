@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-01 · 11:45 AM PT — Golazos edition pages show "% Listed" again, and the busiest edition-page read costs a fifteenth on All Day (Claude Code cloud)
+
+**What was wrong.** The tile counts listings only while the feed is alive, tested by `cached_listings_v2.ingested_at` inside 48 hours. That column is the day a listing was first stored; the two-hourly storefront re-check stamps `verified_at`. No new Golazos listing since 12-29 8:37 PM PT, so every Golazos edition page showed a dash from 12-31 8:37 PM PT, over a book of 4,235 open listings re-checked at 10:44 this morning.
+
+**🗄 `20270101194505` (`get_edition_market_bundle`, in place).** Either stamp inside 48 hours now counts. 575 of 575 Golazos editions answer, 4,235 listed in all, 0 differ from the table, 0 above supply. The old test also walked the open listings until it met a new one: blocks a call, 150 random editions each, All Day 1,521 → 104, Golazos 1,940 → 110. All Day, Top Shot, Candy and Panini answers: 0 of 600 differ. Cached pages pick it up as they refresh.
+
+**Revert.** In the migration's header: drop the `verified_at` arm on `pg_get_functiondef`.
+
 ### 2027-01-01 · 11:39 AM PT — 🖥 CODE — A Top Shot read prices its Moments before it counts as finished, and an old record no longer vouches for new rows (Cowork cloud)
 
 - **Checked live** after `7ff47ce` (CI green): `0xc5ababe825dc3122`, rows expired, was re-read from nothing. Past 90 % of its old count the card still said Top Shot was being read, as it should. But the moment the read ended it said "Total" at $36,673, and $69,640 within the next half minute: the last rows had landed unpriced. The walk took 9 minutes; the page says it has given up at 2.5.
