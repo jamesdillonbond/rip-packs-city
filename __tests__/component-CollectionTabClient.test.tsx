@@ -556,6 +556,96 @@ describe("CollectionTabClient — a failed wallet read must not read as an empty
     }
   })
 
+  // 2027-01-01: over the hourly limit, or after a read that failed, nothing is open and nothing ever finished.
+  it.each([{ rows: 0 }, { rows: 2000 }])("Pinnacle: a wallet nobody finished reading ($rows pins stored) never settles on a figure", async ({ rows }) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      PARAMS.collection = "disney-pinnacle"
+      searchParams = new URLSearchParams("wallet=0xc4ab4a06ade1fd0f")
+      momentsResponse = () => json(200, { moments: rows ? [MOMENT()] : [], wallet: "0xc4ab4a06ade1fd0f", page: 1, total_count: rows, total_pages: rows ? 40 : 0 })
+      const base = fetchMock.getMockImplementation()! as (input: unknown, init?: unknown) => Promise<Response>
+      fetchMock.mockImplementation(async (input: unknown, init?: unknown) => {
+        const url = String(input)
+        if (url.startsWith("/api/wallet-search")) return json(200, { rows: [], summary: { totalMoments: rows, returnedMoments: 0, remainingMoments: rows } })
+        if (url.startsWith("/api/wallet-summary")) return json(200, { wallet_fmv: 0, total_moments: rows, unread: true })
+        return base(input, init)
+      })
+      render(<CollectionTabClient />)
+      const card = () => screen.getByTestId("portfolio").getAttribute("data-first-read")
+      await waitFor(() => expect(card()).toBe(JSON.stringify({ total: null })))
+      await act(async () => { await vi.advanceTimersByTimeAsync(45_000) })
+      await waitFor(() => expect(card()).toBe(JSON.stringify({ total: null, unread: true })))
+      expect(screen.getByTestId("moment-table").getAttribute("data-still-reading")).toBe("unread")
+      expect(screen.getByTestId("binder-chain-read-note").textContent).toMatch(/haven't finished reading this wallet/)
+      const looks = () => fetchMock.mock.calls.filter((c) => String(c[0]).startsWith("/api/wallet-summary")).length
+      const before = looks()
+      await act(async () => { await vi.advanceTimersByTimeAsync(700_000) })
+      expect(looks()).toBe(before) // it stops asking
+    } finally {
+      PARAMS.collection = "nba-top-shot"
+      sessionStorage.clear()
+      vi.useRealTimers()
+    }
+  })
+
+  // 2027-01-01: the cache cleanup had cut a 5,471-Moment wallet to 153, and the card read $61.
+  it.each([
+    { grows: true, what: "waits for the rest, then shows the whole" },
+    { grows: false, what: "says it is a part when the rest does not come" },
+  ])("Top Shot: a wallet stored in part $what", async ({ grows }) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      searchParams = new URLSearchParams("wallet=0xd55f20fe20b47db5")
+      let total = 153
+      momentsResponse = () => json(200, { moments: [MOMENT()], wallet: "0xd55f20fe20b47db5", page: 1, total_count: total, total_pages: 4 })
+      const base = fetchMock.getMockImplementation()! as (input: unknown, init?: unknown) => Promise<Response>
+      fetchMock.mockImplementation(async (input: unknown, init?: unknown) => {
+        const url = String(input)
+        if (url.startsWith("/api/wallet-search")) return json(200, { rows: [], summary: { totalMoments: 5471, returnedMoments: 0, remainingMoments: 5471 } })
+        if (url.startsWith("/api/wallet-summary")) return json(200, { wallet_fmv: total, total_moments: total })
+        return base(input, init)
+      })
+      render(<CollectionTabClient />)
+      const card = () => screen.getByTestId("portfolio").getAttribute("data-first-read")
+      await waitFor(() => expect(card()).toBe(JSON.stringify({ total: 5471 })))
+      expect(screen.getByTestId("binder-chain-read-note").textContent).toMatch(/153 of 5,471 moments in so far/)
+      if (grows) {
+        total = 3000
+        await act(async () => { await vi.advanceTimersByTimeAsync(8500) })
+        await waitFor(() => expect(screen.getByTestId("binder-chain-read-note").textContent).toMatch(/3,000 of 5,471/))
+        expect(card()).toBe(JSON.stringify({ total: 5471 }))
+        total = 5471
+        await act(async () => { await vi.advanceTimersByTimeAsync(12_000) })
+        await waitFor(() => expect(card()).toBe("null"))
+        expect(screen.queryByTestId("binder-chain-read-note")).toBeNull()
+      } else {
+        await act(async () => { await vi.advanceTimersByTimeAsync(76_000) })
+        await waitFor(() => expect(card()).toBe("null"))
+        expect(screen.getByTestId("binder-chain-read-note").textContent).toMatch(/^Showing 153 of the 5,471 moments/)
+      }
+    } finally {
+      sessionStorage.clear()
+      vi.useRealTimers()
+    }
+  })
+
+  it("control: a wallet short of the chain by a few, or filtered, is not called a part", async () => {
+    searchParams = new URLSearchParams("wallet=0xd55f20fe20b47db5")
+    momentsResponse = () => json(200, { moments: [MOMENT()], wallet: "0xd55f20fe20b47db5", page: 1, total_count: 12, total_pages: 1 })
+    const base = fetchMock.getMockImplementation()! as (input: unknown, init?: unknown) => Promise<Response>
+    fetchMock.mockImplementation(async (input: unknown, init?: unknown) => {
+      const url = String(input)
+      if (url.startsWith("/api/wallet-search")) return json(200, { rows: [], summary: { totalMoments: 1000, returnedMoments: 0, remainingMoments: 1000 } })
+      if (url.startsWith("/api/wallet-summary")) return json(200, { wallet_fmv: 5, total_moments: 960 })
+      return base(input, init)
+    })
+    render(<CollectionTabClient />)
+    await waitFor(() => expect(fetchMock.mock.calls.some((c) => String(c[0]).startsWith("/api/wallet-search"))).toBe(true))
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)) })
+    expect(screen.getByTestId("portfolio").getAttribute("data-first-read")).toBe("null")
+    expect(screen.queryByTestId("binder-chain-read-note")).toBeNull()
+  })
+
   it("Pinnacle: a part-read wallet is counted in pins, never moments", async () => {
     PARAMS.collection = "disney-pinnacle"
     try {

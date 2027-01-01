@@ -7,6 +7,7 @@ vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({}) }))
 import PortfolioSummary from "@/components/collection/PortfolioSummary"
 import { walletSummaryCacheControl } from "@/app/api/wallet-summary/route"
 import { isFirstReadInProgress, openWalkStart } from "@/lib/wallet-search/first-read"
+import { isUnread } from "@/lib/wallet-search/finished-read"
 
 // 2026-12-31 — a collector posted "Ser….." over a binder reading "$0 · 0 Moments" for a wallet with
 // 10,603 All Day Moments. RPC was 1 s into its first walk of it.
@@ -42,9 +43,45 @@ describe("the value card during a first read", () => {
   })
 })
 
+// 2027-01-01: past the hourly limit, or after a read that failed, the page settled on "$0 · 0 Pins".
+describe("a wallet nobody has finished reading", () => {
+  const PINNACLE = "7dd9dd11-e8b6-45c4-ac99-71331f959714"
+  const TOP_SHOT = "95f28a17-224a-4025-96ad-adf8a4c63bfd"
+  const scan = (row: unknown, error: unknown = null) => {
+    const b: Record<string, unknown> = { then: (res: (v: unknown) => unknown) => Promise.resolve({ data: row, error }).then(res) }
+    for (const m of ["select", "eq", "maybeSingle"]) b[m] = () => b
+    return { from: () => b }
+  }
+  const at = (found: number, when = new Date().toISOString()) => ({ last_scanned_at: when, last_found_count: found })
+
+  it("the card shows dashes with no loading state and no zero", () => {
+    card({ firstRead: { total: null, unread: true }, collectionSlug: "disney-pinnacle" })
+    expect(screen.getByTestId("binder-hero-value").textContent).toBe("—")
+    expect(screen.getByTestId("binder-hero").textContent).not.toMatch(/\$0|Loading/)
+  })
+  it("a 0 is real only when a trusted finished read found 0", async () => {
+    expect(await isUnread(scan(null), WALLET, PINNACLE, 0)).toBe(true)
+    expect(await isUnread(scan(at(21_063)), WALLET, PINNACLE, 0)).toBe(true) // its rows have expired
+    expect(await isUnread(scan(at(0, "2026-09-01T00:00:00Z")), WALLET, PINNACLE, 0)).toBe(true) // failed walks were recorded as 0 then
+    expect(await isUnread(scan(at(0)), WALLET, PINNACLE, 0)).toBe(false)
+    expect(await isUnread(scan(null), WALLET, ALL_DAY, 0)).toBe(true)
+  })
+  it("rows are the whole wallet only with a finished read on record", async () => {
+    expect(await isUnread(scan(null), WALLET, PINNACLE, 22_849)).toBe(true)
+    expect(await isUnread(scan(at(25_609)), WALLET, PINNACLE, 25_000)).toBe(false)
+  })
+  it("controls: Top Shot and a part-cached All Day wallet are judged by the chain's count, and a failed look says nothing", async () => {
+    expect(await isUnread(scan(null), WALLET, TOP_SHOT, 0)).toBe(false)
+    expect(await isUnread(scan(null), WALLET, ALL_DAY, 50)).toBe(false)
+    expect(await isUnread(scan(null, { message: "timeout" }), WALLET, PINNACLE, 0)).toBe(false)
+    expect(await isUnread({}, WALLET, PINNACLE, 0)).toBe(false)
+  })
+})
+
 describe("a part-read summary is never stored at the edge", () => {
   it("no-store while the first read runs, cached otherwise", () => {
     expect(walletSummaryCacheControl({ total_moments: 6200, first_read: true })).toBe("no-store")
+    expect(walletSummaryCacheControl({ total_moments: 22849, unread: true })).toBe("no-store")
     expect(walletSummaryCacheControl({ total_moments: 10603 })).toMatch(/s-maxage=300/)
   })
 })

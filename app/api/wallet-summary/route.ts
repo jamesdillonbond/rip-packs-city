@@ -7,6 +7,7 @@ import { resolveToFlowAddress, UsernameLookupUnavailableError, usernameLookupUna
 import { isSupportedAddress, isValidAddressForChain } from "@/lib/address"
 import { getCollectionByUuid, getCollectionUuid } from "@/lib/collections"
 import { isFirstReadInProgress } from "@/lib/wallet-search/first-read"
+import { isUnread } from "@/lib/wallet-search/finished-read"
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -142,7 +143,10 @@ export async function GET(req: NextRequest) {
   // compute time, so a copy served stale still says when it was true. Only a success is ever stored:
   // a failure is apiErrorResponse (no-store), and an EMPTY summary (0 / absent total_moments, e.g. a
   // wallet whose backfill has not landed yet) is no-store too, so a zero can never be pinned at the edge.
-  const body = { ...withoutLockStateForChainsThatHaveNone(data, collectionId), ...offers, resolved_wallet: address, ...(firstRead ? { first_read: true } : {}) }
+  // 2027-01-01: no walk is open and none has ever finished, so the figures are not the wallet's. The page says so.
+  const held = Number((data as { total_moments?: unknown } | null)?.total_moments ?? 0) || 0
+  const unread = !firstRead && (await isUnread(supabase, address, collectionId, held))
+  const body = { ...withoutLockStateForChainsThatHaveNone(data, collectionId), ...offers, resolved_wallet: address, ...(firstRead ? { first_read: true } : {}), ...(unread ? { unread: true } : {}) }
   return NextResponse.json(
     { ...body, generated_at: new Date().toISOString() },
     { headers: { "Cache-Control": walletSummaryCacheControl(body) } },
@@ -157,7 +161,7 @@ export const WALLET_SUMMARY_CACHE_CONTROL = "public, s-maxage=300, stale-while-r
  * pinned this way, and every visit for up to 6 h would have been shown it first.
  */
 export function walletSummaryCacheControl(body: Record<string, unknown>): string {
-  if (body.first_read === true) return "no-store"
+  if (body.first_read === true || body.unread === true) return "no-store"
   const n = Number(body.total_moments)
   return Number.isFinite(n) && n > 0 ? WALLET_SUMMARY_CACHE_CONTROL : "no-store"
 }

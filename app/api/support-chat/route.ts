@@ -176,7 +176,7 @@ import { readPaniniSaleRecord, paniniPricingBasis, withPaniniSaleBasis, stripPan
 import { paniniEditionUrl } from "@/lib/panini/edition-url";
 import { isSqueezeCollection, SQUEEZE_LABEL, SQUEEZE_RANKING_MIN_MINT, type SqueezeCollection } from "@/lib/insights/squeeze-collections";
 import { TEAM_SQUEEZE_READ_ROWS, rankedTeamSqueeze } from "@/lib/entity/team-squeeze-rank";
-import { readSqueezeCheck, readWalletScanState } from "@/lib/insights/squeeze-check";
+import { readCollectionScanState, readSqueezeCheck, readWalletScanState } from "@/lib/insights/squeeze-check";
 import { boundedRead } from "@/lib/api/bounded-read";
 import { TROPHY_COLLECTIONS } from "@/lib/insights/trophy-collections";
 import { REPLY_TO } from "@/lib/emails/sender-identity";
@@ -3293,6 +3293,19 @@ async function executeToolInner(
       // 2026-12-31: for these two the look-up reads only RPC's cache and queues the first chain read, so its 0 is
       // "not read yet", never the owned count the note below would call it.
       if (moments.length === 0 && (effectiveCollectionId === "laliga-golazos" || effectiveCollectionId === "disney-pinnacle")) {
+        // 2027-01-01: unless a finished read on record found none. That 0 is real, and "reading it for the first time"
+        // was then false on every ask.
+        const scan = await readCollectionScanState(supabase, String(data.walletAddress ?? walletKey).toLowerCase(), ownLookup(COLLECTION_UUID_BY_SLUG, effectiveCollectionId) ?? "", "concierge").catch(() => null);
+        if (scan?.index_state === "empty") {
+          return JSON.stringify({
+            status: "empty",
+            wallet: walletKey,
+            collection: effectiveCollectionId,
+            last_read_at: scan.last_scanned_at,
+            message: "RPC's last full read of this wallet found none in this collection. Say what the read found and when; do NOT say RPC is still reading it.",
+            collection_url: `/${effectiveCollectionId}/collection?wallet=${encodeURIComponent(walletKey)}`,
+          });
+        }
         return JSON.stringify({
           status: "not_indexed",
           wallet: walletKey,

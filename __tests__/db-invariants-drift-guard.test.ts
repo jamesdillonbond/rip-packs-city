@@ -3720,10 +3720,11 @@ const PINS = [
     // the seeded exemption in BOTH directions (active exempt, inactive not),
     // and (#227) a collector's saved wallet is exempt. 2026-12-13: stops at a 120 s budget and keeps
     // what it deleted (the 12-13 run was killed at 600 s and rolled back ~960k deletes).
+    // 2027-01-01: a clean walk inside 14 days is a sighting, so a walked wallet is never cut to its newest rows.
     fn: "prune_stale_wmc",
     test: "supabase/tests/prune_stale_wmc.sql",
     migration:
-      "supabase/migrations/20261214062158_audit_20261213_prune_stale_wmc_daily_120s_slices.sql",
+      "supabase/migrations/20270101080752_audit_20270101_prune_keeps_what_a_clean_walk_saw.sql",
   },
   // ── Added 2026-08-15: scheduled writers that already had a matching
   // committed migration, so they needed only a test. Worth checking for before

@@ -231,7 +231,7 @@ export default function CollectionMomentTable(props: {
   input: string
   hasSearched: boolean
   /** The wallet's first read is still open: an empty list is "not read yet", never "holds nothing" (2026-12-31). */
-  stillReading?: "reading" | "checking" | null
+  stillReading?: "reading" | "checking" | "unread" | null
   loading: boolean
   showDebug: boolean
   // Returns null when the sealed-pack read FAILED, a number when it answered.
@@ -291,7 +291,9 @@ export default function CollectionMomentTable(props: {
   const notSearchedCopy = "Enter " + (isCandy ? "a Solana wallet address" : "a username or wallet") + " above to load its " + unitNoun + " here \u2014 free, no sign-in."
 
   // "checking": the wallet may hold none, so nothing is promised.
-  const stillReadingCopy = stillReading === "checking"
+  const stillReadingCopy = stillReading === "unread"
+    ? "We haven't read this wallet's " + unitNoun + " yet. Search it again in about 15 minutes."
+    : stillReading === "checking"
     ? "Checking this wallet for " + unitNoun + "\u2026"
     : "Reading this wallet\u2026 its " + unitNoun + " will appear here."
 

@@ -24,6 +24,7 @@ import { ownLookup } from "@/lib/safe-lookup"
 import { COLLECTION_UUID_BY_SLUG } from "@/lib/collections"
 import { askCapFlag, type FmvCapFlag } from "@/lib/fmv-basis"
 import { ALLDAY_WALLET_DISPATCH_BUCKET, anonIpKey, bumpAnonRates } from "@/lib/abuse/anon-rate"
+import { shouldQueueRead } from "@/lib/wallet-search/finished-read"
 import { isSeedableRow, seedTier } from "@/lib/wallet-search/seed-edition"
 import { loadTopshotSubeditionNames, subeditionName, type SubeditionNames } from "@/lib/topshot-subeditions"
 
@@ -1391,9 +1392,13 @@ const PINNACLE_COLLECTION_UUID = "7dd9dd11-e8b6-45c4-ac99-71331f959714"
 // a Pinnacle walk, so a wallet RPC had never read showed "$0 · 0 Pins" for good (394 of 442 buyers in 60
 // days). Now queued like Golazos. `first_read` picks the route's fast path, which stores pins named and priced.
 // These wallets run to 25,000 pins, a write each, so the global cap is far tighter than Golazos'.
-async function triggerPinnacleFirstRead(req: NextRequest, wallet: string): Promise<void> {
+// 2027-01-01: `held` rows with no finished read on record are a part (a read that died), so they queue too, and a
+// read that failed may be tried again after 11 minutes, not 6 hours. shouldQueueRead keeps empty wallets and open
+// reads from spending the hour's 40.
+async function triggerPinnacleFirstRead(req: NextRequest, wallet: string, held: number): Promise<void> {
   const token = process.env.INGEST_SECRET_TOKEN
   if (!token) return
+  if (!(await shouldQueueRead(supabaseAdmin, wallet, PINNACLE_COLLECTION_UUID, held))) return
   let origin: string
   try {
     origin = new URL(req.url).origin
@@ -1402,7 +1407,7 @@ async function triggerPinnacleFirstRead(req: NextRequest, wallet: string): Promi
   }
   const verdict = await bumpAnonRates([
     { bucket: "pinnacle_backfill:global", key: "*", limit: 40, windowSecs: 3600 },
-    { bucket: "pinnacle_backfill:wallet", key: wallet, limit: 1, windowSecs: 6 * 3600 },
+    { bucket: "pinnacle_backfill:wallet", key: wallet, limit: 1, windowSecs: 11 * 60 },
   ])
   if (!verdict.allowed) return
   await fetch(`${origin}/api/wallet-backfill-pinnacle`, {
@@ -1418,9 +1423,10 @@ async function triggerPinnacleFirstRead(req: NextRequest, wallet: string): Promi
 // Cadence). Never blocks or throws into the response path; no-op without the
 // internal token. Mirrors how Top Shot / AllDay self-warm wmc on every walk —
 // Golazos has no inline walk here, so it delegates to its backfill route.
-async function triggerGolazosBackfill(req: NextRequest, wallet: string): Promise<void> {
+async function triggerGolazosBackfill(req: NextRequest, wallet: string, held: number): Promise<void> {
   const token = process.env.INGEST_SECRET_TOKEN
   if (!token) return
+  if (!(await shouldQueueRead(supabaseAdmin, wallet, GOLAZOS_COLLECTION_UUID, held))) return
   let origin: string
   try {
     origin = new URL(req.url).origin
@@ -1429,14 +1435,15 @@ async function triggerGolazosBackfill(req: NextRequest, wallet: string): Promise
   }
   // ⛔ DURABLE DEDUP (2026-10-10). This route is anonymous, and a wallet with no
   // Golazos rows (any random address — it never fills) re-triggered the backfill
-  // on EVERY search. One dispatch per wallet per 6 h and 300/h globally; a
-  // counter that cannot be read skips the dispatch (fail closed).
+  // on EVERY search. A wallet our scan found empty is asked again after 6 h (shouldQueueRead),
+  // one dispatch per wallet per 11 min and 300/h globally; a counter that cannot be read
+  // skips the dispatch (fail closed).
   // The wallet cap is bumped LAST: bumpAnonRates stops at the first refusal, so
   // a global refusal (or a counter failure) no longer spends the wallet's one
-  // dispatch per 6 h with nothing sent.
+  // dispatch with nothing sent.
   const verdict = await bumpAnonRates([
     { bucket: "golazos_backfill:global", key: "*", limit: 300, windowSecs: 3600 },
-    { bucket: "golazos_backfill:wallet", key: wallet, limit: 1, windowSecs: 6 * 3600 },
+    { bucket: "golazos_backfill:wallet", key: wallet, limit: 1, windowSecs: 11 * 60 },
   ])
   if (!verdict.allowed) return
   // Runs inside after() (the caller), so it is awaited to completion rather than
@@ -1753,11 +1760,11 @@ export async function POST(req: NextRequest) {
       const gTotal = Number(gResult?.total_count ?? 0)
       const gRows = gMoments.map((m) => serverMomentToRow(m))
 
-      // Genuine miss → warm wmc for next time. Never on a populated wallet, so a
-      // repeated lookup of a real wallet doesn't re-trigger the walk each call.
+      // Genuine miss, or rows no finished read stands behind → read it. A wallet read once
+      // is never re-triggered by a repeated lookup (shouldQueueRead).
       // after(): the cap check is two DB round-trips; work left pending past the
       // response is not guaranteed to run on Vercel (2026-10-10 review).
-      if (gTotal === 0) after(() => (isPinnacle ? triggerPinnacleFirstRead(req, gWallet) : triggerGolazosBackfill(req, gWallet)))
+      after(() => (isPinnacle ? triggerPinnacleFirstRead(req, gWallet, gTotal) : triggerGolazosBackfill(req, gWallet, gTotal)))
 
       return NextResponse.json(
         {

@@ -32,7 +32,15 @@ vi.mock("@/lib/chains/flow/flow", () => ({ default: { query: async () => [] } })
 vi.mock("@/lib/chains/flow/topshot", () => ({ topshotGraphql: async () => ({}) }))
 vi.mock("@/lib/supabase", () => ({
   supabaseAdmin: {
-    from: () => ({}),
+    // wallet_backfill_state (was it ever read in full?) and pipeline_runs (is a read open?).
+    from: (t: string) => {
+      const g = globalThis as any
+      const answer = t === "wallet_backfill_state" ? { data: g.__scan ?? null, error: g.__scanError ?? null }
+        : t === "pipeline_runs" ? { data: g.__runs ?? [], error: null } : { data: [], error: null }
+      const b: any = { then: (res: (v: unknown) => unknown) => Promise.resolve(answer).then(res) }
+      for (const m of ["select", "eq", "in", "gte", "lt", "order", "limit", "maybeSingle"]) b[m] = () => b
+      return b
+    },
     // The durable dedup counter (2026-10-10) is keyed by bucket+key; everything
     // else is the wmc read.
     rpc: async (fn: string, args: any) => {
@@ -294,8 +302,37 @@ describe("POST /api/wallet-search — Disney Pinnacle reads the cache and queues
   })
   it("a wallet already held is served from the cache and queues nothing", async () => {
     ;(globalThis as any).__rate = {}
+    ;(globalThis as any).__scan = { last_scanned_at: new Date().toISOString(), last_found_count: 1 }
     const { res, calls } = await run("disney-pinnacle", ADDR, { moments: [moment()], total_count: 1 })
     expect((await res.json()).summary.totalMoments).toBe(1)
     expect(calls).toHaveLength(0)
+    ;(globalThis as any).__scan = null
+  })
+
+  // 2027-01-01: the finished-read record decides, so a read that died is retried and an empty wallet is left alone.
+  it.each(["disney-pinnacle", "laliga-golazos"])("%s: who gets a read", async (slug) => {
+    const g = globalThis as any
+    const now = Date.now()
+    const ago = (ms: number) => new Date(now - ms).toISOString()
+    const pipeline = slug === "disney-pinnacle" ? "pinnacle-first-read-heartbeat" : "wallet-backfill-golazos-heartbeat"
+    const none = { moments: [], total_count: 0 }
+    const some = { moments: [moment()], total_count: 1 }
+    const cases: Array<[string, unknown, unknown, unknown[], unknown, number]> = [
+      ["rows with no finished read on record are a part", some, null, [], null, 1],
+      ["a scan that found some, all expired since", none, { last_scanned_at: ago(60_000), last_found_count: 52 }, [], null, 1],
+      ["found empty an hour ago", none, { last_scanned_at: ago(3600_000), last_found_count: 0 }, [], null, 0],
+      ["found empty 7 hours ago", none, { last_scanned_at: ago(7 * 3600_000), last_found_count: 0 }, [], null, 1],
+      ["a read already open spends none of the hour's limit", none, null, [{ pipeline, started_at: ago(60_000) }], null, 0],
+      ["a record that cannot be read", none, null, [], { message: "timeout" }, 0],
+    ]
+    try {
+      for (const [what, rpc, scan, runs, error, want] of cases) {
+        Object.assign(g, { __rate: {}, __scan: scan, __runs: runs, __scanError: error })
+        expect((await run(slug, ADDR, rpc)).calls, what).toHaveLength(want)
+        if (want === 0) expect(Object.keys(g.__rate).filter((k) => k.includes("_backfill:")), what).toEqual([])
+      }
+    } finally {
+      Object.assign(g, { __scan: null, __runs: [], __scanError: null })
+    }
   })
 })

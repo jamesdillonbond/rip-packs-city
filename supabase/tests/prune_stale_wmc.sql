@@ -25,12 +25,17 @@
 --      nothing is a failed run (ok=false) — the daily 120 s slice must not read red while it
 --      drains a backlog, and must not read green when it made no progress (2026-12-13).
 --
+--   8. a row whose wallet + collection had a CLEAN walk inside 14 days is kept, however old its
+--      last_seen_at (2027-01-01): the walk saw it and a skip-cached walk does not stamp it. Without
+--      this an unsaved wallet walked twice kept only the rows its last walk added. Never for Candy,
+--      whose own proof rule (5) decides.
+--
 -- The per-wallet LOOP is also a correctness requirement rather than a style
 -- choice: a single set-based DELETE spanning >3 distinct wallets is blocked at
 -- runtime by rpc_guard_block_destructive on this table.
 --
 -- The function DDL below is VERBATIM from the committed migration
--- (supabase/migrations/20261214062158_audit_20261213_prune_stale_wmc_daily_120s_slices.sql),
+-- (supabase/migrations/20270101080752_audit_20270101_prune_keeps_what_a_clean_walk_saw.sql),
 -- whose body was verified byte-identical to live prod via prosrc md5 on
 -- 2026-08-15. __tests__/db-invariants-drift-guard.test.ts fails CI on drift.
 --
@@ -55,6 +60,14 @@ CREATE TABLE public.candy_collections (
   edition_prefix                    text,
   last_census_at                    timestamptz,
   last_census_clean_walk_started_at timestamptz
+);
+
+CREATE TABLE public.wmc_clean_walks (
+  wallet_address     text not null,
+  collection_id      uuid not null,
+  last_clean_walk_at timestamptz not null,
+  observed_count     integer,
+  PRIMARY KEY (wallet_address, collection_id)
 );
 
 CREATE TABLE public.seeded_wallets (
@@ -165,7 +178,14 @@ BEGIN
     LEFT JOIN unnest(v_candy_prefixes, v_candy_floors) AS f(edition_prefix, floor)
       ON w.collection_id = v_candy
      AND f.edition_prefix = regexp_replace(w.edition_key, ':[^:]*$', '')
+    LEFT JOIN public.wmc_clean_walks cw
+      ON cw.wallet_address = w.wallet_address AND cw.collection_id = w.collection_id
+     AND cw.collection_id <> v_candy AND cw.last_clean_walk_at >= now() - interval '14 days'
     WHERE w.last_seen_at < now() - interval '14 days'
+      -- 2027-01-01: a row that outlived a CLEAN walk was seen by it (the walk deletes what it did not see), and
+      -- a skip-cached walk does not say so in last_seen_at. Without this, the rows first cached over 14 days ago
+      -- went and only the ones the walk had added stayed: a 5,444-Moment Top Shot wallet walked 12-19 read 153.
+      AND cw.wallet_address IS NULL
       AND NOT EXISTS (
         SELECT 1 FROM seeded_wallets sw
         WHERE sw.wallet_address = w.wallet_address
@@ -200,7 +220,11 @@ BEGIN
         LEFT JOIN unnest(v_candy_prefixes, v_candy_floors) AS f(edition_prefix, floor)
           ON w.collection_id = v_candy
          AND f.edition_prefix = regexp_replace(w.edition_key, ':[^:]*$', '')
+        LEFT JOIN public.wmc_clean_walks cw
+          ON cw.wallet_address = w.wallet_address AND cw.collection_id = w.collection_id
+         AND cw.collection_id <> v_candy AND cw.last_clean_walk_at >= now() - interval '14 days'
        WHERE w.wallet_address = v_wallet
+         AND cw.wallet_address IS NULL
          AND w.last_seen_at < now() - interval '14 days'
          AND (w.collection_id IS DISTINCT FROM v_candy
               OR w.last_seen_at < CASE WHEN f.edition_prefix IS NOT NULL THEN f.floor ELSE v_candy_other_floor END)
@@ -436,6 +460,31 @@ SELECT _assert_eq(
 SELECT _assert_eq(
   (SELECT extra ->> 'wallets_not_reached' FROM public._pipeline_runs_log ORDER BY ctid DESC LIMIT 1), '0',
   'and zero wallets not reached');
+
+-- ── A clean walk is a sighting (2027-01-01) ────────────────────────────────────
+-- A 5,444-Moment Top Shot wallet walked 12-19 read 153: the walk re-stamps nothing it skips.
+INSERT INTO public.wmc_clean_walks (wallet_address, collection_id, last_clean_walk_at) VALUES
+  ('0xWALKED',  '95f28a17-224a-4025-96ad-adf8a4c63bfd', now() - interval '12 days'),
+  ('0xWHOLE',   '95f28a17-224a-4025-96ad-adf8a4c63bfd', now() - interval '12 days'),
+  ('0xLAPSED',  '95f28a17-224a-4025-96ad-adf8a4c63bfd', now() - interval '15 days'),
+  ('0xCWALKED', '209ade70-32c5-4470-bc7c-4793d660f713', now());
+UPDATE public.candy_collections SET last_census_at = now(), last_census_clean_walk_started_at = now();
+INSERT INTO public.wallet_moments_cache (wallet_address, moment_id, last_seen_at, collection_id, edition_key) VALUES
+  ('0xWALKED',  'w1', now() - interval '30 days', '95f28a17-224a-4025-96ad-adf8a4c63bfd', '1:1'),  -- seen by the walk -> kept
+  ('0xWALKED',  'w2', now() - interval '12 days', '95f28a17-224a-4025-96ad-adf8a4c63bfd', '1:2'),  -- added by it -> kept
+  ('0xWALKED',  'w3', now() - interval '30 days', 'dee28451-5d62-409e-a1ad-a83f763ac070', '9'),    -- another collection, no walk -> gone
+  ('0xWHOLE',   'w6', now() - interval '30 days', '95f28a17-224a-4025-96ad-adf8a4c63bfd', '1:1'),  -- nothing to delete -> not even a candidate
+  ('0xLAPSED',  'w4', now() - interval '30 days', '95f28a17-224a-4025-96ad-adf8a4c63bfd', '1:1'),  -- the walk itself is over 14 days old -> gone
+  ('0xCWALKED', 'w5', now() - interval '30 days', '209ade70-32c5-4470-bc7c-4793d660f713', 'c:walked:z'); -- Candy answers to its own proof -> gone
+SELECT _assert_eq((public.prune_stale_wmc() ->> 'stale_cache_deleted'), '5',
+  'a clean walk inside 14 days spares its own wallet and collection, nothing else (c4 and c8 go too: every census has now walked)');
+SELECT _assert_eq(
+  (SELECT extra ->> 'candidate_wallets' FROM public._pipeline_runs_log ORDER BY ctid DESC LIMIT 1), '4',
+  'a wallet with only spared rows is not a candidate, so it never spends the time budget');
+SELECT _assert_eq(
+  (SELECT string_agg(moment_id, ',' ORDER BY moment_id) FROM public.wallet_moments_cache WHERE moment_id LIKE 'w_'),
+  'w1,w2,w6',
+  'a walked wallet is kept whole, never only the rows its last walk added');
 
 SELECT '✓ prune_stale_wmc invariants pass' AS result;
 ROLLBACK;

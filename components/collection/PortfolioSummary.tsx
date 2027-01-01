@@ -110,8 +110,9 @@ type PortfolioSummaryProps = {
    * 2026-12-31: RPC is reading this wallet for the first time (or has not yet heard whether it holds
    * anything). Every figure is then a part of the wallet or a zero nobody measured, so the card shows
    * "—" and, when the chain's count is known, how far the read has got. `total` null = not known.
+   * `unread`: no read is running either (2027-01-01), so the dashes stand without a loading state.
    */
-  firstRead?: { total: number | null } | null
+  firstRead?: { total: number | null; unread?: boolean } | null
 }
 
 export default function PortfolioSummary(props: PortfolioSummaryProps) {
@@ -200,7 +201,7 @@ export default function PortfolioSummary(props: PortfolioSummaryProps) {
               staleCount={staleCount}
               staleUnknown={staleUnknown}
               collectionSlug={collectionSlug}
-              loading={walletSummaryLoading || reading !== null}
+              loading={walletSummaryLoading || (reading !== null && !reading.unread)}
               loadProgress={reading && reading.total ? {
                 loaded: Math.min(paginatedTotal, reading.total),
                 total: reading.total,
