@@ -12,6 +12,19 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-01 · 8:15 AM PT — 🗄 migration + 🖥 CODE — A wallet total is shown only when a finished read stands behind it, and the cache cleanup no longer cuts a wallet to its newest rows (Cowork cloud; Trevor "Keep going")
+
+- **Found:** the cleanup (`prune_stale_wmc`) deletes rows not re-stamped for 14 days, and a routine read does not re-stamp what it already holds. So an unsaved wallet read twice kept only the second read's additions. 40 Top Shot wallets were under 90 % of their last full read: one showed 153 Moments ($61) and holds 5,471, another 1 and 4,833. Same cause as #227, which exempted saved wallets only.
+- **Shipped (DB, live 12:07 AM PT):** `20270101080752`. A clean full read inside 14 days now counts as seeing every row that wallet keeps, so it expires whole. Pinned; five planted faults caught. First run 5:54 AM PT: ok, 126 wallets, 179,417 rows, 122 s.
+- **Shipped (code), the binder:**
+  - Top Shot and All Day: when the chain holds far more than is stored, the card waits at "—" and counts up. If nothing arrives in about a minute it shows the figures, labelled "Showing 153 of the 5,471 moments this wallet holds".
+  - Golazos, Pinnacle and All Day: a 0 shows as $0 only when a finished read found 0. If a first read failed, or the hourly limit refused it, the page says it has not been read and to search again in about 15 minutes. It used to settle on "$0".
+- **Shipped (code), the look-up:** a failed Golazos or Pinnacle read can be tried again after 11 minutes (was 6 hours), a half-stored wallet is queued too, and reloads no longer spend the 40-an-hour Pinnacle limit.
+- **Concierge:** a Golazos or Pinnacle wallet our last read found empty is called empty, with the date, instead of "reading it for the first time" on every ask.
+- **Not changed:** the rows already deleted come back at that wallet's next look-up, not before.
+- **Watch:** `binder-part-read` and `binder-first-read-unread` events; `weekly-wmc-prune` `candidate_wallets`.
+- **Revert:** `git revert` the code commit ("A wallet total needs a finished read behind it"); DB: re-apply `prune_stale_wmc` from `20261214062158`.
+
 ### 2027-01-01 · 1:15 AM PT — 🧾 DATA — Overnight pass: GREEN, Panini price-cut record +1,590, nothing else shipped (scheduled, cloud clone)
 
 - **Data (approved, focus 12-29 item 1):** ran `docs/pending-sql/20261229-fmv-restatements-panini-medium-trim.sql` as written; 242 → 1,832 rows, net −$39,072.36 (the 12-31 pass skipped it, so two days' worth). All Day and Golazos already complete.
