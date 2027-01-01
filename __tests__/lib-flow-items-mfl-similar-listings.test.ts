@@ -21,7 +21,11 @@ vi.mock("@/lib/supabase", () => {
 })
 vi.mock("@/lib/api/bounded-read", () => ({ boundedRead: (q: PromiseLike<unknown>) => q }))
 
+import { __resetSharedReads } from "@/lib/api/shared-read"
 import { readMflSimilarListings } from "@/lib/flow-items/read"
+
+// The walk time is kept in server memory between reads; each test starts without it.
+beforeEach(() => __resetSharedReads())
 
 const recent = () => new Date(Date.now() - 2 * 3600_000).toISOString()
 const row = (over: Record<string, unknown> = {}) => ({

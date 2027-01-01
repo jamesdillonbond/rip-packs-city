@@ -25,6 +25,7 @@ import { supabaseAdmin } from "@/lib/supabase"
 import { apiReadTimeoutMs } from "@/lib/api/bounded-read"
 import { withQueryDeadline } from "@/lib/analytics/rpc-with-retry"
 import { readPaniniProductName } from "@/lib/panini/product-name"
+import { readPaniniEditionRow } from "@/lib/panini/edition-row"
 import { PANINI_ASK_CONFIRMED_DAYS } from "@/lib/panini/edition-market"
 
 type RawRows = Record<string, unknown>[]
@@ -60,7 +61,7 @@ export interface PaniniOfferRow {
 export interface PaniniEditionOffers {
   /** Highest offers first; null = the read failed. */
   rows: PaniniOfferRow[] | null
-  /** Serials carrying a confirmed offer; null = the count failed (rows may still render). */
+  /** Serials carrying a confirmed offer; null = the read failed or came back without a count (rows may still render). */
   serialsWithOffer: number | null
 }
 
@@ -81,36 +82,25 @@ export function toOfferRow(r: Record<string, unknown>): PaniniOfferRow | null {
 
 export async function fetchPaniniEditionOffers(externalId: string, db: Db = supabaseAdmin): Promise<PaniniEditionOffers> {
   const since = new Date(Date.now() - PANINI_ASK_CONFIRMED_DAYS * 86_400_000).toISOString()
-  const base = () =>
+  // One request: the ten best offers AND how many cards carry one (2027-01-01; the count was a second request with the
+  // same filter, 37,600 a day).
+  const rowsRes = await withQueryDeadline<RawRows>(
     db.from("panini_card_serials")
-  const [rowsRes, countRes] = await Promise.all([
-    withQueryDeadline<RawRows>(
-      base()
-        .select("serial_number,mint_cap,best_offer_usd,offers_count:raw->>offers_count,price_usd,is_listed,owner,captured_at")
-        .eq("edition_external_id", externalId)
-        .gt("best_offer_usd", 0)
-        .gte("captured_at", since)
-        .order("best_offer_usd", { ascending: false })
-        .order("serial_number", { ascending: true })
-        .limit(PANINI_OFFERS_LIMIT),
-      "edition/panini-offers",
-      apiReadTimeoutMs(),
-    ).catch((e: unknown) => ({ data: null, error: e })),
-    withQueryDeadline<RawRows>(
-      base()
-        .select("sku", { count: "exact", head: true })
-        .eq("edition_external_id", externalId)
-        .gt("best_offer_usd", 0)
-        .gte("captured_at", since),
-      "edition/panini-offers-count",
-      apiReadTimeoutMs(),
-    ).catch((e: unknown) => ({ data: null, error: e, count: null })),
-  ])
+      .select("serial_number,mint_cap,best_offer_usd,offers_count:raw->>offers_count,price_usd,is_listed,owner,captured_at", { count: "exact" })
+      .eq("edition_external_id", externalId)
+      .gt("best_offer_usd", 0)
+      .gte("captured_at", since)
+      .order("best_offer_usd", { ascending: false })
+      .order("serial_number", { ascending: true })
+      .limit(PANINI_OFFERS_LIMIT),
+    "edition/panini-offers",
+    apiReadTimeoutMs(),
+  ).catch((e: unknown) => ({ data: null, error: e }))
   const rows = rowsRes.error
     ? null
     : ((rowsRes.data ?? []) as Record<string, unknown>[]).map(toOfferRow).filter((x): x is PaniniOfferRow => x !== null)
-  const c = (countRes as { count?: unknown }).count
-  return { rows, serialsWithOffer: countRes.error || typeof c !== "number" ? null : c }
+  const c = (rowsRes as { count?: unknown }).count
+  return { rows, serialsWithOffer: rowsRes.error || typeof c !== "number" ? null : c }
 }
 
 // ── Holders (counts only) ───────────────────────────────────────────────────
@@ -259,13 +249,9 @@ export async function fetchPaniniProductPacks(
 export async function fetchPaniniEditionPacks(externalId: string, db: Db = supabaseAdmin): Promise<PaniniEditionPacks> {
   const failed: PaniniEditionPacks = { packs: null, productName: null, stillInPacks: null, fotlExclusive: false, productSetId: null }
   try {
-    const ed = await withQueryDeadline<RawRows>(
-      db.from("panini_editions").select("product_set_id,still_in_packs,is_fotl_exclusive").eq("external_id", externalId).limit(1),
-      "edition/panini-packs-edition",
-      apiReadTimeoutMs(),
-    )
+    const ed = await readPaniniEditionRow(externalId, db)
     if (ed.error) return failed
-    const e = ((ed.data ?? []) as Record<string, unknown>[])[0]
+    const e = (ed.data ?? [])[0]
     const stillInPacks = e ? num(e.still_in_packs) : null
     const fotlExclusive = e?.is_fotl_exclusive === true
     const productSetId = e ? num(e.product_set_id) : null

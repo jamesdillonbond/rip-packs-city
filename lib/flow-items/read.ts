@@ -9,6 +9,7 @@ import { supabaseAdmin } from "@/lib/supabase"
 // `{ ok: false }` and their callers do not log it (lib/api/logged-bounded-read.ts).
 import { loggedBoundedRead as boundedRead } from "@/lib/api/logged-bounded-read"
 import { isPageBeyondTheEnd } from "@/lib/api/page-beyond-the-end"
+import { sharedRead } from "@/lib/api/shared-read"
 import { ageNow, type AgeNow } from "@/lib/flow-items/mfl-season"
 import { BALLERZ_COLLECTION_ID, MFL_COLLECTION_ID, isTransferSale, type FlowItemKind } from "@/lib/flow-items/registry"
 import { PLAYER_COMPS_STALE_CEILING_MS, PLAYER_COMPS_STORED_DAYS, readStoredPlayerComps, type StoredPlayerComps } from "@/lib/flow-items/player-comps-store"
@@ -17,6 +18,32 @@ import { PLAYER_COMPS_STALE_CEILING_MS, PLAYER_COMPS_STORED_DAYS, readStoredPlay
 const db = supabaseAdmin as any
 
 export type Read<T> = { ok: true; value: T } | { ok: false; error: string }
+
+// ── Answers every MFL Player page shares (2027-01-01) ──────────────────────────────────────
+// Each render asked for all three again, 76,500 requests a day apiece. None is about the Player: a season turns every
+// few weeks, the listings walk finishes about once a day, and the rating tally is a stored table. lib/api/shared-read.ts
+// keeps a good answer only; an empty or failed read is asked again by the next page.
+export const MFL_SHARED_TTL_MS = 10 * 60_000
+/** Shorter: the pages print this time beside listings read at that moment. An old stamp can only understate how fresh they are. */
+export const MFL_WALK_TTL_MS = 5 * 60_000
+
+const mflLastAgeTurn = () =>
+  sharedRead("mfl-last-age-turn", MFL_SHARED_TTL_MS, () => boundedRead(db.rpc("get_mfl_last_age_turn", { p_min_players: 200 }), "flow-items/mfl-last-age-turn"), (d) => typeof d === "string")
+
+const mflListingsWalk = () =>
+  sharedRead(
+    "mfl-listings-walk",
+    MFL_WALK_TTL_MS,
+    () => boundedRead(db.from("mfl_open_listings_cache").select("walk_finished_at").order("walk_finished_at", { ascending: false }).limit(1), "flow-items/mfl-listings-cache-walk"),
+    (d) => Array.isArray(d) && typeof d[0]?.walk_finished_at === "string",
+  )
+
+/** One key per rating: a whole number from 0 to 100, or it is asked directly. */
+const mflRatingRarity = (overall: number) => {
+  const ask = () => boundedRead(db.rpc("get_mfl_rating_rarity", { p_overall: overall }), "flow-items/mfl-rating-rarity")
+  if (!Number.isInteger(overall) || overall < 0 || overall > 100) return ask()
+  return sharedRead(`mfl-rating-rarity:${overall}`, MFL_SHARED_TTL_MS, ask, (d) => d !== null && typeof d === "object" && Number((d as Record<string, unknown>).players_read) > 0)
+}
 
 // A counted range past the end is an empty page, not a failed read: lib/api/page-beyond-the-end.ts.
 export { isPageBeyondTheEnd }
@@ -1485,7 +1512,7 @@ export async function readPlayerAge(playerId: number, now: number = Date.now()):
   try {
     const [ageRes, turnRes] = await Promise.all([
       boundedRead(db.from("mfl_player_api").select("age,read_at").eq("player_id", playerId).maybeSingle(), "flow-items/player-age"),
-      boundedRead(db.rpc("get_mfl_last_age_turn", { p_min_players: 200 }), "flow-items/mfl-last-age-turn"),
+      mflLastAgeTurn(),
     ])
     if (ageRes.error) return { ok: false, error: String(ageRes.error.message ?? ageRes.error) }
     const d = ageRes.data as { age: number | null; read_at: string } | null
@@ -1608,7 +1635,7 @@ export interface RatingRarity {
 
 export async function readMflRatingRarity(overall: number): Promise<Read<RatingRarity>> {
   try {
-    const { data, error } = await boundedRead(db.rpc("get_mfl_rating_rarity", { p_overall: overall }), "flow-items/mfl-rating-rarity")
+    const { data, error } = await mflRatingRarity(overall)
     if (error || !data || typeof data !== "object") return { ok: false, error: String(error?.message ?? "no data") }
     const d = data as Record<string, unknown>
     const n = (v: unknown): number | null => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v))
@@ -1925,7 +1952,7 @@ export interface MflSimilarListings {
 export async function readMflSimilarListings(playerId: number, limit = 8): Promise<Read<MflSimilarListings | null>> {
   try {
     const [fresh, rowsRes] = await Promise.all([
-      boundedRead(db.from("mfl_open_listings_cache").select("walk_finished_at").order("walk_finished_at", { ascending: false }).limit(1), "flow-items/mfl-listings-cache-walk"),
+      mflListingsWalk(),
       boundedRead(db.rpc("get_mfl_similar_listings", { p_player_id: playerId, p_limit: limit }), "flow-items/mfl-similar-listings"),
     ])
     if (fresh.error) return { ok: false, error: String(fresh.error.message ?? "read failed") }
@@ -2095,7 +2122,7 @@ export async function readMflTopBuyers(days = 7, limit = 10): Promise<Read<MflTo
 /** When MFL's latest season turn started (get_mfl_last_age_turn, 2026-12-11). ok + null = no turn seen since the age log began. */
 export async function readMflLastAgeTurn(): Promise<Read<string | null>> {
   try {
-    const { data, error } = await boundedRead(db.rpc("get_mfl_last_age_turn", { p_min_players: 200 }), "flow-items/mfl-last-age-turn")
+    const { data, error } = await mflLastAgeTurn()
     if (error) return { ok: false, error: String(error.message ?? "read failed") }
     return { ok: true, value: typeof data === "string" ? data : null }
   } catch (e) {

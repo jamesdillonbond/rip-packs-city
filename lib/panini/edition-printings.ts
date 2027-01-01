@@ -19,6 +19,7 @@
 import { supabaseAdmin } from "@/lib/supabase"
 import { apiReadTimeoutMs } from "@/lib/api/bounded-read"
 import { withQueryDeadline } from "@/lib/analytics/rpc-with-retry"
+import { readPaniniEditionRow } from "@/lib/panini/edition-row"
 
 const PANINI_COLLECTION_ID = "d1a0a7f5-609a-49f4-a1a7-4eaac55b020b"
 
@@ -116,11 +117,7 @@ export async function fetchPaniniPrintings(
   const db: Db = injected ?? supabaseAdmin
   if (!paniniCardNumber(externalId)) return { ok: true, printings: [] }
   try {
-    const self = await withQueryDeadline<Array<{ product_set_id: number | null; player_name: string | null }>>(
-      db.from("panini_editions").select("product_set_id,player_name").eq("external_id", externalId).limit(1),
-      "edition/panini-printings-self",
-      apiReadTimeoutMs(),
-    )
+    const self = await readPaniniEditionRow(externalId, db)
     if (self.error) return { ok: false, printings: [] }
     const row = (self.data ?? [])[0]
     if (!row || row.product_set_id == null || !row.player_name) return { ok: true, printings: [] }

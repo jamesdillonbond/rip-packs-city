@@ -6,7 +6,8 @@ vi.mock("@/lib/supabase", () => ({
 }))
 
 import { supabaseAdmin } from "@/lib/supabase"
-import { JOIN_WITHIN_MS, PRODUCT_NAME_TTL_MS, readPaniniProductName } from "@/lib/panini/product-name"
+import { JOIN_WITHIN_MS } from "@/lib/api/shared-read"
+import { PRODUCT_NAME_TTL_MS, readPaniniProductName } from "@/lib/panini/product-name"
 
 let id = 1000 // a fresh product per test: the memory is the module's
 beforeEach(() => { st.calls = 0; st.next = []; id++; vi.useRealTimers() })
