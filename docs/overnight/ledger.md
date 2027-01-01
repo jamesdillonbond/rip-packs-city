@@ -26,11 +26,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **Reported on X** by @TopShotHotShot1: an All Day binder for `crypto_moon` reading Collection value $0, Moments 0. The wallet holds 10,603 Moments ($3,825). His search at 6:02 PM PT started RPC's first walk of it, which took 70 s.
 - **Three faults.** The "Reading this wallet…" note was up, but the value card under it printed the zeros and the table said "No moments found". The first rows to land counted as finished, so his reload 40 s later showed 5,800 as the whole. `/api/wallet-summary` edge-cached a mid-walk answer (6,200 Moments, $2,259; 5 min fresh, 6 h stale), still served 13 minutes on.
 - **Shipped.** `lib/wallet-search/first-read.ts`: a first read is an open walk heartbeat AND no cached row older than it, so routine re-walks stay cached. Top Shot and All Day. `/api/wallet-summary` then answers `first_read: true` with `no-store`. The binder shows "—" with progress against the chain's count, and the table "Reading this wallet…", until the walk ends, through a reload too.
+- **Second commit, from the live check at 390 px:** the list answers about a second before the summary, so a reload mid-read flashed "$1,022 · 1,200 Moments" on a 2,231-Moment wallet. `lib/wallet-search/first-read-memory.ts` has the tab remember the open read for 11 minutes, so the card starts at "reading".
 - **Scale:** over 31 days outside visitors met this 28 times; 6 filled while they were still on the page.
 - **Cost:** one indexed `pipeline_runs` read per uncached summary (6 blocks, 2.6 ms measured).
 - **Not covered:** a Golazos wallet's first read (its look-up returns no chain count to announce).
 - **Watch:** `binder-first-read-filled` against `binder-first-read-pending`.
-- **Revert:** `git revert` "A wallet still being read says so instead of showing $0".
+- **Revert:** `git revert` "A reload during a wallet's first read no longer flashes a part total", then "A wallet still being read says so instead of showing $0".
 
 ### 2026-12-31 · 7:14 PM PT — Three jobs moved off the minutes the insights refresh runs in, where visitor reads were slowest (schedule only)
 
