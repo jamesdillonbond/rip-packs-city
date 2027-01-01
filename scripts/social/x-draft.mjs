@@ -280,32 +280,26 @@ async function mon() {
   // official X account (Panini as "@PaniniAmerica Blockchain" — Trevor, 11-27: "to clearly differentiate
   // physical vs digital"); the count line leads with 💰.
   const head = `This past week's top ${top.length} sales, ${mdPT(new Date(now.getTime() - 7 * 86400000))}-${mdPT(now)} 📈`
-  const tail = over > top.length ? [``, `💰${over} sales cleared ${usd(BIG_SALE_USD)} in the last 7 days.`] : []
+  const tail = over > 0 ? [``, `💰 ${over} sales cleared ${usd(BIG_SALE_USD)} in the last 7 days`] : []
   const unnamed = top.map((r, i) => (buyerOf(r) ? null : i + 1)).filter(Boolean)
-  // EVERY LINE GETS ITS TEAM'S HASHTAG (Trevor, 12-07: "make sure we have team hashtags"). A line with
-  // none is a warning the task must resolve: Panini and Candy cards carry no team in RPC's data
-  // (12-07: two Wembanyama Panini cards went out without #PorVida), and a team Trevor has not confirmed
-  // a hashtag for (12-07: Minnesota Lynx) gets none until he does. The hashtag is for the team on the
-  // card itself (Trevor, 11-27), from TEAM_HASHTAG only — never a guessed one.
-  const untagged = top
-    .map((r, i) => (r.team_name && TEAM_HASHTAG[r.team_name] ? null : `#${i + 1} ${r.player_name ?? "?"} (${r.team_name ?? `no team in RPC data — ${coll(r.collection)} card; read the team off the card`})`))
-    .filter(Boolean)
   return {
     title: "The week's top sales",
     link,
     long_form: true,
-    facts: { window: "trailing 7 days", sales_on_board: rows.length, over_1k: over, top },
-    draft: [head, "", ...lines, ...tail].join("\n"),
+    facts: { window: "trailing 7 days", sales_on_board: rows.length, over_1k: over, top, list_lines: lines },
+    // SHORT POST, THE IMAGE CARRIES THE LIST (Trevor, 01-01: "our posts were too wordy and most of the
+    // info was in the graphic already" — he posted the 01-01 Panini top 10 and rookie top 10 as the
+    // headline and the summary line only). The ten lines stay in facts.list_lines for checking against
+    // the image; buyers with a confirmed handle are tagged IN THE PHOTO (photo_tags), not in the text.
+    draft: [head, ...tail].join("\n"),
+    photo_tags: [...new Set(top.map(buyerOf).filter((b) => b && X_HANDLES[b.toLowerCase()]).map((b) => `@${X_HANDLES[b.toLowerCase()]}`))],
     reply: [{ n: 2, of: 2, text: `Every sale on the board 👇\n${link}` }],
     thread_fallback: thread(lines, `${head}\n`, "").map((text, i, all) => ({ n: i + 1, of: all.length, text, len: xLength(text) })),
     buyers_untagged: [...new Set(top.map(buyerOf).filter((b) => b && !X_HANDLES[b.toLowerCase()]))],
     warnings_extra: [
       ...uncatWarnings,
-      ...(untagged.length
-        ? [`no team hashtag on ${untagged.join("; ")} — add the confirmed one from TEAM_HASHTAG for the team on the card, or tell Trevor the team has none confirmed`]
-        : []),
       ...(unnamed.length
-        ? [`no username for the buyer of #${unnamed.join(", #")} (wallet only) — the line names no buyer; never post the address`]
+        ? [`no username for the buyer of #${unnamed.join(", #")} (wallet only) — the image names no buyer; never post the address`]
         : []),
     ],
   }
@@ -444,7 +438,6 @@ async function wed(ctx) {
   const warnings = []
   const lines = rows.map((r) => {
     const tag = TEAM_HASHTAG[r.team_name]
-    if (!tag) warnings.push(`no confirmed hashtag for ${r.team_name ?? "unknown team"} (${r.player_name}) — line has none; ask Trevor`)
     const ask = r.rd_low_ask != null ? ` · low ask ${askUsd(r.rd_low_ask)}` : ""
     return `${r.rank}. ${r.player_name} — ${usd(r.gmv_usd)} · ${int(r.sales)} sales${ask}${tag ? ` ${tag}` : ""}`
   })
@@ -465,7 +458,7 @@ async function wed(ctx) {
   const espn_check = await espnSeasonCheck(rows, warnings)
   const t = d.totals ?? {}
   const head = `The 2026 rookie class on @NBATopShot: top ${rows.length} by sales since release 📈`
-  const tail = `All ${int(t.players)} rookies: ${usd(t.gmv_usd)} across ${int(t.sales)} sales.`
+  const tail = `⭐All ${int(t.players)} rookies: ${usd(t.gmv_usd)} across ${int(t.sales)} sales`
   return {
     title: "Rookie class top 10",
     link,
@@ -474,7 +467,9 @@ async function wed(ctx) {
       totals: t, top: rows, latest_sale_at: d.meta?.latest_sale_at, stats_through: d.meta?.stats_through, espn_check,
       low_asks_read: askTimes.length ? { oldest_pt: ptTime(askTimes.reduce((a, b) => (a < b ? a : b))), newest_pt: ptTime(askTimes.reduce((a, b) => (a > b ? a : b))) } : null,
     },
-    draft: [head, "", ...lines, "", tail].join("\n"),
+    // Headline + class total only; the image carries the ten players (Trevor, 01-01, as on Monday).
+    draft: [head, "", tail].join("\n"),
+    list_lines: lines,
     reply: [{ n: 2, of: 2, text: `See the full 2026 rookie class here 👇\n${link}` }],
     warnings_extra: warnings,
   }

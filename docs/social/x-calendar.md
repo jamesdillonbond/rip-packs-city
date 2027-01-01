@@ -93,6 +93,16 @@ A source that could not be read is named in `warnings` and `facts.collections_un
 
 ### The week's top 10 sales (Monday) — Trevor's format, 11-09
 
+**Since 01-01: headline and summary line only, with the image carrying the list** (Trevor, 01-01: "our posts were too wordy and most of the info was in the graphic already"). First posted this way: the Panini top sales since Flawless World Cup drop day, https://x.com/rippackscity/status/2139103351791046818 (archive `docs/social/posts/2027-01-01-panini-top-sales/`):
+
+```
+This past week's top 10 sales, 12/25-1/1 📈
+
+💰 41 sales cleared $1,000 in the last 7 days
+```
+
+The ten lines below are no longer posted. `x-draft.mjs` keeps them in `facts.list_lines` so each can be checked against the image. Buyers with a confirmed handle are **tagged in the photo** (`photo_tags`), not in the text; the image still names every buyer by marketplace username. Team hashtags left the post along with the lines. *The format below is superseded for the text; it still describes what the image carries.*
+
 One long post with the top-10 image attached and no link, then the link as a reply (`reply[]`), as on Sunday. First one posted: https://x.com/rippackscity/status/2119935610509222119 (Mon 11-09 afternoon PT). 11-23 (first with confirmed buyer handles and a team hashtag): https://x.com/rippackscity/status/2125065405966537203, archive `docs/social/posts/2026-11-23/`.
 
 ```
@@ -112,6 +122,16 @@ This past week's top 10 sales, 11/2-11/9 📈
 - **Buyer names are shown in full** (Trevor, 12-07: "double check the users that don't seem full"). The image shrinks a long username to fit its card instead of cutting it with "…"; one that still will not fit is a warning. Names that look auto-generated (`flamboyant_mangosteens7204`, `user72075696`) are those collectors' real Dapper usernames — 12-07 each one was re-read live from Dapper (Atlas profile search) and mapped back to the buyer's wallet.
 
 ### The 2026 rookie class top 10 (Wednesday) — Trevor's format, 11-14
+
+**Since 01-01: headline and class total only** (Trevor, 01-01, as on Monday). Posted: https://x.com/rippackscity/status/2139112140271481060 (archive `docs/social/posts/2027-01-01-rookie-top10/`):
+
+```
+The 2026 rookie class on @NBATopShot: top 10 by sales since release 📈
+
+⭐All 53 rookies: $333,684 across 12,133 sales
+```
+
+The ten lines (low asks, hashtags) are in the output's `list_lines` for checking against the image only. *The format below is superseded for the text.*
 
 ```
 The 2026 rookie class on @NBATopShot: top 10 by sales since release 📈

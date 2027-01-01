@@ -12,6 +12,9 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-01 · 1:37 PM PT — 📝 social — Monday and Wednesday X drafts are now headline + summary line only; the image carries the list (Trevor, X draft session)
+- `scripts/social/x-draft.mjs` (`mon`/`wed`: draft = head + tail, the lines kept in `list_lines`, buyers in `photo_tags`, the per-line hashtag warnings gone) + `docs/social/x-calendar.md`. Revert: `git revert` the commit "social: short Monday/Wednesday posts".
+
 ### 2027-01-01 · 1:34 PM PT — 📝 docs — X rookie top-10 post archived (Trevor posted 1:30 PM PT)
 - `docs/social/posts/2027-01-01-rookie-top10/` (README + posted image): Origins-standard art and low asks, all verified on Top Shot 1:27 PM PT. Revert: git rm the folder.
 
