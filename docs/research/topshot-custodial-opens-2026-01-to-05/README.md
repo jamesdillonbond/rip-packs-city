@@ -2,11 +2,11 @@
 
 Every delivery of Top Shot Moments from Dapper's delivery accounts to a collector where the transaction
 has no `PackNFT.Opened`. Public chain data, read from Flow's public access node on 2027-01-01.
-Loaded into `public.topshot_custodial_deliveries` (migration `20270101232744`).
+Loaded into `public.topshot_custodial_deliveries` (migration `20270101234126`).
 
 - **Range:** blocks 137,650,000 to 151,649,999 (2026-01-01 to 2026-05-15 PT).
 - **Counts:** 333,597 deliveries, 923,284 Moments, 13,312 wallets.
-  - `p` pack 331,160 · `a` Trade-In Auction win 1,475 · `m` sent by hand 951 · `b` one bulk transfer 11
+  - `p` pack 331,160 · `a` Trade-In Auction win 1,475 · `m` sent by hand 951 · `b` bulk transfers 11 (five wallets)
 
 ## Files
 
