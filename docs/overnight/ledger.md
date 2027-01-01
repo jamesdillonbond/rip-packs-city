@@ -12,6 +12,17 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-31 · 8:29 PM PT — 🗄 migration + 🖥 CODE — Looking up a Pinnacle wallet RPC has never read now reads it, names its pins and prices them (Cowork cloud; Trevor "Yes")
+
+- **Found:** signed out, a never-read Pinnacle wallet showed "$0 · 0 Pins" for good. `/api/wallet-search` refused Pinnacle (400) and nothing else a visitor can reach queues its walk. 394 of the 442 wallets that bought a pin in 60 days were unread.
+- **A walk alone was not enough:** it writes no pin identity and no price. Those come from the hourly :37 lane and the :09 job, so the card would have read "$0 · 2,333 Pins" for up to 90 minutes.
+- **Shipped (DB, live):** `20270101041602`, new `fill_pinnacle_wallet_pins(text, jsonb)`, service_role only: names and prices one wallet's pins in one write each. Pinned; three planted faults caught.
+- **Shipped (code):** `/api/wallet-search` serves Pinnacle from the cache like Golazos and queues one first read on a miss (one per wallet per 6 h, 40 an hour in all). `/api/wallet-backfill-pinnacle` takes `first_read`: walk, `lib/pinnacle/first-read.ts`, then a `pinnacle-first-read` terminal row, which the binder waits on. Its notes count pins.
+- **Concierge:** for Golazos and Pinnacle it repeated the look-up's 0 as the owned count. It now says the wallet is being read.
+- **Not covered:** UFC Strike, signed out (market closed; its scan is members-only).
+- **Watch:** `pinnacle-first-read` rows with `ok = false`; `unresolvable` in their `extra`.
+- **Revert:** `git revert` "Looking up an unread Pinnacle wallet reads, names and prices it", then `DROP FUNCTION public.fill_pinnacle_wallet_pins(text, jsonb);`
+
 ### 2026-12-31 · 7:59 PM PT — 🖥 CODE — A Golazos wallet RPC has never read no longer settles on "$0 · 0 Moments" (Cowork cloud; Trevor "Yes")
 
 - **Follow-up to tonight's Top Shot / All Day fix.** Golazos' look-up (`/api/wallet-search`) reads only the cache, then queues the walk, so a never-read wallet's 0 was shown as final and the page never looked again.
