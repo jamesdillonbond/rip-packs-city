@@ -12,6 +12,9 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-01 · 12:57 PM PT — 📝 docs — Panini top-sales post (since Flawless drop day) archived, with its post link (Trevor, X draft session)
+- `docs/social/posts/2027-01-01-panini-top-sales/` (README, image, items.json). Revert: git rm the folder.
+
 ### 2027-01-01 · 12:58 PM PT — 📝 social — X images find a Panini card's sold-serial art on its own store page when the usual URL 403s (Trevor, X draft session)
 - `scripts/social/x-image.mjs` `paniniSoldArt()` (Monday + big-sale images); note in `docs/social/x-calendar.md`. Verified: the Messi Prizm Gold #7/10 big-sale image now shows 7/10 (it had fallen back to serial 1's art). Revert: `git revert` the commit "social: Panini sold-serial art from the card page".
 
