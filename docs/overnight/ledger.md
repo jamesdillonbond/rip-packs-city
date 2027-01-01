@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-01 · 8:37 AM PT — 🖥 CODE — Follow-up: a part-stored wallet no longer shows its small total for the two seconds before the chain answers (Cowork cloud; Trevor "Yes")
+
+- **Checked live** (390 px, signed out) after `3f1b594`: a wallet stored at 153 of 5,471 Moments went to "—", counted up, and finished whole at 5,471 / $4,841 (was $61). But "$61 · 153" stood for about 2 s first, and again on a reload.
+- **Shipped:** `/api/wallet-summary` adds `maybe_part` on Top Shot and All Day when under 90 % of the last full read is stored, and is not edge-cached then. The card holds at "—" until the look-up brings the chain's count: far more, and it waits for the rest; about the same (the collector sold), and the figures show; no answer, and they show with a note that there may be more. Three planted faults caught.
+- **Not ours:** one reload in the check never finished loading. Vercel's bot protection had refused some script files to the test browser (`x-vercel-mitigated: challenge`), as on 12-23.
+- **Revert:** `git revert` the code commit ("Hold a suspected part total until the chain answers").
+
 ### 2027-01-01 · 8:15 AM PT — 🗄 migration + 🖥 CODE — A wallet total is shown only when a finished read stands behind it, and the cache cleanup no longer cuts a wallet to its newest rows (Cowork cloud; Trevor "Keep going")
 
 - **Found:** the cleanup (`prune_stale_wmc`) deletes rows not re-stamped for 14 days, and a routine read does not re-stamp what it already holds. So an unsaved wallet read twice kept only the second read's additions. 40 Top Shot wallets were under 90 % of their last full read: one showed 153 Moments ($61) and holds 5,471, another 1 and 4,833. Same cause as #227, which exempted saved wallets only.
