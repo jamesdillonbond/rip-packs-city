@@ -4,11 +4,13 @@
 // record a walk leaves only when it read the whole wallet.
 
 import { readCollectionScanState } from "@/lib/insights/squeeze-check"
+import { loggedBoundedRead } from "@/lib/api/logged-bounded-read"
 import { isFirstReadInProgress } from "@/lib/wallet-search/first-read"
 
 const GOLAZOS = "06248cc4-b85f-47cd-af67-1855d14acd75"
 const PINNACLE = "7dd9dd11-e8b6-45c4-ac99-71331f959714"
 const ALL_DAY = "dee28451-5d62-409e-a1ad-a83f763ac070"
+const TOP_SHOT = "95f28a17-224a-4025-96ad-adf8a4c63bfd"
 
 /**
  * No finished read stands behind what the cache holds (2027-01-01): a 0 is then "not read", and a count is a part.
@@ -26,6 +28,25 @@ export async function isUnread(client: any, wallet: string, collectionId: string
   const scan = await readCollectionScanState(client, wallet, collectionId, "first-read").catch(() => null)
   if (!scan || scan.index_state === "unknown") return false
   return held === 0 ? scan.index_state !== "empty" : scan.last_scanned_at === null
+}
+
+/**
+ * Top Shot and All Day: is far less stored than our last finished read found? A hint, never a verdict: a collector who
+ * sold since looks the same, so the page holds its figures only until the look-up brings the chain's count (~2 s).
+ * Without it a part-stored wallet still flashed "$61 · 153 Moments" for those seconds.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function isFarShortOfLastRead(client: any, wallet: string, collectionId: string, held: number): Promise<boolean> {
+  if (held <= 0 || (collectionId !== TOP_SHOT && collectionId !== ALL_DAY)) return false
+  try {
+    const { data, error } = await loggedBoundedRead(
+      client.from("wallet_backfill_state").select("last_found_count").eq("wallet_address", wallet).eq("collection_id", collectionId).maybeSingle(),
+      "first-read/last_found_count",
+    )
+    return !error && held < Number((data as { last_found_count?: number | null } | null)?.last_found_count ?? 0) * 0.9
+  } catch {
+    return false
+  }
 }
 
 /** Re-ask about a wallet our last scan found empty at most this often. */

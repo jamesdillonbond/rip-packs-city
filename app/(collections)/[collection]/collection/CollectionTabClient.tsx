@@ -787,7 +787,8 @@ function WalletMomentsBody() {
   // The edge ignores a no-cache request, so only a different address gets past it.
   // Resolves to where the wallet's read stands and the count behind the card (no view filter): "reading" = its first read is
   // running, "unread" = none is and none ever finished, "done" = the figures are the wallet's. null = this answered nothing.
-  function loadWalletSummary(trimmed: string, changed = false): Promise<{ state: "reading" | "unread" | "done"; total: number | null } | null> {
+  // maybePart: far less is stored than our last full read found, so the chain's count decides before a figure shows.
+  function loadWalletSummary(trimmed: string, changed = false): Promise<{ state: "reading" | "unread" | "done"; total: number | null; maybePart: boolean } | null> {
     setWalletSummaryLoading(true)
     const summaryCollectionId = ownLookup(COLLECTION_UUID_BY_SLUG, collectionSlug) ?? ""
     // hydration-safe: runs after a search or a live check, only makes a request address, never rendered
@@ -842,6 +843,7 @@ function WalletMomentsBody() {
         return {
           state: json.first_read === true ? "reading" as const : json.unread === true ? "unread" as const : "done" as const,
           total: typeof json.total_moments === "number" ? json.total_moments : null,
+          maybePart: json.maybe_part === true,
         }
       })
       .catch(function() { return null })
@@ -1284,6 +1286,11 @@ function WalletMomentsBody() {
         if (totalCount === 0 || lastSearchedRef.current !== trimmed) return
         // "unread": a first read died part-way. The look-up below queues another.
         if (read?.state !== "reading" && read?.state !== "unread") {
+          // The look-up below settles it, one way or the other.
+          if (read?.maybePart && asksChain) {
+            setFirstRead(function(prev) { return prev ?? { total: null } })
+            return
+          }
           // Finished since this tab last looked (or this read failed): the card may show what it has.
           setFirstRead(null)
           forgetFirstRead(collectionSlug, trimmed)
@@ -1300,6 +1307,14 @@ function WalletMomentsBody() {
       // Skipped for a Solana collection (Candy, 2026-12-06): the route answers a base58 address 400, so
       // every Candy binder load made one failing request. Its totals come from /api/wallet-summary.
       if (asksChain) {
+        // The chain's count did not come, so a suspected part is shown as what it is: what is stored.
+        const settleUnchecked = function() {
+          void summaryRead.then(function(read) {
+            if (totalCount === 0 || !read?.maybePart || lastSearchedRef.current !== trimmed) return
+            setFirstRead(null)
+            setChainReadNote("Showing what we have stored for this wallet. We couldn't check it against the blockchain just now, so it may hold more.")
+          })
+        }
         const walletSearchBody: Record<string, unknown> = { input: trimmed, offset: 0, limit: 50, collection: collectionSlug }
         if (collectionSlug === "nba-top-shot" && view.leagueFilter !== "all") walletSearchBody.league = view.leagueFilter
         fetch("/api/wallet-search", {
@@ -1311,7 +1326,8 @@ function WalletMomentsBody() {
           .then(function(json: WalletSearchResponse | null) {
             // A slower response for a wallet the user has since replaced must not land on the new one.
             // (A failed chain read leaves the card at "—": nothing cached and nothing heard is not a zero.)
-            if (!json || lastSearchedRef.current !== trimmed) return
+            if (!json) { settleUnchecked(); return }
+            if (lastSearchedRef.current !== trimmed) return
             setSummary(json.summary)
             // First look at an unwalked wallet: the chain holds moments the cache has none of yet.
             // The server queued the walk (wallet-search after()); followFirstRead re-reads on a backoff.
@@ -1327,9 +1343,15 @@ function WalletMomentsBody() {
             }
             // 2027-01-01: some of the wallet is stored and the chain holds far more (one read 153 Moments, $61, of
             // 5,471). The look-up queued the rest. Against the card's own count, never the list's (it may be filtered).
+            if (totalCount > 0 && chainTotal === 0) settleUnchecked()
             if (totalCount > 0 && chainTotal > 0) {
               void summaryRead.then(function(read) {
-                if (lastSearchedRef.current !== trimmed || read?.state !== "done" || read.total === null || read.total >= chainTotal * 0.9) return
+                if (lastSearchedRef.current !== trimmed || read?.state !== "done" || read.total === null) return
+                if (read.total >= chainTotal * 0.9) {
+                  // Whole after all: the collector sold since our last full read.
+                  if (read.maybePart) { setFirstRead(null); forgetFirstRead(collectionSlug, trimmed) }
+                  return
+                }
                 setFirstRead({ total: chainTotal })
                 rememberFirstRead(collectionSlug, trimmed, chainTotal)
                 setChainReadNote("Reading the rest of this wallet — " + read.total.toLocaleString("en-US") + " of " + chainTotal.toLocaleString("en-US") + " " + unitWord + " in so far. Its value appears when the read finishes; no need to search again.")
@@ -1355,7 +1377,7 @@ function WalletMomentsBody() {
             // deprecated — /profile reads live per-collection numbers from
             // get_wallet_collection_stats instead, so no patch is needed here.
           })
-          .catch(function() {})
+          .catch(settleUnchecked)
       }
 
       // Fire-and-forget: fetch sets data for "close to completing" callout.

@@ -629,6 +629,38 @@ describe("CollectionTabClient — a failed wallet read must not read as an empty
     }
   })
 
+  // 2027-01-01, seen live: "$61 · 153 Moments" stood for 2 s until the chain's count arrived.
+  it.each([
+    { chain: 5471, then: JSON.stringify({ total: 5471 }), note: /153 of 5,471/, what: "the chain holds more: it waits" },
+    { chain: 153, then: "null", note: null, what: "the collector sold: the figures show" },
+    { chain: null, then: "null", note: /^Showing what we have stored/, what: "the chain did not answer: the figures show, called what they are" },
+  ])("a wallet far short of its last full read shows no figure until the chain answers — $what", async ({ chain, then, note }) => {
+    searchParams = new URLSearchParams("wallet=0xd55f20fe20b47db5")
+    momentsResponse = () => json(200, { moments: [MOMENT()], wallet: "0xd55f20fe20b47db5", page: 1, total_count: 153, total_pages: 4 })
+    let answer: (r: Response) => void = () => {}
+    const base = fetchMock.getMockImplementation()! as (input: unknown, init?: unknown) => Promise<Response>
+    fetchMock.mockImplementation(async (input: unknown, init?: unknown) => {
+      const url = String(input)
+      if (url.startsWith("/api/wallet-search")) return new Promise<Response>((res) => { answer = res })
+      if (url.startsWith("/api/wallet-summary")) return json(200, { wallet_fmv: 61, total_moments: 153, maybe_part: true })
+      return base(input, init)
+    })
+    try {
+      const { unmount } = render(<CollectionTabClient />)
+      const card = () => screen.getByTestId("portfolio").getAttribute("data-first-read")
+      await waitFor(() => expect(card()).toBe(JSON.stringify({ total: null })))
+      await act(async () => {
+        answer(chain === null ? json(502, { error: "x" }) : json(200, { rows: [], summary: { totalMoments: chain, returnedMoments: 0, remainingMoments: chain } }))
+      })
+      await waitFor(() => expect(card()).toBe(then))
+      if (note) expect(screen.getByTestId("binder-chain-read-note").textContent).toMatch(note)
+      else expect(screen.queryByTestId("binder-chain-read-note")).toBeNull()
+      unmount()
+    } finally {
+      sessionStorage.clear()
+    }
+  })
+
   it("control: a wallet short of the chain by a few, or filtered, is not called a part", async () => {
     searchParams = new URLSearchParams("wallet=0xd55f20fe20b47db5")
     momentsResponse = () => json(200, { moments: [MOMENT()], wallet: "0xd55f20fe20b47db5", page: 1, total_count: 12, total_pages: 1 })

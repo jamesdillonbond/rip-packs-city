@@ -7,7 +7,7 @@ vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({}) }))
 import PortfolioSummary from "@/components/collection/PortfolioSummary"
 import { walletSummaryCacheControl } from "@/app/api/wallet-summary/route"
 import { isFirstReadInProgress, openWalkStart } from "@/lib/wallet-search/first-read"
-import { isUnread } from "@/lib/wallet-search/finished-read"
+import { isFarShortOfLastRead, isUnread } from "@/lib/wallet-search/finished-read"
 
 // 2026-12-31 — a collector posted "Ser….." over a binder reading "$0 · 0 Moments" for a wallet with
 // 10,603 All Day Moments. RPC was 1 s into its first walk of it.
@@ -78,10 +78,32 @@ describe("a wallet nobody has finished reading", () => {
   })
 })
 
+describe("far less stored than the last full read found", () => {
+  const TS = "95f28a17-224a-4025-96ad-adf8a4c63bfd"
+  const last = (found: number | null, error: unknown = null) => {
+    const b: Record<string, unknown> = { then: (res: (v: unknown) => unknown) => Promise.resolve({ data: found === null ? null : { last_found_count: found }, error }).then(res) }
+    for (const m of ["select", "eq", "maybeSingle"]) b[m] = () => b
+    return { from: () => b }
+  }
+  it("is a hint on Top Shot and All Day, where the chain's count follows", async () => {
+    expect(await isFarShortOfLastRead(last(5444), WALLET, TS, 153)).toBe(true)
+    expect(await isFarShortOfLastRead(last(5444), WALLET, ALL_DAY, 153)).toBe(true)
+  })
+  it("control: nearly whole, never read, nothing held, a failed look, and a collection with no chain count", async () => {
+    expect(await isFarShortOfLastRead(last(5444), WALLET, TS, 5000)).toBe(false)
+    expect(await isFarShortOfLastRead(last(null), WALLET, TS, 153)).toBe(false)
+    expect(await isFarShortOfLastRead(last(5444), WALLET, TS, 0)).toBe(false)
+    expect(await isFarShortOfLastRead(last(5444, { message: "timeout" }), WALLET, TS, 153)).toBe(false)
+    expect(await isFarShortOfLastRead({}, WALLET, TS, 153)).toBe(false)
+    expect(await isFarShortOfLastRead(last(5444), WALLET, "7dd9dd11-e8b6-45c4-ac99-71331f959714", 153)).toBe(false)
+  })
+})
+
 describe("a part-read summary is never stored at the edge", () => {
   it("no-store while the first read runs, cached otherwise", () => {
     expect(walletSummaryCacheControl({ total_moments: 6200, first_read: true })).toBe("no-store")
     expect(walletSummaryCacheControl({ total_moments: 22849, unread: true })).toBe("no-store")
+    expect(walletSummaryCacheControl({ total_moments: 153, maybe_part: true })).toBe("no-store")
     expect(walletSummaryCacheControl({ total_moments: 10603 })).toMatch(/s-maxage=300/)
   })
 })
