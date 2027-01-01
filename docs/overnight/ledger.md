@@ -12,6 +12,9 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-01 · 2:16 PM PT — 🛠 code — X rookie post: Origins standard art + LIVE Origins low asks (Trevor: "Yes")
+- `/api/public/insights/rookie-sales` rows gain `origins_image_nft_id`, `origins_low_ask(_at)`, `origins_atlas_edition_id` (`lib/insights/rookie-sales.ts`, 5 new tests, planted-defect checked). `x-draft.mjs` / `x-image.mjs` use the Origins art and re-read each Origins ask live from Top Shot Atlas (1 req/s, named UA), Rookie Debut as the fallback; calendar updated. Revert: git revert the code commit (its message names this entry).
+
 ### 2027-01-01 · 12:09 PM PT — Page reads with one answer for everyone are asked once, not once per page
 
 - **Found (gateway log, 24 h).** Every MFL Player page asked for the last season turn (76,645 requests), when listings were last walked (76,566) and the rating tally for one of ~100 ratings (76,561): about 83 minutes of database time, none of it about the Player. Every Panini edition page read its own card row twice, and its offers as a list plus a separate count (37,582).
