@@ -1860,6 +1860,19 @@ Could not be read from this session: Vercel firewall and its vulnerability list 
 
 ## ⏰ Year rollover: Thu Dec 31, 4:00 PM PT (found 7:26 PM; partitions fixed 7:32 PM; eleven functions fixed 7:51 and 8:31 PM; four objects left)
 
+### ✅ The boundary check, Thu Dec 31, 4:44 to 5:14 PM PT: rollover clean (scheduled task, read-only)
+
+- **Rows in the 2027 partitions at 5:14 PM PT:** `sales_2027` 79 (newest sale 5:12 PM), `fmv_snapshots_2027` 3,080 (newest 5:08 PM), `price_snapshots_2027` 51 (the 4 PM hour). The 4 PM hour's sales: 57 Top Shot and 4 All Day. The same hour on the seven days before held 85 to 215 sales over all collections, so it was a quiet hour (late sales can still arrive); the sales lanes all ran and reported ok.
+- **Statistics:** autoanalyze reached all three by itself (sales 5:09 PM, FMV 5:08 PM, price snapshots 5:12 PM). No `ANALYZE` was run by hand.
+- **Census:** only the two known label-only hits, `tg_capture_topshot_insider_marketplace_buyback` and `v_rpc_trust_health`. Nothing new.
+- **Hourly price history:** the 5:12 PM run, the first to write a 2027 hour, was ok: 52 rows written, 1 hour missing before and 0 after, 9.1 s. Stored against the sales themselves for the 4 PM hour: 51 editions, 61 sales and $336.71 on both sides.
+- **Readers:** `get_platform_stats` 5,364 sales in 24 hours; `analytics_pipeline_health` healthy (sales lag 4 min, FMV 12 min); `get_collection_stats('nba_top_shot')` 7-day volume $128,358.62.
+- **Wallet totals:** a seeded wallet of 5,592 moments returned $2,857.56 (stored figure $2,857.31). It held 182 editions with a 2027 snapshot; the lookup `holdings_summary` uses returned that snapshot for all 182, including the 9 whose price had changed.
+- **Statement-timeout kills in `pipeline_runs`, 4:00 to 5:14 PM:** 0 today; 1 on 12-30, 0 on 12-29, and 0 on 12-28 (that day's window is partial: the oldest row kept is 4:41 PM).
+- **Plan:** the latest-price read for one edition uses an `edition_id` index in every partition it visits (6 blocks with a 2027 row, 13 for an edition without one, each including the blocks used to pick the edition).
+- **Vercel, last two hours:** 9 error groups, 1 to 3 events each, all first seen before the boundary. Read timeouts on the MFL Market (5 of the groups), wallet pack summary and history, and an All Day pack page; one `get_set_activity` statement timeout; one failed Telegram send from `/api/sentinel`.
+- **Seen, not caused by the rollover:** `get_platform_stats()` took 25 s and about 2.1 million blocks, because its coverage counts sort every FMV snapshot with no time bound. `/api/platform-stats` is its only route and nothing in the app calls that route.
+
 `sales`, `fmv_snapshots` and `price_snapshots` are partitioned by year in UTC. From 2027-01-01 00:00 UTC every new row lands in the `_2027` partition. Nothing in the docs, inbox or ledger tracked what that breaks. A census of the database and the repo on 12-23 found five kinds of thing tied to 2026 by name. Nothing fails loudly at the rollover: each of them goes quiet.
 
 **Fixed tonight, part 1 (migration `20261224033256`, ledger 7:33 PM PT), all on partitions holding 0 rows:**
