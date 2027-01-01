@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-01 · 2:57 PM PT — Player pages look the player up instead of reading the whole player table (Claude Code cloud; Trevor "Keep going")
+
+- **Player pages look the player up instead of reading the whole table** (migration `20270101224546`, live 2:45 PM PT). `get_player_recent_games` and `get_player_bio` chose between the player id and the name inside one CASE, which no index can serve, so each call read all 2,150 blocks of `player_identities` for one row. Same player, warm: recent games 4,204 blocks to 98 and 48.7 ms to 4.8; bio averaged 2,327 and now reads 118. 260 people on five collections compared before applying: 0 different.
+- **Revert:** re-apply `get_player_recent_games` from `20261108213822` and `get_player_bio` from `20261109001623`.
+
 ### 2027-01-01 · 2:16 PM PT — 🛠 code — X rookie post: Origins standard art + LIVE Origins low asks (Trevor: "Yes")
 - `/api/public/insights/rookie-sales` rows gain `origins_image_nft_id`, `origins_low_ask(_at)`, `origins_atlas_edition_id` (`lib/insights/rookie-sales.ts`, 5 new tests, planted-defect checked). `x-draft.mjs` / `x-image.mjs` use the Origins art and re-read each Origins ask live from Top Shot Atlas (1 req/s, named UA), Rookie Debut as the fallback; calendar updated. Revert: git revert the code commit (its message names this entry).
 
