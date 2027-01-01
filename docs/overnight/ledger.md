@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-01 · 11:39 AM PT — 🖥 CODE — A Top Shot read prices its Moments before it counts as finished, and an old record no longer vouches for new rows (Cowork cloud)
+
+- **Checked live** after `7ff47ce` (CI green): `0xc5ababe825dc3122`, rows expired, was re-read from nothing. Past 90 % of its old count the card still said Top Shot was being read, as it should. But the moment the read ended it said "Total" at $36,673, and $69,640 within the next half minute: the last rows had landed unpriced. The walk took 9 minutes; the page says it has given up at 2.5.
+- **Shipped, Top Shot walk** (`/api/wallet-backfill`): one that wrote 25 rows or more calls `reconcile_wmc_fmv_for_wallet` before its run is logged and its read recorded. That walk's second leg ended at 299 s of 300, so nothing is added to a late one: when the Moments are all in only after 150 s, the metadata post-pass, the pricing and the record go to its continuation (`finish_handed_off` in the run row). 1,098 walks wrote rows in 72 h; 135 wrote 25 or more.
+- **Shipped, share card:** a finished-read record counts only while some stored row is at least as old as it is. Replaces the open-walk check of `7ff47ce`, which a read of several legs could slip past. The page waits 12.5 min and says a big collection can take 10.
+- **Checked:** full suite 34,780 passed; six planted faults caught. The binder joins prices itself and was not affected.
+- **Revert:** `git revert` the code commit ("A Top Shot read is finished once it is priced").
+
 ### 2027-01-01 · 11:28 AM PT — 📝 docs — Top Shot gate read again; a past drop day can't be scored from stored prices; the fix is prepared, NOT applied (Claude Code cloud; Trevor: "Keep going and do what you can that makes sense")
 
 - **Gate: 0 of 4 weeks.** 12-21 read 84.8 / 69.7; the week of 12-28 reads 85.8 / 67.9 so far (row lands Mon 01-04). MEDIUM scored level with or above the last-three-sales median on the same sales in all five weeks, so most of its misses are the market. On sales of $1 and up it trails by 0.3 to 2.1 points.
