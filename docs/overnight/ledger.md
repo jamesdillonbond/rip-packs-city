@@ -12,6 +12,18 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-31 · 10:48 PM PT — 🖥 CODE — The scheduled Pinnacle refresh reads only the pins it has not stored yet (Cowork cloud; Trevor "Yes")
+
+- **Why:** `wallet-backfill-pinnacle` read the traits of every pin to build its edition key, about 125 pins per 3 s. In the last 24 h 19 big wallets took 64.5 of its 71 minutes, mostly re-reading stored pins: 177 s on a 10,254-pin wallet to find 37.
+- **Shipped.** `runPinnacleDetailsBackfill` lists the wallet with `getIDs()` (1 to 4 s on 10,000 to 25,000 pins), asks the chain only about pins not stored and keyed (`GET_PINNACLE_PINS_BY_ID`: edition number and serial, 4,000 in about 1 s), and stores each one named and priced with `write_pinnacle_first_read`. A new pin no longer waits up to an hour for the naming and price lanes. No migration.
+- **Kept:** the wallet lock, the deadline and checkpoint for the multicollection caller, removal of sold pins only after a complete list, `scanned` only after a clean pass, write retries, and `last_seen_at` renewal on a full re-read.
+- **Removed:** the two traits scripts and the Pinnacle branch of `runPaginatedDetailsBackfill`, now All Day only.
+- **Changed on purpose:** a pin whose edition the catalog does not list yet is stored with no key and re-read on the next pass (before, it got a key from its traits). `extra.mode` is `pinnacle_by_id`.
+- **Tried and taken out:** removing the rows of a wallet whose list is empty. Set-locked pins are not readable on chain, so an empty list does not prove a sale. Three wallets, six rows, as before.
+- **Checked:** the production script over two whole wallets, 25,592 and 10,247 pins, every pin answered.
+- **Watch:** `wallet-backfill-pinnacle` duration and `ok = false`; Pinnacle rows with `edition_key IS NULL` (0 before the ship).
+- **Revert:** `git revert` the code commit ("The Pinnacle refresh reads only the pins it has not stored").
+
 ### 2026-12-31 · 10:05 PM PT — SHIPPED: the All Day trade-in report's "top sets" no longer times out for big wallets
 
 - **Why.** `get_wallet_allday_tc_sections` was called 5 times in 24 hours and 3 calls hit its 8 s limit (10:18 to 10:25 AM PT). It looked up the edition and its set once per Moment held.
