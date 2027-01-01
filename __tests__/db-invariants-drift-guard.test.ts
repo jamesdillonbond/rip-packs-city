@@ -4762,7 +4762,13 @@ const PINS = [
     // Added 2026-12-31: editions counted once, Moments all, and sets tied on count and name come in series order.
     fn: "get_wallet_allday_tc_sections",
     test: "supabase/tests/get_wallet_allday_tc_sections.sql",
-    migration: "supabase/migrations/20270101060407_audit_20261231_allday_tc_sections_count_then_look_up.sql",
+    migration: "supabase/migrations/20270101062949_audit_20261231_recent_buys_stop_walking_every_sale.sql",
+  },
+  {
+    // Added 2026-12-31: ten newest buys, same answer from the two-week shortcut and from the buyer's own purchases.
+    fn: "_wallet_recent_buys",
+    test: "supabase/tests/get_wallet_allday_tc_sections.sql",
+    migration: "supabase/migrations/20270101062949_audit_20261231_recent_buys_stop_walking_every_sale.sql",
   },
   {
     // Added 2026-12-31: a drop's cards match editions by name in any case, never by pattern; an unmatched card has no price.
