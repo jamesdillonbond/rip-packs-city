@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-31 · 8:24 PM PT — 🖥 CODE — The insights refresh builds five boards at a time instead of all at once
+
+- **Why:** the refresh started about 25 boards (some 45 reads) in the same second every 15 minutes, and visitor reads over 3 s clustered in exactly those minutes (see the 7:14 PM PT entry).
+- **Shipped:** `lib/cron/run-in-lanes.ts`; the route runs its boards through five lanes, slow ones first. After 40 s every board still waiting starts at once, so one stuck board cannot hold the rest. Route limit 60 s to 180 s.
+- **With it:** the guard against raising a retryable refusal, and the two pins registered today.
+- **Tests:** three planted faults (no lanes, late valve, no slow-first list) each fail; preflight clean.
+- **To judge it:** `extra.duration_ms` and `warmed` on `refresh-insights-cache` (before: median 13.8 s, 22 to 24 boards), and the by-minute count in the 7:14 entry for 12:00 to 7:00 PM PT on 01-01.
+- **Revert:** `git revert` the code commit ("Build the insights boards five at a time").
+
 ### 2026-12-31 · 8:29 PM PT — 🗄 migration + 🖥 CODE — Looking up a Pinnacle wallet RPC has never read now reads it, names its pins and prices them (Cowork cloud; Trevor "Yes")
 
 - **Found:** signed out, a never-read Pinnacle wallet showed "$0 · 0 Pins" for good. `/api/wallet-search` refused Pinnacle (400) and nothing else a visitor can reach queues its walk. 394 of the 442 wallets that bought a pin in 60 days were unread.
@@ -35,6 +44,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 ### 2026-12-31 · 7:34 PM PT — Pack-drops pricing is 27 times faster with the same answers
 
 - **Was:** `get_pack_drop_pricing` tried each card of a drop as a pattern against all 10,197 Top Shot editions: 1,454 ms and 93,000 blocks for 300 cards. The insights refresh calls it four times every 15 minutes, about 3.1 s each.
+- **Correction, 8:20 PM PT:** the 27 times is for a 300-card test. Real drops are far smaller, and at the first refresh after it (7:37 PM PT) the four calls took 1.6 to 2.0 s, against about 3.1 s typical: most of that time is the refresh's own reads competing.
 - **Applied 7:28 PM PT**, `20270101032819`: joins on the lower-cased names. 54 ms, 8,100 blocks. 3,504 inputs compared both ways, no difference. Permissions unchanged.
 - **Pin:** `supabase/tests/get_pack_drop_pricing.sql` (new); the old pattern match fails it. Its registration goes with the next code commit.
 - **Left alone:** `get_market_cap_board` (4 to 8 s, same refresh). It really reads all 129,400 editions.
