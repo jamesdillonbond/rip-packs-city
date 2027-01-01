@@ -17,6 +17,7 @@ CREATE OR REPLACE FUNCTION public.get_wallet_allday_tc_sections(p_wallet text)
  RETURNS jsonb
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
+ -- solana-lower: flow-only (every NFL All Day holder is a Flow address; lower() unchanged from 20261029030831)
  SET search_path TO 'public', 'pg_temp'
  SET statement_timeout TO '8s'
 AS $function$
