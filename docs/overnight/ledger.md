@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-31 · 6:49 PM PT — Four published vulnerabilities in the lint and test tools cleared; rookie refresh and edition reads read back
+
+- **Dependencies.** `js-yaml` 4.3.2 to 4.3.3 (high, advisory published 2:20 PM PT today), `parse5` 8.0.1 to 8.1.1 (high), `minimatch` 11.0.10 to 11.0.33 (the override in `package.json`) and its helper 1.1.0 to 1.1.15 (moderate). All four are development-only (`npm ls --omit=dev` lists none), so nothing the site serves was exposed. `npm audit`: 4 before, 0 after.
+- **Read back, entry "Popular Top Shot edition pages" below.** 6:29 to 6:38 PM PT: 127 pack-pulls reads, worst 0.6 s, none over 3 s; 128 top-owners reads, worst 2.0 s, none over 3 s. First rookie refresh after the change (6:37): 3.0 to 4.8 s for the four reads, one run only; they compete with the other boards that refresh in the same minute.
+- **Revert.** `git revert` this entry's code commit.
+
 ### 2026-12-31 · 6:40 PM PT — 🗄 DB — the last 12-28 scratch table dropped (Cowork cloud; Trevor 6:39 PM: "Do what you think is best")
 
 - **Dropped:** `flowty_archive.scratch_20261228_pgss` (3.8 MB, 4,866 rows), the 12-28 9:20 PM `pg_stat_statements` copy that the 12-28 9:47 PM entry marked safe to drop. No view, constraint, function, cron job or repo file used it.
