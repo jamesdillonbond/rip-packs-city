@@ -4759,6 +4759,12 @@ const PINS = [
     migration: "supabase/migrations/20261125154323_audit_20261125_candy_owner_moved_clear_bounded_to_returned_asks.sql",
   },
   {
+    // Added 2026-12-31: editions counted once, Moments all, and sets tied on count and name come in series order.
+    fn: "get_wallet_allday_tc_sections",
+    test: "supabase/tests/get_wallet_allday_tc_sections.sql",
+    migration: "supabase/migrations/20270101060407_audit_20261231_allday_tc_sections_count_then_look_up.sql",
+  },
+  {
     // Added 2026-12-31: a drop's cards match editions by name in any case, never by pattern; an unmatched card has no price.
     fn: "get_pack_drop_pricing",
     test: "supabase/tests/get_pack_drop_pricing.sql",
