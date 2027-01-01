@@ -5,12 +5,18 @@
 // panel above shows the value at open), the median and the share of packs worth at least the price — linking the
 // full board. A "<X> Standard" sub-pool page shows its whole drop (a buyer cannot pick a pool, #157) and says so.
 //
+// 2027-01-01: read from the board's stored copy (board-cache key `pinnacle-pack-reality`, refreshed every 15 min), not
+// live. The function rebuilds every drop (~48k blocks, up to 28 s that day) and each pack page kept one row of it.
+// With no fresh copy it still reads live, then the last good one, so the panel prints when the board was read.
+//
 // Honest states: the read failed → a one-line "couldn't load" (never a verdict); the drop is not on the board
 // (opened before Sept 2026, < 25 opens, an excluded test/chase-only pool) → renders nothing.
 
 import Link from "next/link"
-import { withBoardBudget } from "@/lib/insights/board-page-fetch"
-import { fetchPinnacleReality, valueToPriceRatio, type PinnacleDropReality as Drop } from "@/lib/insights/pinnacle-pack-reality-board"
+import { FreshnessStamp } from "@/components/insights/FreshnessStamp"
+import { readBoardOrLive } from "@/lib/insights/board-cache"
+import { fetchPinnaclePackRealityDefault } from "@/lib/insights/pinnacle-pack-reality-default"
+import { valueToPriceRatio, type PinnacleDropReality as Drop } from "@/lib/insights/pinnacle-pack-reality-board"
 import { fmtBoardUsd } from "@/lib/insights/pinnacle-board-format"
 
 /** Pure: the board row covering this dist, or null. */
@@ -19,17 +25,16 @@ export function dropForDist(drops: Drop[], distId: string): Drop | null {
 }
 
 export default async function PinnacleDropReality({ distId }: { distId: string }) {
-  let drop: Drop | null = null
-  try {
-    const payload = await withBoardBudget(fetchPinnacleReality(), "pinnacle-pack-reality/pack-page")
-    drop = dropForDist(payload.drops, distId)
-  } catch {
+  const { payload } = await readBoardOrLive("pinnacle-pack-reality", () => fetchPinnaclePackRealityDefault())
+  // null, or missing when nothing answered in time = the read FAILED; an array without this dist = not on the board.
+  if (!Array.isArray(payload.drops)) {
     return (
       <p data-testid="pinnacle-drop-reality-failed" style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--rpc-text-muted)", margin: 0 }}>
         Couldn&apos;t load what this drop&apos;s pulls are worth today — this says nothing about the pack.
       </p>
     )
   }
+  const drop = dropForDist(payload.drops, distId)
   if (!drop) return null
   const ratio = valueToPriceRatio(drop)
   const pooled = drop.dist_ids.length > 1
@@ -49,7 +54,8 @@ export default async function PinnacleDropReality({ distId }: { distId: string }
       </div>
       <span style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: "var(--rpc-text-muted)" }}>
         {drop.n_today.toLocaleString("en-US")} of {drop.packs_opened.toLocaleString("en-US")} opened packs priced today
-        {pooled ? ` · the whole "${drop.drop_name}" pack (${drop.dist_ids.length} pools — a buyer can't pick one)` : ""} ·{" "}
+        {pooled ? ` · the whole "${drop.drop_name}" pack (${drop.dist_ids.length} pools — a buyer can't pick one)` : ""}
+        {payload.fetchedAt ? <> · read <FreshnessStamp iso={payload.fetchedAt} /></> : null} ·{" "}
         <Link href="/insights/pinnacle-pack-reality" prefetch={false} style={{ color: "var(--rpc-red-text)", textDecoration: "none" }}>
           every Pinnacle drop →
         </Link>

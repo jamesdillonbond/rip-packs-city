@@ -20,10 +20,10 @@ const st = vi.hoisted(() => ({
   packStateRead: null as { data: any[] | null; error: any } | null,
   packDeletes: [] as string[][],
   packDeleteResult: null as { data: any[] | null; error: any } | null,
-  // Sale writes are UPDATEs, not upserts — keyed by the sku each call filtered on, so a test can
-  // say "this sku matched a row, that one did not" (the sales_missed signal).
-  saleUpdate: {} as Record<string, { data: { id: string }[] | null; error: any }>,
-  saleUpdateDefault: { data: [{ id: "u1" }] as { id: string }[] | null, error: null as any },
+  // Sale writes go through panini_apply_last_sales, one call per batch (2027-01-01).
+  saleApply: null as { data: any; error: any } | null,
+  saleApplyQueue: [] as { data: any; error: any }[],
+  saleApplyCalls: [] as { p_sales: { sku: string; amount_usd: number; sold_at: string | null; guard: boolean }[] }[],
   updates: [] as { table: string; patch: any; sku: string | null; or: string | null }[],
   runs: [] as any[],
   isFilters: [] as { table: string; col: string; val: unknown }[],
@@ -71,6 +71,11 @@ vi.mock("@/lib/supabase", () => ({
       if (n === "panini_last_sales_fmv") { st.lastCalls.push(args); return st.last }
       if (n === "panini_sales_spread") { st.spreadCalls.push(args); return st.spread }
       if (n === "panini_prior_sales_median") { st.priorCalls.push(args); return st.prior }
+      if (n === "panini_apply_last_sales") {
+        const a = args as (typeof st.saleApplyCalls)[number]
+        st.saleApplyCalls.push(a)
+        return st.saleApplyQueue.shift() ?? st.saleApply ?? { data: { written: a.p_sales.length, unchanged: 0, stale: 0, missed: 0, bad_stamp: 0 }, error: null }
+      }
       if (n === "panini_sales_ingest") { st.salesHistCalls.push(args); return st.salesHist }
       st.runs.push(args); return { data: null, error: null }
     },
@@ -96,7 +101,7 @@ vi.mock("@/lib/supabase", () => ({
           if (table === "panini_pack_drops") return st.dropsUpsert
           if (table === "panini_products" && !isUpsert) return st.products
           if (table === "panini_products" || table === "panini_pack_pages") return { data: [{ id: "r" }], error: null }
-          if (isUpdate) return (rec?.sku != null && st.saleUpdate[rec.sku]) || st.saleUpdateDefault
+          if (isUpdate) return { data: [{ id: "u1" }], error: null }
           if (isInsert && table === "panini_fmv_snapshots") return st.fmvInsert
           if (table === "panini_pack_state" && isPackDelete) { st.packDeletes.push(packDeleteIds); return st.packDeleteResult ?? { data: packDeleteIds.map((id) => ({ id })), error: null } }
           if (table === "panini_pack_state" && !isUpsert && st.packStateRead) return st.packStateRead
@@ -160,7 +165,7 @@ beforeEach(() => {
   st.fmvInsert = { data: [{ id: "f1" }], error: null }
   st.packUpsert = { data: [{ id: "p1" }], error: null }
   st.packStateRead = null; st.packDeletes = []; st.packDeleteResult = null
-  st.saleUpdate = {}; st.saleUpdateDefault = { data: [{ id: "u1" }], error: null }
+  st.saleApply = null; st.saleApplyQueue = []; st.saleApplyCalls = []
   st.updates = []; st.runs = []; st.captured = null; st.throwInWalk = false; st.isFilters = []
   st.recent = { data: [], error: null }; st.recentCalls = []; st.recentV2Calls = []
   st.last = { data: [], error: null }; st.lastCalls = []
@@ -716,49 +721,57 @@ describe("panini-ingest — the after() walk", () => {
   // nftSalesData realized-sale writes (2026-08-08). These are UPDATEs onto serial rows we have
   // already walked — never upserts, because a sale record carries no edition_external_id /
   // collection_id and an insert would violate those NOT NULLs.
-  it("writes realized sales onto existing serials and reports applied/missed", async () => {
-    st.saleUpdate = { known: { data: [{ id: "u1" }], error: null }, unwalked: { data: [], error: null } }
-    await accept({ sales: [{ sku: "known", amt: 22500, at: "2026-08-02T10:08:02Z" }, { sku: "unwalked", amt: 5, at: "2026-08-02T10:08:02Z" }] })
+  // 2027-01-01: one panini_apply_last_sales call per batch, was one UPDATE request per card. What the
+  // function does to each row is pinned in supabase/tests/panini_apply_last_sales.sql; here: what the
+  // route hands it and how it reports the answer.
+  it("hands the whole batch to ONE call and reports written / unchanged / stale / missed apart", async () => {
+    st.saleApply = { data: { offered: 4, written: 1, unchanged: 1, stale: 1, missed: 1, bad_stamp: 0 }, error: null }
+    await accept({ sales: [
+      { sku: "known", amt: 22500, at: "2026-08-02T10:08:02Z" }, { sku: "same", amt: 7, at: "2026-08-02T10:08:02Z" },
+      { sku: "older", amt: 6, at: "2026-08-02T10:08:02Z" }, { sku: "unwalked", amt: 5, at: "2026-08-02T10:08:02Z" },
+    ] })
     await st.captured!()
     const run = st.runs[0]
     expect(run.p_ok).toBe(true)
-    expect(run.p_extra.sales_seen).toBe(2)
-    expect(run.p_extra.sales_applied).toBe(1)
-    expect(run.p_extra.sales_missed).toBe(1) // a miss = a serial we have not walked yet, not an error
-    expect(st.updates.map((u) => u.table)).toEqual(["panini_card_serials", "panini_card_serials"])
-    expect(st.updates[0].patch).toEqual({ last_sale_usd: 22500, last_sale_at: "2026-08-02T10:08:02Z" })
+    expect(st.saleApplyCalls).toHaveLength(1)
+    expect(st.saleApplyCalls[0].p_sales.map((s) => s.sku)).toEqual(["known", "same", "older", "unwalked"])
+    expect(st.saleApplyCalls[0].p_sales[0]).toEqual({ sku: "known", amount_usd: 22500, sold_at: "2026-08-02T10:08:02Z", guard: true })
+    // a miss = a serial we have not walked yet: never an older sale, never one already held
+    expect(run.p_extra).toMatchObject({ sales_seen: 4, sales_applied: 1, sales_unchanged: 1, sales_stale: 1, sales_missed: 1, sales_errors: 0 })
+    expect(st.updates).toEqual([]) // no per-card UPDATE request
   })
 
-  it("guards against walking a stored price BACKWARDS when the stamp is strict ISO-UTC", () => {
-    // nftSalesData pagination depth is unmeasured, so an older page must not overwrite a newer
-    // sale. The filter is only ever built from a validated stamp.
-    return accept({ sales: [{ sku: "a", amt: 10, at: "2026-08-02T10:08:02Z" }] })
-      .then(() => st.captured!())
-      .then(() => {
-        expect(st.updates[0].or).toBe("last_sale_at.is.null,last_sale_at.lte.2026-08-02T10:08:02Z")
-      })
-  })
-
-  it("writes unconditionally (no filter, no last_sale_at) when the stamp is unusable", async () => {
-    await accept({ sales: [{ sku: "a", amt: 10, at: null }] })
+  it("asks for the never-backwards guard only when the stamp is strict ISO-UTC", async () => {
+    await accept({ sales: [{ sku: "a", amt: 10, at: "2026-08-02T10:08:02Z" }, { sku: "b", amt: 10, at: null }] })
     await st.captured!()
-    expect(st.updates[0].or).toBeNull()
-    expect(st.updates[0].patch).toEqual({ last_sale_usd: 10 })
-    expect(st.runs[0].p_extra.sales_applied).toBe(1)
+    expect(st.saleApplyCalls[0].p_sales).toEqual([
+      { sku: "a", amount_usd: 10, sold_at: "2026-08-02T10:08:02Z", guard: true },
+      { sku: "b", amount_usd: 10, sold_at: null, guard: false },
+    ])
+  })
+
+  it("splits a large batch, and one failed call costs only its own cards", async () => {
+    st.saleApplyQueue = [{ data: null, error: { message: "sale err" } }, { data: { written: 50, unchanged: 0, stale: 0, missed: 0, bad_stamp: 0 }, error: null }]
+    await accept({ sales: Array.from({ length: 250 }, (_, i) => ({ sku: `s${i}`, amt: 1, at: "2026-08-02T10:08:02Z" })) })
+    await st.captured!()
+    expect(st.saleApplyCalls.map((c) => c.p_sales.length)).toEqual([200, 50])
+    expect(st.runs[0].p_ok).toBe(false)
+    expect(st.runs[0].p_extra).toMatchObject({ sales_applied: 50, sales_errors: 200, sales_error: "sale err" })
   })
 
   // R120 (2026-09-20) INVERTED this arm too. It asserted `sales_missed === 1` on an ERRORED
   // update — contradicting the sibling test's own comment three tests up ("a miss = a serial we
   // have not walked yet, not an error"). A failed write was being counted as a clean absence.
   it("a sale update ERROR is recorded as an error, never as a not-yet-walked miss", async () => {
-    st.saleUpdate = { a: { data: null, error: { message: "sale err" } } }
-    await accept({ sales: [{ sku: "a", amt: 10, at: "2026-08-02T10:08:02Z" }] })
-    await st.captured!()
-    expect(st.runs[0].p_ok).toBe(false)
-    expect(st.runs[0].p_extra.sales_applied).toBe(0)
-    expect(st.runs[0].p_extra.sales_missed).toBe(0)
-    expect(st.runs[0].p_extra.sales_errors).toBe(1)
-    expect(st.runs[0].p_extra.sales_error).toBe("sale err")
+    for (const bad of [{ data: null, error: { message: "sale err" } }, { data: {}, error: null }, { data: { written: 0, unchanged: 0, stale: 0, missed: 0, bad_stamp: 1 }, error: null }]) {
+      st.runs = []
+      st.saleApply = bad
+      await accept({ sales: [{ sku: "a", amt: 10, at: "2026-08-02T10:08:02Z" }] })
+      await st.captured!()
+      expect(st.runs[0].p_ok).toBe(false)
+      expect(st.runs[0].p_extra).toMatchObject({ sales_applied: 0, sales_missed: 0, sales_errors: 1 })
+      expect(st.runs[0].p_extra.sales_error).toBeTruthy()
+    }
   })
 
   it("stores EVERY sale record in panini_sales (raw records, as received) and reports what the RPC wrote", async () => {

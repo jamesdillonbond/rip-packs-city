@@ -67,9 +67,9 @@ const PIPELINE = "panini-ingest";
 // `panini-ingest` already covers the box-dark case and a second arm would double-page on it.
 const PIPELINE_ENUM = "panini-ingest-enum";
 const CHUNK = 500;
-// Sale writes are per-sku UPDATEs (no batch form exists for row-varying values), so they run a
-// few at a time — enough to keep the after() short, low enough not to crowd the pooler.
-const SALES_CONCURRENCY = 8;
+// Cards per panini_apply_last_sales call (2027-01-01). It was one UPDATE request per card: 158,584 requests in a day,
+// for 9,764 new sales. A failed call costs its own chunk.
+const SALES_CHUNK = 200;
 // One panini_sales_ingest call per this many raw sale records (one set-based statement each).
 const SALES_HISTORY_CHUNK = 2000;
 
@@ -652,24 +652,29 @@ export async function POST(req: NextRequest) {
       // UPDATE, never upsert: a sale record carries no edition_external_id/collection_id, so an
       // upsert on an unknown sku would fail the NOT NULLs (or worse, half-create a serial row).
       // A miss therefore means "we have not walked that serial yet", which sales_missed reports.
-      let salesApplied = 0, salesMissed = 0;
+      // The function also leaves alone a row that already holds the sale (sales_unchanged), and never walks a stored
+      // price BACKWARDS (sales_stale): nftSalesData pagination depth is unmeasured, so an older page must not overwrite
+      // a newer sale. That guard holds for a strict ISO-UTC stamp; any other stamp writes unconditionally.
+      let salesApplied = 0, salesMissed = 0, salesUnchanged = 0, salesStale = 0;
       const latestSales = [...latestSalesBySku(salesIn).values()];
-      for (let i = 0; i < latestSales.length; i += SALES_CONCURRENCY) {
-        const slice = latestSales.slice(i, i + SALES_CONCURRENCY);
-        const applied = await Promise.all(slice.map(async (s) => {
-          const patch: Record<string, any> = { last_sale_usd: s.amount_usd };
-          if (s.sold_at) patch.last_sale_at = s.sold_at;
-          let q = (supabaseAdmin as any).from("panini_card_serials").update(patch).eq("sku", s.sku);
-          // Monotonic guard: never walk a stored price BACKWARDS. nftSalesData pagination depth is
-          // unmeasured, so an older page must not overwrite a newer sale. Only a strict ISO-UTC
-          // stamp is interpolated into the .or() (isStrictIsoUtc); anything else writes uncondit-
-          // ionally rather than shaping a filter from upstream text.
-          if (isStrictIsoUtc(s.sold_at)) q = q.or(`last_sale_at.is.null,last_sale_at.lte.${s.sold_at}`);
-          const { data, error } = await q.select("id");
-          if (error) { salesErrors++; salesError = salesError ?? error.message; console.log(`[${PIPELINE}] sale update ${s.sku}: ${error.message}`); return -1; }
-          return data?.length ?? 0;
-        }));
-        for (const n of applied) { if (n > 0) salesApplied += n; else if (n === 0) salesMissed++; }
+      for (let i = 0; i < latestSales.length; i += SALES_CHUNK) {
+        const slice = latestSales.slice(i, i + SALES_CHUNK);
+        const { data, error } = await (supabaseAdmin as any).rpc("panini_apply_last_sales", {
+          p_sales: slice.map((s) => ({ sku: s.sku, amount_usd: s.amount_usd, sold_at: s.sold_at || null, guard: isStrictIsoUtc(s.sold_at) })),
+        });
+        const d = (data ?? null) as Record<string, unknown> | null;
+        if (error || !d || typeof d.written !== "number") {
+          salesErrors += slice.length;
+          salesError = salesError ?? (error?.message ?? "panini_apply_last_sales returned no write count");
+          console.log(`[${PIPELINE}] sale updates: ${error?.message ?? "no write count"}`);
+          continue;
+        }
+        salesApplied += d.written;
+        salesMissed += Number(d.missed) || 0;
+        salesUnchanged += Number(d.unchanged) || 0;
+        salesStale += Number(d.stale) || 0;
+        const badStamp = Number(d.bad_stamp) || 0;
+        if (badStamp) { salesErrors += badStamp; salesError = salesError ?? `${badStamp} sale(s) with an unreadable date`; }
       }
       // sales -> panini_sales, EVERY record (2026-09-28, migration 20260929020655). The block above
       // keeps only the newest sale per card; this keeps the history — the Top-20 and Recent-20 lists
@@ -859,6 +864,7 @@ export async function POST(req: NextRequest) {
         packs_retired: packsRetired, packs_retire_error: packsRetireError,
         products_error: productsError, admitted_set_ids: [...admitted], skipped_by_set: skippedBySet,
         sales_seen: sales.length, sales_serials: latestSales.length, sales_applied: salesApplied,
+        sales_unchanged: salesUnchanged, sales_stale: salesStale,
         sales_missed: salesMissed, sales_errors: salesErrors, sales_error: salesError,
         sales_history_valid: salesHistValid, sales_history_new: salesHistNew, sales_history_refreshed: salesHistRefreshed,
         sales_history_recent_reads: salesHistReads, sales_history_gaps: salesHistGaps, sales_history_error: salesHistError,

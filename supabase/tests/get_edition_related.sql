@@ -18,7 +18,8 @@
 --   * p_limit 0 and an unknown edition both return zero rows (never an error).
 --
 -- The function DDL below is a VERBATIM copy of the committed migration
--- (supabase/migrations/20261021134844_audit_20261021_player_top_sales_and_related_editions_skip_another_persons_editions.sql;
+-- (supabase/migrations/20270101175319_audit_20270101_related_editions_skip_the_set_when_the_player_fills_it.sql;
+-- was: supabase/migrations/20261021134844_audit_20261021_player_top_sales_and_related_editions_skip_another_persons_editions.sql;
 -- was: supabase/migrations/20260925084253_audit_20260925_candy_parallels_edition_badges_reach_the_unified_reader_and_related_tiles.sql);
 -- __tests__/db-invariants-drift-guard.test.ts fails CI if this copy drifts from it.
 --
@@ -100,7 +101,7 @@ by_player AS (
     -- in either direction (a name_change row is keyed on the renamed player, who may be either side).
     AND NOT public.edition_player_is_other_person(e.player_id, s.player_id)
     AND NOT public.edition_player_is_other_person(s.player_id, e.player_id)
-  ORDER BY f.fmv_usd DESC NULLS LAST, e.circulation_count ASC NULLS LAST
+  ORDER BY f.fmv_usd DESC NULLS LAST, e.circulation_count ASC NULLS LAST, e.id
   LIMIT GREATEST(p_limit, 0)
 ),
 set_ids AS (
@@ -111,6 +112,9 @@ set_ids AS (
     AND e.external_id IS NOT NULL
     AND e.external_id !~ '^[0-9a-f]{8}-'
     AND e.id NOT IN (SELECT bp.id FROM by_player bp)
+    -- The player's own editions come first under one LIMIT, so once they fill it no row of this leg can be returned.
+    -- The test is evaluated once and the set (580 editions on average) is then never read.
+    AND (SELECT count(*) FROM by_player) < GREATEST(p_limit, 0)
   ORDER BY e.circulation_count ASC NULLS LAST, e.id
   LIMIT GREATEST(p_limit, 0)
 ),
@@ -134,7 +138,7 @@ u AS (
 SELECT u.id, u.external_id, u.player_name, u.team_name, u.set_name, u.tier, u.series,
        u.circulation_count, u.thumbnail_url, u.fmv_usd, u.relation, u.badges
 FROM u
-ORDER BY u.leg, u.fmv_usd DESC NULLS LAST, u.circulation_count ASC NULLS LAST
+ORDER BY u.leg, u.fmv_usd DESC NULLS LAST, u.circulation_count ASC NULLS LAST, u.id
 LIMIT GREATEST(p_limit, 0)
 $$;
 -- <<< END verbatim get_edition_related <<<
@@ -192,6 +196,27 @@ SELECT _assert_eq(
      FROM (SELECT external_id, relation, row_number() OVER () AS ord
              FROM get_edition_related('00000000-0000-4000-8000-000000000010', 3)) r),
   '1:2/set,1:7/set,1:6/set', 'no player_name → set leg only: the 3 scarcest are picked, then priced ones lead');
+
+-- 3b. 2027-01-01: with the player leg full the set is never read (the rows come out the same either way, so the plan is
+--     what shows it), and with one place left it still is.
+CREATE FUNCTION pg_temp.set_leg_runs(p_id uuid, p_limit int) RETURNS text LANGUAGE plpgsql AS $t$
+DECLARE body text; r text; seen text := 'not found';
+BEGIN
+  SELECT prosrc INTO body FROM pg_proc WHERE proname = 'get_edition_related';
+  body := replace(replace(body, 'p_edition_id', quote_literal(p_id) || '::uuid'), 'p_limit', p_limit::text);
+  FOR r IN EXECUTE 'EXPLAIN (ANALYZE, COSTS OFF, TIMING OFF, SUMMARY OFF) ' || body LOOP
+    IF r LIKE '%One-Time Filter%' THEN seen := 'gate'; END IF;
+    IF seen = 'gate' AND r LIKE '%on editions%' THEN RETURN CASE WHEN r LIKE '%never executed%' THEN 'skipped' ELSE 'read' END; END IF;
+  END LOOP;
+  RETURN seen;
+END $t$;
+SELECT _assert_eq(pg_temp.set_leg_runs('00000000-0000-4000-8000-000000000001', 3), 'skipped', 'three player editions fill a limit of 3: the set is not read');
+SELECT _assert_eq(pg_temp.set_leg_runs('00000000-0000-4000-8000-000000000001', 4), 'read', 'one place left: the set is read');
+SELECT _assert_eq(
+  (SELECT string_agg(external_id || '/' || relation, ',' ORDER BY ord)
+     FROM (SELECT external_id, relation, row_number() OVER () AS ord
+             FROM get_edition_related('00000000-0000-4000-8000-000000000001', 4)) r),
+  '3:4/player,1:2/player,2:3/player,1:7/set', 'one place left is filled from the set');
 
 -- 4. A team Moment (player_name = team_name) finds its team's other Moments.
 SELECT _assert_eq(

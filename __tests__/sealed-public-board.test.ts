@@ -140,6 +140,26 @@ describe("fetchSealedPublicBoard", () => {
     expect(r).toMatchObject({ ok: true, rows: [], total: 0, type: null })
     if (r.ok) expect(r.types).toBeUndefined()
   })
+  it("a set page never asks for the game's type counts", async () => {
+    const fns: string[] = []
+    const db = { rpc: vi.fn(async (fn: string) => { fns.push(fn); return { data: [], error: null } }) }
+    const r = await fetchSealedPublicBoard("pokemon", db, { view: "market", groupId: 123 })
+    expect(r.ok).toBe(true)
+    expect(fns).toEqual(["get_sealed_board_view"])
+  })
+  it("a type-count read that never answers costs the counts, not the board", async () => {
+    vi.useFakeTimers()
+    try {
+      const db = { rpc: vi.fn((fn: string) => (fn === "get_sealed_board_types" ? new Promise(() => {}) : Promise.resolve({ data: [], error: null }))) }
+      const p = fetchSealedPublicBoard("pokemon", db)
+      await vi.advanceTimersByTimeAsync(4_100)
+      const r = await p
+      expect(r.ok).toBe(true)
+      if (r.ok) expect(r.types).toBeUndefined()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
 
 describe("the launch bar (75% verified MSRP over the catalogue, per game)", () => {

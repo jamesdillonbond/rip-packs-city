@@ -72,7 +72,9 @@ function client(answers: { rpc?: { data: unknown; error: { message?: string } | 
     },
     from(table: string) {
       const a = table === "panini_products" ? answers.prod : answers.ed
-      return { select: () => ({ eq: () => ({ limit: () => ({ maybeSingle: () => Promise.resolve(a ?? { data: null, error: null }) }) }) }) }
+      return { select: () => ({ eq: () => ({ limit: () =>
+        // a product name is read as a list, an edition as one row
+        Object.assign(Promise.resolve({ data: a?.data ? [a.data] : [], error: a?.error ?? null }), { maybeSingle: () => Promise.resolve(a ?? { data: null, error: null }) }) }) }) }
     },
   }
 }

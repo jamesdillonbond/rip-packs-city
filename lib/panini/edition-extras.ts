@@ -24,6 +24,7 @@
 import { supabaseAdmin } from "@/lib/supabase"
 import { apiReadTimeoutMs } from "@/lib/api/bounded-read"
 import { withQueryDeadline } from "@/lib/analytics/rpc-with-retry"
+import { readPaniniProductName } from "@/lib/panini/product-name"
 import { PANINI_ASK_CONFIRMED_DAYS } from "@/lib/panini/edition-market"
 
 type RawRows = Record<string, unknown>[]
@@ -273,13 +274,13 @@ export async function fetchPaniniEditionPacks(externalId: string, db: Db = supab
     // own set id's (another drop under the same name sells other cards). A failed name read only drops the link.
     const [r, nameRes] = await Promise.all([
       fetchPaniniProductPacks([productSetId], { fotlOnly: fotlExclusive }, db),
-      withQueryDeadline<RawRows>(
-        db.from("panini_products").select("name").eq("set_id", productSetId).limit(1),
+      withQueryDeadline<string>(
+        readPaniniProductName(productSetId, db).then((n) => ({ data: n.name, error: n.error })),
         "edition/panini-product-name",
         apiReadTimeoutMs(),
       ).catch((err: unknown) => ({ data: null, error: err })),
     ])
-    const productName = nameRes.error ? null : str(((nameRes.data ?? []) as Record<string, unknown>[])[0]?.name)
+    const productName = nameRes.error ? null : str(nameRes.data)
     return { packs: r.packs, productName: productName ?? r.productName, stillInPacks, fotlExclusive, productSetId: nameRes.error ? null : productSetId }
   } catch {
     return failed

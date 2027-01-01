@@ -29,6 +29,20 @@ const PINS = [
     migration: "supabase/migrations/20261226154804_audit_20261226_match_topshot_players_gate_reads_names_not_the_sync_stamp.sql",
   },
   {
+    // Added 2027-01-01 (its first pin). get_set_detail's canonical_slug rule on its own: main catalog and shared names
+    // keep the set's key, a name one product has alone is the plain slug. All 3,738 sets compared before the change.
+    fn: "panini_edition_set_slug",
+    test: "supabase/tests/panini_edition_set_slug.sql",
+    migration: "supabase/migrations/20270101173954_audit_20270101_panini_edition_set_link_without_the_set_page.sql",
+  },
+  {
+    // Added 2027-01-01 (its first pin). Every row ends as the per-card UPDATE it replaced left it (400 random cards);
+    // a row already holding the sale is not written, an older sale never wins, one bad date costs only itself.
+    fn: "panini_apply_last_sales",
+    test: "supabase/tests/panini_apply_last_sales.sql",
+    migration: "supabase/migrations/20270101172558_audit_20270101_panini_last_sales_in_one_call_per_batch.sql",
+  },
+  {
     // Added 2026-12-26 (its first pin). The walk's gate compares that fingerprint: a sync that changes no name leaves it
     // shut; a renamed, added or removed player and any change to the alias set open it once; forced run at 6 d 22 h.
     fn: "match_topshot_players_run",
@@ -2139,7 +2153,8 @@ const PINS = [
     // Re-pinned 2026-09-25: a trailing `badges text[]` column (DROP + CREATE) so
     // the edition page's related tiles can name a Candy Rainbow parallel.
     // Re-pinned 2026-10-21: the player leg skips another person's editions (rule 2).
-    migration: "supabase/migrations/20261021134844_audit_20261021_player_top_sales_and_related_editions_skip_another_persons_editions.sql",
+    // Re-pinned 2027-01-01: the set leg is read only when the player leg leaves room; an id tiebreak in both sorts.
+    migration: "supabase/migrations/20270101175319_audit_20270101_related_editions_skip_the_set_when_the_player_fills_it.sql",
   },
   {
     fn: "sync_ts_listings_from_atlas",

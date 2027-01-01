@@ -65,6 +65,8 @@ export function parseSealedGame(raw: string | null | undefined): SealedGame {
   return raw && (SEALED_GAMES as readonly string[]).includes(raw) ? (raw as SealedGame) : "pokemon"
 }
 
+const TYPE_COUNTS_TIMEOUT_MS = 4_000
+
 export type SealedBoardRead = { view?: SealedSort; type?: string | null; limit?: number; query?: string | null; groupId?: number | null }
 
 /**
@@ -89,7 +91,16 @@ export async function fetchSealedPublicBoard(game: SealedGame, db: any = supabas
         10_000,
         "sealed/",
       ),
-      Promise.resolve(db.rpc("get_sealed_board_types", { p_game: game })).catch((e: unknown) => ({ data: null, error: { message: e instanceof Error ? e.message : String(e) } })) as Promise<{ data: unknown; error: { message: string } | null }>,
+// The type chips' counts are the whole game's, so a set page (groupId) has no use for them: it waited for this
+      // read on every build, up to 30 s (2027-01-01). Elsewhere it gets its own bound: late costs the counts only.
+      opts.groupId != null
+        ? Promise.resolve({ data: null, error: null })
+        : withBoardBudget(
+            Promise.resolve(db.rpc("get_sealed_board_types", { p_game: game })) as Promise<{ data: unknown; error: { message: string } | null }>,
+            "sealed_board_types",
+            TYPE_COUNTS_TIMEOUT_MS,
+            "sealed/",
+          ).catch((e: unknown) => ({ data: null, error: { message: e instanceof Error ? e.message : String(e) } })),
     ])
     if (board.error) {
       console.error("[sealed] board read", board.error.message)

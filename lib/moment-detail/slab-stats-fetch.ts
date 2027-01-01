@@ -15,6 +15,7 @@ import { supabaseAdmin } from "@/lib/supabase"
 import { withBoardBudget } from "@/lib/insights/board-page-fetch"
 import { asCardLeague, asEspnLeague, cardSeason, cardSlabStats, fightBlock, soccerCardBlock, type SoccerCardPayload, type UfcFight, momentSeason, type MomentGameContext, type SeasonLine, type SlabStats } from "@/lib/slab-stats"
 import { marketCapKey } from "@/lib/player-recent-games"
+import { readPaniniProductName } from "@/lib/panini/product-name"
 
 type RpcClient = {
   rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { code?: string; message?: string } | null }>
@@ -159,8 +160,8 @@ async function readCardSlabStats(card: CardSlabStatsEdition, client: RpcClient):
     const [r, prod, soccer] = await Promise.all([
       client.rpc("get_panini_player_season_stats", { p_slugs: slugs, p_seasons: 20 }),
       setId
-        ? client.from("panini_products").select("name").eq("set_id", Number(setId)).limit(1).maybeSingle()
-        : Promise.resolve({ data: null, error: null }),
+        ? readPaniniProductName(Number(setId), client)
+        : Promise.resolve({ name: null, error: null }),
       // A soccer card: its product's competition and season (ESPN athlete stats, 20261126184303).
       setId
         ? client.rpc("get_panini_card_soccer_line", { p_slugs: slugs, p_external_id: card.external_id })
@@ -173,7 +174,7 @@ async function readCardSlabStats(card: CardSlabStatsEdition, client: RpcClient):
     if (r.error) return { ok: false, error: r.error.message ?? "get_panini_player_season_stats failed" }
     if (prod.error) return { ok: false, error: prod.error.message ?? "panini_products read failed" }
     payload = r.data as SeasonStatsPayload
-    productName = (prod.data as { name?: string | null } | null)?.name ?? null
+    productName = prod.name
   } else {
     const ed = await client.from("editions").select("player_id").eq("id", card.id).limit(1).maybeSingle()
     if (ed.error) return { ok: false, error: ed.error.message ?? "editions read failed" }
