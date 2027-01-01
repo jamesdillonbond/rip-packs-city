@@ -28,10 +28,7 @@ import {
   GET_UNLOCKED_MOMENT_DETAILS,
   GET_UNLOCKED_MOMENT_DETAILS_RANGE,
 } from "@/lib/chains/flow/allday-cadence"
-import {
-  GET_PINNACLE_UNLOCKED_DETAILS,
-  GET_PINNACLE_UNLOCKED_DETAILS_RANGE,
-} from "@/lib/chains/flow/cadence/pinnacle-wallet"
+import { GET_PINNACLE_PINS_BY_ID } from "@/lib/chains/flow/cadence/pinnacle-wallet"
 import {
   fetchAllDayStudioHoldings,
   unionHoldingTriples,
@@ -51,6 +48,7 @@ import {
   chunkFailureError,
   chunkFailureExtra,
   upsertWmcChunkWithRetry,
+  writeWmcChunkWithRetry,
   CHUNK_RETRY_RUN_BUDGET_MS,
   type ChunkFailureTally,
 } from "@/lib/chains/flow/wmc-chunk-upsert"
@@ -70,22 +68,13 @@ export type { ChunkFailureTally }
 
 const FLOW_REST = "https://rest-mainnet.onflow.org/v1/scripts"
 
-// Paginated mega-wallet recovery: per-mode chunk size is the count of
-// getIDs() indices walked per Cadence call. AllDay uses 1000 — borrowNFT
-// + struct field reads (editionID, serialNumber) are cheap, ~10k compute
-// per chunk. Pinnacle uses 500 — per-NFT MetadataViews.getTraits +
-// getEditions iterates trait arrays so a 1000-NFT chunk on
-// 0xb6f2481eba4df97b (1277 NFTs) tripped Cadence error 1110 itself
-// (verified 2026-05-08); 500-NFT chunks fit under the 100k budget with
-// margin. Soft deadline halts the chunk loop ~40s before the route's
-// maxDuration=600 so the post-pass JOIN UPDATE and pipeline_runs row
-// always land.
-const PAGINATION_CHUNK_SIZE_BY_MODE: Record<"allday" | "pinnacle", number> = {
-  allday: 1000,
-  pinnacle: 500,
-}
+// Paginated mega-wallet recovery (All Day): getIDs() indices walked per Cadence call. borrowNFT + struct field
+// reads (editionID, serialNumber) are cheap, ~10k compute per 1,000. Soft deadline halts the chunk loop ~40s
+// before the route's maxDuration=600 so the post-pass JOIN UPDATE and pipeline_runs row always land.
+const PAGINATION_CHUNK_SIZE = 1000
 
-// ⚠ THE NUMBERS ABOVE ARE A STARTING POINT, NOT A CEILING (2026-08-28).
+// ⚠ THE NUMBER ABOVE IS A STARTING POINT, NOT A CEILING (2026-08-28; the Pinnacle walk it was measured on was
+// replaced 2026-12-31, and its by-id read narrows the same way).
 // They were fixed constants until a Cadence 1110 stopped being hypothetical:
 // `wallet-backfill-pinnacle` logged `all_pagination_chunks_failed` on 29 runs in
 // 24 h, every chunk failing with
@@ -1348,7 +1337,6 @@ export async function runAllDayDetailsBackfill(args: BackfillArgs): Promise<Back
       return await runPaginatedDetailsBackfill({
         config, startedAtIso, startedMs, wallet, skipCached, force,
         softDeadlineAt: args.softDeadlineAt, startIndex: args.startIndex,
-        mode: "allday",
         parentTerminatedReason: "computation_limit_exceeded",
         parentErrorExcerpt: msg.slice(0, 200),
         // Hand the already-in-flight custody walk down so mega-wallets keep
@@ -1378,7 +1366,6 @@ export async function runAllDayDetailsBackfill(args: BackfillArgs): Promise<Back
       return await runPaginatedDetailsBackfill({
         config, startedAtIso, startedMs, wallet, skipCached, force,
         softDeadlineAt: args.softDeadlineAt, startIndex: args.startIndex,
-        mode: "allday",
         parentTerminatedReason: "access_api_error_likely_computation_limit",
         parentErrorExcerpt: msg.slice(0, 200),
         studioTriples: studioResult?.triples ?? [],
@@ -1421,272 +1408,172 @@ export async function runAllDayDetailsBackfill(args: BackfillArgs): Promise<Back
   }
 }
 
-// runPinnacleDetailsBackfill — Pinnacle-specific enriched backfill. Mirrors
-// runAllDayDetailsBackfill: a single Cadence call returns
-// [{id, editionKey, serial}, ...] for the wallet, we upsert with edition_key
-// + serial_number populated, then a Pinnacle-specific JOIN UPDATE backfills
-// character_name / set_name / tier (= variant_type) / mint_count from the
-// pinnacle_editions table.
+// runPinnacleDetailsBackfill — list the wallet's pins, then read and store only the ones not cached yet.
 //
-// Why this exists (parallel to AllDay rationale): the pinnacle-nft-resolver
-// only catches NFTs that fired recent on-chain Deposit events, so stable
-// holdings (Trevor's 180 Pinnacle moments — only 1 mapped) were invisible
-// to the resolver. Write-time enrichment closes that gap.
+// 2026-12-31. This used to read the TRAITS of every pin (~125 pins per 3 s) to build each edition key, and a
+// wallet too big for one call was walked window by window: 19 wallets took 64 of this lane's 71 minutes a day,
+// most of it re-reading pins already cached (177 s on a 10,254-pin wallet to find 37). getIDs() lists 10,000-25,000
+// pins in 1-4 s, and GET_PINNACLE_PINS_BY_ID answers 4,000 of them in ~1 s with the edition number and serial;
+// pinnacle_catalog is unique on that number and carries the key, names, image and price. write_pinnacle_first_read
+// stores each pin complete, so a new pin no longer waits an hour for two other lanes to name and price it.
+// A pin whose edition the catalog does not list yet is stored without a key and re-read on the next pass.
 export async function runPinnacleDetailsBackfill(args: BackfillArgs): Promise<BackfillRunResult> {
-  const { config, startedAtIso, startedMs, wallet, skipCached, force } = args
-  let totalUpserted = 0
+  const { config, startedAtIso, startedMs, wallet, skipCached, force, softDeadlineAt } = args
+  const mode = "pinnacle_by_id"
+  let totalWritten = 0
   const chunkTally = newChunkTally()
-  let postPassUpdated = 0
 
-  // Concurrency guard (audit_20260627_pipeline_run_locks_concurrency_guard):
-  // claimed per sync round-trip / fire-and-forget call. A concurrent
-  // invocation no-ops (returns complete=true so the orchestrator stops
-  // polling this collection for this wallet). Fail-open, except that a claim
-  // refused by a SATURATED database skips this tick (see the lock helper).
   const lockKey = walletBackfillLockKey(config.slug, wallet)
+  const log = (r: { found: number; skipped?: number; ok: boolean; error?: string | null; extra: Record<string, unknown> }) =>
+    logRun({
+      pipelineName: config.pipelineName,
+      collectionSlug: config.slug,
+      startedAt: startedAtIso, wallet,
+      rowsFound: r.found, rowsWritten: totalWritten, rowsSkipped: r.skipped ?? 0,
+      ok: r.ok, error: r.error ?? null,
+      extra: { ...r.extra, skip_cached: skipCached, force: !!force, elapsed_ms: Date.now() - startedMs, mode },
+    })
+
+  // Concurrency guard: a concurrent run for this wallet no-ops, marked `skipped` (never a finished walk).
   const lockClaim = await claimPipelineLockDetailed(lockKey)
   if (!lockClaim.claimed) {
     const terminatedReason = skippedReasonFor(lockClaim)
-    await logRun({
-      pipelineName: config.pipelineName,
-      collectionSlug: config.slug,
-      startedAt: startedAtIso, wallet,
-      rowsFound: 0, rowsWritten: 0, rowsSkipped: 0,
-      ok: true,
-      extra: {
-        terminated_reason: terminatedReason,
-        skip_cached: skipCached, force: !!force,
-        elapsed_ms: Date.now() - startedMs,
-      },
-    })
-    console.log(
-      lockClaim.reason === "db_saturated"
-        ? `[${config.pipelineName}] ${terminatedReason} wallet=${wallet} — lock claim hit a saturated database; the next cohort cycle retries`
-        : `[${config.pipelineName}] ${terminatedReason} wallet=${wallet} — concurrent run holds the lock`,
-    )
+    await log({ found: 0, ok: true, extra: { terminated_reason: terminatedReason } })
+    console.log(`[${config.pipelineName}] ${terminatedReason} wallet=${wallet}`)
     return { rowsFound: 0, complete: true, nextStartIndex: null, scanned: false, skipped: terminatedReason }
   }
 
+  let listed = false
   try {
-    const raw = await withFlowTimeout(
-      fcl.query({
-        cadence: GET_PINNACLE_UNLOCKED_DETAILS,
-        args: (arg: any) => [arg(wallet, t.Address)],
-      }),
-      "GET_PINNACLE_UNLOCKED_DETAILS",
-    )
-    type PinDetail = { id: string; editionKey: string | null; serial: string | null }
-    const details: PinDetail[] = Array.isArray(raw) ? (raw as any) : []
+    const onChainIds = await listPinnacleIds(wallet)
+    listed = true
 
-    if (details.length === 0) {
+    if (onChainIds.length === 0) {
+      // Nothing is removed on an empty list: a nil capability reads the same, and a set-locked pin may be held where
+      // getIDs() cannot see it (docs/reference/schema-truth.md, "Locks are NOT on chain"), so it proves nothing sold.
       await stampLastRefreshed(wallet, config.slug, 0)
-      await logRun({
-        pipelineName: config.pipelineName,
-        collectionSlug: config.slug,
-        startedAt: startedAtIso, wallet,
-        rowsFound: 0, rowsWritten: 0, rowsSkipped: 0,
-        ok: true,
-        extra: {
-          on_chain_count: 0, terminated_reason: "no_more_moments",
-          skip_cached: skipCached, force: !!force, elapsed_ms: Date.now() - startedMs,
-          mode: "details_pinnacle",
-        },
-      })
-      // A non-array result was coerced to [] above: an unreadable answer, not an empty wallet.
-      return { rowsFound: 0, complete: true, nextStartIndex: null, scanned: Array.isArray(raw) }
+      await log({ found: 0, ok: true, extra: { on_chain_count: 0, terminated_reason: "no_more_moments" } })
+      return { rowsFound: 0, complete: true, nextStartIndex: null, scanned: true }
     }
 
-    // Enrichment-aware skip — same fix as runAllDayDetailsBackfill above
-    // (2026-08-02). A presence-only Set permanently strands any row an
-    // earlier ID-only writer left with edition_key NULL, because skip_cached
-    // defaults to true on the cron path. Not currently biting Pinnacle
-    // (only 197 of 50,970 rows lack a key, since the paginated runner already
-    // used the enrichment-aware map for the big wallets) but it is the same
-    // latent defect, so it is closed here too rather than left as a trap.
-    const cachedIds = skipCached
-      ? await loadCachedMomentIdsAndKeys(wallet, config.collectionUuid)
-      : new Map<string, boolean>()
-    const now = new Date().toISOString()
-    const rows: Array<Record<string, unknown>> = []
-    // See runAllDayDetailsBackfill — built before the skip-cached filter, since
-    // a skipped row was still observed. Pinnacle has no custody/locked path, so
-    // the details call is the whole picture.
-    const observedIds = new Set<string>()
-    let skippedCount = 0
-    for (const d of details) {
-      const nftId = String(d.id)
-      observedIds.add(nftId)
-      const editionKey = d.editionKey != null ? String(d.editionKey) : null
-      const serialRaw = d.serial != null ? Number(d.serial) : null
-      const serial = Number.isFinite(serialRaw as number) && (serialRaw as number) > 0
-        ? (serialRaw as number)
-        : null
-      // === true -> cached AND already keyed. Note serial_number is NOT part
-      // of this test: Pinnacle Open / Open Event / Starter editions carry no
-      // on-chain serial at all (MetadataViews.Edition.number is only set for
-      // Limited / Limited Event / Legendary / Genesis), so a NULL serial is
-      // an honest upstream gap and must not force an endless re-walk.
-      if (skipCached && cachedIds.get(nftId) === true) { skippedCount++; continue }
-      rows.push({
-        wallet_address: wallet,
-        collection_id: config.collectionUuid,
-        moment_id: nftId,
-        edition_key: editionKey,
-        serial_number: serial,
-        // character_name/set_name/tier/mint_count filled by post-pass JOIN.
-        character_name: null,
-        set_name: null,
-        tier: null,
-        player_name: null,
-        series_number: null,
-        acquired_at: null,
-        fmv_usd: null,
-        last_seen_at: now,
-      })
-    }
-
-    totalUpserted += await upsertWmcChunks(rows, config.pipelineName, chunkTally)
-
-    // Delete-not-seen. details.length > 0 is already established above, so this
-    // is a complete, non-empty pass and the contract in deleteUnseenWmcRows holds.
-    const unseen = await deleteUnseenWmcRows({
-      wallet,
-      collectionUuid: config.collectionUuid,
-      observedIds,
-      pipelineName: config.pipelineName,
-      cachedIds: skipCached ? cachedIds.keys() : undefined,
+    // true = cached AND keyed. A row with no key is read again; a missing serial is not a gap (open editions have none).
+    const cachedIds = await loadCachedMomentIdsAndKeys(wallet, config.collectionUuid)
+    // With skip-cached the cache itself is the checkpoint, so a resumed trip looks at every id again and also picks up
+    // one that an earlier trip failed to store. A full re-read has no such memory and resumes at its index.
+    const resumeFrom = skipCached ? 0 : Math.max(0, args.startIndex ?? 0)
+    const work: Array<{ id: string; at: number }> = []
+    onChainIds.forEach((id, at) => {
+      if (at >= resumeFrom && !(skipCached && cachedIds.get(id) === true)) work.push({ id, at })
     })
+    const skippedCount = onChainIds.length - resumeFrom - work.length
 
-    // Post-pass JOIN UPDATE against pinnacle_editions.
+    const stopAt = Math.min(softDeadlineAt ?? Infinity, startedMs + PAGINATION_SOFT_DEADLINE_MS)
+    let window = PINNACLE_READ_WINDOW
+    let narrowings = 0
+    let pinsRead = 0
+    let nextStartIndex: number | null = null
+    let i = 0
+    while (i < work.length) {
+      if (Date.now() >= stopAt) { nextStartIndex = work[i].at; break }
+      const batch = work.slice(i, i + window).map((w) => w.id)
+      let pins: string[][]
+      try {
+        pins = await readPinnaclePins(wallet, batch)
+      } catch (err) {
+        // A computation limit is about the window, not the wallet: same ids, fewer at a time.
+        if (isComputationLimitError(err) && window > PAGINATION_CHUNK_FLOOR) {
+          window = Math.max(PAGINATION_CHUNK_FLOOR, Math.floor(window / 2))
+          narrowings++
+          continue
+        }
+        throw err
+      }
+      pinsRead += pins.length
+      for (let j = 0; j < pins.length; j += PINNACLE_WRITE_CHUNK) {
+        const chunk = pins.slice(j, j + PINNACLE_WRITE_CHUNK)
+        totalWritten += await writeWmcChunkWithRetry(
+          { fn: "write_pinnacle_first_read", args: { p_wallet: wallet, p_pins: chunk }, rows: chunk.length },
+          config.pipelineName, chunkTally, `pins ${i + j}`,
+        )
+      }
+      if (!skipCached) {
+        // A full re-read also says "still held": upsert_wmc_batch renews last_seen_at on rows over a day old, which
+        // is what keeps an unsaved wallet out of prune_stale_wmc. A NULL key there means "not known", never "clear it".
+        const now = new Date().toISOString()
+        await upsertWmcChunks(
+          batch.filter((id) => cachedIds.has(id)).map((id) => ({
+            wallet_address: wallet, collection_id: config.collectionUuid, moment_id: id,
+            edition_key: null, serial_number: null, last_seen_at: now,
+          })),
+          config.pipelineName, chunkTally, `seen ${i}+`,
+        )
+      }
+      i += batch.length
+    }
+
+    let postPassUpdated = 0
     try {
       // deno-lint-ignore no-explicit-any
-      const { data: updResult, error: updErr } = await (supabaseAdmin as any).rpc(
-        "backfill_pinnacle_wmc_metadata_from_editions",
-        { p_wallet_address: wallet },
-      )
-      if (updErr) {
-        console.warn(`[${config.pipelineName}] post-pass update failed: ${updErr.message}`)
-      } else if (updResult != null) {
-        postPassUpdated = Number(updResult) || 0
-      }
+      const { data, error } = await (supabaseAdmin as any).rpc("backfill_pinnacle_wmc_metadata_from_editions", { p_wallet_address: wallet })
+      if (error) console.warn(`[${config.pipelineName}] post-pass update failed: ${error.message}`)
+      else postPassUpdated = Number(data) || 0
     } catch (err) {
-      console.warn(
-        `[${config.pipelineName}] post-pass update threw: ${err instanceof Error ? err.message : String(err)}`,
-      )
+      console.warn(`[${config.pipelineName}] post-pass update threw: ${err instanceof Error ? err.message : String(err)}`)
     }
 
-    await stampLastRefreshed(wallet, config.slug, totalUpserted + postPassUpdated + unseen.deleted)
-    await logRun({
-      pipelineName: config.pipelineName,
-      collectionSlug: config.slug,
-      startedAt: startedAtIso, wallet,
-      rowsFound: details.length,
-      rowsWritten: totalUpserted,
+    // Delete-not-seen: getIDs() is the wallet's whole list, built before any skip. Still tied to a finished pass.
+    const isComplete = nextStartIndex === null
+    const unseen: UnseenDeleteOutcome = isComplete
+      ? await deleteUnseenWmcRows({
+          wallet,
+          collectionUuid: config.collectionUuid,
+          observedIds: new Set(onChainIds),
+          pipelineName: config.pipelineName,
+          cachedIds: cachedIds.keys(),
+        })
+      : { deleted: 0, skippedReason: "incomplete_pass" }
+
+    await stampLastRefreshed(wallet, config.slug, totalWritten + postPassUpdated + unseen.deleted)
+    await log({
+      found: onChainIds.length,
       // Lost chunk rows were found but never written — count them as skipped.
-      rowsSkipped: skippedCount + chunkTally.chunkRowsLost,
+      skipped: skippedCount + chunkTally.chunkRowsLost,
       ok: chunkTally.chunkErrors === 0,
       error: chunkFailureError(chunkTally),
       extra: {
-        on_chain_count: details.length,
-        rows_to_write: rows.length,
+        on_chain_count: onChainIds.length,
+        rows_to_write: work.length,
         skipped_cached: skippedCount,
+        pins_read: pinsRead,
+        read_narrowings: narrowings,
+        resume_from: resumeFrom,
+        next_start_index: nextStartIndex,
         ...chunkFailureExtra(chunkTally),
         ...unseenDeleteExtra(unseen),
         post_pass_metadata_updated: postPassUpdated,
-        terminated_reason: "no_more_moments",
-        skip_cached: skipCached,
-        force: !!force,
-        elapsed_ms: Date.now() - startedMs,
-        mode: "details_pinnacle",
+        terminated_reason: isComplete ? "no_more_moments" : "soft_deadline",
       },
     })
-    return { rowsFound: details.length, complete: true, nextStartIndex: null, scanned: chunkTally.chunkErrors === 0 }
+    return { rowsFound: onChainIds.length, complete: isComplete, nextStartIndex, scanned: isComplete && chunkTally.chunkErrors === 0 }
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
-    const elapsedMs = Date.now() - startedMs
-    if (isStorageLimitError(err)) {
-      await logRun({
-        pipelineName: config.pipelineName,
-        collectionSlug: config.slug,
-        startedAt: startedAtIso, wallet,
-        rowsFound: 0, rowsWritten: totalUpserted, rowsSkipped: 0,
-        ok: true,
-        extra: {
-          terminated_reason: "storage_limit_exceeded",
-          flagged_for_sharded_scan: true,
-          skip_cached: skipCached, force: !!force, elapsed_ms: elapsedMs,
-          error_excerpt: msg.slice(0, 200),
-          mode: "details_pinnacle",
-        },
-      })
-      return { rowsFound: 0, complete: true, nextStartIndex: null, scanned: false }
+    // Known conditions of the wallet or the node, not failures of this run: ok with their own reason.
+    const known = isStorageLimitError(err)
+      ? { terminated_reason: "storage_limit_exceeded", flagged_for_sharded_scan: true }
+      : isFlowQueryTimeout(err)
+        ? { terminated_reason: "flow_query_timeout" }
+        : isComputationLimitError(err) && !listed
+          // The list itself is over the script limit: no script can enumerate this wallet.
+          ? { terminated_reason: "unenumerable_getids_over_script_limit", flagged_unenumerable: true }
+          : isNoCollectionCapabilityError(err, Date.now() - startedMs)
+            ? { terminated_reason: "no_collection_capability", flagged_for_no_capability: true }
+            : null
+    if (known) {
+      await log({ found: 0, ok: true, extra: { ...known, error_excerpt: msg.slice(0, 600) } })
+      console.log(`[${config.pipelineName}] ${known.terminated_reason} wallet=${wallet}`)
+      return { rowsFound: 0, complete: true, nextStartIndex: null, scanned: known.terminated_reason === "no_collection_capability" }
     }
-    if (isFlowQueryTimeout(err)) {
-      await logRun({
-        pipelineName: config.pipelineName,
-        collectionSlug: config.slug,
-        startedAt: startedAtIso, wallet,
-        rowsFound: 0, rowsWritten: totalUpserted, rowsSkipped: 0,
-        ok: true,
-        extra: {
-          terminated_reason: "flow_query_timeout",
-          skip_cached: skipCached, force: !!force, elapsed_ms: elapsedMs,
-          error_excerpt: msg.slice(0, 200),
-          mode: "details_pinnacle",
-        },
-      })
-      console.log(`[${config.pipelineName}] flow_query_timeout wallet=${wallet} — freeing slot, retry next cycle`)
-      return { rowsFound: 0, complete: true, nextStartIndex: null, scanned: false }
-    }
-    if (isComputationLimitError(err)) {
-      console.log(`[${config.pipelineName}] computation_limit wallet=${wallet} — falling through to paginated path`)
-      return await runPaginatedDetailsBackfill({
-        config, startedAtIso, startedMs, wallet, skipCached, force,
-        softDeadlineAt: args.softDeadlineAt, startIndex: args.startIndex,
-        mode: "pinnacle",
-        parentTerminatedReason: "computation_limit_exceeded",
-        parentErrorExcerpt: msg.slice(0, 200),
-      })
-    }
-    if (isAccessApiInternalServerError(err)) {
-      console.log(`[${config.pipelineName}] access_api_500 wallet=${wallet} — falling through to paginated path`)
-      return await runPaginatedDetailsBackfill({
-        config, startedAtIso, startedMs, wallet, skipCached, force,
-        softDeadlineAt: args.softDeadlineAt, startIndex: args.startIndex,
-        mode: "pinnacle",
-        parentTerminatedReason: "access_api_error_likely_computation_limit",
-        parentErrorExcerpt: msg.slice(0, 200),
-      })
-    }
-    if (isNoCollectionCapabilityError(err, elapsedMs)) {
-      await logRun({
-        pipelineName: config.pipelineName,
-        collectionSlug: config.slug,
-        startedAt: startedAtIso, wallet,
-        rowsFound: 0, rowsWritten: totalUpserted, rowsSkipped: 0,
-        ok: true,
-        extra: {
-          terminated_reason: "no_collection_capability",
-          flagged_for_no_capability: true,
-          skip_cached: skipCached, force: !!force, elapsed_ms: elapsedMs,
-          error_excerpt: msg.slice(0, 200),
-          mode: "details_pinnacle",
-        },
-      })
-      return { rowsFound: 0, complete: true, nextStartIndex: null, scanned: true }
-    }
-    await logRun({
-      pipelineName: config.pipelineName,
-      collectionSlug: config.slug,
-      startedAt: startedAtIso, wallet,
-      rowsFound: 0, rowsWritten: totalUpserted, rowsSkipped: 0,
-      ok: false, error: msg,
-      extra: {
-        terminated_reason: "error", skip_cached: skipCached,
-        force: !!force,
-        elapsed_ms: elapsedMs, mode: "details_pinnacle",
-      },
-    })
+    await log({ found: 0, ok: false, error: msg, extra: { terminated_reason: "error" } })
     console.error(`[${config.pipelineName}] error during details backfill for ${wallet}: ${msg}`)
     return { rowsFound: 0, complete: true, nextStartIndex: null, scanned: false }
   } finally {
@@ -1694,12 +1581,45 @@ export async function runPinnacleDetailsBackfill(args: BackfillArgs): Promise<Ba
   }
 }
 
+/** 4,000 pins answered in ~1 s on a 25,590-pin wallet (2026-12-31); the window halves if that ever stops fitting. */
+const PINNACLE_READ_WINDOW = 2_000
+const PINNACLE_WRITE_CHUNK = 500
+
+/** getIDs(), with one more try when the node answers 5xx or is slow. A second timeout is named as one. */
+async function listPinnacleIds(wallet: string): Promise<string[]> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fetchOnChainIds(CADENCE_PINNACLE, wallet)
+    } catch (err) {
+      const msg = err instanceof Error ? `${err.name} ${err.message}` : String(err)
+      const timedOut = /timeout|timed out|aborted/i.test(msg) && !/HTTP \d{3}/.test(msg)
+      if (attempt === 0 && (timedOut || /HTTP 5\d\d/.test(msg))) continue
+      if (timedOut) throw new Error(`flow_query_timeout: getIDs() ${msg}`)
+      throw err
+    }
+  }
+}
+
+/** [[nft_id, edition_id, serial (0 = none)], …] for the ids still held. Anything but a list is an unreadable answer. */
+async function readPinnaclePins(wallet: string, ids: string[]): Promise<string[][]> {
+  const raw = await withFlowTimeout(
+    fcl.query({
+      cadence: GET_PINNACLE_PINS_BY_ID,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      args: (arg: any) => [arg(wallet, t.Address), arg(ids, t.Array(t.UInt64))],
+    }),
+    `GET_PINNACLE_PINS_BY_ID(${ids.length})`,
+  )
+  if (!Array.isArray(raw)) throw new Error("pin read: unreadable answer")
+  return (raw as unknown[][]).map((r) => r.map(String))
+}
+
 // runPaginatedDetailsBackfill — mega-wallet recovery path. Triggered from
-// the catch handlers of runAllDayDetailsBackfill / runPinnacleDetailsBackfill
+// the catch handlers of runAllDayDetailsBackfill
 // when a single-shot details call breaches Flow's 100k computation budget
 // (Cadence error 1110 OR access-API HTTP 500 with `error=internal server
-// error` + /v1/scripts in the message). Walks getIDs() in per-mode
-// chunk sizes via GET_*_DETAILS_RANGE(addr, start, count) and upserts
+// error` + /v1/scripts in the message). Walks getIDs() in
+// chunks via GET_UNLOCKED_MOMENT_DETAILS_RANGE(addr, start, count) and upserts
 // per chunk so partial progress is durable even if a downstream chunk
 // fails or the maxDuration soft deadline fires.
 //
@@ -1707,12 +1627,11 @@ export async function runPinnacleDetailsBackfill(args: BackfillArgs): Promise<Ba
 //   pagination_chunks         number of chunks that successfully fetched + upserted
 //   pagination_chunk_errors   number of chunks that threw (skipped, not aborted)
 //   pagination_total_ids      total getIDs() length walked (= on-chain count)
-//   pagination_chunk_size     mode-specific chunk size (allday=1000, pinnacle=500)
+//   pagination_chunk_size     the chunk size the walk started on
 //   pagination_elapsed_ms     duration of the paginated run only
 //   recovered_from            parent terminated_reason that triggered this
 //   parent_error_excerpt      first 200 chars of the original error message
 interface PaginatedBackfillArgs extends BackfillArgs {
-  mode: "allday" | "pinnacle"
   parentTerminatedReason: string
   parentErrorExcerpt: string
   /**
@@ -1723,7 +1642,7 @@ interface PaginatedBackfillArgs extends BackfillArgs {
   studioTriples?: readonly (readonly string[])[]
   /**
    * Whether that custody walk SUCCEEDED. Undefined when the collection has no
-   * custody source at all (Pinnacle). Only `true` licenses delete-not-seen on an
+   * custody source at all. Only `true` licenses delete-not-seen on an
    * All Day pass: a truncated or failed walk omits locked moments, and a locked
    * moment missing from the observed set is indistinguishable from a sold one.
    */
@@ -1733,12 +1652,12 @@ interface PaginatedBackfillArgs extends BackfillArgs {
 export async function runPaginatedDetailsBackfill(args: PaginatedBackfillArgs): Promise<BackfillRunResult> {
   const {
     config, startedAtIso, startedMs, wallet, skipCached, force,
-    mode, parentTerminatedReason, parentErrorExcerpt,
+    parentTerminatedReason, parentErrorExcerpt,
     softDeadlineAt, startIndex,
   } = args
   const paginationStartedMs = Date.now()
-  const fullMode = mode === "allday" ? "details_allday_paginated" : "details_pinnacle_paginated"
-  const chunkSize = PAGINATION_CHUNK_SIZE_BY_MODE[mode]
+  const fullMode = "details_allday_paginated"
+  const chunkSize = PAGINATION_CHUNK_SIZE
   const resumeFrom = Math.max(0, startIndex ?? 0)
 
   let totalUpserted = 0
@@ -1764,11 +1683,10 @@ export async function runPaginatedDetailsBackfill(args: PaginatedBackfillArgs): 
   let nextStartIndex: number | null = null
 
   try {
-    // Step 1: cheap getIDs() walk. Both CADENCE_ALLDAY and CADENCE_PINNACLE
-    // do nothing per-NFT — they just borrow the public collection cap and
-    // return getIDs(), well under the computation budget even at 40k+.
-    const idScript = mode === "allday" ? CADENCE_ALLDAY : CADENCE_PINNACLE
-    onChainIds = await fetchOnChainIds(idScript, wallet)
+    // Step 1: cheap getIDs() walk. CADENCE_ALLDAY does nothing per-NFT — it just
+    // borrows the public collection cap and returns getIDs(), well under the
+    // computation budget even at 40k+.
+    onChainIds = await fetchOnChainIds(CADENCE_ALLDAY, wallet)
 
     if (onChainIds.length === 0) {
       // Shouldn't happen — the parent details call already proved IDs
@@ -1872,10 +1790,10 @@ export async function runPaginatedDetailsBackfill(args: PaginatedBackfillArgs): 
     // Step 1.5: pre-flight short-circuit (added 2026-05-08). If every
     // on-chain ID is already cached AND edition_key is already populated
     // on those rows, the chunk loop is pure waste — it would emit 16+
-    // Cadence calls (~50-80s for Pinnacle mega-wallets) only to skip
+    // Cadence calls only to skip
     // every row at the in-loop cache filter. Skipped only when force=true
     // (caller explicitly requested re-walk). Post-pass JOIN UPDATE still
-    // runs because pinnacle_editions/editions metadata may have changed
+    // runs because editions metadata may have changed
     // since the prior cron tick. The chunk loop is bypassed entirely;
     // pagination_chunks is intentionally absent from telemetry to keep
     // dashboards distinguishing skipped-from-paginated runs cleanly.
@@ -1890,28 +1808,15 @@ export async function runPaginatedDetailsBackfill(args: PaginatedBackfillArgs): 
       }
       if (allCachedAndEnriched) {
         try {
-          if (mode === "allday") {
-            // deno-lint-ignore no-explicit-any
-            const { data: updResult, error: updErr } = await (supabaseAdmin as any).rpc(
-              "backfill_wmc_metadata_from_editions",
-              { p_wallet_address: wallet, p_collection_id: config.collectionUuid },
-            )
-            if (updErr) {
-              console.warn(`[${config.pipelineName}] preflight post-pass update failed: ${updErr.message}`)
-            } else if (updResult != null) {
-              postPassUpdated = Number(updResult) || 0
-            }
-          } else {
-            // deno-lint-ignore no-explicit-any
-            const { data: updResult, error: updErr } = await (supabaseAdmin as any).rpc(
-              "backfill_pinnacle_wmc_metadata_from_editions",
-              { p_wallet_address: wallet },
-            )
-            if (updErr) {
-              console.warn(`[${config.pipelineName}] preflight post-pass update failed: ${updErr.message}`)
-            } else if (updResult != null) {
-              postPassUpdated = Number(updResult) || 0
-            }
+          // deno-lint-ignore no-explicit-any
+          const { data: updResult, error: updErr } = await (supabaseAdmin as any).rpc(
+            "backfill_wmc_metadata_from_editions",
+            { p_wallet_address: wallet, p_collection_id: config.collectionUuid },
+          )
+          if (updErr) {
+            console.warn(`[${config.pipelineName}] preflight post-pass update failed: ${updErr.message}`)
+          } else if (updResult != null) {
+            postPassUpdated = Number(updResult) || 0
           }
         } catch (err) {
           console.warn(
@@ -1993,81 +1898,41 @@ export async function runPaginatedDetailsBackfill(args: PaginatedBackfillArgs): 
       const count = Math.min(activeChunk, onChainIds.length - start)
       const chunkRows: Array<Record<string, unknown>> = []
       try {
-        if (mode === "allday") {
-          const raw = await withFlowTimeout(
-            fcl.query({
-              cadence: GET_UNLOCKED_MOMENT_DETAILS_RANGE,
-              args: (arg: any) => [
-                arg(wallet, t.Address),
-                arg(String(start), t.Int),
-                arg(String(count), t.Int),
-              ],
-            }),
-            `GET_UNLOCKED_MOMENT_DETAILS_RANGE(${start},${count})`,
-          )
-          const triples: string[][] = Array.isArray(raw) ? (raw as any) : []
-          for (const tri of triples) {
-            if (!Array.isArray(tri) || tri.length < 2) continue
-            const nftId = String(tri[0])
-            const editionId = String(tri[1])
-            const serialRaw = tri[2] != null ? Number(tri[2]) : null
-            const serial = Number.isFinite(serialRaw as number) && (serialRaw as number) > 0
-              ? (serialRaw as number)
-              : null
-            if (skipCached && cachedMap.has(nftId)) { totalSkippedCached++; continue }
-            chunkRows.push({
-              wallet_address: wallet,
-              collection_id: config.collectionUuid,
-              moment_id: nftId,
-              edition_key: editionId,
-              serial_number: serial,
-              tier: null,
-              player_name: null,
-              set_name: null,
-              series_number: null,
-              acquired_at: null,
-              fmv_usd: null,
-              last_seen_at: now,
-            })
-          }
-        } else {
-          type PinDetail = { id: string; editionKey: string | null; serial: string | null }
-          const raw = await withFlowTimeout(
-            fcl.query({
-              cadence: GET_PINNACLE_UNLOCKED_DETAILS_RANGE,
-              args: (arg: any) => [
-                arg(wallet, t.Address),
-                arg(String(start), t.Int),
-                arg(String(count), t.Int),
-              ],
-            }),
-            `GET_PINNACLE_UNLOCKED_DETAILS_RANGE(${start},${count})`,
-          )
-          const details: PinDetail[] = Array.isArray(raw) ? (raw as any) : []
-          for (const d of details) {
-            const nftId = String(d.id)
-            const editionKey = d.editionKey != null ? String(d.editionKey) : null
-            const serialRaw = d.serial != null ? Number(d.serial) : null
-            const serial = Number.isFinite(serialRaw as number) && (serialRaw as number) > 0
-              ? (serialRaw as number)
-              : null
-            if (skipCached && cachedMap.has(nftId)) { totalSkippedCached++; continue }
-            chunkRows.push({
-              wallet_address: wallet,
-              collection_id: config.collectionUuid,
-              moment_id: nftId,
-              edition_key: editionKey,
-              serial_number: serial,
-              character_name: null,
-              set_name: null,
-              tier: null,
-              player_name: null,
-              series_number: null,
-              acquired_at: null,
-              fmv_usd: null,
-              last_seen_at: now,
-            })
-          }
+        const raw = await withFlowTimeout(
+          fcl.query({
+            cadence: GET_UNLOCKED_MOMENT_DETAILS_RANGE,
+            args: (arg: any) => [
+              arg(wallet, t.Address),
+              arg(String(start), t.Int),
+              arg(String(count), t.Int),
+            ],
+          }),
+          `GET_UNLOCKED_MOMENT_DETAILS_RANGE(${start},${count})`,
+        )
+        const triples: string[][] = Array.isArray(raw) ? (raw as any) : []
+        for (const tri of triples) {
+          if (!Array.isArray(tri) || tri.length < 2) continue
+          const nftId = String(tri[0])
+          const editionId = String(tri[1])
+          const serialRaw = tri[2] != null ? Number(tri[2]) : null
+          const serial = Number.isFinite(serialRaw as number) && (serialRaw as number) > 0
+            ? (serialRaw as number)
+            : null
+          if (skipCached && cachedMap.has(nftId)) { totalSkippedCached++; continue }
+          chunkRows.push({
+            wallet_address: wallet,
+            collection_id: config.collectionUuid,
+            moment_id: nftId,
+            edition_key: editionId,
+            serial_number: serial,
+            tier: null,
+            player_name: null,
+            set_name: null,
+            series_number: null,
+            acquired_at: null,
+            fmv_usd: null,
+            last_seen_at: now,
+          })
         }
       } catch (chunkErr) {
         const cmsg = chunkErr instanceof Error ? chunkErr.message : String(chunkErr)
@@ -2101,33 +1966,18 @@ export async function runPaginatedDetailsBackfill(args: PaginatedBackfillArgs): 
       )
     }
 
-    // Step 3: post-pass JOIN UPDATE. AllDay backfills against editions;
-    // Pinnacle against pinnacle_editions. Same RPC the non-paginated path
-    // uses — fills tier / player_name / set_name (AllDay) or
-    // character_name / set_name / tier / mint_count (Pinnacle).
+    // Step 3: post-pass JOIN UPDATE against editions. Same RPC the non-paginated
+    // path uses — fills tier / player_name / set_name.
     try {
-      if (mode === "allday") {
-        // deno-lint-ignore no-explicit-any
-        const { data: updResult, error: updErr } = await (supabaseAdmin as any).rpc(
-          "backfill_wmc_metadata_from_editions",
-          { p_wallet_address: wallet, p_collection_id: config.collectionUuid },
-        )
-        if (updErr) {
-          console.warn(`[${config.pipelineName}] paginated post-pass update failed: ${updErr.message}`)
-        } else if (updResult != null) {
-          postPassUpdated = Number(updResult) || 0
-        }
-      } else {
-        // deno-lint-ignore no-explicit-any
-        const { data: updResult, error: updErr } = await (supabaseAdmin as any).rpc(
-          "backfill_pinnacle_wmc_metadata_from_editions",
-          { p_wallet_address: wallet },
-        )
-        if (updErr) {
-          console.warn(`[${config.pipelineName}] paginated post-pass update failed: ${updErr.message}`)
-        } else if (updResult != null) {
-          postPassUpdated = Number(updResult) || 0
-        }
+      // deno-lint-ignore no-explicit-any
+      const { data: updResult, error: updErr } = await (supabaseAdmin as any).rpc(
+        "backfill_wmc_metadata_from_editions",
+        { p_wallet_address: wallet, p_collection_id: config.collectionUuid },
+      )
+      if (updErr) {
+        console.warn(`[${config.pipelineName}] paginated post-pass update failed: ${updErr.message}`)
+      } else if (updResult != null) {
+        postPassUpdated = Number(updResult) || 0
       }
     } catch (err) {
       console.warn(

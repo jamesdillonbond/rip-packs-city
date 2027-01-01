@@ -226,13 +226,13 @@ export function chunkFailureExtra(t: ChunkFailureTally): Record<string, unknown>
  * every run including clean ones. Read those columns before claiming this
  * closed the class.
  */
-async function upsertWmcOneChunk(
-  chunk: Array<Record<string, unknown>>,
+export async function writeWmcChunkWithRetry(
+  call: { fn: string; args: Record<string, unknown>; rows: number },
   pipelineName: string,
   tally: ChunkFailureTally,
   chunkLabel: string,
 ): Promise<number> {
-  if (chunk.length === 0) return 0
+  if (call.rows === 0) return 0
 
   // The budget gates WHETHER we retry, never how long an attempt may run.
   // Slicing the per-attempt deadline down as the budget drains would start
@@ -242,10 +242,10 @@ async function upsertWmcOneChunk(
   let retried = false
   const startedMs = Date.now()
 
-  const { data, error } = await rpcWithRetry<{ written?: number }>(
+  const { data, error } = await rpcWithRetry<{ written?: number } | number>(
     supabaseAdmin as never,
-    "upsert_wmc_batch",
-    { p_rows: chunk },
+    call.fn,
+    call.args,
     mayRetry
       ? {
           attempts: 3,
@@ -273,7 +273,7 @@ async function upsertWmcOneChunk(
 
   if (error) {
     tally.chunkErrors++
-    tally.chunkRowsLost += chunk.length
+    tally.chunkRowsLost += call.rows
     if (tally.firstChunkError === null) tally.firstChunkError = error.message
     console.error(
       `[${pipelineName}] upsert err chunk=${chunkLabel}: ${error.message}`,
@@ -283,12 +283,12 @@ async function upsertWmcOneChunk(
 
   if (retried) {
     tally.chunkRetryRecoveries++
-    tally.chunkRowsRecovered += chunk.length
+    tally.chunkRowsRecovered += call.rows
     console.log(
-      `[${pipelineName}] upsert chunk=${chunkLabel} RECOVERED by retry (${chunk.length} rows)`,
+      `[${pipelineName}] upsert chunk=${chunkLabel} RECOVERED by retry (${call.rows} rows)`,
     )
   }
-  return Number(data?.written ?? 0)
+  return Number((typeof data === "number" ? data : data?.written) ?? 0)
 }
 
 /**
@@ -304,5 +304,5 @@ export async function upsertWmcChunkWithRetry(
   tally: ChunkFailureTally,
   chunkLabel: string,
 ): Promise<number> {
-  return upsertWmcOneChunk(chunk, pipelineName, tally, chunkLabel)
+  return writeWmcChunkWithRetry({ fn: "upsert_wmc_batch", args: { p_rows: chunk }, rows: chunk.length }, pipelineName, tally, chunkLabel)
 }

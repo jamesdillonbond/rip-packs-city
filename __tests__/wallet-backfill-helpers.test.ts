@@ -21,6 +21,8 @@ const H = vi.hoisted(() => {
     // rpc results
     upsertResult: { data: { written: 0 }, error: null } as any,
     backfillResult: { data: 0, error: null } as any,
+    // write_pinnacle_first_read: null = every pin handed over is written.
+    pinWriteResult: null as any,
     // seeded_wallets SELECT result — drives the stats-refresh freshness gate in
     // stampLastRefreshed. Default = a SEEDED wallet that was never stats-refreshed
     // => always refresh, the behaviour every other test assumes. [] now means the
@@ -118,6 +120,7 @@ const H = vi.hoisted(() => {
       rpc: async (name: string, params: any) => {
         state.rpcCalls.push({ name, params })
         if (name === "upsert_wmc_batch") return state.upsertResult
+        if (name === "write_pinnacle_first_read") return state.pinWriteResult ?? { data: params.p_pins.length, error: null }
         // pg_net request id = offset + 1, so the await knows which page it is.
         if (name === "atlas_allday_nfts_by_owner_begin") return { data: params.p_offset + 1, error: null }
         if (name === "atlas_await_owner_page") {
@@ -178,8 +181,7 @@ vi.mock("@/lib/chains/flow/allday-cadence", () => ({
   GET_UNLOCKED_MOMENT_DETAILS_RANGE: "ALLDAY_DETAILS_RANGE",
 }))
 vi.mock("@/lib/chains/flow/cadence/pinnacle-wallet", () => ({
-  GET_PINNACLE_UNLOCKED_DETAILS: "PIN_DETAILS",
-  GET_PINNACLE_UNLOCKED_DETAILS_RANGE: "PIN_DETAILS_RANGE",
+  GET_PINNACLE_PINS_BY_ID: "PINS_BY_ID",
 }))
 
 import {
@@ -248,6 +250,7 @@ beforeEach(() => {
   H.state.cachedError = null
   H.state.upsertResult = { data: { written: 0 }, error: null }
   H.state.backfillResult = { data: 0, error: null }
+  H.state.pinWriteResult = null
   H.state.seededWalletRows = [{ last_refreshed_at: null }]
   H.state.lockClaim = true
   H.state.fclQuery = async () => []
@@ -1087,87 +1090,195 @@ describe("runAllDayDetailsBackfill", () => {
 })
 
 // ── runPinnacleDetailsBackfill ───────────────────────────────────────────────
+// 2026-12-31: list the wallet (Flow REST getIDs), then ask the chain only about pins not cached yet.
 
 describe("runPinnacleDetailsBackfill", () => {
+  const pinArgs = (over: Partial<any> = {}) =>
+    baseArgs({
+      config: {
+        slug: "disney_pinnacle",
+        collectionUuid: PINNACLE_COLLECTION_UUID,
+        cadenceScript: CADENCE_PINNACLE,
+        pipelineName: "wallet-backfill-pinnacle",
+      },
+      ...over,
+    })
+  /** The wallet on chain: getIDs() lists `held`; the by-id script answers edition 77 for the ids it is asked about. */
+  function chain(held: Array<number | string>, opts: { maxWindow?: number; gone?: string[] } = {}) {
+    const asked: string[][] = []
+    ;(fetch as any).mockResolvedValue(flowIdsResponse(held as any))
+    H.state.fclQuery = async (q: any) => {
+      expect(q.cadence).toBe("PINS_BY_ID")
+      const ids = q.args((v: unknown) => v, {})[1] as string[]
+      if (opts.maxWindow && ids.length > opts.maxWindow) throw new Error("[Error Code: 1110] computation limit exceeded (used: 100001, limit: 100000)")
+      asked.push(ids)
+      return ids.filter((id) => !opts.gone?.includes(id)).map((id) => [id, "77", "5"])
+    }
+    return asked
+  }
+  const writes = () => H.state.rpcCalls.filter((c: any) => c.name === "write_pinnacle_first_read")
+  const keyed = (...ids: Array<number | string>) => ids.map((i) => ({ moment_id: String(i), edition_key: "k" }))
+
   it("a held lock is complete (stop polling) but marked skipped, never a finished walk (2026-12-13)", async () => {
     H.state.lockClaim = false
     const out = await runPinnacleDetailsBackfill(pinArgs())
     expect(out).toEqual({ rowsFound: 0, complete: true, nextStartIndex: null, scanned: false, skipped: "skipped_in_progress" })
+    expect(lastLog().p_extra.terminated_reason).toBe("skipped_in_progress")
   })
 
-  it("control: a real walk carries no skipped mark", async () => {
-    H.state.fclQuery = async () => [{ id: "1", editionKey: "k", serial: "1" }]
-    const out = await runPinnacleDetailsBackfill(pinArgs())
-    expect(out.skipped).toBeUndefined()
+  it("asks the chain only about pins not cached and keyed, and stores them complete", async () => {
+    const asked = chain([1, 2, 3])
+    H.state.cachedRows = [...keyed(1), { moment_id: "2", edition_key: null }]
+    const out = await runPinnacleDetailsBackfill(pinArgs({ skipCached: true }))
+    expect(asked).toEqual([["2", "3"]])
+    expect(writes().map((w: any) => w.params)).toEqual([{ p_wallet: WALLET, p_pins: [["2", "77", "5"], ["3", "77", "5"]] }])
+    expect(out).toEqual({ rowsFound: 3, complete: true, nextStartIndex: null, scanned: true })
+    const log = lastLog()
+    expect(log.p_rows_written).toBe(2)
+    expect(log.p_rows_skipped).toBe(1)
+    expect(log.p_extra).toMatchObject({ mode: "pinnacle_by_id", on_chain_count: 3, rows_to_write: 2, skipped_cached: 1, pins_read: 2, terminated_reason: "no_more_moments" })
+    expect(H.state.rpcCalls.some((c: any) => c.name === "backfill_pinnacle_wmc_metadata_from_editions")).toBe(true)
   })
 
-  const PIN_CFG = {
-    slug: "disney_pinnacle",
-    collectionUuid: PINNACLE_COLLECTION_UUID,
-    cadenceScript: CADENCE_PINNACLE,
-    pipelineName: "wallet-backfill-pinnacle",
-  }
-  const pinArgs = (over: Partial<any> = {}) => baseArgs({ config: PIN_CFG, ...over })
-
-  it("logs no_more_moments for an empty wallet", async () => {
-    H.state.fclQuery = async () => []
-    const out = await runPinnacleDetailsBackfill(pinArgs())
-    expect(out).toEqual({ rowsFound: 0, complete: true, nextStartIndex: null, scanned: true })
-    expect(lastLog().p_extra.mode).toBe("details_pinnacle")
+  it("a wallet with nothing new reads no pin and writes none, and still removes what was sold", async () => {
+    const asked = chain([1, 2])
+    H.state.cachedRows = keyed(1, 2, 3)
+    const out = await runPinnacleDetailsBackfill(pinArgs({ skipCached: true }))
+    expect(asked).toEqual([])
+    expect(writes()).toHaveLength(0)
+    expect(H.state.wmcDeletes.flatMap((d: any) => d.ids)).toEqual(["3"])
+    expect(out.scanned).toBe(true)
   })
 
-  it("a NON-ARRAY details result is an unreadable answer — never a scan (2026-10-27)", async () => {
-    H.state.fclQuery = async () => null
+  it("a full re-read asks about every pin and renews last_seen_at on the ones already held", async () => {
+    const asked = chain([1, 2])
+    H.state.cachedRows = keyed(1)
+    await runPinnacleDetailsBackfill(pinArgs({ skipCached: false }))
+    expect(asked).toEqual([["1", "2"]])
+    const seen = H.state.rpcCalls.find((c: any) => c.name === "upsert_wmc_batch").params.p_rows
+    expect(seen.map((r: any) => [r.moment_id, r.edition_key, r.serial_number])).toEqual([["1", null, null]])
+    expect(Date.parse(seen[0].last_seen_at)).toBeGreaterThan(0)
+  })
+
+  it("halves the window on a computation limit and still reads every pin", async () => {
+    const asked = chain(Array.from({ length: 2_500 }, (_, i) => i + 1), { maxWindow: 600 })
+    const out = await runPinnacleDetailsBackfill(pinArgs({ skipCached: true }))
+    expect(new Set(asked.flat()).size).toBe(2_500)
+    expect(lastLog().p_extra.read_narrowings).toBe(2)
+    expect(Math.max(...writes().map((w: any) => w.params.p_pins.length))).toBe(500)
+    expect(out.scanned).toBe(true)
+  })
+
+  it("a pin sold between the list and the read is not stored, and is not an error", async () => {
+    chain([1, 2], { gone: ["2"] })
     const out = await runPinnacleDetailsBackfill(pinArgs())
+    expect(writes()[0].params.p_pins).toEqual([["1", "77", "5"]])
+    expect(out.scanned).toBe(true)
+  })
+
+  it("stops at the caller's deadline with a cursor, deletes nothing and records no scan", async () => {
+    chain([7, 8])
+    H.state.cachedRows = keyed(7, 9)
+    const out = await runPinnacleDetailsBackfill(pinArgs({ skipCached: true, softDeadlineAt: Date.now() - 1 }))
+    expect(out).toEqual({ rowsFound: 2, complete: false, nextStartIndex: 1, scanned: false })
+    expect(H.state.wmcDeletes).toHaveLength(0)
+    expect(lastLog().p_extra).toMatchObject({ terminated_reason: "soft_deadline", unseen_delete_skipped: "incomplete_pass" })
+  })
+
+  it("a resumed trip: skip-cached looks at every id again, a full re-read starts at its index", async () => {
+    let asked = chain([1, 2, 3])
+    await runPinnacleDetailsBackfill(pinArgs({ skipCached: true, startIndex: 2 }))
+    expect(asked).toEqual([["1", "2", "3"]])
+    asked = chain([1, 2, 3])
+    await runPinnacleDetailsBackfill(pinArgs({ skipCached: false, startIndex: 2 }))
+    expect(asked).toEqual([["3"]])
+  })
+
+  it("a failed write marks the run failed, counts the loss and records no scan", async () => {
+    chain([1])
+    H.state.pinWriteResult = { data: null, error: { message: "pin boom" } }
+    const out = await runPinnacleDetailsBackfill(pinArgs())
+    const log = lastLog()
+    expect(log.p_ok).toBe(false)
+    expect(log.p_extra).toMatchObject({ chunk_errors: 1, chunk_rows_lost: 1 })
+    expect(log.p_error).toContain("pin boom")
     expect(out.scanned).toBe(false)
   })
 
-  it("writes object-shaped details and runs the pinnacle post-pass", async () => {
-    H.state.fclQuery = async () => [
-      { id: "1", editionKey: "royal:foil:1", serial: "5" },
-      { id: "2", editionKey: null, serial: null },
-    ]
-    H.state.upsertResult = { data: { written: 2 }, error: null }
-    H.state.backfillResult = { data: 4, error: null }
+  it("an unreadable pin answer is a failed run, and nothing is removed", async () => {
+    chain([1])
+    H.state.cachedRows = keyed(9)
+    H.state.fclQuery = async () => null
     const out = await runPinnacleDetailsBackfill(pinArgs())
-    expect(out.rowsFound).toBe(2)
-    const upsert = H.state.rpcCalls.find((c: any) => c.name ==="upsert_wmc_batch")
-    expect(upsert.params.p_rows[0].edition_key).toBe("royal:foil:1")
-    expect(upsert.params.p_rows[0].serial_number).toBe(5)
-    expect(upsert.params.p_rows[1].edition_key).toBeNull()
-    expect(H.state.rpcCalls.some((c: any) => c.name ==="backfill_pinnacle_wmc_metadata_from_editions")).toBe(true)
+    expect(out.scanned).toBe(false)
+    expect(lastLog().p_ok).toBe(false)
+    expect(H.state.wmcDeletes).toHaveLength(0)
   })
 
-  it("falls through to the pinnacle paginated path on a computation limit", async () => {
-    let call = 0
-    H.state.fclQuery = async () => {
-      call++
-      if (call === 1) throw new Error("computation exceeds limit 1110")
-      return [{ id: "3", editionKey: "k", serial: "1" }]
-    }
-    ;(fetch as any).mockResolvedValue(flowIdsResponse([3]))
-    const out = await runPinnacleDetailsBackfill(pinArgs())
-    expect(lastLog().p_extra.mode).toBe("details_pinnacle_paginated")
-    expect(out.complete).toBe(true)
-  })
-
-  it("treats a flow_query_timeout as ok and complete", async () => {
-    H.state.fclQuery = async () => { throw new Error("flow_query_timeout: GET_PINNACLE_UNLOCKED_DETAILS exceeded") }
-    const out = await runPinnacleDetailsBackfill(pinArgs())
-    expect(lastLog().p_extra.terminated_reason).toBe("flow_query_timeout")
-    expect(out.complete).toBe(true)
-  })
-
-  // Third of the four upsert sites.
-  it("a failed upsert chunk marks the Pinnacle details run ok=false and counts the loss", async () => {
-    H.state.fclQuery = async () => [{ id: "1", editionKey: "royal:foil:1", serial: "5" }]
-    H.state.upsertResult = { data: null, error: { message: "pin boom" } }
+  it("keeps the run ok when the post-pass errors", async () => {
+    chain([1])
+    H.state.backfillResult = { data: null, error: { message: "post-pass down" } }
     await runPinnacleDetailsBackfill(pinArgs())
-    const log = lastLog()
-    expect(log.p_ok).toBe(false)
-    expect(log.p_extra.chunk_errors).toBe(1)
-    expect(log.p_extra.chunk_rows_lost).toBe(1)
-    expect(log.p_error).toContain("wmc_upsert_chunk_failures=1")
+    expect(lastLog().p_ok).toBe(true)
+    expect(lastLog().p_extra.post_pass_metadata_updated).toBe(0)
+  })
+
+  it("an empty list is a scan, and removes nothing (it cannot tell sold from unreadable or set-locked)", async () => {
+    chain([])
+    H.state.cachedRows = keyed(1)
+    const out = await runPinnacleDetailsBackfill(pinArgs())
+    expect(out).toEqual({ rowsFound: 0, complete: true, nextStartIndex: null, scanned: true })
+    expect(H.state.wmcDeletes).toHaveLength(0)
+    expect((fetch as any).mock.calls).toHaveLength(1)
+  })
+
+  // Each arm decides whether a failure PAGES (ok=false) or is a known condition of the wallet or the node (ok=true).
+  describe("error taxonomy", () => {
+    const listFails = (status: number, body: string) => (fetch as any).mockResolvedValue({ ok: false, status, text: async () => body })
+
+    it("a list over the script limit is unenumerable, never a failed run or a scan", async () => {
+      listFails(400, FLOW_1110_BODY)
+      const out = await runPinnacleDetailsBackfill(pinArgs())
+      expect(lastLog().p_ok).toBe(true)
+      expect(lastLog().p_extra.terminated_reason).toBe("unenumerable_getids_over_script_limit")
+      expect(out.scanned).toBe(false)
+    })
+    it("control: a pin read that hits the limit at the smallest window is a failed run, not an unenumerable wallet", async () => {
+      chain([1], { maxWindow: 0.5 })
+      await runPinnacleDetailsBackfill(pinArgs())
+      expect(lastLog().p_ok).toBe(false)
+      expect(lastLog().p_extra.terminated_reason).toBe("error")
+    })
+    it("a storage limit is ok and flagged", async () => {
+      listFails(400, "max interaction with storage exceeded (1106)")
+      await runPinnacleDetailsBackfill(pinArgs())
+      expect(lastLog().p_ok).toBe(true)
+      expect(lastLog().p_extra).toMatchObject({ terminated_reason: "storage_limit_exceeded", flagged_for_sharded_scan: true })
+    })
+    it("a fast 400 InvalidArgument is a wallet with no collection: ok, and a scan", async () => {
+      listFails(400, "code = InvalidArgument desc = failed to ex")
+      const out = await runPinnacleDetailsBackfill(pinArgs())
+      expect(lastLog().p_extra.terminated_reason).toBe("no_collection_capability")
+      expect(out.scanned).toBe(true)
+    })
+    it("one 5xx or one timeout is retried; a second timeout is named as one and is ok", async () => {
+      chain([1])
+      ;(fetch as any).mockReset()
+      ;(fetch as any).mockResolvedValueOnce({ ok: false, status: 503, text: async () => "down" }).mockResolvedValue(flowIdsResponse([1]))
+      expect((await runPinnacleDetailsBackfill(pinArgs())).scanned).toBe(true)
+      ;(fetch as any).mockReset()
+      ;(fetch as any).mockRejectedValue(new DOMException("The operation was aborted due to timeout", "TimeoutError"))
+      expect((await runPinnacleDetailsBackfill(pinArgs())).scanned).toBe(false)
+      expect((fetch as any).mock.calls).toHaveLength(2)
+      expect(lastLog().p_ok).toBe(true)
+      expect(lastLog().p_extra.terminated_reason).toBe("flow_query_timeout")
+    })
+    it("anything else is a hard error", async () => {
+      listFails(500, "something nobody has seen before")
+      await runPinnacleDetailsBackfill(pinArgs())
+      expect(lastLog().p_ok).toBe(false)
+      expect(lastLog().p_error).toContain("something nobody has seen before")
+    })
   })
 })
 
@@ -1175,7 +1286,6 @@ describe("runPinnacleDetailsBackfill", () => {
 describe("runPaginatedDetailsBackfill", () => {
   const pagArgs = (over: Partial<any> = {}) => ({
     ...baseArgs(),
-    mode: "allday" as const,
     parentTerminatedReason: "computation_limit_exceeded",
     parentErrorExcerpt: "boom",
     ...over,
@@ -1276,7 +1386,7 @@ describe("runPaginatedDetailsBackfill", () => {
       ;(fetch as any).mockResolvedValue(flowIdsResponse([1, 2, 3, 4]))
       H.state.cachedRows = [{ moment_id: "1", edition_key: "a" }, { moment_id: "2", edition_key: "b" }]
       const starts = rangeStarts()
-      const out = await runPaginatedDetailsBackfill(pagArgs({ mode: "pinnacle", skipCached: true, force: false }))
+      const out = await runPaginatedDetailsBackfill(pagArgs({ skipCached: true, force: false }))
       expect(starts).toEqual(["2"])
       expect(out.complete).toBe(true)
       expect(lastLog().p_extra.pagination_skipped_ahead).toBe(2)
@@ -1287,7 +1397,7 @@ describe("runPaginatedDetailsBackfill", () => {
       ;(fetch as any).mockResolvedValue(flowIdsResponse([1, 2, 3]))
       H.state.cachedRows = [{ moment_id: "1", edition_key: null }, { moment_id: "2", edition_key: "b" }]
       const starts = rangeStarts()
-      await runPaginatedDetailsBackfill(pagArgs({ mode: "pinnacle", skipCached: true, force: false }))
+      await runPaginatedDetailsBackfill(pagArgs({ skipCached: true, force: false }))
       expect(starts).toEqual(["0"])
       expect(lastLog().p_extra.pagination_skipped_ahead).toBe(0)
     })
@@ -1296,7 +1406,7 @@ describe("runPaginatedDetailsBackfill", () => {
       ;(fetch as any).mockResolvedValue(flowIdsResponse([1, 2, 3]))
       H.state.cachedRows = [{ moment_id: "1", edition_key: "a" }, { moment_id: "3", edition_key: "c" }]
       const starts = rangeStarts()
-      await runPaginatedDetailsBackfill(pagArgs({ mode: "pinnacle", skipCached: true, force: false }))
+      await runPaginatedDetailsBackfill(pagArgs({ skipCached: true, force: false }))
       expect(starts).toEqual(["1"])
     })
 
@@ -1304,10 +1414,10 @@ describe("runPaginatedDetailsBackfill", () => {
       ;(fetch as any).mockResolvedValue(flowIdsResponse([1, 2, 3]))
       H.state.cachedRows = [{ moment_id: "1", edition_key: "a" }, { moment_id: "2", edition_key: "b" }]
       let starts = rangeStarts()
-      await runPaginatedDetailsBackfill(pagArgs({ mode: "pinnacle", skipCached: true, force: true }))
+      await runPaginatedDetailsBackfill(pagArgs({ skipCached: true, force: true }))
       expect(starts).toEqual(["0"])
       starts = rangeStarts()
-      await runPaginatedDetailsBackfill(pagArgs({ mode: "pinnacle", skipCached: false }))
+      await runPaginatedDetailsBackfill(pagArgs({ skipCached: false }))
       expect(starts).toEqual(["0"])
     })
 
@@ -1317,19 +1427,10 @@ describe("runPaginatedDetailsBackfill", () => {
         { moment_id: "1", edition_key: "a" }, { moment_id: "2", edition_key: "b" }, { moment_id: "3", edition_key: "c" },
       ]
       const starts = rangeStarts()
-      await runPaginatedDetailsBackfill(pagArgs({ mode: "pinnacle", skipCached: true, force: false, startIndex: 1 }))
+      await runPaginatedDetailsBackfill(pagArgs({ skipCached: true, force: false, startIndex: 1 }))
       expect(starts).toEqual(["1"])
       expect(lastLog().p_extra.pagination_skipped_ahead).toBe(0)
     })
-  })
-
-  it("walks chunks in pinnacle range mode (object rows)", async () => {
-    ;(fetch as any).mockResolvedValue(flowIdsResponse([9]))
-    H.state.fclQuery = async () => [{ id: "9", editionKey: "k9", serial: "3" }]
-    H.state.upsertResult = { data: { written: 1 }, error: null }
-    const out = await runPaginatedDetailsBackfill(pagArgs({ mode: "pinnacle" }))
-    expect(out.rowsFound).toBe(1)
-    expect(lastLog().p_extra.mode).toBe("details_pinnacle_paginated")
   })
 
   it("marks pagination_failed (ok=false) when every chunk throws", async () => {
@@ -1458,95 +1559,6 @@ describe("runPaginatedDetailsBackfill", () => {
     expect(out).toEqual({ rowsFound: 0, complete: true, nextStartIndex: null, scanned: false })
     expect(lastLog().p_ok).toBe(false)
     expect(lastLog().p_extra.terminated_reason).toBe("pagination_failed")
-  })
-})
-
-// ── runPinnacleDetailsBackfill: the rest of the error taxonomy ───────────────
-// The AllDay twin has every arm driven; Pinnacle only had three. These are the
-// remaining ones, and the classification is what makes them worth pinning: each
-// arm decides whether a failure PAGES (ok=false) or is a known, self-recovering
-// condition (ok=true + a terminated_reason). Misfiling one either wakes an
-// operator for a wallet with no Pinnacle collection, or silently swallows a real
-// backfill failure.
-describe("runPinnacleDetailsBackfill — error taxonomy + post-pass", () => {
-  const PIN_CFG2 = {
-    slug: "disney_pinnacle",
-    collectionUuid: PINNACLE_COLLECTION_UUID,
-    cadenceScript: CADENCE_PINNACLE,
-    pipelineName: "wallet-backfill-pinnacle",
-  }
-  const args = (over: Partial<any> = {}) => baseArgs({ config: PIN_CFG2, ...over })
-
-  it("treats a storage-limit breach as ok and flags the wallet for a sharded scan", async () => {
-    H.state.fclQuery = async () => { throw new Error("max interaction with storage exceeded (1106)") }
-    const out = await runPinnacleDetailsBackfill(args())
-    const log = lastLog()
-    expect(log.p_ok).toBe(true)
-    expect(log.p_extra.terminated_reason).toBe("storage_limit_exceeded")
-    expect(log.p_extra.flagged_for_sharded_scan).toBe(true)
-    expect(out.complete).toBe(true)
-  })
-
-  it("falls through to the paginated path on an access-api 500 (the other computation-limit shape)", async () => {
-    let call = 0
-    H.state.fclQuery = async () => {
-      call++
-      if (call === 1) throw new Error("Flow script failed: error=internal server error at /v1/scripts")
-      return [{ id: "3", editionKey: "k", serial: "1" }]
-    }
-    ;(fetch as any).mockResolvedValue(flowIdsResponse([3]))
-    const out = await runPinnacleDetailsBackfill(args())
-    expect(lastLog().p_extra.mode).toBe("details_pinnacle_paginated")
-    expect(out.complete).toBe(true)
-  })
-
-  it("classifies a FAST HTTP-400 InvalidArgument as no_collection_capability (ok, not a page)", async () => {
-    H.state.fclQuery = async () => { throw new Error("Flow script HTTP 400: code = InvalidArgument desc = failed to ex") }
-    const out = await runPinnacleDetailsBackfill(args())
-    const log = lastLog()
-    expect(log.p_ok).toBe(true)
-    expect(log.p_extra.terminated_reason).toBe("no_collection_capability")
-    expect(log.p_extra.flagged_for_no_capability).toBe(true)
-    expect(out.complete).toBe(true)
-  })
-
-  it("logs a hard error (ok=false) for an unclassified failure", async () => {
-    H.state.fclQuery = async () => { throw new Error("something nobody has seen before") }
-    const out = await runPinnacleDetailsBackfill(args())
-    const log = lastLog()
-    expect(log.p_ok).toBe(false)
-    expect(log.p_extra.terminated_reason).toBe("error")
-    expect(log.p_error).toContain("something nobody has seen before")
-    expect(out.complete).toBe(true)
-  })
-
-  it("keeps the run ok when the post-pass metadata RPC errors or throws", async () => {
-    H.state.fclQuery = async () => [{ id: "1", editionKey: "royal:foil:1", serial: "5" }]
-    H.state.upsertResult = { data: { written: 1 }, error: null }
-
-    H.state.backfillResult = { data: null, error: { message: "post-pass down" } }
-    await runPinnacleDetailsBackfill(args())
-    expect(lastLog().p_ok).toBe(true)
-    expect(lastLog().p_extra.post_pass_metadata_updated).toBe(0)
-
-    H.state.backfillResult = { data: 7, error: null }
-    await runPinnacleDetailsBackfill(args())
-    expect(lastLog().p_extra.post_pass_metadata_updated).toBe(7)
-  })
-
-  it("skips already-cached ids when skipCached=true and reports them as skipped", async () => {
-    H.state.fclQuery = async () => [
-      { id: "1", editionKey: "royal:foil:1", serial: "5" },
-      { id: "2", editionKey: "royal:foil:2", serial: "6" },
-    ]
-    H.state.cachedRows = [{ moment_id: "1", edition_key: "royal:foil:1" }]
-    H.state.upsertResult = { data: { written: 1 }, error: null }
-
-    await runPinnacleDetailsBackfill(args({ skipCached: true }))
-    const log = lastLog()
-    expect(log.p_extra.on_chain_count).toBe(2)
-    expect(log.p_extra.skipped_cached).toBe(1)
-    expect(log.p_extra.rows_to_write).toBe(1)
   })
 })
 
@@ -1782,23 +1794,6 @@ describe("delete-not-seen (wmc phantom holdings)", () => {
     expect(String(extra.unseen_delete_error)).toContain("delete boom")
   })
 
-  it("Pinnacle deletes what its complete details pass did not observe", async () => {
-    H.state.fclQuery = async () => [{ id: "1", editionKey: "royal:foil:1", serial: "5" }]
-    H.state.cachedRows = [{ moment_id: "1" }, { moment_id: "2" }]
-    await runPinnacleDetailsBackfill(
-      baseArgs({
-        config: {
-          slug: "disney_pinnacle",
-          collectionUuid: PINNACLE_COLLECTION_UUID,
-          cadenceScript: CADENCE_PINNACLE,
-          pipelineName: "wallet-backfill-pinnacle",
-        },
-        skipCached: false,
-      }),
-    )
-    expect(deletedIds()).toEqual(["2"])
-  })
-
   it("a SKIPPED-cached row was still OBSERVED and is never deleted", async () => {
     // observedIds is built before the skip filter. Keying it on what the pass
     // WROTE instead would delete exactly the rows the skip was protecting.
@@ -1818,7 +1813,6 @@ describe("delete-not-seen (wmc phantom holdings)", () => {
     H.state.cachedRows = [{ moment_id: "1" }, { moment_id: "9" }]
     const out = await runPaginatedDetailsBackfill({
       ...baseArgs({ skipCached: false, softDeadlineAt: Date.now() - 1, startIndex: 0 }),
-      mode: "allday" as const,
       parentTerminatedReason: "computation_limit_exceeded",
       parentErrorExcerpt: "boom",
     })
@@ -1838,7 +1832,6 @@ describe("delete-not-seen (wmc phantom holdings)", () => {
     ]
     const out = await runPaginatedDetailsBackfill({
       ...baseArgs({ skipCached: true, force: false }),
-      mode: "allday" as const,
       parentTerminatedReason: "computation_limit_exceeded",
       parentErrorExcerpt: "boom",
     })

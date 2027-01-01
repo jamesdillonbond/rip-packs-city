@@ -184,167 +184,25 @@ access(all) fun main(address: Address): Int {
 }
 `
 
-// ── Script 4: Per-NFT details for write-time enrichment ─────────────────────
+// ── Script 4: which edition, and which serial, for chosen pins ──────────────
 //
-// Returns [{id, editionKey, serial}] for every Pinnacle NFT in the wallet
-// in a single Cadence call. editionKey mirrors the formula used by the
-// per-NFT resolve-pinnacle-nft.cdc script:
-//   royaltyCode + ":" + variant + ":" + printing
-// Returns null editionKey for NFTs missing any of the three traits.
-//
-// Used by wallet-backfill-pinnacle's runPinnacleDetailsBackfill so each
-// wallet_moments_cache row lands with edition_key populated at write time
-// — closing the gap where stable-holding wallets (no recent Deposit
-// events) were never reached by the pinnacle-nft-resolver path.
+// [[nft_id, edition_id, serial (0 = none)], …] for the given ids, skipping any the wallet no longer holds.
+// wallet-backfill-pinnacle lists the wallet with getIDs() and asks only about pins it has not stored.
+// Replaced two scripts that built a pin's edition key from its traits (2026-12-31): ~125 pins per 3 s, where
+// this answers 4,000 in ~1 s. pinnacle_catalog.edition_id maps the number to everything else.
 
-export const GET_PINNACLE_UNLOCKED_DETAILS = `
+export const GET_PINNACLE_PINS_BY_ID = `
 import NonFungibleToken from 0x1d7e57aa55817448
-import MetadataViews from 0x1d7e57aa55817448
 import Pinnacle from 0xedf9df96c92f4595
 
-access(all) struct PinnacleDetail {
-    access(all) let id: UInt64
-    access(all) let editionKey: String?
-    access(all) let serial: UInt64?
-    init(id: UInt64, editionKey: String?, serial: UInt64?) {
-        self.id = id
-        self.editionKey = editionKey
-        self.serial = serial
-    }
-}
-
-// Mirrors the per-NFT resolve-pinnacle-nft.cdc pattern: borrow a plain
-// NonFungibleToken.Collection capability, iterate getIDs(), call borrowNFT
-// for each id and pass the NFT ref directly to MetadataViews.getTraits /
-// getEditions (NFT itself implements ViewResolver). Avoids the
-// ResolverCollection interface which is not present at the
-// 0x1d7e57aa55817448 MetadataViews address on Pinnacle's contract surface.
-access(all) fun main(addr: Address): [PinnacleDetail] {
-    let out: [PinnacleDetail] = []
-    let acct = getAccount(addr)
-    let cap = acct.capabilities.get<&{NonFungibleToken.Collection}>(/public/PinnacleCollection)
-    if !cap.check() { return out }
-    let col = cap.borrow()!
-    for id in col.getIDs() {
-        let nftRef = col.borrowNFT(id)
-        if nftRef == nil { continue }
-        let nft = nftRef!
-
-        var royaltyCode: String? = nil
-        var variant: String? = nil
-        var printing: UInt64? = nil
-        if let traits = MetadataViews.getTraits(nft) {
-            for trait in traits.traits {
-                if trait.name == "RoyaltyCodes" {
-                    if let arr = trait.value as? [String] {
-                        if arr.length > 0 { royaltyCode = arr[0] }
-                    }
-                } else if trait.name == "Variant" {
-                    if let v = trait.value as? String { variant = v }
-                } else if trait.name == "Printing" {
-                    if let p = trait.value as? Int { printing = UInt64(p) }
-                    else if let p2 = trait.value as? UInt64 { printing = p2 }
-                    else if let p3 = trait.value as? Int32 { printing = UInt64(p3) }
-                    else if let p4 = trait.value as? UInt32 { printing = UInt64(p4) }
-                }
-            }
+access(all) fun main(addr: Address, ids: [UInt64]): [[UInt64]] {
+    let out: [[UInt64]] = []
+    let col = getAccount(addr).capabilities.borrow<&{NonFungibleToken.Collection}>(/public/PinnacleCollection)
+    if col == nil { return out }
+    for id in ids {
+        if let pin = col!.borrowNFT(id) as? &Pinnacle.NFT {
+            out.append([pin.id, UInt64(pin.editionID), pin.serialNumber ?? 0])
         }
-
-        var editionKey: String? = nil
-        if royaltyCode != nil && variant != nil && printing != nil {
-            editionKey = royaltyCode!.concat(":").concat(variant!).concat(":").concat(printing!.toString())
-        }
-
-        var serial: UInt64? = nil
-        if let editions = MetadataViews.getEditions(nft) {
-            if editions.infoList.length > 0 {
-                serial = editions.infoList[0].number
-            }
-        }
-
-        out.append(PinnacleDetail(id: id, editionKey: editionKey, serial: serial))
-    }
-    return out
-}
-`
-
-// ── Script 5: Paginated per-NFT details (mega-wallet recovery path) ─────────
-//
-// Identical output shape to GET_PINNACLE_UNLOCKED_DETAILS but walks only
-// getIDs()[start..start+count] instead of every owned NFT. Used by
-// runPaginatedDetailsBackfill when a single-shot details call hits Cadence
-// 1110 (computation_limit_exceeded) on mega-wallets like
-// 0x5f71947aea94eb43 (~7,700 Pinnacle NFTs). Per-NFT MetadataViews work
-// (getTraits + getEditions) is the dominant compute cost here, so capping
-// the window at ~1000 NFTs keeps each call comfortably under the 100k
-// computation budget. args: address (Address), start (Int), count (Int).
-
-export const GET_PINNACLE_UNLOCKED_DETAILS_RANGE = `
-import NonFungibleToken from 0x1d7e57aa55817448
-import MetadataViews from 0x1d7e57aa55817448
-import Pinnacle from 0xedf9df96c92f4595
-
-access(all) struct PinnacleDetail {
-    access(all) let id: UInt64
-    access(all) let editionKey: String?
-    access(all) let serial: UInt64?
-    init(id: UInt64, editionKey: String?, serial: UInt64?) {
-        self.id = id
-        self.editionKey = editionKey
-        self.serial = serial
-    }
-}
-
-access(all) fun main(addr: Address, start: Int, count: Int): [PinnacleDetail] {
-    let out: [PinnacleDetail] = []
-    let acct = getAccount(addr)
-    let cap = acct.capabilities.get<&{NonFungibleToken.Collection}>(/public/PinnacleCollection)
-    if !cap.check() { return out }
-    let col = cap.borrow()!
-    let ids = col.getIDs()
-    let total = ids.length
-    if start >= total { return out }
-    var endVal = start + count
-    if endVal > total { endVal = total }
-    let window = ids.slice(from: start, upTo: endVal)
-    for id in window {
-        let nftRef = col.borrowNFT(id)
-        if nftRef == nil { continue }
-        let nft = nftRef!
-
-        var royaltyCode: String? = nil
-        var variant: String? = nil
-        var printing: UInt64? = nil
-        if let traits = MetadataViews.getTraits(nft) {
-            for trait in traits.traits {
-                if trait.name == "RoyaltyCodes" {
-                    if let arr = trait.value as? [String] {
-                        if arr.length > 0 { royaltyCode = arr[0] }
-                    }
-                } else if trait.name == "Variant" {
-                    if let v = trait.value as? String { variant = v }
-                } else if trait.name == "Printing" {
-                    if let p = trait.value as? Int { printing = UInt64(p) }
-                    else if let p2 = trait.value as? UInt64 { printing = p2 }
-                    else if let p3 = trait.value as? Int32 { printing = UInt64(p3) }
-                    else if let p4 = trait.value as? UInt32 { printing = UInt64(p4) }
-                }
-            }
-        }
-
-        var editionKey: String? = nil
-        if royaltyCode != nil && variant != nil && printing != nil {
-            editionKey = royaltyCode!.concat(":").concat(variant!).concat(":").concat(printing!.toString())
-        }
-
-        var serial: UInt64? = nil
-        if let editions = MetadataViews.getEditions(nft) {
-            if editions.infoList.length > 0 {
-                serial = editions.infoList[0].number
-            }
-        }
-
-        out.append(PinnacleDetail(id: id, editionKey: editionKey, serial: serial))
     }
     return out
 }

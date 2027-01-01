@@ -1,18 +1,8 @@
 // app/api/wallet-backfill-pinnacle/route.ts
 //
-// Disney Pinnacle wallet enricher. Calls runPinnacleDetailsBackfill (NOT
-// the generic runIdOnlyBackfill) so each wmc row lands with edition_key +
-// serial_number populated from a single Cadence call that walks every
-// owned NFT and derives editionKey from MetadataViews traits
-// (RoyaltyCodes:Variant:Printing). After the upsert, a SQL JOIN backfill
-// against pinnacle_editions fills character_name / set_name / tier
-// (= variant_type) / mint_count.
-//
-// Pre-2026-05-07 this route used runIdOnlyBackfill which left ~99.4% of
-// rows with NULL edition_key on Trevor's wallet (1/180) because the only
-// edition_key resolver path (pinnacle-nft-resolver edge function) was
-// triggered by recent on-chain Deposit events — stable holdings never
-// fired. Mirror of the AllDay/UFC chain-enrichment fix shipped 2026-05-07.
+// Disney Pinnacle wallet enricher. runPinnacleDetailsBackfill lists the wallet with getIDs(), asks the chain for the
+// edition number and serial of the pins not cached yet, and stores each one named and priced from pinnacle_catalog
+// (since 2026-12-31; it used to read every pin's traits, minutes on a big wallet).
 
 import { NextRequest, NextResponse, after } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
@@ -26,16 +16,10 @@ import { writeInvocationHeartbeat } from "@/lib/pipeline/heartbeat"
 import { readWalletPins } from "@/lib/pinnacle/first-read"
 
 export const dynamic = "force-dynamic"
-// 600s ceiling supports the paginated mega-wallet recovery path
-// (runPaginatedDetailsBackfill). Single-shot Pinnacle details finish in
-// ≤ 60s — only mega-wallets like 0x5f71947aea94eb43 (~7,700 NFTs) trip
-// 1110 and need the chunked walk. ~8 chunks × ~15s each ≈ 120s under
-// load; 600s is comfortable headroom.
+// A walk takes seconds even on 25,000 pins; the ceiling is for storing that many for the first time.
 export const maxDuration = 600
 
-// cadenceScript on the config is unused by runPinnacleDetailsBackfill —
-// it calls GET_PINNACLE_UNLOCKED_DETAILS directly. Kept on the config
-// shape only because BackfillCollectionConfig requires it.
+// cadenceScript is required by BackfillCollectionConfig and unused here: the walk uses its own scripts.
 const CONFIG = {
   slug: "disney_pinnacle",
   collectionUuid: PINNACLE_COLLECTION_UUID,
@@ -44,7 +28,7 @@ const CONFIG = {
 } as const
 
 // A look-up's first read of a wallet (2026-12-31): lib/pinnacle/first-read.ts stores every pin named and priced,
-// in seconds to a few minutes, where the walk below takes up to ten and leaves names and prices to hourly lanes.
+// in seconds to a few minutes, window by window.
 // Its own pipeline name: the binder waits on its terminal row (lib/wallet-search/first-read.ts).
 const FIRST_READ_PIPELINE = "pinnacle-first-read"
 // Leaves room for the terminal row inside maxDuration.
