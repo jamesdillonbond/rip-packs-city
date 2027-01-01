@@ -73,10 +73,6 @@ export async function readFinishedReads(client: any, wallet: string): Promise<Fi
       if (s) out[c.slug] = { found: Number(s.last_found_count ?? 0) || 0, at: s.last_scanned_at }
       else if (w) out[c.slug] = { found: Number(w.observed_count ?? 0) || 0, at: w.last_clean_walk_at }
     }
-    if (!out.nfl_all_day) {
-      const chainOnly = await readAllDayWithoutLocked(client, addr).catch(() => null)
-      if (chainOnly) out.nfl_all_day = chainOnly
-    }
     // 2027-01-01: a record is about the rows it read. Once those expire and the wallet is read again from nothing, the
     // OLD record still stands until the new one lands: the card called 2,400 of 2,552 Moments the total, and $36,673 of
     // $69,640. So it counts only while some stored row is at least as old as it is.
@@ -87,6 +83,12 @@ export async function readFinishedReads(client: any, wallet: string): Promise<Fi
       }),
     )
     for (const slug of outlived) if (slug) delete out[slug]
+    // Last, so a walk that read All Day whole but for its locked Moments replaces an old record just set aside: the card
+    // otherwise waited 12 minutes on a read that had ended.
+    if (!out.nfl_all_day) {
+      const chainOnly = await readAllDayWithoutLocked(client, addr).catch(() => null)
+      if (chainOnly) out.nfl_all_day = chainOnly
+    }
     return out
   } catch {
     return null

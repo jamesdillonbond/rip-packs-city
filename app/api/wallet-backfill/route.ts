@@ -60,6 +60,7 @@ const SOFT_DEADLINE_MS = 220_000
 // walk; only that one records the finished read.
 const PRICE_AT_ROWS = 25
 const FINISH_LATEST_START_MS = 150_000
+const PRICE_RETRY_UNTIL_MS = 220_000
 // Defensive cap. Largest known TopShot wallet is ~70k; 200k leaves room and
 // also short-circuits any pathological response. Beyond this we mark the
 // run safety_ceiling and stop walking.
@@ -522,7 +523,12 @@ async function runBackfill(
     await stampLastRefreshed(wallet, totalUpserted + postPassUpdated + unseen.deleted)
     markPhase("stamp")
 
-    if (walkedAll && !finishLater && (totalUpserted >= PRICE_AT_ROWS || depth > 0)) await priceNewRows(wallet, "wallet-backfill", 1)
+    const priced =
+      !walkedAll || finishLater || (totalUpserted < PRICE_AT_ROWS && depth === 0)
+        ? true
+        : await priceNewRows(wallet, "wallet-backfill", 1, startedMs + PRICE_RETRY_UNTIL_MS)
+    // Unpriced is not finished either: the continuation tries again. At the last one the read is recorded as it is.
+    const notFinished = finishLater || (!priced && depth < MAX_CONTINUATIONS)
     markPhase("price")
 
     await logRun({
@@ -547,17 +553,18 @@ async function runBackfill(
         skip_cached: skipCached,
         elapsed_ms: Date.now() - startedMs,
         phase_ms: phaseMs,
-        ...(finishLater ? { finish_handed_off: true } : {}),
+        ...(notFinished ? { finish_handed_off: true } : {}),
+        ...(priced ? {} : { unpriced: true }),
       },
     })
     // A scan is a FINISHED walk: not cut at the soft deadline or the safety ceiling, every metadata read landed
     // (a per-moment failure degrades that row, but the wallet was then not fully read), every chunk written.
     return {
       rowsFound: onChainIds.length,
-      scanned: !finishLater && terminatedReason === "no_more_moments" && totalFetched === idsToWalk.length && chunkTally.chunkErrors === 0,
+      scanned: !notFinished && terminatedReason === "no_more_moments" && totalFetched === idsToWalk.length && chunkTally.chunkErrors === 0,
       // Cut by the clock, but it named Moments and wrote them: there is more to do
       // and the next walk will start past what this one wrote.
-      continueWalk: finishLater || (terminatedReason === "timeout" && totalFetched > 0 && totalUpserted > 0 && chunkTally.chunkErrors === 0),
+      continueWalk: notFinished || (terminatedReason === "timeout" && totalFetched > 0 && totalUpserted > 0 && chunkTally.chunkErrors === 0),
     }
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)

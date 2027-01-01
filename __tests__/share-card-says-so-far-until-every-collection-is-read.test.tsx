@@ -117,6 +117,24 @@ describe("which collections an account total leaves out", () => {
     expect(await ask({ data: null, error: { message: "timeout" } })).toEqual([]) // could not look: as before
   })
 
+  it("an old All Day record whose rows are gone gives way to today's walk with its locked Moments refused", async () => {
+    const scans = ACCOUNT_COLLECTIONS.map((c) => scan(c.slug, c.slug === "nfl_all_day" ? 120 : 0))
+    const run = { rows_found: 120, finished_at: "2027-01-01T19:43:34Z", extra: { studio_ok: false, terminated_reason: "no_more_moments" } }
+    const ask = async (runs: unknown[]) => {
+      const client = {
+        from: (t: string) => {
+          const data = t === "wallet_backfill_state" ? scans : t === "pipeline_runs" ? runs : [] // no stored row is as old as the record
+          const q = { eq: () => q, gte: () => q, lte: () => q, order: () => q, select: () => q, limit: async () => ({ data, error: null }) }
+          return q
+        },
+      }
+      const reads = await readFinishedReads(client, W)
+      return [unfinishedCollections(reads, [{ slug: "nfl_all_day", moments: 120 }]).map((c) => c.slug), allDayLockedUnread(reads)]
+    }
+    expect(await ask([run])).toEqual([[], true])
+    expect(await ask([])).toEqual([["nfl_all_day"], false])
+  })
+
   it("names read as a list", () => {
     expect([nameList([]), nameList(["A"]), nameList(["A", "B"]), nameList(["A", "B", "C"])]).toEqual(["", "A", "A and B", "A, B and C"])
   })

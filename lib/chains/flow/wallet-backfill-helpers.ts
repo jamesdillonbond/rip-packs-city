@@ -562,18 +562,30 @@ const STATS_MAX_AGE_MS = 6 * 60 * 60 * 1000
 //      over keys, which the last write always is. ⛔ Do not build a per-slug
 //      reader on it without merging here first, and do not read it as proof of
 //      a COMPLETE walk: that is `wmc_clean_walks` (wmc-unseen-delete.ts).
+const PRICE_ATTEMPTS = 3
+const PRICE_RETRY_MS = 12_000
+
 /**
  * 2027-01-01: price the rows this walk just wrote. They land with fmv_usd null and the 20-minute populate job filled
  * them, so a first All Day read of 2,263 Moments ($1,344) sat at $0 in the account total while its record said it was
  * finished. Once per walk that wrote something (about 120 a day); fail-soft, the job is still behind it.
  */
-export async function priceNewRows(wallet: string, pipelineName: string, written: number): Promise<void> {
-  if (written <= 0) return
-  try {
-    const { error } = await (supabaseAdmin as any).rpc("reconcile_wmc_fmv_for_wallet", { p_wallet: wallet })
-    if (error) console.warn(`[${pipelineName}] pricing new rows failed wallet=${wallet}: ${error.message}`)
-  } catch (err) {
-    console.warn(`[${pipelineName}] pricing new rows threw wallet=${wallet}: ${err instanceof Error ? err.message : String(err)}`)
+export async function priceNewRows(wallet: string, pipelineName: string, written: number, retryUntilMs = Infinity): Promise<boolean> {
+  if (written <= 0) return true
+  // The populate job holds the same rows for up to a minute every 20, and this gives up on a lock after 8 s: on 01-01
+  // that left a 6,472-Moment read "finished" $1,626 short. So it is asked again; false = still unpriced.
+  for (let attempt = 1; ; attempt++) {
+    let why: string
+    try {
+      const { error } = await (supabaseAdmin as any).rpc("reconcile_wmc_fmv_for_wallet", { p_wallet: wallet })
+      if (!error) return true
+      why = error.message
+    } catch (err) {
+      why = err instanceof Error ? err.message : String(err)
+    }
+    console.warn(`[${pipelineName}] pricing new rows failed wallet=${wallet} attempt=${attempt}: ${why}`)
+    if (attempt >= PRICE_ATTEMPTS || Date.now() + PRICE_RETRY_MS > retryUntilMs) return false
+    await new Promise((resolve) => setTimeout(resolve, PRICE_RETRY_MS))
   }
 }
 

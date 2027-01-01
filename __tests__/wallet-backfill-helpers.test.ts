@@ -196,6 +196,7 @@ import {
   triggerUfcEnrichmentChain,
   UFC_ENRICH_PAGE_TIMEOUT_MS,
   runIdOnlyBackfill,
+  priceNewRows,
   runAllDayDetailsBackfill,
   runPinnacleDetailsBackfill,
   runPaginatedDetailsBackfill,
@@ -817,6 +818,34 @@ describe("runIdOnlyBackfill", () => {
 })
 
 // ── runAllDayDetailsBackfill ─────────────────────────────────────────────────
+describe("priceNewRows", () => {
+  // 2027-01-01 11:48 AM PT: the populate job held the rows, the one try hit the lock timeout, and the read was "finished".
+  const run = async (errors: Array<string | null>, until?: number) => {
+    vi.useFakeTimers()
+    const asked: string[] = []
+    const spy = vi.spyOn(H.client as any, "rpc").mockImplementation((async (name: string) => {
+      asked.push(name)
+      const e = errors[asked.length - 1]
+      return { data: null, error: e ? { message: e } : null }
+    }) as any)
+    try {
+      const p = priceNewRows("0xabc", "t", 1, until == null ? undefined : Date.now() + until)
+      await vi.advanceTimersByTimeAsync(60_000)
+      return [await p, asked.length]
+    } finally {
+      spy.mockRestore()
+      vi.useRealTimers()
+    }
+  }
+  it("asks again after a lock timeout, at most three times, and never past its deadline", async () => {
+    const LOCK = "canceling statement due to lock timeout"
+    expect(await run([null])).toEqual([true, 1])
+    expect(await run([LOCK, null])).toEqual([true, 2])
+    expect(await run([LOCK, LOCK, LOCK, null])).toEqual([false, 3])
+    expect(await run([LOCK, null], 5_000)).toEqual([false, 1])
+  })
+})
+
 describe("runAllDayDetailsBackfill", () => {
   // 2027-01-01: a first read of 2,263 Moments was recorded as finished with every one at $0, for up to 20 minutes.
   it("prices the rows it wrote BEFORE the run is logged; a walk that wrote nothing prices nothing", async () => {

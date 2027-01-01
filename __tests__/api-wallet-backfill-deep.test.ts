@@ -78,7 +78,8 @@ vi.mock("@/lib/chains/flow/topshot-username-resolve", () => ({
 }))
 vi.mock("@/lib/chains/flow/wallet-backfill-helpers", () => ({
   priceNewRows: async (wallet: string) => {
-    await (state.sb as any).rpc("reconcile_wmc_fmv_for_wallet", { p_wallet: wallet })
+    const { error } = await (state.sb as any).rpc("reconcile_wmc_fmv_for_wallet", { p_wallet: wallet })
+    return !error
   },
   isStorageLimitError: (err: unknown) =>
     String(err instanceof Error ? err.message : err).includes("1106"),
@@ -235,7 +236,24 @@ describe("wallet-backfill — walk + upsert contract", () => {
       Date.now = realNow
     }
 
-    // and that leg, which writes nothing, does all three
+    // pricing that could not get its rows is not a finished read either; the last leg allowed records it as it is
+    const LOCKED = { "rpc:reconcile_wmc_fmv_for_wallet": { data: null, error: { message: "canceling statement due to lock timeout" } } }
+    for (const [continuation, recorded, asked] of [[3, false, 1], [8, true, 0]] as const) {
+      fetchSpy.mockClear()
+      spy = install({
+        "rpc:upsert_wmc_batch": { data: { written: 0 }, error: null },
+        "rpc:backfill_wmc_metadata_from_editions": { data: 0, error: null },
+        wallet_moments_cache: { data: ids.map((i) => ({ moment_id: String(i), edition_key: "3:45" })), error: null },
+        ...LOCKED,
+      })
+      await POST(post({ wallet: WALLET, continuation }))
+      await runDeferred()
+      expect(Boolean(scanCall(spy.rpcCalls))).toBe(recorded)
+      expect((walkLog(spy.rpcCalls)?.p_extra as Record<string, unknown>).unpriced).toBe(true)
+      expect(fetchSpy.mock.calls.filter((c) => String(c[0]).includes("/api/wallet-backfill"))).toHaveLength(asked)
+    }
+
+    // and a leg that writes nothing but can price does all three
     spy = load(0)
     state.ownedIds = ids
     spy = install({
