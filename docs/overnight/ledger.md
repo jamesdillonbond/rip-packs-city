@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-31 · 6:25 PM PT — nightly Trade Ticket shelf scan set up; docs only (Cowork, Trevor asked)
+
+- **Live:** scheduled task `Trade-in Hub shelf flip scan (laptop)` `trig_01JFmkVJp7Ujr52jJ7AmeiAP`, daily 12:04 AM PT, tied to the laptop, read-only. Tested 10:44 AM PT: its database reads match the shelf. The first midnight run has not happened yet.
+- **Docs:** task inventory and a checking note in `autonomous-tasks.md`; the ticket-resale numbers in `nba-top-shot.md`. No code, database or schedule change.
+- **Revert:** switch the task off; revert this commit.
+
 ### 2026-12-31 · 5:19 PM PT — a collector's stored totals stop timing out in the evening refresh (Claude Code)
 
 - **Found:** `refresh_seeded_wallet_stats` hit its 30 s limit 10 times between 4:52 and 5:01 PM PT tonight (4 the evening before). The wallet walkers swallow that error, so those wallets kept their old count and value. `holdings_summary` inside it looked up the edition and its latest price once per Moment held, in the price history, which has covered two yearly tables since 4 PM PT.
