@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-01 · 9:35 AM PT — Panini: a function that writes a batch of card sales in one call (applied; its caller ships next)
+
+- **What.** `panini_apply_last_sales(jsonb)`, migration `20270101172558`. The Panini ingest sends one UPDATE request per card: 158,584 in 24 h, about 20 in each of 8,113 runs, the largest caller of this database. 9,764 of those sales were new. The function takes the batch, leaves alone a row that already holds the sale, never replaces a newer sale with an older one, and counts written / unchanged / stale / missed apart.
+- **Checked.** 400 random cards end exactly as the per-card statement left them, and four planted defects each fail the test (`supabase/tests/panini_apply_last_sales.sql`, committed with the route). Live body = file; anon and authenticated cannot run it. 200 cards that already held their sale: 0 rows written.
+- **State.** No caller until the route deploys (next building push, 10:18 AM PT or later). Walker cadence and the recently-sold list are unchanged.
+- **Revert.** `DROP FUNCTION public.panini_apply_last_sales(jsonb);` (revert the route commit first once it has shipped).
+
 ### 2027-01-01 · 9:09 AM PT — 🖥 CODE — Opening Analytics no longer loads 31 collectors' share pages in the background (Claude Code cloud; Trevor: "Keep going")
 
 - **Why.** `/api/collection-snapshot` passed its 20 s limit three times at 8:41 AM PT. The edge log shows 31 snapshot reads in that minute, and the Vercel request log shows why: one browser on Analytics asked for 31 different `/share/<wallet>` pages, unclicked. Next preloads every visible link, and Top Buyers and Whales list the biggest wallets there are. The same wallets were asked for at 10:22 AM PT on 12-31 (25 reads, up to 30 s). The two bursts hold 9 of the day's 12 reads over 10 s.
