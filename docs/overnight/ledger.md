@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-31 · 7:34 PM PT — Pack-drops pricing is 27 times faster with the same answers
+
+- **Was:** `get_pack_drop_pricing` tried each card of a drop as a pattern against all 10,197 Top Shot editions: 1,454 ms and 93,000 blocks for 300 cards. The insights refresh calls it four times every 15 minutes, about 3.1 s each.
+- **Applied 7:28 PM PT**, `20270101032819`: joins on the lower-cased names. 54 ms, 8,100 blocks. 3,504 inputs compared both ways, no difference. Permissions unchanged.
+- **Pin:** `supabase/tests/get_pack_drop_pricing.sql` (new); the old pattern match fails it. Its registration goes with the next code commit.
+- **Left alone:** `get_market_cap_board` (4 to 8 s, same refresh). It really reads all 129,400 editions.
+- **Revert:** the header of the migration.
+
 ### 2026-12-31 · 7:25 PM PT — One refused Pinnacle burn write was being retried every second for four days; stopped
 
 - **Found** in the Postgres log while checking the year change: `ingest_pinnacle_burns: cursor is at …, the window starts at 175801962`, 3,600 an hour since 12-27 7:19 PM PT (about 345,000 in all). Each took a pooled connection and a row lock. The lane itself was healthy (96 calls a day, all 200), so no monitor saw it.
