@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-31 · 6:40 PM PT — 🗄 DB — the last 12-28 scratch table dropped (Cowork cloud; Trevor 6:39 PM: "Do what you think is best")
+
+- **Dropped:** `flowty_archive.scratch_20261228_pgss` (3.8 MB, 4,866 rows), the 12-28 9:20 PM `pg_stat_statements` copy that the 12-28 9:47 PM entry marked safe to drop. No view, constraint, function, cron job or repo file used it.
+- **Revert:** none; it was a point-in-time copy. The live counters have not been reset since 2026-08-11.
+
 ### 2026-12-31 · 6:38 PM PT — 🗄 DB — two scratch tables from 12-28 dropped (Cowork cloud; Trevor 6:37 PM: "Do it")
 
 - **Dropped:** `flowty_archive.scratch_20261228_pull_busy` (1.2 MB) and `scratch_20261228_study_busy` (4.2 MB), the scored rows behind the 12-28 offer-pull test. No view, constraint, function or cron job used them.
