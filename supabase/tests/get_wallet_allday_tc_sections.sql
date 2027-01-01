@@ -1,0 +1,138 @@
+-- DB invariant: get_wallet_allday_tc_sections (2026-12-31). Body VERBATIM from the registered migration.
+--
+-- THE PROPERTIES:
+--   1. A set counts each held EDITION once and every held MOMENT; its total is the set's whole edition count.
+--   2. Only NFL All Day rows of this wallet count, and a Moment with no edition key is left out.
+--   3. Five sets at most, most Moments first; sets tied on count and name come in series order, every call.
+--   4. Recent buys are this wallet's paid All Day buys in 90 days, newest first, ten at most.
+-- Runs inside a rolled-back transaction.
+BEGIN;
+CREATE TABLE public.wallet_moments_cache (wallet_address text, collection_id uuid, moment_id text, edition_key text);
+CREATE TABLE public.sets (id uuid PRIMARY KEY, name text, series int);
+CREATE TABLE public.editions (id uuid PRIMARY KEY, collection_id uuid, external_id text, set_id uuid, player_name text, set_name text, tier text, UNIQUE (external_id, collection_id));
+CREATE TABLE public.sales (collection_id uuid, edition_id uuid, buyer_address text, sold_at timestamptz, price_usd numeric, serial_number int);
+CREATE FUNCTION public.series_display_label(uuid, int) RETURNS text LANGUAGE sql IMMUTABLE AS $$ SELECT 'S' || $2 $$;
+
+CREATE OR REPLACE FUNCTION public.get_wallet_allday_tc_sections(p_wallet text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+ SET statement_timeout TO '8s'
+AS $function$
+DECLARE
+  v_wallet text := LOWER(p_wallet);
+  v_top_sets jsonb;
+  v_acquisitions jsonb;
+BEGIN
+  -- COUNT PER EDITION, THEN LOOK UP (2026-12-31). The edition and its set were looked up once per Moment held:
+  -- 17,842 Moments, 132,621 blocks. A wallet holds a few thousand editions at most, so the Moments are counted
+  -- by edition key from an index first. (external_id, collection_id) is unique, so one key is one edition.
+  WITH held AS MATERIALIZED (
+    SELECT w.edition_key, COUNT(*) AS n
+    FROM wallet_moments_cache w
+    WHERE w.wallet_address = v_wallet
+      AND w.collection_id = 'dee28451-5d62-409e-a1ad-a83f763ac070'
+      AND w.edition_key IS NOT NULL
+    GROUP BY w.edition_key
+  ),
+  per_set AS MATERIALIZED (
+    SELECT e.set_id, COUNT(*) AS owned_eds, SUM(h.n)::bigint AS total_moments
+    FROM held h
+    JOIN editions e ON e.external_id::text = h.edition_key
+                   AND e.collection_id = 'dee28451-5d62-409e-a1ad-a83f763ac070'
+    GROUP BY e.set_id
+  ),
+  wallet_set_holdings AS (
+    SELECT s.id AS set_id, s.name AS set_name, s.series AS series,
+      p.owned_eds, p.total_moments
+    FROM per_set p
+    JOIN sets s ON s.id = p.set_id
+    ORDER BY p.total_moments DESC, s.name, s.series, s.id
+    LIMIT 5
+  ),
+  set_totals AS (
+    SELECT e.set_id, COUNT(DISTINCT e.id) AS set_total
+    FROM editions e
+    WHERE e.collection_id = 'dee28451-5d62-409e-a1ad-a83f763ac070'
+      AND e.set_id IN (SELECT set_id FROM wallet_set_holdings)
+    GROUP BY e.set_id
+  )
+  SELECT COALESCE(jsonb_agg(jsonb_build_object(
+    'set_name', wsh.set_name,
+    'series', wsh.series,
+    'series_label', public.series_display_label('dee28451-5d62-409e-a1ad-a83f763ac070'::uuid, wsh.series::int),
+    'owned_eds', wsh.owned_eds,
+    'set_total_eds', st.set_total,
+    'completion_pct', ROUND(100.0 * wsh.owned_eds / NULLIF(st.set_total, 0), 1),
+    'total_moments_held', wsh.total_moments
+  ) ORDER BY wsh.total_moments DESC, wsh.set_name, wsh.series, wsh.set_id), '[]'::jsonb)
+  INTO v_top_sets
+  FROM wallet_set_holdings wsh
+  LEFT JOIN set_totals st ON st.set_id = wsh.set_id;
+
+  WITH recent AS (
+    SELECT s.sold_at, s.price_usd, s.serial_number, e.player_name, e.set_name, e.tier::text AS tier, e.external_id
+    FROM sales s
+    JOIN editions e ON e.id = s.edition_id
+    WHERE s.collection_id = 'dee28451-5d62-409e-a1ad-a83f763ac070'
+      AND s.buyer_address = v_wallet
+      AND s.sold_at >= NOW() - INTERVAL '90 days'
+      AND s.price_usd > 0
+    ORDER BY s.sold_at DESC
+    LIMIT 10
+  )
+  SELECT COALESCE(jsonb_agg(jsonb_build_object(
+    'sold_at',     sold_at,
+    'price_usd',   ROUND(price_usd, 2),
+    'player_name', player_name,
+    'set_name',    set_name,
+    'tier',        tier,
+    'serial',      serial_number,
+    'external_id', external_id
+  ) ORDER BY sold_at DESC), '[]'::jsonb)
+  INTO v_acquisitions FROM recent;
+
+  RETURN jsonb_build_object(
+    'wallet',              v_wallet,
+    'collection',          'nfl_all_day',
+    'top_sets',            v_top_sets,
+    'recent_acquisitions', v_acquisitions
+  );
+END;
+$function$;
+
+-- Sets 1..6. Sets 1 and 2 are both "Base", series 9 and 1, tied on Moments. Set 6 has one Moment and falls off.
+INSERT INTO public.sets SELECT ('00000000-0000-0000-0000-00000000000' || i)::uuid,
+  CASE WHEN i <= 2 THEN 'Base' ELSE 'Set ' || i END, CASE i WHEN 1 THEN 9 WHEN 2 THEN 1 ELSE i END FROM generate_series(1, 6) i;
+INSERT INTO public.editions SELECT ('10000000-0000-0000-0000-0000000000' || i || k)::uuid, 'dee28451-5d62-409e-a1ad-a83f763ac070',
+  i || ':' || k, ('00000000-0000-0000-0000-00000000000' || i)::uuid, 'P' || i, 'Set', 'COMMON' FROM generate_series(1, 6) i, generate_series(1, 4) k;
+-- the same key in another collection must not be read
+INSERT INTO public.editions VALUES ('20000000-0000-0000-0000-000000000001', '95f28a17-224a-4025-96ad-adf8a4c63bfd', '3:1', '00000000-0000-0000-0000-000000000006', 'X', 'X', 'COMMON');
+INSERT INTO public.wallet_moments_cache
+  SELECT '0xa', 'dee28451-5d62-409e-a1ad-a83f763ac070', 'm' || i || '-' || n, i || ':' || (1 + n % 2)
+  FROM (VALUES (1, 4), (2, 4), (3, 9), (4, 3), (5, 2), (6, 1)) v(i, c), generate_series(1, c) n;
+INSERT INTO public.wallet_moments_cache VALUES
+  ('0xa', 'dee28451-5d62-409e-a1ad-a83f763ac070', 'nokey', NULL), ('0xb', 'dee28451-5d62-409e-a1ad-a83f763ac070', 'other', '3:3'),
+  ('0xa', '95f28a17-224a-4025-96ad-adf8a4c63bfd', 'ts', '3:3');
+INSERT INTO public.sales SELECT 'dee28451-5d62-409e-a1ad-a83f763ac070', '10000000-0000-0000-0000-000000000031', '0xa', now() - n * interval '1 day', n, n FROM generate_series(1, 12) n;
+INSERT INTO public.sales VALUES
+  ('dee28451-5d62-409e-a1ad-a83f763ac070', '10000000-0000-0000-0000-000000000031', '0xa', now(), 0, 900),
+  ('dee28451-5d62-409e-a1ad-a83f763ac070', '10000000-0000-0000-0000-000000000031', '0xb', now(), 5, 901),
+  ('95f28a17-224a-4025-96ad-adf8a4c63bfd', '10000000-0000-0000-0000-000000000031', '0xa', now(), 5, 902);
+
+DO $$
+DECLARE v jsonb := public.get_wallet_allday_tc_sections('0xA'); got text;
+BEGIN
+  SELECT string_agg((t->>'set_name') || '/' || (t->>'series') || '/' || (t->>'owned_eds') || ' of ' || (t->>'set_total_eds') || '/' || (t->>'total_moments_held'), ', ' ORDER BY o)
+    INTO got FROM jsonb_array_elements(v->'top_sets') WITH ORDINALITY x(t, o);
+  IF got IS DISTINCT FROM 'Set 3/3/2 of 4/9, Base/1/2 of 4/4, Base/9/2 of 4/4, Set 4/4/2 of 4/3, Set 5/5/2 of 4/2' THEN
+    RAISE EXCEPTION 'top sets: %', got;
+  END IF;
+  SELECT string_agg(t->>'serial', ',' ORDER BY o) INTO got FROM jsonb_array_elements(v->'recent_acquisitions') WITH ORDINALITY x(t, o);
+  IF got IS DISTINCT FROM '1,2,3,4,5,6,7,8,9,10' THEN RAISE EXCEPTION 'recent buys: %', got; END IF;
+  v := public.get_wallet_allday_tc_sections('0xnobody');
+  IF v->'top_sets' <> '[]'::jsonb OR v->'recent_acquisitions' <> '[]'::jsonb THEN RAISE EXCEPTION 'an empty wallet must read empty: %', v; END IF;
+END $$;
+SELECT ' ✓ all day trade-in sections: editions once, Moments all, ties in series order' AS ok;
+ROLLBACK;

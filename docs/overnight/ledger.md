@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-31 · 10:05 PM PT — SHIPPED: the All Day trade-in report's "top sets" no longer times out for big wallets
+
+- **Why.** `get_wallet_allday_tc_sections` was called 5 times in 24 hours and 3 calls hit its 8 s limit (10:18 to 10:25 AM PT). It looked up the edition and its set once per Moment held.
+- **Change (applied 10:04 PM PT).** `20270101060407`: Moments are counted by edition key from an index, then each edition is looked up once. On the eight largest wallets, warm: 107,000 to 234,000 blocks became 13,000 to 20,000. The recent-buys half is unchanged.
+- **Proof.** 48 wallets compared on production: 46 identical. The other two hold sets tied on count AND name ("Base" from two series), whose order was never fixed; ties now go by series. Pin `supabase/tests/get_wallet_allday_tc_sections.sql`, three planted faults all caught.
+- **Looked at, left alone.** (a) `pack_table_rows`: 26 of 4,166 reads over 3 s since 6:35 PM PT, no errors; 1.65 of 1.95 s cold is the `EXISTS (pack_drop_pool)` probe already written up in database.md (12-05). A maintained flag table on that write path is not worth it at 0.6 %. (b) `get_collection_stats`: no errors; the Overview pages are seeded from the stored copy. (c) `topshot-store-sales` 76 and `atlas-pack-market` 79 failed runs in 24 h: the known base rate of two every-minute lanes.
+- **Revert.** Re-apply the CREATE from `20261029030831_audit_20261028_allday_tc_report_sections.sql`; drop the pin and its registration.
+
 ### 2026-12-31 · 9:30 PM PT — 📝 docs — CLOSED, no change: the set page's recent sales and wallet pack history slow reads; tomorrow's read-backs are written down
 
 - **`get_set_activity`, 2 timeouts in about 1,180 calls (4:59 and 9:09 PM PT).** The two sets (2022-23 Honors, Regal Rookies) cost about 2,700 blocks and 4 ms once read, 0.5 s on a first read. They died when those blocks came from disk beside several other heavy reads. Tried: skipping the first pass for All Day and Golazos sets. Same sale times on 25 of 25 sets, no fewer blocks overall, so not shipped. The page is honest when it happens: it says the sales could not be read.
