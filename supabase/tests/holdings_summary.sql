@@ -14,6 +14,10 @@
 --     day of the next year every wallet would have been priced from that year's last
 --     snapshot for good). An edition whose only snapshot sits in the EARLIER partition
 --     is still priced, and the code names no year's partition (section 7);
+--     2026-12-31: that latest price comes from edition_fmv_current when the edition has one
+--     there; the history is the fallback for a missing or unpriced row (section 8);
+--   * every COPY of an edition counts, though the edition is looked up once (section 8);
+--   * collections with equal counts come back in slug order (section 8);
 --   * total_moments / total_fmv_usd / collections_held aggregate across held
 --     collections; per-collection sum_fmv rounded;
 --   * top_collection + top_collection_pct + concentration_label thresholds
@@ -22,7 +26,7 @@
 --   * an empty wallet -> zeros / '[]' (never an error).
 --
 -- The function DDL below is a VERBATIM copy of the committed migration
--- (supabase/migrations/20261224043143_audit_20261223_seven_more_functions_read_the_parent_table_not_the_2026_partition.sql);
+-- (supabase/migrations/20270101011851_audit_20261231_holdings_summary_looks_each_edition_up_once.sql);
 -- __tests__/db-invariants-drift-guard.test.ts fails CI if this copy drifts from it.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
@@ -37,6 +41,8 @@ CREATE TABLE public.wallet_moments_cache (
   wallet_address text, collection_id uuid, edition_key text, tier text, fmv_usd numeric);
 CREATE TABLE public.editions (
   id uuid PRIMARY KEY, external_id text, collection_id uuid, tier text);
+-- One row per edition: the newest snapshot (refresh_edition_fmv_current writes it in production).
+CREATE TABLE public.edition_fmv_current (edition_id uuid PRIMARY KEY, fmv_usd numeric);
 -- 2026-12-23: a PARTITIONED fmv_snapshots, split one day before now, so "latest snapshot"
 -- is exercised on both sides of a partition boundary whatever the date.
 CREATE TABLE public.fmv_snapshots (edition_id uuid, fmv_usd numeric, computed_at timestamptz NOT NULL)
@@ -76,24 +82,48 @@ BEGIN
   LIMIT 1;
 
   WITH
+  -- 2026-12-31: one row per edition held, not one per moment. The edition and its price are the
+  -- same for every copy, and were looked up again for each (53,662 times for one wallet).
+  held AS MATERIALIZED (
+    SELECT
+      wmc.collection_id,
+      wmc.edition_key,
+      wmc.tier,
+      COUNT(*) AS n,
+      COUNT(wmc.fmv_usd) AS n_row_fmv,
+      SUM(wmc.fmv_usd) AS sum_row_fmv
+    FROM wallet_moments_cache wmc
+    WHERE wmc.wallet_address = v_wallet
+    GROUP BY wmc.collection_id, wmc.edition_key, wmc.tier
+  ),
   resolved AS (
     SELECT
       c.slug,
       c.id AS collection_id,
       c.market_closed_at,
-      COALESCE(e.tier::text, wmc.tier) AS resolved_tier,
+      COALESCE(e.tier::text, h.tier) AS resolved_tier,
+      h.n,
+      -- June 6 (Wave 2): Pinnacle reads wmc.fmv_usd -- the per-render FMV
+      -- denormalized hourly from pinnacle_catalog (Wave 1a).
       CASE
-        -- June 6 (Wave 2): Pinnacle reads wmc.fmv_usd -- the per-render FMV
-        -- denormalized hourly from pinnacle_catalog (Wave 1a).
-        WHEN c.slug = 'disney_pinnacle' THEN wmc.fmv_usd
-        ELSE uf.fmv_usd
+        WHEN c.slug = 'disney_pinnacle' THEN h.n_row_fmv
+        WHEN COALESCE(lf.fmv_usd, uf.fmv_usd) IS NOT NULL THEN h.n
+        ELSE 0
+      END AS n_fmv,
+      CASE
+        WHEN c.slug = 'disney_pinnacle' THEN h.sum_row_fmv
+        ELSE COALESCE(lf.fmv_usd, uf.fmv_usd) * h.n
       END AS resolved_fmv_usd,
-      wmc.edition_key
-    FROM wallet_moments_cache wmc
-    JOIN collections c ON c.id = wmc.collection_id
-    LEFT JOIN editions e ON e.external_id = wmc.edition_key
-      AND e.collection_id = wmc.collection_id
+      h.edition_key
+    FROM held h
+    JOIN collections c ON c.id = h.collection_id
+    LEFT JOIN editions e ON e.external_id = h.edition_key
+      AND e.collection_id = h.collection_id
       AND c.slug != 'disney_pinnacle'
+    -- 2026-12-31: the edition's current price (one row per edition, refreshed hourly, the table the
+    -- wallet page's own totals read). The price history is read only where that row is missing or
+    -- holds no price, for the latest price it ever had.
+    LEFT JOIN edition_fmv_current lf ON lf.edition_id = e.id
     -- Correlated latest-non-null FMV for ONLY the editions this wallet holds.
     -- Replaces a DISTINCT ON over all 914,600 snapshot rows.
     -- No computed_at age filter, deliberately (May 7 fix).
@@ -107,24 +137,24 @@ BEGIN
     LEFT JOIN LATERAL (
       SELECT fs.fmv_usd
       FROM fmv_snapshots fs
-      WHERE fs.edition_id = e.id
+      WHERE lf.fmv_usd IS NULL
+        AND fs.edition_id = e.id
         AND fs.fmv_usd IS NOT NULL
         AND fs.computed_at >= '2026-01-01 00:00:00+00'::timestamptz
         AND fs.computed_at <= now()
       ORDER BY fs.computed_at DESC
       LIMIT 1
     ) uf ON true
-    WHERE wmc.wallet_address = v_wallet
   ),
   per_coll_basics AS (
     SELECT
       slug,
       collection_id,
       MIN(market_closed_at) AS market_closed_at,
-      COUNT(*) AS moment_count,
-      COUNT(*) FILTER (WHERE edition_key IS NOT NULL) AS with_edition_key,
-      COUNT(*) FILTER (WHERE resolved_fmv_usd IS NOT NULL) AS with_fmv,
-      COUNT(*) FILTER (WHERE resolved_tier IS NOT NULL) AS with_tier,
+      SUM(n) AS moment_count,
+      COALESCE(SUM(n) FILTER (WHERE edition_key IS NOT NULL), 0) AS with_edition_key,
+      SUM(n_fmv) AS with_fmv,
+      COALESCE(SUM(n) FILTER (WHERE resolved_tier IS NOT NULL), 0) AS with_tier,
       COALESCE(SUM(resolved_fmv_usd), 0) AS sum_fmv_usd
     FROM resolved GROUP BY slug, collection_id
   ),
@@ -134,7 +164,7 @@ BEGIN
       collection_id,
       jsonb_object_agg(resolved_tier, cnt) AS tier_breakdown
     FROM (
-      SELECT slug, collection_id, resolved_tier, COUNT(*) AS cnt
+      SELECT slug, collection_id, resolved_tier, SUM(n) AS cnt
       FROM resolved
       WHERE resolved_tier IS NOT NULL
       GROUP BY slug, collection_id, resolved_tier
@@ -162,7 +192,7 @@ BEGIN
         WHEN with_edition_key::numeric / NULLIF(moment_count, 0) >= 0.5 THEN 'partial'
         ELSE 'metadata_pending'
       END
-    ) ORDER BY moment_count DESC),
+    ) ORDER BY moment_count DESC, slug),
     SUM(moment_count),
     -- Grand FMV excludes closed markets (dead-market value is not a portfolio
     -- total). Per-collection sum_fmv_usd is retained above for reference/UI, but
@@ -180,7 +210,7 @@ BEGIN
     FROM (
       SELECT slug, moment_count
       FROM jsonb_to_recordset(v_collections) AS r(slug text, moment_count int)
-      ORDER BY moment_count DESC LIMIT 1
+      ORDER BY moment_count DESC, slug LIMIT 1
     ) top;
 
     SELECT SUM(POWER(moment_count::numeric / v_total_moments, 2))
@@ -299,6 +329,46 @@ SELECT _assert_eq((public.holdings_summary('0xrollover') ->> 'total_fmv_usd'), '
   'an edition whose only snapshot is in the earlier partition is priced (7), and the later partition wins where both hold one (9)');
 SELECT _assert((SELECT regexp_replace(prosrc, '--[^\n]*', '', 'g') !~ '_20[0-9][0-9]' FROM pg_proc WHERE oid = 'public.holdings_summary(text)'::regprocedure),
   'the code names no year''s partition');
+
+-- ── 8. copies, the current-price table, ties (2026-12-31) ────────────────────
+-- 0xcopies: k6 x3 (one copy with its own tier text), priced 5 in the current table over an old 1 in
+-- the history; k7 x2, whose current row holds NO price, so its latest priced snapshot (20) counts;
+-- k8 x1, in neither; one Moment with no edition; Pinnacle pins: kp x2 at 30 and 12, one unpriced.
+INSERT INTO public.editions (id, external_id, collection_id, tier) VALUES
+  ('e6666666-6666-6666-6666-666666666666'::uuid, 'k6', :TS::uuid, 'RARE'),
+  ('e7777777-7777-7777-7777-777777777777'::uuid, 'k7', :TS::uuid, NULL),
+  ('e8888888-8888-8888-8888-888888888888'::uuid, 'k8', :TS::uuid, 'COMMON');
+INSERT INTO public.wallet_moments_cache (wallet_address, collection_id, edition_key, tier, fmv_usd) VALUES
+  ('0xcopies', :TS::uuid, 'k6', NULL, 777), ('0xcopies', :TS::uuid, 'k6', NULL, NULL), ('0xcopies', :TS::uuid, 'k6', 'X', NULL),
+  ('0xcopies', :TS::uuid, 'k7', NULL, NULL), ('0xcopies', :TS::uuid, 'k7', NULL, NULL),
+  ('0xcopies', :TS::uuid, 'k8', NULL, NULL), ('0xcopies', :TS::uuid, NULL, NULL, NULL),
+  ('0xcopies', :PIN::uuid, 'kp', 'CHASER', 30), ('0xcopies', :PIN::uuid, 'kp', 'CHASER', 12), ('0xcopies', :PIN::uuid, 'kp', 'CHASER', NULL);
+INSERT INTO public.fmv_snapshots (edition_id, fmv_usd, computed_at) VALUES
+  ('e6666666-6666-6666-6666-666666666666'::uuid, 1, now() - interval '2 days'),
+  ('e7777777-7777-7777-7777-777777777777'::uuid, 20, now() - interval '2 days'),
+  ('e7777777-7777-7777-7777-777777777777'::uuid, NULL, now() - interval '1 hour');
+INSERT INTO public.edition_fmv_current (edition_id, fmv_usd) VALUES
+  ('e6666666-6666-6666-6666-666666666666'::uuid, 5),
+  ('e7777777-7777-7777-7777-777777777777'::uuid, NULL);
+CREATE TEMP TABLE _c AS
+  SELECT c ->> 'slug' AS slug, c FROM jsonb_array_elements(public.holdings_summary('0xcopies') -> 'collections') c;
+SELECT _assert_eq((SELECT c ->> 'moment_count' FROM _c WHERE slug = 'nba_top_shot'), '7', 'every copy counts, and so does a Moment with no edition');
+SELECT _assert_eq((SELECT c ->> 'sum_fmv_usd' FROM _c WHERE slug = 'nba_top_shot'), '55.00',
+  '3 copies at the current 5 (not the old 1, not the row''s own 777) + 2 copies at the last priced snapshot, 20');
+SELECT _assert_eq((SELECT c ->> 'fmv_coverage_pct' FROM _c WHERE slug = 'nba_top_shot'), '71.4', 'priced copies over all copies: 5 of 7');
+SELECT _assert_eq((SELECT c ->> 'metadata_coverage_pct' FROM _c WHERE slug = 'nba_top_shot'), '85.7', 'Moments with an edition: 6 of 7');
+SELECT _assert_eq((SELECT c ->> 'tier_coverage_pct' FROM _c WHERE slug = 'nba_top_shot'), '57.1', 'Moments with a tier: 4 of 7');
+SELECT _assert_eq((SELECT (c -> 'tier_breakdown')::text FROM _c WHERE slug = 'nba_top_shot'), '{"RARE": 3, "COMMON": 1}', 'tiers count copies, and the edition''s tier wins over the row''s');
+SELECT _assert_eq((SELECT c ->> 'sum_fmv_usd' FROM _c WHERE slug = 'disney_pinnacle'), '42.00', 'Pinnacle copies each keep their own price');
+SELECT _assert_eq((SELECT c ->> 'fmv_coverage_pct' FROM _c WHERE slug = 'disney_pinnacle'), '66.7', 'an unpriced pin is not counted as priced: 2 of 3');
+SELECT _assert_eq((SELECT (c -> 'tier_breakdown')::text FROM _c WHERE slug = 'disney_pinnacle'), '{"CHASER": 3}', 'Pinnacle tiers count copies');
+-- One Moment in each: equal counts come back in slug order, and the first is the top collection.
+INSERT INTO public.wallet_moments_cache (wallet_address, collection_id, edition_key, tier, fmv_usd) VALUES
+  ('0xtie', :TS::uuid, NULL, NULL, NULL), ('0xtie', :PIN::uuid, NULL, NULL, NULL);
+SELECT _assert_eq((SELECT string_agg(c ->> 'slug', ',' ORDER BY o) FROM jsonb_array_elements(public.holdings_summary('0xtie') -> 'collections') WITH ORDINALITY x(c, o)),
+  'disney_pinnacle,nba_top_shot', 'equal counts are in slug order');
+SELECT _assert_eq((public.holdings_summary('0xtie') ->> 'top_collection'), 'disney_pinnacle', 'a tie names the first by slug');
+SELECT _assert_eq((SELECT (c -> 'metadata_coverage_pct')::text FROM jsonb_array_elements(public.holdings_summary('0xtie') -> 'collections') c LIMIT 1), '0.0', 'no edition on any Moment reads 0, not null');
 
 SELECT '✓ holdings_summary: all assertions passed' AS result;
 

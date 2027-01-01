@@ -2521,8 +2521,9 @@ const PINS = [
     test: "supabase/tests/holdings_summary.sql",
     // Re-pinned 2026-12-23: the per-edition price lookup reads the parent fmv_snapshots, not
     // the 2026 partition by name (every wallet would have kept its last 2026 price for good).
+    // Re-pinned 2026-12-31: one lookup per edition held, priced from edition_fmv_current first.
     migration:
-      "supabase/migrations/20261224043143_audit_20261223_seven_more_functions_read_the_parent_table_not_the_2026_partition.sql",
+      "supabase/migrations/20270101011851_audit_20261231_holdings_summary_looks_each_edition_up_once.sql",
   },
   {
     fn: "resolve_canonical_owner",
