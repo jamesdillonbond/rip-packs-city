@@ -10,6 +10,7 @@
 
 import { normalizeFlowAddress } from "@/lib/address"
 import { loggedBoundedRead } from "@/lib/api/logged-bounded-read"
+import { isFirstReadInProgress } from "@/lib/wallet-search/first-read"
 import { readAllDayWithoutLocked } from "@/lib/wallet-search/allday-without-locked"
 
 /** What /api/wallet-backfill-multicollection reads, in the order the site names them. */
@@ -39,6 +40,11 @@ export async function readFinishedReads(client: any, wallet: string): Promise<Fi
   const addr = normalizeFlowAddress(wallet)
   if (!addr) return null
   try {
+    // 2027-01-01: asked first. A wallet whose rows expired and are being read again keeps its OLD record, so the card
+    // called 2,400 of 2,552 Top Shot Moments the total, ten seconds before that read ended. These two land in chunks.
+    const running = await Promise.all(
+      ACCOUNT_COLLECTIONS.slice(0, 2).map(async (c) => ((await isFirstReadInProgress(client, addr, c.id)) ? c.slug : null)),
+    )
     const [scans, walks] = await Promise.all([
       loggedBoundedRead(
         client.from("wallet_backfill_state").select("collection_id, last_found_count, last_scanned_at").eq("wallet_address", addr).limit(50),
@@ -59,7 +65,8 @@ export async function readFinishedReads(client: any, wallet: string): Promise<Fi
       if (s) out[c.slug] = { found: Number(s.last_found_count ?? 0) || 0, at: s.last_scanned_at }
       else if (w) out[c.slug] = { found: Number(w.observed_count ?? 0) || 0, at: w.last_clean_walk_at }
     }
-    if (!out.nfl_all_day) {
+    for (const slug of running) if (slug) delete out[slug]
+    if (!out.nfl_all_day && !running.includes("nfl_all_day")) {
       const chainOnly = await readAllDayWithoutLocked(client, addr).catch(() => null)
       if (chainOnly) out.nfl_all_day = chainOnly
     }

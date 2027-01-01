@@ -98,6 +98,25 @@ describe("which collections an account total leaves out", () => {
     expect(allDayLockedUnread(whole)).toBe(false)
   })
 
+  it("a collection being read again from nothing is unfinished, whatever its old record says", async () => {
+    // rows expired, 2,400 of 2,552 back, the walk still open: no terminal row for its heartbeat
+    const all = { data: ACCOUNT_COLLECTIONS.map((c) => scan(c.slug, c.slug === "nba_top_shot" ? 2552 : 0)), error: null }
+    const held = [{ slug: "nba_top_shot", moments: 2400 }]
+    const at = new Date(Date.now() - 60_000).toISOString()
+    const beat = { pipeline: "wallet-backfill-heartbeat", started_at: at }
+    const client = (runs: unknown[], olderRows: unknown[]) => ({
+      from: (t: string) => {
+        const data = t === "wallet_backfill_state" ? all.data : t === "pipeline_runs" ? runs : t === "wallet_moments_cache" ? olderRows : []
+        const q = { eq: () => q, in: () => q, gte: () => q, lt: () => q, order: () => q, select: () => q, limit: async () => ({ data, error: null }) }
+        return q
+      },
+    })
+    const ask = async (runs: unknown[], older: unknown[]) => unfinishedCollections(await readFinishedReads(client(runs, older), W), held).map((c) => [c.slug, c.part])
+    expect(await ask([beat], [])).toEqual([["nba_top_shot", true]])
+    expect(await ask([beat, { pipeline: "wallet-backfill", started_at: at }], [])).toEqual([]) // it ended
+    expect(await ask([beat], [{ id: 1 }])).toEqual([]) // a routine re-walk of a wallet already held
+  })
+
   it("names read as a list", () => {
     expect([nameList([]), nameList(["A"]), nameList(["A", "B"]), nameList(["A", "B", "C"])]).toEqual(["", "A", "A and B", "A, B and C"])
   })
