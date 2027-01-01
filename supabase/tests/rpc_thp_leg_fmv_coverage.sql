@@ -47,6 +47,10 @@
 -- 09-10, AFTER the last scheduled pin check (12:16Z), so the daily badge had not yet
 -- reddened — this was repaired inside that window.
 --
+-- ⚠ CHANGED 2027-01-01 (20270101200310_audit_20270101_fmv_coverage_leg_probes_the_catalog): the edition list comes from `editions`,
+-- one probe each. A snapshot with no edition row cannot exist in production (fmv_snapshots.edition_id REFERENCES editions(id),
+-- validated on every partition), so the fixture's former orphans now have edition rows and the R41 counts are unchanged.
+--
 -- The function DDL below is VERBATIM from the committed migration
 -- (supabase/migrations/20260910230812_audit_20260910_thp_fmv_coverage_publishes_sweep_completeness_so_a_leg_can_be_told_from_a_level.sql),
 -- verified byte-equal to live prod `pg_get_functiondef` on 2026-09-11 under the pin
@@ -89,11 +93,20 @@ AS $fn$
 DECLARE t1 timestamptz := clock_timestamp();
 BEGIN
   BEGIN
+    -- 2027-01-01: one newest-snapshot probe for each catalog edition of the five collections below, not a DISTINCT ON over
+    -- every collection's whole history (5.0M rows, Panini's included, read four times a day to report on these five).
     WITH latest AS (
-      SELECT DISTINCT ON (fs.collection_id, fs.edition_id)
-             fs.collection_id, fs.edition_id, fs.computed_at, fs.confidence
-      FROM public.fmv_snapshots fs
-      ORDER BY fs.collection_id, fs.edition_id, fs.computed_at DESC
+      SELECT x.collection_id, x.edition_id, x.computed_at, x.confidence
+      FROM public.editions e
+      CROSS JOIN LATERAL (
+        SELECT fs.collection_id, fs.edition_id, fs.computed_at, fs.confidence
+        FROM public.fmv_snapshots fs
+        WHERE fs.collection_id = e.collection_id AND fs.edition_id = e.id
+        ORDER BY fs.computed_at DESC
+        LIMIT 1) x
+      WHERE e.collection_id IN ('95f28a17-224a-4025-96ad-adf8a4c63bfd'::uuid, 'dee28451-5d62-409e-a1ad-a83f763ac070'::uuid,
+                                '06248cc4-b85f-47cd-af67-1855d14acd75'::uuid, '9b4824a8-736d-4a96-b450-8dcc0c46b023'::uuid,
+                                '209ade70-32c5-4470-bc7c-4793d660f713'::uuid)
     ),
     elig AS (
       SELECT l.collection_id, l.edition_id, l.computed_at, l.confidence
@@ -188,8 +201,8 @@ $fn$;
 
 -- ── Fixture ─────────────────────────────────────────────────────────────────
 -- Kept byte-identical to the pre-2026-08-28 fixture ON PURPOSE: the rows that the
--- old canonical predicate EXCLUDED (the UUID-keyed edition and the orphan
--- snapshot) are exactly what proves the filter is GONE — they must now COUNT.
+-- old canonical predicate EXCLUDED (the UUID-keyed edition and the one with no
+-- external_id) are exactly what proves the filter is GONE — they must now COUNT.
 -- AllDay's non-canonical external_id row proves nothing filters any collection.
 -- Golazos/UFC/Candy: NO ROWS AT ALL — the absence-publishes-0 case.
 INSERT INTO public.editions (id, collection_id, external_id) VALUES
@@ -200,7 +213,13 @@ INSERT INTO public.editions (id, collection_id, external_id) VALUES
   -- non-canonical Top Shot key (the UUID-pair convention) — since R41 it COUNTS
   ('55555555-5555-5555-5555-555555555555','95f28a17-224a-4025-96ad-adf8a4c63bfd','aaaaaaaa-bbbb:cccc-dddd'),
   -- AllDay edition with a non-canonical external_id — counts, as it always did
-  ('66666666-6666-6666-6666-666666666666','dee28451-5d62-409e-a1ad-a83f763ac070','not-a-canonical-key');
+  ('66666666-6666-6666-6666-666666666666','dee28451-5d62-409e-a1ad-a83f763ac070','not-a-canonical-key'),
+  -- editions with no external_id: the old canonical predicate dropped these too; they COUNT
+  ('99999999-9999-9999-9999-999999999999','95f28a17-224a-4025-96ad-adf8a4c63bfd',NULL),
+  ('88888888-8888-8888-8888-888888888888','dee28451-5d62-409e-a1ad-a83f763ac070',NULL),
+  -- an edition with no snapshot yet, and a collection this leg does not report on: neither moves any arm
+  ('77777777-7777-7777-7777-777777777777','95f28a17-224a-4025-96ad-adf8a4c63bfd','77:77'),
+  ('aaaaaaaa-0000-0000-0000-000000000001','d1a0a7f5-609a-49f4-a1a7-4eaac55b020b','panini');
 
 INSERT INTO public.fmv_snapshots (edition_id, collection_id, computed_at, confidence) VALUES
   -- TS #1: stale AND high-confidence (proves the two FILTERs are independent)
@@ -216,12 +235,12 @@ INSERT INTO public.fmv_snapshots (edition_id, collection_id, computed_at, confid
   -- TS non-canonical: stale + HIGH. Since R41 it counts in BOTH TS percentages —
   -- it moves both, so one row asserts the filter's absence twice.
   ('55555555-5555-5555-5555-555555555555','95f28a17-224a-4025-96ad-adf8a4c63bfd', now() - interval '90 days','HIGH'),
-  -- TS ORPHAN: a snapshot whose edition row does not exist. With no editions join
-  -- left in the leg, it COUNTS — identical treatment to every other collection.
+  -- TS with no external_id: it COUNTS — identical treatment to every other collection.
   ('99999999-9999-9999-9999-999999999999','95f28a17-224a-4025-96ad-adf8a4c63bfd', now() - interval '90 days','HIGH'),
-  -- AllDay: one fresh HIGH + one ORPHAN (no edition row). Both count, as before.
+  -- AllDay: one fresh HIGH + one with no external_id. Both count, as before.
   ('66666666-6666-6666-6666-666666666666','dee28451-5d62-409e-a1ad-a83f763ac070', now() - interval '5 days','HIGH'),
-  ('88888888-8888-8888-8888-888888888888','dee28451-5d62-409e-a1ad-a83f763ac070', now() - interval '99 days','NO_DATA');
+  ('88888888-8888-8888-8888-888888888888','dee28451-5d62-409e-a1ad-a83f763ac070', now() - interval '99 days','NO_DATA'),
+  ('aaaaaaaa-0000-0000-0000-000000000001','d1a0a7f5-609a-49f4-a1a7-4eaac55b020b', now() - interval '99 days','HIGH');
 
 SELECT public.rpc_thp_leg_fmv_coverage();
 
@@ -233,11 +252,11 @@ SELECT _assert_eq((SELECT count(*)::text FROM public.rpc_trust_health_precompute
 
 -- ── Top Shot: the arithmetic, on ALL SIX latest-FMV rows (R41, 2026-08-28) ───
 -- 6 eligible: #1 stale/HIGH, #2 fresh/LOW, #3 fresh/LOW (newest wins),
--- #4 fresh/MEDIUM, #5 non-canonical stale/HIGH, orphan stale/HIGH.
+-- #4 fresh/MEDIUM, #5 non-canonical stale/HIGH, no-external_id stale/HIGH.
 SELECT _assert_eq((SELECT value::text FROM public.rpc_trust_health_precompute
                     WHERE metric='topshot_fmv_pct_stale_30d'), '50.0',
   'TS stale% counts ALL rows: 3 of 6 older than 30d (incl. the non-canonical row '
-  'and the orphan the pre-R41 predicate excluded)');
+  'and the no-external_id row the pre-R41 predicate excluded)');
 SELECT _assert_eq((SELECT value::text FROM public.rpc_trust_health_precompute
                     WHERE metric='topshot_fmv_high_med_share_pct'), '66.7',
   'TS share counts HIGH and MEDIUM over ALL rows: 4 of 6');
@@ -247,15 +266,14 @@ SELECT _assert_eq((SELECT value::text FROM public.rpc_trust_health_precompute
 -- filter is ever REINTRODUCED, these read 25.0/50.0 and this pin reddens —
 -- the R41 decision (all-rows denominator) is what this asserts, in both directions.
 
--- ── NO collection is filtered, and orphans count UNIFORMLY ───────────────────
--- AllDay has 2 rows (one non-canonical external_id, one with no edition row at
--- all). Both count — same treatment Top Shot now gets.
+-- ── NO collection is filtered by external_id ─────────────────────────────────
+-- AllDay has 2 rows (one non-canonical external_id, one with none). Both count — same treatment Top Shot now gets.
 SELECT _assert_eq((SELECT value::text FROM public.rpc_trust_health_precompute
                     WHERE metric='allday_fmv_pct_stale_30d'), '50.0',
   'a non-Top-Shot collection is NOT filtered by external_id (1 of 2 stale)');
 SELECT _assert_eq((SELECT value::text FROM public.rpc_trust_health_precompute
                     WHERE metric='allday_fmv_high_med_share_pct'), '50.0',
-  'AllDay share: the HIGH row counts, the orphan NO_DATA row does not');
+  'AllDay share: the HIGH row counts, the NO_DATA row does not');
 
 -- ── ⚠ THE HEADLINE: ABSENCE PUBLISHES 0 FOR BOTH, MEANING OPPOSITE THINGS ────
 -- Golazos, UFC and Candy have no snapshot rows whatsoever. Neither metric is
@@ -320,9 +338,6 @@ SELECT _assert((SELECT max(now() - computed_at) FROM public.rpc_trust_health_pre
 -- ── The 999 sentinel DOES fire on an ordinary error ─────────────────────────
 -- Dropping a source table is the cheapest faithful stand-in for "the query could
 -- not run": SQLSTATE 42P01, an ordinary error, which WHEN OTHERS catches.
--- ⚠ Since R41 the leg no longer reads `editions` at all, so the table dropped
--- here must be `fmv_snapshots` — dropping `editions` would prove nothing (the
--- leg would SUCCEED, which is itself part of what the R41 change asserts).
 SAVEPOINT before_generic_error;
 DROP TABLE public.fmv_snapshots;
 SELECT public.rpc_thp_leg_fmv_coverage();

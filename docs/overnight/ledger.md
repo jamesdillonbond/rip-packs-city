@@ -12,6 +12,25 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-01 · 12:09 PM PT — Page reads with one answer for everyone are asked once, not once per page
+
+- **Found (gateway log, 24 h).** Every MFL Player page asked for the last season turn (76,645 requests), when listings were last walked (76,566) and the rating tally for one of ~100 ratings (76,561): about 83 minutes of database time, none of it about the Player. Every Panini edition page read its own card row twice, and its offers as a list plus a separate count (37,582).
+- **Shipped.** `lib/api/shared-read.ts`: a good answer is kept in server memory for a stated time (10 min; 5 for the walk time) and callers that arrive meanwhile share one request. An error or an empty read is never kept. The product-name reader from the 10:23 AM entry now uses it. The Panini card row is read once per page render (React `cache`, nothing kept after). Offers and their count are one request.
+- **Cost, stated.** A new season turn or listings walk can take up to 10 or 5 minutes to show. The 30-hour "too old to say" limit is still checked on every page.
+- **Checked.** Full suite 34,786 passed; seven planted faults each caught.
+- **Left alone.** `wallet_moments_cache` page walks (7,000 a day, about an hour): that is the wallet refresh, off limits unattended.
+- **Revert.** `git revert` the code commit ("Ask once for what every page shares").
+
+### 2027-01-01 · 12:09 PM PT — Two price jobs read the catalog instead of the whole price history
+
+**The daily thin-sale price cut.** Today's 11:35 AM PT `apply-fmv-haircut` logged ok=false: the Top Shot leg hit the gateway at 125 s (37.8 s on 12-31, 13.4 s on 12-30). `fmv_apply_thin_sale_haircut` found a collection's editions by stepping through `fmv_snapshots`, and each step was planned on an index without the collection, so it read past every other collection's history. It now lists them from `editions`. Top Shot dry run: 85k blocks, 2.3 s. Examined/cut/dollars equal the per-edition twin on all five collections (Top Shot 99/0/0, All Day 161/0/0, Candy 523/0/0, Golazos and UFC 0/0/0). Nothing was left uncut: a dry run now finds 0 to cut.
+
+**The FMV-coverage leg of the trust board.** `rpc_thp_leg_fmv_coverage` took 35-45 s, then 54, 87, 53 and 119 s once the 2027 partition opened (limit 240 s). It sorted all 5.0M snapshots, Panini's included, to report on five collections. Now one probe per edition of those five: 4 s in production. Newest row compared edition by edition: 0 differ on Top Shot (15,776) or on All Day, Golazos, UFC and Candy (10,753).
+
+Migrations `20270101200039` and `20270101200310` (applied 12:00 and 12:03 PM PT), both pins updated, three planted faults each caught. Also checked for the year change: no live function or view names a 2026 partition, and the 2027 partitions have their indexes.
+
+Revert: re-apply `fmv_apply_thin_sale_haircut` from `20261219225227` and `rpc_thp_leg_fmv_coverage` from `20260920143959`.
+
 ### 2027-01-01 · 1:37 PM PT — 📝 social — Monday and Wednesday X drafts are now headline + summary line only; the image carries the list (Trevor, X draft session)
 - `scripts/social/x-draft.mjs` (`mon`/`wed`: draft = head + tail, the lines kept in `list_lines`, buyers in `photo_tags`, the per-line hashtag warnings gone) + `docs/social/x-calendar.md`. Revert: `git revert` the commit "social: short Monday/Wednesday posts".
 

@@ -12,7 +12,9 @@
 -- the same counts but writes NOTHING — the operator preview).
 --
 -- The function DDL below is a VERBATIM copy of the committed migration
--- (supabase/migrations/20261219225227_audit_20261219_fmv_haircut_reads_latest_per_edition_by_skip_scan.sql — latest-per-edition
+-- (supabase/migrations/20270101200039_audit_20270101_fmv_haircut_lists_editions_from_the_catalog.sql — the edition list comes from `editions`
+-- instead of stepping through fmv_snapshots (planned on an index without the collection, a step walked every collection's history:
+-- Top Shot over 125 s on 01-01); before that 20261219225227_audit_20261219_fmv_haircut_reads_latest_per_edition_by_skip_scan.sql — latest-per-edition
 -- read by an index skip scan, not a DISTINCT ON over the collection's history (All Day 80 s -> 2.2 s per pass); before that
 -- 20261212234232_audit_20261212_fmv_haircut_skips_offer_pulled_prices.sql — an offer-pulled (_bidpull)
 -- price is never cut (the 12-12 recent-sale floor sets it AT the lowest recent sale, which the haircut gate read as
@@ -62,20 +64,12 @@ DECLARE
   v_haircut  bigint := 0;
   v_dollars  numeric := 0;
 BEGIN
-  -- 2026-12-19: per collection, latest-per-edition is a skip scan (one index probe per edition on
-  -- (collection_id, edition_id, computed_at DESC)) plus one LIMIT 1 probe each, not a DISTINCT ON that streamed the
-  -- collection's whole snapshot history: All Day 819k buffers / 80 s -> 95k / 2.2 s, the same 6,190 editions and
-  -- 197 candidates. The all-collections call (p_collection_id NULL) keeps the DISTINCT ON; each branch is
-  -- empty for the other's case.
-  WITH RECURSIVE ed AS (
-    (SELECT s.edition_id FROM fmv_snapshots s
-      WHERE s.collection_id = p_collection_id
-      ORDER BY s.edition_id LIMIT 1)
-    UNION ALL
-    SELECT (SELECT s.edition_id FROM fmv_snapshots s
-             WHERE s.collection_id = p_collection_id AND s.edition_id > ed.edition_id
-             ORDER BY s.edition_id LIMIT 1)
-    FROM ed WHERE ed.edition_id IS NOT NULL
+  -- Per collection, latest-per-edition is one LIMIT 1 probe for each edition in the catalog. The all-collections call
+  -- (p_collection_id NULL) keeps the DISTINCT ON; each branch is empty for the other's case.
+  -- 2027-01-01: the edition list comes from `editions`, not from stepping through fmv_snapshots one edition at a time.
+  -- Each step could be planned on an index with no collection in it, and then walked every other collection's history.
+  WITH ed AS (
+    SELECT e.id AS edition_id FROM editions e WHERE e.collection_id = p_collection_id
   ),
   latest AS (
     SELECT l.* FROM ed
@@ -83,7 +77,6 @@ BEGIN
       SELECT * FROM fmv_snapshots s
        WHERE s.collection_id = p_collection_id AND s.edition_id = ed.edition_id
        ORDER BY s.computed_at DESC LIMIT 1) l
-    WHERE ed.edition_id IS NOT NULL
     UNION ALL
     SELECT a.* FROM (
       SELECT DISTINCT ON (edition_id) *
@@ -153,16 +146,9 @@ BEGIN
   IF NOT p_dry_run THEN
     -- in-place UPDATE of the latest snapshot (floor_price stays as-is for transparency); the rows and the
     -- prices are the ones counted above, recomputed in the same shape.
-  -- 2026-12-19: the same latest-per-edition read as the count above (see the note there).
-  WITH RECURSIVE ed AS (
-    (SELECT s.edition_id FROM fmv_snapshots s
-      WHERE s.collection_id = p_collection_id
-      ORDER BY s.edition_id LIMIT 1)
-    UNION ALL
-    SELECT (SELECT s.edition_id FROM fmv_snapshots s
-             WHERE s.collection_id = p_collection_id AND s.edition_id > ed.edition_id
-             ORDER BY s.edition_id LIMIT 1)
-    FROM ed WHERE ed.edition_id IS NOT NULL
+  -- The same latest-per-edition read as the count above (see the note there).
+  WITH ed AS (
+    SELECT e.id AS edition_id FROM editions e WHERE e.collection_id = p_collection_id
   ),
   latest AS (
     SELECT l.* FROM ed
@@ -170,7 +156,6 @@ BEGIN
       SELECT * FROM fmv_snapshots s
        WHERE s.collection_id = p_collection_id AND s.edition_id = ed.edition_id
        ORDER BY s.computed_at DESC LIMIT 1) l
-    WHERE ed.edition_id IS NOT NULL
     UNION ALL
     SELECT a.* FROM (
       SELECT DISTINCT ON (edition_id) *
@@ -426,12 +411,16 @@ INSERT INTO fmv_snapshots (edition_id, collection_id, fmv_usd, floor_price_usd, 
   ('00000000-0000-0000-0000-0000000000f1','95f28a17-224a-4025-96ad-adf8a4c63bfd', 100,100, 0,NULL,'LOW',     now(), 'v1'),  -- TS LOW, depth NULL -> 0.75 -> 75, -25
   ('00000000-0000-0000-0000-0000000000f2','95f28a17-224a-4025-96ad-adf8a4c63bfd', 100,100, 0,NULL,'ASK_ONLY', now(), 'v1'),  -- TS ASK_ONLY, depth NULL -> 0.55 -> 55, -45
   ('00000000-0000-0000-0000-0000000000f3','95f28a17-224a-4025-96ad-adf8a4c63bfd', 100,100, 1,NULL,'LOW',     now(), 'v1');  -- TS LOW with a sale -> 0.85 -> 85, -15 (the sale arm wins)
+INSERT INTO editions SELECT DISTINCT f.edition_id, f.collection_id, NULL::text FROM fmv_snapshots f WHERE NOT EXISTS (SELECT 1 FROM editions e WHERE e.id = f.edition_id);
+
+-- A catalog edition with no snapshot yet adds nothing (2027-01-01: the edition list is the catalog, not the history).
+INSERT INTO editions VALUES ('00000000-0000-0000-0000-0000000000ee','00000000-0000-0000-0000-00000000cccc', NULL);
 
 -- 1) DRY RUN over collection C: examines 4, haircuts 4, removes $120 — and writes NOTHING.
 SELECT _assert_eq((SELECT rows_examined::text  FROM fmv_apply_thin_sale_haircut('00000000-0000-0000-0000-00000000cccc'::uuid, true)), '4', 'dry-run examines the 4 qualifying editions');
 SELECT _assert_eq((SELECT rows_haircut::text   FROM fmv_apply_thin_sale_haircut('00000000-0000-0000-0000-00000000cccc'::uuid, true)), '4', 'dry-run counts 4 haircuts');
 SELECT _assert((SELECT total_dollars_removed FROM fmv_apply_thin_sale_haircut('00000000-0000-0000-0000-00000000cccc'::uuid, true)) = 120, 'dry-run totals $120 removed');
--- 2026-12-19: a collection call reads latest-per-edition by skip scan; the NULL call keeps the DISTINCT ON branch.
+-- A collection call reads one latest row per catalog edition; the NULL call keeps the DISTINCT ON branch.
 -- Each branch must stay empty for the other's case: NULL sees every collection (4 C + 1 D + 3 Top Shot), not 0 and not 16.
 SELECT _assert_eq((SELECT rows_examined::text FROM fmv_apply_thin_sale_haircut(NULL::uuid, true)), '8', 'dry-run with a NULL collection examines all 8 qualifying editions across collections');
 SELECT _assert_eq((SELECT rows_examined::text FROM fmv_apply_thin_sale_haircut('00000000-0000-0000-0000-00000000dddd'::uuid, true)), '1', 'collection D alone: its 1 edition, none of C');
@@ -491,6 +480,7 @@ INSERT INTO fmv_snapshots (edition_id, collection_id, fmv_usd, floor_price_usd, 
   ('00000000-0000-0000-0000-0000000000b1','95f28a17-224a-4025-96ad-adf8a4c63bfd', 10,10, 0,NULL,'LOW', now(), 'v2'),
   ('00000000-0000-0000-0000-0000000000b2','95f28a17-224a-4025-96ad-adf8a4c63bfd', 10,10, 0,NULL,'LOW', now(), 'v2'),
   ('00000000-0000-0000-0000-0000000000b3','95f28a17-224a-4025-96ad-adf8a4c63bfd', 10,10, 0,NULL,'LOW', now(), 'v2');
+INSERT INTO editions SELECT DISTINCT f.edition_id, f.collection_id, NULL::text FROM fmv_snapshots f WHERE NOT EXISTS (SELECT 1 FROM editions e WHERE e.id = f.edition_id);
 INSERT INTO offers VALUES
   ('95f28a17-224a-4025-96ad-adf8a4c63bfd','00000000-0000-0000-0000-0000000000a1', 9,'open','edition',NULL),
   ('95f28a17-224a-4025-96ad-adf8a4c63bfd','00000000-0000-0000-0000-0000000000a1', 6,'open','edition',NULL),
@@ -530,11 +520,12 @@ SELECT _assert_eq((SELECT fmv_usd::text||'|'||algo_version FROM fmv_snapshots WH
 
 -- 2026-11-04: an All Day LOW row with unknown depth takes 0.75 (as Top Shot); All Day ASK_ONLY keeps 0.55; no bid stop
 -- for All Day (no edition offers there).
-DELETE FROM fmv_snapshots; DELETE FROM offers;
+DELETE FROM fmv_snapshots; DELETE FROM offers; DELETE FROM editions;
 INSERT INTO fmv_snapshots (edition_id, collection_id, fmv_usd, floor_price_usd, sales_count_30d, listing_count, confidence, computed_at, algo_version) VALUES
   ('00000000-0000-0000-0000-0000000000d1','dee28451-5d62-409e-a1ad-a83f763ac070', 100,100, 0,NULL,'LOW',      now(), 'ad'),
   ('00000000-0000-0000-0000-0000000000d2','dee28451-5d62-409e-a1ad-a83f763ac070', 100,100, 0,NULL,'ASK_ONLY', now(), 'ad'),
   ('00000000-0000-0000-0000-0000000000d3','dee28451-5d62-409e-a1ad-a83f763ac070', 100,100, 1,NULL,'LOW',      now(), 'ad');
+INSERT INTO editions SELECT DISTINCT f.edition_id, f.collection_id, NULL::text FROM fmv_snapshots f WHERE NOT EXISTS (SELECT 1 FROM editions e WHERE e.id = f.edition_id);
 INSERT INTO offers VALUES ('dee28451-5d62-409e-a1ad-a83f763ac070','00000000-0000-0000-0000-0000000000d1', 90,'open','edition',NULL);
 SELECT fmv_apply_thin_sale_haircut('dee28451-5d62-409e-a1ad-a83f763ac070'::uuid, false);
 SELECT _assert_eq((SELECT string_agg(right(edition_id::text,2)||'='||fmv_usd||'|'||algo_version, ' ' ORDER BY edition_id) FROM fmv_snapshots),
@@ -548,7 +539,7 @@ SELECT _assert_eq((SELECT string_agg(right(edition_id::text,2)||'='||fmv_usd||'|
 --   g3 LOW 100 -> cut 75, bid 300 (> 3x the cut)    -> ignored, 75 …_haircut
 --   g4 LOW 100 -> cut 75, no bid; a Top Shot-style `offers` row 99 for it is IGNORED (wrong source)
 --   g5 LOW 100 -> cut 75, bid 100 (= price)         -> held: NOT written
-DELETE FROM fmv_snapshots; DELETE FROM offers;
+DELETE FROM fmv_snapshots; DELETE FROM offers; DELETE FROM editions;
 INSERT INTO fmv_snapshots (edition_id, collection_id, fmv_usd, floor_price_usd, sales_count_30d, listing_count, confidence, computed_at, algo_version) VALUES
   ('00000000-0000-0000-0000-0000000000c1','dee28451-5d62-409e-a1ad-a83f763ac070', 100,100, 0,NULL,'LOW', now(), 'ad'),
   ('00000000-0000-0000-0000-0000000000c2','dee28451-5d62-409e-a1ad-a83f763ac070', 100,100, 0,NULL,'LOW', now(), 'ad'),
@@ -591,12 +582,13 @@ SELECT _assert_eq((SELECT rows_haircut::text FROM fmv_apply_thin_sale_haircut('d
 --   k2 Candy ASK_ONLY, 5 sellers  -> examined, not cut
 --   k3 Candy LOW with a sale      -> examined, not cut (the 0.85 sale arm does not reach Candy either)
 --   k4 OTHER collection LOW, depth NULL -> still 0.55 (the exemption is Candy only)
-DELETE FROM fmv_snapshots; DELETE FROM offers;
+DELETE FROM fmv_snapshots; DELETE FROM offers; DELETE FROM editions;
 INSERT INTO fmv_snapshots (edition_id, collection_id, fmv_usd, floor_price_usd, sales_count_30d, listing_count, confidence, computed_at, algo_version) VALUES
   ('00000000-0000-0000-0000-0000000000a1','209ade70-32c5-4470-bc7c-4793d660f713', 100,100, 0,NULL,'LOW',      now(), 'cy'),
   ('00000000-0000-0000-0000-0000000000a2','209ade70-32c5-4470-bc7c-4793d660f713', 100,100, 0,5,   'ASK_ONLY', now(), 'cy'),
   ('00000000-0000-0000-0000-0000000000a3','209ade70-32c5-4470-bc7c-4793d660f713', 100,100, 1,NULL,'LOW',      now(), 'cy'),
   ('00000000-0000-0000-0000-0000000000a4','00000000-0000-0000-0000-00000000cccc', 100,100, 0,NULL,'LOW',      now(), 'cy');
+INSERT INTO editions SELECT DISTINCT f.edition_id, f.collection_id, NULL::text FROM fmv_snapshots f WHERE NOT EXISTS (SELECT 1 FROM editions e WHERE e.id = f.edition_id);
 SELECT _assert_eq((SELECT rows_examined::text||'|'||rows_haircut||'|'||total_dollars_removed FROM fmv_apply_thin_sale_haircut('209ade70-32c5-4470-bc7c-4793d660f713'::uuid, false)),
   '3|0|0', 'Candy: 3 examined, 0 cut, $0 removed');
 SELECT _assert_eq((SELECT rows_examined::text||'|'||rows_haircut FROM fmv_apply_thin_sale_haircut_for_editions(
@@ -608,10 +600,11 @@ SELECT _assert_eq((SELECT string_agg(right(edition_id::text,2)||'='||fmv_usd||'|
 -- 2026-12-12: an offer-pulled price (_bidpull) is not a candidate in either writer — the recent-sale floor puts it AT the
 -- lowest recent sale, so fmv = floor no longer means "an ask masquerading as a sale". b1 pulled -> untouched; b2 the
 -- same row without the suffix -> still cut (Top Shot LOW, depth NULL -> 0.75).
-DELETE FROM fmv_snapshots; DELETE FROM offers;
+DELETE FROM fmv_snapshots; DELETE FROM offers; DELETE FROM editions;
 INSERT INTO fmv_snapshots (edition_id, collection_id, fmv_usd, floor_price_usd, sales_count_30d, listing_count, confidence, computed_at, algo_version) VALUES
   ('00000000-0000-0000-0000-0000000000b1','95f28a17-224a-4025-96ad-adf8a4c63bfd', 7,7, 0,NULL,'LOW', now(), '1.8.3_bidpull'),
   ('00000000-0000-0000-0000-0000000000b2','95f28a17-224a-4025-96ad-adf8a4c63bfd', 7,7, 0,NULL,'LOW', now(), '1.8.3');
+INSERT INTO editions SELECT DISTINCT f.edition_id, f.collection_id, NULL::text FROM fmv_snapshots f WHERE NOT EXISTS (SELECT 1 FROM editions e WHERE e.id = f.edition_id);
 SELECT _assert_eq((SELECT rows_examined::text||'|'||rows_haircut FROM fmv_apply_thin_sale_haircut('95f28a17-224a-4025-96ad-adf8a4c63bfd'::uuid, false)),
   '1|1', 'only the unpulled row is a candidate, and it is cut');
 UPDATE fmv_snapshots SET fmv_usd = 7, algo_version = '1.8.3' WHERE edition_id = '00000000-0000-0000-0000-0000000000b2';
