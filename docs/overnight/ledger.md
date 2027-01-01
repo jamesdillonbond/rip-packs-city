@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-01 · 1:15 AM PT — 🧾 DATA — Overnight pass: GREEN, Panini price-cut record +1,590, nothing else shipped (scheduled, cloud clone)
+
+- **Data (approved, focus 12-29 item 1):** ran `docs/pending-sql/20261229-fmv-restatements-panini-medium-trim.sql` as written; 242 → 1,832 rows, net −$39,072.36 (the 12-31 pass skipped it, so two days' worth). All Day and Golazos already complete.
+- **Post-ship watch, all held:** trade-in reports (1 call after the fix, 196 ms), Pinnacle refresh by id (2 runs, 0 fails, ~9 s on big wallets, 0 null keys), burns, wallet changes, pack page history (max 4.6 s).
+- **Breach:** `public_board_slow_count` 1 = `v_topshot_parallel_premiums` 9.9 s on the 10:28 PM PT sweep, the known evening case.
+- **Queued (P3, Claude Code):** MFL listing board 6 of 62 calls over 8 s between 2:23 and 6:00 PM PT 12-31 (one 30 s 500); quiet since. Watch: `period_comparison:topshot` timed out once after its 10:58 AM fix. Inboxes 1645Z, 1935Z, 2235Z closed. Handoff `docs/handoff-2027-01-01-overnight-pass.md`.
+- **Revert:** `DELETE FROM public.fmv_restatements WHERE source = 'audit_20261229_panini_medium_trim';`
+- **Watch:** tomorrow's Panini run should add roughly 1,000.
+
 ### 2026-12-31 · 10:30 PM PT — SHIPPED: the trade-in reports no longer walk 90 days of sales to find a wallet's last ten buys
 
 - **Why.** `get_wallet_tc_report` took 15 to 26 s on 3 of 6 calls in 24 h; one ran past the route's 20 s (8:38 PM PT). The cause is the recent-buys section, not the cold holdings read blamed on 12-21: `ORDER BY sold_at DESC LIMIT 10` with a buyer filter walks the collection's sales newest first until the tenth match. A heavy buyer who has stopped has no tenth: 281,747 Top Shot sales opened, over 50 s.
