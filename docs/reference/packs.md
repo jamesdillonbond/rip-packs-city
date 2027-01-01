@@ -415,3 +415,14 @@ Trevor, 11-27 (screenshot of Memphis Grizzlies Leaderboard Reward: Fit Check (Di
 - A drop sold only for tickets whose title does not say so (the Forge packs) carries `metadata.ticket_price` instead, so no dollar reader can pick it up. Use that key for any new one.
 - Cost in a wallet's pack history = tickets x the lowest Top Shot listing (`get_wallet_pack_history` v51). No known count = blank, never a guess.
 - ⚠ **Filling a blank field feeds every reader of it.** Two counts filled for the cost column put "Retail $10.00" on two pack pages. List the readers of a field before writing it.
+
+## Who opened the most packs — count `pack_rips` AND `topshot_custodial_deliveries` (2027-01-01)
+
+⛔ **`pack_rips` alone undercounts every Top Shot wallet before May 2026.** Until late April 2026 most packs were opened in Dapper custody with no PackNFT. 331,160 of those (January 1 to May 15, every wallet) are in `topshot_custodial_deliveries` with `kind = 'pack'`; ranked without them, the year's top opener came 2nd and the leader was really 5th.
+
+- **Packs opened = `pack_rips` less boxes and cases + `topshot_custodial_deliveries` where `kind = 'pack'`.** The two never overlap.
+- **Boxes and cases are not packs, and the worker skips them.** `fetchOpensChunk` drops an open whose transaction delivers no Moment, which is every box and case. Against the chain, July to December 2026 is 4,072 opens short for that reason alone (three spot-checked block ranges: 168 of 168, 110 of 110, 46 of 46). Earlier boxes are present from the July 11 API sweep, so exclude them by drop (`pack_container_recipes`, or a Box / Case title that is not a Topper or Break).
+- **A delivery from Dapper's account is not always a pack.** Trade-In Auction wins go out in Wednesday batches from the same account; `kind` separates them, and `rebuild_wallet_reconstructed_rips` no longer counts them as pulls.
+- **The public Flow node serves events by range from block 137,390,146 on**, about 50 to 100 calls a second with no throttling: a free route for anything in 2026 that Dune was wanted for. Before that block, Dune.
+
+Data, method and checks: [topshot-custodial-opens-2026-01-to-05](../research/topshot-custodial-opens-2026-01-to-05/README.md).

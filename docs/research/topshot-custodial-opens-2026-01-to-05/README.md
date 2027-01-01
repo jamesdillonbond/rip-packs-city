@@ -1,0 +1,37 @@
+# Top Shot packs opened in Dapper custody, January to mid-May 2026
+
+Every delivery of Top Shot Moments from Dapper's delivery accounts to a collector where the transaction
+has no `PackNFT.Opened`. Public chain data, read from Flow's public access node on 2027-01-01.
+Loaded into `public.topshot_custodial_deliveries` (migration `20270101232744`).
+
+- **Range:** blocks 137,650,000 to 151,649,999 (2026-01-01 to 2026-05-15 PT).
+- **Counts:** 333,597 deliveries, 923,284 Moments, 13,312 wallets.
+  - `p` pack 331,160 · `a` Trade-In Auction win 1,475 · `m` sent by hand 951 · `b` one bulk transfer 11
+
+## Files
+
+- `wallets.txt`: one wallet per line; the first line is index 0.
+- `part-NN.txt`: one delivery per line, `block ms wallet kind nft,nft,…`. In each file the first line's block
+  and millisecond time are absolute and every later line's are the difference from the line above.
+- `scan-deliveries.py`: the event scan (`python3 scan-deliveries.py <from> <to> <concurrency> [seconds]`).
+
+## Method
+
+1. `TopShot.Withdraw` from `0xe1f2a091f7bb5245`, `0xb6f2481eba4df97b`, `0xfa57101aa0d55954` or
+   `0xb5b717909b9c5ea5`, joined to `TopShot.Deposit` on transaction and Moment id, 250 blocks a call.
+2. Drop every transaction that also emits `PackNFT.Opened` (those are in `pack_rips`).
+3. Read each remaining transaction's script. The standard one-recipient delivery script is a pack. The
+   multi-recipient batches, always a Wednesday about 5 PM PT, are Trade-In Auction wins. The rest are sent by hand.
+
+## Checks
+
+- rigged, January to April: 2,375 deliveries and 7,854 Moments, identical to his Dune ledger.
+- 25 collectors: `PackNFT` opens in the scan equal `pack_rips` less boxes and cases, exactly, for all 25.
+- One-Moment deliveries are packs: 80 % match a one-Moment pack live that week (Fast Break wins, Top Shot This,
+  Chance Hit, quest rewards), and the rest fall on the four Guaranteed Hit drops, whose ~18,300 opens with no
+  `PackNFT` leave room for all of them.
+
+## Limits
+
+- The public node starts at block 137,390,146 (late December 2025). Older openings still need Dune, and the
+  next network upgrade is expected to move that floor.

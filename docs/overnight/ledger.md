@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-01 · 3:42 PM PT — Packs opened in Dapper custody, January to mid-May 2026, for every wallet (Cowork cloud; Trevor: "Yes dig deeper and figure it out- even the single moment packs")
+
+- **Found.** `pack_rips` holds only packs with a PackNFT, and most Top Shot packs had none until late April 2026. RPC had rebuilt those for saved wallets only, so a 2026 "most packs opened" read put Quintenchen first. Eduardo_Bean opened about 18,000 and Quintenchen is 5th.
+- **Shipped.** `topshot_custodial_deliveries` (migration `20270101232744`): 333,597 deliveries read off Flow's public node, 331,160 of them packs, the rest Trade-In Auction wins and hand-sent Moments. `rebuild_wallet_reconstructed_rips` reads the packs and stops counting the others as pulls. Data, method and checks: `docs/research/topshot-custodial-opens-2026-01-to-05/README.md`; counting rule: `docs/reference/packs.md` (end).
+- **Left alone.** The worker skips box and case opens (4,072 from July to December 2026). They are not packs.
+- **Revert.** Re-apply `rebuild_wallet_reconstructed_rips` from `20261231194739`, then `DROP TABLE public.topshot_custodial_deliveries`; the nightly rebuild (pg_cron 620) retires the extra rows.
+
 ### 2027-01-01 · 2:57 PM PT — Player pages look the player up instead of reading the whole player table (Claude Code cloud; Trevor "Keep going")
 
 - **Player pages look the player up instead of reading the whole table** (migration `20270101224546`, live 2:45 PM PT). `get_player_recent_games` and `get_player_bio` chose between the player id and the name inside one CASE, which no index can serve, so each call read all 2,150 blocks of `player_identities` for one row. Same player, warm: recent games 4,204 blocks to 98 and 48.7 ms to 4.8; bio averaged 2,327 and now reads 118. 260 people on five collections compared before applying: 0 different.
