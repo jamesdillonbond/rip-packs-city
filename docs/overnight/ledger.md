@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-31 · 5:19 PM PT — a collector's stored totals stop timing out in the evening refresh (Claude Code)
+
+- **Found:** `refresh_seeded_wallet_stats` hit its 30 s limit 10 times between 4:52 and 5:01 PM PT tonight (4 the evening before). The wallet walkers swallow that error, so those wallets kept their old count and value. `holdings_summary` inside it looked up the edition and its latest price once per Moment held, in the price history, which has covered two yearly tables since 4 PM PT.
+- **Shipped (DB, live):** `20270101011851`: one lookup per edition, priced from `edition_fmv_current` (the hourly table the wallet page uses), with the history only where that has no price. The largest active wallet (73,166 Moments): 4.5 s from cold, 64,000 blocks; the old body took about 380,000 on a slightly smaller one.
+- **Checked:** old against new on 94 wallets, 298 wallet and collection pairs: counts, coverage and tiers identical, values within 0.06 %. Pin: copies, unpriced rows, ties; 12 planted faults all caught.
+- **Watch:** the 4:50–5:05 PM PT wave on 01-01 should show no 500s on `refresh_seeded_wallet_stats`.
+- **Revert:** re-apply `holdings_summary` from `20261224043143`, and revert the commit "Pin the wallet totals read at its new migration".
+
 ### 2026-12-31 · 4:45 PM PT — wallet totals on large collections read in batches (Claude Code; Trevor said yes)
 
 - **Found:** `get_wallet_summary` (the wallet page's totals) took over 3 s on 26 calls in 24 h, up to 25 s, past the route's 20 s limit. Nearly all of it was opening the wallet's rows one disk page at a time.
