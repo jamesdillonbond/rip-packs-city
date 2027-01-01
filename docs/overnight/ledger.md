@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-01 · 9:53 AM PT — 🖥 CODE — The share card says "so far" and names what is missing until every collection is read (Cowork cloud; Trevor "Keep going")
+
+- **Found:** `/share/<wallet>` called its figure "Total Collection FMV" over whatever happened to be stored. Of the 152 wallets viewed there in 30 days, 61 had never had All Day read (57 to 62 for Golazos, Pinnacle and UFC). The chain shows 44 of the 64 with an unread collection holding something outside Top Shot: `0xbf625ec65e10f04c` has 2,263 All Day Moments and 2,812 Pins its card never counted. A new wallet's card also loaded as soon as its FIRST collection landed, and that answer could be served from the CDN for up to 6 h. All 77 saved wallets are read in full, so dashboards and profiles were right.
+- **Shipped:** `lib/wallet-search/account-read.ts` asks the finished-read records which of the five Flow collections the total leaves out. `/api/collection-snapshot` returns them as `unfinished` and is not stored at the CDN then. The page says "Collection FMV so far", names them, queues the read (`/api/public/queue-wallet`, existing caps) and re-renders as each finishes (new `GET` there: two indexed reads). After 2.5 min it says the total may be short. Crawlers queue nothing. The preview image says so too, or shows no figure when a collection is held in part. The concierge names what its totals leave out, and an unread collection is null, no longer "genuinely 0".
+- **Checked:** full suite 34,764 passed; five planted faults caught; the page replayed locally at 390 px with live figures.
+- **Known limit:** when Dapper's All Day custody read is refused (`atlas http_403`) a read finishes without a record, 6 of 306 wallets in 72 h. Their card ends on "couldn't finish reading NFL All Day", which is true: locked Moments may be missing.
+- **Revert:** `git revert` the code commit ("A share card is not a total until every collection is read").
+
 ### 2027-01-01 · 9:49 AM PT — Panini edition pages: the set link no longer builds the whole set page (live)
 
 - **Cause.** `panini_edition_set_slug` called `get_set_detail` (every edition's latest price, product list, header stats) and kept one field. 39,027 calls in 24 h, 84 minutes of database time, ~3,100 blocks a call over 200 random editions.
