@@ -4,14 +4,15 @@
 
 **Rewrite rule for whoever edits this next: a focus file STEERS the next night, it is not an archive.** If a section is describing something that shipped more than ~a week ago and is not still a live trap, move it to the ledger and delete it here. A stale steer is worse than no steer.
 
-## STEER — added 2026-12-31 11:30 PM PT (Cowork cloud) — first real runs of the new Pinnacle refresh; REPORT, do not change
+## STEER — added 2027-01-01 · 1:00 PM PT (Cowork cloud; Trevor: "keep going until there's nothing left for you to do") — wallet reads now price their rows before they finish; REPORT, do not change
 
-From the first pass after 6:30 AM PT on 2027-01-01, then delete this block. Code: `4780cba`, live 10:51 PM PT 12-31; no scheduled run had used it by 11:25 PM PT. Background: ledger 12-31 10:48 PM.
+From the first pass after 6:30 AM PT on 2027-01-02, then delete this block. Code: `b3e82c5`, `7bee933`, `552c57e`, live by 12:19 PM PT 01-01. Background: the 01-01 ledger entries. The Pinnacle block that stood here is answered: 186 runs to 8:15 AM PT 01-01, 0 failed, 3.8 minutes in all.
 
-1. `pipeline_runs`, pipeline `wallet-backfill-pinnacle`, since 10:52 PM PT 12-31: any `ok = false`; median, max and total `extra.elapsed_ms`, with `rows_found > 2000` on its own. New rows carry `extra.mode = pinnacle_by_id`. Before, in 24 h: 71 minutes in all, 64.5 of them on 19 big wallets (59.5 s average).
-2. No wallet lost pins it holds: 12-31 evening counts were `0x5f71947aea94eb43` 10,236, `0xb6f2481eba4df97b` 9,538, `0x23dde701491082ad` 25,590. Compare `on_chain_count` with the cached rows.
-3. Pinnacle rows in `wallet_moments_cache` with `edition_key IS NULL`: 0 before. A few from a brand-new drop are expected; they fill once the catalog lists it.
-4. If runs fail or held pins are gone, put it at the top of the report with the revert from the ledger entry.
+1. `pipeline_runs` since 12:20 PM PT 01-01, pipelines `wallet-backfill`, `wallet-backfill-allday`, `wallet-backfill-golazos`: any `ok = false` other than `empty_scan_custody_unread` (Cloudflare's challenge, known), and the longest run. A `wallet-backfill` run over 290 s is a finding: the wall is 300 s.
+2. `extra ? 'unpriced'`: a walk whose pricing lost its lock three times. A few that are followed by a run of the same wallet without it are the design. A wallet that ends on one is a finding.
+3. `extra ? 'finish_handed_off'` with no later `wallet-backfill` run for that wallet within 15 minutes: a finding, since its read is then never recorded.
+4. `reconcile_wmc_fmv_for_wallet` in `pg_stat_statements`: calls and mean. Expected about 165 a day, 0.3 to 3 s each.
+5. If 1 or 3 shows failures, put it at the top of the report with the revert from the ledger.
 
 ## STEER — added 2026-12-31 9:40 PM PT (Claude Code cloud; Trevor: "Work through anything still open") — five read-backs from New Year's Eve; REPORT, do not change
 

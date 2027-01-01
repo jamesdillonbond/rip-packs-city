@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-01 · 1:00 PM PT — 🖥 CODE — The Top 9 waits for every collection too, and a refused locked-Moments look is asked again (Cowork cloud; Trevor "keep going until there's nothing left for you to do")
+
+- **Checked live** after `552c57e` (CI green): `0xed8b366ab0d82c70` settles at once ($16,657, with the locked-Moments note). Four expired wallets read from nothing at 12:26 PM PT (1,326 to 3,170 Top Shot Moments, ending around the 12:28 price job; two handed their finish to a continuation) each had their final figure the moment they read as finished. No lock timeout in the Postgres log since the deploy, so the new pricing retry has been seen in tests only.
+- ⛔ **CORRECTION to the 10:16 AM entry:** "88 of 92 refused wallets were refused again" was wrong. The query dropped every walk that succeeded (`NOT NULL` is not true). Right: 35 of 96 were refused again, against 79 of 674 after a walk that was answered. The refusal is Cloudflare's challenge page ("Just a moment...", `cf-mitigated: challenge`) to our server, not Dapper refusing a wallet, and more pages mean more chances: 8 % of walks under 100 Moments, 40 % at 1,000 and over. Nothing here tries to get past it.
+- **Shipped:** the locked-Moments note asks for one ordinary re-read per view (existing cap: one per wallet per 6 h), since the next one is usually answered. `/share/<wallet>/top9` and its image say "most valuable so far" and name the collections no finished read covers: a wallet with only Top Shot read was shown nine Top Shot Moments while its $34,521 of Pins had never been read. The Top Collector Report lists collections one by one and claims no total; not changed.
+- **Checked:** full suite 34,786 passed; three planted faults caught.
+- **Revert:** `git revert` the code commit ("The Top 9 names what it has not read; ask again for locked Moments").
+
 ### 2027-01-01 · 12:57 PM PT — 📝 docs — Panini top-sales post (since Flawless drop day) archived, with its post link (Trevor, X draft session)
 - `docs/social/posts/2027-01-01-panini-top-sales/` (README, image, items.json). Revert: git rm the folder.
 
@@ -63,6 +71,7 @@ Format per item: date · status · what · revert path (if shipped) · target me
 ### 2027-01-01 · 10:16 AM PT — 🖥 CODE — Follow-up: a new wallet's rows are priced before its read is called finished, and a refused locked-Moments check is said once (Cowork cloud; Trevor "Yes")
 
 - **Checked live** after `486f449`: `0xbf625ec65e10f04c` went from 2,023 assets to 7,110 ($2,867 to $37,392; its 2,812 Pins are $34,521). Two gaps showed. Its 2,263 All Day Moments and 6 Golazos counted as $0: rows land unpriced and the 20-minute job fills them ($1,344 was ready). And All Day stayed "still reading": Dapper's custody index refused the locked-Moments look (`atlas http_403`), so no finished read was recorded.
+- ⛔ **The "88 of 92" here is wrong; see the 01-01 afternoon correction above.**
 - **Corrects the entry below:** that refusal is not rare. 155 of about 1,080 All Day walks in 72 h, 47 of 184 on 01-01, and it follows the wallet: 88 of 92 refused wallets read again were refused again. Why is not known; nothing here tries to get past it.
 - **Shipped:** the All Day and Golazos walks call `reconcile_wmc_fmv_for_wallet` after writing rows, before the run is logged (about 120 walks a day; 3.1 s cold on a 20,648-row wallet). All Day read whole on chain with its locked Moments refused is now settled: the card shows "Collection FMV" with "Locked NFL All Day Moments couldn't be checked, so this may be missing some." Four planted faults caught.
 - **Revert:** `git revert` the code commit ("Price a new wallet's rows before its read counts as finished").
