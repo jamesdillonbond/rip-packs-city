@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-31 · 7:25 PM PT — One refused Pinnacle burn write was being retried every second for four days; stopped
+
+- **Found** in the Postgres log while checking the year change: `ingest_pinnacle_burns: cursor is at …, the window starts at 175801962`, 3,600 an hour since 12-27 7:19 PM PT (about 345,000 in all). Each took a pooled connection and a row lock. The lane itself was healthy (96 calls a day, all 200), so no monitor saw it.
+- **Cause.** The function refuses a window that does not start at its cursor, and raised that as `40001`, which the API layer re-runs without end. The refusal can never succeed.
+- **Applied 7:17 PM PT**, `20270101031727`: same body, refusal raised as `55000`. The last error is stamped 7:17:19 PM PT. No burn was lost: the cursor was already past that window.
+- **Year change, checked at the same time:** sales, prices and snapshots have written to the 2027 tables since 4:00 PM PT; indexes, triggers and settings match 2026, except one 2026 index nothing has scanned since 11-10.
+- **Test:** the pin refuses a retryable code (planted, fails), and a guard over new migrations goes with the next code commit.
+- **Revert:** the header of the migration.
+
 ### 2026-12-31 · 7:18 PM PT — 🖥 CODE — A wallet RPC is reading for the first time no longer says "$0 · 0 Moments", and a half-read total is never stored (Cowork cloud; Trevor "Yes")
 
 - **Reported on X** by @TopShotHotShot1: an All Day binder for `crypto_moon` reading Collection value $0, Moments 0. The wallet holds 10,603 Moments ($3,825). His search at 6:02 PM PT started RPC's first walk of it, which took 70 s.

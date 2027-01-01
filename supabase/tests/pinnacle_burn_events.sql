@@ -1,3 +1,4 @@
+-- (ingest_pinnacle_burns: its latest definition, 20270101031727.)
 -- DB invariant: Disney Pinnacle burn events (2026-12-24) — ingest_pinnacle_burns, pinnacle_sales_fill_render_from_burns,
 -- get_pinnacle_burn_board. Bodies VERBATIM from 20261224162911_audit_20261224_pinnacle_burn_events.sql
 -- (get_pinnacle_burn_board: its latest definition, audit_20261224_pinnacle_burn_board_chain_height).
@@ -36,7 +37,7 @@ BEGIN
     RAISE EXCEPTION 'ingest_pinnacle_burns: no cursor row' USING ERRCODE = '22023';
   END IF;
   IF v_at <> p_from - 1 THEN
-    RAISE EXCEPTION 'ingest_pinnacle_burns: cursor is at %, the window starts at %', v_at, p_from USING ERRCODE = '40001';
+    RAISE EXCEPTION 'ingest_pinnacle_burns: cursor is at %, the window starts at %', v_at, p_from USING ERRCODE = '55000';
   END IF;
 
   INSERT INTO pinnacle_burn_events (nft_id, edition_id, serial_number, burned_by, tx_hash, block_height, burned_at)
@@ -150,7 +151,11 @@ BEGIN
   BEGIN PERFORM ingest_pinnacle_burns(rows1, 101, 300); EXCEPTION WHEN OTHERS THEN raised := true; END;
   IF NOT raised THEN RAISE EXCEPTION 'a window that does not start at the cursor must raise'; END IF;
   raised := false;
-  BEGIN PERFORM ingest_pinnacle_burns('[]', 250, 300); EXCEPTION WHEN OTHERS THEN raised := true; END;
+  BEGIN PERFORM ingest_pinnacle_burns('[]', 250, 300); EXCEPTION WHEN OTHERS THEN
+    raised := true;
+    -- PostgREST re-runs a 40001 / 40P01 forever; this refusal never succeeds, so it must not carry one (12-31).
+    IF SQLSTATE IN ('40001', '40P01') THEN RAISE EXCEPTION 'a refused window asks to be retried'; END IF;
+  END;
   IF NOT raised THEN RAISE EXCEPTION 'a gap must raise'; END IF;
   IF (SELECT last_processed_height FROM pinnacle_event_cursors) <> 200 THEN RAISE EXCEPTION 'a refused window moved the cursor'; END IF;
   IF ingest_pinnacle_burns(rows1, 201, 300) <> 0 THEN RAISE EXCEPTION 'a pin burned once was counted again'; END IF;
