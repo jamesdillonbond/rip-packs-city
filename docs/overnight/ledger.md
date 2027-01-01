@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-31 · 4:45 PM PT — wallet totals on large collections read in batches (Claude Code; Trevor said yes)
+
+- **Found:** `get_wallet_summary` (the wallet page's totals) took over 3 s on 26 calls in 24 h, up to 25 s, past the route's 20 s limit. Nearly all of it was opening the wallet's rows one disk page at a time.
+- **Shipped (DB, live):** `20270101004522` (the clock is UTC): one setting on the function, `enable_indexscan` off, so the pages are fetched in batches. Cold, about 0.3 ms a page instead of 0.6; an 18,706-Moment wallet took 4.5 s. Small wallets cost about 3 ms more. Answers identical on 75 wallet and collection pairs (Top Shot, All Day, Pinnacle).
+- **Checked:** the year's turn at 4 PM PT: `sales_2027` and the 2027 price history are filling.
+- **Revert:** `ALTER FUNCTION public.get_wallet_summary(text, uuid) RESET enable_indexscan;`
+
 ### 2026-12-31 · 1:19 PM PT — the daily check for Top Shot parallels stops being cut off; a `ws` security update (Claude Code)
 
 - **Found:** the two steps of `/api/admin/drain-conflated-subeditions` that queue Moments for the "is this a parallel?" check hit their own limits (110 s, 120 s) on 12-28, 12-29 and 12-31, and a cut-off queues nothing. The run said `ok: true` and named them only in `truncated_steps` (a decided contract, left alone). 53,334 Moments on current-season Standard editions had never been checked; until they are, a parallel among them is priced as Standard.
