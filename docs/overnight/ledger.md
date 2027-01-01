@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-31 · 10:30 PM PT — SHIPPED: the trade-in reports no longer walk 90 days of sales to find a wallet's last ten buys
+
+- **Why.** `get_wallet_tc_report` took 15 to 26 s on 3 of 6 calls in 24 h; one ran past the route's 20 s (8:38 PM PT). The cause is the recent-buys section, not the cold holdings read blamed on 12-21: `ORDER BY sold_at DESC LIMIT 10` with a buyer filter walks the collection's sales newest first until the tenth match. A heavy buyer who has stopped has no tenth: 281,747 Top Shot sales opened, over 50 s.
+- **Change (applied 10:29 PM PT).** `20270101062949`: new `_wallet_recent_buys(wallet, collection)`, service role only. Newest two weeks from an index that carries buyer and price; if that does not hold ten, that buyer's own purchases, materialized so the LIMIT cannot restore the walk. Both trade-in reports use it. Worst wallet found: the whole report 2.7 s.
+- **Proof.** 24 buyers on production: the two-week shortcut gave the same rows as the full read on all 7 that used it. Pin in `supabase/tests/get_wallet_allday_tc_sections.sql`; four planted faults caught.
+- ⚠ **The trap, for the next one.** `WHERE buyer_address = … ORDER BY sold_at DESC LIMIT n` is fast for an active buyer and worst for a lapsed one, so a test on active wallets passes. No index on `sales` holds buyer and date together (about 110 MB for 2026; not built for some 15 calls a day).
+- **Read next.** `/rest/v1/rpc/get_wallet_tc_report` in the edge logs: nothing over 10 s.
+- **Revert.** Re-apply `get_wallet_tc_report` from `20261221181540` and `get_wallet_allday_tc_sections` from `20270101060407`, then `DROP FUNCTION public._wallet_recent_buys(text, uuid);`.
+
 ### 2026-12-31 · 10:48 PM PT — 🖥 CODE — The scheduled Pinnacle refresh reads only the pins it has not stored yet (Cowork cloud; Trevor "Yes")
 
 - **Why:** `wallet-backfill-pinnacle` read the traits of every pin to build its edition key, about 125 pins per 3 s. In the last 24 h 19 big wallets took 64.5 of its 71 minutes, mostly re-reading stored pins: 177 s on a 10,254-pin wallet to find 37.
