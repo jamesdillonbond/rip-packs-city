@@ -50,6 +50,21 @@ const FIRST_READ_PIPELINE = "pinnacle-first-read"
 // Leaves room for the terminal row inside maxDuration.
 const FIRST_READ_DEADLINE_MS = 540_000
 
+/** Only ever called for a wallet that WAS fully read (BackfillRunResult.scanned, 2026-10-27). */
+async function recordScan(wallet: string, found: number): Promise<void> {
+  try {
+    await (supabaseAdmin as any).rpc("record_wallet_backfill_scan", {
+      p_wallet: wallet,
+      p_collection_slug: CONFIG.slug,
+      p_found_count: found,
+    })
+  } catch (err) {
+    console.warn(
+      `[${CONFIG.pipelineName}] record_wallet_backfill_scan failed wallet=${wallet}: ${err instanceof Error ? err.message : String(err)}`
+    )
+  }
+}
+
 export async function POST(req: NextRequest) {
   // Constant-time, fail-closed (lib/auth/bearer-secret.ts; review S4 2026-10-11).
   if (!bearerMatches(req.headers.get("authorization"), "INGEST_SECRET_TOKEN")) {
@@ -144,19 +159,6 @@ export async function POST(req: NextRequest) {
   }
 
   const firstRead = body.first_read === true
-  const recordScan = async (found: number) => {
-    try {
-      await (supabaseAdmin as any).rpc("record_wallet_backfill_scan", {
-        p_wallet: wallet,
-        p_collection_slug: CONFIG.slug,
-        p_found_count: found,
-      })
-    } catch (err) {
-      console.warn(
-        `[${CONFIG.pipelineName}] record_wallet_backfill_scan failed wallet=${wallet}: ${err instanceof Error ? err.message : String(err)}`
-      )
-    }
-  }
 
   after(async () => {
     if (firstRead) {
@@ -181,7 +183,8 @@ export async function POST(req: NextRequest) {
         p_extra: { wallet, ...result },
       })
       if (logError) console.warn(`[${FIRST_READ_PIPELINE}] log_pipeline_run failed: ${logError.message}`)
-      if (result.complete) await recordScan(result.onChain ?? 0)
+      const scanned = result.complete
+      if (scanned) await recordScan(wallet, result.onChain ?? 0)
       return
     }
     await writeInvocationHeartbeat({
@@ -199,7 +202,7 @@ export async function POST(req: NextRequest) {
       force,
     })
     // A failed walk must not record a scan (BackfillRunResult.scanned, 2026-10-27).
-    if (scanned) await recordScan(rowsFound)
+    if (scanned) await recordScan(wallet, rowsFound)
   })
 
   return NextResponse.json(
