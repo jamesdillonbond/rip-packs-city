@@ -111,11 +111,72 @@ describe("which collections an account total leaves out", () => {
         return q
       },
     })
-    const ask = async (older: T) => unfinishedCollections(await readFinishedReads(client(older), W), held).map((c) => [c.slug, c.part])
-    expect(await ask({ data: [], error: null })).toEqual([["nba_top_shot", true]])
+    const ask = async (older: T, h = held) => unfinishedCollections(await readFinishedReads(client(older), W), h).map((c) => [c.slug, c.part])
+    const nearlyAll = [{ slug: "nba_top_shot", moments: 2540 }]
+    expect(await ask({ data: [], error: null }, nearlyAll)).toEqual([["nba_top_shot", true]])
     expect(asked).toEqual(["2027-01-01T00:00:00Z"]) // against the record's own time, and only where something was found
-    expect(await ask({ data: [{ id: 1 }], error: null })).toEqual([])
-    expect(await ask({ data: null, error: { message: "timeout" } })).toEqual([]) // could not look: as before
+    expect(await ask({ data: [{ id: 1 }], error: null }, nearlyAll)).toEqual([])
+    expect(await ask({ data: null, error: { message: "timeout" } }, nearlyAll)).toEqual([]) // could not look: as before
+    expect(await ask({ data: [{ id: 1 }], error: null })).toEqual([["nba_top_shot", true]]) // 94 %, and nothing sold
+  })
+
+  // The flat 10 % this replaces called a wallet that sold 11 % "still reading", and one missing 9 % for no reason whole.
+  it("what is missing has to be sold or burned since the read, and nothing else excuses it", async () => {
+    const AT = "2027-01-01T00:00:00Z"
+    const soldRow = (slug: string, removed_at = "2027-01-01T05:00:00+00:00") => ({ collection_id: ID[slug], removed_at })
+    const ask = async (slug: string, held: number, log: T, burns: { count: number | null; error: unknown } = { count: 0, error: null }) => {
+      const asked: Record<string, string[]> = {}
+      const client = {
+        from: (t: string) => {
+          const res =
+            t === "wallet_backfill_state" ? { data: ACCOUNT_COLLECTIONS.map((c) => ({ ...scan(c.slug, c.slug === slug ? 1000 : 0), last_scanned_at: AT })), error: null }
+            : t === "wmc_sold_away_log" ? log
+            : t === "pinnacle_burn_events" ? { data: [], ...burns }
+            : t === "wallet_moments_cache" ? { data: [{ id: 1 }], error: null, count: held }
+            : { data: [], error: null }
+          const q = { eq: (c: string, v: string) => { (asked[t] ??= []).push(`${c}=${v}`); return q }, gte: (c: string, v: string) => { (asked[t] ??= []).push(`${c}>=${Date.parse(v)}`); return q }, lte: () => q, order: () => q, select: () => q, limit: async () => res }
+          return q
+        },
+      }
+      const short = unfinishedCollections(await readFinishedReads(client, W), [{ slug, moments: held }]).length > 0
+      return { short, asked }
+    }
+    const sold = (n: number, slug = "nba_top_shot", at?: string): T => ({ data: Array.from({ length: n }, () => soldRow(slug, at)), error: null })
+
+    const r = await ask("nba_top_shot", 800, sold(200))
+    expect(r.short).toBe(false) // sold a fifth since: whole
+    expect(r.asked.wmc_sold_away_log).toEqual([`wallet_address=${W}`, `removed_at>=${Date.parse(AT)}`])
+    expect((await ask("nba_top_shot", 950, sold(0))).short).toBe(true) // 50 gone and nothing sold: a part
+    expect((await ask("nba_top_shot", 991, sold(0))).short).toBe(false) // within 1 %
+    expect((await ask("nba_top_shot", 950, sold(50, "nfl_all_day"))).short).toBe(true) // another collection's sales
+    expect((await ask("nba_top_shot", 950, sold(50, "nba_top_shot", "2026-12-31T23:59:00+00:00"))).short).toBe(true) // before the read
+    // burned Pins count, for Pins only
+    const pins = await ask("disney_pinnacle", 800, sold(3, "disney_pinnacle"), { count: 197, error: null })
+    expect(pins.short).toBe(false)
+    expect(pins.asked.pinnacle_burn_events).toEqual([`burned_by=${W}`, `burned_at>=${Date.parse(AT)}`])
+    expect((await ask("nba_top_shot", 800, sold(3), { count: 197, error: null })).short).toBe(true)
+    // a look that failed: the flat 10 %, as before
+    const failed = { data: null, error: { message: "timeout" } }
+    expect([(await ask("nba_top_shot", 910, failed)).short, (await ask("nba_top_shot", 890, failed)).short]).toEqual([false, true])
+    expect([(await ask("disney_pinnacle", 910, sold(0), { count: null, error: failed.error })).short, (await ask("disney_pinnacle", 890, sold(0), { count: null, error: failed.error })).short]).toEqual([false, true])
+  })
+
+  it("All Day rows short of an old record give way to a newer walk refused its locked Moments, not to an older one", async () => {
+    const ask = async (held: number, finished_at: string) => {
+      const scans = ACCOUNT_COLLECTIONS.map((c) => scan(c.slug, c.slug === "nfl_all_day" ? 1480 : 0))
+      const client = {
+        from: (t: string) => {
+          const res = t === "wallet_backfill_state" ? { data: scans, error: null } : t === "pipeline_runs" ? { data: [{ rows_found: held, finished_at, extra: { studio_ok: false, terminated_reason: "no_more_moments" } }], error: null } : t === "wallet_moments_cache" ? { data: [{ id: 1 }], error: null, count: held } : { data: [], error: null }
+          const q = { eq: () => q, gte: () => q, lte: () => q, order: () => q, select: () => q, limit: async () => res }
+          return q
+        },
+      }
+      const reads = await readFinishedReads(client, W)
+      return [unfinishedCollections(reads, [{ slug: "nfl_all_day", moments: held }]).map((c) => c.slug), allDayLockedUnread(reads)]
+    }
+    expect(await ask(1280, "2027-01-01T12:00:00Z")).toEqual([[], true]) // settled, and it says so
+    expect(await ask(1280, "2026-12-31T12:00:00Z")).toEqual([["nfl_all_day"], false])
+    expect(await ask(1480, "2027-01-01T12:00:00Z")).toEqual([[], false]) // nothing missing: no note
   })
 
   it("an old All Day record whose rows are gone gives way to today's walk with its locked Moments refused", async () => {

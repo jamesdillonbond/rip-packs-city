@@ -26,6 +26,8 @@ export interface FinishedRead {
   at: string | null
   /** All Day only: everything on chain was read, but Dapper would not say what this wallet has LOCKED. */
   lockedUnread?: true
+  /** How many of `found` were sold or burned since, by our own log. Absent = not known. */
+  gone?: number
 }
 /** slug → its last finished read. A slug that is absent has never had one. */
 export type FinishedReads = Record<string, FinishedRead>
@@ -45,6 +47,56 @@ async function everyRowIsNewerThan(client: any, addr: string, collectionId: stri
   } catch {
     return false
   }
+}
+
+/**
+ * Far less is stored than this read found, and sales and burns since do not explain it: the rest expired, or is being
+ * read again right now. A stored row leaves between reads only when it is sold (sync_wmc_sold_away, every 5 minutes,
+ * logged), burned (pinnacle_burn_events) or expired. Measured 2027-01-01 on the 274 stored collections holding less than
+ * their last read found: 225 explained to the Moment, and a flat 10 % was wrong both ways (15 whose collector sold or
+ * burned more than that read "still reading"; 10 missing over 1 % for no reason passed as whole).
+ */
+function isShort(read: FinishedRead, held: number): boolean {
+  if (read.gone === undefined) return held < read.found * 0.9
+  return held < read.found - read.gone - Math.max(1, read.found * 0.01)
+}
+
+/** Sets `gone` on each read. One whose look failed stays without it, and is judged on the flat 10 % as before. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function addGoneSince(client: any, addr: string, out: FinishedReads): Promise<void> {
+  const dated = ACCOUNT_COLLECTIONS.flatMap((c) => (out[c.slug]?.at && out[c.slug].found > 0 ? [{ id: c.id as string, read: out[c.slug], at: Date.parse(out[c.slug].at as string) }] : []))
+  const first = Math.min(...dated.map((d) => d.at))
+  if (!Number.isFinite(first)) return
+  const pins = out.disney_pinnacle
+  const [sold, burned] = await Promise.all([
+    loggedBoundedRead(
+      client.from("wmc_sold_away_log").select("collection_id, removed_at").eq("wallet_address", addr).gte("removed_at", new Date(first).toISOString()).limit(1000),
+      "account-read/sold-since",
+    ),
+    pins?.at && pins.found > 0
+      ? loggedBoundedRead(
+          client.from("pinnacle_burn_events").select("nft_id", { count: "exact" }).eq("burned_by", addr).gte("burned_at", pins.at).limit(1),
+          "account-read/burned-since",
+        )
+      : null,
+  ])
+  if (sold.error || !Array.isArray(sold.data)) return
+  for (const d of dated) {
+    const n = (sold.data as Array<{ collection_id: string; removed_at: string }>).filter((r) => r.collection_id === d.id && Date.parse(r.removed_at) >= d.at).length
+    if (d.read !== pins) d.read.gone = n
+    else if (burned && !burned.error && typeof burned.count === "number") d.read.gone = n + burned.count
+  }
+}
+
+/** True when the stored All Day rows are short of the record. A failed count answers false. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function allDayIsShort(client: any, addr: string, read: FinishedRead): Promise<boolean> {
+  if (read.found <= 0) return false
+  const { count, error } = await loggedBoundedRead(
+    client.from("wallet_moments_cache").select("moment_id", { count: "exact" }).eq("wallet_address", addr).eq("collection_id", ACCOUNT_COLLECTIONS[1].id).limit(1),
+    "account-read/all-day-held",
+  )
+  return !error && typeof count === "number" && isShort(read, count)
 }
 
 /** null = could not tell (not a Flow address, or the look failed): say nothing, never "unread". */
@@ -83,11 +135,13 @@ export async function readFinishedReads(client: any, wallet: string): Promise<Fi
       }),
     )
     for (const slug of outlived) if (slug) delete out[slug]
-    // Last, so a walk that read All Day whole but for its locked Moments replaces an old record just set aside: the card
-    // otherwise waited 12 minutes on a read that had ended.
-    if (!out.nfl_all_day) {
+    await addGoneSince(client, addr, out).catch(() => undefined)
+    // Last, so a walk that read All Day whole but for its locked Moments replaces an old record just set aside, or one
+    // the stored rows fall short of: the card otherwise waited 12 minutes on a read that had ended.
+    const allDay = out.nfl_all_day
+    if (!allDay || (await allDayIsShort(client, addr, allDay).catch(() => false))) {
       const chainOnly = await readAllDayWithoutLocked(client, addr).catch(() => null)
-      if (chainOnly) out.nfl_all_day = chainOnly
+      if (chainOnly && (!allDay?.at || (chainOnly.at !== null && Date.parse(chainOnly.at) > Date.parse(allDay.at)))) out.nfl_all_day = chainOnly
     }
     return out
   } catch {
@@ -97,7 +151,7 @@ export async function readFinishedReads(client: any, wallet: string): Promise<Fi
 
 /**
  * The collections an account total leaves out: never read to the end, or far less stored than the last finished read
- * found (the rows have since expired). A collector who sold a tenth or more since looks the same until the re-read.
+ * found with no sale or burn to explain it (isShort).
  */
 export function unfinishedCollections(reads: FinishedReads | null, perCollection: unknown): UnfinishedCollection[] {
   if (!reads) return []
@@ -105,7 +159,7 @@ export function unfinishedCollections(reads: FinishedReads | null, perCollection
   return ACCOUNT_COLLECTIONS.flatMap((c) => {
     const held = Number(rows.find((r) => r?.slug === c.slug)?.moments ?? 0) || 0
     const read = reads[c.slug]
-    return read && held >= read.found * 0.9 ? [] : [{ slug: c.slug, name: c.name, part: held > 0 }]
+    return read && !isShort(read, held) ? [] : [{ slug: c.slug, name: c.name, part: held > 0 }]
   })
 }
 
