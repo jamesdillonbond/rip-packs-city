@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-01 · 9:49 AM PT — Panini edition pages: the set link no longer builds the whole set page (live)
+
+- **Cause.** `panini_edition_set_slug` called `get_set_detail` (every edition's latest price, product list, header stats) and kept one field. 39,027 calls in 24 h, 84 minutes of database time, ~3,100 blocks a call over 200 random editions.
+- **Fix.** Migration `20270101173954`: the function applies the `canonical_slug` rule itself. ~39 blocks a call on the same 200 editions.
+- **Checked.** All 3,738 Panini sets compared before the change: 0 different. 300 random editions against `get_set_detail` after it: 0 different. Pinned in `supabase/tests/panini_edition_set_slug.sql` (committed with the next code push); four planted defects each fail it.
+- **Left alone.** `get_mfl_recent_pulls` passed 5 s on 9 of 58 calls: 1,346 Player rows read from disk, 58 calls a day.
+- **Revert.** Re-apply `panini_edition_set_slug` from `20261022004414`.
+
 ### 2027-01-01 · 9:35 AM PT — Panini: a function that writes a batch of card sales in one call (applied; its caller ships next)
 
 - **What.** `panini_apply_last_sales(jsonb)`, migration `20270101172558`. The Panini ingest sends one UPDATE request per card: 158,584 in 24 h, about 20 in each of 8,113 runs, the largest caller of this database. 9,764 of those sales were new. The function takes the batch, leaves alone a row that already holds the sale, never replaces a newer sale with an older one, and counts written / unchanged / stale / missed apart.
