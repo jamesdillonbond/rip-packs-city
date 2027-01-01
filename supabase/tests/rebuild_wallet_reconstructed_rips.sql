@@ -23,7 +23,7 @@
 --      source reported it, unless the same Moment was pulled at another time.
 --
 -- The function DDL below is VERBATIM from the committed migration
--- (supabase/migrations/20270101232744_audit_20270101_topshot_custodial_deliveries_read_off_flow.sql).
+-- (supabase/migrations/20270101234126_audit_20270101_topshot_custodial_deliveries_read_off_flow.sql).
 -- __tests__/db-invariants-drift-guard.test.ts fails CI on drift.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
