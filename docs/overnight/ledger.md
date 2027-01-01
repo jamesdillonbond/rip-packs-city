@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-31 · 9:30 PM PT — 📝 docs — CLOSED, no change: the set page's recent sales and wallet pack history slow reads; tomorrow's read-backs are written down
+
+- **`get_set_activity`, 2 timeouts in about 1,180 calls (4:59 and 9:09 PM PT).** The two sets (2022-23 Honors, Regal Rookies) cost about 2,700 blocks and 4 ms once read, 0.5 s on a first read. They died when those blocks came from disk beside several other heavy reads. Tried: skipping the first pass for All Day and Golazos sets. Same sale times on 25 of 25 sets, no fewer blocks overall, so not shipped. The page is honest when it happens: it says the sales could not be read.
+- **`get_wallet_pack_history`, the "read exceeded 3000ms" lines.** That is the designed hand-over: a wallet with a saved copy is answered from it at 3 s, labelled with its time, and the live read finishes behind it. Two 20 s failures in the day: 10:41 AM PT (the minute v52 was being applied) and 1:57 PM PT (the visitor had the saved copy). A cold full read of 1,500 packs is about 8,500 disk reads and 9 s.
+- **`dom-smoke` cancelled on `5a577b3c6`:** a newer deploy replaced it (`e2e-smoke.yml` concurrency); the next run, which includes that commit, passed.
+- **Read-backs due 01-01:** one-time task `trig_01UKTMyvjYYi7zCNKCKg96zo`, 7:20 PM PT. It was stored without connectors, so `focus.md` carries the same checks for the nightly pass.
+- **Revert:** nothing to revert.
+
 ### 2026-12-31 · 9:05 PM PT — 🗄 migrations + 🖥 CODE — The Pinnacle first read takes about a minute for the largest wallets, not ten (Cowork cloud; same ask as the entry below)
 
 - **Found on the live check of the entry below:** these wallets are far bigger than their recent buying suggests. 11,873 pins took 6 min 20 s; `superpigeon` (25,628) hit the route's 10-minute wall with nothing priced, and its 22,849 unnamed pins queued ahead of everybody's in the hourly lane (1,000 an hour).

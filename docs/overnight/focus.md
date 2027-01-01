@@ -4,6 +4,16 @@
 
 **Rewrite rule for whoever edits this next: a focus file STEERS the next night, it is not an archive.** If a section is describing something that shipped more than ~a week ago and is not still a live trap, move it to the ledger and delete it here. A stale steer is worse than no steer.
 
+## STEER — added 2026-12-31 9:40 PM PT (Claude Code cloud; Trevor: "Work through anything still open") — five read-backs from New Year's Eve; REPORT, do not change
+
+From the first pass after 7:20 PM PT on 2027-01-01. Skip it if the ledger already has an entry from the one-time task `trig_01UKTMyvjYYi7zCNKCKg96zo` with these results; that task may have no database access. Then delete this block. Log windows can end in the past but span 24 hours at most.
+
+1. **Daily parallel check** (`pipeline_runs`, pipeline `drain-conflated-subeditions`, the 12:30 PM PT run on 01-01): `truncated_steps` empty and `seeded_recent` near 15,000. Background: ledger 12-31 1:19 PM.
+2. **Evening wallet refresh:** edge logs 4:45 to 5:10 PM PT on 01-01, POST `/rest/v1/rpc/refresh_seeded_wallet_stats`: calls made, none with status 500 (10 failed on 12-31).
+3. **Insights refresh minutes:** share of visitor reads over 3 s by minute of the hour, 12:00 to 7:00 PM PT on 01-01, for these nine paths under `/rest/v1/`: `rpc/get_edition_detail`, `rpc/get_edition_top_owners`, `rpc/get_edition_market_bundle`, `rpc/get_team_detail`, `rpc/get_set_activity`, `rpc/panini_edition_set_slug`, `v_topshot_edition_pull_provenance`, `rpc/get_pack_contents`, `rpc/get_edition_offers`. Before: 0.45 % at :07, 0.53 % at :22, 0.36 % at :52, 0.37 % at :38; quiet minutes 0.00 to 0.04 %. Still about three times the average means the pile-up was not the cause.
+4. **Pack page history:** edge logs 7:25 PM PT 12-31 to 7:20 PM PT 01-01, `/rest/v1/rpc/get_pack_lifecycle_page`: none over 5 s (8 pack pages failed in 23 h before).
+5. **Set pages:** `get_set_activity` failures in the same day; 2 in about 1,180 is the known level, 10 or more is a finding.
+
 ## STEER — added 2026-12-31 PT (Cowork cloud) — two reads that finish by themselves; REPORT, do not change
 
 1. **Top Shot special serials, from the pass of 2027-01-03.** Run the count in `docs/pending-sql/20261231-topshot-pack-supply-tick-back-to-2.sql`. Report the number. ⛔ Do not apply it: Trevor approved it on 12-31 for the one-time task `trig_01E4iH5Mg5crGzUgmNK3Txfu` (Sun 2027-01-03 12:20 PM PT), which applies it only if the read has finished, then removes this block. If that task has run and this is still here, read its ledger entry.
