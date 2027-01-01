@@ -24,6 +24,11 @@ Same rules apply: every number here is a dated sample - re-measure before quotin
   name>', '<new cron>', $$<same command>$$); RESET ROLE;` updates the row in place and keeps the jobid (section
   "RETIRING a `cron_heavy` job" below has the role path). Assert the jobid afterwards.
 - Falsifier on record: two or more startup-timeout episodes at :07 by 12-24 means the stack was not the cause.
+- **2026-12-31, the visitors' side of the same pile.** Edge logs, 12:00 to 7:00 PM PT: a visitor-facing read was about
+  four times as likely to take over 3 s at :07, :22 and :52 as in an average minute. Two changes: jobs 596, 527 and 77
+  left those minutes (`20270101030947`), and the refresh builds five boards at a time instead of all at once
+  (`lib/cron/run-in-lanes.ts`). ⚠ A slow read whose own timestamps sit at :07:12 or :52:12 is this job's, not a
+  visitor's: group by minute before profiling the query.
 
 ## ⚠ A NEW REFRESH JOB'S CADENCE IS A GUESS UNTIL ITS FIRST SCHEDULED RUN IS READ — a hand-timed read of the view under-states the refresh (2026-12-11)
 

@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-31 · 7:14 PM PT — Three jobs moved off the minutes the insights refresh runs in, where visitor reads were slowest (schedule only)
+
+- **Found.** Edge logs, 12:00 to 7:00 PM PT, nine visitor-facing reads by minute of the hour: 0.45 % over 3 s at :07, 0.53 % at :22, 0.36 % at :52, 0.37 % at :38; quiet minutes 0.00 to 0.04 %. The Vercel insights refresh builds about 25 boards in those minutes and four pg_cron jobs started with it.
+- **Applied 7:09 PM PT**, `20270101030947`: 596 `rpc-allday-ghost-listings-refresh` to 5,20,35,50; 527 `rpc-pack-market-sales-cache-refresh` to 10,25,40,55; 77 `rpc-roll-pack-ask-hourly-low` (cron_heavy) to 13,28,43,58. Still every 15 minutes, same ids, commands and roles. Job 878 (1.4 s) stays.
+- **Next, in its own commit:** the refresh itself builds five boards at a time.
+- **To judge it:** the same by-minute count for 12:00 to 7:00 PM PT on 01-01. If :07, :22 and :52 are still three times the average, the pile was not the cause.
+- **Revert:** the three statements in the migration header.
+
 ### 2026-12-31 · 6:49 PM PT — Four published vulnerabilities in the lint and test tools cleared; rookie refresh and edition reads read back
 
 - **Dependencies.** `js-yaml` 4.3.2 to 4.3.3 (high, advisory published 2:20 PM PT today), `parse5` 8.0.1 to 8.1.1 (high), `minimatch` 11.0.10 to 11.0.33 (the override in `package.json`) and its helper 1.1.0 to 1.1.15 (moderate). All four are development-only (`npm ls --omit=dev` lists none), so nothing the site serves was exposed. `npm audit`: 4 before, 0 after.
