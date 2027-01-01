@@ -30,6 +30,13 @@
 //     `updated_at` as `rd_low_ask_at` (Trevor, 12-02: "incorporate a rookie debut standard's low
 //     ask for each of these"). THREE states, never two: no badge row read yet → both null; a row
 //     read with no listing → rd_low_ask null, rd_low_ask_at set; a listing → both set.
+//   • ORIGINS (Trevor, 01-01: "Let's use Origins standard for the price and images" → "Yes" to making
+//     it the standing format): the same three fields for the player's STANDARD Origins edition
+//     (set_name 'Origins', no '::'): origins_image_nft_id (a sold moment Atlas confirms 'Standard'),
+//     origins_low_ask / origins_low_ask_at (badge_editions, same three states), and
+//     origins_atlas_edition_id (topshot_atlas_edition_map) so the X draft can re-read the ask LIVE
+//     from Top Shot — the ~2 h cycle read Lendeborg $59 while Top Shot listed $57 (01-01 1:12 PM PT).
+//     A rookie with no Origins edition keeps all four null; the Rookie Debut fields stay as they were.
 //
 // Every read is paged past PostgREST's 1,000-row cap, and a failed or truncated read THROWS —
 // a partial count must never publish as the class total.
@@ -72,6 +79,14 @@ export type RookieSalesRow = {
   rd_low_ask: number | null
   /** When that ask was read from Top Shot; null = the edition has not been read at all. */
   rd_low_ask_at: string | null
+  /** A sold moment of the STANDARD Origins edition that Atlas confirms is 'Standard'. */
+  origins_image_nft_id: string | null
+  /** Lowest ask on the standard Origins edition (USD); null = no listing seen, not read, or no Origins. */
+  origins_low_ask: number | null
+  /** When that ask was read; null = not read, or the rookie has no Origins edition. */
+  origins_low_ask_at: string | null
+  /** Top Shot's (Atlas) edition id for the standard Origins edition, for a live re-read. */
+  origins_atlas_edition_id: string | null
 }
 
 /** One `badge_editions` row: the standard Rookie Debut edition's live low ask. */
@@ -93,6 +108,11 @@ export function isStandardRookieDebut(e: Pick<EditionRow, "external_id" | "set_n
   return e.set_name === "Rookie Debut" && !String(e.external_id).includes("::")
 }
 
+/** True for a STANDARD Origins edition (not a Hexwave / Animated parallel). */
+export function isStandardOrigins(e: Pick<EditionRow, "external_id" | "set_name">): boolean {
+  return e.set_name === "Origins" && !String(e.external_id).includes("::")
+}
+
 /** Pure: build the ranked board from the four reads. Exported for tests. */
 export function buildRookieSalesBoard(input: {
   cohort: string[]
@@ -102,22 +122,27 @@ export function buildRookieSalesBoard(input: {
   games: GameRow[]
   /** Atlas's parallel name per nft_id ('Standard' for the base moment). Missing = unconfirmed. */
   nftParallel?: Record<string, string>
-  /** badge_editions rows for the standard Rookie Debut editions. Missing row = not read. */
+  /** badge_editions rows for the standard Rookie Debut and Origins editions. Missing row = not read. */
   asks?: AskRow[]
+  /** Atlas edition id per external_id (topshot_atlas_edition_map). */
+  atlasEditionByExt?: Record<string, string>
 }): RookieSalesBoard {
+  const atlasByExt = input.atlasEditionByExt ?? {}
   const parallelOf = input.nftParallel ?? {}
   const askByExt = new Map((input.asks ?? []).map((a) => [a.external_id, a]))
   const cohort = new Set(input.cohort)
   const edById = new Map(input.editions.filter((e) => cohort.has(e.player_name)).map((e) => [e.id, e]))
 
-  type Acc = { team: string | null; sales: number; gmv: number; first: string | null; img: { nft: string; at: string } | null; rdExt: string | null }
+  type Img = { nft: string; at: string } | null
+  type Acc = { team: string | null; sales: number; gmv: number; first: string | null; img: Img; rdExt: string | null; oImg: Img; oExt: string | null }
   const acc = new Map<string, Acc>()
-  for (const name of cohort) acc.set(name, { team: null, sales: 0, gmv: 0, first: null, img: null, rdExt: null })
+  for (const name of cohort) acc.set(name, { team: null, sales: 0, gmv: 0, first: null, img: null, rdExt: null, oImg: null, oExt: null })
   // Team: the newest edition's team is no better than any other for a rookie, so take any non-null.
   for (const e of edById.values()) {
     const a = acc.get(e.player_name)!
     if (!a.team && e.team_name) a.team = e.team_name
     if (isStandardRookieDebut(e)) a.rdExt = e.external_id
+    if (isStandardOrigins(e)) a.oExt = e.external_id
   }
   let latest: string | null = null
   for (const s of input.sales) {
@@ -131,6 +156,9 @@ export function buildRookieSalesBoard(input: {
     if (!latest || s.sold_at > latest) latest = s.sold_at
     if (s.nft_id && isStandardRookieDebut(e) && parallelOf[s.nft_id] === "Standard" && (!a.img || s.sold_at > a.img.at)) {
       a.img = { nft: s.nft_id, at: s.sold_at }
+    }
+    if (s.nft_id && isStandardOrigins(e) && parallelOf[s.nft_id] === "Standard" && (!a.oImg || s.sold_at > a.oImg.at)) {
+      a.oImg = { nft: s.nft_id, at: s.sold_at }
     }
   }
 
@@ -174,6 +202,9 @@ export function buildRookieSalesBoard(input: {
       image_nft_id: a.img?.nft ?? null,
       season: seasonLine(player_name),
       ...lowAsk(a.rdExt),
+      origins_image_nft_id: a.oImg?.nft ?? null,
+      ...(() => { const o = lowAsk(a.oExt); return { origins_low_ask: o.rd_low_ask, origins_low_ask_at: o.rd_low_ask_at } })(),
+      origins_atlas_edition_id: a.oExt ? atlasByExt[a.oExt] ?? null : null,
     }))
     .sort((x, y) => y.gmv_usd - x.gmv_usd || y.sales - x.sales || x.player_name.localeCompare(y.player_name))
     .map((r, i) => ({ ...r, rank: i + 1 }))
@@ -191,10 +222,15 @@ export function buildRookieSalesBoard(input: {
   }
 }
 
-/** The newest few sold moments of each player's base Rookie Debut edition — the image candidates
- *  whose parallel is then confirmed against Atlas. */
-export function imageCandidates(editions: EditionRow[], sales: SaleRow[], perPlayer = 8): string[] {
-  const edById = new Map(editions.filter(isStandardRookieDebut).map((e) => [e.id, e]))
+/** The newest few sold moments of each player's base Rookie Debut (or, with `pick`, base Origins)
+ *  edition — the image candidates whose parallel is then confirmed against Atlas. */
+export function imageCandidates(
+  editions: EditionRow[],
+  sales: SaleRow[],
+  perPlayer = 8,
+  pick: (e: EditionRow) => boolean = isStandardRookieDebut,
+): string[] {
+  const edById = new Map(editions.filter(pick).map((e) => [e.id, e]))
   const byPlayer = new Map<string, SaleRow[]>()
   for (const s of sales) {
     const e = edById.get(s.edition_id)
@@ -277,7 +313,7 @@ export async function fetchRookieSales2026(db: Db): Promise<RookieSalesBoard> {
     : []
 
   // Confirm each image candidate is the STANDARD moment (see the header).
-  const candidates = imageCandidates(editions, sales)
+  const candidates = [...new Set([...imageCandidates(editions, sales), ...imageCandidates(editions, sales, 8, isStandardOrigins)])]
   const nftParallel: Record<string, string> = {}
   for (let i = 0; i < candidates.length; i += 100) {
     const ids = candidates.slice(i, i + 100)
@@ -291,8 +327,8 @@ export async function fetchRookieSales2026(db: Db): Promise<RookieSalesBoard> {
     }
   }
 
-  // The standard Rookie Debut's live low ask (see the header). A failed read throws like the rest.
-  const rdExts = [...new Set(editions.filter(isStandardRookieDebut).map((e) => e.external_id))]
+  // The standard Rookie Debut's and Origins' low asks (see the header). A failed read throws like the rest.
+  const rdExts = [...new Set(editions.filter((e) => isStandardRookieDebut(e) || isStandardOrigins(e)).map((e) => e.external_id))]
   const asks: AskRow[] = []
   for (let i = 0; i < rdExts.length; i += 100) {
     const r = await db.from("badge_editions").select("external_id, low_ask, updated_at")
@@ -301,5 +337,17 @@ export async function fetchRookieSales2026(db: Db): Promise<RookieSalesBoard> {
     asks.push(...((r.data ?? []) as AskRow[]))
   }
 
-  return buildRookieSalesBoard({ cohort, editions, sales, athletes, games, nftParallel, asks })
+  // Top Shot's edition id for each standard Origins edition, so the ask can be re-read live.
+  const oExts = [...new Set(editions.filter(isStandardOrigins).map((e) => e.external_id))]
+  const atlasEditionByExt: Record<string, string> = {}
+  for (let i = 0; i < oExts.length; i += 100) {
+    const r = await db.from("topshot_atlas_edition_map").select("external_id, atlas_edition_id")
+      .in("external_id", oExts.slice(i, i + 100)).limit(1000)
+    if (r.error) throw new Error(`topshot_atlas_edition_map: ${r.error.message}`)
+    for (const row of (r.data ?? []) as { external_id: string; atlas_edition_id: string | number | null }[]) {
+      if (row.atlas_edition_id != null) atlasEditionByExt[row.external_id] = String(row.atlas_edition_id)
+    }
+  }
+
+  return buildRookieSalesBoard({ cohort, editions, sales, athletes, games, nftParallel, asks, atlasEditionByExt })
 }

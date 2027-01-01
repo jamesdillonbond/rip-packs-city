@@ -722,7 +722,43 @@ async function main() {
   console.log(JSON.stringify(out, null, 2))
 }
 
+
+// LIVE ORIGINS ASK (Trevor, 01-01: "Make sure the low asks are accurate"). RPC's stored ask rides a
+// ~2 h rolling re-read and was off on 01-01 (Lendeborg $59 stored, $57 listed). So each standard
+// Origins ask is re-read from Top Shot's documented Atlas API (cheapest open listing of that edition)
+// at Top Shot's ~1 request a second, with the same named User-Agent RPC's ingest sends. A failed read
+// keeps the stored ask and says so; it never invents one.
+const ATLAS_TX = "https://nbatopshot.com/api/atlas/public/atlas.v1.MarketplaceService/SearchMarketplaceTransactions"
+async function liveOriginsAsk(atlasEditionId) {
+  const res = await fetch(ATLAS_TX, {
+    method: "POST",
+    headers: { "connect-protocol-version": "1", "content-type": "application/json", "User-Agent": "RipPacksCity/1.0 (+https://www.rippackscity.com)" },
+    body: JSON.stringify({ product: "nba", completed: false, editionId: String(atlasEditionId), sortByOption: "PRICE", sortByDirection: "ASC", limit: "1", offset: "0", offers: false }),
+    signal: AbortSignal.timeout(20000),
+  })
+  if (!res.ok) throw new Error(`Atlas ${res.status}`)
+  const j = await res.json()
+  if (!Array.isArray(j.transactions)) throw new Error("Atlas: no transactions array")
+  const t = j.transactions[0]
+  return t ? { ask: Number(t.priceCents) / 100, serial: Number(t.serialNumber) } : { ask: null, serial: null }
+}
+async function liveOriginsAsksImg(rows, warnings) {
+  const out = {}
+  for (const r of rows) {
+    if (!r.origins_atlas_edition_id) continue
+    try {
+      out[r.player_name] = { ...(await liveOriginsAsk(r.origins_atlas_edition_id)), at: new Date().toISOString() }
+    } catch (e) {
+      warnings.push(`low ask: live Top Shot read failed for ${r.player_name} (${e.message}) — kept RPC's stored Origins ask; check it on Top Shot`)
+    }
+    await new Promise((ok) => setTimeout(ok, 1100))
+  }
+  return out
+}
+
 // ---------- wed: the 2026 rookie class, top 10 by sales since release (Trevor, 11-14) ----------
+// ⭐ Since 01-01 (Trevor): the art and the ask are the STANDARD ORIGINS edition's, the ask re-read live
+// from Top Shot (liveOriginsAsksImg above); the Rookie Debut below is the fallback for a rookie with no Origins.
 // Ten cards, 5×2: rank, "No. N pick" (2026 draft; none when not drafted in 2026), the player's
 // STANDARD Rookie Debut moment (Trevor: "use their standard Rookie Debut moment image, some seem
 // to use parallel images" — the API returns a sold moment of the base edition only), name, team,
@@ -731,9 +767,18 @@ async function main() {
 async function wedItems(warnings) {
   const d = await getJson("rookie-sales?class=2026&limit=10")
   const rows = (d.rows ?? []).filter((r) => r.sales > 0).slice(0, 10)
+  // ORIGINS STANDARD art and ask since 01-01 (Trevor), re-read live from Top Shot like x-draft.mjs does;
+  // a rookie with no Origins edition (or no confirmed Origins moment) falls back to the Rookie Debut.
+  const live = await liveOriginsAsksImg(rows, warnings)
+  const artNft = (r) => r.origins_image_nft_id ?? r.image_nft_id
   const imgs = await Promise.all(
-    rows.map((r) => (/^\d+$/.test(String(r.image_nft_id ?? "")) ? imageData(`https://assets.nbatopshot.com/media/${r.image_nft_id}/transparent/image?width=600`) : null)),
+    rows.map((r) => (/^\d+$/.test(String(artNft(r) ?? "")) ? imageData(`https://assets.nbatopshot.com/media/${artNft(r)}/transparent/image?width=600`) : null)),
   )
+  const askOf = (r) => {
+    if (!r.origins_atlas_edition_id) return { set: "Rookie Debut", ask: r.rd_low_ask, at: r.rd_low_ask_at }
+    const l = live[r.player_name]
+    return l ? { set: "Origins", ask: l.ask, at: l.at } : { set: "Origins", ask: r.origins_low_ask, at: r.origins_low_ask_at }
+  }
   const items = rows.map((r, i) => {
     if (!imgs[i]) warnings.push(`no image for #${r.rank} ${r.player_name} — its tile shows the name only`)
     return {
@@ -744,8 +789,8 @@ async function wedItems(warnings) {
       line: r.season ? `${r.season.ppg.toFixed(1)} PPG · ${r.season.rpg.toFixed(1)} RPG · ${r.season.apg.toFixed(1)} APG` : "",
       price: usd(r.gmv_usd),
       sales: `${Number(r.sales).toLocaleString("en-US")} sales`,
-      ask: r.rd_low_ask != null ? `Rookie Debut low ask $${Number(r.rd_low_ask).toLocaleString("en-US", { minimumFractionDigits: r.rd_low_ask % 1 ? 2 : 0, maximumFractionDigits: 2 })}` : "",
-      askAt: r.rd_low_ask_at ?? null,
+      ask: (({ set, ask }) => (ask != null ? `${set} low ask $${Number(ask).toLocaleString("en-US", { minimumFractionDigits: ask % 1 ? 2 : 0, maximumFractionDigits: 2 })}` : ""))(askOf(r)),
+      askAt: askOf(r).at ?? null,
       img: imgs[i] ? String(imgs[i]) : null,
     }
   })

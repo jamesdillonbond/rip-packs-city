@@ -2,7 +2,8 @@
 //
 // PUBLIC INSIGHTS — the 2026 NBA rookie class on Top Shot ranked by marketplace sales SINCE
 // RELEASE across every edition, with each rookie's 2026 draft pick, season per-game line and a
-// standard Rookie Debut moment id for imagery. Backs the @RipPacksCity Wednesday rookie post
+// standard Rookie Debut moment id for imagery, plus the standard Origins edition's moment, low ask and
+// Top Shot edition id (the rookie post's art and ask since 01-01). Backs the @RipPacksCity Wednesday rookie post
 // (scripts/social/x-draft.mjs + x-image.mjs). Definitions: lib/insights/rookie-sales.ts.
 //
 //   GET /api/public/insights/rookie-sales?class=2026&limit=<1..100>   (default limit 100)

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { buildRookieSalesBoard, isStandardRookieDebut } from "@/lib/insights/rookie-sales"
+import { buildRookieSalesBoard, isStandardRookieDebut, isStandardOrigins, imageCandidates } from "@/lib/insights/rookie-sales"
 import { draftPick2026, DRAFT_2026_PICK_COUNT } from "@/lib/insights/draft-2026"
 
 // The 2026 rookie since-release board (Trevor's Wednesday post, 11-14). Pins the promises the
@@ -129,6 +129,62 @@ describe("Rookie Debut low ask (Trevor, 12-02)", () => {
   it("never publishes a $0 ask as a price", () => {
     const b = board([{ external_id: "281:1", low_ask: "0", updated_at: "2026-12-03T01:53:00Z" }])
     expect(row(b, "Alpha One").rd_low_ask).toBeNull()
+  })
+})
+
+describe("Origins standard — art, low ask and Top Shot edition id (Trevor, 01-01)", () => {
+  const eds = [
+    ed("r1", "Alpha One", "281:1"),
+    ed("o1", "Alpha One", "299:1", "Origins"),
+    ed("o1h", "Alpha One", "299:1::19", "Origins"),   // Hexwave parallel
+    ed("o1a", "Alpha One", "299:1::23", "Origins"),   // Animated parallel
+    ed("r2", "Beta Two", "281:2"),                    // no Origins edition at all
+  ]
+  const sales = [
+    sale("s1", "o1", 120, "o-std", "2026-11-10T00:00:00Z"),
+    sale("s2", "o1h", 400, "o-hex", "2026-11-12T00:00:00Z"),
+    sale("s3", "o1", 130, "o-mislabeled", "2026-11-13T00:00:00Z"), // filed on the base, Atlas says Hexwave
+    sale("s4", "r1", 90, "r-std", "2026-11-14T00:00:00Z"),
+  ]
+  const board = (extra: Partial<Parameters<typeof buildRookieSalesBoard>[0]> = {}) =>
+    buildRookieSalesBoard({
+      cohort: ["Alpha One", "Beta Two"], editions: eds, sales, athletes: [], games: [],
+      nftParallel: { "o-std": "Standard", "o-hex": "Hexwave", "o-mislabeled": "Hexwave", "r-std": "Standard" },
+      ...extra,
+    })
+  const row = (b: ReturnType<typeof board>, n: string) => b.rows.find((r) => r.player_name === n)!
+
+  it("uses only an Atlas-confirmed STANDARD Origins moment for the art — never a parallel, never the Rookie Debut", () => {
+    const a = row(board(), "Alpha One")
+    expect(a.origins_image_nft_id).toBe("o-std")
+    expect(a.image_nft_id).toBe("r-std") // the Rookie Debut art is untouched
+  })
+
+  it("takes the standard Origins ask, never a parallel's, and keeps the three states apart", () => {
+    const listed = board({ asks: [
+      { external_id: "299:1::19", low_ask: "5", updated_at: "2027-01-01T21:00:00Z" },
+      { external_id: "299:1", low_ask: "129.9900", updated_at: "2027-01-01T21:12:00Z" },
+    ] })
+    expect(row(listed, "Alpha One")).toMatchObject({ origins_low_ask: 129.99, origins_low_ask_at: "2027-01-01T21:12:00Z" })
+    const unlisted = board({ asks: [{ external_id: "299:1", low_ask: null, updated_at: "2027-01-01T21:12:00Z" }] })
+    expect(row(unlisted, "Alpha One")).toMatchObject({ origins_low_ask: null, origins_low_ask_at: "2027-01-01T21:12:00Z" })
+    expect(row(board(), "Alpha One")).toMatchObject({ origins_low_ask: null, origins_low_ask_at: null })
+  })
+
+  it("carries the standard edition's Atlas id for a live re-read, and nothing for a rookie with no Origins", () => {
+    const b = board({ atlasEditionByExt: { "299:1": "18062", "299:1::19": "18065", "281:2": "17455" } })
+    expect(row(b, "Alpha One").origins_atlas_edition_id).toBe("18062")
+    expect(row(b, "Beta Two")).toMatchObject({ origins_image_nft_id: null, origins_low_ask: null, origins_low_ask_at: null, origins_atlas_edition_id: null })
+  })
+
+  it("offers Origins image candidates from the base Origins edition only", () => {
+    expect(imageCandidates(eds, sales, 8, isStandardOrigins).sort()).toEqual(["o-mislabeled", "o-std"])
+  })
+
+  it("isStandardOrigins is the base Origins edition only", () => {
+    expect(isStandardOrigins({ external_id: "299:1", set_name: "Origins" })).toBe(true)
+    expect(isStandardOrigins({ external_id: "299:1::19", set_name: "Origins" })).toBe(false)
+    expect(isStandardOrigins({ external_id: "281:1", set_name: "Rookie Debut" })).toBe(false)
   })
 })
 

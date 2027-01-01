@@ -133,6 +133,8 @@ The 2026 rookie class on @NBATopShot: top 10 by sales since release 📈
 
 The ten lines (low asks, hashtags) are in the output's `list_lines` for checking against the image only. *The format below is superseded for the text.*
 
+**Origins standard for the art and the low ask, since 01-01** (Trevor: "Let's use Origins standard for the price and images on this one" → "Yes" to making it standing). Each card shows the player's standard Origins /99 Moment (an Atlas-confirmed 'Standard' sale; never a Hexwave or Animated parallel) and reads "Origins low ask $N". The API carries `origins_image_nft_id`, `origins_low_ask` / `origins_low_ask_at` and `origins_atlas_edition_id` (`lib/insights/rookie-sales.ts`). **Both scripts re-read every Origins ask LIVE** from Top Shot's documented Atlas API (cheapest open listing, ~1 request a second, RPC's named User-Agent) because the stored ~2 h cycle was off on 01-01 (Lendeborg $59 stored, $57 listed); a difference is a warning and the live ask is used, a failed read keeps the stored ask and says so. On 01-01 all ten live reads matched each Moment's own nbatopshot.com page ("Lowest ask for the Standard parallel"). A rookie with no Origins edition falls back to the standard Rookie Debut's art and ask, labelled "Rookie Debut low ask", with a warning. *The Rookie Debut low-ask paragraph below describes that fallback.*
+
 ```
 The 2026 rookie class on @NBATopShot: top 10 by sales since release 📈
 

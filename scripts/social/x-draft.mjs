@@ -424,6 +424,39 @@ async function espnSeasonCheck(rows, warnings) {
 }
 
 const LOW_ASK_STALE_H = 2.5
+
+// LIVE ORIGINS ASK (Trevor, 01-01: "Make sure the low asks are accurate"). RPC's stored ask rides a
+// ~2 h rolling re-read and was off on 01-01 (Lendeborg $59 stored, $57 listed). So each standard
+// Origins ask is re-read from Top Shot's documented Atlas API (cheapest open listing of that edition)
+// at Top Shot's ~1 request a second, with the same named User-Agent RPC's ingest sends. A failed read
+// keeps the stored ask and says so; it never invents one.
+const ATLAS_TX = "https://nbatopshot.com/api/atlas/public/atlas.v1.MarketplaceService/SearchMarketplaceTransactions"
+async function liveOriginsAsk(atlasEditionId) {
+  const res = await fetch(ATLAS_TX, {
+    method: "POST",
+    headers: { "connect-protocol-version": "1", "content-type": "application/json", "User-Agent": "RipPacksCity/1.0 (+https://www.rippackscity.com)" },
+    body: JSON.stringify({ product: "nba", completed: false, editionId: String(atlasEditionId), sortByOption: "PRICE", sortByDirection: "ASC", limit: "1", offset: "0", offers: false }),
+    signal: AbortSignal.timeout(20000),
+  })
+  if (!res.ok) throw new Error(`Atlas ${res.status}`)
+  const j = await res.json()
+  if (!Array.isArray(j.transactions)) throw new Error("Atlas: no transactions array")
+  const t = j.transactions[0]
+  return t ? { ask: Number(t.priceCents) / 100, serial: Number(t.serialNumber) } : { ask: null, serial: null }
+}
+async function liveOriginsAsks(rows, warnings) {
+  const out = {}
+  for (const r of rows) {
+    if (!r.origins_atlas_edition_id) continue
+    try {
+      out[r.player_name] = { ...(await liveOriginsAsk(r.origins_atlas_edition_id)), at: new Date().toISOString() }
+    } catch (e) {
+      warnings.push(`low ask: live Top Shot read failed for ${r.player_name} (${e.message}) — kept RPC's stored Origins ask; check it on Top Shot`)
+    }
+    await new Promise((ok) => setTimeout(ok, 1100))
+  }
+  return out
+}
 const ptTime = (iso) => new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" }).format(new Date(iso)) + " PT"
 // A low ask keeps its cents ($99.79, $107.97) — usd() rounds $100+ to whole dollars.
 const askUsd = (n) => "$" + Number(n).toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })
@@ -436,24 +469,41 @@ async function wed(ctx) {
   const rows = (d.rows ?? []).filter((r) => r.sales > 0)
   if (!rows.length) return { skip_reason: "rookie sales board empty", link }
   const warnings = []
+  // ORIGINS STANDARD is the rookie post's art and ask since 01-01 (Trevor: "Let's use Origins standard
+  // for the price and images" → "Yes" to making it standing). A rookie with no Origins edition falls
+  // back to the standard Rookie Debut and says so, so no card is left without an ask or art.
+  const live = await liveOriginsAsks(rows, warnings)
+  for (const r of rows) {
+    const l = live[r.player_name]
+    if (!r.origins_atlas_edition_id) {
+      warnings.push(`no standard Origins edition for ${r.player_name} — that card uses the Rookie Debut's art and ask`)
+      r.ask_set = "Rookie Debut"; r.ask = r.rd_low_ask; r.ask_at = r.rd_low_ask_at; continue
+    }
+    r.ask_set = "Origins"
+    if (l) {
+      if (r.origins_low_ask !== l.ask) warnings.push(`low ask: ${r.player_name}'s Origins ask is ${l.ask == null ? "none listed" : askUsd(l.ask)} live on Top Shot (RPC had ${r.origins_low_ask == null ? "none" : askUsd(r.origins_low_ask)}) — the live ask is used`)
+      r.ask = l.ask; r.ask_at = l.at; r.ask_live = true
+    } else { r.ask = r.origins_low_ask; r.ask_at = r.origins_low_ask_at }
+    if (!r.origins_image_nft_id) warnings.push(`no confirmed standard Origins moment sold for ${r.player_name} — the image uses the Rookie Debut art`)
+  }
   const lines = rows.map((r) => {
     const tag = TEAM_HASHTAG[r.team_name]
-    const ask = r.rd_low_ask != null ? ` · low ask ${askUsd(r.rd_low_ask)}` : ""
+    const ask = r.ask != null ? ` · ${r.ask_set} low ask ${askUsd(r.ask)}` : ""
     return `${r.rank}. ${r.player_name} — ${usd(r.gmv_usd)} · ${int(r.sales)} sales${ask}${tag ? ` ${tag}` : ""}`
   })
   const askTimes = []
   for (const r of rows) {
-    if (r.rd_low_ask_at == null) warnings.push(`low ask: ${r.player_name}'s standard Rookie Debut has not been read from Top Shot — line has no low ask; check it on Top Shot`)
-    else if (r.rd_low_ask == null) warnings.push(`low ask: no standard Rookie Debut listed for ${r.player_name} (read ${ptTime(r.rd_low_ask_at)}) — line has no low ask; check Top Shot`)
-    if (r.rd_low_ask_at) {
-      askTimes.push(r.rd_low_ask_at)
-      const h = (Date.now() - Date.parse(r.rd_low_ask_at)) / 3600000
-      if (h > LOW_ASK_STALE_H) warnings.push(`low ask: ${r.player_name}'s was read ${ptTime(r.rd_low_ask_at)} (${h.toFixed(1)} h ago) — re-run after the next read (~2 h cycle) or check it on Top Shot`)
+    if (r.ask_at == null) warnings.push(`low ask: ${r.player_name}'s standard ${r.ask_set} has not been read from Top Shot — no low ask; check it on Top Shot`)
+    else if (r.ask == null) warnings.push(`low ask: no standard ${r.ask_set} listed for ${r.player_name} (read ${ptTime(r.ask_at)}) — no low ask; check Top Shot`)
+    if (r.ask_at) {
+      askTimes.push(r.ask_at)
+      const h = (Date.now() - Date.parse(r.ask_at)) / 3600000
+      if (!r.ask_live && h > LOW_ASK_STALE_H) warnings.push(`low ask: ${r.player_name}'s was read ${ptTime(r.ask_at)} (${h.toFixed(1)} h ago) — re-run or check it on Top Shot`)
     }
   }
   for (const r of rows) {
     if (!r.season) warnings.push(`no season line for ${r.player_name} (ESPN name not matched once) — the image card shows none`)
-    if (!r.image_nft_id) warnings.push(`no standard Rookie Debut moment sold for ${r.player_name} — the image tile is name-only`)
+    if (!r.origins_image_nft_id && !r.image_nft_id) warnings.push(`no standard Origins or Rookie Debut moment sold for ${r.player_name} — the image tile is name-only`)
   }
   const espn_check = await espnSeasonCheck(rows, warnings)
   const t = d.totals ?? {}
