@@ -1,6 +1,15 @@
 # Wallet & portfolio — feature roadmap (refreshed 2026-10-17, PT)
 > Dated snapshot; re-derive any number before quoting. Canonical plan: [roadmap-2026-10-17.md](../roadmap-2026-10-17.md). Per-collection detail: [collections/](../collections/). Defects: [known-issues.md](../../reference/known-issues.md).
 
+## ⭐ 2026-12-28 to 12-31 — current within a minute, and what everything cost (Trevor)
+
+Trevor: "Users want to be able to rip a pack, then come to RPC to see what it's worth a minute later". Full record: [handoff](../../handoff-2026-12-31-wallet-freshness-and-costs-thread-close.md).
+
+- **Freshness:** `/api/cron/wallet-changes` follows every saved wallet each minute; a big wallet's new Moments are read by id between its walks (`lib/chains/flow/topshot-new-moments.ts`). On 12-31: 600 of 600 runs clean in ten hours.
+- **Costs:** every sale shows its cost and profit (`lib/wallet/sale-costs.ts`), and Transaction History opens with what 30 days of sales made (`lib/wallet/sale-summary.ts`). ⛔ Profit only where the cost is known, with the count beside it; if any cost could not be read, no profit figure.
+- **Next:** a yearly total. 30 days reads at most 1,000 sales in the route; a year is up to 26,000 on one saved wallet, so it needs a SQL function that applies the same cost rules, not a second copy of them.
+- **Next:** the Packs tabs on a wallet with 3,000+ packs sold take 13 to 23 s from a cold cache.
+
 ## ⭐ 2026-11-16 — saving YOUR wallet vs following a FRIEND's
 
 Trevor asked how collectors mix the two up, then "Do it all" (ledger 11-16 ~7:30 PM PT).

@@ -4,6 +4,11 @@
 
 **Rewrite rule for whoever edits this next: a focus file STEERS the next night, it is not an archive.** If a section is describing something that shipped more than ~a week ago and is not still a live trap, move it to the ledger and delete it here. A stale steer is worse than no steer.
 
+## STEER — added 2026-12-31 PT (Cowork cloud) — two reads that finish by themselves; REPORT, do not change
+
+1. **Top Shot special serials, from the pass of 2027-01-03.** Run the count in `docs/pending-sql/20261231-topshot-pack-supply-tick-back-to-2.sql`. At 25 or fewer, tell Trevor it is ready and needs his yes. ⛔ Do not apply it unattended.
+2. **All Day's first full pack read, from the pass of 2027-01-02.** `select ev_method, count(*) from v_allday_pack_ev_corrected group by 1`: say how many drops are still `withheld` (15 on 12-31). A few are expected. Then delete this item.
+
 ## STEER — added 2026-12-31 6:30 PM PT (Claude Code cloud, Search Console thread, archived after this; Trevor: "Do what you think is best") — ~55K pages are out of Google's reach ON PURPOSE; do not put them back
 
 - **The sitemap fell from 193,541 to ~138.5K URLs on 12-31 by design** (139,007 at 6:22 PM PT). Unpriced Candy cards, BALLERZ Ballerz and Sneakerz, and MFL Players and Clubs are `noindex, follow` and unlisted; `/sitemap/11.xml` is a 404 on purpose. One rule: `lib/seo-index-policy.ts`. ⛔ Do not file the fall, the missing segment or those `noindex` tags as defects, and do not re-list a page kind without search evidence.

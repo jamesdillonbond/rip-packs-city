@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2026-12-31 · 6:26 PM PT — 📝 docs — thread closed: wallet freshness, pack EV and what things cost (Cowork cloud; Trevor 6:21 PM: "Keep going … before I archive this thread")
+
+- **Record:** `docs/handoff-2026-12-31-wallet-freshness-and-costs-thread-close.md` (what is live, what is still running, what needs Trevor's yes, known limits).
+- **Read 6:22 PM PT:** the minute wallet watch 600 of 600 clean in ten hours, 61 Moments added early; All Day withheld drops 58 → 15; sales with no cost in 30 days about 1,500 → 1,056; the two single pg_cron timeouts of this morning did not repeat.
+- **Data:** feedback 14866 and 14942 (@BasketballPurposes) marked shipped. Trevor is telling him himself; no email is stored, so nothing was sent.
+- **Prepared, NOT applied:** the Top Shot pack lane back to 2 requests a minute (`docs/pending-sql/20261231-topshot-pack-supply-tick-back-to-2.sql`), ready about the evening of 01-02. No scheduled task exists for it.
+
 ### 2026-12-31 · 6:30 PM PT — 📄 DOCS — Search Console thread closed: crawl note corrected, loading-screen idea dropped, QA told the smaller sitemap is deliberate (Claude Code cloud; Trevor: "update any relevant documentation ... before I archive this thread")
 
 - **Corrects the 10:19 AM entry:** crawling did not "fall from thousands a day to ~100 on 11-20; unexplained". It comes in bursts with near-zero stretches between them (also ~10-29 → 11-06).
