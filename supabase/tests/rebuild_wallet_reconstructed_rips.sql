@@ -18,8 +18,12 @@
 --   6. (2026-12-31) A ledger pull that Top Shot's rewards store sold to this wallet within the hour is a
 --      purchase, not a reveal; the same Moment pulled at another time, or sold to someone else, still is one.
 --
+--   7. (2027-01-01) Deliveries read off Flow (topshot_custodial_deliveries, kind pack) are pulls too, for a
+--      wallet with no ledger; one that is an auction win or a hand-sent Moment is never a reveal, whichever
+--      source reported it, unless the same Moment was pulled at another time.
+--
 -- The function DDL below is VERBATIM from the committed migration
--- (supabase/migrations/20261231194739_audit_20261231_topshot_store_points_purchases_and_quiet_editions.sql).
+-- (supabase/migrations/20270101232744_audit_20270101_topshot_custodial_deliveries_read_off_flow.sql).
 -- __tests__/db-invariants-drift-guard.test.ts fails CI on drift.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
@@ -35,6 +39,7 @@ CREATE TABLE public.moment_acquisitions (wallet text, collection_id uuid, nft_id
 CREATE TABLE public.pack_open_pulls (collection_id uuid, pack_nft_id text, nft_id text);
 CREATE TABLE public.wallet_chain_history (collection_id uuid, wallet text, nft_id text, direction text, kind text, occurred_at timestamptz);
 CREATE TABLE public.topshot_store_sales (nft_id text, buyer_address text, sold_at timestamptz);
+CREATE TABLE public.topshot_custodial_deliveries (wallet text, block_height bigint, delivered_at timestamptz, kind text, nft_ids text[]);
 CREATE TABLE public.wallet_chain_mints (collection_id uuid, nft_id text, edition_id uuid);
 CREATE TABLE public.wallet_reconstructed_rips (
   wallet text NOT NULL, collection_id uuid NOT NULL, burst_id text NOT NULL, opened_at timestamptz NOT NULL,
@@ -86,7 +91,19 @@ BEGIN
         AND ma.acquisition_method = 'pack_pull'
         AND ma.acquired_date IS NOT NULL
         AND ma.collection_id IS NOT NULL
+      UNION ALL
+      -- 2027-01-01: every Dapper delivery of January to mid-May 2026, read off Flow for every wallet
+      SELECT '95f28a17-224a-4025-96ad-adf8a4c63bfd'::uuid, u.nft_id, d.delivered_at, 0 AS pri
+      FROM public.topshot_custodial_deliveries d
+      CROSS JOIN LATERAL unnest(d.nft_ids) AS u(nft_id)
+      WHERE d.wallet = v_wallet AND d.kind = 'pack'
     ) x
+    -- a Trade-In Auction win or a hand-sent Moment leaves the same Dapper account; it is not a pull
+    WHERE NOT EXISTS (SELECT 1 FROM public.topshot_custodial_deliveries nd
+                       WHERE nd.wallet = v_wallet AND nd.kind <> 'pack'
+                         AND x.collection_id = '95f28a17-224a-4025-96ad-adf8a4c63bfd'
+                         AND x.nft_id = ANY (nd.nft_ids)
+                         AND x.acquired_date BETWEEN nd.delivered_at - interval '1 hour' AND nd.delivered_at + interval '1 hour')
     ORDER BY x.collection_id, x.nft_id, x.pri, x.acquired_date
   ), gapped AS (
     SELECT p.*,
@@ -288,6 +305,23 @@ BEGIN
   PERFORM public.rebuild_wallet_reconstructed_rips('0xs');
   PERFORM _assert_eq((SELECT string_agg(burst_id, ',' ORDER BY burst_id) FROM public.wallet_reconstructed_rips WHERE wallet = '0xs'),
                      'burst:61,burst:62', 'a store purchase is not a reveal; the other two are');
+
+  -- deliveries read off Flow: 0xd has no ledger and no acquisition rows
+  --   70,71,72 one pack; 73 a one-Moment pack 10 s later; 74 an auction win the ledger also calls P;
+  --   75 hand-sent, and pulled from a pack a month before; 76 belongs to another wallet
+  INSERT INTO public.topshot_custodial_deliveries VALUES
+    ('0xd', 100, '2026-02-01 10:00:00', 'pack', '{70,71,72}'),
+    ('0xd', 101, '2026-02-01 10:00:10', 'pack', '{73}'),
+    ('0xd', 102, '2026-04-02 00:47:57', 'auction', '{74}'),
+    ('0xd', 90, '2026-03-10 00:00:00', 'pack', '{75}'),
+    ('0xd', 103, '2026-04-21 00:36:51', 'manual', '{75}'),
+    ('0xe', 100, '2026-02-01 10:00:00', 'pack', '{76}');
+  INSERT INTO public.wallet_chain_history VALUES
+    ('95f28a17-224a-4025-96ad-adf8a4c63bfd', '0xd', '74', 'in', 'P', '2026-04-02 00:47:57'),
+    ('95f28a17-224a-4025-96ad-adf8a4c63bfd', '0xd', '70', 'in', 'P', '2026-02-01 10:00:00');
+  PERFORM public.rebuild_wallet_reconstructed_rips('0xd');
+  PERFORM _assert_eq((SELECT string_agg(burst_id || '=' || moments_pulled, ',' ORDER BY burst_id) FROM public.wallet_reconstructed_rips WHERE wallet = '0xd'),
+                     'burst:70=3,burst:73=1,burst:75=1', 'two packs and the earlier pull of 75; a Moment in both sources counts once; the auction win is not a pack');
 END $$;
 
 ROLLBACK;

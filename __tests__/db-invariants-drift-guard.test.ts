@@ -1521,7 +1521,7 @@ const PINS = [
     fn: "rebuild_wallet_reconstructed_rips",
     test: "supabase/tests/rebuild_wallet_reconstructed_rips.sql",
     migration:
-      "supabase/migrations/20261231194739_audit_20261231_topshot_store_points_purchases_and_quiet_editions.sql",
+      "supabase/migrations/20270101232744_audit_20270101_topshot_custodial_deliveries_read_off_flow.sql",
   },
   {
     // Added 2026-09-26. Rebuilds what each drop's opened packs yielded (mean
