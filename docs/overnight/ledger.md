@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-01 · 10:16 AM PT — 🖥 CODE — Follow-up: a new wallet's rows are priced before its read is called finished, and a refused locked-Moments check is said once (Cowork cloud; Trevor "Yes")
+
+- **Checked live** after `486f449`: `0xbf625ec65e10f04c` went from 2,023 assets to 7,110 ($2,867 to $37,392; its 2,812 Pins are $34,521). Two gaps showed. Its 2,263 All Day Moments and 6 Golazos counted as $0: rows land unpriced and the 20-minute job fills them ($1,344 was ready). And All Day stayed "still reading": Dapper's custody index refused the locked-Moments look (`atlas http_403`), so no finished read was recorded.
+- **Corrects the entry below:** that refusal is not rare. 155 of about 1,080 All Day walks in 72 h, 47 of 184 on 01-01, and it follows the wallet: 88 of 92 refused wallets read again were refused again. Why is not known; nothing here tries to get past it.
+- **Shipped:** the All Day and Golazos walks call `reconcile_wmc_fmv_for_wallet` after writing rows, before the run is logged (about 120 walks a day; 3.1 s cold on a 20,648-row wallet). All Day read whole on chain with its locked Moments refused is now settled: the card shows "Collection FMV" with "Locked NFL All Day Moments couldn't be checked, so this may be missing some." Four planted faults caught.
+- **Revert:** `git revert` the code commit ("Price a new wallet's rows before its read counts as finished").
+
 ### 2027-01-01 · 10:23 AM PT — Edition pages read less; the Panini sales writer sends one request per 200 cards
 
 DB, live: `get_edition_related` ("More from this player / set", 72,630 calls and 112 min of database time in 24 h) no longer reads the set when the player alone fills the list: 819 -> 434 blocks a call over 250 random editions. 1,200 random editions at two limits against the old body with the same tiebreak: 0 different. An `id` tiebreak also ends an arbitrary order between editions equal in price and mint count. Migration 20270101175319; revert: re-apply the `get_edition_related` block of 20261021134844.
