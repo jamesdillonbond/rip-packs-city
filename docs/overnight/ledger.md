@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-01 · 11:28 AM PT — 📝 docs — Top Shot gate read again; a past drop day can't be scored from stored prices; the fix is prepared, NOT applied (Claude Code cloud; Trevor: "Keep going and do what you can that makes sense")
+
+- **Gate: 0 of 4 weeks.** 12-21 read 84.8 / 69.7; the week of 12-28 reads 85.8 / 67.9 so far (row lands Mon 01-04). MEDIUM scored level with or above the last-three-sales median on the same sales in all five weeks, so most of its misses are the market. On sales of $1 and up it trails by 0.3 to 2.1 points.
+- **Drop days:** `fmv_snapshots` keeps about one row per edition per UTC day, so a later read scores a sale against the day before's price. On 12-30 that may be 87 % of sales. The monthly review's 68.4 (12-09) and 66.4 (12-30) are withdrawn in the Project doc.
+- **Prepared:** `docs/pending-sql/20270101-topshot-price-at-sale.sql` and its `.route-and-pin.patch`: one table and one function, called at the start of each fmv-recalc run, no new cron job. Auto mode blocked the apply, so nothing in the database or the app changed. Waits for Trevor's yes.
+- **Files:** `docs/strategy/go-live-2026-09.md` §6, `docs/strategy/topshot-gate-read.sql`.
+- **Revert:** `git revert` the commit titled "Top Shot gate: fair weekly read, drop-day fix prepared".
+
 ### 2027-01-01 · 10:49 AM PT — 🖥 CODE — A collection still being read again is never part of a "Total" on the share card (Cowork cloud)
 
 - **Checked live** after `b3e82c5` (CI green): a new wallet finished in 44 s with its All Day priced ($74.94 for 42 Moments) and read "Total"; three wallets whose locked All Day Moments Dapper refused settled at once on "Collection FMV" with the note.
