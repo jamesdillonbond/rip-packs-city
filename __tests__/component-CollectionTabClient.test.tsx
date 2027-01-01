@@ -55,6 +55,7 @@ vi.mock("@/components/collection/CollectionMomentTable", () => ({
           : ""
       }
       data-has-searched={String(p.hasSearched)}
+      data-still-reading={String(p.stillReading)}
       data-packs-column={p.getPackCount ? "shown" : "hidden"}
       data-loading={String(p.loading)}
       data-show-debug={String(p.showDebug)}
@@ -80,6 +81,7 @@ vi.mock("@/components/collection/CollectionMomentTable", () => ({
 vi.mock("@/components/collection/PortfolioSummary", () => ({
   default: (p: Record<string, unknown>) => (
     <div data-testid="portfolio" data-total={String(p.paginatedTotal)} data-has-searched={String(p.hasSearched)}
+      data-first-read={JSON.stringify(p.firstRead ?? null)}
       data-summary-fmv={String((p.walletSummary as { wallet_fmv?: number } | null)?.wallet_fmv ?? "")} />
   ),
 }))
@@ -370,6 +372,89 @@ describe("CollectionTabClient — a failed wallet read must not read as an empty
     }
   })
 
+  // 2026-12-31 (X, @TopShotHotShot1): a 10,603-Moment All Day wallet. The note said "reading" while the
+  // card printed "$0 · 0 Moments" and the table "No moments found"; then 5,800 of 10,603 was called done.
+  it("a first read keeps the card and table at 'reading' through a part-filled cache, until the walk ends", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      PARAMS.collection = "nfl-all-day"
+      searchParams = new URLSearchParams("wallet=0x9a9e605a98ba8efd")
+      let total = 0
+      let walking = true
+      momentsResponse = () =>
+        json(200, { moments: total ? [MOMENT()] : [], wallet: "0x9a9e605a98ba8efd", page: 1, total_count: total, total_pages: Math.ceil(total / 50) })
+      const base = fetchMock.getMockImplementation()! as (input: unknown, init?: unknown) => Promise<Response>
+      fetchMock.mockImplementation(async (input: unknown, init?: unknown) => {
+        const url = String(input)
+        if (url.startsWith("/api/wallet-search")) return json(200, { rows: [], summary: { totalMoments: 8945, returnedMoments: 0, remainingMoments: 8945 } })
+        if (url.startsWith("/api/wallet-summary")) return json(200, { wallet_fmv: total ? 2345 : 0, total_moments: total, ...(walking && total ? { first_read: true } : {}) })
+        return base(input, init)
+      })
+      render(<CollectionTabClient />)
+      await screen.findByTestId("binder-chain-read-note")
+      const card = () => screen.getByTestId("portfolio").getAttribute("data-first-read")
+      expect(card()).toBe(JSON.stringify({ total: 8945 }))
+      expect(screen.getByTestId("moment-table").getAttribute("data-still-reading")).toBe("true")
+
+      total = 5800
+      await act(async () => { await vi.advanceTimersByTimeAsync(8500) })
+      await waitFor(() => expect(screen.getByTestId("binder-chain-read-note").textContent).toMatch(/5,800 moments in so far/))
+      expect(card()).toBe(JSON.stringify({ total: 8945 }))
+      expect(track).not.toHaveBeenCalledWith("binder-first-read-filled", expect.anything())
+
+      total = 10603
+      walking = false
+      await act(async () => { await vi.advanceTimersByTimeAsync(12000) })
+      await waitFor(() => expect(card()).toBe("null"))
+      expect(screen.queryByTestId("binder-chain-read-note")).toBeNull()
+      expect(track).toHaveBeenCalledWith("binder-first-read-filled", expect.objectContaining({ total: 10603 }))
+    } finally {
+      PARAMS.collection = "nba-top-shot"
+      vi.useRealTimers()
+    }
+  })
+
+  it("a walk that closes well short of the chain's count still ends the read", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      searchParams = new URLSearchParams("wallet=0x9a9e605a98ba8efd")
+      let total = 0
+      let walking = true
+      momentsResponse = () => json(200, { moments: total ? [MOMENT()] : [], wallet: "0x9a9e605a98ba8efd", page: 1, total_count: total, total_pages: 1 })
+      const base = fetchMock.getMockImplementation()! as (input: unknown, init?: unknown) => Promise<Response>
+      fetchMock.mockImplementation(async (input: unknown, init?: unknown) => {
+        const url = String(input)
+        if (url.startsWith("/api/wallet-search")) return json(200, { rows: [], summary: { totalMoments: 1000, returnedMoments: 0, remainingMoments: 1000 } })
+        if (url.startsWith("/api/wallet-summary")) return json(200, { wallet_fmv: 1, total_moments: total, ...(walking ? { first_read: true } : {}) })
+        return base(input, init)
+      })
+      render(<CollectionTabClient />)
+      await screen.findByTestId("binder-chain-read-note")
+      const card = () => screen.getByTestId("portfolio").getAttribute("data-first-read")
+      total = 24
+      await act(async () => { await vi.advanceTimersByTimeAsync(8500) })
+      await waitFor(() => expect(screen.getByTestId("binder-chain-read-note").textContent).toMatch(/24 moments in so far/))
+      total = 700
+      walking = false
+      await act(async () => { await vi.advanceTimersByTimeAsync(12000) })
+      await waitFor(() => expect(card()).toBe("null"))
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it("a reload part-way through a first read says so instead of showing the part as the whole", async () => {
+    searchParams = new URLSearchParams("wallet=0x9a9e605a98ba8efd")
+    momentsResponse = () => json(200, { moments: [MOMENT()], wallet: "0x9a9e605a98ba8efd", page: 1, total_count: 5800, total_pages: 116 })
+    const base = fetchMock.getMockImplementation()! as (input: unknown, init?: unknown) => Promise<Response>
+    fetchMock.mockImplementation(async (input: unknown, init?: unknown) =>
+      String(input).startsWith("/api/wallet-summary") ? json(200, { wallet_fmv: 2345, total_moments: 6200, first_read: true }) : base(input, init))
+    render(<CollectionTabClient />)
+    const note = await screen.findByTestId("binder-chain-read-note")
+    expect(note.textContent).toMatch(/5,800 moments in so far/)
+    expect(screen.getByTestId("portfolio").getAttribute("data-first-read")).toBe(JSON.stringify({ total: null }))
+  })
+
   // All Day custody: chain count 0, yet the walk fills it (live 11-30: 0 → 6,415). Quiet re-read.
   it("All Day: a wallet reading 0 on chain is re-read quietly and fills, with no 'still reading' claim", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
@@ -411,6 +496,8 @@ describe("CollectionTabClient — a failed wallet read must not read as an empty
     await waitFor(() => expect(screen.getByTestId("moment-table").getAttribute("data-has-searched")).toBe("true"))
     await waitFor(() => expect(fetchMock.mock.calls.some((c) => String(c[0]).startsWith("/api/wallet-search"))).toBe(true))
     expect(screen.queryByTestId("binder-chain-read-note")).toBeNull()
+    // A wallet that IS empty settles to its real zero.
+    await waitFor(() => expect(screen.getByTestId("portfolio").getAttribute("data-first-read")).toBe("null"))
   })
 
   it("announces the result politely — a count on success, no count on a failed read (2026-11-07)", async () => {

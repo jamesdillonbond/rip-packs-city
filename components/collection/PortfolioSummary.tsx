@@ -106,6 +106,12 @@ type PortfolioSummaryProps = {
   input: string
   /** UFC Strike: the Aptos half of the wallet, summed into the one value tile (2026-11-26). */
   ufcAptos?: UfcAptosState | null
+  /**
+   * 2026-12-31: RPC is reading this wallet for the first time (or has not yet heard whether it holds
+   * anything). Every figure is then a part of the wallet or a zero nobody measured, so the card shows
+   * "—" and, when the chain's count is known, how far the read has got. `total` null = not known.
+   */
+  firstRead?: { total: number | null } | null
 }
 
 export default function PortfolioSummary(props: PortfolioSummaryProps) {
@@ -125,6 +131,7 @@ export default function PortfolioSummary(props: PortfolioSummaryProps) {
     ownerKey,
     input,
     ufcAptos,
+    firstRead,
   } = props
   return (
     <>
@@ -137,6 +144,7 @@ export default function PortfolioSummary(props: PortfolioSummaryProps) {
           // Adapter logic (WalletStatRow inputs) extracted to
           // lib/portfolio-summary-compute — the All Day lock-suppression and the
           // walletSummary→totals→null fallback rules live there now.
+          const reading = firstRead ?? null
           const {
             walletFmv,
             unlockedFmv,
@@ -175,26 +183,31 @@ export default function PortfolioSummary(props: PortfolioSummaryProps) {
           return (
           <div className="mb-5 space-y-3">
             <WalletStatRow
-              walletFmv={walletFmv}
-              unlockedFmv={unlockedFmv}
-              lockedFmv={lockedFmv}
-              bestOfferTotal={bestOfferTotal}
-              momentCount={momentCount}
-              unlockedCount={unlockedCount}
-              lockedCount={lockedCount}
-              lockUnknownFmv={lockUnknownFmv}
-              lockUnknownCount={lockUnknownCount}
+              walletFmv={reading ? null : walletFmv}
+              unlockedFmv={reading ? null : unlockedFmv}
+              lockedFmv={reading ? null : lockedFmv}
+              bestOfferTotal={reading ? null : bestOfferTotal}
+              momentCount={reading ? null : momentCount}
+              unlockedCount={reading ? null : unlockedCount}
+              lockedCount={reading ? null : lockedCount}
+              lockUnknownFmv={reading ? null : lockUnknownFmv}
+              lockUnknownCount={reading ? null : lockUnknownCount}
               spreadGap={spreadGap}
               bestOfferCount={bestOfferCount}
               bestOfferUnit={bestOfferUnit}
               staleNetted={staleNetted}
-              staleFmv={staleFmv}
+              staleFmv={reading ? undefined : staleFmv}
               staleCount={staleCount}
               staleUnknown={staleUnknown}
               collectionSlug={collectionSlug}
-              loading={walletSummaryLoading}
-              pnl={pnl}
-              acquisition={acquisition}
+              loading={walletSummaryLoading || reading !== null}
+              loadProgress={reading && reading.total ? {
+                loaded: Math.min(paginatedTotal, reading.total),
+                total: reading.total,
+                pct: Math.min(99, Math.floor((paginatedTotal / reading.total) * 100)),
+              } : null}
+              pnl={reading ? null : pnl}
+              acquisition={reading ? null : acquisition}
               ufcAptos={ufcAptos}
               walletFmvAccessory={
                 <ExplainButton

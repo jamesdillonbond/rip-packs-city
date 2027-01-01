@@ -142,6 +142,10 @@ function WalletMomentsBody() {
   // an empty table there is "not read yet", never "holds nothing".
   const [chainReadNote, setChainReadNote] = useState("")
   const chainPollRef = useRef<ReturnType<typeof setTimeout>[]>([])
+  // 2026-12-31: the note above said "reading" while the value card under it printed "$0 · 0 Moments".
+  // Set while this wallet's first read is open (total: the chain's count, null until known); the card
+  // then shows "—" and progress, never a zero or a part-read sum.
+  const [firstRead, setFirstRead] = useState<{ total: number | null } | null>(null)
   const [summary, setSummary] = useState<WalletSearchResponse["summary"]>()
   // VIEW state (filter/sort/expand/modal controls) lives in one reducer so the
   // filter bar + moment table can extract with a single {view, dispatchView}
@@ -779,17 +783,18 @@ function WalletMomentsBody() {
   // Wallet-wide totals. Its own function since 2026-12-28: a binder that just grew (NewArrivals) re-reads them too.
   // `changed`: the binder was re-read a moment ago, so the edge copy (5 min fresh, 6 h stale) is the total from before it.
   // The edge ignores a no-cache request, so only a different address gets past it.
-  function loadWalletSummary(trimmed: string, changed = false) {
+  // Resolves to whether the wallet's first read is still running; null when this read answered nothing.
+  function loadWalletSummary(trimmed: string, changed = false): Promise<boolean | null> {
     setWalletSummaryLoading(true)
     const summaryCollectionId = ownLookup(COLLECTION_UUID_BY_SLUG, collectionSlug) ?? ""
     // hydration-safe: runs after a search or a live check, only makes a request address, never rendered
-    fetch("/api/wallet-summary?wallet=" + encodeURIComponent(trimmed) + "&collection=" + encodeURIComponent(collectionSlug) + (summaryCollectionId ? "&collection_id=" + encodeURIComponent(summaryCollectionId) : "") + (changed ? "&changed=" + Date.now() : ""))
+    return fetch("/api/wallet-summary?wallet=" + encodeURIComponent(trimmed) + "&collection=" + encodeURIComponent(collectionSlug) + (summaryCollectionId ? "&collection_id=" + encodeURIComponent(summaryCollectionId) : "") + (changed ? "&changed=" + Date.now() : ""))
       .then(function(r) { return r.ok ? r.json() : null })
       .then(function(json) {
         // 2026-11-14: the only search fetch without this guard. A whale's summary (up to
         // ~25 s cold) answering after a smaller wallet was searched overwrote the newer
         // wallet's FMV / locked / cost-basis tiles with the whale's numbers.
-        if (!json || json.error || lastSearchedRef.current !== trimmed) return
+        if (!json || json.error || lastSearchedRef.current !== trimmed) return null
         setWalletSummary({
           // 2026-11-07: the wallet card's count (see computeWalletStatRow); absent → undefined, never 0
           total_moments: typeof json.total_moments === "number" ? json.total_moments : undefined,
@@ -831,9 +836,62 @@ function WalletMomentsBody() {
             .then(function(si) { if (si !== false) return fetch("/api/cache-refresh?wallet=" + encodeURIComponent(trimmed) + "&refreshLocked=1") })
             .catch(function() {})
         }
+        return json.first_read === true
       })
-      .catch(function() {})
+      .catch(function() { return null })
       .finally(function() { if (lastSearchedRef.current === trimmed) setWalletSummaryLoading(false) })
+  }
+
+  // 2026-12-31 — follow a wallet's first read until the WALK says it is finished (wallet-summary's
+  // `first_read`), not until the first rows land: a 10,603-Moment wallet was called loaded at 5,800.
+  // `expected`: the chain's count; null when not known. 0 = quiet: nothing is claimed while All Day's
+  // custody index is checked.
+  function followFirstRead(trimmed: string, sort: string, expected: number | null) {
+    const quiet = expected === 0
+    chainPollRef.current.forEach(function(t) { clearTimeout(t) })
+    const delays = quiet ? [20000, 45000, 90000] : [8000, 20000, 40000, 75000, 120000, 180000, 240000, 300000]
+    let busy = false
+    let sawWalk = false
+    function stop() {
+      chainPollRef.current.forEach(function(t) { clearTimeout(t) })
+      chainPollRef.current = []
+    }
+    async function look(delay: number, last: boolean) {
+      if (busy || lastSearchedRef.current !== trimmed) return
+      busy = true
+      try {
+        const r = await fetchPaginatedMoments(trimmed, 1, sort, false, true)
+        if (lastSearchedRef.current !== trimmed) return
+        const reading = r.totalCount > 0 ? await loadWalletSummary(trimmed, true) : null
+        if (lastSearchedRef.current !== trimmed) return
+        // Far short of the chain's count and no walk seen yet: it has not started, so that is not "finished". Once one
+        // was seen open and has closed, what it loaded is the answer, short or not.
+        if (reading === true) sawWalk = true
+        const short = !sawWalk && expected !== null && r.totalCount < expected * 0.9
+        if (r.totalCount > 0 && reading === false && !short) {
+          stop()
+          // The walk may have finished between the two reads: page 1 once more, so the list is whole too.
+          const whole = await fetchPaginatedMoments(trimmed, 1, sort, false, true).catch(function() { return r })
+          if (lastSearchedRef.current !== trimmed) return
+          setChainReadNote("")
+          setFirstRead(null)
+          track("binder-first-read-filled", { collection: collectionSlug, total: whole.totalCount, after_ms: delay, ...(quiet ? { quiet: true } : {}) })
+          return
+        }
+        if (r.totalCount > 0) {
+          setChainReadNote("Still reading this wallet for the first time — " + r.totalCount.toLocaleString("en-US") + " moments in so far. Its value appears when the read finishes; no need to search again.")
+        }
+        if (last && quiet && r.totalCount === 0) setFirstRead(null)
+        else if (last) setChainReadNote("We're still reading this wallet from the blockchain. Check back in a few minutes — the moments it holds are not lost, just not loaded yet.")
+      } catch {
+        if (last && quiet && lastSearchedRef.current === trimmed) setFirstRead(null)
+      } finally {
+        busy = false
+      }
+    }
+    chainPollRef.current = delays.map(function(delay, i) {
+      return setTimeout(function() { void look(delay, i === delays.length - 1) }, delay)
+    })
   }
 
   // The binder has just been re-read from the chain: page 1 and the totals follow. Page 1 is already on screen, so a
@@ -841,7 +899,7 @@ function WalletMomentsBody() {
   function reloadAfterArrivals() {
     if (!activeWallet) return
     fetchPaginatedMoments(activeWallet, 1, serverSortBy, false, true).catch(function() {})
-    loadWalletSummary(activeWallet, true)
+    void loadWalletSummary(activeWallet, true)
   }
 
   // `fresh`: the caller KNOWS the list changed (new Moments were just found), so neither the 30 s warm copy nor the
@@ -1047,6 +1105,7 @@ function WalletMomentsBody() {
     setWalletTotalFmv(null)
     setWalletSummary(null)
     setAcquisitionStats(null)
+    setFirstRead(null)
     setPacksByTitle({})
     setPaginatedPage(1)
     setPaginatedTotal(0)
@@ -1159,9 +1218,19 @@ function WalletMomentsBody() {
       setHasSearched(true)
       console.log("[collection] paginated API returned page 1, total_count=" + totalCount)
 
+      const asksChain = !!trimmed && collectionSlug !== "ufc" && collectionSlug !== "disney-pinnacle" && collectionObj?.dbChain !== "solana"
+      // Nothing cached and the chain not heard from yet: that is not a zero (2026-12-31).
+      if (totalCount === 0 && asksChain) setFirstRead({ total: null })
+
       // Fetch accurate wallet-wide totals (FMV, locked/unlocked, cost basis, pnl)
       // via get_wallet_summary RPC — covers ALL moments, not just the loaded page.
-      loadWalletSummary(trimmed)
+      void loadWalletSummary(trimmed).then(function(reading) {
+        // A reload part-way through a first read: the cache holds some of the wallet, so say so and follow it.
+        if (reading !== true || totalCount === 0 || lastSearchedRef.current !== trimmed) return
+        setFirstRead({ total: null })
+        setChainReadNote("Still reading this wallet for the first time — " + totalCount.toLocaleString("en-US") + " moments in so far. Its value appears when the read finishes; no need to search again.")
+        followFirstRead(trimmed, sort, null)
+      })
 
       // Secondary: call wallet-search for summary stats only (total FMV, locked/unlocked counts)
       // This runs in parallel as a background fetch — does NOT block the moment display.
@@ -1170,7 +1239,7 @@ function WalletMomentsBody() {
       // /api/pinnacle-wallet"), so the call could only ever fail.
       // Skipped for a Solana collection (Candy, 2026-12-06): the route answers a base58 address 400, so
       // every Candy binder load made one failing request. Its totals come from /api/wallet-summary.
-      if (trimmed && collectionSlug !== "ufc" && collectionSlug !== "disney-pinnacle" && collectionObj?.dbChain !== "solana") {
+      if (asksChain) {
         const walletSearchBody: Record<string, unknown> = { input: trimmed, offset: 0, limit: 50, collection: collectionSlug }
         if (collectionSlug === "nba-top-shot" && view.leagueFilter !== "all") walletSearchBody.league = view.leagueFilter
         fetch("/api/wallet-search", {
@@ -1181,54 +1250,28 @@ function WalletMomentsBody() {
           .then(function(r) { return r.ok ? r.json() : null })
           .then(function(json: WalletSearchResponse | null) {
             // A slower response for a wallet the user has since replaced must not land on the new one.
+            // (A failed chain read leaves the card at "—": nothing cached and nothing heard is not a zero.)
             if (!json || lastSearchedRef.current !== trimmed) return
             setSummary(json.summary)
             // First look at an unwalked wallet: the chain holds moments the cache has none of yet.
-            // The server queued the walk (wallet-search after()); re-read page 1 on a backoff.
+            // The server queued the walk (wallet-search after()); followFirstRead re-reads on a backoff.
             const chainTotal = Number(json.summary?.totalMoments ?? 0)
-            // All Day only: a wallet whose moments are all in Dapper custody reads 0 on chain too,
-            // yet the queued walk's studio-index union fills it (live 11-30: 0 on chain → 6,415 in
-            // ~90 s). Re-read quietly — no "still reading" claim about a wallet that may be empty.
-            if (totalCount === 0 && chainTotal === 0 && collectionSlug === "nfl-all-day") {
-              chainPollRef.current = [20000, 45000, 90000].map(function(delay) {
-                return setTimeout(function() {
-                  if (lastSearchedRef.current !== trimmed) return
-                  fetchPaginatedMoments(trimmed, 1, sort, false)
-                    .then(function(r) {
-                      if (lastSearchedRef.current !== trimmed || r.totalCount === 0) return
-                      chainPollRef.current.forEach(function(t) { clearTimeout(t) })
-                      chainPollRef.current = []
-                      track("binder-first-read-filled", { collection: collectionSlug, total: r.totalCount, after_ms: delay, quiet: true })
-                    })
-                    .catch(function() {})
-                }, delay)
-              })
+            if (totalCount === 0 && chainTotal === 0) {
+              // All Day only: a wallet whose moments are all in Dapper custody reads 0 on chain too,
+              // yet the queued walk's studio-index union fills it (live 11-30: 0 on chain → 6,415 in
+              // ~90 s). Re-read quietly — no "still reading" claim about a wallet that may be empty.
+              if (collectionSlug === "nfl-all-day") followFirstRead(trimmed, sort, 0)
+              else setFirstRead(null)
             }
             if (totalCount === 0 && chainTotal > 0) {
+              setFirstRead({ total: chainTotal })
               setChainReadNote(
                 "Reading this wallet from the blockchain for the first time — it holds " +
                 chainTotal.toLocaleString("en-US") + " moment" + (chainTotal === 1 ? "" : "s") +
                 ". They will appear here in a minute or two; no need to search again."
               )
               track("binder-first-read-pending", { collection: collectionSlug, chain_total: chainTotal })
-              chainPollRef.current = [8000, 20000, 40000, 75000, 120000].map(function(delay, i, all) {
-                return setTimeout(function() {
-                  if (lastSearchedRef.current !== trimmed) return
-                  fetchPaginatedMoments(trimmed, 1, sort, false)
-                    .then(function(r) {
-                      if (lastSearchedRef.current !== trimmed) return
-                      if (r.totalCount > 0) {
-                        setChainReadNote("")
-                        chainPollRef.current.forEach(function(t) { clearTimeout(t) })
-                        chainPollRef.current = []
-                        track("binder-first-read-filled", { collection: collectionSlug, total: r.totalCount, after_ms: delay })
-                      } else if (i === all.length - 1) {
-                        setChainReadNote("We're still reading this wallet from the blockchain. Check back in a few minutes — the moments it holds are not lost, just not loaded yet.")
-                      }
-                    })
-                    .catch(function() {})
-                }, delay)
-              })
+              followFirstRead(trimmed, sort, chainTotal)
             }
             // (The client no longer echoes these rows to /api/wallet-cache:
             // /api/wallet-search persists them server-side, and the echo let a
@@ -1920,6 +1963,7 @@ function WalletMomentsBody() {
           ownerKey={ownerKey}
           input={input}
           ufcAptos={ufcAptosState}
+          firstRead={firstRead}
         />
 
         {/* 2026-11-17: the account ask at the moment a SIGNED-OUT visitor has just seen their
@@ -1994,7 +2038,7 @@ function WalletMomentsBody() {
             {/* allRows: a UFC wallet whose Moments are all on Aptos is not "no moments" (2026-11-26). */}
             {allRows.length > 0
               ? `Loaded ${allRows.length.toLocaleString("en-US")}${paginatedTotal > rows.length ? ` of ${(paginatedTotal + allRows.length - rows.length).toLocaleString("en-US")}` : ""} moment${(paginatedTotal > rows.length ? paginatedTotal : allRows.length) === 1 ? "" : "s"}`
-              : "Search finished — no moments to show for this wallet"}
+              : firstRead ? "Still reading this wallet" : "Search finished — no moments to show for this wallet"}
           </div>
         ) : null}
 
@@ -2078,6 +2122,7 @@ function WalletMomentsBody() {
           filteredRows={filteredRows}
           rowsCount={allRows.length}
           summary={summary}
+          stillReading={firstRead !== null}
           view={view}
           toggleExpanded={toggleExpanded}
           batchEditionStats={batchEditionStats}

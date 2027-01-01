@@ -6,6 +6,7 @@ import { isWalletAddress } from "@/lib/chains/flow/topshot-username-resolve"
 import { resolveToFlowAddress, UsernameLookupUnavailableError, usernameLookupUnavailableResponse } from "@/lib/chains/flow/flow-resolve"
 import { isSupportedAddress, isValidAddressForChain } from "@/lib/address"
 import { getCollectionByUuid, getCollectionUuid } from "@/lib/collections"
+import { isFirstReadInProgress } from "@/lib/wallet-search/first-read"
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -113,6 +114,9 @@ export async function GET(req: NextRequest) {
     p_collection_id: collectionId,
   }), "api/wallet-summary/get_wallet_edition_bid_total", BEST_OFFER_READ_BUDGET_MS)
     .then(function(r) { return r.error ? null : r.data }, function() { return null })
+  // 2026-12-31: asked BEFORE the summary is read, so a walk that finishes in between is still called
+  // unfinished (the next read corrects it) and never the other way round.
+  const firstRead = await isFirstReadInProgress(supabase, address, collectionId)
   const { data, error } = await boundedRead(supabase.rpc("get_wallet_summary", {
     p_wallet: address,
     p_collection_id: collectionId,
@@ -138,7 +142,7 @@ export async function GET(req: NextRequest) {
   // compute time, so a copy served stale still says when it was true. Only a success is ever stored:
   // a failure is apiErrorResponse (no-store), and an EMPTY summary (0 / absent total_moments, e.g. a
   // wallet whose backfill has not landed yet) is no-store too, so a zero can never be pinned at the edge.
-  const body = { ...withoutLockStateForChainsThatHaveNone(data, collectionId), ...offers, resolved_wallet: address }
+  const body = { ...withoutLockStateForChainsThatHaveNone(data, collectionId), ...offers, resolved_wallet: address, ...(firstRead ? { first_read: true } : {}) }
   return NextResponse.json(
     { ...body, generated_at: new Date().toISOString() },
     { headers: { "Cache-Control": walletSummaryCacheControl(body) } },
@@ -147,8 +151,13 @@ export async function GET(req: NextRequest) {
 
 export const WALLET_SUMMARY_CACHE_CONTROL = "public, s-maxage=300, stale-while-revalidate=21600"
 
-/** The edge-cache header for a SUCCESSFUL summary: public + long stale window, unless it is empty. */
+/**
+ * The edge-cache header for a SUCCESSFUL summary: public + long stale window, unless it is empty or
+ * the wallet's first walk is still landing. 2026-12-31: 6,200 of 10,603 Moments ($2,259 of $3,825) was
+ * pinned this way, and every visit for up to 6 h would have been shown it first.
+ */
 export function walletSummaryCacheControl(body: Record<string, unknown>): string {
+  if (body.first_read === true) return "no-store"
   const n = Number(body.total_moments)
   return Number.isFinite(n) && n > 0 ? WALLET_SUMMARY_CACHE_CONTROL : "no-store"
 }

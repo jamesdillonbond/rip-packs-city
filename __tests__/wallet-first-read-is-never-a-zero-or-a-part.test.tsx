@@ -1,0 +1,85 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi, afterEach } from "vitest"
+import { render, screen, cleanup } from "@testing-library/react"
+
+vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({}) }))
+
+import PortfolioSummary from "@/components/collection/PortfolioSummary"
+import { walletSummaryCacheControl } from "@/app/api/wallet-summary/route"
+import { isFirstReadInProgress, openWalkStart } from "@/lib/wallet-search/first-read"
+
+// 2026-12-31 — a collector posted "Ser….." over a binder reading "$0 · 0 Moments" for a wallet with
+// 10,603 All Day Moments. RPC was 1 s into its first walk of it.
+afterEach(cleanup)
+const ALL_DAY = "dee28451-5d62-409e-a1ad-a83f763ac070"
+const WALLET = "0x9a9e605a98ba8efd"
+const START = new Date(Date.now() - 40_000).toISOString()
+
+const totals = { totalFmv: 0, totalBestOffer: 0, lockedFmv: 0, unlockedFmv: 0, totalCount: 0, lockedCount: 0, unlockedCount: 0, spreadGap: 0, badgeCount: 0, confHigh: 0, confMedium: 0, confLow: 0, confNone: 0 }
+function card(over: Record<string, unknown>) {
+  const zero = { wallet_fmv: 0, unlocked_fmv: 0, unlocked_count: 0, locked_fmv: 0, locked_count: 0, cost_basis: 0, current_fmv: 0, pnl: 0, total_moments: 0 }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const props: any = { hasSearched: true, walletSummary: zero, walletTotalFmv: null, totals, paginatedTotal: 0, walletSummaryLoading: false, acquisitionStats: null, rows: [], costBasis: new Map(), nearCompleteSets: [], collectionSlug: "nfl-all-day", connectedWallet: null, ownerKey: "", input: "crypto_moon", ...over }
+  return render(<PortfolioSummary {...props} />)
+}
+
+describe("the value card during a first read", () => {
+  it("shows a dash and progress, not $0 and 0", () => {
+    card({ firstRead: { total: 8945 } })
+    expect(screen.getByTestId("binder-hero-value").textContent).toBe("—")
+    expect(screen.getByTestId("binder-stat-count").textContent).not.toMatch(/0/)
+    expect(screen.getByTestId("binder-stat-unlocked").textContent).not.toMatch(/\$0/)
+    expect(screen.getByTestId("binder-hero").textContent).toMatch(/Loading 0 \/ 8,945 moments/)
+  })
+  it("shows no part-read value either", () => {
+    card({ firstRead: { total: 8945 }, paginatedTotal: 5800, walletSummary: { wallet_fmv: 2345, unlocked_fmv: 0, unlocked_count: 0, locked_fmv: 0, locked_count: 0, cost_basis: 30, current_fmv: 28, pnl: -2, total_moments: 5800, stale_fmv: 86 } })
+    expect(screen.getByTestId("binder-hero-value").textContent).toBe("—")
+    expect(screen.getByTestId("binder-hero").textContent).toMatch(/Loading 5,800 \/ 8,945 moments·64%/)
+  })
+  it("control: a wallet that is known to be empty still reads $0", () => {
+    card({ firstRead: null })
+    expect(screen.getByTestId("binder-hero-value").textContent).toBe("$0")
+  })
+})
+
+describe("a part-read summary is never stored at the edge", () => {
+  it("no-store while the first read runs, cached otherwise", () => {
+    expect(walletSummaryCacheControl({ total_moments: 6200, first_read: true })).toBe("no-store")
+    expect(walletSummaryCacheControl({ total_moments: 10603 })).toMatch(/s-maxage=300/)
+  })
+})
+
+describe("isFirstReadInProgress", () => {
+  function client(runs: unknown, before: unknown, seen: string[] = []) {
+    const q = (answer: unknown) => {
+      const b: Record<string, unknown> = { then: (res: (v: unknown) => unknown) => Promise.resolve(answer).then(res) }
+      for (const m of ["select", "in", "gte", "eq", "order", "limit", "lt"]) b[m] = () => b
+      return b
+    }
+    return { from: (t: string) => { seen.push(t); return q(t === "pipeline_runs" ? runs : before) } }
+  }
+  const beat = { pipeline: "wallet-backfill-allday-heartbeat", started_at: START }
+  const done = { pipeline: "wallet-backfill-allday", started_at: START }
+  const none = { data: [], error: null }
+
+  it("true: a walk is open and nothing was cached before it", async () => {
+    expect(await isFirstReadInProgress(client({ data: [beat], error: null }, none), WALLET, ALL_DAY)).toBe(true)
+  })
+  it("false once the walk's terminal row lands", async () => {
+    expect(await isFirstReadInProgress(client({ data: [beat, done], error: null }, none), WALLET, ALL_DAY)).toBe(false)
+  })
+  it("false for a routine re-walk of a wallet already held", async () => {
+    expect(await isFirstReadInProgress(client({ data: [beat], error: null }, { data: [{ id: "x" }], error: null }), WALLET, ALL_DAY)).toBe(false)
+  })
+  it("false, never an error, when the look fails or the collection has no such walk", async () => {
+    expect(await isFirstReadInProgress(client({ data: null, error: { message: "x" } }, none), WALLET, ALL_DAY)).toBe(false)
+    expect(await isFirstReadInProgress({}, WALLET, ALL_DAY)).toBe(false)
+    const seen: string[] = []
+    expect(await isFirstReadInProgress(client(none, none, seen), WALLET, "constructor")).toBe(false)
+    expect(seen).toEqual([])
+  })
+  it("matches starts by instant, not by text", () => {
+    const t = "2027-01-01T02:02:25.045"
+    expect(openWalkStart([{ pipeline: "w-heartbeat", started_at: t + "Z" }, { pipeline: "w", started_at: t + "+00:00" }], "w")).toBeNull()
+  })
+})

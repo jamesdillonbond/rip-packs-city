@@ -230,6 +230,8 @@ export default function CollectionMomentTable(props: {
   ownerKey: string
   input: string
   hasSearched: boolean
+  /** The wallet's first read is still open: an empty list is "not read yet", never "holds nothing" (2026-12-31). */
+  stillReading?: boolean
   loading: boolean
   showDebug: boolean
   // Returns null when the sealed-pack read FAILED, a number when it answered.
@@ -250,7 +252,7 @@ export default function CollectionMomentTable(props: {
   const {
     isMobile, filteredRows, rowsCount, summary, view, toggleExpanded,
     batchEditionStats, costBasis, collectionSeriesMap, collectionSlug,
-    badgeCollectionId, connectedWallet, ownerKey, input, hasSearched,
+    badgeCollectionId, connectedWallet, ownerKey, input, hasSearched, stillReading,
     loading, showDebug, getPackCount, accent, ufcAptosStatus, ufcAptosDirect,
   } = props
   const router = useRouter()
@@ -287,6 +289,8 @@ export default function CollectionMomentTable(props: {
   // do. Not an error state and not the post-search "nothing here" claim above;
   // a third, honest state: nothing has been asked for yet.
   const notSearchedCopy = "Enter " + (isCandy ? "a Solana wallet address" : "a username or wallet") + " above to load its " + unitNoun + " here \u2014 free, no sign-in."
+
+  const stillReadingCopy = "Reading this wallet\u2026 its " + unitNoun + " will appear here."
 
   // Task 2: FMV Alert UI state
   const [alertOpenMomentId, setAlertOpenMomentId] = useState<string | null>(null)
@@ -339,7 +343,7 @@ export default function CollectionMomentTable(props: {
               // collector holding 500 moments that they hold none.
               <div className="rpc-table-empty">
                 {rows.length === 0
-                  ? (isUfcAptosBinder(collectionSlug) ? ufcBinderEmptyCopy(ufcAptosStatus ?? "none", ufcAptosDirect === true) : "No " + unitNoun + " found for this wallet on this collection.")
+                  ? stillReading ? stillReadingCopy : (isUfcAptosBinder(collectionSlug) ? ufcBinderEmptyCopy(ufcAptosStatus ?? "none", ufcAptosDirect === true) : "No " + unitNoun + " found for this wallet on this collection.")
                   : "No " + unitNoun + " match your current filters. Try adjusting the filters above."}
                 {rows.length === 0 && collectionSlug === "candy-mlb" ? <CandyWalletMovedNote /> : null}
               </div>
@@ -654,7 +658,7 @@ export default function CollectionMomentTable(props: {
                 <tr>
                   <td colSpan={15} className="rpc-table-empty">
                     {rows.length === 0
-                      ? (isUfcAptosBinder(collectionSlug) ? ufcBinderEmptyCopy(ufcAptosStatus ?? "none", ufcAptosDirect === true) : "No " + unitNoun + " found for this wallet on this collection.")
+                      ? stillReading ? stillReadingCopy : (isUfcAptosBinder(collectionSlug) ? ufcBinderEmptyCopy(ufcAptosStatus ?? "none", ufcAptosDirect === true) : "No " + unitNoun + " found for this wallet on this collection.")
                       : "No " + unitNoun + " match your current filters. Try adjusting the filters above."}
                     {rows.length === 0 && collectionSlug === "candy-mlb" ? <CandyWalletMovedNote /> : null}
                   </td>
