@@ -12,6 +12,9 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-01 · 12:44 PM PT — 📝 social — SingaporeTexan (Panini) → @singaporetexan added to X_HANDLES (Trevor, X draft session)
+- `scripts/social/x-draft.mjs` X_HANDLES + the confirmed-handles list in `docs/social/x-calendar.md`. Revert: `git revert` this commit (find it by message "social: tag SingaporeTexan").
+
 ### 2027-01-01 · 12:07 PM PT — 🖥 CODE — Share card: an All Day read with its locked Moments refused is settled again, and pricing that loses a lock is retried (Cowork cloud)
 
 - **Checked live** after `7bee933` (CI green): `0x8976af96c9ab0710` (3,835 Top Shot Moments) handed its finish to a continuation that took 9 s, and the first "finished" figure, $4,353, was final. 12 Top Shot walks since the deploy, 0 failed.

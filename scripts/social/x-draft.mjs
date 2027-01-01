@@ -218,6 +218,8 @@ export const X_HANDLES = {
   viciousfrenchie: "St1ngray2", // Panini — linked from their own Panini profile
   // Trevor, 12-24 (Mbappe Gold #8/10 big sale):
   kdmaiden: "khyattdesai", // Panini
+  // Trevor, 01-01 (Panini top sales since the Flawless World Cup drop):
+  singaporetexan: "singaporetexan", // Panini
 }
 function buyerLabel(name) {
   const h = X_HANDLES[String(name).toLowerCase()]
