@@ -1385,6 +1385,33 @@ const walletSearchSchema = z.object({
 // (as the Pinnacle/UFC wallet routes hardcode theirs) to avoid pulling the heavy
 // Cadence backfill module into this route's bundle. Collection UUIDs never change.
 const GOLAZOS_COLLECTION_UUID = "06248cc4-b85f-47cd-af67-1855d14acd75"
+const PINNACLE_COLLECTION_UUID = "7dd9dd11-e8b6-45c4-ac99-71331f959714"
+
+// 2026-12-31: Disney Pinnacle was refused here (400), and nothing else a signed-out visitor can reach queues
+// a Pinnacle walk, so a wallet RPC had never read showed "$0 · 0 Pins" for good (394 of 442 buyers in 60
+// days). Now queued like Golazos. `first_read` has the route name and price the pins too. A wallet too big
+// for one chain call takes minutes, so the global cap is far tighter than Golazos'.
+async function triggerPinnacleFirstRead(req: NextRequest, wallet: string): Promise<void> {
+  const token = process.env.INGEST_SECRET_TOKEN
+  if (!token) return
+  let origin: string
+  try {
+    origin = new URL(req.url).origin
+  } catch {
+    return
+  }
+  const verdict = await bumpAnonRates([
+    { bucket: "pinnacle_backfill:global", key: "*", limit: 40, windowSecs: 3600 },
+    { bucket: "pinnacle_backfill:wallet", key: wallet, limit: 1, windowSecs: 6 * 3600 },
+  ])
+  if (!verdict.allowed) return
+  await fetch(`${origin}/api/wallet-backfill-pinnacle`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ wallet, first_read: true }),
+    signal: AbortSignal.timeout(10_000),
+  }).catch(() => {})
+}
 
 // Fire-and-forget: warm wallet_moments_cache for a Golazos wallet we've never
 // indexed by kicking the collection's on-chain backfill walk (which owns the
@@ -1661,22 +1688,7 @@ export async function POST(req: NextRequest) {
     const isTopShot = !collection || collection === "nba-top-shot"
     const effectiveLeague = isTopShot ? (league ?? null) : null
 
-    // Collections with their own dedicated wallet routes shouldn't flow
-    // through here — the response shapes differ. Return an informative
-    // error that tells the UI which route to use instead. (This keeps
-    // wallet-search focused on Top Shot + AllDay without introducing
-    // shape drift for Pinnacle / Golazos / UFC.)
-    if (collection === "disney-pinnacle") {
-      return NextResponse.json(
-        {
-          rows: [],
-          summary: { totalMoments: 0, returnedMoments: 0, remainingMoments: 0 },
-          error: "Use /api/pinnacle-wallet for Disney Pinnacle wallet lookups.",
-          redirect: "/api/pinnacle-wallet",
-        } satisfies WalletSearchResponse & { redirect?: string },
-        { status: 400 }
-      )
-    }
+    // UFC has its own wallet route and its own response shape; say so rather than answer in this one.
     if (collection === "ufc") {
       return NextResponse.json(
         {
@@ -1688,7 +1700,9 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       )
     }
-    if (collection === "laliga-golazos") {
+    if (collection === "laliga-golazos" || collection === "disney-pinnacle") {
+      const isPinnacle = collection === "disney-pinnacle"
+      // Pinnacle takes the same path since 2026-12-31 (cache read, then a queued first read on a miss).
       // Golazos wallet analysis is served from wallet_moments_cache via the
       // shared get_wallet_moments_with_fmv RPC — the same source the collection
       // page's /api/collection-moments reads, mapped with the same
@@ -1715,11 +1729,11 @@ export async function POST(req: NextRequest) {
           p_player: null,
           p_series: null,
           p_tier: null,
-          p_collection_id: GOLAZOS_COLLECTION_UUID,
+          p_collection_id: isPinnacle ? PINNACLE_COLLECTION_UUID : GOLAZOS_COLLECTION_UUID,
         }
       )
       if (gErr) {
-        console.warn("[wallet-search] golazos wmc read failed:", gErr.message)
+        console.warn(`[wallet-search] ${isPinnacle ? "pinnacle" : "golazos"} wmc read failed:`, gErr.message)
         return NextResponse.json(
           {
             rows: [],
@@ -1743,7 +1757,7 @@ export async function POST(req: NextRequest) {
       // repeated lookup of a real wallet doesn't re-trigger the walk each call.
       // after(): the cap check is two DB round-trips; work left pending past the
       // response is not guaranteed to run on Vercel (2026-10-10 review).
-      if (gTotal === 0) after(() => triggerGolazosBackfill(req, gWallet))
+      if (gTotal === 0) after(() => (isPinnacle ? triggerPinnacleFirstRead(req, gWallet) : triggerGolazosBackfill(req, gWallet)))
 
       return NextResponse.json(
         {

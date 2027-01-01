@@ -147,6 +147,7 @@ function WalletMomentsBody() {
   // Set while this wallet's first read is open (total: the chain's count, null until known); the card
   // then shows "—" and progress, never a zero or a part-read sum.
   const [firstRead, setFirstRead] = useState<{ total: number | null } | null>(null)
+  const unitWord = getEntityLabels(collectionSlug).units.toLowerCase() // "pins" on Pinnacle, never "moments"
   const [summary, setSummary] = useState<WalletSearchResponse["summary"]>()
   // VIEW state (filter/sort/expand/modal controls) lives in one reducer so the
   // filter bar + moment table can extract with a single {view, dispatchView}
@@ -850,7 +851,7 @@ function WalletMomentsBody() {
   function followFirstRead(trimmed: string, sort: string, expected: number | null) {
     const quiet = expected === 0
     chainPollRef.current.forEach(function(t) { clearTimeout(t) })
-    const delays = quiet ? [4000, 9000, 20000, 45000, 90000, 150000] : [8000, 20000, 40000, 75000, 120000, 180000, 240000, 300000]
+    const delays = quiet ? [4000, 9000, 20000, 45000, 90000, 150000, 240000, 360000] : [8000, 20000, 40000, 75000, 120000, 180000, 240000, 300000]
     let busy = false
     let sawWalk = false
     let idleLooks = 0
@@ -893,9 +894,9 @@ function WalletMomentsBody() {
           return
         }
         if (r.totalCount > 0) {
-          setChainReadNote("Still reading this wallet for the first time — " + r.totalCount.toLocaleString("en-US") + " moments in so far. Its value appears when the read finishes; no need to search again.")
+          setChainReadNote("Still reading this wallet for the first time — " + r.totalCount.toLocaleString("en-US") + " " + unitWord + " in so far. Its value appears when the read finishes; no need to search again.")
         }
-        if (last) setChainReadNote("We're still reading this wallet from the blockchain. Check back in a few minutes — the moments it holds are not lost, just not loaded yet.")
+        if (last) setChainReadNote("We're still reading this wallet from the blockchain. Check back in a few minutes — the " + unitWord + " it holds are not lost, just not loaded yet.")
       } catch {
         if (last && quiet && lastSearchedRef.current === trimmed) setFirstRead(null)
       } finally {
@@ -1231,7 +1232,7 @@ function WalletMomentsBody() {
       setHasSearched(true)
       console.log("[collection] paginated API returned page 1, total_count=" + totalCount)
 
-      const asksChain = !!trimmed && collectionSlug !== "ufc" && collectionSlug !== "disney-pinnacle" && collectionObj?.dbChain !== "solana"
+      const asksChain = !!trimmed && collectionSlug !== "ufc" && collectionObj?.dbChain !== "solana"
       // Nothing cached and the chain not heard from yet: that is not a zero (2026-12-31).
       if (totalCount === 0 && asksChain) setFirstRead({ total: null })
 
@@ -1247,15 +1248,13 @@ function WalletMomentsBody() {
           return
         }
         setFirstRead(function(prev) { return prev ?? { total: null } })
-        setChainReadNote("Still reading this wallet for the first time — " + totalCount.toLocaleString("en-US") + " moments in so far. Its value appears when the read finishes; no need to search again.")
+        setChainReadNote("Still reading this wallet for the first time — " + totalCount.toLocaleString("en-US") + " " + unitWord + " in so far. Its value appears when the read finishes; no need to search again.")
         followFirstRead(trimmed, sort, null)
       })
 
       // Secondary: call wallet-search for summary stats only (total FMV, locked/unlocked counts)
       // This runs in parallel as a background fetch — does NOT block the moment display.
       // Skipped for UFC: wallet-search is driven by Top Shot GQL and has no UFC path.
-      // Skipped for Disney Pinnacle: the route refuses it (4xx, "use
-      // /api/pinnacle-wallet"), so the call could only ever fail.
       // Skipped for a Solana collection (Candy, 2026-12-06): the route answers a base58 address 400, so
       // every Candy binder load made one failing request. Its totals come from /api/wallet-summary.
       if (asksChain) {
@@ -1280,7 +1279,8 @@ function WalletMomentsBody() {
               // All Day: a wallet whose moments are all in Dapper custody reads 0 on chain too,
               // yet the queued walk's studio-index union fills it (live 11-30: 0 on chain → 6,415 in
               // ~90 s). Re-read quietly — no "still reading" claim about a wallet that may be empty.
-              if (collectionSlug === "nfl-all-day" || collectionSlug === "laliga-golazos") followFirstRead(trimmed, sort, 0)
+              // Pinnacle: the same, and its walk also names and prices the pins before it counts as finished.
+              if (collectionSlug === "nfl-all-day" || collectionSlug === "laliga-golazos" || collectionSlug === "disney-pinnacle") followFirstRead(trimmed, sort, 0)
               else setFirstRead(null)
             }
             if (totalCount === 0 && chainTotal > 0) {

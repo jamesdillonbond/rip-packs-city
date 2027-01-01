@@ -266,3 +266,36 @@ describe("POST /api/wallet-search — Golazos backfill trigger is deduped", () =
     vi.unstubAllGlobals()
   })
 })
+
+// 2026-12-31: Pinnacle was refused here (400), so nothing a signed-out visitor can reach ever read a new wallet.
+describe("POST /api/wallet-search — Disney Pinnacle reads the cache and queues a first read", () => {
+  const flush = () => new Promise((r) => setTimeout(r, 0))
+  const run = async (slug: string, input: string, rpc: unknown) => {
+    process.env.INGEST_SECRET_TOKEN = "t"
+    ;(globalThis as any).__rateError = false
+    const fetchSpy = vi.fn(async () => new Response("{}"))
+    vi.stubGlobal("fetch", fetchSpy)
+    state.rpc = { data: [rpc], error: null }
+    const res = await POST(req({ input, collection: slug }))
+    await flush()
+    await flush()
+    vi.unstubAllGlobals()
+    return { res, calls: fetchSpy.mock.calls as any[][] }
+  }
+
+  it("an unread wallet queues ONE walk that names and prices its pins", async () => {
+    ;(globalThis as any).__rate = {}
+    const a = await run("disney-pinnacle", ADDR, { moments: [], total_count: 0 })
+    expect(a.res.status).toBe(200)
+    expect(a.calls).toHaveLength(1)
+    expect(String(a.calls[0][0])).toBe("https://t/api/wallet-backfill-pinnacle")
+    expect(JSON.parse(a.calls[0][1].body)).toEqual({ wallet: ADDR, first_read: true })
+    expect((await run("pinnacle", ADDR, { moments: [], total_count: 0 })).calls).toHaveLength(0)
+  })
+  it("a wallet already held is served from the cache and queues nothing", async () => {
+    ;(globalThis as any).__rate = {}
+    const { res, calls } = await run("disney-pinnacle", ADDR, { moments: [moment()], total_count: 1 })
+    expect((await res.json()).summary.totalMoments).toBe(1)
+    expect(calls).toHaveLength(0)
+  })
+})

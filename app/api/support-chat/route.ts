@@ -3290,6 +3290,17 @@ async function executeToolInner(
         return JSON.stringify({ status: "error", wallet: walletKey, message: data?.error ? String(data.error) : `The wallet lookup failed (HTTP ${res.status}). Say the check failed; do NOT say the wallet is empty.` });
       }
       const moments = data.moments || data.rows || [];
+      // 2026-12-31: for these two the look-up reads only RPC's cache and queues the first chain read, so its 0 is
+      // "not read yet", never the owned count the note below would call it.
+      if (moments.length === 0 && (effectiveCollectionId === "laliga-golazos" || effectiveCollectionId === "disney-pinnacle")) {
+        return JSON.stringify({
+          status: "not_indexed",
+          wallet: walletKey,
+          collection: effectiveCollectionId,
+          message: "RPC is reading this wallet for the first time. Say that, and to open the binder link or ask again in a few minutes; do NOT say the wallet is empty.",
+          collection_url: `/${effectiveCollectionId}/collection?wallet=${encodeURIComponent(walletKey)}`,
+        });
+      }
       // Sum only the moments that carry an FMV and say how many did — an
       // unpriced moment is unknown, not $0.
       const priced = moments.filter((m: any) => Number(m.fmv) > 0);

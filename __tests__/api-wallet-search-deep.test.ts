@@ -550,14 +550,6 @@ describe("POST /api/wallet-search — pre-walk dispatch", () => {
     expect(body.rows).toHaveLength(0)
   })
 
-  it("redirects a Disney Pinnacle lookup to its dedicated route", async () => {
-    install(baseFixtures())
-    const res = await POST(post({ input: WALLET, collection: "pinnacle" }))
-    expect(res.status).toBe(400)
-    const body = await res.json()
-    expect(body.redirect).toBe("/api/pinnacle-wallet")
-    expect(body.error).toContain("/api/pinnacle-wallet")
-  })
 })
 
 // 2026-10-23: getCollectionIdForSlug's module-level cache stored the null a

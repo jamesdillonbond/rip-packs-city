@@ -45,11 +45,6 @@ describe("POST /api/wallet-search — pre-resolution guards", () => {
     const res = await POST(req({ input: "0xbd94cade097e50ac", collection: "not-real" }))
     expect(res.status).toBe(400)
   })
-  it("400s and redirects Pinnacle lookups to /api/pinnacle-wallet", async () => {
-    const res = await POST(req({ input: "0xbd94cade097e50ac", collection: "disney-pinnacle" }))
-    expect(res.status).toBe(400)
-    expect((await res.json()).redirect).toBe("/api/pinnacle-wallet")
-  })
   it("400s and redirects UFC lookups to /api/ufc-wallet-scan", async () => {
     const res = await POST(req({ input: "0xbd94cade097e50ac", collection: "ufc" }))
     expect(res.status).toBe(400)

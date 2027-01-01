@@ -509,13 +509,16 @@ describe("CollectionTabClient — a failed wallet read must not read as an empty
   })
 
   // 2026-12-31: Golazos' look-up reads only the cache, so a never-read wallet settled on "$0 · 0 Moments".
+  // Pinnacle never asked at all: nothing queued its walk.
   it.each([
-    { holds: 34, what: "holding Moments fills" },
-    { holds: 0, what: "holding none settles on its real zero" },
-  ])("Golazos: a never-read wallet $what, and shows no zero while the walk is open", async ({ holds }) => {
+    { slug: "laliga-golazos", holds: 34, what: "holding Moments fills" },
+    { slug: "laliga-golazos", holds: 0, what: "holding none settles on its real zero" },
+    { slug: "disney-pinnacle", holds: 34, what: "holding Pins fills" },
+    { slug: "disney-pinnacle", holds: 0, what: "holding none settles on its real zero" },
+  ])("$slug: a never-read wallet $what, and shows no zero while the walk is open", async ({ slug, holds }) => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
-      PARAMS.collection = "laliga-golazos"
+      PARAMS.collection = slug
       searchParams = new URLSearchParams("wallet=0xc4ab4a06ade1fd0f")
       let total = 0
       let walking = true
@@ -550,6 +553,22 @@ describe("CollectionTabClient — a failed wallet read must not read as an empty
       PARAMS.collection = "nba-top-shot"
       sessionStorage.clear()
       vi.useRealTimers()
+    }
+  })
+
+  it("Pinnacle: a part-read wallet is counted in pins, never moments", async () => {
+    PARAMS.collection = "disney-pinnacle"
+    try {
+      searchParams = new URLSearchParams("wallet=0x69a1a8fac11d14c0")
+      momentsResponse = () => json(200, { moments: [MOMENT()], wallet: "0x69a1a8fac11d14c0", page: 1, total_count: 2000, total_pages: 40 })
+      const base = fetchMock.getMockImplementation()! as (input: unknown, init?: unknown) => Promise<Response>
+      fetchMock.mockImplementation(async (input: unknown, init?: unknown) =>
+        String(input).startsWith("/api/wallet-summary") ? json(200, { wallet_fmv: 0, total_moments: 2000, first_read: true }) : base(input, init))
+      render(<CollectionTabClient />)
+      expect((await screen.findByTestId("binder-chain-read-note")).textContent).toMatch(/2,000 pins in so far/)
+    } finally {
+      PARAMS.collection = "nba-top-shot"
+      sessionStorage.clear()
     }
   })
 
