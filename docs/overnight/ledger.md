@@ -12,6 +12,9 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-01 · 1:34 PM PT — 📝 docs — X rookie top-10 post archived (Trevor posted 1:30 PM PT)
+- `docs/social/posts/2027-01-01-rookie-top10/` (README + posted image): Origins-standard art and low asks, all verified on Top Shot 1:27 PM PT. Revert: git rm the folder.
+
 ### 2027-01-01 · 1:25 PM PT — 🖥 CODE — A Share card's "Total" is checked against sales and burns, not a flat 10 % (Cowork cloud; Trevor "Keep going")
 
 - **Why:** the card called a collection whole while it held 90 % of what its last finished read found. Stored rows leave between reads only when sold (`sync_wmc_sold_away`, logged), burned (`pinnacle_burn_events`) or expired, so the gap can be explained exactly.
