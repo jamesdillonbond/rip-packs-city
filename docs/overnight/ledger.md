@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-01 · 9:09 AM PT — 🖥 CODE — Opening Analytics no longer loads 31 collectors' share pages in the background (Claude Code cloud; Trevor: "Keep going")
+
+- **Why.** `/api/collection-snapshot` passed its 20 s limit three times at 8:41 AM PT. The edge log shows 31 snapshot reads in that minute, and the Vercel request log shows why: one browser on Analytics asked for 31 different `/share/<wallet>` pages, unclicked. Next preloads every visible link, and Top Buyers and Whales list the biggest wallets there are. The same wallets were asked for at 10:22 AM PT on 12-31 (25 reads, up to 30 s). The two bursts hold 9 of the day's 12 reads over 10 s.
+- **Shipped.** `prefetch={false}` on all 24 links to `/share/<wallet>` and `/analytics/wallets/<wallet>` in 15 files. A tree-walk test fails on any new one. A click now waits for the page's loading frame instead of having it ready.
+- **This is part of #228,** closed 11-23 as "a cold read under load": some of that load was ours.
+- **Read next.** Edge logs, `/rest/v1/rpc/get_wallet_collection_snapshot` by minute: no minute with 20 or more calls.
+- **Also looked at.** The MFL listing board (overnight queue item 1) passed 8 s three times since midnight, all background refreshes; visitors keep the stored copy. The 7:54 to 7:59 AM PT red `Migration parity` and `DB pin staleness` were `20270101080752`, applied before its file was pushed; the file is on `main` since 8:15.
+- **Revert.** `git revert` the commit "Stop preloading every wallet page an Analytics table lists".
+
 ### 2027-01-01 · 8:37 AM PT — 🖥 CODE — Follow-up: a part-stored wallet no longer shows its small total for the two seconds before the chain answers (Cowork cloud; Trevor "Yes")
 
 - **Checked live** (390 px, signed out) after `3f1b594`: a wallet stored at 153 of 5,471 Moments went to "—", counted up, and finished whole at 5,471 / $4,841 (was $61). But "$61 · 153" stood for about 2 s first, and again on a reload.
