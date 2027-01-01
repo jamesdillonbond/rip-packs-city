@@ -4759,6 +4759,18 @@ const PINS = [
     migration: "supabase/migrations/20261125154323_audit_20261125_candy_owner_moved_clear_bounded_to_returned_asks.sql",
   },
   {
+    // Added 2026-12-31: a drop's cards match editions by name in any case, never by pattern; an unmatched card has no price.
+    fn: "get_pack_drop_pricing",
+    test: "supabase/tests/get_pack_drop_pricing.sql",
+    migration: "supabase/migrations/20270101032819_audit_20261231_pack_drop_pricing_joins_by_name.sql",
+  },
+  {
+    // Added 2026-12-31: rows and cursor move together, and a refused window is never raised as a code the API re-runs.
+    fn: "ingest_pinnacle_burns",
+    test: "supabase/tests/pinnacle_burn_events.sql",
+    migration: "supabase/migrations/20270101031727_audit_20261231_pinnacle_burns_refusal_is_final.sql",
+  },
+  {
     // Added 2026-12-24: what the Pinnacle burning did to cheap pins. Bought-and-burned is the SAME wallet, after the buy;
     // a pin with no ask now is unlisted, never a price; Starter, Legendary and Genesis pins are in no ask count.
     fn: "get_pinnacle_burn_market",

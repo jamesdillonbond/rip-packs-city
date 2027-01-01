@@ -52,10 +52,11 @@ import { fetchUnderpricedSerialsDefault } from "@/lib/insights/underpriced-seria
 import { fetchAllDayScarcityDefault } from "@/lib/insights/allday-scarcity-default"
 import { fetchSetSqueezeDefault } from "@/lib/insights/set-squeeze-default"
 import { bearerMatches } from "@/lib/auth/bearer-secret"
+import { runInLanes } from "@/lib/cron/run-in-lanes"
 import { warmCollectionStatsSeeds, type SeedWarmResult } from "@/lib/collection-stats/seed-warm"
 
 export const dynamic = "force-dynamic"
-export const maxDuration = 60
+export const maxDuration = 180
 
 const PIPELINE_NAME = "refresh-insights-cache"
 
@@ -64,8 +65,7 @@ const PIPELINE_NAME = "refresh-insights-cache"
 // nobody is waiting on. 2026-12-26: that read ran past 8 s here 13 times in 23 hours, each time leaving a
 // drop still being opened without its supply line in the stored board. On the runs where it failed the
 // read began 4 to 7 s in (its failure line came 12.3 to 14.9 s after the request began), so one that uses
-// all of this ends by about 27 s. Every board is built side by side, so the run is as long as its slowest
-// part: the longest of the 192 runs before this was 32.0 s. Keep it at or under half of `maxDuration`
+// all of this ends by about 27 s. It starts first (STARTS_FIRST below). Keep it at or under half of `maxDuration`
 // (pinned in __tests__/drops-board-as-of-wait.test.ts).
 const DROPS_AS_OF_WAIT_MS = 20_000
 
@@ -76,6 +76,19 @@ const DROPS_AS_OF_WAIT_MS = 20_000
 // itself. The reads begin when the run does, so one that uses all of this ends by about 21 s. Same ceiling
 // as the wait above: at or under half of `maxDuration` (pinned in __tests__/mfl-ladders-job-wait.test.ts).
 const MFL_LADDERS_WAIT_MS = 20_000
+
+// How many boards are built at once (2026-12-31). Until then all of them started in the same second, 25 boards
+// and about 45 database reads, four times an hour. Over the 7 hours to 7 PM PT that day a visitor's read was
+// about four times as likely to take over 3 s in the minutes this job runs (:07, :22, :52) as in an average
+// minute, and the boards slowed each other: reads of 1 to 2 s on their own took 8 s here. Nobody waits on this
+// job, so it can take longer. After LANES_OPEN_AFTER_MS whatever is still waiting starts at once, so a slow
+// spell costs the last boards at most that long (snapshots are fresh for 20 minutes, the tick is 15).
+const LANES = 5
+const LANES_OPEN_AFTER_MS = 40_000
+
+// The boards with a long wait inside them, above. They start when the run does, which is what the waits assume,
+// and the two MFL ones must be in flight together to share one read of the ladders.
+const STARTS_FIRST: readonly BoardCacheKey[] = ["drops", "mfl-player-prices", "mfl-player-comps"]
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const BUILDERS: Record<BoardCacheKey, () => Promise<any>> = {
@@ -124,8 +137,8 @@ async function run(request: NextRequest) {
   const startedAt = new Date().toISOString()
   const startedMs = Date.now()
 
-  // Warm every board in parallel so one slow view can't serialize the others; each
-  // warmBoard is self-contained and never throws.
+  // Warm the boards a few at a time (LANES); each warmBoard is self-contained and never
+  // throws, so one slow view holds one lane and no more.
   //
   // A board with `warmEveryMs` (panini-boards, hourly) is skipped while its
   // snapshot is younger than that interval. Its age is read first; an UNKNOWN age
@@ -140,10 +153,17 @@ async function run(request: NextRequest) {
     }).map((b) => b.key),
   )
   // 2026-12-26: beside the boards, the collection Overview pages' stored first frames
-  // (lib/collection-stats/seed-warm.ts): a few due collections a tick, side by side with the boards so the
-  // run is no longer than its slowest part.
+  // (lib/collection-stats/seed-warm.ts): a few due collections a tick, side by side with the boards.
+  const due = WARM_BOARDS.filter(({ key }) => !notDue.has(key))
+  const queue = [
+    ...due.filter(({ key }) => STARTS_FIRST.includes(key)),
+    ...due.filter(({ key }) => !STARTS_FIRST.includes(key)),
+  ]
   const [results, seeds] = await Promise.all([
-    Promise.all(WARM_BOARDS.filter(({ key }) => !notDue.has(key)).map(({ key }) => warmBoard(key, BUILDERS[key]))),
+    runInLanes(
+      queue.map(({ key }) => () => warmBoard(key, BUILDERS[key])),
+      { lanes: LANES, openAfterMs: LANES_OPEN_AFTER_MS },
+    ),
     warmSeedsSafely(),
   ])
 

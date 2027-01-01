@@ -9,7 +9,7 @@
 //
 // HOW MUCH PER TICK. A row is due once it is an hour old, and at most `perTick` due rows are refreshed in one
 // tick (never-stored first, then oldest), so the reads spread over the hour's ticks and one tick adds
-// a bounded amount to a job with a 60 s limit: `perTick` reads side by side, each under the 8 s read bound.
+// a bounded amount to a job with a 180 s limit: `perTick` reads side by side, each under the 8 s read bound.
 // `perTick` is sized so three ticks cover the whole population, which leaves the fourth as slack.
 //
 // WHAT IS WRITTEN. Only a COMPLETE read (seed-store.ts `isCompleteStats`). A read that failed, an unknown
