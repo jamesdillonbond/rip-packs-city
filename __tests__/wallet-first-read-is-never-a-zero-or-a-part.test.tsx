@@ -83,3 +83,15 @@ describe("isFirstReadInProgress", () => {
     expect(openWalkStart([{ pipeline: "w-heartbeat", started_at: t + "Z" }, { pipeline: "w", started_at: t + "+00:00" }], "w")).toBeNull()
   })
 })
+
+describe("every walk a look-up can queue is one the first-read check knows", () => {
+  it("names the pipeline each walk route logs under", async () => {
+    const { readFileSync } = await import("node:fs")
+    const { WALK_PIPELINE_BY_COLLECTION } = await import("@/lib/wallet-search/first-read")
+    const search = readFileSync("app/api/wallet-search/route.ts", "utf8")
+    const queued = [...search.matchAll(/\/api\/(wallet-backfill[a-z-]*)`/g)].map((m) => m[1]).sort()
+    expect(queued.length).toBeGreaterThan(0)
+    expect(Object.values(WALK_PIPELINE_BY_COLLECTION).sort()).toEqual(queued)
+    for (const name of queued) expect(readFileSync(`app/api/${name}/route.ts`, "utf8")).toContain(`"${name}"`)
+  })
+})

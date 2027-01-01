@@ -394,7 +394,7 @@ describe("CollectionTabClient — a failed wallet read must not read as an empty
       await screen.findByTestId("binder-chain-read-note")
       const card = () => screen.getByTestId("portfolio").getAttribute("data-first-read")
       expect(card()).toBe(JSON.stringify({ total: 8945 }))
-      expect(screen.getByTestId("moment-table").getAttribute("data-still-reading")).toBe("true")
+      expect(screen.getByTestId("moment-table").getAttribute("data-still-reading")).toBe("reading")
 
       total = 5800
       await act(async () => { await vi.advanceTimersByTimeAsync(8500) })
@@ -504,6 +504,51 @@ describe("CollectionTabClient — a failed wallet read must not read as an empty
       expect(screen.queryByTestId("binder-chain-read-note")).toBeNull()
     } finally {
       PARAMS.collection = "nba-top-shot"
+      vi.useRealTimers()
+    }
+  })
+
+  // 2026-12-31: Golazos' look-up reads only the cache, so a never-read wallet settled on "$0 · 0 Moments".
+  it.each([
+    { holds: 34, what: "holding Moments fills" },
+    { holds: 0, what: "holding none settles on its real zero" },
+  ])("Golazos: a never-read wallet $what, and shows no zero while the walk is open", async ({ holds }) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      PARAMS.collection = "laliga-golazos"
+      searchParams = new URLSearchParams("wallet=0xc4ab4a06ade1fd0f")
+      let total = 0
+      let walking = true
+      momentsResponse = () => json(200, { moments: total ? [MOMENT()] : [], wallet: "0xc4ab4a06ade1fd0f", page: 1, total_count: total, total_pages: total ? 1 : 0 })
+      const base = fetchMock.getMockImplementation()! as (input: unknown, init?: unknown) => Promise<Response>
+      fetchMock.mockImplementation(async (input: unknown, init?: unknown) => {
+        const url = String(input)
+        if (url.startsWith("/api/wallet-search")) return json(200, { rows: [], summary: { totalMoments: 0, returnedMoments: 0, remainingMoments: 0 } })
+        if (url.startsWith("/api/wallet-summary")) return json(200, { wallet_fmv: total, total_moments: total, ...(walking ? { first_read: true } : {}) })
+        return base(input, init)
+      })
+      render(<CollectionTabClient />)
+      const card = () => screen.getByTestId("portfolio").getAttribute("data-first-read")
+      await waitFor(() => expect(screen.getByTestId("moment-table").getAttribute("data-still-reading")).toBe("checking"))
+      await act(async () => { await vi.advanceTimersByTimeAsync(9500) })
+      expect(card()).toBe(JSON.stringify({ total: null }))
+      expect(screen.queryByTestId("binder-chain-read-note")).toBeNull()
+
+      walking = false
+      total = holds
+      await act(async () => { await vi.advanceTimersByTimeAsync(11000) })
+      if (holds > 0) {
+        await waitFor(() => expect(card()).toBe("null"))
+        expect(screen.getByTestId("moment-table").getAttribute("data-rows")).toBe("1")
+      } else {
+        // One idle look is not enough: a walk takes a moment to log its start.
+        expect(card()).toBe(JSON.stringify({ total: null }))
+        await act(async () => { await vi.advanceTimersByTimeAsync(25000) })
+        await waitFor(() => expect(card()).toBe("null"))
+      }
+    } finally {
+      PARAMS.collection = "nba-top-shot"
+      sessionStorage.clear()
       vi.useRealTimers()
     }
   })

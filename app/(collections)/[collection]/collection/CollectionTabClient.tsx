@@ -845,14 +845,15 @@ function WalletMomentsBody() {
 
   // 2026-12-31 — follow a wallet's first read until the WALK says it is finished (wallet-summary's
   // `first_read`), not until the first rows land: a 10,603-Moment wallet was called loaded at 5,800.
-  // `expected`: the chain's count; null when not known. 0 = quiet: nothing is claimed while All Day's
-  // custody index is checked.
+  // `expected`: the chain's count; null when not known. 0 = quiet: the wallet may well be empty (All Day custody;
+  // Golazos, whose look-up gives no count), so the card waits at "—" and claims nothing until the walk ends.
   function followFirstRead(trimmed: string, sort: string, expected: number | null) {
     const quiet = expected === 0
     chainPollRef.current.forEach(function(t) { clearTimeout(t) })
-    const delays = quiet ? [20000, 45000, 90000] : [8000, 20000, 40000, 75000, 120000, 180000, 240000, 300000]
+    const delays = quiet ? [4000, 9000, 20000, 45000, 90000, 150000] : [8000, 20000, 40000, 75000, 120000, 180000, 240000, 300000]
     let busy = false
     let sawWalk = false
+    let idleLooks = 0
     function stop() {
       chainPollRef.current.forEach(function(t) { clearTimeout(t) })
       chainPollRef.current = []
@@ -863,8 +864,19 @@ function WalletMomentsBody() {
       try {
         const r = await fetchPaginatedMoments(trimmed, 1, sort, false, true)
         if (lastSearchedRef.current !== trimmed) return
-        const reading = r.totalCount > 0 ? await loadWalletSummary(trimmed, true) : null
+        const reading = r.totalCount > 0 || quiet ? await loadWalletSummary(trimmed, true) : null
         if (lastSearchedRef.current !== trimmed) return
+        if (reading === true) rememberFirstRead(collectionSlug, trimmed, expected || null)
+        // Nothing held and no walk open: a real zero. Two looks in a row, since a walk takes a moment to log its start.
+        if (quiet && r.totalCount === 0) {
+          idleLooks = reading === false ? idleLooks + 1 : 0
+          if (idleLooks >= 2 || (last && reading !== true)) {
+            stop()
+            setFirstRead(null)
+            forgetFirstRead(collectionSlug, trimmed)
+            return
+          }
+        }
         // Far short of the chain's count and no walk seen yet: it has not started, so that is not "finished". Once one
         // was seen open and has closed, what it loaded is the answer, short or not.
         if (reading === true) sawWalk = true
@@ -883,8 +895,7 @@ function WalletMomentsBody() {
         if (r.totalCount > 0) {
           setChainReadNote("Still reading this wallet for the first time — " + r.totalCount.toLocaleString("en-US") + " moments in so far. Its value appears when the read finishes; no need to search again.")
         }
-        if (last && quiet && r.totalCount === 0) setFirstRead(null)
-        else if (last) setChainReadNote("We're still reading this wallet from the blockchain. Check back in a few minutes — the moments it holds are not lost, just not loaded yet.")
+        if (last) setChainReadNote("We're still reading this wallet from the blockchain. Check back in a few minutes — the moments it holds are not lost, just not loaded yet.")
       } catch {
         if (last && quiet && lastSearchedRef.current === trimmed) setFirstRead(null)
       } finally {
@@ -1265,10 +1276,11 @@ function WalletMomentsBody() {
             // The server queued the walk (wallet-search after()); followFirstRead re-reads on a backoff.
             const chainTotal = Number(json.summary?.totalMoments ?? 0)
             if (totalCount === 0 && chainTotal === 0) {
-              // All Day only: a wallet whose moments are all in Dapper custody reads 0 on chain too,
+              // Golazos (2026-12-31): the look-up reads only the cache and queues the walk, so this 0 is "not read yet".
+              // All Day: a wallet whose moments are all in Dapper custody reads 0 on chain too,
               // yet the queued walk's studio-index union fills it (live 11-30: 0 on chain → 6,415 in
               // ~90 s). Re-read quietly — no "still reading" claim about a wallet that may be empty.
-              if (collectionSlug === "nfl-all-day") followFirstRead(trimmed, sort, 0)
+              if (collectionSlug === "nfl-all-day" || collectionSlug === "laliga-golazos") followFirstRead(trimmed, sort, 0)
               else setFirstRead(null)
             }
             if (totalCount === 0 && chainTotal > 0) {
@@ -2131,7 +2143,7 @@ function WalletMomentsBody() {
           filteredRows={filteredRows}
           rowsCount={allRows.length}
           summary={summary}
-          stillReading={firstRead !== null}
+          stillReading={firstRead === null ? null : firstRead.total ? "reading" : "checking"}
           view={view}
           toggleExpanded={toggleExpanded}
           batchEditionStats={batchEditionStats}

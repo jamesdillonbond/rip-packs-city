@@ -231,7 +231,7 @@ export default function CollectionMomentTable(props: {
   input: string
   hasSearched: boolean
   /** The wallet's first read is still open: an empty list is "not read yet", never "holds nothing" (2026-12-31). */
-  stillReading?: boolean
+  stillReading?: "reading" | "checking" | null
   loading: boolean
   showDebug: boolean
   // Returns null when the sealed-pack read FAILED, a number when it answered.
@@ -290,7 +290,10 @@ export default function CollectionMomentTable(props: {
   // a third, honest state: nothing has been asked for yet.
   const notSearchedCopy = "Enter " + (isCandy ? "a Solana wallet address" : "a username or wallet") + " above to load its " + unitNoun + " here \u2014 free, no sign-in."
 
-  const stillReadingCopy = "Reading this wallet\u2026 its " + unitNoun + " will appear here."
+  // "checking": the wallet may hold none, so nothing is promised.
+  const stillReadingCopy = stillReading === "checking"
+    ? "Checking this wallet for " + unitNoun + "\u2026"
+    : "Reading this wallet\u2026 its " + unitNoun + " will appear here."
 
   // Task 2: FMV Alert UI state
   const [alertOpenMomentId, setAlertOpenMomentId] = useState<string | null>(null)

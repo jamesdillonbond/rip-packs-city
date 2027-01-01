@@ -15,6 +15,8 @@
 export const WALK_PIPELINE_BY_COLLECTION: Record<string, string> = {
   "95f28a17-224a-4025-96ad-adf8a4c63bfd": "wallet-backfill",
   "dee28451-5d62-409e-a1ad-a83f763ac070": "wallet-backfill-allday",
+  // 2026-12-31: Golazos' look-up gives no chain count, so an open walk is the only sign the 0 is unread.
+  "06248cc4-b85f-47cd-af67-1855d14acd75": "wallet-backfill-golazos",
 }
 
 /** Just over the longest walk route's maxDuration (600 s); an older open heartbeat is a killed walk. */
