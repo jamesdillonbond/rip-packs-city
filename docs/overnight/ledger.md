@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-01 · 10:49 AM PT — 🖥 CODE — A collection still being read again is never part of a "Total" on the share card (Cowork cloud)
+
+- **Checked live** after `b3e82c5` (CI green): a new wallet finished in 44 s with its All Day priced ($74.94 for 42 Moments) and read "Total"; three wallets whose locked All Day Moments Dapper refused settled at once on "Collection FMV" with the note.
+- **Found in the same check:** `0x92c94e3504a17e62` said it was complete at 2,400 of 2,552 Top Shot Moments. Its rows had expired, its older finished-read record had not, and the card allows 10 % for sales since. The short answer was then CDN-cached (5 min, then stale once).
+- **Shipped:** `readFinishedReads` asks first whether Top Shot or All Day is being read from nothing right now (`isFirstReadInProgress`); if so the older record does not count. One planted fault caught; 5,905 guard and affected tests passed. A part-stored wallet's re-read can still settle up to 10 % early.
+- **Revert:** `git revert` the code commit ("A read still running is not a finished one").
+
 ### 2027-01-01 · 10:16 AM PT — 🖥 CODE — Follow-up: a new wallet's rows are priced before its read is called finished, and a refused locked-Moments check is said once (Cowork cloud; Trevor "Yes")
 
 - **Checked live** after `486f449`: `0xbf625ec65e10f04c` went from 2,023 assets to 7,110 ($2,867 to $37,392; its 2,812 Pins are $34,521). Two gaps showed. Its 2,263 All Day Moments and 6 Golazos counted as $0: rows land unpriced and the 20-minute job fills them ($1,344 was ready). And All Day stayed "still reading": Dapper's custody index refused the locked-Moments look (`atlas http_403`), so no finished read was recorded.
