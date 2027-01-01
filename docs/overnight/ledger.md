@@ -12,6 +12,19 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-01 · 10:23 AM PT — Edition pages read less; the Panini sales writer sends one request per 200 cards
+
+DB, live: `get_edition_related` ("More from this player / set", 72,630 calls and 112 min of database time in 24 h) no longer reads the set when the player alone fills the list: 819 -> 434 blocks a call over 250 random editions. 1,200 random editions at two limits against the old body with the same tiebreak: 0 different. An `id` tiebreak also ends an arbitrary order between editions equal in price and mint count. Migration 20270101175319; revert: re-apply the `get_edition_related` block of 20261021134844.
+
+Code, ships with this entry:
+- `panini-ingest` writes last sales with one `panini_apply_last_sales` call per 200 cards, not one UPDATE request per card (158,584 requests in 24 h). Reports `sales_unchanged` and `sales_stale`. The certain saving is requests; row writes fall by less.
+- A Panini product's name is shared in server memory for an hour (`lib/panini/product-name.ts`): 75,575 requests in 24 h for 126 names, two per edition page. Only a successful, non-empty name is kept.
+- Pinnacle pack pages' "Did this pack pay?" reads the board's stored copy, not the live function (mean 3.0 s, max 28.2 s against an 8 s page budget).
+- Sealed set pages no longer ask for the type counts they never used; elsewhere that read is limited to 4 s and costs only the counts when late.
+- SQL pins for `panini_apply_last_sales`, `panini_edition_set_slug` and the new `get_edition_related` arms, each proved with planted defects.
+
+Revert: `git revert` the code commit. Drop `panini_apply_last_sales(jsonb)` only after that.
+
 ### 2027-01-01 · 9:53 AM PT — 🖥 CODE — The share card says "so far" and names what is missing until every collection is read (Cowork cloud; Trevor "Keep going")
 
 - **Found:** `/share/<wallet>` called its figure "Total Collection FMV" over whatever happened to be stored. Of the 152 wallets viewed there in 30 days, 61 had never had All Day read (57 to 62 for Golazos, Pinnacle and UFC). The chain shows 44 of the 64 with an unread collection holding something outside Top Shot: `0xbf625ec65e10f04c` has 2,263 All Day Moments and 2,812 Pins its card never counted. A new wallet's card also loaded as soon as its FIRST collection landed, and that answer could be served from the CDN for up to 6 h. All 77 saved wallets are read in full, so dashboards and profiles were right.
