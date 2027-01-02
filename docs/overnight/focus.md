@@ -10,15 +10,13 @@
 2. **Do not write "the disk is over its 3,600 limit" from `ops_db_io_rate`.** It counts 8 KB blocks, not disk operations (`docs/reference/database.md`, "When several lanes slow down together"; ledger 01-02). If an afternoon spell returns, record its start and end to the minute, so it can be matched to the Disk IO balance chart.
 3. Remove this block once the chart has been read, or on 2027-01-09, when the 01-01 readings are gone.
 
-## STEER — added 2027-01-01 · 1:00 PM PT (Cowork cloud; Trevor: "keep going until there's nothing left for you to do") — wallet reads now price their rows before they finish; REPORT, do not change
+## STEER — added 2027-01-02 9:46 AM PT (Claude Code cloud, 12-29 to 01-02 thread, archived after this) — two queue items are settled; one read and one yes remain
 
-From the first pass after 6:30 AM PT on 2027-01-02, then delete this block. Code: `b3e82c5`, `7bee933`, `552c57e`, live by 12:19 PM PT 01-01. Background: the 01-01 ledger entries. The Pinnacle block that stood here is answered: 186 runs to 8:15 AM PT 01-01, 0 failed, 3.8 minutes in all.
-
-1. `pipeline_runs` since 12:20 PM PT 01-01, pipelines `wallet-backfill`, `wallet-backfill-allday`, `wallet-backfill-golazos`: any `ok = false` other than `empty_scan_custody_unread` (Cloudflare's challenge, known), and the longest run. A `wallet-backfill` run over 290 s is a finding: the wall is 300 s.
-2. `extra ? 'unpriced'`: a walk whose pricing lost its lock three times. A few that are followed by a run of the same wallet without it are the design. A wallet that ends on one is a finding.
-3. `extra ? 'finish_handed_off'` with no later `wallet-backfill` run for that wallet within 15 minutes: a finding, since its read is then never recorded.
-4. `reconcile_wmc_fmv_for_wallet` in `pg_stat_statements`: calls and mean. Expected about 165 a day, 0.3 to 3 s each.
-5. If 1 or 3 shows failures, put it at the top of the report with the revert from the ledger.
+- **"`get_candy_collection_index()` ~60k blocks a call" is CLOSED.** Closed 12-31 8:55 AM PT with a reopen rule, then carried again twice. The rule is not met: no failure line for it in the 23 h to 9:46 AM PT 01-02. Reopen only if a first read fails (a failure line with no `revalidating cache` line beside it).
+- **"MFL listing board slow in the afternoon" is CLOSED.** 20 of 117 reads passed 8 s in the 24 h to 9:46 AM PT, 16 of them from 12 to 6 PM PT 01-01, in the slow spell. None reached a visitor: the log has 35 slow-read lines and no `listings not shown`, the line written when the panel has nothing to show. Reopen on that line.
+- **First pass after 11:35 AM PT 01-02:** `apply-fmv-haircut` must read `ok = true`. On 01-01 one of its nine legs (Top Shot) hit an upstream timeout.
+- **Waiting for Trevor's yes, so do not apply:** `docs/pending-sql/20270101-topshot-price-at-sale.sql`.
+- Delete this block on 2027-01-05. The price-at-sale file keeps its own "NOT APPLIED" header.
 
 ## STEER — added 2026-12-31 PT (Cowork cloud) — two reads that finish by themselves; REPORT, do not change
 

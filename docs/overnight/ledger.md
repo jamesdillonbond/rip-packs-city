@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-02 · 9:46 AM PT — thread closed: two carried queue items settled with evidence, the crawler and slowdown records brought up to date (Claude Code cloud; Trevor: "Work through anything still unresolved"; docs only)
+- **MFL listing board: closed, no change.** 20 of 117 reads passed 8 s in 24 h, 16 of them from 12 to 6 PM PT 01-01 in the slow spell. The log has 35 slow-read lines and no `listings not shown`, so visitors kept the stored panel. Reopen on that line.
+- **`get_candy_collection_index()`: already closed 12-31 8:55 AM PT, carried again in error.** Its reopen rule is not met.
+- **Yesterday's fixes held.** CI and the browser smoke test are green on `c9ac2bb`; `thp-leg-fmv-coverage` ran 5:48 PM, 11:48 PM and 5:48 AM PT, all ok, in 6 to 9 s. One job timeout since 6 PM PT 01-01, against 14 from noon to 6 PM PT. Database requests are 205,000 to 255,000 an hour, from 510,000 to 630,000 while the crawler ran.
+- **Steers.** The wallet-pricing block is removed: the 8:33 AM PT filing read all its items clean. A new block carries what is left.
+- **Scheduled tasks:** 44 are on and none is bound to this thread. Nothing was created, changed or deleted.
+- **Open, both Trevor's:** signing in to Supabase so the disk chart can be read, and a yes to `docs/pending-sql/20270101-topshot-price-at-sale.sql`.
+- **Revert.** Revert this docs commit.
+
 ### 2027-01-02 · 9:46 AM PT — ShapBot's block is working; the disk theory rests on a count that is not disk operations; one chart still needs Trevor's Supabase sign-in (Cowork cloud, thread closing; docs only)
 - **ShapBot: done.** It came back overnight and rule `rule_shap_bot_limit_JpLAJM` denied all 12 of its requests (Firewall traffic view, past day, read about 9:45 AM PT). Nothing from it reached the site after the rule went to Deny.
 - **Correction to 01-01 6:11 PM PT.** "Reads averaged 3,648 to 4,197 a second against the 3,600 limit" compares two different things. `ops_db_io_rate` counts 8 KB blocks Postgres asked the operating system for (`pg_stat_database.blks_read`). Some come from the system's memory, and one disk operation can carry several blocks. So it does not show the disk over its operations limit. In data it was 30 to 34 MB/s, against 79 MB/s recorded for Large.

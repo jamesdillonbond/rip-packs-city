@@ -3802,4 +3802,5 @@ Two reads, both among the most frequent to run past their limit after a deploy. 
 - Job durations rank victims. The jobs that ran longest in the spell were mostly waiting on the disk.
 - `wallet_moments_cache` is autovacuumed about 37 times a day, so a pass overlapping a spell is weak evidence. Only passes over 600 s are logged, and a slow disk makes a pass slow, so the log selects for the overlap. Compare the start of the slow reads with the worker's `parsed.session_start_time`.
 - An average latency rises when a crawler's quick requests stop. Count the reads over 5 s instead.
-- Hours over the limit are not sufficient: 12-24 had nine and no cluster of failed starts. Whether the burst allowance runs out is readable only in the Supabase dashboard.
+- A high block rate is not sufficient: 12-24 had nine hours above 3,600 blocks a second and no cluster of failed starts. Whether the burst allowance runs out is readable only in the Supabase dashboard.
+- What did differ between that afternoon and the night was requests: 330,000 to 630,000 database requests an hour while a crawler ran, against 205,000 to 255,000 after it, at a similar block rate. Job timeouts were 14 from noon to 6 PM PT and one in the 15 hours after. That is a coincidence in time, not a proved cause.
