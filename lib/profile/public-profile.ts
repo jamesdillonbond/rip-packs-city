@@ -27,6 +27,7 @@
 // trophies / saved_wallets to profile_bio.username directly — that column is a
 // cache, the source of truth is auth.users.id.
 
+import { stillReadingNames } from "@/lib/wallet-search/account-read"
 import { cache } from "react"
 import { normalizeAddress } from "@/lib/address";
 import { supabaseAdmin as supabase } from "@/lib/supabase"
@@ -136,6 +137,8 @@ export type PublicProfilePayload = {
    * A trust signal for trades; a count, so it leaks no address.
    */
   verified_wallet_count: number
+  /** Names of collections not read whole yet for one of these wallets: the figures above are then a part (2027-01-01). */
+  still_reading: string[]
 }
 
 export type PublicProfileResult =
@@ -417,6 +420,12 @@ async function getPublicProfileUncached(
       .filter((a: string) => a !== "")
   ).size
 
+  // Asked here for the same reason as the count: the payload carries no address to ask about.
+  const stillReading = await stillReadingNames(
+    supabase,
+    (wallets ?? []).map((w: any) => (typeof w.wallet_addr === "string" ? w.wallet_addr : "")).filter((a: string) => a !== ""),
+  ).catch(() => [] as string[])
+
   // Strip wallet ADDRESSES from the public payload — load-bearing privacy step.
   const walletSummaries: PublicProfileWallet[] = (wallets ?? []).map((w: any) => ({
     username: w.username ?? null,
@@ -452,6 +461,7 @@ async function getPublicProfileUncached(
       wallets: walletSummaries,
       wallet_count: walletCount,
       verified_wallet_count: verifiedAddrs.size,
+      still_reading: stillReading,
   }
   // The OWNED addresses, kept off the payload (privacy) and reachable only from
   // server code through publicProfileOwnedAddresses() — the sealed-pack total

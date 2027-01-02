@@ -1,5 +1,6 @@
 "use client";
 
+import { nameList } from "@/lib/share/name-list"
 import { useState, useEffect } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
@@ -190,6 +191,8 @@ export default function ProfileClient(props: {
   initialWalletCount?: number | null;
   /** 2026-11-15: server count of this collector's VERIFIED wallets. */
   initialVerifiedWalletCount?: number | null;
+  /** Collections not read whole yet: the totals are then a part. */
+  initialStillReading?: string[];
   /** The SSR read FAILED, so `initialWallets` is [] out of an outage rather than
    *  out of an empty collection. Without this the two are indistinguishable. */
   initialFailed?: boolean;
@@ -225,6 +228,7 @@ export default function ProfileClient(props: {
   const [verifiedWalletCount, setVerifiedWalletCount] = useState<number | null>(
     typeof props.initialVerifiedWalletCount === "number" ? props.initialVerifiedWalletCount : null
   );
+  const [stillReading, setStillReading] = useState<string[]>(props.initialStillReading ?? []);
   const [, setLoading] = useState(true);
   // Current viewer's handle + auth id (null = anon). Drives the own-profile
   // share block; the id seeds the referral &ref= on the share link.
@@ -265,6 +269,7 @@ export default function ProfileClient(props: {
         if (Array.isArray(data.wallets)) setWallets(data.wallets);
         if (typeof data.wallet_count === "number") setWalletCount(data.wallet_count);
         if (typeof data.verified_wallet_count === "number") setVerifiedWalletCount(data.verified_wallet_count);
+        setStillReading(Array.isArray(data.still_reading) ? data.still_reading : []);
         // The client succeeded where the server may not have, so a stale
         // server-seeded failure must not outlive it.
         setProfileError(false);
@@ -387,8 +392,10 @@ export default function ProfileClient(props: {
   // says so (walletTotalCaption); a tweet has no room for that note, so it carries the totals only once the
   // pack read has landed — never a Moments-only number presented as the whole portfolio.
   // 2026-11-25: and the Panini read — a tweet never carries a total missing a part.
-  const packsSettledOk = !heldPacksFailed && heldPacks != null && panini != null;
+  // 2027-01-01: nor one counted part-way through the wallet's first read.
+  const packsSettledOk = !heldPacksFailed && heldPacks != null && panini != null && stillReading.length === 0;
   const assetsNote = [
+    stillReading.length > 0 ? `so far — still reading ${nameList(stillReading)}` : null,
     walletTotalCaption(heldPacks, heldPacksFailed, wallets.length > 0),
     paniniFailed ? "Panini cards couldn't load — not included" : null,
   ].filter(Boolean).join(" · ") || null;

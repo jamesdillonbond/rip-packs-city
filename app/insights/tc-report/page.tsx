@@ -28,6 +28,7 @@ import { usdSignFirst } from "@/lib/usd-format"
 import { accentText } from "@/lib/accent-text"
 import { scrollRegion } from "@/lib/a11y/scroll-region"
 import DealWatchCapture from "@/components/DealWatchCapture"
+import WalletReadNote from "@/components/wallet/WalletReadNote"
 
 type Bucket = { editions: number; moments: number }
 type Buckets = { liquid: Bucket; moderate: Bucket; squeezed: Bucket; extreme: Bucket }
@@ -398,6 +399,9 @@ export default function TcReportPage() {
         </section>
       ) : report ? (
         <>
+          {/* 2027-01-01: "indexed" only means SOME rows. 15 s into a first read this said "200 moments, ≈ $0.00 FMV, 0 of 4
+              WNBA sets" as the whole wallet, and nothing re-checked it. */}
+          <WalletReadNote wallet={reportWallet} onChange={() => { if (reportWallet) void runCheck(reportWallet, true) }} />
           <SqueezeBlock title="Squeeze Exposure · Top Shot" label="Top Shot" sq={sq} testId="tc-squeeze-topshot" />
           {alldayError ? (
             <section className="rpc-tc-section" data-testid="tc-squeeze-allday-error">

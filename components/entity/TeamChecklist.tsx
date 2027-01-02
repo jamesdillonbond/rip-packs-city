@@ -47,6 +47,7 @@
 //       filtered list + header; lib/entity/checklist-full-editions.ts).
 // Brand tokens only (var(--rpc-*), var(--font-display)).
 
+import WalletReadNote from "@/components/wallet/WalletReadNote"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type { ChecklistEntity } from "@/lib/entity/checklist-entity"
 import Link from "next/link"
@@ -55,7 +56,7 @@ import type { EditionTile } from "./EditionsGridPaginated"
 import { topshotSeriesLabel, TOPSHOT_SERIES_ORDER } from "@/lib/analytics/series-labels"
 import { seriesDisplay, tileSeriesLabel } from "@/lib/series-label"
 import { proxyIpfsImageUrl } from "@/lib/ipfs-media"
-import { getCollection, collectionHasLocking } from "@/lib/collections"
+import { getCollection, collectionHasLocking, toDbSlug } from "@/lib/collections"
 import { checklistWalletStorageKey, isSolanaChecklist, parseChecklistWallet } from "@/lib/entity/checklist-wallet"
 import { editionRouteHref } from "@/lib/entity-href"
 import { useSessionOwner } from "@/lib/hooks/useSessionOwner"
@@ -548,6 +549,14 @@ export default function TeamChecklist({ collectionUrlSlug, teamSlug, seriesOptio
 
   return (
     <div>
+      {/* 2027-01-01: wallet_cached means SOME rows. Owned counts taken part-way through a first read are a part. */}
+      {wallet && !isSolana && progress?.wallet_cached ? (
+        <WalletReadNote
+          wallet={wallet}
+          collections={[toDbSlug(collectionUrlSlug) ?? collectionUrlSlug]}
+          onChange={() => void loadScope(scope, wallet, mode, completeMode)}
+        />
+      ) : null}
       {/* ── Series checklists (2026-11-23): one Moment of every player, per series ── */}
       {entity === "team" && (
         <TeamSeriesChecklists

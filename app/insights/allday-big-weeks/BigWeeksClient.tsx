@@ -12,6 +12,7 @@
 //
 // "Your players" (2026-12-24): a Dapper username or wallet marks and filters the week to the players it holds.
 
+import WalletReadNote from "@/components/wallet/WalletReadNote"
 import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import Link from "next/link"
@@ -250,6 +251,9 @@ export default function BigWeeksClient({
           </button>
         ) : null}
       </form>
+      {rosterState.kind === "ok" ? (
+        <WalletReadNote wallet={rosterState.roster.wallet} collections={["nfl_all_day"]} onChange={() => void readRoster(rosterState.roster.wallet, true)} style={{ margin: "0 0 10px" }} />
+      ) : null}
       <RosterLine
         state={rosterState}
         mine={mine}

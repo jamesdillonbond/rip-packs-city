@@ -8,6 +8,7 @@
 //
 // Honesty: a wallet RPC has not indexed reads "hasn't indexed", never "no spares"; a failed read says so.
 
+import WalletReadNote from "@/components/wallet/WalletReadNote"
 import { useEffect, useState, useSyncExternalStore } from "react"
 import Link from "next/link"
 import ShowMoreRows from "@/components/ui/ShowMoreRows"
@@ -81,6 +82,8 @@ export default function PinnacleSpares() {
           </>
         )}
       </div>
+      {/* Outside the loading states, so a re-read does not restart it. */}
+      {wallet ? <WalletReadNote wallet={wallet} collections={["disney_pinnacle"]} onChange={() => setNonce((x) => x + 1)} style={{ margin: 0 }} /> : null}
       {inputError ? <div role="alert" style={{ ...mono, color: "var(--rpc-red-text)" }}>{inputError}</div> : null}
       {wallet && !mine ? <div style={mono}>Counting this wallet&rsquo;s pins…</div> : null}
       {mine && !d ? (

@@ -16,6 +16,7 @@
 // wallet published as an empty one. A bag renders ONLY when the read found moments; a never-scanned wallet
 // is queued for indexing (/api/public/queue-wallet, as /share does) and re-checked.
 
+import WalletReadNote from "@/components/wallet/WalletReadNote"
 import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
@@ -327,8 +328,14 @@ export default function SqueezeCheckPage() {
             We couldn&apos;t confirm whether this wallet is indexed — this says nothing about what it holds. Try again shortly.
           </div>
         </section>
-      ) : summary ? (
+      ) : summary && shown ? (
         <>
+          {/* 2027-01-01: some rows is not the whole wallet (see the component). */}
+          <WalletReadNote
+            wallet={shown.wallet}
+            collections={[shown.collection === "nfl-all-day" ? "nfl_all_day" : "nba_top_shot"]}
+            onChange={() => void runCheck(shown.wallet, shown.collection, true)}
+          />
           {/* ⚠ 2026-11-14: the exposure function files an edition with NO lock/burn data (squeeze
               unknown) in the LIQUID bucket. With zero coverage the bar read "Liquid 100%" and the
               summary "Bag is 100% liquid" beside "None of your editions has lock/burn data yet";

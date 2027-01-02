@@ -27,7 +27,10 @@ beforeEach(() => {
   window.localStorage.clear()
   session.walletAddr = null
   urls = []
-  globalThis.fetch = vi.fn(async (u: RequestInfo | URL) => { urls.push(String(u)); return answer() }) as typeof fetch
+  globalThis.fetch = vi.fn(async (u: RequestInfo | URL) => { 
+    // WalletReadNote asks the read record beside it: this wallet was read whole long ago.
+    if (String(u).startsWith("/api/public/queue-wallet")) return { ok: true, json: async () => ({ now: "2027-01-02T00:00:00Z", reads: {}, unfinished: [] }) } as Response
+    urls.push(String(u)); return answer() }) as typeof fetch
 })
 afterEach(cleanup)
 const check = (v: string) => {

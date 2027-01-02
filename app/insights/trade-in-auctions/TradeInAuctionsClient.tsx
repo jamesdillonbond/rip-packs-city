@@ -11,6 +11,7 @@
 // (lib/insights/trade-in-bid-board.ts); the ask is Top Shot's lowest listing. No FMV and no confidence.
 // A failed read is a banner, never "no editions" or "no Moments".
 
+import WalletReadNote from "@/components/wallet/WalletReadNote"
 import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
 import Link from "next/link"
@@ -154,11 +155,12 @@ export default function TradeInAuctionsClient({
     load("", sort, minBid, league)
   }
 
-  function readWallet(w: string) {
-    setWalletState({ kind: "loading" })
+  /** `quiet`: more of the wallet landed. Keep what is shown until the new answer is in, or if it fails. */
+  function readWallet(w: string, quiet = false) {
+    if (!quiet) setWalletState({ kind: "loading" })
     fetchJson<{ wallet?: BidWallet; open_auctions?: unknown }>(`/api/public/insights/trade-in-auctions?wallet=${encodeURIComponent(w)}`).then((res) => {
       const body = res.json?.wallet
-      if (!res.ok || !body || typeof body.moments !== "number") return setWalletState({ kind: "error" })
+      if (!res.ok || !body || typeof body.moments !== "number") return quiet ? undefined : setWalletState({ kind: "error" })
       setWalletState({ kind: "ok", w: body, open: readOpenAuctionsView(res.json?.open_auctions) })
     })
   }
@@ -345,6 +347,7 @@ export default function TradeInAuctionsClient({
             </p>
           ) : (
             <>
+              <WalletReadNote wallet={walletState.w.wallet} collections={["nba_top_shot"]} onChange={() => readWallet(walletState.w.wallet, true)} />
               <OpenAuctionWalletBlock open={walletState.open} />
               <WalletResult w={walletState.w} />
             </>

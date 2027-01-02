@@ -14,7 +14,7 @@
 //    dives weren't functional for AllDay anyway.
 
 import { NextRequest, NextResponse } from "next/server";
-import { resolveSetProgressWallet, notScannedResponse } from "@/lib/sets/set-progress-wallet";
+import { resolveSetProgressWallet, notScannedResponse, setProgressCacheControl } from "@/lib/sets/set-progress-wallet";
 import { supabaseAdmin } from "@/lib/supabase";
 import { apiErrorResponse } from "@/lib/api-error";
 import { boundedRead } from "@/lib/api/bounded-read";
@@ -145,6 +145,7 @@ interface RpcSetDetail extends RpcSet {
 }
 
 async function handleSetDetail(wallet: string, setId: string): Promise<NextResponse> {
+  const cacheControl = setProgressCacheControl(wallet, "nfl_all_day", "public, s-maxage=120, stale-while-revalidate=300");
   const { data, error } = await boundedRead(supabaseAdmin.rpc("get_allday_set_detail", {
     p_wallet: wallet,
     p_set_id: setId,
@@ -158,7 +159,7 @@ async function handleSetDetail(wallet: string, setId: string): Promise<NextRespo
     // Unknown set for this collection — empty, not an error.
     return NextResponse.json(
       { wallet, resolvedAddress: wallet, totalSets: 0, completeSets: 0, inProgressSets: 0, notStartedSets: 0, sets: [], generatedAt: new Date().toISOString() } satisfies SetsResponse,
-      { headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300" } },
+      { headers: { "Cache-Control": await cacheControl } },
     );
   }
 
@@ -212,7 +213,7 @@ async function handleSetDetail(wallet: string, setId: string): Promise<NextRespo
     generatedAt: new Date().toISOString(),
   };
   return NextResponse.json(out, {
-    headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300" },
+    headers: { "Cache-Control": await cacheControl },
   });
 }
 
@@ -241,6 +242,7 @@ export async function GET(req: NextRequest) {
     const gate = await resolveSetProgressWallet(input);
     if (!gate.ok) return gate.response;
     const wallet = gate.wallet;
+    const cacheControl = setProgressCacheControl(wallet, "nfl_all_day", "public, s-maxage=120, stale-while-revalidate=300");
     const { data, error } = await boundedRead(supabaseAdmin.rpc("get_allday_set_progress", {
       p_wallet: wallet,
     }), "api/allday-set-progress/get_allday_set_progress");
@@ -330,7 +332,7 @@ export async function GET(req: NextRequest) {
     };
 
     return NextResponse.json(out, {
-      headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300" },
+      headers: { "Cache-Control": await cacheControl },
     });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);

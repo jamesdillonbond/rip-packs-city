@@ -3115,3 +3115,12 @@ The four-layer table above says where a failed read must be SHOWN. This is about
 - **A lifetime-sales bar does not make a 90-day median trustworthy.** The Pack Market compared a pack with its retail price on one recent sale because it had sold often years ago. Count the sales in the window the number comes from.
 - **A change between two single days is noise.** The RPC Index's 30-day move compared one day's median with another's; it now compares weeks.
 - **A label rule written when one product was modeled goes stale when a second arrives.** Pack Reality called multi-Moment packs sleepers because only one Moment of each was priced. When the inputs widen, re-read the words built on them.
+
+## Some rows is not the wallet: a half-read wallet printed as the answer (2027-01-01)
+
+- **Twice in two days a collector posted it on X:** @TopShotHotShot1, a $0 binder on a 10,603-Moment wallet; @JCRLA77, a $25.38 share card on a $4,228 one. A wallet's rows land in chunks for 15 s to 10 minutes, and each page took "rows exist" for "read".
+- **Each fix covered the page in the screenshot.** The same defect stood on the Top Collector Report ("200 moments, ≈ $0.00 FMV, 0 of 4 WNBA sets", and it never re-checked), squeeze check, Sets, Analytics, team checklists, challenges, three trade-in boards, Big Weeks, three Pinnacle boards, the UFC binder and the signed-in dashboard, whose totals stopped saying "Indexing…" at the first 50 Moments. When a screenshot shows a class, list its members before fixing the one shown.
+- **The one answer is the read record**, `readUnfinished` (`lib/wallet-search/account-read.ts`), never a row count, `index_state: "indexed"` or `wallet_cached`. Pages mount `components/wallet/WalletReadNote.tsx` above their numbers: it names what is unread, queues the read, and has the page re-read its numbers as each collection lands.
+- **Totals built from `saved_wallets` have no wallet address to ask about** (the public profile, its preview image and its Share button, which could post a new member's first 50 Moments as their portfolio): the server asks with `stillReadingNames` and sends names only.
+- **The guard:** `__tests__/wallet-routes-say-when-a-wallet-is-half-read.test.ts` lists every route that takes a wallet. A new one fails until somebody mounts the note or writes down why a part cannot be false there.
+- **Not covered:** a concierge answer about sets or squeeze (its wallet totals are), Candy wallets (no Flow read record), and owned marks on Sniper and Market, where a missing mark claims nothing.

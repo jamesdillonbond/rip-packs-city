@@ -38,7 +38,8 @@ export async function GET(req: NextRequest) {
     if (error) {
       return apiErrorResponse(error, "api/topshot/challenges")
     }
-    return NextResponse.json(data ?? { challenges: [], activeCount: 0 }, { status: 200 })
+    // `readWallet`: the address a username resolved to, so the board can say when that wallet is only part-read.
+    return NextResponse.json({ ...(data ?? { challenges: [], activeCount: 0 }), ...(wallet ? { readWallet: wallet } : {}) }, { status: 200 })
   } catch (e) {
     return apiErrorResponse(e, "topshot/challenges", "Challenges aren't available right now.")
   }

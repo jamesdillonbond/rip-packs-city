@@ -91,6 +91,26 @@ describe("Top Collector Report — index state", () => {
     await waitFor(() => expect(screen.getByText(/Indexing has started/)).toBeTruthy())
   })
 
+  // 2027-01-01, reproduced live: 15 s into a first read this said "200 moments" as the whole wallet and never moved.
+  it("some rows is not the whole wallet: says so above the numbers, and re-reads them when the read lands", async () => {
+    let whole = false
+    routes = {
+      "/api/public/insights/tc-report": () => ({ body: { index_state: "indexed", report: { ...zeroReport, squeeze: squeeze("nba_top_shot", "TS Star", whole ? 811 : 200) }, allday_squeeze: null, allday_squeeze_error: false } }),
+      "/api/public/queue-wallet": () => {
+        const unfinished = whole ? [] : [{ slug: "nba_top_shot", name: "NBA Top Shot", part: true }]
+        whole = true
+        return { body: { now: "2027-01-02T03:20:00Z", reads: {}, unfinished } }
+      },
+    }
+    install()
+    render(<TcReportPage />)
+    await run()
+    await waitFor(() => expect(screen.getByTestId("wallet-read-note").textContent).toContain("Still reading NBA Top Shot"))
+    expect(screen.getByText("200")).toBeTruthy()
+    await waitFor(() => expect(screen.getByText("811")).toBeTruthy(), { timeout: 8000 })
+    expect(screen.queryByTestId("wallet-read-note")).toBeNull()
+  })
+
   it("Check again re-reads and replaces the not-indexed state with the report", async () => {
     let indexed = false
     routes = {

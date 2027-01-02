@@ -163,6 +163,37 @@ export function unfinishedCollections(reads: FinishedReads | null, perCollection
   })
 }
 
+/**
+ * The same question for a page that has no per-collection count of its own (2027-01-01 evening, X, @JCRLA77). Every page
+ * that adds a wallet up had to solve this alone: the share card and the binder had, while the Top Collector Report said
+ * "200 moments, ≈ $0.00 FMV, 0 of 4 WNBA sets" 15 s into a first read, and never corrected it.
+ * `unfinished: null` = could not tell: say nothing. `slugs` (DB slugs) narrows it to the collections the page shows.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function readUnfinished(client: any, wallet: string, slugs?: readonly string[]): Promise<{ reads: FinishedReads | null; unfinished: UnfinishedCollection[] | null }> {
+  const addr = normalizeFlowAddress(wallet)
+  const reads = addr ? await readFinishedReads(client, addr) : null
+  if (!addr || !reads) return { reads: null, unfinished: null }
+  const asked = ACCOUNT_COLLECTIONS.filter((c) => !slugs || slugs.includes(c.slug))
+  try {
+    const held = await Promise.all(
+      asked.map(async (c) => {
+        const read = reads[c.slug]
+        if (!read || read.found <= 0) return { slug: c.slug, moments: 0 }
+        const { count, error } = await loggedBoundedRead(
+          client.from("wallet_moments_cache").select("moment_id", { count: "exact" }).eq("wallet_address", addr).eq("collection_id", c.id).limit(1),
+          "account-read/held",
+        )
+        // Could not count: the finished read stands, as it does everywhere else.
+        return { slug: c.slug, moments: !error && typeof count === "number" ? count : read.found }
+      }),
+    )
+    return { reads, unfinished: unfinishedCollections(reads, held).filter((u) => asked.some((c) => c.slug === u.slug)) }
+  } catch {
+    return { reads, unfinished: null }
+  }
+}
+
 /** True when the totals hold every All Day Moment on chain but the wallet's LOCKED ones could not be checked. */
 export function allDayLockedUnread(reads: FinishedReads | null): boolean {
   return reads?.nfl_all_day?.lockedUnread === true
@@ -171,4 +202,16 @@ export function allDayLockedUnread(reads: FinishedReads | null): boolean {
 /** The names of the collections no finished read covers. Empty when it could not be told. */
 export function unreadNames(reads: FinishedReads | null): string[] {
   return reads ? ACCOUNT_COLLECTIONS.filter((c) => !reads[c.slug]).map((c) => c.name) : []
+}
+
+/**
+ * Across several wallets: the collections at least one of them has never been read whole for. For totals built from
+ * saved_wallets' cached figures (the public profile, its preview image), which a signup stamps from a 50-row first page
+ * minutes before its read finishes. A wallet that could not be asked about adds nothing.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function stillReadingNames(client: any, wallets: readonly string[]): Promise<string[]> {
+  const reads = await Promise.all([...new Set(wallets)].slice(0, 8).map((w) => readFinishedReads(client, w)))
+  const names = new Set(reads.flatMap((r) => unreadNames(r)))
+  return ACCOUNT_COLLECTIONS.map((c) => c.name).filter((n) => names.has(n))
 }

@@ -11,6 +11,7 @@
 // HONESTY (lib/insights/trade-in-or-sell.ts): a failed read is a banner that says nothing about the wallet; a
 // wallet RPC has never indexed is QUEUED and said to be indexing, never "holds nothing"; a missing figure is "—".
 
+import WalletReadNote from "@/components/wallet/WalletReadNote"
 import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import Link from "next/link"
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react"
@@ -80,14 +81,17 @@ export default function TradeInOrSellClient() {
   const ctrlRef = useRef<AbortController | null>(null)
   const own = useOwnFlowWallet()
 
-  const read = useCallback((raw: string) => {
+  /** `quiet`: more of the wallet landed. Keep what is shown until the new answer is in, or if it fails. */
+  const read = useCallback((raw: string, quiet = false) => {
     const w = raw.trim()
     if (!w) return
     ctrlRef.current?.abort()
     const ctrl = new AbortController()
     ctrlRef.current = ctrl
-    setState({ kind: "loading" })
-    setQueue("idle")
+    if (!quiet) {
+      setState({ kind: "loading" })
+      setQueue("idle")
+    }
     fetch(`/api/public/insights/trade-in-or-sell?wallet=${encodeURIComponent(w)}`, { signal: ctrl.signal })
       .then(async (res) => {
         if (ctrl.signal.aborted) return
@@ -104,10 +108,11 @@ export default function TradeInOrSellClient() {
           return
         }
         const parsed = res.ok ? parseBody(body) : null
-        setState(parsed ? { kind: "ok", ...parsed } : { kind: "error" })
+        if (parsed) setState({ kind: "ok", ...parsed })
+        else if (!quiet) setState({ kind: "error" })
       })
       .catch(() => {
-        if (!ctrl.signal.aborted) setState({ kind: "error" })
+        if (!ctrl.signal.aborted && !quiet) setState({ kind: "error" })
       })
   }, [])
 
@@ -204,7 +209,10 @@ export default function TradeInOrSellClient() {
             ) : null}
           </p>
         ) : (
-          <Result meta={state.meta} rows={state.rows} view={view} setView={setView} hideSmall={hideSmall} setHideSmall={setHideSmall} />
+          <>
+            <WalletReadNote wallet={state.meta.wallet} collections={["nba_top_shot"]} onChange={() => read(state.meta.wallet, true)} />
+            <Result meta={state.meta} rows={state.rows} view={view} setView={setView} hideSmall={hideSmall} setHideSmall={setHideSmall} />
+          </>
         )
       ) : null}
     </section>

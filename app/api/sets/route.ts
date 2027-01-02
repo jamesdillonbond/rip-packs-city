@@ -6,7 +6,7 @@
 // in Postgres. No FCL, no Top Shot GraphQL.
 
 import { NextRequest, NextResponse } from "next/server";
-import { notScannedResponse } from "@/lib/sets/set-progress-wallet";
+import { notScannedResponse, setProgressCacheControl } from "@/lib/sets/set-progress-wallet";
 import { supabaseAdmin } from "@/lib/supabase";
 import { safeApiError, statusForSafeError } from "@/lib/api-error";
 import { resolveToFlowAddress, UsernameLookupUnavailableError, usernameLookupUnavailableResponse } from "@/lib/chains/flow/flow-resolve";
@@ -349,6 +349,7 @@ export async function GET(req: NextRequest) {
 
   try {
     const flowAddress = await resolveToFlowAddress(wallet);
+    const cacheControl = setProgressCacheControl(flowAddress, "nba_top_shot", "public, s-maxage=120, stale-while-revalidate=300");
 
     if (setFilter) {
       const { data, error } = await (supabaseAdmin as any).rpc(
@@ -373,7 +374,7 @@ export async function GET(req: NextRequest) {
             sets: [],
             generatedAt: new Date().toISOString(),
           } satisfies SetsResponse,
-          { headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300" } }
+          { headers: { "Cache-Control": await cacheControl } }
         );
       }
       const set = mapSetDetail(payload);
@@ -388,7 +389,7 @@ export async function GET(req: NextRequest) {
           sets: [set],
           generatedAt: new Date().toISOString(),
         } satisfies SetsResponse,
-        { headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300" } }
+        { headers: { "Cache-Control": await cacheControl } }
       );
     }
 
@@ -421,7 +422,7 @@ export async function GET(req: NextRequest) {
         sets,
         generatedAt: payload?.generatedAt ?? new Date().toISOString(),
       } satisfies SetsResponse,
-      { headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300" } }
+      { headers: { "Cache-Control": await cacheControl } }
     );
   } catch (err) {
     // Full detail stays in the server log — that is where it belongs.

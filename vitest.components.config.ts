@@ -124,6 +124,8 @@ export default defineConfig({
         // Added 2026-11-06 with its first component: `components/dashboard/DashboardTabs`
         // (the five-tab row shared by /dashboard, /dashboard/packs, /dashboard/history).
         "components/dashboard/**/*.tsx",
+        // Added 2027-01-01 with its first component: `components/wallet/WalletReadNote` (a half-read wallet says so).
+        "components/wallet/**/*.tsx",
         // app/insights/**/*Client.tsx — the public /insights board CLIENT bodies
         // ⤵ 23 lines of history displaced VERBATIM (2026-09-02) to docs/reference/vitest-config-notes.md §11 — read them before changing the next key.
         "app/**/*Client.tsx",

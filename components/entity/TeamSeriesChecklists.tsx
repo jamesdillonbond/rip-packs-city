@@ -14,6 +14,7 @@
 // historical floor (a-historical-minimum-sale-is-not-a-cost-to-buy).
 // Brand tokens only (var(--rpc-*), var(--font-display)).
 
+import { useWalletReadTick } from "@/lib/hooks/useWalletReadTick"
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { fmtUsd } from "./_shared"
@@ -51,6 +52,7 @@ export default function TeamSeriesChecklists({ collectionUrlSlug, teamSlug, team
   const [data, setData] = useState<Data | null>(null)
   const [failed, setFailed] = useState(false)
   const [open, setOpen] = useState<number | null>(null)
+  const readTick = useWalletReadTick()
 
   useEffect(() => {
     let cancelled = false
@@ -64,7 +66,7 @@ export default function TeamSeriesChecklists({ collectionUrlSlug, teamSlug, team
       })
       .catch(() => { if (!cancelled) setFailed(true) })
     return () => { cancelled = true }
-  }, [collectionUrlSlug, teamSlug, wallet])
+  }, [collectionUrlSlug, teamSlug, wallet, readTick])
 
   if (failed) {
     return (

@@ -10,6 +10,7 @@
 // Honesty: a failed wallet read keeps the priced board and says so; a wallet RPC has not indexed reads "not indexed",
 // never "holds none"; a set with an unlisted design never shows a price.
 
+import WalletReadNote from "@/components/wallet/WalletReadNote"
 import { useEffect, useState, useSyncExternalStore } from "react"
 import Link from "next/link"
 import ShowMoreRows from "@/components/ui/ShowMoreRows"
@@ -104,6 +105,8 @@ export default function PinnacleSetLocksBoard({ initial }: { initial: SetLocksPa
           </>
         )}
       </div>
+      {/* Outside the loading states, so a re-read does not restart it. */}
+      {wallet ? <WalletReadNote wallet={wallet} collections={["disney_pinnacle"]} onChange={() => setNonce((x) => x + 1)} style={{ margin: 0 }} /> : null}
       {inputError ? <div role="alert" style={{ ...mono, color: "var(--rpc-red-text)" }}>{inputError}</div> : null}
       {loading ? <div style={mono}>Checking this wallet&rsquo;s sets…</div> : null}
       {failed ? (

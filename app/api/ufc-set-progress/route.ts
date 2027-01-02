@@ -11,7 +11,7 @@
 //   - a stale book prices nothing (cost null, tier "unpriced"), never an FMV sum passed off as a cost.
 
 import { NextRequest, NextResponse } from "next/server";
-import { resolveSetProgressWallet, notScannedResponse } from "@/lib/sets/set-progress-wallet";
+import { resolveSetProgressWallet, notScannedResponse, setProgressCacheControl } from "@/lib/sets/set-progress-wallet";
 import { supabaseAdmin } from "@/lib/supabase";
 import { apiErrorResponse } from "@/lib/api-error";
 import { boundedRead } from "@/lib/api/bounded-read";
@@ -131,6 +131,7 @@ export async function GET(req: NextRequest) {
       if (!gate.ok) return gate.response;
       wallet = gate.wallet;
     }
+    const cacheControl = setProgressCacheControl(wallet, "ufc_strike", "public, s-maxage=120, stale-while-revalidate=300");
     const { data, error } = await boundedRead(supabaseAdmin.rpc("get_ufc_set_progress", {
       p_wallet: wallet,
     }), "api/ufc-set-progress/get_ufc_set_progress");
@@ -215,7 +216,7 @@ export async function GET(req: NextRequest) {
     };
 
     return NextResponse.json(out, {
-      headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300" },
+      headers: { "Cache-Control": await cacheControl },
     });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);

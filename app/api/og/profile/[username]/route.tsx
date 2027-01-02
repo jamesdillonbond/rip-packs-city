@@ -72,6 +72,8 @@ import {
 import { OgMark, type MarkName } from "@/lib/og/marks";
 import { ogFetch } from "@/lib/og/og-fetch";
 import { normalizeAddress } from "@/lib/address";
+import { supabaseAdmin } from "@/lib/supabase";
+import { stillReadingNames } from "@/lib/wallet-search/account-read";
 
 // Node, not edge (2026-11-16): on edge the brand fonts come over HTTP from our own
 // origin on every cold isolate — the first unfurl of a shared link measured
@@ -559,7 +561,7 @@ export async function renderProfileCard(
     const trophyExtIds = Array.from(
       new Set(trophies.map((t) => (t.edition_id ?? "").trim()).filter(Boolean)),
     ).slice(0, 12);
-    const [ripsRes, jerseyRes, heldPacks] = await Promise.all([
+    const [ripsRes, jerseyRes, heldPacks, stillReading] = await Promise.all([
       walletsOk && walletAddrs.length > 0
         ? fetchCount(
             `${SUPABASE_URL}/rest/v1/pack_rips?opener_address=in.(${walletAddrs
@@ -578,6 +580,10 @@ export async function renderProfileCard(
       walletsOk && walletAddrs.length > 0
         ? fetchHeldSealedPacks(walletAddrs)
         : Promise.resolve(null as number | null),
+      // 2027-01-01: a new member's saved count is a 50-row first page until the read ends. Withheld, and not kept.
+      walletsOk && walletAddrs.length > 0
+        ? stillReadingNames(supabaseAdmin, walletAddrs).catch(() => [] as string[])
+        : Promise.resolve([] as string[]),
     ]);
 
     // ⚠ Keyed on (collection_id, external_id), never external_id alone — that
@@ -820,7 +826,7 @@ export async function renderProfileCard(
         : []),
       {
         label: "MOMENTS / PINS / CARDS",
-        value: walletsOk && totalMoments > 0 ? totalMoments.toLocaleString("en-US") : "—",
+        value: walletsOk && totalMoments > 0 && stillReading.length === 0 ? totalMoments.toLocaleString("en-US") : "—",
       },
       {
         label: "PACKS RIPPED",
@@ -1371,7 +1377,7 @@ export async function renderProfileCard(
         headers: {
           ...ogCacheHeaders(artless.length > 0),
           ...fullCardHeaders(
-            artless.length === 0 && bios.ok && walletsOk && trophiesOk && achievementsRes.ok && ripsRes.ok,
+            artless.length === 0 && bios.ok && walletsOk && trophiesOk && achievementsRes.ok && ripsRes.ok && stillReading.length === 0,
           ),
         },
       },

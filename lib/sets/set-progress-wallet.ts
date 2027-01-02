@@ -14,6 +14,7 @@ import { NextResponse } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
 import { normalizeFlowAddress } from "@/lib/address"
 import { walletIndexState } from "@/lib/wallet-indexed"
+import { readUnfinished } from "@/lib/wallet-search/account-read"
 import { resolveTopShotUsernameCacheAware } from "@/lib/chains/flow/topshot-username-resolve"
 
 export type SetProgressWallet = { ok: true; wallet: string } | { ok: false; response: NextResponse }
@@ -41,6 +42,16 @@ export async function resolveSetProgressWallet(input: string): Promise<SetProgre
   const wallet = normalizeFlowAddress(r.walletAddress)
   if (!wallet) throw new Error("username resolved to a non-Flow address")
   return { ok: true, wallet }
+}
+
+/**
+ * The Cache-Control a set-progress answer may carry (2027-01-01). Counted while the wallet was still being read, an
+ * answer is a part: stored at the CDN it was served as the whole for up to 7 minutes after the read had finished.
+ * Start it BEFORE the counts. Could not tell → `whole`, as before.
+ */
+export async function setProgressCacheControl(wallet: string, dbSlug: string, whole: string): Promise<string> {
+  const { unfinished } = await readUnfinished(supabaseAdmin, wallet, [dbSlug])
+  return unfinished && unfinished.length > 0 ? "no-store" : whole
 }
 
 /**

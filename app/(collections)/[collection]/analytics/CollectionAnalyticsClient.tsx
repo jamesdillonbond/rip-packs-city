@@ -1,5 +1,6 @@
 "use client"
 
+import WalletReadNote from "@/components/wallet/WalletReadNote"
 import Link from "next/link"
 import { editionRouteHref } from "@/lib/entity-href"
 import { ArrowUpRight } from "lucide-react"
@@ -1907,6 +1908,13 @@ function AnalyticsInner() {
             </button>
           </form>
 
+          {activeWallet ? (
+            <WalletReadNote
+              wallet={data?.wallet ?? activeWallet}
+              collections={[toDbSlug(collection) ?? collection]}
+              onChange={() => void runSearch(activeWallet)}
+            />
+          ) : null}
           {error && <div role="alert" className="mb-4 rounded-lg border border-red-900/40 bg-red-950/20 p-3 text-sm text-red-300">{error}</div>}
 
           {!data && !loading && !error && (

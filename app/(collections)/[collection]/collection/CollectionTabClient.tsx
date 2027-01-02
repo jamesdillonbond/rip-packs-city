@@ -1,5 +1,6 @@
 "use client"
 
+import WalletReadNote from "@/components/wallet/WalletReadNote"
 import { forgetFirstRead, recallFirstRead, rememberFirstRead } from "@/lib/wallet-search/first-read-memory"
 import { labelOn, accentFill } from "@/lib/accent-text"
 import { useNarrowViewport } from "@/lib/hooks/use-narrow-viewport"
@@ -2044,6 +2045,11 @@ function WalletMomentsBody() {
           <NewArrivals wallet={resolvedAddress || activeWallet} collectionSlug={collectionSlug} onUpdated={reloadAfterArrivals} />
         )}
 
+        {/* UFC Strike only: every other Flow binder follows its own first read above (followFirstRead). Signed out, this tab
+            asked nobody and said "No UFC Strike moments found" of a wallet RPC had never read (2027-01-01). */}
+        {collectionSlug === "ufc" && hasSearched ? (
+          <WalletReadNote wallet={resolvedAddress || activeWallet} collections={["ufc_strike"]} onChange={reloadAfterArrivals} />
+        ) : null}
         <PortfolioSummary
           hasSearched={hasSearched}
           walletSummary={walletSummary}

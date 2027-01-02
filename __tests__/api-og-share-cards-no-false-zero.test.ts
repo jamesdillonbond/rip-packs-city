@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest"
+import { ACCOUNT_COLLECTIONS } from "@/lib/wallet-search/account-read"
 import { NextRequest } from "next/server"
 import { installOgCapture, resetOgCapture, ogText, ogImageSrcs, type OgCapture } from "./helpers/og-capture"
 
@@ -265,6 +266,8 @@ function mockPostgrest(opts: {
   jerseys?: unknown[]
   /** `pack_rips` answers with a Content-Range total, not a row array. */
   rips?: number | null
+  /** The wallet's first read has not finished: no read record for any collection. */
+  halfRead?: boolean
 }) {
   globalThis.fetch = vi.fn(async (url: string) => {
     const u = String(url)
@@ -277,7 +280,10 @@ function mockPostgrest(opts: {
       if (opts.rips != null) headers["content-range"] = `0-0/${opts.rips}`
       return new Response(JSON.stringify([]), { status: 200, headers })
     }
-    const body = u.includes("profile_bio")
+    const body = u.includes("wallet_backfill_state")
+      ? opts.halfRead ? [] : ACCOUNT_COLLECTIONS.map((c) => ({ collection_id: c.id, last_found_count: 30, last_scanned_at: "2026-12-01T00:00:00Z" }))
+      : u.includes("wallet_moments_cache") ? [{ id: "1" }]
+      : u.includes("profile_bio")
       ? [{ user_id: "u1", display_name: "Trevor", tagline: "", accent_color: "#E03A2F" }]
       : u.includes("saved_wallets")
         ? (opts.wallets ?? [{ wallet_addr: "0xbd94cade097e50ac", cached_moment_count: 30 }])
@@ -357,6 +363,14 @@ describe("/api/og/profile — a failed read must not publish a zero about a name
     expect(text).toContain("MOMENTS / PINS / CARDS")
     expect(text).toContain("30")
     expect(text).toContain("PACKS RIPPED")
+    expect(text).toContain("503")
+  })
+
+  it("WITHHOLDS the count while the wallet's first read is still running (2027-01-01)", async () => {
+    mockPostgrest({ rips: 503, halfRead: true })
+    const text = await renderProfile()
+    expect(text).toContain("MOMENTS / PINS / CARDS")
+    expect(text).not.toContain("30")
     expect(text).toContain("503")
   })
 

@@ -9,8 +9,9 @@ import { supabaseAdmin } from "@/lib/supabase"
 import { classifySetTier, completionPercent } from "@/lib/set-completion-tier"
 import { safeApiError, statusForSafeError } from "@/lib/api-error"
 import { ownLookup } from "@/lib/safe-lookup"
+import { toDbSlug } from "@/lib/collections"
 import { momentSubjectName } from "@/lib/entity-href"
-import { resolveSetProgressWallet, notScannedResponse } from "@/lib/sets/set-progress-wallet"
+import { resolveSetProgressWallet, notScannedResponse, setProgressCacheControl } from "@/lib/sets/set-progress-wallet"
 
 // 🚨 `disney-pinnacle` was REMOVED 2026-09-20 and must not come back. This route
 // joins `editions` + `sets` on `collection_id`, and Pinnacle has **0 rows in
@@ -88,6 +89,7 @@ export async function GET(req: NextRequest) {
     const gate = await resolveSetProgressWallet(input)
     if (!gate.ok) return gate.response
     const wallet = gate.wallet
+    const cacheControl = setProgressCacheControl(wallet, toDbSlug(collectionSlug) ?? collectionSlug, "public, s-maxage=120, stale-while-revalidate=300")
 
     // 1. All editions in this collection (set_id, name, etc.). Paged: a
     //    collection can hold far more than the 1000-row cap, and a truncated
@@ -266,7 +268,7 @@ export async function GET(req: NextRequest) {
         sets,
         generatedAt: new Date().toISOString(),
       },
-      { headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300" } }
+      { headers: { "Cache-Control": await cacheControl } }
     )
   } catch (err) {
     // Same leak as /api/sets (deep-audit D3): the sets page renders `body.error`

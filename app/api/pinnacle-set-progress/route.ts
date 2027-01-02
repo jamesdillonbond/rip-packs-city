@@ -40,7 +40,7 @@
 // `body.error` verbatim (deep-audit D3).
 
 import { NextRequest, NextResponse } from "next/server"
-import { resolveSetProgressWallet, notScannedResponse } from "@/lib/sets/set-progress-wallet"
+import { resolveSetProgressWallet, notScannedResponse, setProgressCacheControl } from "@/lib/sets/set-progress-wallet"
 import { supabaseAdmin } from "@/lib/supabase"
 import { apiErrorResponse } from "@/lib/api-error"
 import { boundedRead } from "@/lib/api/bounded-read"
@@ -146,6 +146,7 @@ export async function GET(req: NextRequest) {
     const gate = await resolveSetProgressWallet(raw)
     if (!gate.ok) return gate.response
     const wallet = gate.wallet
+    const cacheControl = setProgressCacheControl(wallet, "disney_pinnacle", "public, s-maxage=120, stale-while-revalidate=300")
     // 1. The checklist. Every render in the catalog, paged.
     const catalog = await fetchAllPaged<CatalogRow>(
       (from, to) =>
@@ -417,7 +418,7 @@ export async function GET(req: NextRequest) {
         sets,
         generatedAt: new Date().toISOString(),
       },
-      { headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300" } },
+      { headers: { "Cache-Control": await cacheControl } },
     )
   } catch (err) {
     return apiErrorResponse(err, "api/pinnacle-set-progress", "Failed to load sets.")

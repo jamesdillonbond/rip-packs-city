@@ -28,14 +28,15 @@ export function useWeekRoster() {
     setState({ kind: "idle" })
   }, [])
 
-  const read = useCallback(async (raw: string) => {
+  /** `quiet`: more of the wallet landed. Keep what is shown until the new answer is in, or if it fails. */
+  const read = useCallback(async (raw: string, quiet = false) => {
     const w = raw.trim()
     if (!w) return
     ctrlRef.current?.abort()
     const ctrl = new AbortController()
     ctrlRef.current = ctrl
     const set = (s: RosterState) => {
-      if (!ctrl.signal.aborted) setState(s)
+      if (!ctrl.signal.aborted && (!quiet || s.kind === "ok")) setState(s)
     }
     set({ kind: "loading" })
     try {

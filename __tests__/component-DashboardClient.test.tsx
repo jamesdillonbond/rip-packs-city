@@ -1076,6 +1076,26 @@ async function openAddForm(over: Record<string, unknown> = {}) {
     expect(tiles.textContent).toContain("—")
   })
 
+  it("a reload part-way through a wallet's first read says 'so far', never a finished total (2027-01-01)", async () => {
+    // `indexing` is only true right after a save. Before this, the first 50 Moments to land were the member's whole portfolio.
+    const addr = "0xbd94cade097e50ac"
+    let whole = false
+    routes["/api/profile/saved-wallets"] = () => json(200, { wallets: [WALLET({ wallet_addr: addr })] })
+    routes["/api/profile/collection-stats"] = () =>
+      json(200, { stats: [{ collection_id: "95f28a17-224a-4025-96ad-adf8a4c63bfd", collection_slug: "nba_top_shot", collection_label: "NBA Top Shot", moment_count: whole ? 19520 : 50, fmv_total: whole ? 90000 : 12, fmv_stale_total: 0, stale_count: 0, fmv_max: 0, priced_count: 0, locked_count: 0, top_tier: null }] })
+    routes["/api/public/queue-wallet"] = () => json(200, { now: "2027-01-02T03:20:00Z", reads: {}, unfinished: whole ? [] : [{ slug: "nba_top_shot", name: "NBA Top Shot", part: true }] })
+    render(<DashboardClient />)
+    const tiles = () => document.querySelector('[data-tour-anchor="portfolio-stats"]')!.textContent ?? ""
+    await waitFor(() => expect(tiles()).toContain("50"))
+    await waitFor(() => expect(tiles()).toContain("so far"))
+    expect(screen.getByTestId("wallet-read-note").textContent).toContain("Still reading NBA Top Shot")
+    expect(fetchMock.mock.calls.some((c) => String(c[0]).startsWith("/api/public/queue-wallet") && (c[1] as RequestInit)?.method === "POST")).toBe(false) // the save started it
+    whole = true
+    await waitFor(() => expect(tiles()).toContain("19,520"), { timeout: 8000 })
+    await waitFor(() => expect(tiles()).not.toContain("so far"))
+    expect(screen.queryByTestId("wallet-read-note")).toBeNull()
+  }, 20_000)
+
   it("announces a newly-claimed profile handle only when the server says it claimed one", async () => {
     // ⚠ `profileHandleClaimed` is false on every RE-resolve, so refreshing a
     // collection must not re-announce a profile the collector has had for weeks.

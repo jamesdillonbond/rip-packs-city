@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { isValidAddressForChain } from "@/lib/address";
 import CandyCollectionsProgress from "@/components/collection/CandyCollectionsProgress";
-import { getCollection } from "@/lib/collections";
+import { getCollection, toDbSlug } from "@/lib/collections";
+import WalletReadNote from "@/components/wallet/WalletReadNote";
 import { filterAndSortSets, tierStripeColor, computeSetSummary } from "@/lib/sets/display";
 import { getOwnerKey, getOwnerKeyForChain, ownerKeyMatchesChain } from "@/lib/owner-key";
 import { fetchSavedWalletForCollection } from "@/lib/profile/saved-wallet-for-collection";
@@ -222,6 +223,7 @@ export default function CollectionSetsClient({ collection, browseSlot = null }: 
   // failure (lib/api-error.ts) and never returns a raw Postgres message.
   const [errorRetryable, setErrorRetryable] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const quietRef = useRef(false);
   const [sortBy, setSortBy] = useState<SortKey>("completion");
   const [filter, setFilter] = useState<FilterKey>("all");
   const [openSet, setOpenSet] = useState<SetProgress | null>(null);
@@ -271,10 +273,15 @@ export default function CollectionSetsClient({ collection, browseSlot = null }: 
     if (!wallet) return;
     const w = wallet;
     let cancelled = false;
+    // A re-read because more of the wallet landed: keep what is shown until the new answer is in, or if it fails.
+    const quiet = quietRef.current;
+    quietRef.current = false;
     async function go() {
-      setLoading(true);
-      setError(null);
-      setData(null);
+      if (!quiet) {
+        setLoading(true);
+        setError(null);
+        setData(null);
+      }
       try {
         const isTopShot = collectionSlug === "nba-top-shot";
         const endpoint =
@@ -309,7 +316,7 @@ export default function CollectionSetsClient({ collection, browseSlot = null }: 
         const json: SetsResponse = await res.json();
         if (!cancelled) setData(json);
       } catch (e: unknown) {
-        if (!cancelled) {
+        if (!cancelled && !quiet) {
           const msg = e instanceof Error && e.message ? e.message : "Failed to load sets";
           setError(msg);
           setErrorRetryable(
@@ -496,6 +503,19 @@ export default function CollectionSetsClient({ collection, browseSlot = null }: 
             )}
           </div>
         )}
+
+        {/* 2027-01-01: set progress counted part-way through a wallet's first read is a part, not "12 of 30". */}
+        {data && !loading ? (
+          <WalletReadNote
+            wallet={data.resolvedAddress ?? wallet}
+            collections={[toDbSlug(collectionSlug) ?? collectionSlug]}
+            onChange={() => {
+              setDetailCache.clear();
+              quietRef.current = true;
+              setReloadKey((k) => k + 1);
+            }}
+          />
+        ) : null}
 
         {data && data.sets.length === 0 && !loading && (
           <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", minHeight: "40vh", gap: 12 }}>

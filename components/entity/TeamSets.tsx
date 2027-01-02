@@ -7,6 +7,7 @@
 // Team Checklist persisted in localStorage and, if present, refetch with it to
 // show "You own X / Y" per set (kept in sync with the checklist).
 
+import { useWalletReadTick } from "@/lib/hooks/useWalletReadTick"
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { EM_DASH, fmtCount, fmtUsd } from "./_shared"
@@ -49,6 +50,7 @@ export default function TeamSets({
   // seed rather than leaving the warning up next to real rows.
   const [ok, setOk] = useState(initialOk)
   const [tracking, setTracking] = useState(false)
+  const readTick = useWalletReadTick()
 
   useEffect(() => {
     let wallet: string | null = null
@@ -71,7 +73,7 @@ export default function TeamSets({
         }
       })
       .catch(() => { /* keep the no-wallet list */ })
-  }, [collectionUrlSlug, teamSlug])
+  }, [collectionUrlSlug, teamSlug, readTick])
 
   if (!rows || rows.length === 0) {
     return (

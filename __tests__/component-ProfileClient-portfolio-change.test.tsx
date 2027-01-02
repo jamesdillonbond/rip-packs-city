@@ -288,3 +288,16 @@ describe("own-profile gating", () => {
     expect(container.textContent).not.toMatch(/Cost Basis/i)
   })
 })
+
+describe("a profile whose wallet is still being read for the first time (2027-01-01)", () => {
+  it("says the totals are 'so far' and names what is missing; a whole one says neither", async () => {
+    installFetch({ "/api/public/profile/trevor": { ...PROFILE, still_reading: ["NBA Top Shot", "NFL All Day"] } })
+    render(<ProfileClient />)
+    await waitFor(() => expect(screen.getAllByText(/so far — still reading NBA Top Shot and NFL All Day/).length).toBe(2))
+    cleanup()
+    installFetch({ "/api/public/profile/trevor": { ...PROFILE, still_reading: [] } })
+    render(<ProfileClient />)
+    await waitFor(() => expect(screen.getByText("250")).toBeTruthy())
+    expect(screen.queryByText(/so far/)).toBeNull()
+  })
+})

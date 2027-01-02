@@ -17,7 +17,9 @@ function tile(src: string, label: string): string {
 
 describe("portfolio totals say what they leave out", () => {
   it("dashboard Total Assets carries the sealed-pack note", () => {
-    expect(tile(dash, "Total Assets")).toMatch(/caption=\{\[\s*walletTotalCaption\(heldPacks, heldPacksFailed/)
+    expect(tile(dash, "Total Assets")).toMatch(/caption=\{\[\s*soFar,\s*walletTotalCaption\(heldPacks, heldPacksFailed/)
+    // 2027-01-01: and, first, that the wallet is still being read.
+    expect(tile(dash, "Portfolio FMV")).toMatch(/caption=\{\[\s*soFar,/)
   })
 
   it("dashboard Total Assets and Portfolio FMV say when the Panini read failed (2026-11-25, Panini in the one number)", () => {

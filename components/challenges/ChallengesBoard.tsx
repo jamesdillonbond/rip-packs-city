@@ -12,6 +12,7 @@
 // The server renders the cards (names, rewards, costs are in the HTML); the wallet arm and the lists load on demand.
 // A failed read says it failed and claims nothing about the wallet or the challenge.
 
+import WalletReadNote from "@/components/wallet/WalletReadNote"
 import Link from "next/link"
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react"
 import HideAfter from "@/components/ui/HideAfter"
@@ -51,7 +52,7 @@ type WalletState =
   | { kind: "idle" }
   | { kind: "loading" }
   | { kind: "problem"; text: string }
-  | { kind: "ok"; asked: string; own: boolean; indexed: boolean | null; rows: Map<string, ChallengeRow> }
+  | { kind: "ok"; asked: string; own: boolean; readWallet: string | null; indexed: boolean | null; rows: Map<string, ChallengeRow> }
 
 type PlanState = { kind: "loading" } | { kind: "failed" } | { kind: "ok"; plan: ChallengePlan }
 
@@ -224,14 +225,15 @@ export default function ChallengesBoard({ challenges }: { challenges: ChallengeR
   const [wallet, setWallet] = useState<WalletState>({ kind: "idle" })
   const seq = useRef(0)
 
-  const check = (asked: string, own: boolean) => {
+  /** `quiet`: more of the wallet landed. Keep what is shown until the new answer is in, or if it fails. */
+  const check = (asked: string, own: boolean, quiet = false) => {
     const mine = ++seq.current
     if (!asked) {
       setWallet({ kind: "idle" })
       return
     }
-    setWallet({ kind: "loading" })
-    track("challenge-wallet-check", { by: own ? "signed-in" : /^0x/i.test(asked) ? "address" : "username" })
+    if (!quiet) setWallet({ kind: "loading" })
+    if (!quiet) track("challenge-wallet-check", { by: own ? "signed-in" : /^0x/i.test(asked) ? "address" : "username" })
     const failed: WalletState = { kind: "problem", text: `Couldn't check ${own ? "your" : "that"} wallet just now. This says nothing about what it holds.` }
     fetch(`/api/topshot/challenges?wallet=${encodeURIComponent(asked)}`)
       .then(async (r): Promise<WalletState> => {
@@ -240,19 +242,20 @@ export default function ChallengesBoard({ challenges }: { challenges: ChallengeR
         if (r.status === 404) return { kind: "problem", text: "RPC doesn't know that username yet. Try the wallet's 0x address." }
         if (!r.ok) return failed
         // a 200 that is not JSON throws into the catch below: a failed check, never an empty wallet
-        const body = (await r.json()) as { challenges?: unknown; walletIndexed?: unknown } | null
+        const body = (await r.json()) as { challenges?: unknown; walletIndexed?: unknown; readWallet?: unknown } | null
         if (!Array.isArray(body?.challenges)) return failed
         return {
           kind: "ok",
           asked,
           own,
+          readWallet: typeof body!.readWallet === "string" ? body!.readWallet : null,
           indexed: typeof body!.walletIndexed === "boolean" ? body!.walletIndexed : null,
           rows: new Map((body!.challenges as ChallengeRow[]).map((c) => [c.challengeId, withKnownCostOnly(c)])),
         }
       })
       .catch(() => failed)
       .then((s) => {
-        if (seq.current === mine) setWallet(s)
+        if (seq.current === mine && (!quiet || s.kind === "ok")) setWallet(s)
       })
   }
   const submit = (e: FormEvent) => {
@@ -287,6 +290,7 @@ export default function ChallengesBoard({ challenges }: { challenges: ChallengeR
         />
         <button type="submit" disabled={wallet.kind === "loading"} style={button}>{wallet.kind === "loading" ? "Checking…" : "Check my progress"}</button>
       </form>
+      {ok ? <WalletReadNote wallet={ok.readWallet} collections={["nba_top_shot"]} onChange={() => check(ok.asked, ok.own, true)} style={{ margin: "0 0 10px" }} /> : null}
       <div aria-live="polite">
         {wallet.kind === "problem" ? <p style={{ ...small, marginBottom: 10 }}>{wallet.text}</p> : null}
         {ok?.indexed === false || holdsNothing ? (

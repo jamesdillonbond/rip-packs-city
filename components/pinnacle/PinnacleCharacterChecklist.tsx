@@ -17,6 +17,7 @@
 //    headline; an ask on a never-sold pin is shown separately; unpriced pins are counted, never $0.
 // No FMV confidence anywhere (internal only, 10-18). Brand tokens only.
 
+import WalletReadNote from "@/components/wallet/WalletReadNote"
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react"
 import Link from "next/link"
 import { useSessionOwner } from "@/lib/hooks/useSessionOwner"
@@ -241,6 +242,8 @@ export default function PinnacleCharacterChecklist({ character, kind = "characte
           </label>
         ) : null}
       </div>
+      {/* Outside the loading states, so a re-read does not restart it. */}
+      {wallet ? <WalletReadNote wallet={wallet} collections={["disney_pinnacle"]} onChange={() => setNonce((x) => x + 1)} style={{ margin: 0 }} /> : null}
       {inputError ? <div role="alert" style={{ ...muted, color: "var(--rpc-red-text)", marginBottom: 8 }}>{inputError}</div> : null}
 
       {state.kind === "loading" ? <div style={muted}>{kind === "set" ? "Loading this set's pins…" : <>Loading {character}&apos;s pins…</>}</div> : null}

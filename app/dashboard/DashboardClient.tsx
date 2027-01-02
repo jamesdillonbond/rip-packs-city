@@ -1,6 +1,7 @@
 "use client";
 
 import { apiErrorMessage } from "@/lib/api-error-message"
+import WalletReadNote from "@/components/wallet/WalletReadNote"
 import { getFunnelContext } from "@/lib/track-funnel"
 import { track } from "@/lib/telemetry/track";
 import WhatDoYouCollect from "@/components/dashboard/WhatDoYouCollect";
@@ -1043,7 +1044,17 @@ function ProfilePageInner() {
   // The just-saved-wallet window: the indexing poll is live, at least one wallet
   // is saved, and no collection has counted a Moment yet. Not a failure, not an
   // answer — the tiles render "Indexing…" rather than a zero (2026-09-04).
-  const statsPending = indexing && wallets.length > 0 && totalMoments === 0 && !statsIncomplete;
+  // 2027-01-01: and it did not end there. The first row to land (a signup is stamped from a 50-row first page) turned
+  // "Indexing…" into a measured-looking total, for as long as the read took, and a reload dropped `indexing`
+  // altogether. The read record decides now (WalletReadNote, above the tiles): until it is whole, "so far".
+  const [unreadByWallet, setUnreadByWallet] = useState<Record<string, number>>({});
+  const flowWallets = useMemo(
+    () => Array.from(new Set(wallets.map((w) => normalizeAddress(w.wallet_addr)))).filter((a) => isCadenceAddress(a)),
+    [wallets],
+  );
+  const stillReading = flowWallets.some((a) => (unreadByWallet[a] ?? 0) > 0);
+  const soFar = stillReading ? "so far" : null;
+  const statsPending = (indexing || stillReading) && wallets.length > 0 && totalMoments === 0 && !statsIncomplete;
   const retryStats = useCallback(() => {
     // ⚠ When the WALLETS read is what failed, `wallets` is empty, so retrying
     // stats alone would call refreshStats([]) — which early-returns and changes
@@ -1225,6 +1236,16 @@ function ProfilePageInner() {
             as "0 · $0 · 0" — a measured zero out of a read that had not happened.
             While the indexing poll is live and nothing has counted yet, the
             tiles say so instead of publishing a number. */}
+        {flowWallets.map((a) => (
+          <WalletReadNote
+            key={a}
+            wallet={a}
+            queue={false}
+            onChange={() => { refresh().catch(() => {}); }}
+            onUnread={(names) => setUnreadByWallet((m) => ((m[a] ?? 0) === names.length ? m : { ...m, [a]: names.length }))}
+            style={{ margin: 0 }}
+          />
+        ))}
         <section data-tour-anchor="portfolio-stats" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 10 }}>
           <StatTile
             /* 2026-11-22 (Trevor): "Total Assets" — Moments and cards (every collection's
@@ -1236,6 +1257,7 @@ function ProfilePageInner() {
             /* 2026-11-22: packs are left out of this count while their read is in flight or failed — say so
                here too, not only under Portfolio FMV. */
             caption={[
+              soFar,
               walletTotalCaption(heldPacks, heldPacksFailed, wallets.length > 0),
               paniniCaption(paniniIds),
             ].filter(Boolean).join(" · ") || undefined}
@@ -1252,6 +1274,7 @@ function ProfilePageInner() {
             value={fmtUsd(walletTotalUsd(momentsFmv + panini.fmvUsd, 0, heldPacks, heldPacksFailed))}
             color="var(--rpc-success)"
             caption={[
+              soFar,
               walletTotalCaption(heldPacks, heldPacksFailed, wallets.length > 0),
               paniniCaption(paniniIds),
               cacheAgeHours != null ? `as of ${Math.round(cacheAgeHours)}h ago` : null,
@@ -1265,6 +1288,7 @@ function ProfilePageInner() {
             label="Collections"
             value={String(collectionCount)}
             color="#A855F7"
+            caption={soFar ?? undefined}
             unavailable={statsIncomplete}
             loading={statsLoading}
             pending={statsPending}

@@ -14,6 +14,7 @@
 // Top Shot's lowest ask. No FMV and no confidence (lib/insights/trade-in-board.ts).
 // A failed read is a banner, never "no editions" or "no Moments".
 
+import WalletReadNote from "@/components/wallet/WalletReadNote"
 import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import { FreshnessStamp } from "@/components/insights/FreshnessStamp"
 import { useEffect, useRef, useState, type CSSProperties } from "react"
@@ -132,13 +133,16 @@ export default function TradeInBoardClient({
     load("", sort)
   }
 
-  function readWallet(w: string) {
-    setPortfolio({ kind: "loading" })
-    setShowAllNext(false)
+  /** `quiet`: more of the wallet landed. Keep what is shown until the new answer is in, or if it fails. */
+  function readWallet(w: string, quiet = false) {
+    if (!quiet) {
+      setPortfolio({ kind: "loading" })
+      setShowAllNext(false)
+    }
     fetchJson<{ players?: TradeInPortfolioRow[]; next_pack?: TradeInFill[]; meta?: { wallet?: string; total_players?: number; players_with_fill?: number; packs_total?: number } }>(
       `/api/public/insights/trade-in?wallet=${encodeURIComponent(w)}`,
     ).then((res) => {
-      if (!res.ok || !Array.isArray(res.json?.players)) return setPortfolio({ kind: "error" })
+      if (!res.ok || !Array.isArray(res.json?.players)) return quiet ? undefined : setPortfolio({ kind: "error" })
       setPortfolio({
         kind: "ok",
         wallet: res.json.meta?.wallet ?? w,
@@ -324,6 +328,7 @@ export default function TradeInBoardClient({
             </p>
           ) : (
             <div style={{ overflowX: "auto" }}>
+              <WalletReadNote wallet={portfolio.wallet} collections={["nba_top_shot"]} onChange={() => readWallet(portfolio.wallet, true)} />
               <p style={{ fontSize: 12, color: "var(--rpc-text-muted)", margin: "0 0 8px" }}>
                 {portfolio.packsTotal.toLocaleString("en-US")} packs across{" "}
                 {portfolio.total.toLocaleString("en-US")} players
