@@ -1,4 +1,4 @@
-# Inbox index — 834 live filings
+# Inbox index — 835 live filings
 
 **Generated 2026-08-22 (PT) by Claude Code, deep-audit R27. Reconciled twice on 2026-08-22 evening: first from rot (193 listed / 196 on disk), then from a CONCURRENT CLOBBER — `a2bc6e9a` wrote back a copy read before the first reconciliation and took the file 198 → 192, burying nine filings including a HIGH-PRIORITY one. Both were caught by `__tests__/inbox-index-lists-every-filing.test.ts`, not by a reader. Counts here are asserted against the directory on every CI run, so do not hand-edit one without adding the entry it counts. ⚠ **ARCHIVING a filing means DELETING its entry here in the same commit** — this file maps the LIVE queue, and an entry for an archived filing tells the next session an item is open when it is closed (that happened 2026-08-23 and the guard caught it).**
 
@@ -34,8 +34,9 @@ failure it documents.
 
 ---
 
-## 2027-01-02 — 3 filings
+## 2027-01-02 — 4 filings
 
+- [Daytime monitor 01-02 8:33 AM PT: wallet-pricing steer read-out (clean; delete the focus block), one 24.8 s reconcile call (symptom; quiet-window re-measure)](2027-01-02T1635Z-rpc-daytime-monitor-8-33-am-pt-wallet-pricing-steer-read-out-clean.md)
 - [Daytime monitor 01-01 11:33 PM PT — Flow REST 429 burst at 9:46 PM PT (symptom) and the New Year's Eve read-backs](2027-01-02T0735Z-rpc-daytime-monitor-11-33-pm-pt-flow-rest-429-burst-and-new-years-eve-read-backs.md)
 - [Daytime monitor 01-01 8:33 PM PT — public_board_slow_count breach from the 4:28 PM PT sweep, two Candy boards over 10 s (symptom; quiet-window re-measure)](2027-01-02T0435Z-rpc-daytime-monitor-8-33-pm-pt-board-slow-breach-from-4-28-pm-sweep-two-candy-boards-over-10s.md)
 - [Daytime monitor 01-01 5:33 PM PT — pg_cron startup-timeout burst (24 jobs, one tick) at 5:32 PM PT plus a third afternoon read-timeout cluster, both under IO saturation (symptom; quiet-window re-measure)](2027-01-02T0135Z-rpc-daytime-monitor-5-33-pm-pt-pgcron-startup-timeout-burst-under-io-saturation.md)
