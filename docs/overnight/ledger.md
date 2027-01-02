@@ -33,12 +33,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 ### 2027-01-02 · 9:49 AM PT — Every page that asks about an unread wallet reads it there; the slow read check is bounded (Cowork cloud; Trevor: "Work through anything still unresolved from this thread")
 
-- **Same dead end, four more pages:** Big Weeks and Trade-in or sell started the read but needed a "Check again" tap; the Pinnacle character, franchise and set checklists and the trade room sent people to another tab "then come back". All four now mount `FirstWalletRead` and fill in by themselves. The guard bans the phrase.
+- **Same dead end, four more pages:** Big Weeks and Trade-in or sell started the read but needed a "Check again" tap; the Pinnacle character, franchise and set checklists and the trade room sent people to another tab "then come back". All four now fill in by themselves. The guard bans the phrase.
 - **"Never read" is told apart from "read, holds none":** `index_state` on `/api/public/insights/trade-in-or-sell`, `/api/entity/pinnacle-character-checklist` and the trade-room picker. Before, a wallet holding no Top Shot Moments was told RPC "hasn't indexed" it.
 - **Wording:** "We're reading this wallet now", not "We haven't read this wallet before", which is false when its stored rows only expired.
 - **`account-read/row-older-than-record` timed out twice (1:03 and 1:05 AM PT):** with no older row it read the whole wallet (18,804 rows, 6.8 s). It now judges the first 200 in index order. Checked on 350 records: 164 with stored rows, 0 disagreements. No index added.
 - **Seen live:** HerbieHerb76ers on Sets went from 0 to 107 sets in progress mid-read with no tap, and finished at 15,752 Moments in 14 minutes. A username RPC had never seen (ballislife) resolved, was read, and settled on a true 0 of 292.
 - **Scheduled tasks:** none is tied to this thread. Focus: one look at the bounded check, then delete.
+- **Found in the live check, fixed in the commit "Keep the username on a re-read; one note on the Pinnacle checklist":** Big Weeks and Trade-in or sell turned "McCorks" into "0x1da4…28aa" when more of the wallet landed, and the Pinnacle checklist stacked two notes. Live after the first commit: McCorks on Big Weeks went to 1,581 Moments with no tap, novo on Trade-in or sell filled in, TommyG2k3 on the Stitch checklist went to 1 of 29. The trade room needs a sign-in and was checked by test only.
 - **Also unblocked production:** `f0fe75f` (the Sniper table, another session) left two removed fields in three test props, so its build failed the type check. Dropped them; no Sniper behaviour changed.
 - **Revert:** revert the commit "Every page that asks about an unread wallet reads it there". No data or schema change.
 
