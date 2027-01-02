@@ -29,6 +29,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals() })
 const tick = (ms = 0) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
 const note = () => screen.queryByTestId("wallet-read-note")
+const checking = () => screen.queryByTestId("wallet-read-checking")
 
 describe("WalletReadNote", () => {
   it("speaks while a collection is unread, queues the read once, re-reads as each lands, then goes away", async () => {
@@ -73,6 +74,39 @@ describe("WalletReadNote", () => {
     await tick(5000)
     expect(note()).toBeNull()
     expect(onChange).toHaveBeenCalledTimes(1)
+  })
+
+  it("numbers that beat the answer never stand alone: it says it is checking until it knows, and not to a crawler", async () => {
+    answers = [{ now: NOW, reads: { nba_top_shot: { at: OLD } }, unfinished: [] }]
+    const w = wallet()
+    askWalletRead(w)
+    render(<WalletReadNote wallet={w} />) // the page's numbers came back first
+    expect(checking()?.textContent).toBe("Checking that we have read all of this wallet…")
+    await tick()
+    expect(checking()).toBeNull()
+    cleanup()
+    answers = [{ now: NOW, reads: {}, unfinished: [TS] }]
+    render(<WalletReadNote wallet={wallet()} />)
+    expect(checking()).not.toBeNull()
+    await tick()
+    expect(checking()).toBeNull()
+    expect(note()?.textContent).toContain("Still reading NBA Top Shot")
+    cleanup()
+    answers = ["down"]
+    render(<WalletReadNote wallet={wallet()} />)
+    await tick(5000)
+    expect(checking()).not.toBeNull() // one failed look is not an answer
+    await tick(10_000)
+    expect(checking()).toBeNull() // and it does not say so for ever
+    cleanup()
+    render(<WalletReadNote wallet={wallet()} sayChecking={false} />)
+    expect(checking()).toBeNull()
+    cleanup()
+    const ua = vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (compatible; Googlebot/2.1)")
+    render(<WalletReadNote wallet={wallet()} />)
+    await tick()
+    expect(checking()).toBeNull()
+    ua.mockRestore()
   })
 
   it("a username's early answer is there under the address it turns out to be; one RPC does not know adds nothing", async () => {

@@ -1241,6 +1241,7 @@ function ProfilePageInner() {
             key={a}
             wallet={a}
             queue={false}
+            sayChecking={false}
             onChange={() => { refresh().catch(() => {}); }}
             onUnread={(names) => setUnreadByWallet((m) => ((m[a] ?? 0) === names.length ? m : { ...m, [a]: names.length }))}
             style={{ margin: 0 }}

@@ -6,7 +6,7 @@ import Link from "next/link"
 import { editionRouteHref } from "@/lib/entity-href"
 import { ArrowUpRight } from "lucide-react"
 import { useParams, useRouter, useSearchParams } from "next/navigation"
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react"
+import { Suspense, useCallback, useEffect, useMemo, useState, useRef } from "react"
 import {
   PieChart, Pie, Cell, Tooltip as ReTooltip, Legend, ResponsiveContainer,
   LineChart, Line, XAxis, YAxis, CartesianGrid,
@@ -1230,21 +1230,27 @@ function AnalyticsInner() {
     URL.revokeObjectURL(url)
   }, [marketData, collection])
 
-  const runSearch = useCallback(async (q: string) => {
+  const searchSeq = useRef(0)
+  // `quiet`: more of the wallet landed. Keep what is shown until the new answer is in, or if it fails. Clearing it blanked
+  // the page, and for a username also unmounted WalletReadNote, whose clock then started again every time.
+  const runSearch = useCallback(async (q: string, quiet = false) => {
     const trimmed = q.trim()
     if (!trimmed) return
-    setLoading(true)
-    setError(null)
-    setData(null)
-    setMpBreakdown(null)
-    setActiveWallet(trimmed)
-    askWalletRead(trimmed)
-    try {
-      const sp = new URLSearchParams(searchParams.toString())
-      sp.set("wallet", trimmed)
-      sp.set("tab", "portfolio")
-      router.replace(`?${sp.toString()}`, { scroll: false })
-    } catch {}
+    const mine = ++searchSeq.current
+    if (!quiet) {
+      setLoading(true)
+      setError(null)
+      setData(null)
+      setMpBreakdown(null)
+      setActiveWallet(trimmed)
+      askWalletRead(trimmed)
+      try {
+        const sp = new URLSearchParams(searchParams.toString())
+        sp.set("wallet", trimmed)
+        sp.set("tab", "portfolio")
+        router.replace(`?${sp.toString()}`, { scroll: false })
+      } catch {}
+    }
     try {
       // ⛔ 2026-09-25 — the "Marketplace Breakdown — TS vs Flowty" panel is a Top
       // Shot panel, and this fetch carried NO collection, so /api/marketplace-
@@ -1270,15 +1276,17 @@ function AnalyticsInner() {
         json = await res.json().catch(() => ({}))
       }
       if (!res.ok) throw new Error(json.error || "Failed to load analytics")
+      if (mine !== searchSeq.current) return // a newer search owns the page
       setData(json)
       if (mpRes && mpRes.ok) {
         const mp = await mpRes.json()
+        if (mine !== searchSeq.current) return
         setMpBreakdown(mp && typeof mp === "object" && !mp.error ? mp : null)
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load analytics")
+      if (mine === searchSeq.current && !quiet) setError(e instanceof Error ? e.message : "Failed to load analytics")
     } finally {
-      setLoading(false)
+      if (mine === searchSeq.current) setLoading(false)
     }
   }, [router, searchParams, collection])
 
@@ -1914,7 +1922,7 @@ function AnalyticsInner() {
             <WalletReadNote
               wallet={data?.wallet ?? activeWallet}
               collections={[toDbSlug(collection) ?? collection]}
-              onChange={() => void runSearch(activeWallet)}
+              onChange={() => void runSearch(activeWallet, true)}
             />
           ) : null}
           {error && <div role="alert" className="mb-4 rounded-lg border border-red-900/40 bg-red-950/20 p-3 text-sm text-red-300">{error}</div>}
@@ -2012,36 +2020,39 @@ function AnalyticsInner() {
               {collectionHasLocking(collection) && (
               <section className="rounded-xl border border-[color:var(--rpc-border)] bg-[var(--rpc-surface)] p-4">
                 <div className="mb-3 text-[11px] uppercase tracking-widest text-[color:var(--rpc-text-muted)]">Liquid vs Locked</div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="rounded-lg border border-[color:var(--rpc-border)] bg-[var(--rpc-black)] p-3">
-                    <div className="text-[10px] uppercase tracking-widest text-[color:var(--rpc-text-muted)]">Unlocked FMV</div>
-                    <div className="text-2xl font-black text-[color:var(--rpc-text-primary)]" style={{ fontFamily: "var(--font-mono)" }}>{fmt(data.locked.unlocked_fmv)}</div>
-                    <div className="mt-1 text-[11px] text-[color:var(--rpc-text-muted)]">{data.locked.unlocked_count.toLocaleString("en-US")} moments</div>
-                  </div>
-                  <div className="rounded-lg border border-[color:var(--rpc-border)] bg-[var(--rpc-black)] p-3">
-                    <div className="text-[10px] uppercase tracking-widest text-[color:var(--rpc-text-muted)]">Locked FMV</div>
-                    <div className="text-2xl font-black text-[color:var(--rpc-text-primary)]" style={{ fontFamily: "var(--font-mono)" }}>{fmt(data.locked.locked_fmv)}</div>
-                    <div className="mt-1 text-[11px] text-[color:var(--rpc-text-muted)]">{data.locked.locked_count.toLocaleString("en-US")} moments</div>
-                  </div>
-                </div>
-                <div className="mt-2 text-[11px] text-[color:var(--rpc-text-muted)]">Locked moments cannot be listed or traded.</div>
-                {/* ⛔ The unknown bucket is DISCLOSED, never folded into either tile.
-                    "Unlocked FMV" sits under a caption about what can be traded, so it
-                    is a liquidity claim; counting a moment nobody checked as unlocked
-                    overstated it. Most Top Shot wallets land here — 1,160,468 of
-                    1,767,936 rows have never had their lock read (register #112) — so
-                    this line is the normal case, not an edge case. */}
-                {(data.locked.lock_unknown_count ?? 0) > 0 && (
-                  <div className="mt-1 text-[11px] text-[color:var(--rpc-text-muted)]">
-                    Not included above:{" "}
-                    <span className="font-semibold text-[color:var(--rpc-text-primary)]">
-                      {fmt(data.locked.lock_unknown_fmv ?? 0)}
-                    </span>{" "}
-                    across {(data.locked.lock_unknown_count ?? 0).toLocaleString("en-US")} moment
-                    {(data.locked.lock_unknown_count ?? 0) === 1 ? "" : "s"} whose lock state we
-                    have not checked yet. We don&apos;t know whether these can be traded.
-                  </div>
-                )}
+                {/* ⛔ The unknown bucket has its OWN tile, never folded into either of the others.
+                    "Unlocked FMV" is a claim about what can be traded; counting a moment nobody checked
+                    as unlocked overstated it (register #112). And never under a pair of zeros: 2027-01-01,
+                    34 of 150 just-read wallets had no lock checked at all, so both headlines said "$0.00 ·
+                    0 moments" over a real collection and only the small print below had its value. */}
+                {(() => {
+                  const unknown = data.locked.lock_unknown_count ?? 0
+                  const noneChecked = unknown > 0 && data.locked.locked_count + data.locked.unlocked_count === 0
+                  const tiles = [
+                    ...(noneChecked ? [] : [
+                      { label: "Unlocked FMV", fmv: data.locked.unlocked_fmv, count: data.locked.unlocked_count },
+                      { label: "Locked FMV", fmv: data.locked.locked_fmv, count: data.locked.locked_count },
+                    ]),
+                    ...(unknown > 0 ? [{ label: "Lock not checked", fmv: data.locked.lock_unknown_fmv ?? 0, count: unknown }] : []),
+                  ]
+                  return (
+                    <>
+                      <div className="grid grid-cols-2 gap-3">
+                        {tiles.map((t, i) => (
+                          <div key={t.label} className={`rounded-lg border border-[color:var(--rpc-border)] bg-[var(--rpc-black)] p-3 ${i === tiles.length - 1 && tiles.length % 2 === 1 ? "col-span-2" : ""}`}>
+                            <div className="text-[10px] uppercase tracking-widest text-[color:var(--rpc-text-muted)]">{t.label}</div>
+                            <div className="text-2xl font-black text-[color:var(--rpc-text-primary)]" style={{ fontFamily: "var(--font-mono)" }}>{fmt(t.fmv)}</div>
+                            <div className="mt-1 text-[11px] text-[color:var(--rpc-text-muted)]">{t.count.toLocaleString("en-US")} moment{t.count === 1 ? "" : "s"}</div>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="mt-2 text-[11px] text-[color:var(--rpc-text-muted)]">
+                        Locked moments cannot be listed or traded.
+                        {unknown > 0 ? ` We haven’t checked ${noneChecked ? "whether any of these are" : "the last group, so we don’t know which of those are"} locked.` : ""}
+                      </div>
+                    </>
+                  )
+                })()}
               </section>
               )}
 

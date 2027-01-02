@@ -18,7 +18,9 @@ import { FLOW_ADDRESS, fetchWalletRead, peekWalletRead, takeWalletRead, type Wal
 // onChange each time another collection lands, so the page re-reads its own numbers. Nothing unread, or could not tell
 // → renders nothing. A non-Flow wallet (Candy, Aptos, a username) → renders nothing.
 //
-// Mounted only once the numbers are in? Call askWalletRead(wallet) where their fetch starts, or they stand alone for a second.
+// Until the first answer is in it says it is checking. Numbers alone read as final, and they can beat the answer: live,
+// Analytics painted "$0.00, 0 moments" for a wallet never read, then the note. To show that line less often, call
+// askWalletRead(wallet) where the page starts fetching its numbers.
 
 /** A read that ended this recently may have ended while the page was fetching its numbers: have it fetch them again. */
 const JUST_FINISHED_MS = 60_000
@@ -42,6 +44,8 @@ export interface WalletReadNoteProps {
   onUnread?: (names: string[]) => void
   /** false where something else has already started the read (the dashboard's save). */
   queue?: boolean
+  /** false on a page a member opens every day, whose totals carry their own "so far". */
+  sayChecking?: boolean
   style?: CSSProperties
 }
 
@@ -52,10 +56,11 @@ export default function WalletReadNote(props: WalletReadNoteProps) {
   return <Note key={`${wallet}|${(props.collections ?? []).join(",")}`} {...props} wallet={wallet} />
 }
 
-function Note({ wallet, collections, onChange, onUnread, queue = true, style }: WalletReadNoteProps & { wallet: string }) {
+function Note({ wallet, collections, onChange, onUnread, queue = true, sayChecking = true, style }: WalletReadNoteProps & { wallet: string }) {
   const scope = (collections ?? []).join(",")
   // Already asked as the page started fetching (askWalletRead): said on the first paint, not a second after the numbers.
   const [names, setNames] = useState<string[]>(() => unreadIn(peekWalletRead(wallet), scope) ?? [])
+  const [checking, setChecking] = useState(() => sayChecking && unreadIn(peekWalletRead(wallet), scope) === null && typeof navigator !== "undefined" && !isBotUserAgent(navigator.userAgent))
   const [howLong, setHowLong] = useState("")
   const [gaveUp, setGaveUp] = useState(false)
   // The newest callbacks without restarting the poll when the page re-renders.
@@ -91,6 +96,7 @@ function Note({ wallet, collections, onChange, onUnread, queue = true, style }: 
         if (act) changed()
         seen = now
         setNames(unread)
+        setChecking(false)
         cb.current.onUnread?.(unread)
         if (unread.length === 0) return
         if (!asked && queue) {
@@ -102,6 +108,7 @@ function Note({ wallet, collections, onChange, onUnread, queue = true, style }: 
           }).catch(() => {})
         }
       } else if (seen === null && polls >= 3) {
+        setChecking(false)
         return // the record never answered: this page has nothing to say
       }
       const wait = readWait(polls)
@@ -120,25 +127,27 @@ function Note({ wallet, collections, onChange, onUnread, queue = true, style }: 
     }
   }, [wallet, scope, queue])
 
-  if (names.length === 0) return null
+  if (names.length === 0 && !checking) return null
   return (
     <div
       role="status"
-      data-testid="wallet-read-note"
+      data-testid={names.length ? "wallet-read-note" : "wallet-read-checking"}
       style={{
         fontSize: 13,
         lineHeight: 1.5,
         color: "var(--rpc-text-primary)",
         background: "var(--rpc-surface)",
         border: "1px solid var(--rpc-border)",
-        borderLeft: "3px solid var(--rpc-warning)",
+        borderLeft: names.length ? "3px solid var(--rpc-warning)" : "3px solid var(--rpc-border)",
         borderRadius: 6,
         padding: "10px 14px",
         margin: "0 0 16px",
         ...style,
       }}
     >
-      {gaveUp
+      {names.length === 0
+        ? "Checking that we have read all of this wallet…"
+        : gaveUp
         ? `We couldn’t finish reading ${nameList(names)} for this wallet just now, so the numbers below may be missing some. Try again later.`
         : `Still reading ${nameList(names)} for this wallet, so the numbers below are only what we have so far. ${howLong}They update by themselves.`}
     </div>

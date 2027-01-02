@@ -765,6 +765,55 @@ describe("CollectionAnalyticsClient — portfolio read failures and truncation",
   })
 })
 
+describe("CollectionAnalyticsClient — a just-read wallet (2027-01-01)", () => {
+  const body = (locked: Record<string, number>, n: number) => ({
+    wallet: "0x0c68fa05dddcddc1", acquisition: null, locked, tiers: [], series: [], confidence: {},
+    total_fmv: 0, total_moments: n, portfolio_clarity_score: 0,
+  })
+  const text = () => document.body.textContent ?? ""
+
+  it("no lock checked: its value is the headline, never under a pair of zeros", async () => {
+    searchParams = new URLSearchParams("wallet=0xmine&tab=portfolio")
+    routes["/api/analytics"] = () => json(200, body({ locked_count: 0, unlocked_count: 0, locked_fmv: 0, unlocked_fmv: 0, lock_unknown_count: 2, lock_unknown_fmv: 1.16 }, 2))
+    render(<CollectionAnalyticsClient />)
+    await waitFor(() => expect(kpiValue("Lock not checked")).toBe("$1.16"))
+    expect(text()).not.toContain("Unlocked FMV")
+    expect(text()).not.toContain("0 moments")
+    expect(text()).toContain("We haven’t checked whether any of these are locked.")
+  })
+
+  it("some checked: three figures, the unchecked one apart; all checked: two, and a real zero stays", async () => {
+    searchParams = new URLSearchParams("wallet=0xmine&tab=portfolio")
+    routes["/api/analytics"] = () => json(200, body({ locked_count: 1, unlocked_count: 2, locked_fmv: 5, unlocked_fmv: 20, lock_unknown_count: 1, lock_unknown_fmv: 3 }, 4))
+    render(<CollectionAnalyticsClient />)
+    await waitFor(() => expect(kpiValue("Lock not checked")).toBe("$3.00"))
+    expect([kpiValue("Unlocked FMV"), kpiValue("Locked FMV")]).toEqual(["$20.00", "$5.00"])
+    cleanup()
+    routes["/api/analytics"] = () => json(200, body({ locked_count: 0, unlocked_count: 2, locked_fmv: 0, unlocked_fmv: 20, lock_unknown_count: 0, lock_unknown_fmv: 0 }, 2))
+    render(<CollectionAnalyticsClient />)
+    await waitFor(() => expect(kpiValue("Locked FMV")).toBe("$0.00"))
+    expect(text()).not.toContain("not checked")
+  })
+
+  it("when more of a username's wallet lands, the page keeps its numbers until the new ones are in", async () => {
+    searchParams = new URLSearchParams("wallet=Pranky&tab=portfolio")
+    let looks = 0, reads = 0
+    let land: (r: Response) => void = () => {}
+    const TS = { slug: "nba_top_shot", name: "NBA Top Shot", part: true }
+    const locked = (n: number) => ({ locked_count: 0, unlocked_count: n, locked_fmv: 0, unlocked_fmv: n * 10 })
+    routes["/api/public/queue-wallet"] = () => json(200, { wallet: "0x0c68fa05dddcddc1", now: "2027-01-02T03:20:00.000Z", reads: {}, unfinished: ++looks > 1 ? [] : [TS] })
+    routes["/api/analytics"] = (() => (++reads === 1 ? json(200, body(locked(1), 1)) : new Promise<Response>((r) => { land = r }))) as unknown as () => Response
+    render(<CollectionAnalyticsClient />)
+    await waitFor(() => expect(kpiValue("Unlocked FMV")).toBe("$10.00"))
+    await waitFor(() => expect(text()).toContain("Still reading NBA Top Shot for this wallet"))
+    await waitFor(() => expect(reads).toBe(2), { timeout: 9000 })
+    expect(kpiValue("Unlocked FMV")).toBe("$10.00") // not blanked while the re-read runs
+    expect(text()).not.toContain("Analyzing...")
+    land(json(200, body(locked(3), 3)))
+    await waitFor(() => expect(kpiValue("Unlocked FMV")).toBe("$30.00"))
+  }, 15_000)
+})
+
 // ─── Thin volume ─────────────────────────────────────────────────────────────
 
 describe("CollectionAnalyticsClient — the thin-volume notice", () => {
