@@ -358,11 +358,11 @@ const PINS = [
     migration: "supabase/migrations/20261224031404_audit_20261223_pinnacle_wmc_mint_sync_and_trimmed_names.sql",
   },
   {
-    // Added 2026-12-05 (new). An OUT regular's projected stats handed to his teammates — 60 %, by minutes share
+    // Added 2026-12-05 (new); 2027-01-01 rate 15 %, shared games counted over the teammate. An OUT regular's projected stats handed to his teammates, by minutes share
     // (rebounds/assists/blocks by those stats' share), counted once against games they already played without him.
     fn: "nba_apply_absence_boost",
     test: "supabase/tests/nba_apply_absence_boost.sql",
-    migration: "supabase/migrations/20261206030000_audit_20261205_nba_out_player_stat_handoff.sql",
+    migration: "supabase/migrations/20270102065141_audit_20270101_nba_absence_boost_counts_games_he_sat_out.sql",
   },
   {
     // Added 2026-12-05 (new). A Candy edition's confirmed floor computed for the one edition (the view's

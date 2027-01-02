@@ -1,18 +1,21 @@
 -- DB invariant: an OUT regular's projected stats handed to his teammates (2026-12-05).
 --
 -- Rules pinned here:
---   (a) a regular ESPN marks OUT (3+ games, 15+ min a game this season) hands 60 % of his own projected
+--   (a) a regular ESPN marks OUT (3+ games, 15+ min a game this season) hands 15 % (60 % until 2027-01-01) of his own projected
 --       stats to the teammates projected to play: points by share of projected minutes, rebounds and
 --       assists by share of those stats;
 --   (b) counted once: a teammate whose season average already holds games the player missed gets only the
---       share of his projection that assumed the player plays — (3 + n * shared) / (3 + n);
+--       share of his projection that assumed the player plays — (3 + n * shared) / (3 + n); shared counts the
+--       teammate's games, so a game the player sat with NO box-score row at all (production: an inactive
+--       player has none) is not shared (2027-01-01 — the old fixture gave him a did_play=false row, a shape
+--       production never has, and the inner join passed);
 --   (c) idempotent: a second call changes nothing; proj_fp_dk is recomputed from the new stats;
 --   (d) the player back to ACTIVE restores every teammate to the plain projection and drops the tag;
 --   (e) a bench player (under 15 min) hands nothing; a row a better source ranks (proj_fp_dk null) and the
 --       other team are never touched.
 --
 -- The function DDL below is VERBATIM from
--- supabase/migrations/20261206030000_audit_20261205_nba_out_player_stat_handoff.sql;
+-- supabase/migrations/20270102065141_audit_20270101_nba_absence_boost_counts_games_he_sat_out.sql;
 -- __tests__/db-invariants-drift-guard.test.ts fails CI on drift.
 --
 -- Runs inside a rolled-back transaction so it leaves no residue.
@@ -41,7 +44,8 @@ returns jsonb
 language plpgsql
 set search_path to 'pg_catalog', 'public'
 as $function$
--- 2026-12-05. When ESPN marks a regular OUT, hand 60 % of his own projected stats to the teammates
+-- 2026-12-05; rate and shared-games count corrected 2027-01-01. When ESPN marks a regular OUT, hand 15 %
+-- (was 60 %) of his own projected stats to the teammates
 -- projected to play. Points, threes, shot attempts, free throws, steals and turnovers follow each
 -- teammate's share of projected minutes; rebounds, assists and blocks follow his share of those stats
 -- (they go to whoever already gets them). Counted ONCE: a teammate's season-to-date average already
@@ -52,6 +56,12 @@ as $function$
 -- Idempotent: the applied hand-off is kept in absence_boost and backed out before re-applying.
 -- Walk-forward backtest Nov 1 - Dec 4 (fit Nov 1-17, judged Nov 18 - Dec 4, 327 affected player-games):
 -- DK-FP error 7.74 -> 7.52, under-projection -2.65 -> -0.95.
+-- 2027-01-01: live Dec 7 - Jan 1 (2,876 boosted player-games) the 60 % hand-off left boosted teammates at
+-- 91.5 % of their projected points (plain: 103.2 %). Cause: "shared" was counted only over games in which
+-- the OUT player has a box-score row, and a player who sits inactive has none, so a long absence (Anthony
+-- Edwards: 3 rows in 34 team games) read as "always shared" and his teammates got the full hand-off every
+-- night. Shared is now counted over the teammate's own games (LEFT JOIN), and the rate refit on the same
+-- live games: 0.15 has the lowest points error in both halves (actual 99.4 % / 101.8 % of projection).
 declare
   v_result jsonb;
 begin
@@ -108,9 +118,9 @@ begin
   ),
   pairs as (
     select y.id, x.pid as xpid,
-           -- 0.6 = the hand-off rate; the fraction = the share of the teammate's projection that assumed
+           -- 0.15 = the hand-off rate (refit 2027-01-01); the fraction = the share of the teammate's projection that assumed
            -- the player plays (ESPN's 3-game weight fully, the form part for the games they shared)
-           0.6 * (3 + y.n * coalesce(h.f_in, 1)) / (3 + y.n) as k,
+           0.15 * (3 + y.n * coalesce(h.f_in, 1)) / (3 + y.n) as k,
            coalesce(y.mins, 0) / nullif(t.s_min, 0) as w_min,
            coalesce(y.reb, 0)  / nullif(t.s_reb, 0) as w_reb,
            coalesce(y.ast, 0)  / nullif(t.s_ast, 0) as w_ast,
@@ -123,7 +133,7 @@ begin
       left join lateral (
         select count(*) filter (where xs.did_play)::numeric / nullif(count(*), 0) as f_in
           from public.nba_player_game_stats ys
-          join public.nba_player_game_stats xs on xs.game_id = ys.game_id and xs.nba_player_id = x.pid
+          left join public.nba_player_game_stats xs on xs.game_id = ys.game_id and xs.nba_player_id = x.pid
          where ys.nba_player_id = y.pid and ys.did_play and ys.team_abbr = y.team
            and ys.game_date < y.d and ys.game_date >= y.season_start) h on true
   ),
@@ -224,20 +234,28 @@ CREATE TEMP VIEW pj AS
 
 -- (a) + (b)
 SELECT _assert_eq((nba_apply_absence_boost(array[date '2026-12-05'])->>'boosted'), '2', 'a: the two receivers are boosted');
--- Y1 shared every game with X: 15 + 20 * 0.6 * (30/40) = 24; rebounds by rebound share 6/8: 6 + 8 * 0.6 * 0.75 = 9.6
-SELECT _assert_eq((SELECT proj_points::text FROM pj WHERE full_name = 'Y One'), '24.00', 'a: points by minutes share');
-SELECT _assert_eq((SELECT proj_rebounds::text FROM pj WHERE full_name = 'Y One'), '9.60', 'a: rebounds by rebound share');
-SELECT _assert_eq((SELECT proj_assists::text FROM pj WHERE full_name = 'Y One'), '4.80', 'a: assists by assist share');
--- Y2 shared 5 of 10 games: k = 0.6 * (3 + 10 * 0.5) / 13; 5 + 20 * k * 0.25 = 6.85
-SELECT _assert_eq((SELECT proj_points::text FROM pj WHERE full_name = 'Y Two'), '6.85', 'b: counted once — games he already played without X');
+-- Y1 shared every game with X: 15 + 20 * 0.15 * (30/40) = 17.25; rebounds by rebound share 6/8: 6 + 8 * 0.15 * 0.75 = 6.9
+SELECT _assert_eq((SELECT proj_points::text FROM pj WHERE full_name = 'Y One'), '17.25', 'a: points by minutes share');
+SELECT _assert_eq((SELECT proj_rebounds::text FROM pj WHERE full_name = 'Y One'), '6.90', 'a: rebounds by rebound share');
+SELECT _assert_eq((SELECT proj_assists::text FROM pj WHERE full_name = 'Y One'), '3.45', 'a: assists by assist share');
+-- Y2 shared 5 of 10 games: k = 0.15 * (3 + 10 * 0.5) / 13; 5 + 20 * k * 0.25 = 5.46
+SELECT _assert_eq((SELECT proj_points::text FROM pj WHERE full_name = 'Y Two'), '5.46', 'b: counted once — games he already played without X');
 SELECT _assert_eq((SELECT projection_method FROM pj WHERE full_name = 'Y One'), 'espn-season-projection-v1+form-k3+out-adj-v1', 'a: tagged');
 SELECT _assert_eq((SELECT absence_boost->'out'->>0 FROM pj WHERE full_name = 'Y One'), '00000000-0000-0000-0000-00000000000a', 'a: names who is out');
-SELECT _assert_eq((SELECT proj_fp_dk::text FROM pj WHERE full_name = 'Y One'), (SELECT nba_dk_fp(24, 0, 9.6, 4.8, 0, 0, 0)::text), 'c: fantasy points recomputed');
+SELECT _assert_eq((SELECT proj_fp_dk::text FROM pj WHERE full_name = 'Y One'), (SELECT nba_dk_fp(17.25, 0, 6.9, 3.45, 0, 0, 0)::text), 'c: fantasy points recomputed');
 
 -- (c) idempotent
 SELECT nba_apply_absence_boost(array[date '2026-12-05']);
-SELECT _assert_eq((SELECT proj_points::text FROM pj WHERE full_name = 'Y One'), '24.00', 'c: a second call changes nothing');
-SELECT _assert_eq((SELECT proj_points::text FROM pj WHERE full_name = 'Y Two'), '6.85', 'c: a second call changes nothing (Y2)');
+SELECT _assert_eq((SELECT proj_points::text FROM pj WHERE full_name = 'Y One'), '17.25', 'c: a second call changes nothing');
+SELECT _assert_eq((SELECT proj_points::text FROM pj WHERE full_name = 'Y Two'), '5.46', 'c: a second call changes nothing (Y2)');
+
+-- (b) production shape (2027-01-01): an inactive player has NO box-score row for the games he sits. Drop X's
+-- did_play=false rows: Y2 still shared only 5 of his 10 games, so nothing changes. The inner join of 12-05 saw
+-- only X's 5 rows, read "shared 5 of 5" and gave Y2 5 + 20 * 0.15 * 0.25 = 5.75.
+DELETE FROM nba_player_game_stats WHERE nba_player_id = '00000000-0000-0000-0000-00000000000a' AND NOT did_play;
+SELECT nba_apply_absence_boost(array[date '2026-12-05']);
+SELECT _assert_eq((SELECT proj_points::text FROM pj WHERE full_name = 'Y Two'), '5.46', 'b: a game he sat with no box-score row is not a shared game');
+SELECT _assert_eq((SELECT proj_points::text FROM pj WHERE full_name = 'Y One'), '17.25', 'b: no box-score row changes nothing for a teammate who only played with him');
 
 -- (e) untouched rows
 SELECT _assert_eq((SELECT proj_points::text FROM pj WHERE full_name = 'D Ranked Elsewhere'), '9', 'e: a row a better source ranks is untouched');
