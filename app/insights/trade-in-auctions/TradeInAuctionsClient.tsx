@@ -12,6 +12,7 @@
 // A failed read is a banner, never "no editions" or "no Moments".
 
 import WalletReadNote from "@/components/wallet/WalletReadNote"
+import { askWalletRead } from "@/lib/wallet-search/ask-wallet-read"
 import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react"
 import Link from "next/link"
@@ -157,7 +158,10 @@ export default function TradeInAuctionsClient({
 
   /** `quiet`: more of the wallet landed. Keep what is shown until the new answer is in, or if it fails. */
   function readWallet(w: string, quiet = false) {
-    if (!quiet) setWalletState({ kind: "loading" })
+    if (!quiet) {
+      setWalletState({ kind: "loading" })
+      askWalletRead(w)
+    }
     fetchJson<{ wallet?: BidWallet; open_auctions?: unknown }>(`/api/public/insights/trade-in-auctions?wallet=${encodeURIComponent(w)}`).then((res) => {
       const body = res.json?.wallet
       if (!res.ok || !body || typeof body.moments !== "number") return quiet ? undefined : setWalletState({ kind: "error" })

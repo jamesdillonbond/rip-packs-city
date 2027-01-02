@@ -8,6 +8,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import { fetchJson } from "@/lib/analytics/fetch-json"
+import { askWalletRead } from "@/lib/wallet-search/ask-wallet-read"
 import { parseWeekRoster, type WeekRoster } from "@/lib/insights/nfl-weeks-board"
 
 export type RosterState =
@@ -39,6 +40,7 @@ export function useWeekRoster() {
       if (!ctrl.signal.aborted && (!quiet || s.kind === "ok")) setState(s)
     }
     set({ kind: "loading" })
+    if (!quiet) askWalletRead(w)
     try {
       const res = await fetch(`/api/public/insights/allday-big-weeks/roster?wallet=${encodeURIComponent(w)}`, { signal: ctrl.signal })
       // a body that is not JSON throws to the catch below: a failed read

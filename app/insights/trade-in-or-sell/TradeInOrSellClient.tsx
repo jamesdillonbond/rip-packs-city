@@ -12,6 +12,7 @@
 // wallet RPC has never indexed is QUEUED and said to be indexing, never "holds nothing"; a missing figure is "—".
 
 import WalletReadNote from "@/components/wallet/WalletReadNote"
+import { askWalletRead } from "@/lib/wallet-search/ask-wallet-read"
 import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import Link from "next/link"
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react"
@@ -91,6 +92,7 @@ export default function TradeInOrSellClient() {
     if (!quiet) {
       setState({ kind: "loading" })
       setQueue("idle")
+      askWalletRead(w)
     }
     fetch(`/api/public/insights/trade-in-or-sell?wallet=${encodeURIComponent(w)}`, { signal: ctrl.signal })
       .then(async (res) => {

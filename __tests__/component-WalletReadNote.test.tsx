@@ -4,6 +4,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
 import { render, screen, cleanup, act } from "@testing-library/react"
 import WalletReadNote, { WALLET_READ_EVENT } from "@/components/wallet/WalletReadNote"
+import { askWalletRead } from "@/lib/wallet-search/ask-wallet-read"
 import { ACCOUNT_COLLECTIONS, readUnfinished } from "@/lib/wallet-search/account-read"
 
 const NOW = "2027-01-02T03:20:00.000Z"
@@ -58,6 +59,39 @@ describe("WalletReadNote", () => {
     await tick(60_000)
     expect((fetch as unknown as { mock: { calls: unknown[] } }).mock.calls.length).toBe(calls) // and stops asking
     window.removeEventListener(WALLET_READ_EVENT, heard)
+  })
+
+  it("asked as the page starts fetching, it is there on the first paint, and that answer is used once", async () => {
+    answers = [{ now: NOW, reads: {}, unfinished: [TS, AD] }, { now: NOW, reads: { nba_top_shot: { at: NOW } }, unfinished: [] }]
+    const onChange = vi.fn(), w = wallet()
+    askWalletRead(w)
+    await tick(2000) // the page's own numbers take this long
+    render(<WalletReadNote wallet={w} collections={["nba_top_shot"]} onChange={onChange} />)
+    expect(note()?.textContent).toContain("Still reading NBA Top Shot for this wallet") // no tick: the first paint
+    await tick()
+    expect(fetch).toHaveBeenCalledTimes(2) // the early look and the one POST, not a second look
+    await tick(5000)
+    expect(note()).toBeNull()
+    expect(onChange).toHaveBeenCalledTimes(1)
+  })
+
+  it("an early answer is never another wallet's, never used once old, and is not asked for a username or Candy key", async () => {
+    answers = [{ now: NOW, reads: {}, unfinished: [TS] }]
+    const w = wallet()
+    askWalletRead(w)
+    await tick()
+    render(<WalletReadNote wallet={wallet()} />)
+    expect(note()).toBeNull()
+    cleanup()
+    await tick(31_000)
+    render(<WalletReadNote wallet={w} />)
+    expect(note()).toBeNull() // it asks for itself
+    await tick()
+    expect(note()).not.toBeNull()
+    cleanup()
+    vi.mocked(fetch).mockClear()
+    for (const v of ["rigged", "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU", "", null]) askWalletRead(v)
+    expect(fetch).not.toHaveBeenCalled()
   })
 
   it("is silent for a wallet read whole long ago, and asks once", async () => {

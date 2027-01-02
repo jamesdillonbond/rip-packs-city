@@ -454,7 +454,8 @@ export async function GET(req: NextRequest) {
         ranksError: !ranksRead.ok,
         generatedAt: new Date().toISOString(),
       },
-      { headers: { "Cache-Control": "public, s-maxage=120, stale-while-revalidate=300" } },
+      // 2027-01-01: short, like candy-sealed-packs — the Binder's live Solana read can change the answer at any moment.
+      { headers: { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=60" } },
     )
   } catch (err) {
     return apiErrorResponse(err, "api/candy-set-progress", "Failed to load sets.")

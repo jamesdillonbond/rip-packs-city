@@ -67,7 +67,7 @@ const OWN: Record<string, [string, string]> = {
   "entity/team-sets": ["components/entity/TeamSets.tsx", "useWalletReadTick("],
 }
 const OWNER = "the signed-in owner's own saved wallet; the dashboard's note says when it is part-read"
-const CANDY = "Candy (Solana): no Flow read record; the binder reads the wallet live"
+const CANDY = "Candy (Solana): no Flow read record; the binder reads the wallet live, and no answer is stored past a minute"
 const NO_PAGE = "no page calls it"
 const JOB = "token-gated job"
 /** route → why "some of it is not read yet" cannot make its answer false, or nobody sees it. */
@@ -115,6 +115,17 @@ describe("a route that takes a wallet says what a half-read wallet looks like", 
     }
   })
 
+  // 2027-01-01: mounted with the numbers, the note asked only once they were on screen, so they stood alone for a second.
+  it("a page that mounts the note WITH its numbers asks as it starts fetching them; the rest mount it before them", () => {
+    const ASKS_IN: Record<string, string> = { "app/insights/allday-big-weeks/BigWeeksClient.tsx": "app/insights/allday-big-weeks/useWeekRoster.ts" }
+    const MOUNTED_FIRST = ["components/pinnacle/PinnacleSpares.tsx", "components/pinnacle/PinnacleSetLocksBoard.tsx", "components/pinnacle/PinnacleCharacterChecklist.tsx", ANALYTICS]
+    const hosts = [...new Set(Object.values(NOTE).flat())]
+    for (const host of hosts.filter((h) => !MOUNTED_FIRST.includes(h))) {
+      expect(stripComments(read(ASKS_IN[host] ?? host)), host).toMatch(/\baskWalletRead\(/)
+    }
+    for (const host of MOUNTED_FIRST) expect(stripComments(read(host)), host).toMatch(/\{(?:wallet|activeWallet) \? (?:\(\s*)?<WalletReadNote/)
+  })
+
   it("the dashboard, which is fed by saved totals rather than a wallet param, mounts it too", () => {
     const src = stripComments(read("app/dashboard/DashboardClient.tsx"))
     expect(src).toMatch(/<WalletReadNote[\s\S]{0,400}?onChange=/)
@@ -123,6 +134,14 @@ describe("a route that takes a wallet says what a half-read wallet looks like", 
 
   it("the ones with their own answer still have it", () => {
     for (const [route, [file, token]] of Object.entries(OWN)) expect(stripComments(read(file)), route).toContain(token)
+  })
+
+  it("a Candy answer about a wallet is not stored long enough to outlive the Binder's live read of it", () => {
+    for (const r of ["candy-collections-progress", "candy-set-progress", "candy-sealed-packs"]) {
+      const ages = [...stripComments(read(`app/api/${r}/route.ts`)).matchAll(/(?:s-maxage|stale-while-revalidate)=(\d+)/g)].map((m) => Number(m[1]))
+      expect(ages.length, r).toBe(2)
+      expect(Math.max(...ages), r).toBeLessThanOrEqual(60)
+    }
   })
 
   it("a set-progress answer counted part-way is never stored at the CDN", () => {

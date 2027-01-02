@@ -17,6 +17,7 @@
 // is queued for indexing (/api/public/queue-wallet, as /share does) and re-checked.
 
 import WalletReadNote from "@/components/wallet/WalletReadNote"
+import { askWalletRead } from "@/lib/wallet-search/ask-wallet-read"
 import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
@@ -123,6 +124,7 @@ export default function SqueezeCheckPage() {
       setError(null)
       setLoading(true)
     }
+    askWalletRead(w) // on a quiet re-check too: that is how a never-read wallet's first numbers arrive
     try {
       const r = await fetch(
         `/api/public/insights/squeeze-check?wallet=${encodeURIComponent(w)}&collection=${encodeURIComponent(col)}`,

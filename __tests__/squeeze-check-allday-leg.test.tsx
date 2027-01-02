@@ -156,10 +156,11 @@ describe("squeeze check — NFL All Day leg", () => {
   // 10-27 review: the queue state was keyed on the wallet alone, so toggling collections inherited the other
   // collection's "failed" (or out-of-rechecks "queued") state without trying.
   it("toggling to the other collection queues that collection afresh — never inherits a failed queue", async () => {
-    let queueCalls = 0
+    // POSTs only: the page also GETs this address as it starts, to ask whether the wallet has been read (2027-01-01).
+    const queued = () => calls.filter((c) => c.startsWith("POST") && c.includes("/api/public/queue-wallet")).length
     routes = {
       "/api/public/insights/squeeze-check": () => ({ body: { index_state: "not_indexed", summary: { total_moments: null } } }),
-      "/api/public/queue-wallet": () => (++queueCalls === 1 ? { status: 429, body: { queued: false } } : { body: { queued: true } }),
+      "/api/public/queue-wallet": () => (queued() === 1 ? { status: 429, body: { queued: false } } : { body: { queued: true } }),
     }
     install()
     render(<SqueezeCheckPage />)

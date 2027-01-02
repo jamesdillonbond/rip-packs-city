@@ -178,6 +178,7 @@ import { isSqueezeCollection, SQUEEZE_LABEL, SQUEEZE_RANKING_MIN_MINT, type Sque
 import { TEAM_SQUEEZE_READ_ROWS, rankedTeamSqueeze } from "@/lib/entity/team-squeeze-rank";
 import { readCollectionScanState, readSqueezeCheck, readWalletScanState } from "@/lib/insights/squeeze-check";
 import { allDayLockedUnread, readFinishedReads, unfinishedCollections } from "@/lib/wallet-search/account-read";
+import { withUnreadNote } from "@/lib/concierge/wallet-read-note";
 import { boundedRead } from "@/lib/api/bounded-read";
 import { TROPHY_COLLECTIONS } from "@/lib/insights/trophy-collections";
 import { REPLY_TO } from "@/lib/emails/sender-identity";
@@ -2324,7 +2325,8 @@ async function executeTool(toolName: string, toolInput: any, ctx: ToolCtx): Prom
       scope.slugs = personSlugsFor(who.resolution);
     }
   }
-  const out = await executeToolInner(toolName, toolInput, ctx, scope);
+  // 2027-01-01: every tool that counts a wallet says when RPC has read only part of it (lib/concierge/wallet-read-note.ts).
+  const out = await withUnreadNote(supabase, toolName, toolInput, toolInput?.collectionId ?? ctx.collectionId, () => executeToolInner(toolName, toolInput, ctx, scope));
   const withIdentity = scope.identity ? attachPlayerIdentity(out, scope.identity) : out;
   return QUIET_MARKET_TOOLS.has(toolName)
     ? annotateQuietMarket(withIdentity, toolInput?.collectionId ?? ctx.collectionId ?? undefined)

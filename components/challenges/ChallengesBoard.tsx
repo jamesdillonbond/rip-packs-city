@@ -13,6 +13,7 @@
 // A failed read says it failed and claims nothing about the wallet or the challenge.
 
 import WalletReadNote from "@/components/wallet/WalletReadNote"
+import { askWalletRead } from "@/lib/wallet-search/ask-wallet-read"
 import Link from "next/link"
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react"
 import HideAfter from "@/components/ui/HideAfter"
@@ -233,6 +234,7 @@ export default function ChallengesBoard({ challenges }: { challenges: ChallengeR
       return
     }
     if (!quiet) setWallet({ kind: "loading" })
+    if (!quiet) askWalletRead(asked)
     if (!quiet) track("challenge-wallet-check", { by: own ? "signed-in" : /^0x/i.test(asked) ? "address" : "username" })
     const failed: WalletState = { kind: "problem", text: `Couldn't check ${own ? "your" : "that"} wallet just now. This says nothing about what it holds.` }
     fetch(`/api/topshot/challenges?wallet=${encodeURIComponent(asked)}`)

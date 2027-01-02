@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react"
 import { isBotUserAgent } from "@/lib/bot-ua"
 import { nameList } from "@/lib/share/name-list"
+import { FLOW_ADDRESS, fetchWalletRead, peekWalletRead, takeWalletRead, type WalletReadAnswer } from "@/lib/wallet-search/ask-wallet-read"
 
 // "Still reading NBA Top Shot for this wallet, so the numbers below are only what we have so far."
 //
@@ -15,6 +16,8 @@ import { nameList } from "@/lib/share/name-list"
 // It asks GET /api/public/queue-wallet, queues the read if one is missing (that route holds the caps), and calls
 // onChange each time another collection lands, so the page re-reads its own numbers. Nothing unread, or could not tell
 // → renders nothing. A non-Flow wallet (Candy, Aptos, a username) → renders nothing.
+//
+// Mounted only once the numbers are in? Call askWalletRead(wallet) where their fetch starts, or they stand alone for a second.
 
 const POLL_MS = 5_000
 const FAST_POLLS = 30 // 2.5 min; a whole-account read took a median 41 s
@@ -26,10 +29,11 @@ const JUST_FINISHED_MS = 60_000
 export const WALLET_READ_EVENT = "rpc:wallet-read"
 /** Answers already acted on in this tab: a page that remounts the note on a re-read must not loop. */
 const actedOn = new Set<string>()
-const FLOW_ADDRESS = /^0x[0-9a-f]{16}$/
 
-type Unfinished = { slug: string; name: string }
-type Answer = { reads?: Record<string, { at?: string | null }> | null; unfinished?: Unfinished[] | null; now?: string }
+const covers = (scope: string, slug: string) => scope === "" || scope.split(",").includes(slug)
+/** null = the record could not be read just now: not a change, and never "unread". */
+const unreadIn = (answer: WalletReadAnswer | null, scope: string): string[] | null =>
+  Array.isArray(answer?.unfinished) ? answer.unfinished.filter((u) => covers(scope, u.slug)).map((u) => u.name) : null
 
 export interface WalletReadNoteProps {
   wallet: string | null | undefined
@@ -52,7 +56,9 @@ export default function WalletReadNote(props: WalletReadNoteProps) {
 }
 
 function Note({ wallet, collections, onChange, onUnread, queue = true, style }: WalletReadNoteProps & { wallet: string }) {
-  const [names, setNames] = useState<string[]>([])
+  const scope = (collections ?? []).join(",")
+  // Already asked as the page started fetching (askWalletRead): said on the first paint, not a second after the numbers.
+  const [names, setNames] = useState<string[]>(() => unreadIn(peekWalletRead(wallet), scope) ?? [])
   const [slow, setSlow] = useState(false)
   const [gaveUp, setGaveUp] = useState(false)
   // The newest callbacks without restarting the poll when the page re-renders.
@@ -60,12 +66,10 @@ function Note({ wallet, collections, onChange, onUnread, queue = true, style }: 
   useEffect(() => {
     cb.current = { onChange, onUnread }
   })
-  const scope = (collections ?? []).join(",")
 
   useEffect(() => {
     // A crawler must not spend chain reads on a page it is only indexing.
     if (isBotUserAgent(navigator.userAgent)) return
-    const inScope = (slug: string) => scope === "" || scope.split(",").includes(slug)
     let stopped = false
     let polls = 0
     let seen: string | null = null
@@ -78,18 +82,11 @@ function Note({ wallet, collections, onChange, onUnread, queue = true, style }: 
     }
     const poll = async () => {
       polls += 1
-      let answer: Answer | null = null
-      try {
-        const res = await fetch(`/api/public/queue-wallet?wallet=${encodeURIComponent(wallet)}`, { cache: "no-store" })
-        if (res.ok) answer = (await res.json()) as Answer
-      } catch {
-        answer = null
-      }
+      const answer = await (takeWalletRead(wallet) ?? fetchWalletRead(wallet))
       if (stopped) return
-      // null = the record could not be read just now: not a change, and never "unread".
-      const unread = Array.isArray(answer?.unfinished) ? answer.unfinished.filter((u) => inScope(u.slug)).map((u) => u.name) : null
+      const unread = unreadIn(answer, scope)
       if (answer && unread) {
-        const ats = Object.entries(answer.reads ?? {}).filter(([slug]) => inScope(slug)).map(([slug, r]) => `${slug}@${r?.at ?? ""}`)
+        const ats = Object.entries(answer.reads ?? {}).filter(([slug]) => covers(scope, slug)).map(([slug, r]) => `${slug}@${r?.at ?? ""}`)
         const now = JSON.stringify([unread, ats])
         const justFinished = ats.some((a) => Date.parse(answer.now ?? "") - Date.parse(a.slice(a.indexOf("@") + 1)) < JUST_FINISHED_MS)
         const act = seen !== null ? now !== seen : unread.length === 0 && justFinished && !actedOn.has(wallet + now)

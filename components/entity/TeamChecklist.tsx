@@ -48,6 +48,7 @@
 // Brand tokens only (var(--rpc-*), var(--font-display)).
 
 import WalletReadNote from "@/components/wallet/WalletReadNote"
+import { askWalletRead } from "@/lib/wallet-search/ask-wallet-read"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type { ChecklistEntity } from "@/lib/entity/checklist-entity"
 import Link from "next/link"
@@ -408,6 +409,7 @@ export default function TeamChecklist({ collectionUrlSlug, teamSlug, seriesOptio
 
   useEffect(() => {
     if (!modeReady) return
+    askWalletRead(wallet)
     loadScope(scope, wallet, mode, completeMode)
   }, [scope, wallet, mode, modeReady, completeMode, loadScope])
 

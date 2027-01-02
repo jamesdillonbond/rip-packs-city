@@ -29,7 +29,9 @@ export async function GET(req: NextRequest) {
     if (res.error) return apiErrorResponse(res.error, TAG, FAIL)
     const progress = toCandyCollectionsProgress(res.data)
     if (!progress) return apiErrorResponse(new Error("collection progress returned an unexpected shape"), TAG, FAIL)
-    return NextResponse.json(progress, { headers: { "Cache-Control": "public, s-maxage=600, stale-while-revalidate=3600" } })
+    // 2027-01-01: was 10 min fresh + 1 h stale. The Binder reads this wallet live from Solana, so an answer from before
+    // that read ("no Candy card on record", or yesterday's cards) stood here long after the Binder showed the cards.
+    return NextResponse.json(progress, { headers: { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=60" } })
   } catch (e) {
     return apiErrorResponse(e, TAG, FAIL)
   }

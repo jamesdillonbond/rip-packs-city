@@ -29,6 +29,7 @@ import { accentText } from "@/lib/accent-text"
 import { scrollRegion } from "@/lib/a11y/scroll-region"
 import DealWatchCapture from "@/components/DealWatchCapture"
 import WalletReadNote from "@/components/wallet/WalletReadNote"
+import { askWalletRead } from "@/lib/wallet-search/ask-wallet-read"
 
 type Bucket = { editions: number; moments: number }
 type Buckets = { liquid: Bucket; moderate: Bucket; squeezed: Bucket; extreme: Bucket }
@@ -224,6 +225,7 @@ export default function TcReportPage() {
       setError(null)
       setLoading(true)
     }
+    askWalletRead(w) // on a quiet re-check too: that is how a never-read wallet's first numbers arrive
     try {
       const r = await fetch(`/api/public/insights/tc-report?wallet=${encodeURIComponent(w)}`, {
         cache: "no-store",

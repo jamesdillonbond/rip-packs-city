@@ -93,12 +93,12 @@ describe("Top Collector Report — index state", () => {
 
   // 2027-01-01, reproduced live: 15 s into a first read this said "200 moments" as the whole wallet and never moved.
   it("some rows is not the whole wallet: says so above the numbers, and re-reads them when the read lands", async () => {
-    let whole = false
+    // 1: asked as the page starts fetching. 2: the POST that queues the read. 3: the next look, when it has landed.
+    let asks = 0
     routes = {
-      "/api/public/insights/tc-report": () => ({ body: { index_state: "indexed", report: { ...zeroReport, squeeze: squeeze("nba_top_shot", "TS Star", whole ? 811 : 200) }, allday_squeeze: null, allday_squeeze_error: false } }),
+      "/api/public/insights/tc-report": () => ({ body: { index_state: "indexed", report: { ...zeroReport, squeeze: squeeze("nba_top_shot", "TS Star", asks >= 3 ? 811 : 200) }, allday_squeeze: null, allday_squeeze_error: false } }),
       "/api/public/queue-wallet": () => {
-        const unfinished = whole ? [] : [{ slug: "nba_top_shot", name: "NBA Top Shot", part: true }]
-        whole = true
+        const unfinished = ++asks >= 3 ? [] : [{ slug: "nba_top_shot", name: "NBA Top Shot", part: true }]
         return { body: { now: "2027-01-02T03:20:00Z", reads: {}, unfinished } }
       },
     }

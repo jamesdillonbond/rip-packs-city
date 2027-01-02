@@ -7,6 +7,7 @@ import { isValidAddressForChain } from "@/lib/address";
 import CandyCollectionsProgress from "@/components/collection/CandyCollectionsProgress";
 import { getCollection, toDbSlug } from "@/lib/collections";
 import WalletReadNote from "@/components/wallet/WalletReadNote";
+import { askWalletRead } from "@/lib/wallet-search/ask-wallet-read";
 import { filterAndSortSets, tierStripeColor, computeSetSummary } from "@/lib/sets/display";
 import { getOwnerKey, getOwnerKeyForChain, ownerKeyMatchesChain } from "@/lib/owner-key";
 import { fetchSavedWalletForCollection } from "@/lib/profile/saved-wallet-for-collection";
@@ -281,6 +282,7 @@ export default function CollectionSetsClient({ collection, browseSlot = null }: 
         setLoading(true);
         setError(null);
         setData(null);
+        askWalletRead(w);
       }
       try {
         const isTopShot = collectionSlug === "nba-top-shot";

@@ -15,6 +15,7 @@
 // A failed read is a banner, never "no editions" or "no Moments".
 
 import WalletReadNote from "@/components/wallet/WalletReadNote"
+import { askWalletRead } from "@/lib/wallet-search/ask-wallet-read"
 import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import { FreshnessStamp } from "@/components/insights/FreshnessStamp"
 import { useEffect, useRef, useState, type CSSProperties } from "react"
@@ -138,6 +139,7 @@ export default function TradeInBoardClient({
     if (!quiet) {
       setPortfolio({ kind: "loading" })
       setShowAllNext(false)
+      askWalletRead(w)
     }
     fetchJson<{ players?: TradeInPortfolioRow[]; next_pack?: TradeInFill[]; meta?: { wallet?: string; total_players?: number; players_with_fill?: number; packs_total?: number } }>(
       `/api/public/insights/trade-in?wallet=${encodeURIComponent(w)}`,
