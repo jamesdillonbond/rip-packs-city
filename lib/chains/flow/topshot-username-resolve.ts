@@ -9,8 +9,8 @@
 // Resolution layers (in order):
 //   1. wallet_usernames cache table (fastest, indexed by lower(username))
 //   2. seeded_wallets / saved_wallets / user_profiles fallback layers in the
-//      `resolve_topshot_username` RPC, which opportunistically populates the
-//      wallet_usernames cache when those tables hit.
+//      `resolve_topshot_username` RPC. It only reads (2027-01-01): its own cache
+//      writes errored in a STABLE function, so these layers never answered.
 //   3. LIVE: Dapper's Atlas `ProfileService/SearchUserProfiles`, reached from
 //      the DATABASE in two phases (`lib/chains/flow/atlas.ts`) — the only live
 //      resolver since `public-api.nbatopshot.com` died ~2026-08-28.
