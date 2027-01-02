@@ -12,7 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
-### 2027-01-01 · 6:40 PM PT — ShapBot rate limit published, but it will catch little as set; Candy packs and a Panini card page seen working; disk chart still unread (Cowork cloud with Trevor's Chrome; docs only)
+### 2027-01-01 · 6:30 PM PT — ShapBot is now blocked outright: the rule went from a 60-a-minute limit to Deny (Cowork cloud with Trevor's Chrome; docs only)
+- **Decision.** Trevor, 6:28 PM PT, offered Deny, a lower limit or the 60-a-minute limit, with Deny recommended: "Do what you think is best". Reason: ShapBot spreads over 19 addresses that nearly all stay under 60 a minute (entry below).
+- **Published about 6:29 PM PT.** Rule `rule_shap_bot_limit_JpLAJM` ("ShapBot limit"): User Agent contains `ShapBot`, action Deny, no rate-limit step. Listed as active; the other five rules are unchanged. Not yet exercised: when ShapBot returns, its requests should show as Denied in the Firewall traffic view.
+- **Cost of it.** Whatever service ShapBot feeds no longer sees the site. ExaSearchBot, Google and Bing are not affected.
+- **Revert.** Turn the rule off at Vercel → rip-packs-city → Firewall → Rules.
+
+### 2027-01-01 · 6:28 PM PT — ShapBot rate limit published, but it will catch little as set; Candy packs and a Panini card page seen working; disk chart still unread (Cowork cloud with Trevor's Chrome; docs only)
 - **Published 6:24 PM PT.** Vercel firewall rule `ShapBot limit`, id `rule_shap_bot_limit_JpLAJM`: User Agent contains `ShapBot`, fixed window, 60 requests per 60 s, key IP address, then 429. Listed as active. Not yet exercised: ShapBot has sent nothing since about 5:17 PM PT. Vercel lists rate limiting as usage-based on Pro; no upgrade or add-on was asked for.
 - **The five rules already there are unchanged:** Block sensitive paths (Deny), Entity page sweep (rate limit, Challenge), Sin1 scraper JA4 (Challenge), Hosting scraper - Tencent Cloud (Challenge), MFL page crawler - GTT Chrome 145 (Challenge).
 - **⚠ The limit is set above what ShapBot does per address.** Firewall traffic view, past day: 117,400 ShapBot requests from 19 Google addresses, nearly all from about 10:45 AM to 5:15 PM PT. The busiest address peaked at 976 in 15 minutes, 65 a minute; read off the chart, one other touched about 61; the rest stayed under 60. Vercel also counts per region, which loosens it further. Averages over 15 minutes hide shorter bursts, so some 429s are possible, but do not expect the load to fall. Deny, or a lower number, is Trevor's call and was not made.
