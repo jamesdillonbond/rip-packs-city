@@ -4,6 +4,12 @@
 
 **Rewrite rule for whoever edits this next: a focus file STEERS the next night, it is not an archive.** If a section is describing something that shipped more than ~a week ago and is not still a live trap, move it to the ledger and delete it here. A stale steer is worse than no steer.
 
+## STEER — added 2027-01-02 PT (Cowork cloud, half-read wallets thread, archived after this; Trevor: "Work through anything still unresolved") — one look, then delete
+
+- On the first pass after 2027-01-02: Vercel runtime errors for `account-read/row-older-than-record` since the deploy of "Every page that asks about an unread wallet reads it there". Expected 0 (two timeouts on 01-02 before it; the check now reads 200 rows, not the wallet). Any is a finding.
+- The 01-01 1:00 PM PT wallet-pricing block is answered, clean: `inbox/2027-01-02T1635Z-rpc-daytime-monitor-8-33-am-pt-wallet-pricing-steer-read-out-clean.md` (779 runs, 0 failed, longest 275 s, nothing left unpriced or unfinished).
+- Record for the whole thread: `docs/reference/key-files-and-honesty.md` ("Some rows is not the wallet").
+
 ## STEER — added 2027-01-02 9:46 AM PT (Cowork cloud, ShapBot and disk thread, closing) — ShapBot is blocked on purpose; the disk explanation is not proved
 
 1. **`ShapBot limit` in the Vercel firewall is a Deny, on Trevor's word (01-01).** ShapBot showing as Denied is the rule working, not an outage. ⛔ Do not remove it, and do not read it as leave to add others: the 12-26 steers on the MFL crawl still bind.

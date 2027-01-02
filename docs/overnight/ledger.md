@@ -12,6 +12,17 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-02 · 9:49 AM PT — Every page that asks about an unread wallet reads it there; the slow read check is bounded (Cowork cloud; Trevor: "Work through anything still unresolved from this thread")
+
+- **Same dead end, four more pages:** Big Weeks and Trade-in or sell started the read but needed a "Check again" tap; the Pinnacle character, franchise and set checklists and the trade room sent people to another tab "then come back". All four now mount `FirstWalletRead` and fill in by themselves. The guard bans the phrase.
+- **"Never read" is told apart from "read, holds none":** `index_state` on `/api/public/insights/trade-in-or-sell`, `/api/entity/pinnacle-character-checklist` and the trade-room picker. Before, a wallet holding no Top Shot Moments was told RPC "hasn't indexed" it.
+- **Wording:** "We're reading this wallet now", not "We haven't read this wallet before", which is false when its stored rows only expired.
+- **`account-read/row-older-than-record` timed out twice (1:03 and 1:05 AM PT):** with no older row it read the whole wallet (18,804 rows, 6.8 s). It now judges the first 200 in index order. Checked on 350 records: 164 with stored rows, 0 disagreements. No index added.
+- **Seen live:** HerbieHerb76ers on Sets went from 0 to 107 sets in progress mid-read with no tap, and finished at 15,752 Moments in 14 minutes. A username RPC had never seen (ballislife) resolved, was read, and settled on a true 0 of 292.
+- **Scheduled tasks:** none is tied to this thread. Focus: one look at the bounded check, then delete.
+- **Also unblocked production:** `f0fe75f` (the Sniper table, another session) left two removed fields in three test props, so its build failed the type check. Dropped them; no Sniper behaviour changed.
+- **Revert:** revert the commit "Every page that asks about an unread wallet reads it there". No data or schema change.
+
 ### 2027-01-02 · 9:53 AM PT — The Sniper is a compact table, with most of its words gone (Cowork cloud; Trevor: "The sniper page is too noisy … the assets need to take less space vertically with a cleaner table")
 - **Phone:** each deal was a 148px card; it is a 51px table row (Moment, Ask, Adj. FMV, Off). 25 deals: page 6,961px → about 2,850. First deal at 494px, was 648. New `components/sniper/SniperPhoneTable.tsx`.
 - **Rows:** "Floor", "Listed", "Not owned", "after 5% fee" and the "Feed low" chip are gone. Kept: the net after the fee with its warning colour, "recent sales" on a Pinnacle price drop, the parallel (the old card never showed it). Owned copies are a ✓ and a count on the picture. The ask is the link to the listing where one exists.
