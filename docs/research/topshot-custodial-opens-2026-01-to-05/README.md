@@ -33,7 +33,7 @@ Loaded into `public.topshot_custodial_deliveries` (migration `20270101234126`).
   `PackNFT` leave room for all of them.
 
 - **Re-checked for the whole year the same evening.** Mid-May to December 31: 366,948 packs with a `PackNFT`, and 53 more
-  opened in custody, the last on June 24 (added by migration `20270102022345`). Everything else Dapper delivered was a store purchase,
+  opened in custody, the last on June 24 (added by migration `20270102022458`). Everything else Dapper delivered was a store purchase,
   an auction win or a handful of transfers. Ranked from the chain alone, all 20,489 wallets, the top 11 come out the same.
 - One-Moment packs: 80.5 % matched, 16.2 % in the Guaranteed Hit weeks, 3.2 % tied to neither.
 
