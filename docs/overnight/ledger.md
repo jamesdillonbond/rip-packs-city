@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-01 · 4:39 PM PT — The Candy MLB packs page stops timing out (Claude Code cloud, Trevor: "Keep going")
+- **What was wrong.** `/candy-mlb/packs` stayed blank for up to 8 s and then said "Couldn't load packs". Three page loads failed that way from 4:03 to 4:36 PM PT, and E2E DOM Smoke went red on it for `8eb8774e0` and `8a40cee13`. Neither commit touches the page. It waits on `candy_pack_market`, which took 4 to 13 s in the busy hours.
+- **Cause.** `candy_pack_market` embeds `candy_pack_ev_model`, which read Candy's whole price history (67,869 rows, 17,782 blocks) to price 125 cards. The page also reads that model directly, so it paid twice.
+- **What shipped.** Migration `20270102003939_audit_20270101_candy_pack_model_looks_up_each_price`: the model looks up each card's latest price by index. Model 17,782 → 636 blocks; `candy_pack_market` about 20,700 → 3,591.
+- **Checked.** Same price and confidence for all 22,033 Candy editions; the model's row is identical before and after; `security_invoker` still on, anon still has no SELECT.
+- **Left alone.** `get_candy_issue_packs` and `get_candy_pack_pull_inputs` read the same history through `candy_fmv_current`. The first prices about 6,500 editions, where one lookup each costs more (57,488 blocks against 19,683). If one fails, only its panel does.
+- **Revert.** Re-run the `CREATE OR REPLACE VIEW public.candy_pack_ev_model` block from `20261108190334_audit_20261108_candy_multi_set_catalog.sql`.
+
 ### 2027-01-01 · 4:09 PM PT — Three reads the site did not need, or threw away: Panini's unused last-sales list, all-or-nothing image fills, and the MFL listings refresh (Claude Code cloud; Trevor "Keep going")
 
 - **Panini card pages stop asking for a list nothing shows.** `fetchPaniniEditionSerials` read each card's ten last sales from `panini_card_serials` on every render; the page has used `panini_sales` since 09-28 and the concierge only uses the listed half. 5,543 requests and 321 s of answer time in about 24 minutes to 2:29 PM PT. The sales total now comes with the sales rows instead of in a second request (about as many again). Nothing on the page changes.
