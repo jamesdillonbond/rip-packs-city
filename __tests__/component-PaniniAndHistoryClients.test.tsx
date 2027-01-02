@@ -294,10 +294,13 @@ describe("TransactionHistoryClient — filters, wallets and paging", () => {
     const prev = screen.getAllByRole("button").find((b) => /prev/i.test(b.textContent ?? ""))!
     expect(prev.hasAttribute("disabled")).toBe(true)
 
-    const before = f.mock.calls.length
+    // Page requests only: under load another mount-time request (the session) landed in between and read as a page (2027-01-02).
+    const pages = () => f.mock.calls.filter((c) => /offset=/.test(String(c[0]))).length
+    const before = pages()
+    expect(before).toBeGreaterThan(0)
     fireEvent.click(prev)
     await waitFor(() => expect(document.body.textContent).toMatch(/Damian Lillard/))
-    expect(f.mock.calls.length).toBe(before)
+    expect(pages()).toBe(before)
     expect(f.mock.calls.some((c) => /offset=-/.test(String(c[0])))).toBe(false)
 
     // ⚠ The step is PAGE_SIZE (50), read from the component rather than assumed. An earlier

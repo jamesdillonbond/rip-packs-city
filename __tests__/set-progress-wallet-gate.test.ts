@@ -67,6 +67,7 @@ describe("set-progress wallet gate", () => {
     expect(res.status).toBe(409)
     const body = await res.json()
     expect(body.code).toBe("wallet_not_indexed")
+    expect(body.wallet).toBe("0x0000000000000abc") // the page starts the read, and may hold only a username
     expect(body.sets).toBeUndefined()
   })
   it("a failed index check is an error, never 'not indexed' and never 0%", async () => {

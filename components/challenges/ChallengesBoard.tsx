@@ -297,9 +297,7 @@ export default function ChallengesBoard({ challenges }: { challenges: ChallengeR
         {wallet.kind === "problem" ? <p style={{ ...small, marginBottom: 10 }}>{wallet.text}</p> : null}
         {ok?.indexed === false || holdsNothing ? (
           <p style={{ ...small, marginBottom: 10 }}>
-            RPC has no Top Shot Moments on file that count here for {ok!.own ? "your wallet" : ok!.asked}. If that wallet has never been read, open it on
-            the <Link href="/nba-top-shot/collection" style={{ color: "var(--rpc-text-primary)" }}>Collection tab</Link> first,
-            then check again.
+            RPC has no Top Shot Moments on file that count here for {ok!.own ? "your wallet" : ok!.asked}.
           </p>
         ) : ok ? (
           <p style={{ ...small, marginBottom: 10 }}>Showing what {ok.own ? "your wallet" : ok.asked} still needs, from the Moments RPC has on file for it.</p>

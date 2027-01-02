@@ -7,6 +7,7 @@ import { isValidAddressForChain } from "@/lib/address";
 import CandyCollectionsProgress from "@/components/collection/CandyCollectionsProgress";
 import { getCollection, toDbSlug } from "@/lib/collections";
 import WalletReadNote from "@/components/wallet/WalletReadNote";
+import FirstWalletRead from "@/components/wallet/FirstWalletRead";
 import { askWalletRead } from "@/lib/wallet-search/ask-wallet-read";
 import { filterAndSortSets, tierStripeColor, computeSetSummary } from "@/lib/sets/display";
 import { getOwnerKey, getOwnerKeyForChain, ownerKeyMatchesChain } from "@/lib/owner-key";
@@ -115,6 +116,7 @@ type FilterKey = "all" | "complete" | "in_progress" | "not_started";
 
 function fmt$(n: number | null): string {
   if (n === null || n === undefined) return "—";
+  if (n >= 999_950) return "$" + (n / 1_000_000).toFixed(1) + "M";
   if (n >= 1000) return "$" + (n / 1000).toFixed(1) + "k";
   return "$" + n.toFixed(2);
 }
@@ -225,6 +227,8 @@ export default function CollectionSetsClient({ collection, browseSlot = null }: 
   const [errorRetryable, setErrorRetryable] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const quietRef = useRef(false);
+  /** The address of a wallet RPC has never read: FirstWalletRead starts the read and looks again. */
+  const [neverRead, setNeverRead] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState<SortKey>("completion");
   const [filter, setFilter] = useState<FilterKey>("all");
   const [openSet, setOpenSet] = useState<SetProgress | null>(null);
@@ -282,6 +286,7 @@ export default function CollectionSetsClient({ collection, browseSlot = null }: 
         setLoading(true);
         setError(null);
         setData(null);
+        setNeverRead(null);
         askWalletRead(w);
       }
       try {
@@ -306,6 +311,11 @@ export default function CollectionSetsClient({ collection, browseSlot = null }: 
         const res = await fetch(url);
         if (!res.ok) {
           const body = await res.json().catch(() => ({}));
+          // Flow only: a Candy or Aptos wallet is answered without `wallet`, because this read would not cover it.
+          if (body?.code === "wallet_not_indexed" && typeof body.wallet === "string") {
+            if (!cancelled) setNeverRead(body.wallet);
+            return;
+          }
           // Guard: only trust a string `error`; never stringify an object (that
           // produced "[object Object]" on the error banner).
           const apiErr = typeof body?.error === "string" && body.error ? body.error : null;
@@ -316,7 +326,10 @@ export default function CollectionSetsClient({ collection, browseSlot = null }: 
           throw err;
         }
         const json: SetsResponse = await res.json();
-        if (!cancelled) setData(json);
+        if (!cancelled) {
+          setData(json);
+          setNeverRead(null);
+        }
       } catch (e: unknown) {
         if (!cancelled && !quiet) {
           const msg = e instanceof Error && e.message ? e.message : "Failed to load sets";
@@ -505,6 +518,18 @@ export default function CollectionSetsClient({ collection, browseSlot = null }: 
             )}
           </div>
         )}
+
+        {neverRead && !loading ? (
+          <FirstWalletRead
+            key={neverRead}
+            wallet={neverRead}
+            what="Sets"
+            onLook={() => {
+              quietRef.current = true;
+              setReloadKey((k) => k + 1);
+            }}
+          />
+        ) : null}
 
         {/* 2027-01-01: set progress counted part-way through a wallet's first read is a part, not "12 of 30". */}
         {data && !loading ? (

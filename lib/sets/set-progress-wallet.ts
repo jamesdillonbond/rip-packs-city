@@ -65,7 +65,8 @@ export async function notScannedResponse(wallet: string): Promise<NextResponse |
   if (!idx.ok) throw idx.error instanceof Error ? idx.error : new Error("wallet index check failed")
   if (idx.indexed) return null
   return NextResponse.json(
-    { error: WALLET_NOT_INDEXED_COPY, code: "wallet_not_indexed", retryable: false },
+    // `wallet`: the page starts the read itself (components/wallet/FirstWalletRead.tsx), and may hold only a username.
+    { error: WALLET_NOT_INDEXED_COPY, code: "wallet_not_indexed", retryable: false, wallet },
     { status: 409 },
   )
 }

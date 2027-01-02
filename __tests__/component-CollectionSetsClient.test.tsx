@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
-import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react"
+import { render, screen, fireEvent, waitFor, cleanup, act } from "@testing-library/react"
 import CollectionSetsClient, { momentIdFromListingUrl } from "@/app/(collections)/[collection]/sets/CollectionSetsClient"
 
 // `[collection]/sets` converted to a `*Client.tsx` so the component gate measures it.
@@ -94,6 +94,69 @@ describe("CollectionSetsClient — the per-collection endpoint switch", () => {
     await waitFor(() => expect(f.mock.calls.length).toBeGreaterThan(0))
     expect(String(f.mock.calls[0][0])).toContain("wallet=0xmine")
   })
+})
+
+describe("CollectionSetsClient — a wallet RPC has never read (2027-01-02)", () => {
+  const W = "0x1133600210b86e45"
+  const never = () => json(409, { error: "This wallet hasn't been scanned yet.", code: "wallet_not_indexed", retryable: false, wallet: W }, false)
+  const go = (queued: boolean, sets: () => Response) => {
+    const posts: string[] = []
+    vi.stubGlobal("fetch", vi.fn(async (u: unknown, init?: RequestInit) => {
+      const url = String(u)
+      if (init?.method === "POST") { posts.push(`${url} ${init.body}`); return json(queued ? 202 : 429, { queued }) }
+      if (url.startsWith("/api/public/queue-wallet")) return json(200, { wallet: W, reads: {}, unfinished: [{ slug: "nba_top_shot", name: "NBA Top Shot" }], now: new Date().toISOString() })
+      return sets()
+    }))
+    render(<CollectionSetsClient collection="nba-top-shot" />)
+    return posts
+  }
+  const text = () => document.body.textContent ?? ""
+  const tick = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+
+  it("is read from here, not an ERROR with an errand, and its sets come in by themselves under the note", async () => {
+    vi.useFakeTimers()
+    let looks = 0
+    const posts = go(true, () => (++looks < 3 ? never() : json(200, RESP({ resolvedAddress: W }))))
+    await tick(50)
+    expect(text()).toContain("We haven’t read this wallet before, so we’re reading it now.")
+    expect(text()).not.toMatch(/ERROR|Binder tab/)
+    expect(posts).toEqual([`/api/public/queue-wallet {"wallet":"${W}"}`])
+    await tick(6000)
+    expect(text()).toContain("so we’re reading it now")
+    await tick(6000)
+    expect(text()).toContain("Archive Set")
+    expect(text()).not.toContain("so we’re reading it now")
+    expect(text()).toContain("Still reading NBA Top Shot for this wallet")
+  })
+
+  it("says so when the read could not start, and stops looking after five minutes", async () => {
+    vi.useFakeTimers()
+    let looks = 0
+    go(false, () => { looks += 1; return never() })
+    await tick(60_000)
+    expect(text()).toContain("couldn’t start just now")
+    expect(looks).toBe(1)
+    cleanup()
+    looks = 0
+    go(true, () => { looks += 1; return never() })
+    await tick(50)
+    for (let i = 0; i < 60; i++) await tick(6000) // one look at a time: React renders between them
+    expect(text()).toContain("nothing has come in yet")
+    expect(looks).toBe(51)
+  })
+
+  it("CONTROL: an answer that names no wallet (Candy, Aptos) keeps its own words", async () => {
+    const posts = go(true, () => json(409, { error: "Not read on Aptos yet.", code: "wallet_not_indexed", retryable: false }, false))
+    await waitFor(() => expect(text()).toContain("Not read on Aptos yet."))
+    expect(posts).toEqual([])
+  })
+})
+
+it("CollectionSetsClient — a cost in the millions says M, not $5005.2k", async () => {
+  mount(() => json(200, RESP({ sets: [SET({ totalMissingCost: 5_005_200 }), SET({ setId: "s2", setName: "Small Set", totalMissingCost: 2_300 })] })))
+  await waitFor(() => expect(document.body.textContent).toContain("$5.0M"))
+  expect(document.body.textContent).toContain("$2.3k")
+  expect(document.body.textContent).not.toContain("5005")
 })
 
 describe("CollectionSetsClient — failure states", () => {

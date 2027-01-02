@@ -89,7 +89,8 @@ describe("ChallengesBoard", () => {
     fetchMock.mockReturnValue(json({ walletIndexed: false, challenges: [row()] }))
     render(<ChallengesBoard challenges={[row()]} />)
     check("0xbd94cade097e50ac")
-    await screen.findByText(/has never been read/)
+    await screen.findByText(/has no Top Shot Moments on file that count here/)
+    expect(document.body.textContent).not.toMatch(/Collection tab/) // the note above reads it; no errand
     expect(screen.queryByText("This wallet holds")).toBeNull()
   })
 

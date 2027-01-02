@@ -194,14 +194,16 @@ describe("WalletReadNote", () => {
     answers = [{ now: NOW, reads: {}, unfinished: [TS] }]
     const onChange = vi.fn()
     render(<WalletReadNote wallet={wallet()} queue={false} onChange={onChange} />)
-    await tick(12 * 60_000)
-    expect(note()?.textContent).toContain("A big collection can take 10 minutes.")
+    await tick(2 * 60_000)
     expect(onChange).not.toHaveBeenCalled()
+    await tick(10 * 60_000)
+    expect(note()?.textContent).toContain("A big collection can take 10 minutes.")
+    expect(onChange).toHaveBeenCalledTimes(4) // the numbers catch up every 2.5 minutes, though nothing has finished
     await tick(23 * 60_000) // 35 minutes: a 30,699-Moment wallet took 34.6, and this said it had given up at 12.5
     expect(note()?.textContent).toContain("Still reading NBA Top Shot for this wallet")
     expect(note()?.textContent).toContain("The biggest collections can take 45 minutes.")
     expect(note()?.textContent).not.toContain("couldn’t finish")
-    expect(onChange).toHaveBeenCalledTimes(1) // the numbers catch up once on the way
+    expect(onChange).toHaveBeenCalledTimes(4 + 5) // then every 5
     await tick(13 * 60_000)
     expect(note()?.textContent).toContain("We couldn’t finish reading NBA Top Shot for this wallet just now, so the numbers below may be missing some.")
     expect(posts).toBe(0)
