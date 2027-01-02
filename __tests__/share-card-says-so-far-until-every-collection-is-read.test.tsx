@@ -238,7 +238,9 @@ describe("the notice under the card's figure", () => {
     expect(screen.getByTestId("share-still-reading").textContent).not.toMatch(/10 minutes/)
     await act(async () => { await vi.advanceTimersByTimeAsync(540_000) }) // 9 minutes, as measured
     expect(screen.getByTestId("share-still-reading").textContent).toMatch(/Still reading NFL All Day and UFC Strike\. A big collection can take 10 minutes/)
-    await act(async () => { await vi.advanceTimersByTimeAsync(300_000) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(1_440_000) }) // about 35 minutes: a 30,699-Moment wallet took 34.6
+    expect(screen.getByTestId("share-still-reading").textContent).toMatch(/Still reading NFL All Day and UFC Strike\. The biggest collections can take 45 minutes/)
+    await act(async () => { await vi.advanceTimersByTimeAsync(900_000) })
     expect(screen.getByTestId("share-still-reading").textContent).toMatch(/couldn’t finish reading NFL All Day and UFC Strike/)
     const n = calls.length
     await act(async () => { await vi.advanceTimersByTimeAsync(60_000) })

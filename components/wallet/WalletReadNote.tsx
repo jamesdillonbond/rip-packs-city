@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react"
 import { isBotUserAgent } from "@/lib/bot-ua"
 import { nameList } from "@/lib/share/name-list"
+import { readWait } from "@/lib/wallet-search/read-wait"
 import { FLOW_ADDRESS, fetchWalletRead, peekWalletRead, takeWalletRead, type WalletReadAnswer } from "@/lib/wallet-search/ask-wallet-read"
 
 // "Still reading NBA Top Shot for this wallet, so the numbers below are only what we have so far."
@@ -19,10 +20,6 @@ import { FLOW_ADDRESS, fetchWalletRead, peekWalletRead, takeWalletRead, type Wal
 //
 // Mounted only once the numbers are in? Call askWalletRead(wallet) where their fetch starts, or they stand alone for a second.
 
-const POLL_MS = 5_000
-const FAST_POLLS = 30 // 2.5 min; a whole-account read took a median 41 s
-const SLOW_POLL_MS = 15_000
-const MAX_POLLS = FAST_POLLS + 40 // 12.5 min in all
 /** A read that ended this recently may have ended while the page was fetching its numbers: have it fetch them again. */
 const JUST_FINISHED_MS = 60_000
 /** Fired on window with each onChange, for a panel elsewhere on the page that counts the same wallet. */
@@ -59,7 +56,7 @@ function Note({ wallet, collections, onChange, onUnread, queue = true, style }: 
   const scope = (collections ?? []).join(",")
   // Already asked as the page started fetching (askWalletRead): said on the first paint, not a second after the numbers.
   const [names, setNames] = useState<string[]>(() => unreadIn(peekWalletRead(wallet), scope) ?? [])
-  const [slow, setSlow] = useState(false)
+  const [howLong, setHowLong] = useState("")
   const [gaveUp, setGaveUp] = useState(false)
   // The newest callbacks without restarting the poll when the page re-renders.
   const cb = useRef({ onChange, onUnread })
@@ -107,13 +104,14 @@ function Note({ wallet, collections, onChange, onUnread, queue = true, style }: 
       } else if (seen === null && polls >= 3) {
         return // the record never answered: this page has nothing to say
       }
-      if (polls >= MAX_POLLS) {
-        changed()
+      const wait = readWait(polls)
+      if (wait.ms === null || wait.catchUp) changed()
+      if (wait.ms === null) {
         setGaveUp(true)
         return
       }
-      if (polls === FAST_POLLS) setSlow(true)
-      timer = setTimeout(poll, polls < FAST_POLLS ? POLL_MS : SLOW_POLL_MS)
+      setHowLong(wait.says)
+      timer = setTimeout(poll, wait.ms)
     }
     void poll()
     return () => {
@@ -142,7 +140,7 @@ function Note({ wallet, collections, onChange, onUnread, queue = true, style }: 
     >
       {gaveUp
         ? `We couldn’t finish reading ${nameList(names)} for this wallet just now, so the numbers below may be missing some. Try again later.`
-        : `Still reading ${nameList(names)} for this wallet, so the numbers below are only what we have so far. ${slow ? "A big collection can take 10 minutes. " : ""}They update by themselves.`}
+        : `Still reading ${nameList(names)} for this wallet, so the numbers below are only what we have so far. ${howLong}They update by themselves.`}
     </div>
   )
 }
