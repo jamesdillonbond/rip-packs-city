@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-01 · 11:20 PM PT — NBA projections: the OUT-player hand-off now counts the games a player sat, at 15 % (was 60 %) (Claude Code cloud; Trevor: "Yes do it all")
+- **DB (applied 10:51 PM PT):** migration `20270102065141_audit_20270101_nba_absence_boost_counts_games_he_sat_out` — `nba_apply_absence_boost` counts "shared" games over the teammate's own games (LEFT JOIN; an inactive player has no box row, so long absences read as always shared) and hands off 0.15 instead of 0.6. Live Dec 7 – Jan 1 it had touched 76 % of player-games and left them at 91.5 % of projected points and rebounds; 0.15 with the join fixed had the lowest points error in both halves (actual 99.4 % / 101.8 % of projection). Live `prosrc` md5 = the file's (c6c13f07…); anon EXECUTE false.
+- **Data:** ran `nba_apply_absence_boost(array['2027-01-02'])` once: 204 rows, hand-off 209.2 → 32.8 points (projected points 3284.2 → 3107.8). Later dates heal on the drain's next tick.
+- **Code:** pin `supabase/tests/nba_apply_absence_boost.sql` re-derived at 0.15, plus the production shape (no box row for games he sat; the inner join fails at 5.75 vs 5.46); drift guard → new migration. Preflight 8/8 green.
+- ⚠ The Jan 1–8 shadow trial `nba_projection_trials` stores `cur_pts`; split its scores at 10:51 PM PT Jan 1.
+- **Revert:** re-apply the function block of `20261206030000_audit_20261205_nba_out_player_stat_handoff.sql` (60 %, inner join), then revert this commit (find it by message "absence hand-off counts the games he sat").
+
 ### 2027-01-01 · 10:55 PM PT — The username look-up's fallback layers answer instead of erroring (Cowork cloud; Trevor: "stop asking. See this all the way through")
 
 - **What changed:** migration `20270102065155`: `resolve_topshot_username` (STABLE) no longer INSERTs its seeded, saved and profile hits into the cache, which Postgres refused (0A000), so a name only those layers knew came back as an error.
