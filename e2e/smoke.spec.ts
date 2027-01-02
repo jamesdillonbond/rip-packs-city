@@ -1,4 +1,4 @@
-import { test } from "playwright/test"
+import { test } from "./no-preload"
 import { assertHealthyPage, type PageCheck } from "./healthy-page"
 
 // Rendered-DOM smoke over the PUBLIC (soft-launch un-gated) surfaces. Runs

@@ -1,4 +1,5 @@
-import { expect, test } from "playwright/test"
+import { expect } from "playwright/test"
+import { test } from "./no-preload"
 import { assertHealthyPage } from "./healthy-page"
 import { discoverEntityPath, ENTITY_SPEC, type EntityType } from "./entity-urls"
 

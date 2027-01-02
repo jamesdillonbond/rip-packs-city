@@ -1,5 +1,6 @@
 import { appendFileSync } from "node:fs"
-import { test, expect } from "playwright/test"
+import { expect } from "playwright/test"
+import { test } from "./no-preload"
 import AxeBuilder from "@axe-core/playwright"
 
 // Accessibility audit (platform review 2026-10-11, C10; promoted 2026-10-18): axe-core

@@ -12,6 +12,18 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-02 · 11:09 AM PT — The site's own browser tests stop preloading links and wait out a burst of deploys (Cowork cloud; Trevor: "Keep looking for better ways to operate without increasing expenses")
+
+**Found.** GitHub's runners (network AS 8075) were the site's largest visitor: 330,000 to 386,000 of 906,000 to 940,000 requests in the day to 01-02 (Vercel → Firewall → Traffic), in spikes at each deploy, about 12,700 a run. `e2e-smoke` runs on every production deploy, and the router preloads every link that scrolls into view, so each page a test opened made production build many it never looked at.
+
+**Shipped.** (1) `e2e/no-preload.ts`: the five live-site specs take `test` from it, and a link preload is answered inside the page with a 503, which the router drops. Measured before/after: `/nba-top-shot/market` 119 → 78 requests, `/insights` 58 → 30, `/` 38 → 33, same page text, no errors; 31 live tests passed with it. Not done with `page.route()`, which turns Playwright's cache off. Given up: a page that fails only as a preload. (2) A deploy run sleeps 4 minutes first, so the next deploy cancels it before it loads anything: 204 of 635 runs since 12-11 started within 5 minutes of the next. Job limit 20 → 25 minutes. Guard: `__tests__/e2e-monitors-do-not-preload-links.test.ts`.
+
+**Not measured yet:** the drop in the firewall's daily count. Read AS 8075 after a full day.
+
+**Held, nothing applied:** a database half (two jobs that re-read for nothing, six bloated indexes, two unused ones) is written and tested locally. Supabase asked for a confirmation on the two index drops and got no answer.
+
+Revert: `git revert` this commit. No database, schedule or spending change.
+
 ### 2027-01-02 · 10:50 AM PT — the Top Shot price at each sale is now kept, so a drop day can be scored (Claude Code cloud; Trevor: "Yes, turn on the Top Shot price record")
 - **Why.** A re-price deletes that day's earlier prices, so a drop day was scored against the day before's price. The drop-day half of the Top Shot accuracy gate could not be read.
 - **Database.** Migration `20270102184141`: table `topshot_price_at_sale` and function `capture_topshot_price_at_sale()`. Service role only, row security on. 180 days kept.

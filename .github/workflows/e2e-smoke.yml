@@ -52,8 +52,15 @@ jobs:
       github.event_name != 'deployment_status' ||
       (github.event.deployment_status.state == 'success' &&
        github.event.deployment.environment == 'Production')
-    timeout-minutes: 20 # 10 → 20 (2026-10-23): room for the bounded install retries above
+    timeout-minutes: 25 # 20 → 25 (2027-01-02): the 4-minute settle above; 10 → 20 (2026-10-23): the install retries
     steps:
+      # ⚠ WAIT FOR A BURST OF DEPLOYS TO SETTLE (2027-01-02). A run started the moment a deploy
+      # landed, so in a burst several runs each loaded most of the site before the next deploy
+      # cancelled them. A newer deploy now cancels this run while it is only waiting: 204 of the
+      # 635 deploy runs from 12-11 to 01-02 started under 5 minutes before the next one.
+      - name: Wait for a burst of deploys to settle
+        if: github.event_name == 'deployment_status'
+        run: sleep 240
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:

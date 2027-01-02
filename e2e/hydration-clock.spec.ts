@@ -1,4 +1,5 @@
-import { test, expect } from "playwright/test"
+import { expect } from "playwright/test"
+import { test } from "./no-preload"
 import { readdirSync, readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
 import { stripComments } from "../scripts/lib/strip-comments.mjs"

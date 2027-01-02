@@ -1,4 +1,5 @@
-import { test, expect } from "playwright/test"
+import { expect } from "playwright/test"
+import { test } from "./no-preload"
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Mobile LAYOUT monitor — the class no other gate in this repo can see.
