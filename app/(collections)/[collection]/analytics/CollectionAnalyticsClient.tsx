@@ -1,6 +1,7 @@
 "use client"
 
 import WalletReadNote from "@/components/wallet/WalletReadNote"
+import { askWalletRead } from "@/lib/wallet-search/ask-wallet-read"
 import Link from "next/link"
 import { editionRouteHref } from "@/lib/entity-href"
 import { ArrowUpRight } from "lucide-react"
@@ -1237,6 +1238,7 @@ function AnalyticsInner() {
     setData(null)
     setMpBreakdown(null)
     setActiveWallet(trimmed)
+    askWalletRead(trimmed)
     try {
       const sp = new URLSearchParams(searchParams.toString())
       sp.set("wallet", trimmed)

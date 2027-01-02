@@ -16,11 +16,14 @@ const row = (over: Partial<ChallengeRow> = {}): ChallengeRow => ({
 })
 const json = (body: unknown, status = 200) => Promise.resolve({ ok: status < 400, status, json: async () => body } as Response)
 const fetchMock = vi.fn()
+/** "Has this wallet been read?", asked as each check starts (askWalletRead, 2027-01-01). Its own mock: fetchMock answers in order. */
+const readCheck = vi.fn()
 
 beforeEach(() => {
   fetchMock.mockReset()
+  readCheck.mockReset().mockImplementation(() => json({ wallet: null, reads: null, unfinished: null }))
   own.wallet = null
-  vi.stubGlobal("fetch", fetchMock)
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) => (String(url).startsWith("/api/public/queue-wallet") ? readCheck : fetchMock)(url, init))
 })
 afterEach(() => {
   cleanup()
@@ -63,14 +66,14 @@ describe("ChallengesBoard", () => {
     fetchMock.mockReturnValue(json({ walletIndexed: true, challenges: [row({ ownedCount: 4, momentsHeld: 4, missingCount: 6, costToComplete: 610 })] }))
     const { rerender } = render(<ChallengesBoard challenges={[row()]} />)
     await screen.findByText(/Showing what your wallet still needs/)
-    // The read check goes first, so the "still reading" note is there with the numbers (askWalletRead, 2027-01-01).
-    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(["/api/public/queue-wallet?wallet=0xbd94cade097e50ac", "/api/topshot/challenges?wallet=0xbd94cade097e50ac"])
+    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(["/api/topshot/challenges?wallet=0xbd94cade097e50ac"])
+    expect(readCheck.mock.calls[0][0]).toBe("/api/public/queue-wallet?wallet=0xbd94cade097e50ac")
     // another wallet replaces it, and the own one does not come back
     check("somebody")
     await screen.findByText(/Showing what somebody still needs/)
     own.wallet = "0x0000000000000001"
     rerender(<ChallengesBoard challenges={[row()]} />)
-    expect(fetchMock.mock.calls.filter((c) => String(c[0]).startsWith("/api/topshot/challenges"))).toHaveLength(2)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
   it("a failed check says nothing about the wallet and leaves the cards as they were", async () => {

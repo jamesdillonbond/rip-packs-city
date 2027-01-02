@@ -118,12 +118,12 @@ describe("a route that takes a wallet says what a half-read wallet looks like", 
   // 2027-01-01: mounted with the numbers, the note asked only once they were on screen, so they stood alone for a second.
   it("a page that mounts the note WITH its numbers asks as it starts fetching them; the rest mount it before them", () => {
     const ASKS_IN: Record<string, string> = { "app/insights/allday-big-weeks/BigWeeksClient.tsx": "app/insights/allday-big-weeks/useWeekRoster.ts" }
-    const MOUNTED_FIRST = ["components/pinnacle/PinnacleSpares.tsx", "components/pinnacle/PinnacleSetLocksBoard.tsx", "components/pinnacle/PinnacleCharacterChecklist.tsx", ANALYTICS]
-    const hosts = [...new Set(Object.values(NOTE).flat())]
+    const MOUNTED_FIRST = ["components/pinnacle/PinnacleSpares.tsx", "components/pinnacle/PinnacleSetLocksBoard.tsx", "components/pinnacle/PinnacleCharacterChecklist.tsx"]
+    const hosts = [...new Set([...Object.values(NOTE).flat(), BINDER])]
     for (const host of hosts.filter((h) => !MOUNTED_FIRST.includes(h))) {
       expect(stripComments(read(ASKS_IN[host] ?? host)), host).toMatch(/\baskWalletRead\(/)
     }
-    for (const host of MOUNTED_FIRST) expect(stripComments(read(host)), host).toMatch(/\{(?:wallet|activeWallet) \? (?:\(\s*)?<WalletReadNote/)
+    for (const host of MOUNTED_FIRST) expect(stripComments(read(host)), host).toMatch(/\{wallet \? <WalletReadNote/)
   })
 
   it("the dashboard, which is fed by saved totals rather than a wallet param, mounts it too", () => {

@@ -10,8 +10,10 @@
 import { isBotUserAgent } from "@/lib/bot-ua"
 
 export const FLOW_ADDRESS = /^0x[0-9a-f]{16}$/
+/** As the route reads one. A Solana key is longer. */
+const USERNAME = /^@?(?!0x)[\w.-]{1,30}$/i
 export type Unfinished = { slug: string; name: string }
-export type WalletReadAnswer = { reads?: Record<string, { at?: string | null }> | null; unfinished?: Unfinished[] | null; now?: string }
+export type WalletReadAnswer = { wallet?: string | null; reads?: Record<string, { at?: string | null }> | null; unfinished?: Unfinished[] | null; now?: string }
 
 /** Longer than any page's own read takes; past it the note asks for itself. */
 const KEEP_MS = 30_000
@@ -28,14 +30,22 @@ export async function fetchWalletRead(wallet: string): Promise<WalletReadAnswer 
   }
 }
 
-/** Call as a page starts fetching a wallet's numbers. Anything but a Flow address (a username, Candy) is ignored. */
+/**
+ * Call as a page starts fetching a wallet's numbers: an address, or a username (kept under the address it turns out to
+ * be, which is what the note is given). Anything else (a Candy key) is ignored.
+ */
 export function askWalletRead(raw: string | null | undefined): void {
-  const wallet = (raw ?? "").trim().toLowerCase()
+  const typed = (raw ?? "").trim()
+  const wallet = typed.toLowerCase()
+  const isAddress = FLOW_ADDRESS.test(wallet)
   // A crawler must not spend reads on a page it is only indexing.
-  if (!FLOW_ADDRESS.test(wallet) || typeof navigator === "undefined" || isBotUserAgent(navigator.userAgent)) return
-  const entry: Early = { at: Date.now(), answer: fetchWalletRead(wallet) }
-  void entry.answer.then((v) => { entry.value = v })
-  early.set(wallet, entry)
+  if ((!isAddress && !USERNAME.test(typed)) || typeof navigator === "undefined" || isBotUserAgent(navigator.userAgent)) return
+  const entry: Early = { at: Date.now(), answer: fetchWalletRead(isAddress ? wallet : typed) }
+  if (isAddress) early.set(wallet, entry)
+  void entry.answer.then((v) => {
+    entry.value = v
+    if (!isAddress && v?.wallet && FLOW_ADDRESS.test(v.wallet)) early.set(v.wallet, entry)
+  })
 }
 
 const fresh = (wallet: string) => {

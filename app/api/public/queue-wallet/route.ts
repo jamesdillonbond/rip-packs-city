@@ -25,6 +25,8 @@
 
 import { NextRequest, NextResponse, after } from "next/server"
 import { anonIpKey, bumpAnonRates } from "@/lib/abuse/anon-rate"
+import { normalizeFlowAddress } from "@/lib/address"
+import { loggedBoundedRead } from "@/lib/api/logged-bounded-read"
 import { supabaseAdmin } from "@/lib/supabase"
 import { readUnfinished } from "@/lib/wallet-search/account-read"
 
@@ -32,6 +34,8 @@ export const dynamic = "force-dynamic"
 export const maxDuration = 60
 
 const FLOW_ADDRESS = /^0x[0-9a-fA-F]{16}$/
+/** A Top Shot username, which an 0x address or a Solana key (43-44 characters) never matches. */
+const USERNAME = /^(?!0x)[\w.-]{1,30}$/i
 
 // Per-instance dedup: wallet → last-dispatched epoch ms. Best-effort only
 // (serverless instances aren't shared), enough to swallow a poll loop or a
@@ -49,15 +53,33 @@ function recentlyQueued(wallet: string): boolean {
   return last != null && now - last < DEDUP_TTL_MS
 }
 
+async function walletOnFile(username: string): Promise<string | null> {
+  const { data, error } = await loggedBoundedRead(
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (supabaseAdmin as any).rpc("resolve_topshot_username", { p_username: username }),
+    "queue-wallet/username",
+  )
+  const w = !error && data?.found === true ? normalizeFlowAddress(String(data.wallet_address ?? "")) : null
+  return w && FLOW_ADDRESS.test(w) ? w : null
+}
+
 /**
  * GET ?wallet= → which collections have a finished read on record, and when (2027-01-01). Two indexed reads, so the
  * share card can ask every few seconds whether the read it queued has landed. `reads: null` = could not tell.
  * `unfinished` (same day, evening) names what no finished read covers, for components/wallet/WalletReadNote.tsx.
+ *
+ * A username works too, but only one RPC has on file: the page's own request is already asking Top Shot about any other,
+ * and a second live look-up from an open GET would double that. Not on file, or the look failed → all null, "could not tell".
  */
 export async function GET(req: NextRequest) {
-  const wallet = (req.nextUrl.searchParams.get("wallet") || "").trim().toLowerCase()
+  const asked = (req.nextUrl.searchParams.get("wallet") || "").trim().replace(/^@/, "")
+  let wallet: string | null = asked.toLowerCase()
   if (!FLOW_ADDRESS.test(wallet)) {
-    return NextResponse.json({ error: "invalid_wallet" }, { status: 400, headers: { "Cache-Control": "no-store" } })
+    if (!USERNAME.test(asked)) {
+      return NextResponse.json({ error: "invalid_wallet" }, { status: 400, headers: { "Cache-Control": "no-store" } })
+    }
+    wallet = await walletOnFile(asked)
+    if (!wallet) return NextResponse.json({ wallet: null, reads: null, unfinished: null, now: new Date().toISOString() }, { headers: { "Cache-Control": "no-store" } })
   }
   const { reads, unfinished } = await readUnfinished(supabaseAdmin, wallet)
   return NextResponse.json({ wallet, reads, unfinished, now: new Date().toISOString() }, { headers: { "Cache-Control": "no-store" } })

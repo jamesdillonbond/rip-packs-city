@@ -75,7 +75,24 @@ describe("WalletReadNote", () => {
     expect(onChange).toHaveBeenCalledTimes(1)
   })
 
-  it("an early answer is never another wallet's, never used once old, and is not asked for a username or Candy key", async () => {
+  it("a username's early answer is there under the address it turns out to be; one RPC does not know adds nothing", async () => {
+    const w = wallet()
+    answers = [{ wallet: w, now: NOW, reads: {}, unfinished: [TS] }]
+    askWalletRead("@Rigged")
+    await tick()
+    expect(vi.mocked(fetch).mock.calls[0][0]).toBe("/api/public/queue-wallet?wallet=%40Rigged")
+    render(<WalletReadNote wallet={w} />)
+    expect(note()?.textContent).toContain("Still reading NBA Top Shot")
+    cleanup()
+    answers = [{ wallet: null, now: NOW, reads: null, unfinished: null }]
+    askWalletRead("nobody")
+    await tick()
+    render(<WalletReadNote wallet={wallet()} />)
+    await tick(20_000)
+    expect(note()).toBeNull()
+  })
+
+  it("an early answer is never another wallet's, never used once old, and is not asked for a Candy key", async () => {
     answers = [{ now: NOW, reads: {}, unfinished: [TS] }]
     const w = wallet()
     askWalletRead(w)
@@ -90,7 +107,7 @@ describe("WalletReadNote", () => {
     expect(note()).not.toBeNull()
     cleanup()
     vi.mocked(fetch).mockClear()
-    for (const v of ["rigged", "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU", "", null]) askWalletRead(v)
+    for (const v of ["7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU", "", null]) askWalletRead(v)
     expect(fetch).not.toHaveBeenCalled()
   })
 

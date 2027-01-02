@@ -158,8 +158,8 @@ describe("GET /api/public/queue-wallet", () => {
     const { GET } = await import("@/app/api/public/queue-wallet/route")
     return GET({ nextUrl: new URL(`${BASE}?wallet=${w}`) } as any)
   }
-  it("refuses anything that is not a Flow address", async () => {
-    expect((await get("nope")).status).toBe(400)
+  it("refuses what is neither a Flow address nor a username", async () => {
+    expect((await get("0xnope")).status).toBe(400) // usernames: api-public-queue-wallet-read-state.test.ts
   })
   it("queues nothing, is never stored, and answers reads:null when it could not look", async () => {
     const res = await get("0xbd94cade097e50ac")

@@ -1,6 +1,7 @@
 "use client"
 
 import WalletReadNote from "@/components/wallet/WalletReadNote"
+import { askWalletRead } from "@/lib/wallet-search/ask-wallet-read"
 import { forgetFirstRead, recallFirstRead, rememberFirstRead } from "@/lib/wallet-search/first-read-memory"
 import { labelOn, accentFill } from "@/lib/accent-text"
 import { useNarrowViewport } from "@/lib/hooks/use-narrow-viewport"
@@ -1258,6 +1259,7 @@ function WalletMomentsBody() {
         }
       }
 
+      if (collectionSlug === "ufc") askWalletRead(trimmed) // the one binder that mounts WalletReadNote
       // Primary: fetch paginated moments from Supabase cache (fast ~200ms)
       const searchStarted = performance.now()
       const { totalCount } = await fetchPaginatedMoments(trimmed, 1, sort, false)
