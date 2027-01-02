@@ -482,6 +482,12 @@ The Phase 1 surface is read-plane only. Agent execution / writes / on-chain tran
     a hand-built `<section>` (as on the pack page) adds the two attributes.
   - Check a change at 390×844 in Playwright against production; page height before/after is the
     measure. jsdom has no layout, so unit tests cannot see this class.
+- **A list of assets on a phone is a table of two-line rows, not a stack of cards (Trevor, 2027-01-02, on
+  the Sniper: "the assets need to take less space vertically with a cleaner table").** The model is
+  `components/sniper/SniperPhoneTable.tsx` with `.rpc-snt`: 36px picture, name over one muted line, figures
+  right-aligned in fixed columns; 51px a row, was 148. Labels go in the column headings, once. What an
+  explanation used to say on every row goes in one line under the table. Never shortened away: a minus
+  sign and its warning colour, a comparison that is not FMV ("recent sales"), and a read that failed.
 - **A page's own subject goes on the first phone screen (2026-12-25 design pass).** Measured that
   day at 390px wide: the collection chrome ended at 250px and the wallet band at ~360, so an edition
   page (the largest search landing) showed neither its name nor its price on the first screen; the

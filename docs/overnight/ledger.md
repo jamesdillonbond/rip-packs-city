@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-02 · 9:53 AM PT — The Sniper is a compact table, with most of its words gone (Cowork cloud; Trevor: "The sniper page is too noisy … the assets need to take less space vertically with a cleaner table")
+- **Phone:** each deal was a 148px card; it is a 51px table row (Moment, Ask, Adj. FMV, Off). 25 deals: page 6,961px → about 2,850. First deal at 494px, was 648. New `components/sniper/SniperPhoneTable.tsx`.
+- **Rows:** "Floor", "Listed", "Not owned", "after 5% fee" and the "Feed low" chip are gone. Kept: the net after the fee with its warning colour, "recent sales" on a Pinnacle price drop, the parallel (the old card never showed it). Owned copies are a ✓ and a count on the picture. The ask is the link to the listing where one exists.
+- **Header:** subtitles are one short line; the buttons sit beside the title; serial search is behind FILTERS on a phone; the strip is count, 40%+ (when any), average, time.
+- **Desktop:** rows 59px, was 79 to 87; second ALERT ME removed (the header one now carries the filters); no Own column when nobody is known.
+- **One line under the table** explains the columns and says when ownership could not be read.
+- **Revert:** revert the commit "The Sniper is a compact table". No data change.
+
 ### 2027-01-02 · 9:46 AM PT — thread closed: two carried queue items settled with evidence, the crawler and slowdown records brought up to date (Claude Code cloud; Trevor: "Work through anything still unresolved"; docs only)
 - **MFL listing board: closed, no change.** 20 of 117 reads passed 8 s in 24 h, 16 of them from 12 to 6 PM PT 01-01 in the slow spell. The log has 35 slow-read lines and no `listings not shown`, so visitors kept the stored panel. Reopen on that line.
 - **`get_candy_collection_index()`: already closed 12-31 8:55 AM PT, carried again in error.** Its reopen rule is not met.
