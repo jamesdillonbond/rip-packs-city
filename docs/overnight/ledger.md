@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-01 · 8:18 PM PT — Every page that adds up a wallet says when it is only part-read, and a test makes the next one decide (Cowork cloud; Trevor: "make sure this type of stuff doesn't keep repeating", then yes to the push)
+- **Reported.** @JCRLA77 on X, "Broken": a share card at $25.38 and 2 assets for StacksRuleEverything, 12-31 6:52 AM PT, seconds into the wallet's first read. That card was fixed this morning (`486f449` on) and reads $4,228.20 and 2,194 assets. Feedback #14995, shipped; Trevor is not replying.
+- **Found.** The same defect on pages nobody had posted yet. Reproduced live on a never-read wallet: the Top Collector Report said "200 moments, ≈ $0.00 FMV, 0 of 4 WNBA sets" 15 s in and never re-checked. Also squeeze check, Sets, Analytics, team checklists, challenges, three trade-in boards, Big Weeks, three Pinnacle boards, the UFC binder, the public profile (and what its Share button posts) and the signed-in dashboard, where a new member's totals stopped saying "Indexing…" at the first Moments to land.
+- **Shipped.** `components/wallet/WalletReadNote.tsx`, one note over the read record (`readUnfinished`): names what is unread, queues the read, re-reads the page's numbers as each collection lands. Set-progress answers counted part-way are no longer stored at the CDN. The profile's Share button and preview image hold their totals until the read ends.
+- **So it stays fixed.** `wallet-routes-say-when-a-wallet-is-half-read.test.ts` lists every route that takes a wallet; a new one fails CI until it is decided. Both failure modes were planted and caught.
+- **No false notes for members.** All 78 saved Flow wallets have a finished read on record for all five collections.
+- **Not covered.** Concierge answers about sets and squeeze; Candy wallets; owned marks on Sniper and Market.
+- **Revert.** `git revert` the code commit that follows this one. No database change.
+
 ### 2027-01-01 · 7:43 PM PT — 2026 pack-opener ranking checked a third time: no number changed (Cowork cloud; Trevor: "Triple check all of this, if you're still coming up with discrepancies")
 
 - Read every Top Shot arrival of 2026 from every sender, compared custody opens with Top Shot's own per-drop opened counters, and put a shuffled control on the earlier pool match. The control showed that match is weak evidence; the counters replace it. Results: `docs/research/topshot-custodial-opens-2026-01-to-05/README.md`, Checks. Docs only.
