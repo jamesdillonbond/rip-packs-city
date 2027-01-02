@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-01 · 6:01 PM PT — ShapBot limit approved but not made: this connection cannot reach the firewall; and the crawl is not the whole cause of the timeouts (Claude Code cloud, docs only)
+- **Approved.** Trevor, ~6:00 PM PT, asked whether to limit ShapBot with a Vercel firewall rule: "Yes we should try to limit them". The firewall read answers 404 from this connection, as on 12-26, so no rule exists yet. It has to be made in the dashboard, or after the Vercel connector is reconnected with firewall access. No robots or code-level block was added in its place.
+- **ShapBot stopped by itself about 5:17 PM PT.** 1,500 to 1,850 requests every five minutes until then, all from Google's network, and none from 5:20 to 6:00 PM PT. Database requests fell from about 160,000 to 56,000 per 15 minutes.
+- **Correction to the 4:09 PM PT entry.** It read the crawl as the cause of the afternoon's timeouts. The slowest half hour came after the crawl ended: 5:15 to 5:45 PM PT averaged 87 to 114 ms a request, against 46 to 60 ms during it, with 295 reads over 5 s and 21 server errors. The longest-running work then was our own: `rpc-refresh-wmc-fmv-changed` (746 s), `rpc-atlas-market-drain` (486 s), `rpc-ts-listings-atlas-sync` (469 s), and 2,060 s of `wallet_moments_cache` requests. Which of these starts a spell and which only waits in it is not known. From 5:45 PM PT it was back to 40 ms.
+- **Revert.** Nothing to revert.
+
 ### 2027-01-01 · 4:39 PM PT — The Candy MLB packs page stops timing out (Claude Code cloud, Trevor: "Keep going")
 - **What was wrong.** `/candy-mlb/packs` stayed blank for up to 8 s and then said "Couldn't load packs". Three page loads failed that way from 4:03 to 4:36 PM PT, and E2E DOM Smoke went red on it for `8eb8774e0` and `8a40cee13`. Neither commit touches the page. It waits on `candy_pack_market`, which took 4 to 13 s in the busy hours.
 - **Cause.** `candy_pack_market` embeds `candy_pack_ev_model`, which read Candy's whole price history (67,869 rows, 17,782 blocks) to price 125 cards. The page also reads that model directly, so it paid twice.
