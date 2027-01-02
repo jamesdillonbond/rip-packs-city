@@ -1,16 +1,11 @@
 # Handoff to Cowork: ShapBot limit, and one chart that settles the afternoon slowdowns (2027-01-01)
 
-> **STATUS, 2027-01-02 9:46 AM PT. Items 1 and 3 are done. Only item 2, the disk chart, is left.**
+> **STATUS, 2027-01-02 10:43 AM PT. All three items are done. Nothing here is left to do.**
 >
-> - **Item 1:** rule `rule_shap_bot_limit_JpLAJM` is live as **Deny**, not the rate limit below. Trevor left the choice to us on 01-01 after ShapBot turned out to use 19 addresses, nearly all under 60 requests a minute. Overnight it denied 12 of 12. Do not set it back to the table below.
+> - **Item 1:** rule `rule_shap_bot_limit_JpLAJM` is live as **Deny**, not the rate limit below (Trevor left the choice to us on 01-01). It denied 12 of 12 overnight. Do not set it back to the table below.
+> - **Item 2:** the burst allowance did **not** run out: 99 % at its lowest in seven days. The disk was at its own provisioned maximum, 3,000 operations a second, in both spells (111 % and 112 %). Numbers in the ledger, 01-02 10:43 AM PT. Raising the figure is spending and Trevor's decision.
 > - **Item 3:** both pages seen working, 01-01 about 6:25 PM PT.
-> - **Item 2, what to do.** Trevor signs in to Supabase in Chrome first; a session cannot do that for him. Then, read only:
->   1. Settings → Infrastructure: the lowest disk IO balance of the last seven days, and its chart.
->   2. Observability → Database → **Disk IO balance**: 01-01 from 11 AM to 6:30 PM PT, then the same hours of 12-30 and 12-31. 0 % means the allowance is used up.
->   3. Write the result in the ledger, and remove the 01-02 ShapBot and disk steer from `docs/overnight/focus.md`.
-> - **Deadline.** The charts keep seven days: 12-30 is gone about 01-06, and 01-01 about 01-08. After that, read a newer slow afternoon instead.
-> - **Read the section "What the slowdown investigation found" with this correction:** its "reads a second" are 8 KB blocks, not disk operations, so they do not show the disk over its 3,600 limit (ledger, 01-02).
-> - **Do not** change compute size, disk size or provisioned IOPS.
+> - **Read "What the slowdown investigation found" with this correction:** its "reads a second" are 8 KB blocks, not disk operations, and the limit that applies is 3,000, not 3,600.
 
 **For:** a Cowork session with Trevor's Chrome, Trevor present. **From:** Claude Code cloud.
 **Why it is handed off:** the cloud session's Vercel connection answers 404 on the firewall, it has no signed-in browser, and it loads no live pages. All times are PT. Production is `8a40cee13`; nothing here needs a code push.

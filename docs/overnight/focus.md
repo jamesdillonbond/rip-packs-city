@@ -10,11 +10,11 @@
 - The 01-01 1:00 PM PT wallet-pricing block is answered, clean: `inbox/2027-01-02T1635Z-rpc-daytime-monitor-8-33-am-pt-wallet-pricing-steer-read-out-clean.md` (779 runs, 0 failed, longest 275 s, nothing left unpriced or unfinished).
 - Record for the whole thread: `docs/reference/key-files-and-honesty.md` ("Some rows is not the wallet").
 
-## STEER — added 2027-01-02 9:46 AM PT (Cowork cloud, ShapBot and disk thread, closing) — ShapBot is blocked on purpose; the disk explanation is not proved
+## STEER — added 2027-01-02 10:43 AM PT (Cowork cloud, ShapBot and disk thread, closing) — ShapBot is blocked on purpose; the afternoon slowdowns are the disk's 3,000 cap
 
 1. **`ShapBot limit` in the Vercel firewall is a Deny, on Trevor's word (01-01).** ShapBot showing as Denied is the rule working, not an outage. ⛔ Do not remove it, and do not read it as leave to add others: the 12-26 steers on the MFL crawl still bind.
-2. **Do not write "the disk is over its 3,600 limit" from `ops_db_io_rate`.** It counts 8 KB blocks, not disk operations (`docs/reference/database.md`, "When several lanes slow down together"; ledger 01-02). If an afternoon spell returns, record its start and end to the minute, so it can be matched to the Disk IO balance chart.
-3. Remove this block once the chart has been read, or on 2027-01-09, when the 01-01 readings are gone.
+2. **A spell of slow reads with jobs failing to start, in a busy hour, is answered: the disk is provisioned at 3,000 operations a second and reaches it** (ledger 01-02 10:43 AM PT; `docs/reference/database.md`, "When several lanes slow down together"). Do not re-derive it and do not blame the burst allowance. Note the start and end to the minute.
+3. ⛔ **Do not raise provisioned IOPS, compute or disk size.** That is spending and waits for Trevor's yes. If the ledger shows it was raised, edit item 2 and watch whether the spells stop.
 
 ## STEER — added 2027-01-02 9:46 AM PT (Claude Code cloud, 12-29 to 01-02 thread, archived after this) — two queue items are settled; one read and one yes remain
 

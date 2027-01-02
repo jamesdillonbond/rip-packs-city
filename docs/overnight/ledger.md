@@ -12,6 +12,16 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-02 · 10:43 AM PT — The afternoon slowdowns: the disk was at its provisioned 3,000 operations a second; the burst allowance was never used (Cowork cloud, Trevor signed in to Supabase; read only, docs only)
+- **Burst allowance: ruled out.** Supabase → Infrastructure, "lowest sampled remaining disk IO burst balance over the last 7 days": 99 %. The 01-01 6:11 PM PT inference was wrong.
+- **The disk was still the limit, by another route.** The IOPS chart's maximum is **3,000**: the disk's provisioned figure (the default), which is below the 3,600 this size of computer can sustain. The lower of the two applies. That is also why the burst balance never moves.
+- **At the two bad spells** (two-minute points, reads plus writes): 1:36 PM PT 3,324 (111 % of the maximum), 5:28 PM PT 3,367 (112 %); also 3:52 PM PT 3,278 (109 %). At 1:36 PM PT on 12-31, a quiet day: 1,326 (44 %).
+- **Time spent waiting on the disk:** 38 % at 1:36 PM and 54 % at 5:28 PM PT on 01-01, against 6.5 % at 1:36 PM PT on 12-31. By eye, 12-30 and 12-31 stay near 10 % from 11 AM to 6:30 PM PT and touch the 3,000 line only for moments.
+- **Not known.** How far above 3,000 the demand would have gone. And without ShapBot, 10:39 AM PT today still averaged about 2,700, so the margin is thin either way.
+- **Open, Trevor's (spending).** Raise provisioned IOPS from 3,000 to 3,600: 600 x $0.024 = about $14.40 a month. Supabase locks further disk changes for about four hours after one. Its page does not say whether IOPS can be lowered again, or whether the change interrupts anything. Nothing was changed.
+- **Seen in passing, not looked into.** Supabase marks memory commitment "Severe" on the quiet days as well.
+- **Revert.** Nothing to revert.
+
 ### 2027-01-02 · 9:49 AM PT — Every page that asks about an unread wallet reads it there; the slow read check is bounded (Cowork cloud; Trevor: "Work through anything still unresolved from this thread")
 
 - **Same dead end, four more pages:** Big Weeks and Trade-in or sell started the read but needed a "Check again" tap; the Pinnacle character, franchise and set checklists and the trade room sent people to another tab "then come back". All four now mount `FirstWalletRead` and fill in by themselves. The guard bans the phrase.
