@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-02 · 1:15 AM PT — Overnight pass: GREEN; Panini price-cut record +724; three focus steers closed (scheduled, cloud)
+- **Data (approved 12-29, focus item 1):** ran `docs/pending-sql/20261229-fmv-restatements-panini-medium-trim.sql` as written. `audit_20261229_panini_medium_trim` 1,832 → 2,556. **Revert:** `DELETE FROM public.fmv_restatements WHERE source = 'audit_20261229_panini_medium_trim';`. Run again tomorrow.
+- **Focus:** deleted the 12-31 9:40 PM PT read-back block (the 11:33 PM PT monitor filing answered all five) and the All Day withheld read (4 drops, was 15); Panini Flawless World Cup Soccer marked done (4 products, all walked).
+- **Health:** security `[]` ×4, stalled `[]`, trust 44/44, beacon 0. Queue: MFL listing board (2 nights), Candy collection index (2 nights). Closed: `period_comparison:topshot` watch (0 failures in 24 h). No code or schema change; nothing else to revert.
+- **Handoff:** `docs/handoff-2027-01-02-overnight-pass.md`.
+
 ### 2027-01-02 · 12:06 AM PT — Pack openings audited row by row in every collection; Candy openers found on chain and loaded (Cowork cloud; Trevor: "make sure these pack opening data is fully accurate all the way through")
 - **Result:** every 2026 open in Top Shot, All Day, Pinnacle, MFL and Golazos matches the chain. No opening was missing. Older years are complete except Top Shot custody opens before 2026 and MFL before 2025-12-29 (Dune).
 - **DB, live:** migration `20270102070615` (`candy_pack_opens`, `candy_note_pack_open()` + trigger on `candy_sealed_packs`), then 4,439 rows loaded from `docs/research/candy-pack-opens-2026/opens.csv` (hash checked).
