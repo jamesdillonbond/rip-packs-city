@@ -253,7 +253,7 @@ export default function BigWeeksClient({
         ) : null}
       </form>
       {rosterState.kind === "ok" ? (
-        <WalletReadNote wallet={rosterState.roster.wallet} collections={["nfl_all_day"]} onChange={() => void readRoster(rosterState.roster.wallet, true)} style={{ margin: "0 0 10px" }} />
+        <WalletReadNote wallet={rosterState.roster.wallet} collections={["nfl_all_day"]} onChange={() => void readRoster(rosterState.input, true)} style={{ margin: "0 0 10px" }} />
       ) : null}
       {rosterState.kind === "none" && rosterState.indexState === "not_indexed" ? (
         <FirstWalletRead key={rosterState.wallet} wallet={rosterState.wallet} what="Your players" onLook={() => void readRoster(rosterState.input, true)} />

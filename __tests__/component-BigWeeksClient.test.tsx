@@ -174,6 +174,18 @@ describe("BigWeeksClient", () => {
     await waitFor(() => expect(screen.getByTestId("roster-line").textContent).toContain("last scan of that wallet found no"), { timeout: 9000 })
     expect(screen.queryByTestId("first-wallet-read")).toBeNull()
   }, 25_000)
+  it("when more of the wallet lands it asks again under the name, not the address", async () => {
+    // Asked by address, the line turned from "McCorks" into "0x1da4…28aa holds" (live, 2027-01-02).
+    const wallet = "0x00000000000000cd"
+    const at = new Date().toISOString()
+    answers[`${ROSTER}trev`] = { status: 200, body: { index_state: "indexed", meta: { username: "trev" }, roster: { ...roster, wallet } } }
+    answers[`/api/public/queue-wallet?wallet=${wallet}`] = { status: 200, body: { wallet, unfinished: [], reads: { nfl_all_day: { at } }, now: at } } // ended this second: the numbers may be older
+    mount()
+    lookup("trev")
+    await waitFor(() => expect(urls.filter((u) => u.startsWith(ROSTER)).length).toBeGreaterThan(1))
+    expect(new Set(urls.filter((u) => u.startsWith(ROSTER)))).toEqual(new Set([`${ROSTER}trev`]))
+    expect(screen.getByTestId("roster-line").textContent).toContain("trev holds Moments")
+  })
   it("a failed server read is a banner and no clock; an empty table says no week is held", () => {
     mount({ initialWeek: null, initialWeeks: [], initialRows: [], initialFailed: true, initialFetchedAt: null })
     expect(screen.getByText(/Couldn.t load this week/)).toBeTruthy()

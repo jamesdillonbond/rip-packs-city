@@ -179,11 +179,11 @@ export default function TradeInOrSellClient() {
                 : `RPC holds no Top Shot Moments for ${label(state.meta)}, and couldn't check when it was last read.`}
             </p>
           ) : (
-            <FirstWalletRead key={state.meta.wallet} wallet={state.meta.wallet} what="Your Moments" onLook={() => read(state.meta.wallet, true)} />
+            <FirstWalletRead key={state.meta.wallet} wallet={state.meta.wallet} what="Your Moments" onLook={() => read(state.meta.username ?? state.meta.wallet, true)} />
           )
         ) : (
           <>
-            <WalletReadNote wallet={state.meta.wallet} collections={["nba_top_shot"]} onChange={() => read(state.meta.wallet, true)} />
+            <WalletReadNote wallet={state.meta.wallet} collections={["nba_top_shot"]} onChange={() => read(state.meta.username ?? state.meta.wallet, true)} />
             <Result meta={state.meta} rows={state.rows} view={view} setView={setView} hideSmall={hideSmall} setHideSmall={setHideSmall} />
           </>
         )

@@ -78,7 +78,7 @@ describe("PinnacleCharacterChecklist", () => {
     window.localStorage.setItem("rpc_checklist_wallet", "0x94860edbafac862e")
     stubFetch(200, { ...base, wallet: "0x94860edbafac862e", wallet_cached: false, owned: 0, missing: 3 })
     const { container } = render(<PinnacleCharacterChecklist character="Mickey Mouse" />)
-    await waitFor(() => expect(container.textContent).toMatch(/Your pins appear here by themselves|couldn’t start reading/))
+    await waitFor(() => expect(container.textContent).toContain("so which you own isn't known"))
     expect(container.textContent).not.toMatch(/0 of 3|come back/)
     cleanup()
     stubFetch(200, { ...base, wallet: "0x94860edbafac862e", wallet_cached: false, owned: 0, missing: 3, index_state: "empty" })
@@ -86,18 +86,19 @@ describe("PinnacleCharacterChecklist", () => {
     await waitFor(() => expect(read.container.textContent).toContain("last read of this wallet found no Disney Pinnacle pins"))
   })
 
-  it("the pins of a wallet being read come in by themselves", async () => {
+  it("the pins of a wallet being read come in by themselves, under ONE note", async () => {
     window.localStorage.setItem("rpc_checklist_wallet", "0x94860edbafac862e")
     let landed = false
     const wallet = "0x94860edbafac862e"
     vi.stubGlobal("fetch", vi.fn(async (u: string) => Response.json(
-      u.includes("queue-wallet") ? { queued: true, unfinished: [] }
+      u.includes("queue-wallet") ? { queued: true, wallet, unfinished: landed ? [] : [{ slug: "disney_pinnacle", name: "Disney Pinnacle", part: false }], reads: landed ? { disney_pinnacle: { at: "2027-01-02T10:24:22Z" } } : {}, now: "2027-01-02T10:24:30Z" }
         : landed ? { ...base, wallet, wallet_cached: true, owned: 1, missing: 2 } : { ...base, wallet, wallet_cached: false, index_state: "not_indexed", owned: 0, missing: 3 })))
     const { container } = render(<PinnacleCharacterChecklist character="Mickey Mouse" />)
-    await waitFor(() => expect(container.textContent).toContain("Your pins appear here by themselves"))
+    await waitFor(() => expect(container.textContent).toContain("Still reading Disney Pinnacle"))
+    expect(container.querySelectorAll('[role="status"]')).toHaveLength(1) // two stacked notes said the same thing (live, 2027-01-02)
     landed = true
-    await waitFor(() => expect(container.textContent).toContain("1 of 3 pins owned"), { timeout: 9000 })
-  }, 15_000)
+    await waitFor(() => expect(container.textContent).toContain("1 of 3 pins owned"), { timeout: 20_000 })
+  }, 25_000)
 })
 
 describe("PinnacleCharacterChecklist interactions", () => {

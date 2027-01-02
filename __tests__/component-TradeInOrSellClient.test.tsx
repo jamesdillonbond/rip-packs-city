@@ -158,6 +158,15 @@ describe("TradeInOrSellClient", () => {
     expect(screen.queryByTestId("first-wallet-read")).toBeNull()
   }, 15_000)
 
+  it("looks again under the username, not the address: the page would forget who it is", async () => {
+    answers[API + "someone"] = { status: 200, body: body([], { moments: 0, editions: 0, index_state: "not_indexed", username: "someone" }) }
+    answers["/api/public/queue-wallet"] = { status: 202, body: { queued: true } }
+    render(<TradeInOrSellClient />)
+    submit("someone")
+    await waitFor(() => expect(urls.filter((u) => u === API + "someone").length).toBeGreaterThan(1), { timeout: 9000 })
+    expect(urls.filter((u) => u.startsWith(API) && u !== API + "someone")).toEqual([])
+  }, 15_000)
+
   it("a wallet read and holding none says so, and starts nothing; one we could not check claims neither", async () => {
     answers[API + W] = { status: 200, body: body([], { moments: 0, editions: 0, index_state: "empty" }) }
     render(<TradeInOrSellClient />)

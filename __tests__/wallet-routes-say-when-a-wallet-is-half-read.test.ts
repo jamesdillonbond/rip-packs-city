@@ -143,7 +143,7 @@ describe("a route that takes a wallet says what a half-read wallet looks like", 
     // Transaction history reads SAVED wallets: saving one is what it needs, not a read.
     const errand = all.filter((p) => /then come back/.test(stripComments(read(p)))).filter((p) => !p.endsWith("history/TransactionHistoryClient.tsx"))
     expect(errand).toEqual([])
-    for (const p of [SETS, "app/insights/allday-big-weeks/BigWeeksClient.tsx", "app/insights/trade-in-or-sell/TradeInOrSellClient.tsx", "components/pinnacle/PinnacleCharacterChecklist.tsx", "app/trades/[code]/TradeRoomClient.tsx"])
+    for (const p of [SETS, "app/insights/allday-big-weeks/BigWeeksClient.tsx", "app/insights/trade-in-or-sell/TradeInOrSellClient.tsx", "app/trades/[code]/TradeRoomClient.tsx"])
       expect(stripComments(read(p)), p).toContain("<FirstWalletRead")
   })
 

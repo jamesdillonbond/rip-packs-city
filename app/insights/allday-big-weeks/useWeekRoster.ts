@@ -16,7 +16,7 @@ export type RosterState =
   | { kind: "not_found"; input: string }
   | { kind: "error" }
   | { kind: "none"; input: string; wallet: string; indexState: "empty" | "not_indexed" | "unknown" }
-  | { kind: "ok"; roster: WeekRoster; label: string }
+  | { kind: "ok"; /** As typed: a re-read by address would lose the username. */ input: string; roster: WeekRoster; label: string }
 
 export function useWeekRoster() {
   const [state, setState] = useState<RosterState>({ kind: "idle" })
@@ -49,7 +49,7 @@ export function useWeekRoster() {
       if (!roster) return set({ kind: "error" })
       const username = typeof body?.meta?.username === "string" ? body.meta.username : null
       if (roster.moments > 0) {
-        return set({ kind: "ok", roster, label: username ?? `${roster.wallet.slice(0, 6)}…${roster.wallet.slice(-4)}` })
+        return set({ kind: "ok", input: w, roster, label: username ?? `${roster.wallet.slice(0, 6)}…${roster.wallet.slice(-4)}` })
       }
       const indexState = body?.index_state === "empty" || body?.index_state === "not_indexed" ? body.index_state : "unknown"
       set({ kind: "none", input: w, wallet: roster.wallet, indexState })
