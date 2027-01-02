@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-01 · 9:54 PM PT — The concierge says when a wallet is half-read, the note is there on the first paint, and Candy answers stop outliving the Binder's live read (Cowork cloud; Trevor: "Keep going", then yes to the push)
+
+- **Concierge:** ten tools that count a wallet (squeeze, holdings, sets, challenges, team checklist, trade-in, quirky serials, collector report, snapshot) gave a part-read wallet's numbers as the whole. `executeTool` now runs them through `withUnreadNote` (`lib/concierge/wallet-read-note.ts`), which puts `not_fully_read` ahead of the numbers. A failed look adds nothing.
+- **First paint:** the note mounted with the numbers and asked only then, so they stood alone for about a second. Nine pages now ask as their fetch starts (`askWalletRead`). A username still has that second on Sets, challenges and Big Weeks.
+- **Candy:** not a half-read problem (45 of 45 live reads finished in 72 h). The collections list was stored at the CDN for 10 minutes plus an hour stale and set progress for 2 plus 5, so an answer from before the Binder's live read outlived it. Both now 30 s plus 60 s stale.
+- **Checked:** full suite in shards plus the component gate; three tests that counted requests were updated for the extra one; four planted defects caught. Live check follows the deploy.
+- **Revert:** `git revert` the code commit titled "The concierge says when a wallet is half-read". No database change.
+
 ### 2027-01-01 · 8:56 PM PT — 2026 pack opens checked against the chain for All Day, MFL, Pinnacle and Golazos (Cowork cloud; Trevor: "Do we have this type of coverage for every supported collection?")
 - **Result:** all four complete for 2026, compared by pack id: All Day 140,259, MFL 99,080, Pinnacle 29,568 (plus 681 boxes, which are not packs), Golazos 60. No data changed.
 - **Trap recorded:** 3,262 Pinnacle opens went to Pinnacle's own account; leave it out of rankings. Panini, Candy, UFC Strike and Ballerz have no per-collector opens. Detail: `docs/reference/packs.md`, last section.
