@@ -12,6 +12,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-02 · 10:50 AM PT — the Top Shot price at each sale is now kept, so a drop day can be scored (Claude Code cloud; Trevor: "Yes, turn on the Top Shot price record")
+- **Why.** A re-price deletes that day's earlier prices, so a drop day was scored against the day before's price. The drop-day half of the Top Shot accuracy gate could not be read.
+- **Database.** Migration `20270102184141`: table `topshot_price_at_sale` and function `capture_topshot_price_at_sale()`. Service role only, row security on. 180 days kept.
+- **Code.** `/api/fmv-recalc` calls it before it writes any price, with an 8 s limit. A failed capture never stops pricing; it is recorded as `extra.price_at_sale_error`, and the count is then null, not 0.
+- **Cost.** 2.6 s on a cold, busy disk for 850 sales; about 50 ms when first measured.
+- **Limit.** Days before it started cannot be scored. The first whole day is 01-03 PT. Read it with query 2 of `docs/strategy/topshot-gate-read.sql`.
+- **Checks.** Full preflight green, 8 of 8.
+- **Revert.** Revert the code commit first, then `DROP FUNCTION public.capture_topshot_price_at_sale(); DROP TABLE public.topshot_price_at_sale;`.
+
 ### 2027-01-02 · 10:43 AM PT — The afternoon slowdowns: the disk was at its provisioned 3,000 operations a second; the burst allowance was never used (Cowork cloud, Trevor signed in to Supabase; read only, docs only)
 - **Burst allowance: ruled out.** Supabase → Infrastructure, "lowest sampled remaining disk IO burst balance over the last 7 days": 99 %. The 01-01 6:11 PM PT inference was wrong.
 - **The disk was still the limit, by another route.** The IOPS chart's maximum is **3,000**: the disk's provisioned figure (the default), which is below the 3,600 this size of computer can sustain. The lower of the two applies. That is also why the burst balance never moves.

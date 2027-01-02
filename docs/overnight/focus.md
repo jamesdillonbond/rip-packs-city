@@ -16,13 +16,13 @@
 2. **A spell of slow reads with jobs failing to start, in a busy hour, is answered: the disk is provisioned at 3,000 operations a second and reaches it** (ledger 01-02 10:43 AM PT; `docs/reference/database.md`, "When several lanes slow down together"). Do not re-derive it and do not blame the burst allowance. Note the start and end to the minute.
 3. ⛔ **Do not raise provisioned IOPS, compute or disk size.** That is spending and waits for Trevor's yes. If the ledger shows it was raised, edit item 2 and watch whether the spells stop.
 
-## STEER — added 2027-01-02 9:46 AM PT (Claude Code cloud, 12-29 to 01-02 thread, archived after this) — two queue items are settled; one read and one yes remain
+## STEER — added 2027-01-02 9:46 AM PT (Claude Code cloud, 12-29 to 01-02 thread, archived after this) — two queue items are settled; two reads remain
 
 - **"`get_candy_collection_index()` ~60k blocks a call" is CLOSED.** Closed 12-31 8:55 AM PT with a reopen rule, then carried again twice. The rule is not met: no failure line for it in the 23 h to 9:46 AM PT 01-02. Reopen only if a first read fails (a failure line with no `revalidating cache` line beside it).
 - **"MFL listing board slow in the afternoon" is CLOSED.** 20 of 117 reads passed 8 s in the 24 h to 9:46 AM PT, 16 of them from 12 to 6 PM PT 01-01, in the slow spell. None reached a visitor: the log has 35 slow-read lines and no `listings not shown`, the line written when the panel has nothing to show. Reopen on that line.
 - **First pass after 11:35 AM PT 01-02:** `apply-fmv-haircut` must read `ok = true`. On 01-01 one of its nine legs (Top Shot) hit an upstream timeout.
-- **Waiting for Trevor's yes, so do not apply:** `docs/pending-sql/20270101-topshot-price-at-sale.sql`.
-- Delete this block on 2027-01-05. The price-at-sale file keeps its own "NOT APPLIED" header.
+- **The Top Shot price record is on (Trevor's yes, 01-02).** Read the last day of `fmv-recalc` runs: `extra.price_at_sale_error` should be empty on nearly all. Then run query 2 of `docs/strategy/topshot-gate-read.sql`: if `unknown_pct` for 01-03 PT is over about 10, the capture runs too late, so report it. Do not change the schedule.
+- Delete this block on 2027-01-05, once 01-03 PT has been read.
 
 ## STEER — added 2026-12-31 PT (Cowork cloud) — two reads that finish by themselves; REPORT, do not change
 
