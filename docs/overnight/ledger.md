@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-01 · 11:55 PM PT — The wallet note says it is checking until it knows; Analytics never headlines two zeros (Cowork cloud; Trevor: "Keep going")
+
+- **Found live:** a never-read wallet looked up by username on Analytics painted "$0.00, 0 moments" first and the "still reading" note a moment later. The page's numbers can beat the answer about the read, so asking early was a race, not a fix.
+- **The note:** until the first answer is in, `WalletReadNote` says "Checking that we have read all of this wallet…". Covers every page that mounts it and a username RPC has never seen. Off on the signed-in dashboard (`sayChecking={false}`) and for crawlers; gone after three failed looks.
+- **Analytics refresh:** it cleared the page each time more landed and, for a username, unmounted the note, so its clock restarted for ever. Now quiet, and a newer search owns the page. No other page did this.
+- **Analytics lock figures:** with no lock checked, both headlines read "$0.00 · 0 moments" over a real collection (34 of 150 just-read wallets). The unchecked amount is now its own figure, and the zero pair is not drawn when nothing was checked.
+- **Revert:** revert the commit "The wallet note says it is checking until it knows". No data change.
+
 ### 2027-01-01 · 11:12 PM PT — The "still reading" notes wait as long as the biggest wallets take (Cowork cloud; Trevor: "stop asking. See this all the way through")
 
 - **Found in the live check:** looked up by username, a 16,818-Moment wallet showed the note on its first paint, then at 12.5 minutes said "We couldn't finish reading NBA Top Shot for this wallet" with 14,340 stored and the next pass queued. It finished, all 16,818, at 20.7.
