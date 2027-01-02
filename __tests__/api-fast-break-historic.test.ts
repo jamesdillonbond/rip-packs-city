@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest"
+import { HISTORIC_UNSHOWN_PER_LEGEND } from "@/lib/fast-break/historic"
 
 // GET /api/fast-break/historic — three states: a failed pool read is a named 500 (never an
 // empty pool); nothing synced tonight is `not_synced` (never "no legends"); otherwise the lineup.
@@ -114,8 +115,10 @@ describe("GET /api/fast-break/historic", () => {
     expect(body.trackRecordFailed).toBe(false)
     const n = body.trackRecord[0]
     expect(n).toMatchObject({ date: "2026-11-27", rank: 207, points: 208.5, winnerPoints: 250, bestPossible: 260 })
-    // A A: 30 + 5 + 2·3 + 3 + 3 = 47 card avg; "Ghost" had no synced card → projection is a floor.
-    expect(n.legends[0].projected).toBeGreaterThanOrEqual(47)
+    // A A: 30 + 5 + 2·3 + 3 + 3 = 47 card avg, plus his expected bonus, plus the measured unshown term
+    // (-4.3, 2027-01-01; re-pinned from ">= 47"); "Ghost" had no synced card → projection is a floor.
+    expect(n.legends[0].projected).toBeGreaterThanOrEqual(47 + HISTORIC_UNSHOWN_PER_LEGEND)
+    expect(n.legends[0].projected).toBeLessThan(47)
     expect(n.legends[1].projected).toBeNull()
     expect(n.projectedIsLowerBound).toBe(true)
   })

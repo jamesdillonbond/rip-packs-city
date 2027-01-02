@@ -17,10 +17,21 @@
 //
 // The card's AVG is PTS + REB + 2·AST + 3·STL + 3·BLK (exact on all 45 cards read 11-28) — it
 // leaves out turnovers, threes and the double-/triple-double bonuses. The cards show no TOV or 3PM,
-// so those two stay out of RPC's projection too; the bonuses are estimated from PTS/REB/AST/STL/BLK
+// so neither is modelled per legend (the CALIBRATION below covers them on average); the bonuses are estimated from PTS/REB/AST/STL/BLK
 // (each stat Poisson around its average, independent). ⚠ Whether a triple-double also earns the
 // double-double +5 is not stated; RPC assumes it does (stacked) — at these averages it moves a
 // projection by well under a point.
+//
+// CALIBRATION (2027-01-01, Trevor: "Figure it out"). Over 130 legend-nights Nov 26 - Jan 1 (every legend Trevor
+// fielded on a night whose cards were synced), a legend scored 1.5 below his card AVG on average, and 4.3 below
+// card AVG + the bonus above (SE 0.95; 4.45 and 4.19 in the two halves). The simulation pays what the card
+// does not show (turnovers at -1, threes at +0.5) and double-doubles less often than independent Poisson stats
+// predict, and together that nets to about -4.3 a legend. So RPC's projection adds HISTORIC_UNSHOWN_PER_LEGEND.
+// It is the same for every legend, so it never changes which five the optimiser picks, the gap a keep check
+// shows, or what a discount upgrade gains; it only makes the total honest (the page read "26.6 fewer points
+// than RPC projected" over 10 nights before it). A per-assist turnover term was tried (-3.09 - 0.39 x AST):
+// error 8.68 vs 8.71 for the flat term, not worth a ranking change on this sample. Re-measure with
+// SQL on fast_break_historic_results x fast_break_historic_pool once the sample doubles.
 //
 // A legend already in the saved lineup can show without STL/BLK (the lineup panel lists only
 // PTS/REB/AST); his points are then a lower bound.
@@ -29,6 +40,8 @@ export const HISTORIC_BUDGET = 350
 export const HISTORIC_LINEUP_SIZE = 5
 export const DOUBLE_DOUBLE_BONUS = 5
 export const TRIPLE_DOUBLE_BONUS = 10
+/** What the simulation paid per legend beyond card AVG + expected bonus, measured 2027-01-01 (see header). */
+export const HISTORIC_UNSHOWN_PER_LEGEND = -4.3
 /** Collector-discount rate by the best tier owned (percent). */
 export const DISCOUNT_TIERS: Array<{ tier: string; pct: number }> = [
   { tier: "Common or Fandom", pct: 5 },
@@ -89,9 +102,9 @@ export function bonusPoints(p: Pick<HistoricLegend, "pts" | "reb" | "ast" | "stl
   return DOUBLE_DOUBLE_BONUS * atLeast(2) + TRIPLE_DOUBLE_BONUS * atLeast(3)
 }
 
-/** RPC's projection for one legend: the card's AVG plus the expected bonus. */
+/** RPC's projection for one legend: the card's AVG, plus the expected bonus, plus the measured unshown term. */
 export function projectedPoints(p: HistoricLegend): number {
-  return fastBreakPoints(p) + bonusPoints(p)
+  return fastBreakPoints(p) + bonusPoints(p) + HISTORIC_UNSHOWN_PER_LEGEND
 }
 
 /** Discounted Roster Points as Top Shot computes them: base − round(base × rate). */
@@ -102,7 +115,7 @@ export function discountedRp(baseRp: number, pct: number): number {
 export type HistoricPick = HistoricLegend & {
   /** Card AVG (no bonuses). */
   fbp: number
-  /** fbp + expected double-/triple-double bonus. */
+  /** fbp + expected double-/triple-double bonus + HISTORIC_UNSHOWN_PER_LEGEND. */
   projected: number
   fbpIsLowerBound: boolean
   /** Already in the lineup and his game has started — Top Shot keeps him there. */

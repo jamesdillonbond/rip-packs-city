@@ -243,7 +243,7 @@ export default function HistoricLineupClient() {
       )}
       {track}
       <div style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--rpc-text-muted)", lineHeight: 1.6 }}>
-        Top Shot scores Point +1, Rebound +1, Assist +2, Steal +3, Block +3, Turnover −1, Three-pointer +0.5, Double-double +5, Triple-double +10. RPC projects from each legend&apos;s card averages plus his chance of a double- or triple-double; the cards don&apos;t show turnovers or threes, so those aren&apos;t in it. Games are simulated and lock one by one — set your lineup on Top Shot; RPC doesn&apos;t submit it.
+        Top Shot scores Point +1, Rebound +1, Assist +2, Steal +3, Block +3, Turnover −1, Three-pointer +0.5, Double-double +5, Triple-double +10. RPC projects from each legend&apos;s card averages plus his chance of a double- or triple-double, less 4.3 points a legend: the cards don&apos;t show turnovers or threes, and across 130 finished legend-nights the simulation paid that much less than cards and bonus alone predicted. Games are simulated and lock one by one — set your lineup on Top Shot; RPC doesn&apos;t submit it.
       </div>
     </div>
   )

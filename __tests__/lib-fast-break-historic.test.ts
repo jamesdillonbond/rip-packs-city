@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { bestHistoricLineup, bonusPoints, keepChecks, discountUpgrades, discountedRp, fastBreakPoints, projectedPoints, type HistoricLegend } from "@/lib/fast-break/historic"
+import { HISTORIC_UNSHOWN_PER_LEGEND, bestHistoricLineup, bonusPoints, keepChecks, discountUpgrades, discountedRp, fastBreakPoints, projectedPoints, type HistoricLegend } from "@/lib/fast-break/historic"
 import { scoreHistoricNights } from "@/lib/fast-break/historic"
 
 // Fast Break Historic: pick 5 legends ≤ 350 Roster Points, maximise PTS+REB+2·AST+3·STL+3·BLK.
@@ -131,13 +131,40 @@ describe("scoreHistoricNights", () => {
   it("projects from that night's cards only, and marks a floor when a card is missing or lacks STL/BLK", () => {
     const pool = new Map([["2026-11-27", [leg("A A", 30), leg("B B", 20, null, null)]], ["2026-11-28", [leg("A A", 99)]]])
     const [n] = scoreHistoricNights([{ date: "2026-11-27", rank: 5, points: 100, winnerPoints: 120, bestPossible: 130, legends: [{ name: "A A", points: 60 }, { name: "B B", points: 40 }] }], pool)
-    expect(n.legends[0].projected).toBeGreaterThanOrEqual(47) // 11-27's 30-point card, not 11-28's 99
-    expect(n.legends[0].projected).toBeLessThan(60)
+    // 11-27's 30-point card, not 11-28's 99 (re-pinned 2027-01-01 for the calibration term: the value, not a band)
+    expect(n.legends[0].projected).toBeCloseTo(projectedPoints(leg("A A", 30)), 1)
+    expect(n.legends[0].projected).toBeLessThan(projectedPoints(leg("A A", 99)) - 50)
     expect(n.projectedIsLowerBound).toBe(true)
     expect(n.projected).toBeCloseTo((n.legends[0].projected ?? 0) + (n.legends[1].projected ?? 0), 0)
   })
   it("has no projection for a night with no synced cards", () => {
     const [n] = scoreHistoricNights([{ date: "2026-11-20", rank: null, points: 150, winnerPoints: null, bestPossible: null, legends: [{ name: "X X", points: 30 }] }], new Map())
     expect(n.projected).toBeNull()
+  })
+})
+
+describe("Historic calibration (2027-01-01)", () => {
+  const L = (name: string, rp: number, pts: number, reb = 5, ast = 3, stl: number | null = 1, blk: number | null = 1): HistoricLegend => ({ name, rp, pts, reb, ast, stl, blk })
+  it("projects card AVG + expected bonus + the measured unshown term, for every legend alike", () => {
+    const big = L("Big Man", 80, 21.8, 11.1, 2.5, 1.7, 3.1)
+    expect(projectedPoints(big)).toBeCloseTo(fastBreakPoints(big) + bonusPoints(big) + HISTORIC_UNSHOWN_PER_LEGEND, 9)
+    expect(HISTORIC_UNSHOWN_PER_LEGEND).toBeLessThan(0)
+  })
+  it("never changes WHICH five the optimiser picks — only the total, by 5 x the term", () => {
+    const pool = [L("A A", 90, 30, 10, 5), L("B B", 80, 25, 12, 2), L("C C", 70, 22, 4, 9), L("D D", 60, 18), L("E E", 50, 15), L("F F", 40, 14), L("G G", 75, 24, 11, 3)]
+    const r = bestHistoricLineup(pool, 350)!
+    const names = r.players.map(p => p.name).sort()
+    const cardAndBonus = r.players.reduce((a, p) => a + fastBreakPoints(p) + bonusPoints(p), 0)
+    expect(r.projectedPoints).toBeCloseTo(cardAndBonus + 5 * HISTORIC_UNSHOWN_PER_LEGEND, 1)
+    // brute force on card + bonus alone (no term) picks the same five
+    let best = -Infinity, bestSet = ""
+    const idx = pool.map((_, i) => i)
+    const combos = (k: number, from: number, acc: number[]): number[][] => k === 0 ? [acc] : idx.slice(from).flatMap(i => combos(k - 1, i + 1, [...acc, i]))
+    for (const c of combos(5, 0, [])) {
+      if (c.reduce((a, i) => a + pool[i].rp, 0) > 350) continue
+      const v = c.reduce((a, i) => a + fastBreakPoints(pool[i]) + bonusPoints(pool[i]), 0)
+      if (v > best + 1e-9) { best = v; bestSet = c.map(i => pool[i].name).sort().join(",") }
+    }
+    expect(names.join(",")).toBe(bestSet)
   })
 })
