@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-01 · 11:12 PM PT — The "still reading" notes wait as long as the biggest wallets take (Cowork cloud; Trevor: "stop asking. See this all the way through")
+
+- **Found in the live check:** looked up by username, a 16,818-Moment wallet showed the note on its first paint, then at 12.5 minutes said "We couldn't finish reading NBA Top Shot for this wallet" with 14,340 stored and the next pass queued. It finished, all 16,818, at 20.7.
+- **Why:** reads run in passes of about 4 minutes; Vercel refuses the fourth (HTTP 508) and `/api/cron/wallet-backfill-resume` restarts it, every 10 minutes. Over 73 h: 11,258 Moments took 10.4 minutes, 30,699 took 34.6.
+- **Code:** `lib/wallet-search/read-wait.ts`, shared by `WalletReadNote` and `ShareStillReading`: looks every 5 s, then 15 s, then 60 s, to 47.5 minutes. At 12.5 the page re-reads its numbers once and the note says "The biggest collections can take 45 minutes."
+- **Also confirmed live:** the Candy collection list is rebuilt after its 30 s (fresh 7 minutes later, reused 1 s later). CI green on `c74feda` and `504817a`.
+- **Revert:** revert the commit "The still-reading notes wait as long as the biggest wallets take". No data change.
+
 ### 2027-01-01 · 11:20 PM PT — NBA projections: the OUT-player hand-off now counts the games a player sat, at 15 % (was 60 %) (Claude Code cloud; Trevor: "Yes do it all")
 - **DB (applied 10:51 PM PT):** migration `20270102065141_audit_20270101_nba_absence_boost_counts_games_he_sat_out` — `nba_apply_absence_boost` counts "shared" games over the teammate's own games (LEFT JOIN; an inactive player has no box row, so long absences read as always shared) and hands off 0.15 instead of 0.6. Live Dec 7 – Jan 1 it had touched 76 % of player-games and left them at 91.5 % of projected points and rebounds; 0.15 with the join fixed had the lowest points error in both halves (actual 99.4 % / 101.8 % of projection). Live `prosrc` md5 = the file's (c6c13f07…); anon EXECUTE false.
 - **Data:** ran `nba_apply_absence_boost(array['2027-01-02'])` once: 204 rows, hand-off 209.2 → 32.8 points (projected points 3284.2 → 3107.8). Later dates heal on the drain's next tick.
