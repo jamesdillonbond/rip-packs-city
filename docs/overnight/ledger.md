@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-02 · 12:06 AM PT — Pack openings audited row by row in every collection; Candy openers found on chain and loaded (Cowork cloud; Trevor: "make sure these pack opening data is fully accurate all the way through")
+- **Result:** every 2026 open in Top Shot, All Day, Pinnacle, MFL and Golazos matches the chain. No opening was missing. Older years are complete except Top Shot custody opens before 2026 and MFL before 2025-12-29 (Dune).
+- **DB, live:** migration `20270102070615` (`candy_pack_opens`, `candy_note_pack_open()` + trigger on `candy_sealed_packs`), then 4,439 rows loaded from `docs/research/candy-pack-opens-2026/opens.csv` (hash checked).
+- **DB, data:** 23 Top Shot `pack_rips.opener_address` values corrected from the chain: 3 packs, 20 boxes that named `0x0b2a3299cc857e29`.
+- **Revert:** the three DROPs in the migration header. Openers: set the 20 boxes back to `0x0b2a3299cc857e29` (dists 6408, 6901, 6903); packs 1477236559 → `0x3080bd3e9c4af6de`, 12094628488514 → `0xd0ebdd04388a04cf`, 93458490886809 → `0x4d2c9216f1dca098`.
+- **Detail:** `docs/reference/packs.md`, last two sections.
+
 ### 2027-01-01 · 11:55 PM PT — The wallet note says it is checking until it knows; Analytics never headlines two zeros (Cowork cloud; Trevor: "Keep going")
 
 - **Found live:** a never-read wallet looked up by username on Analytics painted "$0.00, 0 moments" first and the "still reading" note a moment later. The page's numbers can beat the answer about the read, so asking early was a race, not a fix.

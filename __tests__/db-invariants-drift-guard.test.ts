@@ -2637,6 +2637,11 @@ const PINS = [
     migration: "supabase/migrations/20261108181134_audit_20261108_pinnacle_minted_renders_missing_from_catalog.sql",
   },
   {
+    fn: "candy_note_pack_open",
+    test: "supabase/tests/candy_note_pack_open.sql",
+    migration: "supabase/migrations/20270102070615_audit_20270101_candy_pack_opens.sql",
+  },
+  {
     // Added 2026-11-09: deletes Candy NAME-ONLY editions (DAS returned no metadata) no card holds
     // after the census repointed their cards to the real edition; hourly pg_cron.
     fn: "candy_delete_orphan_name_only_editions",

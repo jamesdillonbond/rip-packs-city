@@ -436,11 +436,27 @@ Data, method and checks: [topshot-custodial-opens-2026-01-to-05](../research/top
 | Disney Pinnacle | `pinnacle_pack_opens` | 29,568 | every pack id matches once 681 boxes are set aside |
 | LaLiga Golazos | `golazos_pack_opens` | 60 | every pack id and opener matches |
 
-Openers were also compared on a sample of 534 All Day and 1,771 Pinnacle opens: all match.
+Every opener matches too (full comparison below).
 
 - ⛔ **Leave `0xedf9df96c92f4595` out of any Pinnacle ranking.** 3,262 of the 29,568 are Pinnacle opening packs into its own account (23 in January, 2,244 in March, 995 in May). Counted, it is the year's "top opener". Collectors opened 26,306.
 - **Pinnacle boxes:** bundles since December 14 are `PackNFT`s that open into sealed packs (681 in 2026, 5,293 packs inside). `pinnacle_chain_opened` keeps them with `written_at` NULL. That is by design, not a backlog; the packs inside are counted when opened.
 - **All Day has no hidden custody opens.** Dapper's delivery account sent Moments to collectors only inside pack opens. All Day's own account made 1,666 direct sends, nearly all one or two Moments per wallet; they are not in the totals and carry no pack.
-- **No per-collector opens exist for** Panini (publishes pulled counts, never who opened), Candy (nothing on chain ties a pack to what came out), UFC Strike (no Aptos pack market) or Ballerz (no pack table here).
-- Only 2026 was checked. The Flow node serves events from block 137,390,146 (late December 2025), so earlier years need Dune.
+- **Candy, 2026 packs:** 4,439 openings by 494 wallets in `candy_pack_opens` (Base Series 2,346, All-Star 1,940, Gold 153). See below.
+- **No per-collector opens exist for** Panini (publishes pulled counts, never who opened), UFC Strike (0 Moments minted on Flow in 2026, so no pack was opened there; the migration to Aptos carries no pack) or Ballerz (sold as a direct mint, never in packs).
 
+### The full audit of 2026 and the older years (2027-01-01 to 01-02)
+
+- **2026, every open, not a sample:** pack id, opener and number of items match the chain for All Day (140,259), Pinnacle (29,568, and the exact pins) and Top Shot (529,853 pack opens with Moments). MFL and Golazos: pack id and opener.
+- **Three Top Shot rows of 2026 named the wrong opener**, and 20 boxes named Top Shot's contract. Fixed from the chain. The index reports who owns the pack NOW, so an opened pack that was later moved names the wrong person. ⛔ For an opener, read the open's own transaction.
+- ⭐ **Every pack's status is on chain for good, free, for every year:** `PackNFT.borrowPackRepresentation(id).status` (2 = opened), about 3,000 ids a script. ⚠ An id that does not exist stops the script, so ask only for known ids or a range with none missing. All Day's 1.29 million sequential ids (2021 to early 2023) read back exactly our 1,195,181 opens.
+- ⛔ **A drop number is not unique across products.** Atlas and the old index count All Day and Golazos drops 1 to 400 or so together: drop 35 reads 46,848 opened = 41,934 All Day + 4,913 Golazos + 1. Filter by pack type, or add both tables before calling a drop short. With that, 265 of the 278 All Day drops that disagreed are exact, and the other 13 are 1 to 14 packs apart.
+- **Total minus unopened is not opened.** Top Shot destroys unsold packs (WNBA Fresh Gems Chance Hit, drop 8642: 8,345 missing = 8,345 destroyed). `PackService/GetPackCountsByOwnerGroupedByDistribution` on the contract's own address names them (`destroyedCount`).
+- **364,592 Pinnacle packs read "revealed", never "opened"** (the 2025 Holiday Boxes and three 100,000-pack giveaways). They are not missed openings: no pin has ever been minted more than 9,268 times, so they cannot have delivered one each. In 2026 only 99 packs across four collections were revealed and not opened, and nothing left the vault for any of them.
+- **Older years.** All Day (since December 2021), Golazos and Pinnacle are complete. Two gaps remain, both needing Dune: **Top Shot custody opens before 2026** for wallets nobody saved (Atlas counts roughly 16 million more packs gone than we hold, destroyed ones included), and **MFL before December 29, 2025** (169,031 packs minted before then, 24,749 of them opened since, so up to 144,282 earlier opens).
+
+### Who opened a Candy pack (2027-01-01)
+
+- An opened pack token goes back to Candy. On chain: minter → buyer → minter, a median of 2 hours apart, then the November 5–6 move to the treasury. **The opener is the last collector who held it.** The 2026-12-20 note that nothing on chain names the opener was wrong; it rested on one pack. What came out of a pack is still not tied to it.
+- `candy_pack_opens`: `source = 'chain'` is the trace of all 4,463 returned 2026 packs ([method](../research/candy-pack-opens-2026/README.md)); `source = 'census'` rows are added by a trigger when the daily owner walk sees a collector's pack move to the treasury (`opened_at` = when seen).
+- A pack sent to a `candy_buyback` wallet is a sale, not an opening. Packs from 2021–2025 are not traced.
+- ⚠ Candy moved everyone to new wallets on November 5–6, so one person can appear under two addresses. About 120 openings came after the move.
