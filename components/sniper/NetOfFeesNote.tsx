@@ -21,15 +21,20 @@ import { netMarginSign } from "@/lib/marketplace-fees"
 //    the one this component exists for: a healthy-looking gross discount that
 //    does NOT survive the fee.
 
-export default function NetOfFeesNote({ net, resaleAt = "FMV" }: {
+export default function NetOfFeesNote({ net, resaleAt = "FMV", compact = false }: {
   net: SniperDeal["netOfFees"]
   /** What the resale is priced at. "FMV" everywhere except a Disney Pinnacle price drop, whose
    *  comparison is the median of the pin's recent sales (deal.priceAnchor). */
   resaleAt?: string
+  /** A table row (2027-01-02): "net +$0.19". The fee is named once, in the line under the table;
+   *  the full sentence stays in the title. The sign and the warning colour are never dropped. */
+  compact?: boolean
 }) {
   if (!net) return null
 
   const pct = `${(net.feePct * 100).toFixed(net.feePct * 100 % 1 === 0 ? 0 : 1)}%`
+  const tail = compact ? "" : ` after ${pct} fee`
+  const fontSize = compact ? 10 : "var(--text-xs)"
   const money = (n: number) => `$${Math.abs(n).toFixed(Math.abs(n) >= 100 ? 0 : 2)}`
 
   // ⚠ Branch on the SIGN OF THE MARGIN, not on `flipsNegative`.
@@ -62,14 +67,14 @@ export default function NetOfFeesNote({ net, resaleAt = "FMV" }: {
             : `After the ${pct} seller fee you'd keep ${money(net.netIfResold)} reselling at ${resaleAt} — less than the ${money(net.netMarginUsd + net.netIfResold)} ask. There is no discount here to survive the fee.`
         }
         style={{
-          fontSize: "var(--text-xs)",
+          fontSize,
           fontFamily: "var(--font-mono)",
           color: "var(--rpc-warning-text)",
           fontWeight: 600,
           whiteSpace: "nowrap",
         }}
       >
-        net −{marginMoney(net.netMarginUsd)} after {pct} fee
+        net −{marginMoney(net.netMarginUsd)}{tail}
       </span>
     )
   }
@@ -78,13 +83,13 @@ export default function NetOfFeesNote({ net, resaleAt = "FMV" }: {
     <span
       title={`After the ${pct} seller fee you'd keep ${money(net.netIfResold)} reselling at ${resaleAt}, against the ask — a ${net.netMarginPct.toFixed(0)}% return on what you put in.`}
       style={{
-        fontSize: "var(--text-xs)",
+        fontSize,
         fontFamily: "var(--font-mono)",
         color: "var(--rpc-text-muted)",
         whiteSpace: "nowrap",
       }}
     >
-      net {sign > 0 ? "+" : ""}{marginMoney(net.netMarginUsd)} after {pct} fee
+      net {sign > 0 ? "+" : ""}{marginMoney(net.netMarginUsd)}{tail}
     </span>
   )
 }

@@ -23,17 +23,18 @@ export function ActionCell({
     );
   }
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "4px", alignItems: "flex-end" }}>
+    <div style={{ display: "flex", gap: 6, alignItems: "center", justifyContent: "flex-end" }}>
       {viewUrl && (
         <a
           href={viewUrl}
+          aria-label={`View listing for ${deal.playerName}`}
           target="_blank"
           rel="noopener noreferrer"
           onClick={() => trackClick(deal, null, { collection: collectionSlug, href: viewUrl, linkKind: "listing" })}
           className="rpc-btn-ghost"
-          style={{ padding: "4px 12px", textDecoration: "none", borderColor: `${accent}40`, color: accentText(accent) }}
+          style={{ padding: "3px 8px", whiteSpace: "nowrap", textDecoration: "none", borderColor: `${accent}40`, color: accentText(accent) }}
         >
-          View Listing →
+          View ↗
         </a>
       )}
       {dapperUrl && (
@@ -43,7 +44,7 @@ export function ActionCell({
           rel="noopener noreferrer"
           onClick={() => trackClick(deal, null, { collection: collectionSlug, href: dapperUrl, linkKind: "dapper" })}
           className="rpc-btn-ghost"
-          style={{ padding: "4px 12px", textDecoration: "none", borderColor: `${accent}40`, color: accentText(accent) }}
+          style={{ padding: "3px 8px", whiteSpace: "nowrap", textDecoration: "none", borderColor: `${accent}40`, color: accentText(accent) }}
         >
           Dapper ↗
         </a>

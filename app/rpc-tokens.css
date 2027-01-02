@@ -1709,6 +1709,52 @@ tr[class*="rpc-holo-"]::after { content: none !important; }
 .rpc-fb-cleared-count { display: inline; }
 /* Sniper tier tabs (2026-12-26): no box of their own on a desktop, so the row wraps as it did. */
 .rpc-sn-tiers { display: contents; }
+/* Sniper page boxes (2027-01-02). */
+.rpc-sn-head { padding: 16px; }
+.rpc-sn-board { max-width: 100vw; margin: 0 auto; padding: 16px; }
+.rpc-sn-legend { margin: 12px 0 0; font-family: var(--font-mono); font-size: 11px; line-height: 1.5; color: var(--rpc-text-muted); }
+.rpc-sn-legend a { color: inherit; text-decoration: underline; }
+/* The Sniper's deals under 768px (components/sniper/SniperPhoneTable.tsx): two lines a row. */
+.rpc-snt { width: 100%; table-layout: fixed; border-collapse: collapse; font-family: var(--font-mono); font-size: 12.5px; color: var(--rpc-text-primary); }
+.rpc-snt th { padding: 6px 0; text-align: left; font-size: 10px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--rpc-text-muted); border-bottom: 1px solid var(--rpc-border); }
+.rpc-snt th.rpc-snt-n { width: 62px; }
+.rpc-snt th.rpc-snt-n:last-child { width: 72px; }
+.rpc-snt td { padding: 6px 0; vertical-align: middle; border-bottom: 1px solid var(--rpc-border); }
+.rpc-snt tbody tr { cursor: pointer; }
+.rpc-snt .rpc-snt-n { text-align: right; white-space: nowrap; }
+.rpc-snt-m { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.rpc-snt-pic {
+  position: relative; flex: 0 0 36px; height: 36px; overflow: hidden; border-radius: 4px;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-display); font-weight: 800; font-size: 15px; color: var(--rpc-text-primary); text-decoration: none;
+  background: color-mix(in srgb, var(--tier) 25%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tier) 45%, transparent);
+}
+.rpc-snt-pic img { position: absolute; inset: 0; width: 36px; height: 36px; object-fit: cover; }
+.rpc-snt-t { flex: 1 1 0; min-width: 0; }
+.rpc-snt-name { display: flex; align-items: center; gap: 4px; min-width: 0; line-height: 1.25; }
+.rpc-snt-name > a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-display); font-weight: 700; font-size: 15px; color: inherit; text-decoration: none; }
+.rpc-snt-name > :not(a) { flex: 0 0 auto; }
+.rpc-snt-star { font-size: 11px; line-height: 1; color: var(--tier-legendary-text); }
+/* "You own 2": on the picture's corner, over any art. */
+.rpc-snt-own { position: absolute; right: 0; bottom: 0; padding: 0 3px; border-top-left-radius: 4px; background: var(--rpc-black); color: var(--rpc-success-text); font-family: var(--font-mono); font-weight: 700; font-size: 10px; line-height: 13px; }
+.rpc-snt-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; line-height: 1.35; color: var(--rpc-text-muted); }
+/* Words (tier, set, season) are in the page's text face, narrower than the figures' mono. */
+.rpc-snt-t .rpc-snt-sub { font-family: system-ui, -apple-system, sans-serif; }
+.rpc-snt-n .rpc-snt-sub { font-size: 10px; }
+.rpc-snt-serial { color: var(--rpc-text-secondary); }
+.rpc-snt-serial svg { display: inline-block; vertical-align: -1px; margin-right: 2px; }
+@media (max-width: 350px) {
+  .rpc-snt { font-size: 11.5px; }
+  .rpc-snt th.rpc-snt-n { width: 54px; letter-spacing: 0.02em; }
+  .rpc-snt th.rpc-snt-n:last-child { width: 64px; }
+  .rpc-snt-pic { flex-basis: 30px; height: 30px; }
+  .rpc-snt-pic img { width: 30px; height: 30px; }
+  .rpc-snt-m { gap: 6px; }
+}
+/* The ask is the way to the listing: the whole cell top is the target, not the digits. */
+.rpc-snt-buy { display: block; margin: -6px 0 0; padding: 6px 0 0 8px; color: inherit; text-decoration: none; }
+.rpc-snt-buy > span { color: var(--rpc-red-text); }
 /* One control drawn per width (2026-12-26): a long chip list on a desktop, a select on a phone.
    Both are in the DOM; `.rpc-on-phone` is not drawn on a desktop and `.rpc-off-phone` is not
    drawn on a phone (!important: the chip rows set display inline). */
@@ -1768,6 +1814,12 @@ tr[class*="rpc-holo-"]::after { content: none !important; }
   }
   /* Sniper header actions: tighter on a phone, so the four fit one line at 375px and up
      (333px of chips in a 326px row at 390px before; 309px now). */
+  .rpc-sn-head { padding: 0 0 2px; }
+  .rpc-sn-title { margin-bottom: 10px; gap: 8px; }
+  .rpc-sn-board { padding: 4px 0 16px; }
+  /* Filter chips are exempt from the 44px floor (RPC_DESIGN_SYSTEM.md §9); 36px here. */
+  .rpc-sn-tier-row { margin-bottom: 8px; }
+  .rpc-sn-tier-row .rpc-chip, .rpc-sn-tier-row select.rpc-filter-select { min-height: 36px !important; padding-top: 0; padding-bottom: 0; }
   .rpc-sn-actions { gap: 8px; }
   .rpc-sn-actions .rpc-chip { padding-left: 8px; padding-right: 8px; }
   .rpc-sn-actions .rpc-btn-ghost { padding-left: 10px; padding-right: 10px; min-width: 40px; text-align: center; }

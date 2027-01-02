@@ -1,5 +1,5 @@
 // sniper-serial-badge — pure classification/label logic lifted out of
-// components/sniper/SerialBadge.tsx so it lands under the vitest coverage
+// components/sniper/SerialBadge.tsx (removed 2027-01-02 with the phone cards) so it lands under the vitest coverage
 // `include` (lib/**), which does NOT measure components/**. No React/JSX — the
 // component keeps only rendering; these decide visibility, glyph category, and
 // the pill label. Behavior is identical to the inline code it replaced.

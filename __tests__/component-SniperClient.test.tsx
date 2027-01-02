@@ -1387,7 +1387,7 @@ describe("SniperClient — a row navigates to the asset it names", () => {
   it("routes to the EDITION page when the deal carries an edition key", async () => {
     warm = { data: feed(), loading: false, error: null, refresh: vi.fn() }
     render(<SniperClient />)
-    const card = (await screen.findAllByText(/Damian Lillard/i))[0].closest(".rpc-card") as HTMLElement
+    const card = (await screen.findAllByText(/Damian Lillard/i))[0].closest("tr") as HTMLElement
     fireEvent.click(card)
 
     expect(routerPush).toHaveBeenCalledWith(
@@ -1403,7 +1403,7 @@ describe("SniperClient — a row navigates to the asset it names", () => {
       refresh: vi.fn(),
     }
     render(<SniperClient />)
-    const card = (await screen.findAllByText(/Damian Lillard/i))[0].closest(".rpc-card") as HTMLElement
+    const card = (await screen.findAllByText(/Damian Lillard/i))[0].closest("tr") as HTMLElement
     fireEvent.click(card)
 
     expect(routerPush).toHaveBeenCalledWith("/moment/111")
@@ -1415,7 +1415,7 @@ describe("SniperClient — a row navigates to the asset it names", () => {
     // marketplace.
     warm = { data: feed(), loading: false, error: null, refresh: vi.fn() }
     render(<SniperClient />)
-    const card = (await screen.findAllByText(/Damian Lillard/i))[0].closest(".rpc-card") as HTMLElement
+    const card = (await screen.findAllByText(/Damian Lillard/i))[0].closest("tr") as HTMLElement
     const inner = card.querySelector("a,button")
     expect(inner, "the control this test uses did not render").toBeTruthy()
     if (inner) {
@@ -1781,7 +1781,7 @@ describe("SniperClient — the mobile card's own media and buy controls", () => 
     await screen.findAllByText(/Damian Lillard/i)
 
     const link = Array.from(document.querySelectorAll("a")).find((a) =>
-      /View Listing|Dapper/i.test(a.textContent ?? ""),
+      /view listing/i.test(a.getAttribute("aria-label") ?? ""),
     )
     expect(link, "the control this test uses did not render").toBeTruthy()
     if (link) {
@@ -1954,20 +1954,14 @@ describe("SniperClient — a fully-decorated row draws every chip it earns", () 
     expect(row.textContent).toMatch(/Hexwave/i)
   })
 
-  it("the lowest-in-window chip says 'Feed low', never 'Floor' (it is computed over the feed window, not every listing)", async () => {
-    warm = {
-      data: feed({ deals: [deal({ isLowestAsk: true })] }),
-      loading: false,
-      error: null,
-      refresh: vi.fn(),
-    }
+  // INVERTED 2027-01-02 (Trevor: "too noisy"): the "Feed low" chip sat on nearly every row. Its
+  // original property stays: no row may call a lowest-in-this-feed ask the edition's floor.
+  it("a lowest-in-the-feed ask draws no chip, and nothing on the row calls it a floor", async () => {
+    warm = { data: feed({ deals: [deal({ isLowestAsk: true })] }), loading: false, error: null, refresh: vi.fn() }
     render(<SniperClient />)
     const row = (await waitFor(() => document.querySelector("#sniper-row-111"))) as HTMLElement
-    const chip = row.querySelector('[data-testid="feed-low-chip"]') as HTMLElement
-    expect(chip).toBeTruthy()
-    expect(chip.textContent?.trim()).toBe("Feed low")
-    expect(chip.getAttribute("title")).toMatch(/in this feed/)
-    expect(chip.getAttribute("title")).not.toMatch(/^Lowest ask for this edition$/)
+    expect(row.querySelector('[data-testid="feed-low-chip"]')).toBeNull()
+    expect(row.textContent).not.toMatch(/feed low|floor/i)
   })
 
   it("suppresses the parallel chip for a Base printing", async () => {
@@ -2006,21 +2000,53 @@ describe("SniperClient — the ownership chip claims only what a successful read
     mount({ ok: false, body: { error: "timeout" } })
     const row = (await waitFor(() => document.querySelector("#sniper-row-111"))) as HTMLElement
     await waitFor(() => expect(row.querySelector('[data-testid="ownership-unknown"]')).toBeTruthy())
-    expect(row.textContent).not.toMatch(/Not owned/)
+    expect(row.querySelector('[data-testid="ownership-none"]')).toBeNull()
   })
 
   it("a THROWN edition-counts read (network / timeout) is unknown too", async () => {
     mount("throw")
     const row = (await waitFor(() => document.querySelector("#sniper-row-111"))) as HTMLElement
     await waitFor(() => expect(row.querySelector('[data-testid="ownership-unknown"]')).toBeTruthy())
-    expect(row.textContent).not.toMatch(/Not owned/)
+    expect(row.querySelector('[data-testid="ownership-none"]')).toBeNull()
   })
 
-  it("CONTROL: a SUCCESSFUL read with no copies of this edition does say 'Not owned'", async () => {
+  it("CONTROL: a SUCCESSFUL read with no copies of this edition reads a counted 0", async () => {
     mount({ ok: true, body: { editions: { "99:1": { owned: 2, locked: 0 } } } })
     const row = (await waitFor(() => document.querySelector("#sniper-row-111"))) as HTMLElement
-    await waitFor(() => expect(row.textContent).toMatch(/Not owned/))
+    await waitFor(() => expect(row.querySelector('[data-testid="ownership-none"]')?.textContent).toBe("0"))
     expect(row.querySelector('[data-testid="ownership-unknown"]')).toBeNull()
+  })
+})
+
+describe("SniperClient — a phone board says once that ownership could not be read (2027-01-02)", () => {
+  // A phone row marks owned copies and is silent otherwise, so a failed read would look like
+  // "you own none of these" unless the board says it.
+  const mountPhone = (ok: boolean) => {
+    Object.defineProperty(window, "innerWidth", { value: 390, writable: true, configurable: true })
+    warm = { data: feed({ deals: [deal()] }), loading: false, error: null, refresh: vi.fn() }
+    fetchMock.mockImplementation(async (input: unknown) => {
+      const u = String(input)
+      if (u.startsWith("/api/wallet/edition-counts")) return { ok, status: ok ? 200 : 500, json: async () => (ok ? { editions: { "99:1": { owned: 2, locked: 0 } } } : {}) }
+      if (u.startsWith("/api/owned-flow-ids")) return { ok: true, status: 200, json: async () => ({ ids: [] }) }
+      return { ok: true, status: 200, json: async () => ({ deals: [], benchmarks: {} }) }
+    })
+    render(<SniperClient />)
+  }
+  afterEach(() => {
+    Object.defineProperty(window, "innerWidth", { value: 1024, writable: true, configurable: true })
+  })
+
+  it("a failed read is named under the table", async () => {
+    mountPhone(false)
+    await waitFor(() => expect(screen.getByTestId("sniper-legend").textContent).toMatch(/couldn't check which of these you own/i))
+  })
+
+  it("CONTROL: a successful read with no copies says nothing", async () => {
+    mountPhone(true)
+    await screen.findByText("Damian Lillard")
+    await waitFor(() => expect(fetchMock.mock.calls.some((c) => String(c[0]).startsWith("/api/wallet/edition-counts"))).toBe(true))
+    await new Promise((r) => setTimeout(r, 20))
+    expect(screen.getByTestId("sniper-legend").textContent).not.toMatch(/couldn't check/i)
   })
 })
 
@@ -2438,7 +2464,7 @@ describe("SniperClient — All Day ownership + depth (2026-10-26)", () => {
     mountAd([deal({ editionKey: "3201", source: "allday" })], { "3201": { owned: 3, locked: 1 } }, calls)
     const row = (await waitFor(() => document.querySelector("#sniper-row-111"))) as HTMLElement
     await waitFor(() => expect(row.textContent).toMatch(/(Own )?3 \/ (Lock )?1/))
-    expect(row.textContent).not.toMatch(/Not owned/)
+    expect(row.querySelector('[data-testid="ownership-none"]')).toBeNull()
     expect(calls.some((c) => c.startsWith("/api/wallet/edition-counts") && c.includes("collection=nfl-all-day"))).toBe(true)
   })
 
@@ -2446,7 +2472,7 @@ describe("SniperClient — All Day ownership + depth (2026-10-26)", () => {
     mountAd([deal({ editionKey: "", intEditionKey: null, source: "allday" })], {})
     const row = (await waitFor(() => document.querySelector("#sniper-row-111"))) as HTMLElement
     await waitFor(() => expect(row.querySelector('[data-testid="ownership-unknown"]')).toBeTruthy())
-    expect(row.textContent).not.toMatch(/Not owned/)
+    expect(row.querySelector('[data-testid="ownership-none"]')).toBeNull()
   })
 
   it("the depth panel asks /api/best-asks for All Day, never /api/edition-floor", async () => {

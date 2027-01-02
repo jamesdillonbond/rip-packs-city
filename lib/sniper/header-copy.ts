@@ -25,19 +25,20 @@
 
 import { closedMarket, formatClosedOn } from "@/lib/market-closed"
 
-export const SNIPER_SUBTITLE_DEFAULT =
-  "LIVE DEALS BELOW ADJUSTED FMV — BADGE-AWARE, SERIAL-ADJUSTED"
+// 2027-01-02 (Trevor: "too much wordyness"): was "LIVE DEALS BELOW ADJUSTED FMV — BADGE-AWARE,
+// SERIAL-ADJUSTED", two lines on a phone. What FMV is adjusted for is said once, under the table.
+export const SNIPER_SUBTITLE_DEFAULT = "LISTED BELOW FMV"
 
 // 2026-12-06: was "LIVE PINNACLE DEALS BELOW FMV — VARIANT-AWARE". Since the 12-02 ask cap a Pinnacle
 // price is held to the lowest live ask, so nothing lists below it; the board now lists price drops
 // (asks under the median of the pin's recent sales) beside the rare under-price serial.
-export const SNIPER_SUBTITLE_PINNACLE = "PRICE DROPS — PINS LISTED BELOW THEIR RECENT SALES"
+export const SNIPER_SUBTITLE_PINNACLE = "LISTED BELOW RECENT SALES"
 
 /** UFC Strike (2026-11-26): every live Aptos ask, not "deals below FMV" — UFC FMV is capped at the live ask. */
-export const SNIPER_SUBTITLE_UFC_APTOS = "EVERY APTOS ASK ON RARIBLE — AGAINST RPC FMV"
+export const SNIPER_SUBTITLE_UFC_APTOS = "EVERY APTOS ASK, AGAINST FMV"
 
 /** LaLiga Golazos (2026-12-28): nothing is listed below FMV there; the board ranks asks against their tier. */
-export const SNIPER_SUBTITLE_GOLAZOS = "LOWEST ASKS FOR THEIR TIER — WITH RPC FMV BESIDE EACH"
+export const SNIPER_SUBTITLE_GOLAZOS = "LOWEST ASKS IN EACH TIER"
 
 /**
  * Subtitle for the Sniper header.

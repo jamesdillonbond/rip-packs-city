@@ -6,7 +6,6 @@
 // advanced-filters row. All state stays in the page; this component reads values
 // and reports changes through the callback props below. No data-fetch logic here.
 import { useEffect, useRef } from "react";
-import Link from "next/link";
 import LeagueFilter, { type LeagueValue } from "@/components/filters/LeagueFilter";
 import FilterSelect from "@/components/filters/FilterSelect";
 import { variantColor } from "@/lib/sniper/helpers";
@@ -73,7 +72,6 @@ export default function SniperFilterBar(props: {
   copyLinkMsg: string | null;
   onCopyLink: () => void;
   /** "Alert me when this board matches" (2026-10-24): /alerts prefilled from these filters. */
-  alertHref?: string | null;
 }) {
   const {
     isMobile, isPinnacle, isAllDay, accent, collectionSlug,
@@ -93,7 +91,7 @@ export default function SniperFilterBar(props: {
     afterFeesOnly, onAfterFeesChange,
     ownedFilter, onOwnedFilterChange, ownedCount,
     leagueFilter, onLeagueChange,
-    copyLinkMsg, onCopyLink, alertHref,
+    copyLinkMsg, onCopyLink,
   } = props;
   const labels = getEntityLabels(collectionSlug);
   // The tier tabs scroll sideways on a phone. A tier picked from a link (?tier=ultimate) can
@@ -391,11 +389,8 @@ export default function SniperFilterBar(props: {
         >
           {copyLinkMsg ?? "🔗 COPY LINK"}
         </button>
-        {alertHref ? (
-          <Link href={alertHref} className="rpc-chip" title="Get an alert when a new listing matches these filters" style={{ textDecoration: "none" }}>
-            🔔 ALERT ME
-          </Link>
-        ) : null}
+        {/* The alert link for these filters is the header's 🔔 (2027-01-02: it stood here too, so a
+            desktop drew "ALERT ME" twice). */}
       </div>
       )}
     </>

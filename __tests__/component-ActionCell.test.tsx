@@ -42,7 +42,9 @@ describe("ActionCell", () => {
     const links = container.querySelectorAll("a")
     expect(links).toHaveLength(1)
     expect(links[0].getAttribute("href")).toBe("https://ts.example/listing/1")
-    expect(links[0].textContent).toContain("View Listing")
+    expect(links[0].textContent).toContain("View ↗")
+    // The visible label is short; the accessible name still says what it opens and for whom.
+    expect(links[0].getAttribute("aria-label")).toBe("View listing for x")
     expect(links[0].getAttribute("target")).toBe("_blank")
   })
 

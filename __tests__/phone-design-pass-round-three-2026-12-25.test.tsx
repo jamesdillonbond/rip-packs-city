@@ -343,7 +343,9 @@ describe("Sniper tab: the four actions fit one phone line, and nothing loses its
   it("the words a phone does not draw are clipped, not removed", () => {
     expect(src).toContain('<span className="rpc-sr-on-phone">Listing</span>{" "}Suggestions')
     expect(src).toContain('<>↻{" "}<span className="rpc-sr-on-phone">REFRESH</span></>')
-    expect(src).toMatch(/<span className="rpc-sr-on-phone" style=\{\{[^}]*\}\}>\s*Every listed Moment with that serial, across all editions\.\s*<\/span>/)
+    // 2027-01-02: the serial search's helper sentence is for screen readers at every width.
+    expect(src).toContain('<span className="sr-only">Every listed Moment with that serial, across all editions.</span>')
+    expect(src).toContain('<span className="rpc-sr-on-phone">ALERT ME</span>')
     expect(phone).toMatch(/\.rpc-sr-on-phone\{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset\(50%\);white-space:nowrap;\}/)
     expect(tokens).not.toMatch(/\.rpc-sr-on-phone\{[^}]*display:none/)
     expect(rest).not.toContain("rpc-sr-on-phone")

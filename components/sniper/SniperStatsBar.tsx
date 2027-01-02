@@ -1,16 +1,12 @@
 "use client";
 
 // Presentational stats bar for the collection sniper page. Behavior-preserving
-// verbatim extraction — renders the deal/hot/badge/special/avg-discount summary
+// extraction — renders the deal / 40%+ / avg-discount summary
 // row. Pure display; all values are computed in the page and passed in.
 import { fmt, timeAgo } from "@/lib/sniper/helpers";
-import { accentText } from "@/lib/accent-text";
 
 export default function SniperStatsBar(props: {
-  stats: { total: number; hot: number; badge: number; special: number; avgDiscount: number; asks?: number };
-  isPinnacle: boolean;
-  isAllDay: boolean;
-  ownedCount: number;
+  stats: { total: number; hot: number; avgDiscount: number; asks?: number };
   lastRefreshed: string | null | undefined;
   /**
    * 2026-10-15: whether a feed read has ARRIVED. Before the first read lands the
@@ -35,10 +31,10 @@ export default function SniperStatsBar(props: {
    */
   relative?: { state: "loading" | "failed" | "ok"; count: number; capped?: boolean } | null;
 }) {
-  const { stats, isPinnacle, isAllDay, ownedCount, lastRefreshed, feedState = "ok", relative = null } = props;
+  const { stats, lastRefreshed, feedState = "ok", relative = null } = props;
   if (feedState === "loading" || feedState === "failed") {
     return (
-      <div style={{ borderBottom: "1px solid var(--rpc-border)", background: "var(--rpc-surface-raised)", padding: "8px 16px" }}>
+      <div style={{ borderBottom: "1px solid var(--rpc-border)", background: "var(--rpc-surface-raised)", padding: "6px 16px" }}>
         <div className="rpc-mono flex items-center gap-6 flex-wrap" style={{ maxWidth: "var(--max-width)", margin: "0 auto", color: "var(--rpc-text-muted)" }}>
           <span role="status">
             {feedState === "loading" ? "Loading deals…" : "Deal feed unavailable — no count to show"}
@@ -54,7 +50,7 @@ export default function SniperStatsBar(props: {
   const asksBoard = stats.total > 0 && (stats.asks ?? 0) === stats.total;
   const relativeBoard = relative != null && stats.total === 0;
   return (
-    <div style={{ borderBottom: "1px solid var(--rpc-border)", background: "var(--rpc-surface-raised)", padding: "8px 16px" }}>
+    <div style={{ borderBottom: "1px solid var(--rpc-border)", background: "var(--rpc-surface-raised)", padding: "6px 16px" }}>
       {/* `.rpc-sn-stats`: on a phone the 24px gap between figures also sat between the
           wrapped lines, so five figures and the stamp were 115px tall; the rows close up there. */}
       <div className="rpc-sn-stats rpc-mono flex items-center gap-6 flex-wrap" data-testid="sniper-stats" style={{ maxWidth: "var(--max-width)", margin: "0 auto", color: "var(--rpc-text-muted)" }}>
@@ -67,24 +63,17 @@ export default function SniperStatsBar(props: {
         ) : (
           <span><span style={{ color: "var(--rpc-text-primary)", fontWeight: 600 }}>{stats.total}</span> {asksBoard ? "listed asks" : "deals"}</span>
         )}
-        {!asksBoard && !relativeBoard && (
-          <span><span style={{ color: "var(--rpc-danger-text)", fontWeight: 600 }}>{stats.hot}</span> hot (40%+)</span>
-        )}
-        {!isPinnacle && stats.badge > 0 && (
-          <span><span style={{ color: "var(--tier-legendary-text)", fontWeight: 600 }}>{stats.badge}</span> badged</span>
-        )}
-        {/* All Day joined 2026-10-27: its deals are listings with real serials (#1 / jersey / last mint). */}
-        {stats.special > 0 && (
-          <span><span style={{ color: accentText("#c084fc"), fontWeight: 600 }}>{stats.special}</span> special serials</span>
+        {/* 2027-01-02 (Trevor: "too noisy"): the strip is the count, the average and the clock. Badged,
+            special-serial and owned-edition counts are gone (each row shows its own), and a zero is
+            not a figure worth a slot: "0 hot" said nothing. */}
+        {!asksBoard && !relativeBoard && stats.hot > 0 && (
+          <span><span style={{ color: "var(--rpc-danger-text)", fontWeight: 600 }}>{stats.hot}</span> at 40%+</span>
         )}
         {!asksBoard && !relativeBoard && (
           <span>avg <span style={{ color: "var(--rpc-text-primary)", fontWeight: 600 }}>{fmt(stats.avgDiscount, 1)}%</span> off</span>
         )}
         {feedState === "partial" && (
           <span role="status" style={{ color: "var(--rpc-warning-text)" }}>partial feed — counts cover only what loaded</span>
-        )}
-        {!isAllDay && ownedCount > 0 && (
-          <span style={{ color: "var(--rpc-text-muted)" }}>{ownedCount} owned editions tracked</span>
         )}
         {lastRefreshed && (
           <span className="ml-auto">
@@ -99,8 +88,8 @@ export default function SniperStatsBar(props: {
               <span>asks checked {timeAgo(lastRefreshed)}</span>
             ) : (
               // hydration-safe: same gate; a refresh clock belongs in the VIEWER's timezone.
-              <>updated {new Date(lastRefreshed).toLocaleTimeString([], {
-                hour: "2-digit", minute: "2-digit", second: "2-digit",
+              <><span className="rpc-sr-on-phone">updated</span>{" "}{new Date(lastRefreshed).toLocaleTimeString([], {
+                hour: "numeric", minute: "2-digit",
               })}</>
             )}
           </span>

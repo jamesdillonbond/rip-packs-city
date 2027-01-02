@@ -3,7 +3,7 @@ import { PINNACLE_VARIANTS } from "@/lib/pinnacle/variants";
 import React from "react";
 
 import { useEffect, useState, useCallback, useRef, useMemo } from "react";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useWarmCache } from "@/lib/warmup/WarmupContext";
 import { getCollection, COLLECTION_UUID_BY_SLUG, collectionHasLocking, collectionHasPage, marketplaceMomentUrl } from "@/lib/collections";
@@ -27,7 +27,7 @@ import { track } from "@/lib/telemetry/track";
 import { proxyIpfsImageUrl } from "@/lib/ipfs-media";
 import { useMobile } from "@/components/collection/use-mobile";
 import { SniperThumbnailPreview } from "@/components/sniper/SniperThumbnailPreview";
-import { SerialBadge } from "@/components/sniper/SerialBadge";
+import SniperPhoneTable, { type OwnState } from "@/components/sniper/SniperPhoneTable";
 import SpecialSerialGlyph from "@/components/SpecialSerialGlyph";
 import { ActionCell } from "@/components/sniper/ActionCell";
 import SniperFilterBar from "@/components/sniper/SniperFilterBar";
@@ -330,7 +330,6 @@ function SniperMomentsBody() {
   const [, setExpandedEditionKey] = useState<string | null>(null);
   const [expandedFlowId, setExpandedFlowId] = useState<string | null>(null);
   const [selectedDeal, setSelectedDeal] = useState<SniperDeal | null>(null);
-  const router = useRouter();
   // Full-card click target: navigate to the asset's entity page. Edition page
   // when we have an int edition key, else the serial-specific moment page.
   //
@@ -1087,6 +1086,27 @@ function SniperMomentsBody() {
     }
   }, [loading, data, error, feedDegraded, sourcesFailed, visibleDeals.length, collectionSlug, feedKey, ownerKey, tierTab, sortBy, minDiscount, maxPrice, serialFilter, badgeOnly, flowWalletOnly, search, showVerifiedOnly, ownedFilter, playerFilter]);
 
+  // What the board knows about the reader's copies of a deal's edition. ONE function for both
+  // trees (the two copies of this had already drifted in wording).
+  //  · Pinnacle is off: its feed keys do not match the ownership read.
+  //  · A deal with no edition key, or a read that has not succeeded, is UNKNOWN, never "none".
+  const ownState = (deal: SniperDeal): OwnState => {
+    if (isPinnacle || !ownerKey) return { kind: "off" };
+    if (!deal.editionKey && !deal.intEditionKey) return { kind: "unknown", why: "This listing could not be matched to an edition" };
+    const e =
+      (deal.editionKey && editionStats.get(deal.editionKey)) ||
+      (deal.intEditionKey && editionStats.get(deal.intEditionKey)) ||
+      null;
+    if (e && e.owned > 0) return { kind: "owned", owned: e.owned, locked: e.locked };
+    if (editionStatsStatus !== "ok") {
+      return { kind: "unknown", why: editionStatsStatus === "loading" ? "Checking your ownership…" : "Ownership unavailable right now" };
+    }
+    return { kind: "none" };
+  };
+  const showOwnColumn = !isPinnacle && !!ownerKey;
+  const columnCount = showOwnColumn ? 8 : 7;
+  const feeNet = shownDeals.find((d) => d.netOfFees)?.netOfFees ?? null;
+
   const sniperAlert = sniperAlertHref({
     collectionUuid: ownLookup(COLLECTION_UUID_BY_SLUG, collectionSlug) ?? null,
     tier: tierTab, tierIsVariant: isPinnacle, player: playerFilter, team: teamFilter, maxPrice, minDiscount,
@@ -1095,15 +1115,15 @@ function SniperMomentsBody() {
   return (
     <div className="rpc-binder-bg" style={{ minHeight: "100vh", background: "var(--rpc-black)", color: "var(--rpc-text-primary)", overflowX: "hidden" }}>
       {/* ── Header ── */}
-      <div style={{ borderBottom: "1px solid var(--rpc-border)", background: "var(--rpc-black)", padding: "16px", width: "100%", boxSizing: "border-box", overflowX: "hidden" }}>
+      <div className="rpc-sn-head" style={{ borderBottom: "1px solid var(--rpc-border)", background: "var(--rpc-black)", width: "100%", boxSizing: "border-box", overflowX: "hidden" }}>
         <div style={{ maxWidth: "var(--max-width)", margin: "0 auto" }}>
           {/* Both rows WRAP: unwrapped, the four actions squeezed the subtitle into
               a ~90px column at 390px and the header's overflowX:hidden clipped
               REFRESH off-screen — unreachable on a phone (sweep 2026-10-15). */}
-          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div className="rpc-sn-title flex flex-wrap items-center justify-between gap-3 mb-4">
             <div>
               <h1 className="rpc-heading flex items-center gap-2" style={{ fontSize: "var(--text-xl)" }}>
-                <span style={{ fontSize: "var(--text-2xl)" }}>⚡</span> SNIPER
+                <span aria-hidden>⚡</span> SNIPER
               </h1>
               {/* ⛔ "LIVE DEALS" is a claim about the MARKET — see
                   lib/sniper/header-copy.ts. The MarketplaceStatusBanner further
@@ -1117,12 +1137,12 @@ function SniperMomentsBody() {
               {/* Front door to the omni-channel alerts hub — turn a deal you're
                   eyeing into a standing alert. Auth-gated; anon bounces to login. */}
               <Link
-                href="/alerts"
+                href={sniperAlert ?? "/alerts"}
                 className="rpc-chip"
                 style={{ textDecoration: "none", color: "var(--rpc-red-text)", borderColor: "var(--rpc-red)" }}
                 title="Get notified when deals like these appear"
               >
-                🔔 ALERT ME
+                <span aria-hidden>🔔</span>{" "}<span className="rpc-sr-on-phone">ALERT ME</span>
               </Link>
               {/* Task 10: Resumed indicator */}
               {resumedIndicator && (
@@ -1139,7 +1159,7 @@ function SniperMomentsBody() {
                 onClick={() => setPaused((p) => !p)}
                 className="rpc-chip"
               >
-                {paused ? "▶ RESUME" : `⏸ ${countdown}s`}
+                {paused ? "▶ RESUME" : <>⏸{" "}<span className="rpc-sr-on-phone">{countdown}s</span></>}
               </button>
               {/* Task 7: Listing Suggestions button */}
               <button
@@ -1205,7 +1225,6 @@ function SniperMomentsBody() {
           <SniperAlertNudge alertHref={sniperAlert} changes={filterChanges} />
 
           <SniperFilterBar
-            alertHref={sniperAlert}
             isMobile={isMobile}
             isPinnacle={isPinnacle}
             isAllDay={isAllDay}
@@ -1256,7 +1275,9 @@ function SniperMomentsBody() {
             copyLinkMsg={copyLinkMsg}
             onCopyLink={handleCopyLink}
           />
-          {serialSearchEnabled && (
+          {/* On a phone this sits behind FILTERS with the other searches (2027-01-02), and stays out
+              while a number is in it. */}
+          {serialSearchEnabled && (!isMobile || showFilters || serialMode || serialDraft !== "") && (
             <form
               data-testid="serial-search-form"
               onSubmit={(e) => {
@@ -1276,17 +1297,14 @@ function SniperMomentsBody() {
                 style={{ width: 90, padding: "4px 8px", background: "var(--rpc-surface)", color: "var(--rpc-text-primary)", border: "1px solid var(--rpc-border)", borderRadius: 4, fontFamily: "var(--font-mono)" }}
               />
               <button type="submit" style={{ padding: "4px 10px", background: "none", border: "1px solid var(--rpc-border)", borderRadius: 4, color: "var(--rpc-text-secondary)", cursor: "pointer", fontFamily: "var(--font-mono)", fontSize: 11 }}>
-                Find every #
+                Find
               </button>
               {serialMode && (
                 <button type="button" onClick={() => applySerialNo(0)} style={{ padding: "4px 10px", background: "none", border: "none", color: "var(--rpc-text-muted)", cursor: "pointer", fontFamily: "var(--font-mono)", fontSize: 11 }}>
                   Clear
                 </button>
               )}
-              {/* Not drawn on a phone (the label and the button say it); read by screen readers. */}
-              <span className="rpc-sr-on-phone" style={{ color: "var(--rpc-text-muted)", textTransform: "none", letterSpacing: 0 }}>
-                Every listed Moment with that serial, across all editions.
-              </span>
+              <span className="sr-only">Every listed Moment with that serial, across all editions.</span>
             </form>
           )}
         </div>
@@ -1298,9 +1316,6 @@ function SniperMomentsBody() {
       {/* Stats bar */}
       <SniperStatsBar
         stats={stats}
-        isPinnacle={isPinnacle}
-        isAllDay={isAllDay}
-        ownedCount={ownedForBoard.size}
         lastRefreshed={data?.lastRefreshed}
         feedState={data ? (feedDegraded ? "partial" : "ok") : error ? "failed" : "loading"}
         relative={isGolazos && relativeDeals !== null
@@ -1309,7 +1324,7 @@ function SniperMomentsBody() {
       />
 
       {/* Table */}
-      <div style={{ maxWidth: "100vw", margin: "0 auto", padding: "16px" }}>
+      <div className="rpc-sn-board">
         {error && (
           <div className="rpc-hud" style={{ marginBottom: 16, borderColor: "var(--rpc-danger)", color: "var(--rpc-danger-text)", fontSize: "var(--text-sm)", fontFamily: "var(--font-mono)" }}>
             FEED ERROR: {error}
@@ -1619,196 +1634,22 @@ function SniperMomentsBody() {
         )}
 
         {visibleDeals.length > 0 && isMobile && (
-          <div className="flex flex-col gap-2" data-testid="sniper-cards">
-            {shownDeals.map((deal) => {
-              return (
-                <div key={`m-${deal.source}-${sniperRowId(deal)}-${deal.listingResourceID}`} role="presentation" onClick={(e) => { const t = e.target as HTMLElement; if (t.closest("a,button")) return; router.push(dealHref(deal)); }} className="rpc-card p-3 flex flex-col gap-1.5 cursor-pointer">
-                  {/* Row 1: Thumbnail + Player + Tier + Source */}
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <Link
-                        href={dealHref(deal)}
-                        prefetch={false}
-                        aria-label={deal.playerName}
-                        onClick={(e) => e.stopPropagation()}
-                        className="rounded shrink-0 relative overflow-hidden"
-                        style={{
-                          width: 36,
-                          height: 36,
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          fontFamily: "var(--font-display)",
-                          fontWeight: 800,
-                          fontSize: 15,
-                          color: "var(--rpc-text-primary)",
-                          background: `linear-gradient(135deg, ${resolveTierColor(deal.tier, isAllDay)}55, ${resolveTierColor(deal.tier, isAllDay)}22)`,
-                        }}
-                      >
-                        {(deal.playerName || "?").trim().charAt(0).toUpperCase() || "?"}
-                        {deal.thumbnailUrl ? (
-                          <img
-                            src={proxyIpfsImageUrl(deal.thumbnailUrl, 640) ?? undefined}
-                            alt={deal.playerName}
-                            width={36}
-                            height={36}
-                            loading="lazy"
-                            className="object-cover"
-                            style={{ position: "absolute", inset: 0, width: 36, height: 36 }}
-                            onError={(e) => { (e.target as HTMLImageElement).style.display = "none" }}
-                          />
-                        ) : null}
-                      </Link>
-                      {deal.editionKey ? (
-                        <Link
-                          href={dealHref(deal)}
-                          prefetch={false}
-                          style={{ fontFamily: "var(--font-display)", fontWeight: 700, color: "var(--rpc-text-primary)", textDecoration: "none" }}
-                          className="truncate"
-                        >
-                          {deal.playerName}
-                        </Link>
-                      ) : (
-                        <span style={{ fontFamily: "var(--font-display)", fontWeight: 700, color: "var(--rpc-text-primary)" }} className="truncate">{deal.playerName}</span>
-                      )}
-                      {isPinnacle ? (
-                        <span style={{ color: accentText(variantColor(deal.tier)), fontWeight: 600, fontSize: "var(--text-xs)", border: `1px solid ${variantColor(deal.tier)}40`, background: `${variantColor(deal.tier)}15`, borderRadius: 3, padding: "0 4px" }}>
-                          {deal.tier}
-                        </span>
-                      ) : (
-                        <span style={{ color: accentText(resolveTierColor(deal.tier, isAllDay)), fontWeight: 600, fontSize: "var(--text-xs)" }}>
-                          {deal.tier.charAt(0) + deal.tier.slice(1).toLowerCase()}
-                        </span>
-                      )}
-                      <ChainTag chain={deal.chain} kind="listing" detail={deal.venue} />
-                    </div>
-                  </div>
-                  {/* Row 2: Set name + franchise */}
-                  <div className="text-xs" style={{ color: "var(--rpc-text-muted)" }}>{deal.setName}{deal.seriesName ? ` · ${deal.seriesName}` : ""}{isPinnacle && deal.teamName ? ` · ${deal.teamName}` : ""}</div>
-                  {/* Row 3: Serial + Ask + Discount */}
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1">
-                      <span style={{ fontFamily: "var(--font-mono)", color: "var(--rpc-text-secondary)", fontSize: "var(--text-sm)" }}>{serialCellText(deal.serial, collectionSlug)}</span>
-                      <SerialBadge deal={deal} collection={collectionSlug} />
-                      {deal.isJersey && (
-                        <span className="rpc-chip" style={{ background: "rgba(20,184,166,0.15)", borderColor: "rgba(20,184,166,0.3)", color: accentText("#5eead4"), fontSize: 9, padding: "1px 5px", display: "inline-flex", alignItems: "center", gap: 3 }}><SpecialSerialGlyph tag="jersey" size={11} collection={collectionSlug} />Jersey</span>
-                      )}
-                    </div>
-                    <span style={{ fontFamily: "var(--font-mono)", color: "var(--rpc-text-primary)", fontSize: "var(--text-sm)", fontWeight: 600 }}>${fmt(deal.askPrice)}</span>
-                    {/* 2026-10-18 (Trevor): no user-facing pricing confidence — a
-                        thin-data deal's discount is shown plain, no "thin data" label. */}
-                    <span className="inline-block px-2 py-0.5 rounded-full text-xs font-bold" style={{ fontFamily: "var(--font-mono)", ...textSafeChip(discountColor(deal.discount)) }}>
-                      {fmtDiscount(deal.discount)}
-                    </span>
-                  </div>
-                  {/* Row 4: Adj. FMV + Listed + Own/Lock + Action */}
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <span className="flex items-center gap-2 flex-wrap">
-                      <span style={{ fontSize: "var(--text-xs)", fontFamily: "var(--font-mono)", color: "var(--rpc-text-muted)" }}>{deal.priceAnchor === "recent_sales" ? "Recent sales" : "Adj. FMV"} {fmvDisplay(deal.adjustedFmv)}</span>
-                      <NetOfFeesNote net={deal.netOfFees} resaleAt={deal.priceAnchor === "recent_sales" ? RECENT_SALES_RESALE : undefined} />
-                      {deal.serialFmvEstimate ? <SerialFmvBadge data={deal.serialFmvEstimate} /> : null}
-                    </span>
-                    <span style={{ fontSize: "var(--text-xs)", fontFamily: "var(--font-mono)", color: "var(--rpc-text-muted)" }}>{isPinnacle ? "Seen" : "Listed"} {timeAgo(deal.updatedAt)}</span>
-                    {(() => {
-                      // AllDay + Pinnacle keys don't match wallet_moments_cache.edition_key
-                      // shape today (AllDay sniper feed emits "set:play"; wmc stores plain
-                      // "play". Pinnacle skips the editionStats fetch entirely). Until
-                      // those mappings are unified, hide the chip rather than mislead.
-                      // All Day joined 2026-10-26 (wallet edition counts are keyed by its edition id).
-                      if (isPinnacle) return null;
-                      if (!ownerKey) {
-                        return (
-                          <Link
-                            href={`/${collectionSlug}/collection`}
-                            prefetch={false}
-                            style={{ fontSize: "var(--text-xs)", fontFamily: "var(--font-mono)", color: "var(--rpc-text-muted)", textDecoration: "underline" }}
-                          >
-                            Sign in to see ownership
-                          </Link>
-                        );
-                      }
-                      // A deal with no edition key cannot be matched: unknown, never "Not owned".
-                      if (!deal.editionKey && !deal.intEditionKey) {
-                        return (
-                          <span data-testid="ownership-unknown" style={{ fontSize: "var(--text-xs)", fontFamily: "var(--font-mono)", color: "var(--rpc-text-muted)" }} title="This listing could not be matched to an edition">
-                            Own —
-                          </span>
-                        );
-                      }
-                      const eStats =
-                        (deal.editionKey && editionStats.get(deal.editionKey)) ||
-                        (deal.intEditionKey && editionStats.get(deal.intEditionKey)) ||
-                        null;
-                      if (eStats && eStats.owned > 0) {
-                        return (
-                          <span style={{ fontSize: "var(--text-xs)", fontFamily: "var(--font-mono)", color: "var(--rpc-success-text)" }} title={`${eStats.owned} owned · ${eStats.locked} locked`}>
-                            Own {eStats.owned} / Lock {eStats.locked}
-                          </span>
-                        );
-                      }
-                      if (editionStatsStatus !== "ok") {
-                        return (
-                          <span data-testid="ownership-unknown" style={{ fontSize: "var(--text-xs)", fontFamily: "var(--font-mono)", color: "var(--rpc-text-muted)" }} title={editionStatsStatus === "loading" ? "Checking your ownership…" : "Ownership unavailable right now"}>
-                            Own —
-                          </span>
-                        );
-                      }
-                      return (
-                        <span style={{ fontSize: "var(--text-xs)", fontFamily: "var(--font-mono)", color: "var(--rpc-text-muted)" }} title="You don't own any copies of this edition">
-                          Not owned
-                        </span>
-                      );
-                    })()}
-                    {!isPinnacle && deal.hasBadge && deal.badgeSlugs.length > 0 && (
-                      <div className="flex gap-1 flex-wrap items-center">
-                        {Array.from(new Set(deal.badgeSlugs)).slice(0, 3).map((slug) => (
-                          <BadgeIcon key={slug} title={slug === AUTOGRAPH_BADGE_SLUG ? AUTOGRAPH_BADGE_TITLE : slug} collectionId={badgeCollectionId} />
-                        ))}
-                      </div>
-                    )}
-                    {(() => {
-                      const viewUrl = resolveViewUrl(deal, feedCollection);
-                      const dapperUrl = resolveDapperUrl(deal, feedCollection);
-                      if (!viewUrl && !dapperUrl) return null;
-                      return (
-                        <div className="flex gap-1.5 flex-wrap">
-                          {viewUrl && (
-                            <a
-                              href={viewUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              onClick={(e) => { e.stopPropagation(); trackClick(deal, null, { collection: feedCollection, href: viewUrl, linkKind: "listing" }); }}
-                              className="rpc-btn-ghost"
-                              style={{ padding: "4px 10px", textDecoration: "none", borderColor: `${accent}40`, color: accentText(accent), fontSize: "var(--text-xs)" }}
-                            >
-                              View Listing →
-                            </a>
-                          )}
-                          {dapperUrl && (
-                            <a
-                              href={dapperUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              onClick={(e) => { e.stopPropagation(); trackClick(deal, null, { collection: feedCollection, href: dapperUrl, linkKind: "dapper" }); }}
-                              className="rpc-btn-ghost"
-                              style={{ padding: "4px 10px", textDecoration: "none", borderColor: `${accent}40`, color: accentText(accent), fontSize: "var(--text-xs)" }}
-                            >
-                              Dapper ↗
-                            </a>
-                          )}
-                        </div>
-                      );
-                    })()}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <SniperPhoneTable
+            deals={shownDeals}
+            collectionSlug={collectionSlug}
+            feedCollection={feedCollection}
+            isPinnacle={isPinnacle}
+            asksBoard={isUfc}
+            isAllDay={isAllDay}
+            dealHref={dealHref}
+            ownState={ownState}
+            resaleAt={(d) => (d.priceAnchor === "recent_sales" ? RECENT_SALES_RESALE : undefined)}
+          />
         )}
 
         {visibleDeals.length > 0 && !isMobile && (
           <div className="rpc-card" style={{ overflow: "auto", WebkitOverflowScrolling: "touch", borderRadius: "var(--radius-md)", maxWidth: "100%" }}>
-            <table style={{ width: "100%", minWidth: 980, fontSize: "var(--text-sm)", fontFamily: "var(--font-mono)", borderCollapse: "collapse" }}>
+            <table style={{ width: "100%", minWidth: 860, fontSize: "var(--text-sm)", fontFamily: "var(--font-mono)", borderCollapse: "collapse" }}>
               <thead>
                 <tr className="rpc-thead-scanline" style={{ borderBottom: "1px solid var(--rpc-border)", background: "var(--rpc-surface)" }}>
                   <th scope="col" className="rpc-label" style={{ textAlign: "left", padding: "10px 12px 10px 10px" }}>{isPinnacle ? "Pin" : "Moment"}</th>
@@ -1816,11 +1657,11 @@ function SniperMomentsBody() {
                   {/* Pinnacle's time is when the listing sweep last SAW it live (the source
                       carries no listing time), not when it was listed. */}
                   <th scope="col" className="rpc-label" style={{ textAlign: "right", padding: "10px 12px" }} title={isPinnacle ? "When our listing sweep last saw this listing live on Disney Pinnacle" : undefined}>{isPinnacle ? "Seen" : "Listed"}</th>
-                  <th scope="col" className="rpc-label" style={{ textAlign: "right", padding: "10px 12px" }}>{collectionHasLocking(collectionSlug) ? "Own / Lock" : "Own"}</th>
+                  {showOwnColumn && <th scope="col" className="rpc-label" style={{ textAlign: "right", padding: "10px 12px" }}>{collectionHasLocking(collectionSlug) ? "Own / Lock" : "Own"}</th>}
                   <th scope="col" className="rpc-label" style={{ textAlign: "right", padding: "10px 12px" }}>Ask</th>
-                  <th scope="col" className="rpc-label" style={{ textAlign: "right", padding: "10px 12px" }} title={isPinnacle ? "The pin's price, or for a price drop the median of its sales in the last 30 days" : undefined}>{isPinnacle ? "Compared with" : "Adj. FMV"}</th>
+                  <th scope="col" className="rpc-label" style={{ textAlign: "right", padding: "10px 12px" }} title={isPinnacle ? "The pin's price, or for a price drop the median of its sales in the last 30 days" : undefined}>{isPinnacle ? "Against" : "Adj. FMV"}</th>
                   <th scope="col" className="rpc-label" style={{ textAlign: "right", padding: "10px 12px" }}>Discount</th>
-                  <th scope="col" className="rpc-label" style={{ textAlign: "right", padding: "10px 12px" }}>Action</th>
+                  <th scope="col" className="rpc-label" style={{ textAlign: "right", padding: "10px 12px" }}><span className="sr-only">Action</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -1833,21 +1674,21 @@ function SniperMomentsBody() {
                       key={`sold-${soldId}`}
                       style={{ borderBottom: "1px solid var(--rpc-border)", opacity: 0.4, textDecoration: "line-through", pointerEvents: "none" }}
                     >
-                      <td style={{ padding: "8px 4px 8px 10px", maxWidth: 360 }}>
+                      <td style={{ padding: "6px 4px 6px 10px", maxWidth: 420 }}>
                         <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-                          <div style={{ width: 56, height: 56, borderRadius: 6, background: "var(--rpc-surface-raised)", flexShrink: 0 }} />
+                          <div style={{ width: 40, height: 40, borderRadius: 6, background: "var(--rpc-surface-raised)", flexShrink: 0 }} />
                           <div>
                             <div style={{ fontFamily: "var(--font-display)", fontWeight: 700 }}>{deal.playerName}</div>
                             <div style={{ fontSize: "var(--text-xs)", color: "var(--rpc-text-muted)" }}>{deal.setName}</div>
                           </div>
                         </div>
                       </td>
-                      <td style={{ padding: "8px 12px 8px 4px", textAlign: "right", fontFamily: "var(--font-mono)" }} title={isPinnacle && deal.serial === 0 ? "This Pinnacle edition type is not serialised" : undefined}>{serialCellText(deal.serial, collectionSlug)}</td>
-                      <td style={{ padding: "8px 12px", textAlign: "right", fontFamily: "var(--font-mono)", fontSize: "var(--text-xs)", color: "var(--rpc-text-muted)" }}>{timeAgo(deal.updatedAt)}</td>
-                      <td style={{ padding: "8px 12px", textAlign: "right" }}>—</td>
-                      <td style={{ padding: "8px 12px", textAlign: "right", fontFamily: "var(--font-mono)" }}>${fmt(deal.askPrice)}</td>
-                      <td style={{ padding: "8px 12px", textAlign: "right", fontFamily: "var(--font-mono)" }}>{fmvDisplay(deal.adjustedFmv)}</td>
-                      <td style={{ padding: "8px 12px", textAlign: "right" }}>
+                      <td style={{ padding: "6px 12px 8px 4px", textAlign: "right", fontFamily: "var(--font-mono)" }} title={isPinnacle && deal.serial === 0 ? "This Pinnacle edition type is not serialised" : undefined}>{serialCellText(deal.serial, collectionSlug)}</td>
+                      <td style={{ padding: "6px 12px", textAlign: "right", fontFamily: "var(--font-mono)", fontSize: "var(--text-xs)", color: "var(--rpc-text-muted)" }}>{timeAgo(deal.updatedAt)}</td>
+                      {showOwnColumn && <td style={{ padding: "6px 12px", textAlign: "right" }}>—</td>}
+                      <td style={{ padding: "6px 12px", textAlign: "right", fontFamily: "var(--font-mono)" }}>${fmt(deal.askPrice)}</td>
+                      <td style={{ padding: "6px 12px", textAlign: "right", fontFamily: "var(--font-mono)" }}>{fmvDisplay(deal.adjustedFmv)}</td>
+                      <td style={{ padding: "6px 12px", textAlign: "right" }}>
                         <span className="inline-block px-2 py-0.5 rounded-full text-xs font-bold bg-red-500/30 text-red-300 border border-red-500/50" style={{ fontFamily: "var(--font-mono)" }}>SOLD</span>
                       </td>
                       <td />
@@ -1869,17 +1710,17 @@ function SniperMomentsBody() {
                     onMouseLeave={(e) => { (e.currentTarget as HTMLElement).style.background = sniperRowId(deal) === highlightedId ? `${accent}12` : deal.discount >= 40 ? "rgba(224,58,47,0.08)" : "transparent"; }}
                   >
                     {/* Moment info */}
-                    <td style={{ padding: "8px 4px 8px 10px", maxWidth: 360 }}>
-                      <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+                    <td style={{ padding: "6px 4px 6px 10px", maxWidth: 420 }}>
+                      <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
                         {deal.thumbnailUrl ? (
                           <SniperThumbnailPreview thumbUrl={deal.thumbnailUrl} playerName={deal.playerName} tierColor={resolveTierColor(deal.tier, isAllDay)} backgroundColor={isAllDay ? "var(--rpc-surface-raised)" : undefined}>
                             <Link href={dealHref(deal)} prefetch={false} aria-label={deal.playerName} onClick={(e) => e.stopPropagation()} style={{ display: "inline-block", lineHeight: 0, flexShrink: 0 }}>
                             <img
                               src={proxyIpfsImageUrl(isAllDay ? deal.thumbnailUrl.replace("width=256", "width=512") : deal.thumbnailUrl, 640) ?? undefined}
                               alt={deal.playerName}
-                              width={56}
-                              height={56}
-                              style={{ width: 56, height: 56, objectFit: "cover", borderRadius: 6, flexShrink: 0, background: "var(--rpc-surface-raised)", cursor: "pointer", boxShadow: `0 0 0 1px ${resolveTierColor(deal.tier, isAllDay)}40`, transition: "box-shadow var(--transition-fast)" }}
+                              width={40}
+                              height={40}
+                              style={{ width: 40, height: 40, objectFit: "cover", borderRadius: 6, flexShrink: 0, background: "var(--rpc-surface-raised)", cursor: "pointer", boxShadow: `0 0 0 1px ${resolveTierColor(deal.tier, isAllDay)}40`, transition: "box-shadow var(--transition-fast)" }}
                               loading="lazy"
                               decoding="async"
                               onMouseEnter={(e) => { (e.currentTarget as HTMLImageElement).style.boxShadow = `0 0 0 2px ${resolveTierColor(deal.tier, isAllDay)}` }}
@@ -1896,8 +1737,8 @@ function SniperMomentsBody() {
                           <div
                             aria-label={deal.playerName}
                             style={{
-                              width: 56,
-                              height: 56,
+                              width: 40,
+                              height: 40,
                               borderRadius: 6,
                               flexShrink: 0,
                               display: "flex",
@@ -1905,7 +1746,7 @@ function SniperMomentsBody() {
                               justifyContent: "center",
                               fontFamily: "var(--font-display)",
                               fontWeight: 800,
-                              fontSize: 22,
+                              fontSize: 17,
                               color: "var(--rpc-text-primary)",
                               background: `linear-gradient(135deg, ${resolveTierColor(deal.tier, isAllDay)}55, ${resolveTierColor(deal.tier, isAllDay)}22)`,
                               boxShadow: `0 0 0 1px ${resolveTierColor(deal.tier, isAllDay)}40`,
@@ -1915,7 +1756,7 @@ function SniperMomentsBody() {
                           </div>
                         )}
                         <div style={{ minWidth: 0 }}>
-                      <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, color: "var(--rpc-text-primary)", lineHeight: 1.2 }}>
+                      <div style={{ fontFamily: "var(--font-display)", fontWeight: 700, color: "var(--rpc-text-primary)", lineHeight: 1.2, display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                         {deal.editionKey ? (
                           <Link
                             href={dealHref(deal)}
@@ -1928,8 +1769,36 @@ function SniperMomentsBody() {
                         ) : (
                           deal.playerName
                         )}
+                        {!isPinnacle && deal.parallel && deal.parallel !== "Base" && (
+                          <span
+                            style={{
+                              color: accentText("#c084fc"),
+                              fontWeight: 600,
+                              border: "1px solid rgba(192,132,252,0.4)",
+                              background: "rgba(192,132,252,0.10)",
+                              borderRadius: 3,
+                              fontFamily: "var(--font-mono)",
+                              fontSize: "var(--text-xs)",
+                              padding: "0 4px",
+                            }}
+                          >
+                            {deal.parallel}
+                          </span>
+                        )}
+                        {!isPinnacle && deal.hasBadge && Array.from(new Set(deal.badgeSlugs)).slice(0, 4).map((slug) => (
+                          <BadgeIcon key={slug} title={slug === AUTOGRAPH_BADGE_SLUG ? AUTOGRAPH_BADGE_TITLE : slug} size={16} collectionId={badgeCollectionId} />
+                        ))}
+                        {/* Task 4: Pack-linked listing tag */}
+                        {!isPinnacle && deal.packName && (
+                          <span title={`${deal.packName}${deal.packEvRatio != null ? ` · EV ratio: ${deal.packEvRatio.toFixed(2)}x` : ""}`}>📦</span>
+                        )}
+                        {deal.offerAmount != null && deal.offerAmount > 0 && (
+                          <span className={`px-1 rounded text-xs border ${deal.offerFmvPct != null && deal.offerFmvPct >= 100 ? "bg-red-500/20 text-red-300 border-red-500/40 font-bold" : "bg-emerald-500/15 text-emerald-400 border-emerald-500/25"}`} style={{ fontFamily: "var(--font-mono)" }}>
+                            {deal.offerFmvPct != null && deal.offerFmvPct >= 100 ? "🔥 Offer above ask" : `Offer $${deal.offerAmount.toFixed(2)}`}
+                          </span>
+                        )}
                       </div>
-                      <div className="flex items-center gap-1.5 mt-0.5 flex-wrap" style={{ fontSize: "var(--text-xs)", fontFamily: "var(--font-mono)" }}>
+                      <div className="flex items-center gap-1.5 mt-0.5" style={{ fontSize: "var(--text-xs)", fontFamily: "var(--font-mono)", whiteSpace: "nowrap", overflow: "hidden" }}>
                         <ChainTag chain={deal.chain} kind="listing" detail={deal.venue} />
                         {isPinnacle ? (
                           <span
@@ -1952,21 +1821,7 @@ function SniperMomentsBody() {
                           </span>
                         )}
                         <span style={{ color: "var(--rpc-text-muted)" }}>·</span>
-                        <span style={{ color: "var(--rpc-text-muted)" }}>{deal.setName}</span>
-                        {!isPinnacle && deal.parallel && deal.parallel !== "Base" && (
-                          <span
-                            style={{
-                              color: accentText("#c084fc"),
-                              fontWeight: 600,
-                              border: "1px solid rgba(192,132,252,0.4)",
-                              background: "rgba(192,132,252,0.10)",
-                              borderRadius: 3,
-                              padding: "0 4px",
-                            }}
-                          >
-                            {deal.parallel}
-                          </span>
-                        )}
+                        <span title={deal.setName} style={{ color: "var(--rpc-text-muted)", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{deal.setName}</span>
                         {deal.seriesName && (
                           <>
                             <span style={{ color: "var(--rpc-text-muted)" }}>·</span>
@@ -1980,57 +1835,20 @@ function SniperMomentsBody() {
                           </>
                         )}
                       </div>
-                      {!isPinnacle && deal.hasBadge && deal.badgeSlugs.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-1 mt-1">
-                          {Array.from(new Set(deal.badgeSlugs)).slice(0, 4).map((slug) => (
-                            <BadgeIcon key={slug} title={slug === AUTOGRAPH_BADGE_SLUG ? AUTOGRAPH_BADGE_TITLE : slug} size={24} collectionId={badgeCollectionId} />
-                          ))}
-                        </div>
-                      )}
-                      {/* Task 4: Pack-linked listing tag */}
-                      {!isPinnacle && deal.packName && (
-                        <div className="flex gap-1 mt-1">
-                          <span
-                            className="px-1 py-0.5 rounded text-xs border bg-amber-500/10 text-amber-300 border-amber-500/25"
-                            title={`${deal.packName}${deal.packEvRatio != null ? ` · EV ratio: ${deal.packEvRatio.toFixed(2)}x` : ""}`}
-                          >
-                            📦 Pack
-                          </span>
-                        </div>
-                      )}
-                      {deal.offerAmount != null && deal.offerAmount > 0 && (
-                        <div className="flex gap-1 mt-1 flex-wrap">
-                          {deal.offerFmvPct != null && deal.offerFmvPct >= 100 ? (
-                            <span className="px-1 py-0.5 rounded text-xs bg-red-500/20 text-red-300 border border-red-500/40 font-bold">
-                              🔥 Offer above ask
-                            </span>
-                          ) : (
-                            <span className="px-1 py-0.5 rounded text-xs bg-emerald-500/15 text-emerald-400 border border-emerald-500/25">
-                              💰 Offer: ${deal.offerAmount.toFixed(2)}
-                            </span>
-                          )}
-                        </div>
-                      )}
                         </div>
                       </div>
                     </td>
 
                     {/* Serial — Task 3: serial intelligence chips */}
-                    <td style={{ padding: "8px 12px 8px 4px", textAlign: "right" }}>
-                      <div style={{ fontFamily: "var(--font-mono)", color: "var(--rpc-text-secondary)" }}>{serialCellText(deal.serial, collectionSlug)}</div>
-                      {deal.circulationCount > 0 && (
-                        <div style={{ fontSize: "var(--text-xs)", color: "var(--rpc-text-muted)" }}>/ {deal.circulationCount.toLocaleString("en-US")}</div>
-                      )}
+                    <td style={{ padding: "6px 12px 8px 4px", textAlign: "right" }}>
+                      <div style={{ fontFamily: "var(--font-mono)", color: "var(--rpc-text-secondary)", whiteSpace: "nowrap" }}>
+                        {serialCellText(deal.serial, collectionSlug)}
+                        {deal.circulationCount > 0 && <span style={{ color: "var(--rpc-text-muted)" }}> / {deal.circulationCount.toLocaleString("en-US")}</span>}
+                      </div>
                       <div className="flex gap-1 mt-0.5 flex-wrap justify-end">
-                        {/* isLowestAsk is computed over the feed's listing window (the newest ~200),
-                            not every open listing — so this chip may not sit on the edition's real
-                            floor, and must not say "Floor" (2026-09-26; the real floor is in the
-                            row's depth panel, read from /api/edition-floor). */}
-                        {deal.isLowestAsk && (
-                          <span className="rpc-chip" data-testid="feed-low-chip" title="Lowest ask for this edition among the listings in this feed — the edition's floor may be lower (expand the row)" style={{ background: "rgba(16,185,129,0.15)", borderColor: "rgba(16,185,129,0.3)", /* 9 px text on its own green tint, over a row that may carry the hot-deal / highlight tint too: the plain success twin read below 4.5:1 in light theme (axe, prod 10-18). Pulling it toward the primary text colour darkens it in light and lightens it in dark. */ color: "color-mix(in srgb, var(--rpc-success-text) 75%, var(--rpc-text-primary))", fontSize: 9, padding: "1px 5px" }}>
-                            Feed low
-                          </span>
-                        )}
+                        {/* The "Feed low" chip is gone (2027-01-02): nearly every row earned it, and it was only the
+                            lowest ask among the feed's newest listings. The edition's real floor is in the row's
+                            depth panel. */}
                         {deal.isJersey && (
                           <span className="rpc-chip" title="Jersey match" style={{ background: "rgba(20,184,166,0.15)", borderColor: "rgba(20,184,166,0.3)", color: accentText("#5eead4"), fontSize: 9, padding: "1px 5px", display: "inline-flex", alignItems: "center", gap: 3 }}>
                             <SpecialSerialGlyph tag="jersey" size={11} collection={collectionSlug} /> Jersey
@@ -2050,68 +1868,35 @@ function SniperMomentsBody() {
                     </td>
 
                     {/* Listed */}
-                    <td style={{ padding: "8px 12px", textAlign: "right", fontFamily: "var(--font-mono)", fontSize: "var(--text-xs)", color: "var(--rpc-text-muted)" }}>
+                    <td style={{ padding: "6px 12px", textAlign: "right", fontFamily: "var(--font-mono)", fontSize: "var(--text-xs)", color: "var(--rpc-text-muted)" }}>
                       {timeAgo(deal.updatedAt)}
                     </td>
 
-                    {/* Own / Lock — three explicit states: ownership match
-                        (success "X / Y"), signed-in but no copies ("Not
-                        owned"), or signed-out (link to /collection so the
-                        page can write rpc_owner_key from username lookup). */}
-                    <td style={{ padding: "8px 12px", textAlign: "right", fontFamily: "var(--font-mono)", fontSize: "var(--text-xs)", color: "var(--rpc-text-muted)" }}>
-                      {(() => {
-                        if (isPinnacle) return "—";
-                        if (!ownerKey) {
-                          return (
-                            <Link
-                              href={`/${collectionSlug}/collection`}
-                              prefetch={false}
-                              style={{ color: "var(--rpc-text-muted)", textDecoration: "underline" }}
-                            >
-                              Sign in
-                            </Link>
-                          );
-                        }
-                        if (!deal.editionKey && !deal.intEditionKey) {
-                          return (
-                            <span data-testid="ownership-unknown" style={{ color: "var(--rpc-text-muted)" }} title="This listing could not be matched to an edition">
-                              —
-                            </span>
-                          );
-                        }
-                        const eStats =
-                          (deal.editionKey && editionStats.get(deal.editionKey)) ||
-                          (deal.intEditionKey && editionStats.get(deal.intEditionKey)) ||
-                          null;
-                        if (eStats && eStats.owned > 0) {
-                          return (
-                            <span style={{ color: "var(--rpc-success-text)" }} title={`${eStats.owned} owned · ${eStats.locked} locked`}>
-                              {eStats.owned} / {eStats.locked}
-                            </span>
-                          );
-                        }
-                        if (editionStatsStatus !== "ok") {
-                          return (
-                            <span data-testid="ownership-unknown" style={{ color: "var(--rpc-text-muted)" }} title={editionStatsStatus === "loading" ? "Checking your ownership…" : "Ownership unavailable right now"}>
-                              —
-                            </span>
-                          );
-                        }
-                        return (
-                          <span style={{ color: "var(--rpc-text-muted)" }} title="You don't own any copies of this edition">
-                            Not owned
-                          </span>
-                        );
-                      })()}
-                    </td>
+                    {/* Own / Lock — a count, a counted 0, or "—" for not known. Never a 0 off a failed read. */}
+                    {showOwnColumn && (
+                      <td style={{ padding: "6px 12px", textAlign: "right", fontFamily: "var(--font-mono)", fontSize: "var(--text-xs)", color: "var(--rpc-text-muted)" }}>
+                        {(() => {
+                          const own = ownState(deal);
+                          if (own.kind === "owned") {
+                            return (
+                              <span style={{ color: "var(--rpc-success-text)" }} title={`${own.owned} owned · ${own.locked} locked`}>
+                                {own.owned} / {own.locked}
+                              </span>
+                            );
+                          }
+                          if (own.kind === "none") return <span data-testid="ownership-none" title="You don't own any copies of this edition">0</span>;
+                          return <span data-testid="ownership-unknown" title={own.kind === "unknown" ? own.why : undefined}>—</span>;
+                        })()}
+                      </td>
+                    )}
 
                     {/* Ask */}
-                    <td style={{ padding: "8px 12px", textAlign: "right", fontFamily: "var(--font-mono)", color: "var(--rpc-text-primary)" }}>
+                    <td style={{ padding: "6px 12px", textAlign: "right", fontFamily: "var(--font-mono)", color: "var(--rpc-text-primary)" }}>
                       ${fmt(deal.askPrice)}
                     </td>
 
                     {/* Adjusted FMV */}
-                    <td style={{ padding: "8px 12px", textAlign: "right" }}>
+                    <td style={{ padding: "6px 12px", textAlign: "right" }}>
                       <div style={{ fontFamily: "var(--font-mono)", color: "var(--rpc-text-secondary)", display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 4 }}>
                         {fmvDisplay(deal.adjustedFmv)}
                         {/* Trend arrow needs a real, non-zero baseFmv as the
@@ -2129,12 +1914,12 @@ function SniperMomentsBody() {
                       </div>
                       {deal.priceAnchor === "recent_sales" && (
                         <div data-testid="sniper-recent-sales-anchor" style={{ fontSize: "var(--text-xs)", color: "var(--rpc-text-muted)" }} title="The median of this pin's sales in the last 30 days">
-                          recent sales median
+                          recent sales
                         </div>
                       )}
                       {deal.serialMult > 1 && (
-                        <div style={{ fontSize: "var(--text-xs)", color: "var(--rpc-text-muted)" }}>
-                          base {fmvDisplay(deal.baseFmv)} × {deal.serialMult.toFixed(2)}
+                        <div style={{ fontSize: "var(--text-xs)", color: "var(--rpc-text-muted)" }} title={`Base FMV ${fmvDisplay(deal.baseFmv)} × ${deal.serialMult.toFixed(2)} for the serial`}>
+                          ×{deal.serialMult.toFixed(2)}
                         </div>
                       )}
                       {deal.serialFmvEstimate ? (
@@ -2145,21 +1930,21 @@ function SniperMomentsBody() {
                     </td>
 
                     {/* Discount */}
-                    <td style={{ padding: "8px 12px", textAlign: "right" }}>
+                    <td style={{ padding: "6px 12px", textAlign: "right" }}>
                       <span className="inline-block px-2 py-0.5 rounded-full text-xs font-bold" style={{ fontFamily: "var(--font-mono)", ...textSafeChip(discountColor(deal.discount)) }}>
                         {fmtDiscount(deal.discount)}
                       </span>
                       {deal.netOfFees ? (
                         <div style={{ marginTop: 2 }}>
-                          <NetOfFeesNote net={deal.netOfFees} resaleAt={deal.priceAnchor === "recent_sales" ? RECENT_SALES_RESALE : undefined} />
+                          <NetOfFeesNote compact net={deal.netOfFees} resaleAt={deal.priceAnchor === "recent_sales" ? RECENT_SALES_RESALE : undefined} />
                         </div>
                       ) : null}
                     </td>
 
                     {/* Action */}
-                    <td style={{ padding: "8px 12px" }} onClick={(e) => e.stopPropagation()}>
-                      <ActionCell deal={deal} accent={accent} collectionSlug={feedCollection} />
-                      <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 4 }}>
+                    <td style={{ padding: "6px 12px" }} onClick={(e) => e.stopPropagation()}>
+                      <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 10 }}>
+                        {(resolveViewUrl(deal, feedCollection) || resolveDapperUrl(deal, feedCollection)) && <ActionCell deal={deal} accent={accent} collectionSlug={feedCollection} />}
                         <button
                           type="button"
                           data-testid="sniper-depth-toggle"
@@ -2176,7 +1961,7 @@ function SniperMomentsBody() {
                   {/* Task 2: Edition depth panel */}
                   {expandedFlowId === sniperRowId(deal) && (
                     <tr style={{ borderBottom: "1px solid var(--rpc-border)", background: "var(--rpc-surface)" }}>
-                      <td colSpan={8} style={{ padding: "8px 16px" }}>
+                      <td colSpan={columnCount} style={{ padding: "8px 16px" }}>
                         {depthLoading ? (
                           <div className="rpc-mono" style={{ fontSize: "var(--text-xs)", color: "var(--rpc-text-muted)", padding: "8px 0" }}>Loading other listings…</div>
                         ) : (
@@ -2313,13 +2098,16 @@ function SniperMomentsBody() {
         {/* 2026-10-25: a three-dot Verified / Estimated / Speculative key stood here — an FMV
             confidence legend (banned on public pages, 10-18) naming a third-party source, for
             dots no deal row draws any more. */}
-        <div className="rpc-mono flex items-center gap-4 flex-wrap" style={{ marginTop: 16, color: "var(--rpc-text-muted)" }}>
-          <span style={{ color: "var(--rpc-success-text)" }}>↑</span>
-          <span>Avg sales price trending up &nbsp;</span>
-          <span style={{ color: "var(--rpc-danger-text)" }}>↓</span>
-          <span>Avg sales price trending down</span>
-          <span className="ml-auto">{isPinnacle ? "Recent sales median = the middle price of the pin's sales in the last 30 days (3 or more)" : "Adj. FMV = base FMV × serial multiplier"}</span>
-        </div>
+        {/* 2027-01-02: one line, and the only place the column terms are explained. What a row no longer
+            says for itself is said here once: the fee, and an ownership read that failed. */}
+        <p className="rpc-sn-legend" data-testid="sniper-legend">
+          {isPinnacle ? "Against = the middle price of the pin's sales in the last 30 days (3 or more), or its FMV." : "Adj. FMV = FMV × the serial's multiplier."}
+          {feeNet ? ` Net = what you keep reselling there after the ${+(feeNet.feePct * 100).toFixed(1)}% seller fee.` : ""}
+          {isMobile && shownDeals.some((d) => ownState(d).kind === "owned") ? " ✓ = copies you own." : ""}
+          {!isMobile ? " ↑ ↓ = average sale price moving up or down." : ""}
+          {!isPinnacle && ownerKey && editionStatsStatus === "unavailable" ? <span role="status"> We couldn&apos;t check which of these you own.</span> : null}
+          {!isPinnacle && !ownerKey ? <> <Link href={`/${collectionSlug}/collection`} prefetch={false}>Open your binder</Link> to mark the ones you own.</> : null}
+        </p>
       </div>
       </>)}
 
