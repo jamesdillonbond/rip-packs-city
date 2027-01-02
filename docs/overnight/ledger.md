@@ -29,6 +29,15 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **Scheduled tasks.** This thread created none.
 - **Revert.** Nothing to revert.
 
+### 2027-01-02 · 9:45 AM PT — 📝 docs — Wallet reads and Share card thread closed: first scheduled batch clean, nothing open (Cowork cloud; Trevor: "update any relevant documentation and memories before I archive this thread")
+
+- **First scheduled batch on the new code** (12:20 PM PT 01-01 to 9:42 AM PT 01-02, read again after the monitor's 8:33 AM filing): `wallet-backfill` 801 runs, 0 failed, longest 275 s; Pinnacle 432, 0 failed; UFC 391, 0 failed; All Day 400, 5 failed, all Cloudflare's challenge; Golazos 392, 1 failed (below). 7 reads handed their finish to a follow-up and each got one. None ended unpriced. The steer in `focus.md` is deleted.
+- **The pricing retry has now been seen working.** Lock timeouts in the Postgres log at 8:38:38 and 8:39:02 PM PT on one wallet, priced on its third and last try (67 s), and one at 11:15:44 PM on another. The third try is very likely the 24.8 s maximum the monitor noted (the three tries and two 12 s pauses add up to the 67 s), so it was waiting on locks, not a slow plan. If a third try fails, the walk hands its finish to a continuation (`unpriced`), still not seen live.
+- **Closed: the overnight pass's open Pinnacle wallet** (`0x23dde701491082ad`, no by-id run since 12-31). One ordinary re-read at 9:43 AM PT: 25,404 pins found and stored in 24 s, where the old mode stopped at its deadline. Its 358-pin gap was 212 burned and 140 sold, plus 6.
+- **Not ours, left alone:** the Golazos failure is `0x8e8f2424f83197a9`, refused once a day since at least 12-30: the chain lists 0 and we hold 11 Moments ($18) last seen in August, 6 of them now stored under another wallet. The guard will not empty a wallet on an unproven empty list. Worth a look only if more wallets do this.
+- **Scheduled tasks:** none was created by this thread or is tied to it.
+- **Revert:** docs only.
+
 ### 2027-01-02 · 12:35 AM PT — Sets reads a wallet nobody has read, instead of an ERROR and an errand (Cowork cloud; Trevor: "Keep going")
 
 - **Found live:** a never-read wallet on `/nba-top-shot/sets` got a red "ERROR: This wallet hasn't been scanned yet. Open it on the Binder tab to start a scan, then come back."
