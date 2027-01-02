@@ -23,12 +23,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 - **Also unblocked production:** `f0fe75f` (the Sniper table, another session) left two removed fields in three test props, so its build failed the type check. Dropped them; no Sniper behaviour changed.
 - **Revert:** revert the commit "Every page that asks about an unread wallet reads it there". No data or schema change.
 
-### 2027-01-02 · 9:53 AM PT — The Sniper is a compact table, with most of its words gone (Cowork cloud; Trevor: "The sniper page is too noisy … the assets need to take less space vertically with a cleaner table")
+### 2027-01-02 · 10:11 AM PT — The Sniper is a compact table, with most of its words gone (Cowork cloud; Trevor: "The sniper page is too noisy … the assets need to take less space vertically with a cleaner table")
 - **Phone:** each deal was a 148px card; it is a 51px table row (Moment, Ask, Adj. FMV, Off). 25 deals: page 6,961px → about 2,850. First deal at 494px, was 648. New `components/sniper/SniperPhoneTable.tsx`.
 - **Rows:** "Floor", "Listed", "Not owned", "after 5% fee" and the "Feed low" chip are gone. Kept: the net after the fee with its warning colour, "recent sales" on a Pinnacle price drop, the parallel (the old card never showed it). Owned copies are a ✓ and a count on the picture. The ask is the link to the listing where one exists.
 - **Header:** subtitles are one short line; the buttons sit beside the title; serial search is behind FILTERS on a phone; the strip is count, 40%+ (when any), average, time.
 - **Desktop:** rows 59px, was 79 to 87; second ALERT ME removed (the header one now carries the filters); no Own column when nobody is known.
 - **One line under the table** explains the columns and says when ownership could not be read.
+- **CI:** the push was red on TypeScript (three stats-strip tests still passed removed fields; the local preflight had said so and was misread). Fixed in `70f822aab` by another session; green after.
 - **Revert:** revert the commit "The Sniper is a compact table". No data change.
 
 ### 2027-01-02 · 9:46 AM PT — thread closed: two carried queue items settled with evidence, the crawler and slowdown records brought up to date (Claude Code cloud; Trevor: "Work through anything still unresolved"; docs only)
