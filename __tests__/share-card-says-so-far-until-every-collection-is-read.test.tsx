@@ -103,21 +103,23 @@ describe("which collections an account total leaves out", () => {
     // rows expired, 2,400 of 2,552 back; the record is from the read before
     const scans = ACCOUNT_COLLECTIONS.map((c) => scan(c.slug, c.slug === "nba_top_shot" ? 2552 : 0))
     const held = [{ slug: "nba_top_shot", moments: 2400 }]
-    const asked: string[] = []
+    const asked: unknown[] = []
     const client = (older: T) => ({
       from: (t: string) => {
         const res = t === "wallet_backfill_state" ? { data: scans, error: null } : t === "wallet_moments_cache" ? older : { data: [], error: null }
-        const q = { eq: () => q, gte: () => q, order: () => q, select: () => q, lte: (_c: string, v: string) => { asked.push(v); return q }, limit: async () => res }
+        const q = { eq: () => q, gte: () => q, order: (c: string) => { if (t === "wallet_moments_cache") asked.push(c); return q }, select: () => q, limit: async (n: number) => { if (t === "wallet_moments_cache") asked.push(n); return res } }
         return q
       },
     })
+    const older = { created_at: "2026-12-31T23:59:59Z" }, newer = { created_at: "2027-01-01T02:00:00Z" }
     const ask = async (older: T, h = held) => unfinishedCollections(await readFinishedReads(client(older), W), h).map((c) => [c.slug, c.part])
     const nearlyAll = [{ slug: "nba_top_shot", moments: 2540 }]
     expect(await ask({ data: [], error: null }, nearlyAll)).toEqual([["nba_top_shot", true]])
-    expect(asked).toEqual(["2027-01-01T00:00:00Z"]) // against the record's own time, and only where something was found
-    expect(await ask({ data: [{ id: 1 }], error: null }, nearlyAll)).toEqual([])
+    expect(asked).toEqual(["moment_id", 200]) // only where something was found, and never the whole wallet: 18,804 rows took 6.8 s
+    expect(await ask({ data: [newer, newer], error: null }, nearlyAll)).toEqual([["nba_top_shot", true]])
+    expect(await ask({ data: [newer, older], error: null }, nearlyAll)).toEqual([])
     expect(await ask({ data: null, error: { message: "timeout" } }, nearlyAll)).toEqual([]) // could not look: as before
-    expect(await ask({ data: [{ id: 1 }], error: null })).toEqual([["nba_top_shot", true]]) // 94 %, and nothing sold
+    expect(await ask({ data: [older], error: null })).toEqual([["nba_top_shot", true]]) // 94 %, and nothing sold
   })
 
   // The flat 10 % this replaces called a wallet that sold 11 % "still reading", and one missing 9 % for no reason whole.

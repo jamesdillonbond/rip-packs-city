@@ -17,6 +17,7 @@
 //    headline; an ask on a never-sold pin is shown separately; unpriced pins are counted, never $0.
 // No FMV confidence anywhere (internal only, 10-18). Brand tokens only.
 
+import FirstWalletRead from "@/components/wallet/FirstWalletRead"
 import WalletReadNote from "@/components/wallet/WalletReadNote"
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react"
 import Link from "next/link"
@@ -53,6 +54,8 @@ export interface PinnacleChecklistData {
   character: string
   wallet: string | null
   wallet_cached: boolean | null
+  /** Sent only when wallet_cached is false: why nothing is stored. */
+  index_state?: "indexed" | "empty" | "not_indexed" | "unknown"
   total: number
   owned: number | null
   missing: number | null
@@ -174,6 +177,12 @@ export default function PinnacleCharacterChecklist({ character, kind = "characte
     void fetchChecklist(character, wallet, kind).then((r) => { if (live) setResult({ key: reqKey, r }) })
     return () => { live = false }
   }, [character, wallet, kind, reqKey, session.loading])
+  /** Read again behind what is shown: more of the wallet may have landed. A failed look keeps it. */
+  const look = () => {
+    void fetchChecklist(character, wallet, kind).then((r) => {
+      if (r.kind === "ok") setResult((was) => (was?.key === reqKey ? { key: reqKey, r } : was))
+    })
+  }
   const state: { kind: "loading" } | LoadResult = result && result.key === reqKey ? result.r : { kind: "loading" }
 
   const onTrack = () => {
@@ -254,7 +263,7 @@ export default function PinnacleCharacterChecklist({ character, kind = "characte
         </div>
       ) : null}
 
-      {data ? <ChecklistHeader data={data} /> : null}
+      {data ? <ChecklistHeader data={data} look={look} /> : null}
       {data && kind === "set" ? <FinishProgressTable rows={finishProgress(data.pins, tracking)} tracking={tracking} /> : null}
 
       {/* A set page already lists the set's pins below; here the tiles are the owned-vs-missing view,
@@ -349,7 +358,7 @@ function FinishProgressTable({ rows, tracking }: { rows: FinishProgress[]; track
   )
 }
 
-function ChecklistHeader({ data }: { data: PinnacleChecklistData }) {
+function ChecklistHeader({ data, look }: { data: PinnacleChecklistData; look: () => void }) {
   const muted = { color: "var(--rpc-text-muted)", fontFamily: "var(--font-mono)", fontSize: 12 } as const
   const { headline, parts } = costSummary(data)
   const tracking = !!(data.wallet && data.wallet_cached)
@@ -357,9 +366,13 @@ function ChecklistHeader({ data }: { data: PinnacleChecklistData }) {
   if (data.wallet && data.wallet_cached === false) {
     return (
       <div style={muted}>
-        {fmtCount(data.total)} pins. RPC hasn&apos;t indexed this wallet&apos;s Disney Pinnacle pins yet —{" "}
-        <Link href={`/disney-pinnacle/collection?wallet=${encodeURIComponent(data.wallet)}`} rel="nofollow">open it in the Binder tab</Link>{" "}
-        to load it, then come back.
+        {data.index_state === "empty" ? (
+          <>{fmtCount(data.total)} pins. RPC&apos;s last read of this wallet found no Disney Pinnacle pins.</>
+        ) : data.index_state === "unknown" ? (
+          <>{fmtCount(data.total)} pins. RPC holds no Disney Pinnacle pins for this wallet, and couldn&apos;t check when it was last read.</>
+        ) : (
+          <FirstWalletRead key={data.wallet} wallet={data.wallet} what="Your pins" onLook={look} />
+        )}
       </div>
     )
   }

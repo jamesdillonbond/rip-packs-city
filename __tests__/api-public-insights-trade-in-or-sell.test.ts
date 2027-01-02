@@ -11,7 +11,12 @@ const state: {
   lastWallet: string | null
 } = { read: { data: null, error: null }, resolve: null, resolveThrows: false, lastWallet: null }
 
-vi.mock("@/lib/supabase", () => ({ supabaseAdmin: {}, supabase: {} }))
+const scan = vi.hoisted(() => ({ row: null as unknown, error: null as unknown, asked: 0 }))
+vi.mock("@/lib/supabase", () => {
+  const q: any = { select: () => q, eq: () => q, maybeSingle: async () => { scan.asked += 1; return { data: scan.row, error: scan.error } } }
+  const db = { from: () => q }
+  return { supabaseAdmin: db, supabase: db }
+})
 vi.mock("@/lib/chains/flow/topshot-username-resolve", () => ({
   resolveTopShotUsernameCacheAware: async () => {
     if (state.resolveThrows) throw new Error("atlas down")
@@ -54,6 +59,22 @@ describe("GET /api/public/insights/trade-in-or-sell", () => {
   it("refuses a missing or malformed input with a 400, never an empty wallet", async () => {
     expect((await GET(req(base))).status).toBe(400)
     expect((await GET(req(`${base}?wallet=${encodeURIComponent("not a name!")}`))).status).toBe(400)
+  })
+
+  it("no Moments stored: says whether the wallet was ever read, or that it could not tell; asks only then", async () => {
+    const state_ = async () => (await (await GET(req(`${base}?wallet=${W}`))).json()).meta.index_state
+    Object.assign(scan, { row: null, error: null, asked: 0 })
+    expect(await state_()).toBe("not_indexed")
+    scan.row = { last_scanned_at: new Date().toISOString(), last_found_count: 0 }
+    expect(await state_()).toBe("empty")
+    scan.row = { last_scanned_at: new Date().toISOString(), last_found_count: 40 } // its rows expired: worth reading again
+    expect(await state_()).toBe("not_indexed")
+    scan.error = { message: "timeout" }
+    expect(await state_()).toBe("unknown")
+    scan.asked = 0
+    state.read = { data: wallet([r("a", 11, 10)]), error: null }
+    expect(await state_()).toBe("indexed")
+    expect(scan.asked).toBe(0)
   })
 
   it("scores and sorts an address's rows, and does not cache", async () => {

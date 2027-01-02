@@ -35,15 +35,21 @@ export type FinishedReads = Record<string, FinishedRead>
 /** One collection the account total is missing, wholly (`part: false`) or in part. */
 export interface UnfinishedCollection { slug: string; name: string; part: boolean }
 
-/** A failed look answers false: the record then counts, as it did before this was asked. */
+const SAMPLE = 200
+
+/**
+ * Judged on the first SAMPLE stored rows. Asked of all of them (`created_at <= at`, limit 1), a wallet with no older row
+ * read every row it has: 18,804 Moments, 6.8 s, and two look-ups timed out (2027-01-02). Of 164 stored collections the
+ * sample never disagreed with the whole. A failed look answers false: the record then counts.
+ */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function everyRowIsNewerThan(client: any, addr: string, collectionId: string, at: string): Promise<boolean> {
   try {
     const { data, error } = await loggedBoundedRead(
-      client.from("wallet_moments_cache").select("id").eq("wallet_address", addr).eq("collection_id", collectionId).lte("created_at", at).limit(1),
+      client.from("wallet_moments_cache").select("created_at").eq("wallet_address", addr).eq("collection_id", collectionId).order("moment_id").limit(SAMPLE),
       "account-read/row-older-than-record",
     )
-    return !error && Array.isArray(data) && data.length === 0
+    return !error && Array.isArray(data) && (data as Array<{ created_at?: string }>).every((r) => Date.parse(r.created_at ?? "") > Date.parse(at))
   } catch {
     return false
   }

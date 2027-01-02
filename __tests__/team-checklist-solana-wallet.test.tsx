@@ -105,7 +105,7 @@ describe("TeamChecklist on Candy MLB (Solana)", () => {
     stubFetch(() => prog({ wallet_cached: false }))
     const { findByText, queryByText } = render(<TeamChecklist collectionUrlSlug="candy-mlb" teamSlug="new-york-yankees" />)
     await findByText(/no cards indexed for this wallet/)
-    expect(queryByText(/Indexing your collection/)).toBeNull()
+    expect(queryByText(/reading this wallet now/)).toBeNull()
     expect(calls.some((u) => u.includes("wallet-search"))).toBe(false)
   })
 

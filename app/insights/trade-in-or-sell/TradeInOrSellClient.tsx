@@ -9,8 +9,9 @@
 // nothing runs on its own.
 //
 // HONESTY (lib/insights/trade-in-or-sell.ts): a failed read is a banner that says nothing about the wallet; a
-// wallet RPC has never indexed is QUEUED and said to be indexing, never "holds nothing"; a missing figure is "—".
+// wallet RPC has never read is read there and then (FirstWalletRead), never "holds nothing"; a missing figure is "—".
 
+import FirstWalletRead from "@/components/wallet/FirstWalletRead"
 import WalletReadNote from "@/components/wallet/WalletReadNote"
 import { askWalletRead } from "@/lib/wallet-search/ask-wallet-read"
 import ShowMoreRows from "@/components/ui/ShowMoreRows"
@@ -25,6 +26,7 @@ type Meta = {
   wallet: string
   username: string | null
   moments: number
+  index_state?: "indexed" | "empty" | "not_indexed" | "unknown"
   editions: number
   editions_compared: number
   editions_no_ask: number
@@ -48,8 +50,6 @@ const VIEWS: { key: View; label: string }[] = [
   { key: "sell", label: "Worth more sold" },
   { key: "all", label: "All" },
 ]
-
-type QueueState = "idle" | "queued" | "failed"
 
 function fmtUsd(n: number | null | undefined): string {
   if (n == null || !Number.isFinite(n)) return "—"
@@ -78,7 +78,6 @@ export default function TradeInOrSellClient() {
   const [state, setState] = useState<State>({ kind: "idle" })
   const [view, setView] = useState<View>("trade_in")
   const [hideSmall, setHideSmall] = useState(true)
-  const [queue, setQueue] = useState<QueueState>("idle")
   const ctrlRef = useRef<AbortController | null>(null)
   const own = useOwnFlowWallet()
 
@@ -91,7 +90,6 @@ export default function TradeInOrSellClient() {
     ctrlRef.current = ctrl
     if (!quiet) {
       setState({ kind: "loading" })
-      setQueue("idle")
       askWalletRead(w)
     }
     fetch(`/api/public/insights/trade-in-or-sell?wallet=${encodeURIComponent(w)}`, { signal: ctrl.signal })
@@ -130,29 +128,6 @@ export default function TradeInOrSellClient() {
     }, 0)
     return () => clearTimeout(t)
   }, [read])
-
-  // A wallet RPC has never indexed is queued once (the same dispatch /share and squeeze-check use).
-  const okWallet = state.kind === "ok" && state.meta.moments === 0 ? state.meta.wallet : null
-  useEffect(() => {
-    if (!okWallet) return
-    let cancelled = false
-    fetch("/api/public/queue-wallet", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ wallet: okWallet }) })
-      .then(async (r) => {
-        let queued = false
-        try {
-          queued = r.ok && (await r.json())?.queued === true
-        } catch {
-          queued = false
-        }
-        if (!cancelled) setQueue(queued ? "queued" : "failed")
-      })
-      .catch(() => {
-        if (!cancelled) setQueue("failed")
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [okWallet])
 
   function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -197,19 +172,15 @@ export default function TradeInOrSellClient() {
         </p>
       ) : state.kind === "ok" ? (
         state.meta.moments === 0 ? (
-          <p data-testid="tios-not-indexed" style={muted}>
-            RPC hasn&apos;t indexed any Top Shot Moments for {label(state.meta)} yet.{" "}
-            {queue === "queued"
-              ? "It's being read now, which usually takes a minute or two. Check again shortly."
-              : queue === "failed"
-                ? "Indexing couldn't be started just now. Try again later."
-                : "Starting that now…"}{" "}
-            {queue !== "idle" ? (
-              <button type="button" style={linkBtn} onClick={() => read(state.meta.wallet)}>
-                Check again
-              </button>
-            ) : null}
-          </p>
+          state.meta.index_state === "empty" || state.meta.index_state === "unknown" ? (
+            <p data-testid="tios-none-held" style={muted}>
+              {state.meta.index_state === "empty"
+                ? `RPC's last read of ${label(state.meta)} found no Top Shot Moments.`
+                : `RPC holds no Top Shot Moments for ${label(state.meta)}, and couldn't check when it was last read.`}
+            </p>
+          ) : (
+            <FirstWalletRead key={state.meta.wallet} wallet={state.meta.wallet} what="Your Moments" onLook={() => read(state.meta.wallet, true)} />
+          )
         ) : (
           <>
             <WalletReadNote wallet={state.meta.wallet} collections={["nba_top_shot"]} onChange={() => read(state.meta.wallet, true)} />
@@ -360,7 +331,6 @@ const inputStyle: CSSProperties = {
   color: "var(--rpc-text-primary)",
   fontSize: 12,
 }
-const linkBtn: CSSProperties = { background: "none", border: 0, padding: 0, color: "var(--rpc-text-primary)", fontWeight: 600, cursor: "pointer", fontFamily: "inherit", fontSize: "inherit", textDecoration: "underline" }
 
 function chipBtn(active: boolean): CSSProperties {
   return {

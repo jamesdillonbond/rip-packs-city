@@ -132,6 +132,21 @@ describe("a route that takes a wallet says what a half-read wallet looks like", 
     expect(src).toMatch(/const statsPending = \(indexing \|\| stillReading\)/)
   })
 
+  it("no page sends a collector elsewhere to get a wallet read, then asks them back: FirstWalletRead starts it there", () => {
+    const pages = (dir: string): string[] =>
+      readdirSync(join(ROOT, dir)).flatMap((n) => {
+        const p = `${dir}/${n}`
+        return statSync(join(ROOT, p)).isDirectory() ? pages(p) : n.endsWith(".tsx") ? [p] : []
+      })
+    const all = [...pages("app"), ...pages("components")]
+    expect(all.length).toBeGreaterThan(300)
+    // Transaction history reads SAVED wallets: saving one is what it needs, not a read.
+    const errand = all.filter((p) => /then come back/.test(stripComments(read(p)))).filter((p) => !p.endsWith("history/TransactionHistoryClient.tsx"))
+    expect(errand).toEqual([])
+    for (const p of [SETS, "app/insights/allday-big-weeks/BigWeeksClient.tsx", "app/insights/trade-in-or-sell/TradeInOrSellClient.tsx", "components/pinnacle/PinnacleCharacterChecklist.tsx", "app/trades/[code]/TradeRoomClient.tsx"])
+      expect(stripComments(read(p)), p).toContain("<FirstWalletRead")
+  })
+
   it("the ones with their own answer still have it", () => {
     for (const [route, [file, token]] of Object.entries(OWN)) expect(stripComments(read(file)), route).toContain(token)
   })

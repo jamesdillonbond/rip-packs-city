@@ -183,7 +183,8 @@ describe("TradeRoomClient — wallet, picks", () => {
     await mount(view())
     gets[`${API}?picker=1&collection=nba-top-shot&q=`] = { status: 200, body: { picker: { indexed: false, rows: [], truncated: false } } }
     fireEvent.click(screen.getByText("Change picks"))
-    await waitFor(() => expect(screen.getByText(/hasn't indexed that account yet/)).toBeTruthy())
+    await waitFor(() => expect(screen.getByTestId("first-wallet-read")).toBeTruthy())
+    expect(document.body.textContent).not.toMatch(/come back|No NBA Top Shot Moments/)
     const rows = Array.from({ length: 12 }, (_, i) => ({ ...item(String(i + 1), i % 2 ? null : 5), locked_hint: i === 11, priced: i % 2 === 0 }))
     gets[`${API}?picker=1&collection=nba-top-shot&q=jokic`] = { status: 200, body: { picker: { indexed: true, rows, truncated: true } } }
     fireEvent.change(screen.getByLabelText("Filter by player"), { target: { value: "jokic" } })

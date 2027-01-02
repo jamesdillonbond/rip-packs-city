@@ -12,6 +12,7 @@
 //
 // "Your players" (2026-12-24): a Dapper username or wallet marks and filters the week to the players it holds.
 
+import FirstWalletRead from "@/components/wallet/FirstWalletRead"
 import WalletReadNote from "@/components/wallet/WalletReadNote"
 import ShowMoreRows from "@/components/ui/ShowMoreRows"
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
@@ -254,6 +255,9 @@ export default function BigWeeksClient({
       {rosterState.kind === "ok" ? (
         <WalletReadNote wallet={rosterState.roster.wallet} collections={["nfl_all_day"]} onChange={() => void readRoster(rosterState.roster.wallet, true)} style={{ margin: "0 0 10px" }} />
       ) : null}
+      {rosterState.kind === "none" && rosterState.indexState === "not_indexed" ? (
+        <FirstWalletRead key={rosterState.wallet} wallet={rosterState.wallet} what="Your players" onLook={() => void readRoster(rosterState.input, true)} />
+      ) : null}
       <RosterLine
         state={rosterState}
         mine={mine}
@@ -264,7 +268,6 @@ export default function BigWeeksClient({
           clearRoster()
           setWalletInput("")
         }}
-        retry={(w) => void readRoster(w)}
       />
       <input value={player} onChange={(e) => setPlayer(e.target.value)} placeholder="Find a player or team (KC)" aria-label="Find a player or team" className="rpc-mono" style={{ ...input, marginBottom: 8 }} />
       <p style={{ fontSize: 12, color: "var(--rpc-text-muted)", margin: "0 0 6px" }}>
@@ -393,7 +396,6 @@ function RosterLine({
   mineOnly,
   setMineOnly,
   clear,
-  retry,
 }: {
   state: RosterState
   mine: ReturnType<typeof rosterWeek> | null
@@ -402,7 +404,6 @@ function RosterLine({
   mineOnly: boolean
   setMineOnly: (b: boolean) => void
   clear: () => void
-  retry: (wallet: string) => void
 }) {
   const p: CSSProperties = { fontSize: 12, color: "var(--rpc-text-secondary)", margin: "0 0 10px", lineHeight: 1.6 }
   if (state.kind === "loading")
@@ -411,19 +412,12 @@ function RosterLine({
     return <p data-testid="roster-line" style={p}>Couldn&apos;t read that wallet just now &mdash; this says nothing about what it holds. Try again in a minute.</p>
   if (state.kind === "not_found")
     return <p data-testid="roster-line" style={p}>No Dapper user is named &ldquo;{state.input}&rdquo;. Check the spelling, or paste the wallet address.</p>
-  if (state.kind === "none")
+  if (state.kind === "none" && state.indexState !== "not_indexed")
     return (
       <p data-testid="roster-line" style={p}>
         {state.indexState === "empty"
           ? "RPC's last scan of that wallet found no NFL All Day Moments."
-          : state.indexState === "unknown"
-            ? "RPC holds no NFL All Day Moments for that wallet, and couldn't check when it was last scanned."
-            : `RPC hasn't indexed NFL All Day Moments for that wallet yet. ${
-                state.queue === "queued" ? "It's being read now, usually a minute or two." : state.queue === "failed" ? "Indexing couldn't be started just now." : "Starting that now…"
-              }`}{" "}
-        {state.queue !== "idle" ? (
-          <button type="button" className="rpc-mono" style={linkBtn} onClick={() => retry(state.wallet)}>Check again</button>
-        ) : null}
+          : "RPC holds no NFL All Day Moments for that wallet, and couldn't check when it was last scanned."}
       </p>
     )
   if (state.kind !== "ok" || !mine) return null

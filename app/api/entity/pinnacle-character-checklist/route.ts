@@ -22,7 +22,10 @@ import { NextResponse } from "next/server"
 import { supabaseAdmin } from "@/lib/supabase"
 import { apiErrorResponse } from "@/lib/api-error"
 import { boundedRead } from "@/lib/api/bounded-read"
+import { readCollectionScanState } from "@/lib/insights/squeeze-check"
 import { parseChecklistWallet } from "@/lib/entity/checklist-wallet"
+
+const PINNACLE_ID = "7dd9dd11-e8b6-45c4-ac99-71331f959714"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
@@ -55,7 +58,10 @@ export async function GET(req: Request) {
   )
   if (error) return apiErrorResponse(error, "api/entity/pinnacle-character-checklist")
   if (data == null) return NextResponse.json({ error: `no pins for this ${kind}` }, { status: 404 })
-  return NextResponse.json(data, {
+  // None stored: never read, or read and holding none? Only the first is worth starting a read for.
+  const unread = parsed.wallet !== null && (data as { wallet_cached?: unknown }).wallet_cached === false
+  const index_state = unread ? (await readCollectionScanState(supabaseAdmin, parsed.wallet as string, PINNACLE_ID, "api/entity/pinnacle-character-checklist")).index_state : undefined
+  return NextResponse.json(unread ? { ...(data as object), index_state } : data, {
     headers: { "Cache-Control": parsed.wallet ? "private, no-store" : "public, s-maxage=300, stale-while-revalidate=600" },
   })
 }

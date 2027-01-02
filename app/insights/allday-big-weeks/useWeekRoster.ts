@@ -3,11 +3,10 @@
 // app/insights/allday-big-weeks/useWeekRoster.ts
 //
 // The "your players" lookup behind /insights/allday-big-weeks: a Dapper username or Flow wallet → the NFL players it holds
-// All Day Moments of. A failed read says nothing about the wallet; a wallet RPC has never scanned is queued once for
-// indexing (the dispatch /share and squeeze-check use) and said to be indexing, never "holds nothing".
+// All Day Moments of. A failed read says nothing about the wallet. One RPC has never scanned answers "not_indexed", never
+// "holds nothing": the page then mounts FirstWalletRead, which starts the read and calls read(input, true) until it lands.
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { fetchJson } from "@/lib/analytics/fetch-json"
 import { askWalletRead } from "@/lib/wallet-search/ask-wallet-read"
 import { parseWeekRoster, type WeekRoster } from "@/lib/insights/nfl-weeks-board"
 
@@ -16,7 +15,7 @@ export type RosterState =
   | { kind: "loading" }
   | { kind: "not_found"; input: string }
   | { kind: "error" }
-  | { kind: "none"; wallet: string; indexState: "empty" | "not_indexed" | "unknown"; queue: "idle" | "queued" | "failed" }
+  | { kind: "none"; input: string; wallet: string; indexState: "empty" | "not_indexed" | "unknown" }
   | { kind: "ok"; roster: WeekRoster; label: string }
 
 export function useWeekRoster() {
@@ -29,7 +28,7 @@ export function useWeekRoster() {
     setState({ kind: "idle" })
   }, [])
 
-  /** `quiet`: more of the wallet landed. Keep what is shown until the new answer is in, or if it fails. */
+  /** `quiet`: more of the wallet landed, or may have. Keep what is shown until there is an answer, or if it fails. */
   const read = useCallback(async (raw: string, quiet = false) => {
     const w = raw.trim()
     if (!w) return
@@ -37,7 +36,7 @@ export function useWeekRoster() {
     const ctrl = new AbortController()
     ctrlRef.current = ctrl
     const set = (s: RosterState) => {
-      if (!ctrl.signal.aborted && (!quiet || s.kind === "ok")) setState(s)
+      if (!ctrl.signal.aborted && (!quiet || s.kind === "ok" || (s.kind === "none" && s.indexState === "empty"))) setState(s)
     }
     set({ kind: "loading" })
     if (!quiet) askWalletRead(w)
@@ -53,16 +52,7 @@ export function useWeekRoster() {
         return set({ kind: "ok", roster, label: username ?? `${roster.wallet.slice(0, 6)}…${roster.wallet.slice(-4)}` })
       }
       const indexState = body?.index_state === "empty" || body?.index_state === "not_indexed" ? body.index_state : "unknown"
-      set({ kind: "none", wallet: roster.wallet, indexState, queue: "idle" })
-      if (indexState !== "not_indexed") return
-      const q = await fetchJson<{ queued?: unknown }>("/api/public/queue-wallet", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ wallet: roster.wallet }),
-        signal: ctrl.signal,
-      })
-      const queued = q.ok && q.json?.queued === true
-      set({ kind: "none", wallet: roster.wallet, indexState, queue: queued ? "queued" : "failed" })
+      set({ kind: "none", input: w, wallet: roster.wallet, indexState })
     } catch {
       set({ kind: "error" })
     }

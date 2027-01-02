@@ -78,9 +78,26 @@ describe("PinnacleCharacterChecklist", () => {
     window.localStorage.setItem("rpc_checklist_wallet", "0x94860edbafac862e")
     stubFetch(200, { ...base, wallet: "0x94860edbafac862e", wallet_cached: false, owned: 0, missing: 3 })
     const { container } = render(<PinnacleCharacterChecklist character="Mickey Mouse" />)
-    await waitFor(() => expect(container.textContent).toContain("hasn't indexed"))
-    expect(container.textContent).not.toContain("0 of 3")
+    await waitFor(() => expect(container.textContent).toMatch(/Your pins appear here by themselves|couldn’t start reading/))
+    expect(container.textContent).not.toMatch(/0 of 3|come back/)
+    cleanup()
+    stubFetch(200, { ...base, wallet: "0x94860edbafac862e", wallet_cached: false, owned: 0, missing: 3, index_state: "empty" })
+    const read = render(<PinnacleCharacterChecklist character="Mickey Mouse" />)
+    await waitFor(() => expect(read.container.textContent).toContain("last read of this wallet found no Disney Pinnacle pins"))
   })
+
+  it("the pins of a wallet being read come in by themselves", async () => {
+    window.localStorage.setItem("rpc_checklist_wallet", "0x94860edbafac862e")
+    let landed = false
+    const wallet = "0x94860edbafac862e"
+    vi.stubGlobal("fetch", vi.fn(async (u: string) => Response.json(
+      u.includes("queue-wallet") ? { queued: true, unfinished: [] }
+        : landed ? { ...base, wallet, wallet_cached: true, owned: 1, missing: 2 } : { ...base, wallet, wallet_cached: false, index_state: "not_indexed", owned: 0, missing: 3 })))
+    const { container } = render(<PinnacleCharacterChecklist character="Mickey Mouse" />)
+    await waitFor(() => expect(container.textContent).toContain("Your pins appear here by themselves"))
+    landed = true
+    await waitFor(() => expect(container.textContent).toContain("1 of 3 pins owned"), { timeout: 9000 })
+  }, 15_000)
 })
 
 describe("PinnacleCharacterChecklist interactions", () => {

@@ -435,7 +435,7 @@ export default function TeamChecklist({ collectionUrlSlug, teamSlug, seriesOptio
     // Polls exhausted: stop claiming "indexing". Without clearing the flag the
     // banner (a no-exit terminal state — this effect only re-runs on wallet /
     // scope / progress change, and none happen once polling stops) rendered the
-    // "Indexing your collection — check back shortly" message forever, even after
+    // "we're reading it now" message forever, even after
     // the wallet finished warming, until a manual page reload.
     if (pollCountRef.current >= MAX_INDEX_POLLS) { setIndexing(false); return }
     const id = window.setTimeout(() => {
@@ -752,7 +752,7 @@ export default function TeamChecklist({ collectionUrlSlug, teamSlug, seriesOptio
         {walletError && <div className="rpc-mono" style={{ fontSize: 10, color: "var(--rpc-red-text)", marginTop: 6 }}>{walletError}</div>}
         {indexing && (
           <div className="rpc-mono" style={{ fontSize: 11, color: "var(--rpc-text-muted)", marginTop: 8 }}>
-            Indexing your collection — check back shortly. This can take a minute on first paste.
+            We’re reading this wallet now. What you own fills in here by itself, usually within a minute.
           </div>
         )}
         {isSolana && hasWallet && progress && !progress.wallet_cached && (

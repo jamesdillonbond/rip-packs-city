@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react"
 import { isBotUserAgent } from "@/lib/bot-ua"
 
-// A page asked about a wallet RPC has never read. It starts the read and asks the page to look again until something lands
+// A page asked about a wallet RPC holds nothing for: never read, or read so long ago that its rows expired (so it does not
+// say "never"). It starts the read and asks the page to look again until something lands
 // (then the page has numbers, and WalletReadNote takes over). 2027-01-02: Sets answered such a wallet with a red "ERROR …
 // Open it on the Binder tab to start a scan, then come back": a dead end, and it reads as a broken site in a screenshot.
 
@@ -50,10 +51,10 @@ export default function FirstWalletRead({ wallet, what, onLook }: { wallet: stri
       style={{ fontSize: 14, lineHeight: 1.5, color: "var(--rpc-text-primary)", background: "var(--rpc-surface)", border: "1px solid var(--rpc-border)", borderLeft: "3px solid var(--rpc-warning)", borderRadius: 6, padding: "14px 16px", marginBottom: 20 }}
     >
       {state === "refused"
-        ? "We haven’t read this wallet before, and couldn’t start just now. Try again in a few minutes."
+        ? "We don’t hold this wallet yet, and couldn’t start reading it just now. Try again in a few minutes."
         : state === "quiet"
           ? "We started reading this wallet, but nothing has come in yet. Try again in a few minutes."
-          : `We haven’t read this wallet before, so we’re reading it now. ${what} appear here by themselves, usually within a minute.`}
+          : `We’re reading this wallet now. ${what} appear here by themselves, usually within a minute.`}
     </div>
   )
 }

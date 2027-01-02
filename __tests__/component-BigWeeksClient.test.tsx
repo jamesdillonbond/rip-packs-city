@@ -147,12 +147,33 @@ describe("BigWeeksClient", () => {
     answers[`${ROSTER}0x2`] = { status: 200, body: { index_state: "empty", meta: {}, roster: none } }
     mount()
     lookup("0x1")
-    await waitFor(() => expect(screen.getByTestId("roster-line").textContent).toContain("being read now"))
-    expect(screen.getByTestId("roster-line").textContent).not.toMatch(/holds no|found no/)
+    await waitFor(() => expect(screen.getByTestId("first-wallet-read").textContent).toContain("We’re reading this wallet now. Your players appear here by themselves"))
+    expect(document.body.textContent).not.toMatch(/holds no NFL|found no NFL|Check again/)
     lookup("0x2")
     await waitFor(() => expect(screen.getByTestId("roster-line").textContent).toContain("last scan of that wallet found no"))
     expect(urls.filter((u) => u.includes("queue-wallet"))).toHaveLength(1)
   })
+  it("a never-scanned wallet's players come in by themselves, under the name that was typed; one that holds none says so", async () => {
+    const none = { ...roster, moments: 0, player_moments: 0, players: [] }
+    const first = { status: 200, body: { index_state: "not_indexed", meta: { username: "trev" }, roster: none } }
+    answers["/api/public/queue-wallet"] = { status: 200, body: { queued: true } }
+    answers[`${ROSTER}trev`] = first
+    mount()
+    lookup("trev")
+    await waitFor(() => expect(screen.getByTestId("first-wallet-read")).toBeTruthy())
+    answers[`${ROSTER}trev`] = { status: 200, body: { index_state: "indexed", meta: { username: "trev" }, roster } }
+    await waitFor(() => expect(screen.getByText("you hold 7")).toBeTruthy(), { timeout: 9000 }) // no tap
+    expect(screen.queryByTestId("first-wallet-read")).toBeNull()
+    expect(screen.getByTestId("roster-line").textContent).toContain("trev holds Moments")
+    cleanup()
+    answers[`${ROSTER}trev`] = first
+    mount()
+    lookup("trev")
+    await waitFor(() => expect(screen.getByTestId("first-wallet-read")).toBeTruthy())
+    answers[`${ROSTER}trev`] = { status: 200, body: { index_state: "empty", meta: {}, roster: none } }
+    await waitFor(() => expect(screen.getByTestId("roster-line").textContent).toContain("last scan of that wallet found no"), { timeout: 9000 })
+    expect(screen.queryByTestId("first-wallet-read")).toBeNull()
+  }, 25_000)
   it("a failed server read is a banner and no clock; an empty table says no week is held", () => {
     mount({ initialWeek: null, initialWeeks: [], initialRows: [], initialFailed: true, initialFetchedAt: null })
     expect(screen.getByText(/Couldn.t load this week/)).toBeTruthy()

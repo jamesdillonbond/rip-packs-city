@@ -38,6 +38,8 @@ export interface PickerRow extends NewItem {
 export interface PickerResult {
   /** False when RPC holds no rows for this account at all. */
   indexed: boolean
+  /** Sent only when `indexed` is false: never read, or read and holding none. */
+  index_state?: "empty" | "not_indexed" | "unknown" | "indexed"
   rows: PickerRow[]
   /** True when more than PICKER_LIMIT rows exist (the picker shows the first page). */
   truncated: boolean

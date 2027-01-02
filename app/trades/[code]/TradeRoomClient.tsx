@@ -17,6 +17,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
+import FirstWalletRead from "@/components/wallet/FirstWalletRead"
 import { errorText } from "@/lib/giveaways/view-format"
 import type { PickerResult } from "@/lib/trade-room/holdings"
 import type { SwapPlan } from "@/lib/swap-test/plan"
@@ -331,16 +332,17 @@ function MySide({
   }
 
   const openPicker = useCallback(
-    async (query: string, collection: SwapSlug) => {
+    async (query: string, collection: SwapSlug, quiet = false) => {
       // 2026-11-14: only the LATEST picker request may render. A slow All Day read
       // (it goes to the chain) answering after a switch to Golazos put All Day's
       // rows — or its "no collection on chain" — under the Golazos tab.
       const ticket = ++pickerSeq.current
-      setPicker({ kind: "loading" })
+      if (!quiet) setPicker({ kind: "loading" })
       const r = await call(`${api}?picker=1&collection=${encodeURIComponent(collection)}&q=${encodeURIComponent(query)}`)
       if (ticket !== pickerSeq.current) return
-      if (!r.ok || !r.body?.picker) setPicker({ kind: "error", error: errorOf(r) })
-      else setPicker({ kind: "ok", result: r.body.picker as PickerResult })
+      if (!r.ok || !r.body?.picker) {
+        if (!quiet) setPicker({ kind: "error", error: errorOf(r) })
+      } else setPicker({ kind: "ok", result: r.body.picker as PickerResult })
     },
     [api],
   )
@@ -480,9 +482,13 @@ function MySide({
                   </p>
                 ) : picker.kind === "ok" ? (
                   !picker.result.indexed ? (
-                    <p style={muted}>
-                      RPC hasn&apos;t indexed that account yet. Add it on your <Link href="/dashboard">dashboard</Link> first, then come back.
-                    </p>
+                    picker.result.index_state === "empty" ? (
+                      <p style={muted}>RPC&apos;s last read of this account found no {SWAP_COLLECTIONS.find((c) => c.slug === coll)?.label ?? ""} Moments.</p>
+                    ) : side.source && picker.result.index_state !== "unknown" ? (
+                      <FirstWalletRead key={side.source} wallet={side.source} what="Your Moments" onLook={() => void openPicker(q, coll, true)} />
+                    ) : (
+                      <p style={muted}>RPC holds no Moments for this account, and couldn&apos;t check when it was last read. Try again in a minute.</p>
+                    )
                   ) : picker.result.no_collection ? (
                     <p style={muted}>This account has no {SWAP_COLLECTIONS.find((c) => c.slug === coll)?.label ?? ""} collection on chain, so it has nothing of that kind to give.</p>
                   ) : picker.result.rows.length === 0 ? (

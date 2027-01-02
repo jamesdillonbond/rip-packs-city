@@ -68,6 +68,7 @@ import {
 import { assertSealTx } from "@/lib/trade-room/seal-tx"
 import { chainUnavailable, checkReceivable, checkRoomPicks, EXECUTE_CLOSED_MESSAGE, executionOpen, planRoom, verifyRoom } from "@/lib/trade-room/execute"
 import { assertSignableMatchesRoom } from "@/lib/trade-room/relay-guard"
+import { readCollectionScanState } from "@/lib/insights/squeeze-check"
 import { pickItems, readChainPicker, readPickedRows, readPicker, withLiveLocks, TOP_SHOT_COLLECTION_ID, type PickerResult } from "@/lib/trade-room/holdings"
 import { holdingsReader, idsReader, readCanReceive, type Pick } from "@/lib/trade-room/multi-plan"
 import { MULTI_SWAP_CADENCE, swapCollection, swapCollectionByDbSlug, SWAP_COLLECTIONS, type SwapSlug } from "@/lib/trade-room/multi-swap-cadence"
@@ -254,12 +255,12 @@ export async function GET(req: NextRequest, ctx: Ctx) {
           return json({ picker: await readChainPicker(supabaseAdmin, side.source, sp.get("q"), other, idsReader(other)) })
         } catch (e) {
           console.error(`[trade-room] chain picker failed (${other}): ${e instanceof Error ? e.message : String(e)}`)
-          return json({ picker: { ...(await readPicker(supabaseAdmin, side.source, sp.get("q"), other)), lock_state: "cached" } })
+          return json({ picker: await withScanState({ ...(await readPicker(supabaseAdmin, side.source, sp.get("q"), other)), lock_state: "cached" }, side.source, other) })
         }
       }
       const picker = await withLiveLocks(await readPicker(supabaseAdmin, side.source, sp.get("q"), "nba-top-shot"), side.source, holdingsReader("nba-top-shot"), undefined, readTopShotListed)
       if (picker.lock_state === "live") after(() => healLockCache(side.source as string, picker))
-      return json({ picker })
+      return json({ picker: await withScanState(picker, side.source, "nba-top-shot") })
     }
     // a stranger may look at an open room (that is how they join); a finished or full
     // room they are not part of is not theirs to read
@@ -268,6 +269,12 @@ export async function GET(req: NextRequest, ctx: Ctx) {
   } catch (e) {
     return failure(e, "GET")
   }
+}
+
+/** None stored: never read, or read and holding none? Only the first is worth starting a read for. */
+async function withScanState(picker: PickerResult, source: string, slug: SwapSlug): Promise<PickerResult> {
+  const col = picker.indexed ? null : swapCollection(slug)
+  return col ? { ...picker, index_state: (await readCollectionScanState(supabaseAdmin, source, col.collectionId, "api/trade-room")).index_state } : picker
 }
 
 /** Write a LIVE picker lock read back to wmc through the lock-check lane's own writer (stamps

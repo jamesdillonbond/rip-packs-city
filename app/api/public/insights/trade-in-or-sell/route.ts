@@ -26,6 +26,7 @@ import { supabaseAdmin as supabase } from "@/lib/supabase"
 import { boundedRead } from "@/lib/api/bounded-read"
 import { boardUnavailable } from "@/lib/insights/board-error"
 import { normalizeFlowAddress } from "@/lib/address"
+import { readCollectionScanState } from "@/lib/insights/squeeze-check"
 import { resolveTopShotUsernameCacheAware, type ResolveOutcome } from "@/lib/chains/flow/topshot-username-resolve"
 import {
   fetchTradeInOrSell,
@@ -35,6 +36,7 @@ import {
   type TradeInOrSell,
 } from "@/lib/insights/trade-in-or-sell"
 
+const TOPSHOT_ID = "95f28a17-224a-4025-96ad-adf8a4c63bfd"
 const USERNAME = /^@?[A-Za-z0-9_.-]{2,40}$/
 
 /** A failed username lookup in the shape lib/api-error.ts classifies as a retryable upstream outage (503). */
@@ -95,6 +97,8 @@ export async function GET(req: NextRequest) {
   // Without Top Shot's fee on record there is no honest sale figure: fail the read rather than publish one.
   if (TOPSHOT_SELLER_FEE_PCT == null) return boardUnavailable(new Error("Top Shot seller fee not on record"), "insights/trade-in-or-sell")
   const rows = scoreAndSort(w.rows)
+  // None stored: never read, or read and holding none? Only the first is worth starting a read for.
+  const index_state = w.moments > 0 ? "indexed" : (await readCollectionScanState(supabase, w.wallet, TOPSHOT_ID, "insights/trade-in-or-sell")).index_state
 
   const elapsedMs = Date.now() - startedAt
   console.log(`[public/insights/trade-in-or-sell] editions=${w.editions} compared=${w.editions_compared} returned=${rows.length} elapsedMs=${elapsedMs}`)
@@ -106,6 +110,7 @@ export async function GET(req: NextRequest) {
       wallet: w.wallet,
       username,
       moments: w.moments,
+      index_state,
       editions: w.editions,
       editions_compared: w.editions_compared,
       editions_no_ask: w.editions_no_ask,

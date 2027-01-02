@@ -145,23 +145,36 @@ describe("TradeInOrSellClient", () => {
     await waitFor(() => expect(screen.getByTestId("tios-error")).toBeTruthy())
   })
 
-  it("queues a never-indexed wallet and offers to check again, never 'holds nothing'", async () => {
-    answers[API + W] = { status: 200, body: body([], { moments: 0, editions: 0 }) }
+  it("a wallet RPC holds nothing for is read there and then, and its Moments come in by themselves", async () => {
+    answers[API + W] = { status: 200, body: body([], { moments: 0, editions: 0, index_state: "not_indexed" }) }
     answers["/api/public/queue-wallet"] = { status: 202, body: { queued: true } }
     render(<TradeInOrSellClient />)
     submit(W)
-    await waitFor(() => expect(screen.getByTestId("tios-not-indexed").textContent).toMatch(/being read now/))
+    await waitFor(() => expect(screen.getByTestId("first-wallet-read").textContent).toMatch(/Your Moments appear here by themselves/))
     expect(urls).toContain("/api/public/queue-wallet")
-    fireEvent.click(screen.getByText("Check again"))
-    await waitFor(() => expect(urls.filter((u) => u === API + W)).toHaveLength(2))
+    expect(document.body.textContent).not.toMatch(/found no|holds no|Check again/)
+    answers[API + W] = { status: 200, body: body([raw()]) }
+    await waitFor(() => expect(screen.getByTestId("tios-result")).toBeTruthy(), { timeout: 9000 }) // no tap
+    expect(screen.queryByTestId("first-wallet-read")).toBeNull()
+  }, 15_000)
+
+  it("a wallet read and holding none says so, and starts nothing; one we could not check claims neither", async () => {
+    answers[API + W] = { status: 200, body: body([], { moments: 0, editions: 0, index_state: "empty" }) }
+    render(<TradeInOrSellClient />)
+    submit(W)
+    await waitFor(() => expect(screen.getByTestId("tios-none-held").textContent).toMatch(/last read of .* found no Top Shot Moments/))
+    expect(screen.queryByTestId("first-wallet-read")).toBeNull()
+    answers[API + W] = { status: 200, body: body([], { moments: 0, editions: 0, index_state: "unknown" }) }
+    submit(W)
+    await waitFor(() => expect(screen.getByTestId("tios-none-held").textContent).toMatch(/couldn't check/))
   })
 
-  it("says indexing could not start when the queue refuses", async () => {
-    answers[API + W] = { status: 200, body: body([], { moments: 0, editions: 0 }) }
+  it("says the read could not start when the queue refuses", async () => {
+    answers[API + W] = { status: 200, body: body([], { moments: 0, editions: 0, index_state: "not_indexed" }) }
     answers["/api/public/queue-wallet"] = { status: 429, body: { queued: false } }
     render(<TradeInOrSellClient />)
     submit(W)
-    await waitFor(() => expect(screen.getByTestId("tios-not-indexed").textContent).toMatch(/couldn't be started/))
+    await waitFor(() => expect(screen.getByTestId("first-wallet-read").textContent).toMatch(/couldn’t start reading it just now/))
   })
 
   it("?wallet= pre-runs the tool, and a signed-in reader gets a button for their own wallet (nothing runs on its own)", async () => {

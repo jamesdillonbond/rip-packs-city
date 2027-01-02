@@ -210,7 +210,7 @@ describe("TeamChecklist", () => {
       // Settle the restore-wallet effect + initial load + the indexing effect; the
       // banner is shown while polling.
       await act(async () => { await vi.advanceTimersByTimeAsync(1) })
-      expect(queryByText(/Indexing your collection/)).toBeTruthy()
+      expect(queryByText(/reading this wallet now/)).toBeTruthy()
 
       // Drive the 6-poll budget (MAX_INDEX_POLLS × INDEX_POLL_MS = 6 × 12s) to exhaustion,
       // one poll per step so React can flush the effect that schedules the next timer.
@@ -219,7 +219,7 @@ describe("TeamChecklist", () => {
       }
 
       // Banner is gone — the flag no longer sticks true after the budget runs out.
-      expect(queryByText(/Indexing your collection/)).toBeNull()
+      expect(queryByText(/reading this wallet now/)).toBeNull()
     } finally {
       vi.useRealTimers()
     }
@@ -504,7 +504,7 @@ describe("TeamChecklist", () => {
     fetchMock = routeFetch({ checklist: () => res(true, [tile]), progress: () => res(true, { ...ownedProgress, wallet_cached: false }), me: signedIn(OWN) })
     vi.stubGlobal("fetch", fetchMock)
     const { findByText, container } = render(<TeamChecklist collectionUrlSlug="nba-top-shot" teamSlug="blazers" />)
-    await findByText(/Indexing your collection/)
+    await findByText(/reading this wallet now/)
     expect(container.textContent).not.toMatch(/Tracking/i)
   })
 
