@@ -1410,9 +1410,10 @@ export interface ListingsStatus {
   openWithAge: number | null
 }
 
-export async function readListingsStatus(): Promise<Read<ListingsStatus>> {
+/** `timeoutMs`: how long to wait for the answer; the kept copy waits longer than a page would (lib/flow-items/mfl-listings-kept.ts). */
+export async function readListingsStatus(timeoutMs?: number): Promise<Read<ListingsStatus>> {
   try {
-    const { data, error } = await boundedRead(db.rpc("get_mfl_listings_status", { p_max_age_hours: LISTINGS_MAX_AGE_HOURS }), "flow-items/listings-status")
+    const { data, error } = await boundedRead(db.rpc("get_mfl_listings_status", { p_max_age_hours: LISTINGS_MAX_AGE_HOURS }), "flow-items/listings-status", timeoutMs)
     if (error || !data || typeof data !== "object") return { ok: false, error: String(error?.message ?? "no data") }
     const d = data as Record<string, unknown>
     const recent = d.walk_is_recent === true
@@ -1459,7 +1460,7 @@ export interface ListingBoardQuery {
 }
 
 /** Open listings priced under the middle half of what similar Players sold for; `matched` counts all that qualify. */
-export async function readListingBoard(q: ListingBoardQuery = {}): Promise<Read<{ rows: ListingBoardRow[]; matched: number }>> {
+export async function readListingBoard(q: ListingBoardQuery = {}, timeoutMs?: number): Promise<Read<{ rows: ListingBoardRow[]; matched: number }>> {
   try {
     const { data, error } = await boundedRead(
       db.rpc("get_mfl_listing_board_v2", {
@@ -1471,6 +1472,7 @@ export async function readListingBoard(q: ListingBoardQuery = {}): Promise<Read<
         p_max_age_hours: LISTINGS_MAX_AGE_HOURS,
       }),
       "flow-items/listing-board",
+      timeoutMs,
     )
     if (error || !Array.isArray(data)) return { ok: false, error: String(error?.message ?? "no data") }
     const rows = data as Array<Record<string, unknown>>

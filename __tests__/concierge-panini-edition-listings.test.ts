@@ -72,8 +72,7 @@ function install(board: unknown, serials: unknown = { data: [], error: null }) {
     editions: { data: [EDITION], error: null },
     fmv_current: { data: [{ fmv_usd: 120, confidence: "HIGH", edition_id: "ed-estevao" }], error: null },
     panini_market_board: board as never,
-    // fetchPaniniEditionSerials reads listed serials, then reported last sales.
-    panini_card_serials: [serials, { data: [], error: null }] as never,
+    panini_card_serials: serials as never,
   }).fixture
 }
 

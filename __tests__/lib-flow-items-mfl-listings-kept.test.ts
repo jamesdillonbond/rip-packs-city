@@ -138,6 +138,21 @@ describe("the Market's unfiltered listings panel is kept between renders", () =>
     ])
   })
 
+  it("the kept read waits for an answer the page's own 8 s would have thrown away; an unkept query does not", async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(T0)
+    const slow = <V,>(v: V, ms: number) => new Promise<V>((r) => setTimeout(() => r(v), ms))
+    h.rpc.mockImplementation((fn: string) => (fn === "get_mfl_listings_status" ? Promise.resolve(statusRow(T0 - HOUR)) : slow({ data: [boardRow(9)], error: null }, 12_000)))
+    const m = await load()
+    const kept = m.readMflListings(UNFILTERED)
+    await vi.advanceTimersByTimeAsync(12_100)
+    expect((await kept).board?.ok).toBe(true)
+
+    const filtered = m.readMflListings({ minOverall: 80, maxOverall: null, maxAge: 28 })
+    await vi.advanceTimersByTimeAsync(12_100)
+    expect((await filtered).board?.ok).toBe(false)
+  })
+
   it("each of the two views has its own kept answer", async () => {
     h.rpc.mockImplementation(async (fn: string, a: { p_max_age: number | null }) =>
       fn === "get_mfl_listings_status" ? statusRow(T0 - HOUR) : { data: [boardRow(a.p_max_age === null ? 2 : 1)], error: null })

@@ -160,6 +160,54 @@ describe("wmc-fmv-populate — full tick + degradation", () => {
   })
 })
 
+describe("wmc-fmv-populate — the image fill runs in batches", () => {
+  const TIMEOUT = { data: null, error: { message: "canceling statement due to statement timeout" } }
+  const run = async (image: unknown, query = "?collection=nfl-all-day") => {
+    const spy = install({ "rpc:populate_wmc_image": image as never })
+    await POST(req(query))
+    await runDeferred()
+    const limits = spy.rpcCalls.filter((c) => c.name === "populate_wmc_image").map((c) => (c.args as any).p_limit)
+    const extra = (logsFor("wmc-fmv-populate", spy.rpcCalls).at(-1)?.args as any).p_extra
+    return { limits, extra }
+  }
+
+  it("asks again while batches come back full, stops at a short one, and logs the sum", async () => {
+    const { limits, extra } = await run([{ data: 3000, error: null }, { data: 3000, error: null }, { data: 41, error: null }])
+    expect(limits).toEqual([3000, 3000, 3000])
+    expect(extra).toMatchObject({ rows_imaged: 6041, image_error: null, image_limit: 3000 })
+  })
+
+  it("keeps what finished when a later batch runs out of time, and does not run that batch again", async () => {
+    const { limits, extra } = await run([{ data: 3000, error: null }, TIMEOUT, { data: 3000, error: null }])
+    expect(limits).toHaveLength(2)
+    expect(extra.rows_imaged).toBe(3000)
+    expect(extra.image_error).toMatch(/statement timeout/)
+  })
+
+  it("still tries a batch again after a lost lock", async () => {
+    const { limits, extra } = await run([{ data: null, error: { message: "deadlock detected" } }, { data: 7, error: null }])
+    expect(limits).toHaveLength(2)
+    expect(extra).toMatchObject({ rows_imaged: 7, image_error: null })
+  })
+
+  it("stops on the clock when every batch is full", async () => {
+    let now = 1_800_000_000_000
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => (now += 15_000))
+    try {
+      const { limits } = await run({ data: 3000, error: null })
+      expect(limits.length).toBeGreaterThan(1)
+      expect(limits.length).toBeLessThan(6)
+    } finally {
+      clock.mockRestore()
+    }
+  })
+
+  it("?force=true stays one call: a forced row never leaves the set, so a loop would not end", async () => {
+    const { limits } = await run({ data: 50000, error: null }, "?collection=nfl-all-day&force=true")
+    expect(limits).toEqual([50000])
+  })
+})
+
 describe("wmc-fmv-populate — guards", () => {
   it("400s an unknown collection slug and runs nothing", async () => {
     install({})

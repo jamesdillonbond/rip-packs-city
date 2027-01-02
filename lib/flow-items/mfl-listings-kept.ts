@@ -73,6 +73,12 @@ import {
 export const LISTINGS_KEEP_SECONDS = 1800
 export const LISTINGS_MAX_AGE_MS = 60 * 60_000
 export const LISTINGS_LAST_ANSWER_MS = 6 * 60 * 60_000
+/**
+ * 2027-01-01: how long a kept read waits. It runs behind the request while a kept answer is served, twice an hour, and
+ * finds its pages gone from memory: 12 calls in the 24 h to 2:30 PM PT took 8.3 to 12.1 s and DID answer, after
+ * the page's own 8 s limit had thrown that answer away. A query outside the two kept views keeps the 8 s.
+ */
+export const LISTINGS_KEPT_READ_MS = 15_000
 /** The rows the Market asks for, kept or not. */
 export const LISTINGS_ROWS = 50
 
@@ -112,10 +118,10 @@ interface KeptListings {
 
 /** `key` only ever comes from listingsKeyFor: one of the two views. */
 async function readListingsOrThrow(key: string): Promise<KeptListings> {
-  const st = await readListingsStatus()
+  const st = await readListingsStatus(LISTINGS_KEPT_READ_MS)
   if (!st.ok) throw new Error(st.error)
   if (!st.value.walkIsRecent) return { status: st.value, board: null, readAt: Date.now() }
-  const b = await readListingBoard({ minOverall: null, maxOverall: null, maxAge: maxAgeOf(key as ListingsKey), limit: LISTINGS_ROWS })
+  const b = await readListingBoard({ minOverall: null, maxOverall: null, maxAge: maxAgeOf(key as ListingsKey), limit: LISTINGS_ROWS }, LISTINGS_KEPT_READ_MS)
   if (!b.ok) throw new Error(b.error)
   return { status: st.value, board: b.value, readAt: Date.now() }
 }

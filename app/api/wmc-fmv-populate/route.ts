@@ -15,7 +15,7 @@ import { tokenMatches } from "@/lib/auth/bearer-secret"
 //      Golazos/UFC) and pinnacle_editions.thumbnail_url (Pinnacle, http-only)
 //      into wmc.image_url so /share + get_wallet_collection_snapshot render
 //      real tiles. NULL-only here; image_url was never populated before, so
-//      there's a large one-time backlog draining at IMAGE_LIMIT/collection/tick
+//      there's a large one-time backlog draining in IMAGE_BATCH-row batches
 //      (backed by the partial index idx_wmc_image_url_null).
 // An image failure is isolated — it's recorded in pipeline_runs.extra and does
 // not flip the FMV path's ok flag.
@@ -44,10 +44,16 @@ export const dynamic = "force-dynamic"
 const TOKEN = process.env.INGEST_SECRET_TOKEN ?? ""
 const PIPELINE_NAME = "wmc-fmv-populate"
 
-// populate_wmc_image NULL-only chunk. 50k is the verified-safe ceiling — larger
-// limits time out on the unindexed-tail join (idx_wmc_image_url_null covers the
-// NULL scan). force mode is reserved for ad-hoc remediation, not the cron.
+// populate_wmc_image, one call in force mode (ad-hoc remediation, not the cron).
 const IMAGE_LIMIT = 50000
+
+// The NULL-only image fill runs in batches, each its own transaction (2027-01-01). It used to ask for IMAGE_LIMIT
+// rows in one statement: on a slow disk about 12,600 new All Day rows passed the function's 120 s limit, all of it was
+// rolled back, and the retry did the same work again, three times per tick (364 s and 365 s for 0 rows at 1:28 and
+// 1:38 PM PT 01-01, past this route's maxDuration). A finished batch is kept whatever happens to the next one. A batch
+// that comes back short means nothing more is fillable now (or a writer holds it; the next tick takes those).
+const IMAGE_BATCH = 3000
+const IMAGE_BUDGET_MS = 60_000
 
 // Window for the FMV-drift refresh. The cron fires ~every 20min; 30 absorbs a
 // missed tick without over-scanning. refresh_wmc_fmv_changed is budget-bounded
@@ -74,15 +80,19 @@ type CollectionRunResult = {
 const TRANSIENT_RPC_RE =
   /lock timeout|deadlock|statement timeout|connection pool|upstream request timeout|timed out|timeout/i
 
+// For the image batches: a batch that ran out of time is left for the next tick, not run again at the same size.
+const LOCK_OR_POOL_RE = /lock timeout|deadlock|connection pool/i
+
 async function rpcWithRetry(
   makeCall: () => PromiseLike<{ data: unknown; error: { message: string } | null }>,
-  attempts = 3
+  attempts = 3,
+  transient: RegExp = TRANSIENT_RPC_RE
 ): Promise<{ data: unknown; error: { message: string } | null }> {
   let last: { data: unknown; error: { message: string } | null } = { data: null, error: null }
   for (let i = 0; i < attempts; i++) {
     last = await makeCall()
     if (!last.error) return last
-    const isTransient = TRANSIENT_RPC_RE.test(last.error.message ?? "")
+    const isTransient = transient.test(last.error.message ?? "")
     if (i === attempts - 1 || !isTransient) return last
     const backoffMs = 300 * (i + 1) + Math.floor(Math.random() * 400)
     await new Promise((r) => setTimeout(r, backoffMs))
@@ -125,23 +135,32 @@ async function runOne(
   }
 
   // Denormalize edition art into wmc.image_url so /share + the collection
-  // snapshot render real tiles, not placeholders. NULL-only by default; the
-  // backlog (~1.4M rows at wire-up) drains ~IMAGE_LIMIT/collection/tick.
-  // Failures here don't fail the FMV path — they're logged into extra.
+  // snapshot render real tiles, not placeholders. NULL-only by default, in
+  // batches (see IMAGE_BATCH). Failures here don't fail the FMV path — they're
+  // logged into extra, beside the rows the finished batches did fill.
   let imageError: string | null = null
   try {
-    const { data, error } = await rpcWithRetry(() =>
-      (supabaseAdmin as any).rpc("populate_wmc_image", {
-        p_collection_id: collectionUuid,
-        p_force: force,
-        p_limit: IMAGE_LIMIT,
-      })
-    )
-    if (error) {
-      imageError = error.message
-      console.log(`[wmc-fmv-populate] ${slug} image rpc error: ${error.message}`)
-    } else {
-      rowsImaged = Number(data ?? 0) || 0
+    const batch = force ? IMAGE_LIMIT : IMAGE_BATCH
+    const imageStart = Date.now()
+    for (;;) {
+      const { data, error } = await rpcWithRetry(
+        () =>
+          (supabaseAdmin as any).rpc("populate_wmc_image", {
+            p_collection_id: collectionUuid,
+            p_force: force,
+            p_limit: batch,
+          }),
+        3,
+        LOCK_OR_POOL_RE
+      )
+      if (error) {
+        imageError = error.message
+        console.log(`[wmc-fmv-populate] ${slug} image rpc error: ${error.message}`)
+        break
+      }
+      const filled = Number(data ?? 0) || 0
+      rowsImaged += filled
+      if (force || filled < batch || Date.now() - imageStart >= IMAGE_BUDGET_MS) break
     }
   } catch (e) {
     imageError = e instanceof Error ? e.message : String(e)
@@ -167,7 +186,7 @@ async function runOne(
         collection_uuid: collectionUuid,
         force,
         limit,
-        image_limit: IMAGE_LIMIT,
+        image_limit: force ? IMAGE_LIMIT : IMAGE_BATCH,
       },
     })
   } catch (e) {

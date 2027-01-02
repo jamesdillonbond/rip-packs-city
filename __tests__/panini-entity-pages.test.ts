@@ -101,21 +101,25 @@ describe("fetchPaniniEditionSales — history + measured coverage", () => {
   })
   it("rows map newest-first with #1 / perfect flags; a failed coverage read is null, never 'complete'", async () => {
     const db = fakeDb({
-      panini_sales: [
-        { data: [{ sku: "p__10_10", sold_at: "2026-09-28T00:00:00Z", amount_usd: "50" }, { sku: "p__1_10", sold_at: "2026-09-27T00:00:00Z", amount_usd: 900 }], error: null },
-        { data: null, error: null },
-      ],
+      panini_sales: { data: [{ sku: "p__10_10", sold_at: "2026-09-28T00:00:00Z", amount_usd: "50" }, { sku: "p__1_10", sold_at: "2026-09-27T00:00:00Z", amount_usd: 900 }], error: null, count: 231 } as never,
       panini_sales_reads: { data: null, error: { message: "boom" } },
       panini_card_serials: { data: [{ sku: "p__1_10" }], error: null },
     })
     const out = await fetchPaniniEditionSales("p", db)
     expect(out.sales?.map((x) => [x.serial, x.amountUsd, x.flags])).toEqual([[10, 50, ["last_mint"]], [1, 900, ["#1", "jersey"]]])
     expect(out.coverage).toBeNull()
+    // The total comes with the rows, in one request: the sales on record, not the rows read.
+    expect(out.totalOnRecord).toBe(231)
   })
   it("a failed sales read is null — never 'no sales'", async () => {
     const out = await fetchPaniniEditionSales("p", fakeDb({ panini_sales: { data: null, error: { message: "x" } }, panini_sales_reads: { data: [], error: null } }))
     expect(out.sales).toBeNull()
+    expect(out.totalOnRecord).toBeNull()
     expect(out.coverage).toEqual({ kind: "unread" })
+  })
+  it("rows without a count leave the total unknown, never 0", async () => {
+    const out = await fetchPaniniEditionSales("p", fakeDb({ panini_sales: { data: [], error: null }, panini_sales_reads: { data: [], error: null } }))
+    expect(out).toMatchObject({ sales: [], totalOnRecord: null })
   })
 })
 
@@ -174,16 +178,19 @@ describe("fetchPaniniPlayerSales — a player's sales across editions", () => {
 })
 
 describe("fetchPaniniEditionSerials — a failed list is null, an empty list is []", () => {
-  it("failed reads are null, per list", async () => {
-    const db = fakeDb({ panini_card_serials: [{ data: null, error: { message: "boom" } }, { data: [], error: null }] })
-    expect(await fetchPaniniEditionSerials("packcard-1", db)).toEqual({ listed: null, sales: [] })
+  it("a failed read is null, an empty one is [], and each is ONE request", async () => {
+    const asked: string[] = []
+    const counting = (res: Res) => { const db = fakeDb({ panini_card_serials: res }); return { ...db, from: (t: string) => { asked.push(t); return db.from(t) } } }
+    expect(await fetchPaniniEditionSerials("packcard-1", counting({ data: null, error: { message: "boom" } }))).toEqual({ listed: null })
+    expect(await fetchPaniniEditionSerials("packcard-1", counting({ data: [], error: null }))).toEqual({ listed: [] })
+    // 2027-01-01: a second read here (each serial's last sale) ran on every render and nothing used it.
+    expect(asked).toEqual(["panini_card_serials", "panini_card_serials"])
   })
   it("control: rows map, flags named in the shared vocabulary", async () => {
     const row = { serial_number: 1, mint_cap: 10, price_usd: "99", captured_at: "2026-09-27T00:00:00Z", last_sale_usd: null, last_sale_at: null, is_number_one: true, is_jersey_mint: false, is_perfect_mint: true }
-    const db = fakeDb({ panini_card_serials: [{ data: [row], error: null }, { data: [], error: null }] })
+    const db = fakeDb({ panini_card_serials: { data: [row], error: null } })
     const out = await fetchPaniniEditionSerials("packcard-1", db)
     expect(out.listed?.[0]).toMatchObject({ serial: 1, mintCap: 10, askUsd: 99, flags: ["#1", "last_mint"] })
-    expect(out.sales).toEqual([])
   })
   it("a missing number is null, never 0", () => {
     expect(toSerialRow({ serial_number: null, price_usd: "", last_sale_usd: undefined })).toMatchObject({ serial: null, askUsd: null, lastSaleUsd: null })

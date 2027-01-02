@@ -1871,7 +1871,7 @@ async function EditionBottomSections({
     (isPanini && detail.external_id
       ? fetchPaniniEditionSerials(detail.external_id)
       : Promise.resolve(null)
-    ).catch(() => ({ listed: null, sales: null })),
+    ).catch(() => ({ listed: null })),
     // Every sale on record for the edition, with how complete it is (panini_sales, 2026-09-28).
     (isPanini && detail.external_id
       ? fetchPaniniEditionSales(detail.external_id)
@@ -1921,7 +1921,7 @@ async function EditionBottomSections({
           Offers is the live standing-bid list from get_edition_offers. */}
       {isPanini ? (
         <PaniniEditionMarketSection
-          serials={paniniSerials ?? { listed: null, sales: null }}
+          serials={paniniSerials ?? { listed: null }}
           history={paniniSales ?? { sales: null, totalOnRecord: null, coverage: null }}
         />
       ) : null}
@@ -2581,7 +2581,7 @@ function PaniniEditionMarketSection({
   serials,
   history,
 }: {
-  serials: { listed: PaniniSerialRow[] | null; sales: PaniniSerialRow[] | null }
+  serials: { listed: PaniniSerialRow[] | null }
   history: PaniniEditionSales
 }) {
   const summary = summarizeEditionSales(history)

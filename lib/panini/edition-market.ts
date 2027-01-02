@@ -25,7 +25,6 @@ import { withQueryDeadline } from "@/lib/analytics/rpc-with-retry"
 
 export const PANINI_ASK_CONFIRMED_DAYS = 7
 const LISTED_LIMIT = 25
-const SALES_LIMIT = 10
 
 export interface PaniniEditionAsk {
   lowAskUsd: number | null
@@ -105,40 +104,29 @@ export async function fetchPaniniEditionAsk(
   }
 }
 
-/** Listed serials with a confirmed ask (cheapest first) and the most recent reported last sales. */
+/**
+ * Listed serials with a confirmed ask, cheapest first. `null` = the read failed; `[]` = nothing listed.
+ * (Until 2027-01-01 this also read each serial's last sale. Nothing used that list after panini_sales arrived, and it
+ * ran on every render: about 11,000 requests an hour.)
+ */
 export async function fetchPaniniEditionSerials(
   externalId: string,
   db: any = supabaseAdmin, // eslint-disable-line @typescript-eslint/no-explicit-any
-): Promise<{ listed: PaniniSerialRow[] | null; sales: PaniniSerialRow[] | null }> {
+): Promise<{ listed: PaniniSerialRow[] | null }> {
   const since = new Date(Date.now() - PANINI_ASK_CONFIRMED_DAYS * 86_400_000).toISOString()
-  const [listedRes, salesRes] = await Promise.all([
-    withQueryDeadline<RawRows>(
-      db.from("panini_card_serials").select(SERIAL_COLS)
-        .eq("edition_external_id", externalId)
-        .eq("is_listed", true)
-        .gt("price_usd", 0)
-        .gte("captured_at", since)
-        .order("price_usd", { ascending: true })
-        .order("serial_number", { ascending: true })
-        .limit(LISTED_LIMIT),
-      "edition/panini-listed",
-      apiReadTimeoutMs(),
-    ).catch((e: unknown) => ({ data: null, error: e })),
-    withQueryDeadline<RawRows>(
-      db.from("panini_card_serials").select(SERIAL_COLS)
-        .eq("edition_external_id", externalId)
-        .not("last_sale_at", "is", null)
-        .order("last_sale_at", { ascending: false })
-        .order("serial_number", { ascending: true })
-        .limit(SALES_LIMIT),
-      "edition/panini-sales",
-      apiReadTimeoutMs(),
-    ).catch((e: unknown) => ({ data: null, error: e })),
-  ])
-  return {
-    listed: listedRes.error ? null : ((listedRes.data ?? []) as Record<string, unknown>[]).map(toSerialRow),
-    sales: salesRes.error ? null : ((salesRes.data ?? []) as Record<string, unknown>[]).map(toSerialRow),
-  }
+  const listedRes = await withQueryDeadline<RawRows>(
+    db.from("panini_card_serials").select(SERIAL_COLS)
+      .eq("edition_external_id", externalId)
+      .eq("is_listed", true)
+      .gt("price_usd", 0)
+      .gte("captured_at", since)
+      .order("price_usd", { ascending: true })
+      .order("serial_number", { ascending: true })
+      .limit(LISTED_LIMIT),
+    "edition/panini-listed",
+    apiReadTimeoutMs(),
+  ).catch((e: unknown) => ({ data: null, error: e }))
+  return { listed: listedRes.error ? null : ((listedRes.data ?? []) as Record<string, unknown>[]).map(toSerialRow) }
 }
 
 // ── Sales history (2026-09-28) ──────────────────────────────────────────────
@@ -196,9 +184,10 @@ export async function fetchPaniniEditionSales(
   externalId: string,
   db: any = supabaseAdmin, // eslint-disable-line @typescript-eslint/no-explicit-any
 ): Promise<PaniniEditionSales> {
-  const [salesRes, countRes, readRes] = await Promise.all([
+  // The newest sales and how many there are in one request (2027-01-01; the count was a second request, same filter).
+  const [salesRes, readRes] = await Promise.all([
     withQueryDeadline<RawRows>(
-      db.from("panini_sales").select("sku,sold_at,amount_usd")
+      db.from("panini_sales").select("sku,sold_at,amount_usd", { count: "exact" })
         .eq("edition_external_id", externalId)
         .order("sold_at", { ascending: false })
         .order("sku", { ascending: true })
@@ -206,11 +195,6 @@ export async function fetchPaniniEditionSales(
       "edition/panini-sales-history",
       apiReadTimeoutMs(),
     ).catch((e: unknown) => ({ data: null, error: e })),
-    withQueryDeadline<RawRows>(
-      db.from("panini_sales").select("sku", { count: "exact", head: true }).eq("edition_external_id", externalId),
-      "edition/panini-sales-count",
-      apiReadTimeoutMs(),
-    ).catch((e: unknown) => ({ data: null, error: e, count: null })),
     withQueryDeadline<RawRows>(
       db.from("panini_sales_reads").select("complete_since,last_recent_read_at").eq("edition_external_id", externalId).limit(1),
       "edition/panini-sales-reads",
@@ -250,8 +234,8 @@ export async function fetchPaniniEditionSales(
       }
     }
   }
-  const countRaw = (countRes as { count?: unknown }).count
-  const totalOnRecord = countRes.error || typeof countRaw !== "number" ? null : countRaw
+  const countRaw = (salesRes as { count?: unknown }).count
+  const totalOnRecord = salesRes.error || typeof countRaw !== "number" ? null : countRaw
   const coverage = readRes.error ? null : coverageOf(((readRes.data ?? []) as Record<string, unknown>[])[0])
   return { sales, totalOnRecord, coverage }
 }
