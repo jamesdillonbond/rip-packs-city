@@ -77,7 +77,7 @@ describe("SniperStatsBar", () => {
   // over rows marked +4,681%. Assert the ABSENCE of the deal/discount claims.
   it("an all-asks board counts listed asks and claims no deals, hot or discount", () => {
     const { container } = render(
-      <SniperStatsBar stats={{ total: 463, hot: 0, badge: 0, special: 0, avgDiscount: 0, asks: 463 }} lastRefreshed={null} feedState="ok" />
+      <SniperStatsBar stats={{ total: 463, hot: 0, avgDiscount: 0, asks: 463 }} lastRefreshed={null} feedState="ok" />
     )
     const txt = container.textContent!
     expect(txt).toMatch(/463\s*listed asks/)
@@ -88,7 +88,7 @@ describe("SniperStatsBar", () => {
 
   it("a board with some non-ask rows keeps the deal summary", () => {
     const { container } = render(
-      <SniperStatsBar stats={{ total: 10, hot: 2, badge: 0, special: 0, avgDiscount: 30, asks: 4 }} lastRefreshed={null} feedState="ok" />
+      <SniperStatsBar stats={{ total: 10, hot: 2, avgDiscount: 30, asks: 4 }} lastRefreshed={null} feedState="ok" />
     )
     const txt = container.textContent!
     expect(txt).toMatch(/10\s*deals/)
@@ -101,7 +101,7 @@ describe("SniperStatsBar", () => {
   // tier median. With the fallback active it counts those rows and makes no FMV claims.
   it("with the tier-median fallback active, counts its deals and claims no FMV hot/avg", () => {
     const { container } = render(
-      <SniperStatsBar stats={stats({ total: 0, hot: 0, badge: 0, special: 0, avgDiscount: 0 })} lastRefreshed={null} feedState="ok" relative={{ state: "ok", count: 50 }} />
+      <SniperStatsBar stats={stats({ total: 0, hot: 0, avgDiscount: 0 })} lastRefreshed={null} feedState="ok" relative={{ state: "ok", count: 50 }} />
     )
     const txt = container.textContent!
     expect(txt).toMatch(/50\s*editions asked under their tier's median/)
@@ -115,7 +115,7 @@ describe("SniperStatsBar", () => {
   // bar read "50 tier-median deals". A full page is a lower bound, so it reads "50+".
   it("a FULL page of tier-median deals is a lower bound: it reads N+, never N", () => {
     const { container } = render(
-      <SniperStatsBar stats={stats({ total: 0, hot: 0, badge: 0, special: 0, avgDiscount: 0 })} lastRefreshed={null} feedState="ok" relative={{ state: "ok", count: 50, capped: true }} />
+      <SniperStatsBar stats={stats({ total: 0, hot: 0, avgDiscount: 0 })} lastRefreshed={null} feedState="ok" relative={{ state: "ok", count: 50, capped: true }} />
     )
     const txt = container.textContent!
     expect(txt).toMatch(/50\+\s*editions asked under/)
@@ -125,7 +125,7 @@ describe("SniperStatsBar", () => {
   it("while the tier-median read is loading or failed, states no count", () => {
     for (const state of ["loading", "failed"] as const) {
       const { container } = render(
-        <SniperStatsBar stats={stats({ total: 0, hot: 0, badge: 0, special: 0, avgDiscount: 0 })} lastRefreshed={null} feedState="ok" relative={{ state, count: 0 }} />
+        <SniperStatsBar stats={stats({ total: 0, hot: 0, avgDiscount: 0 })} lastRefreshed={null} feedState="ok" relative={{ state, count: 0 }} />
       )
       const txt = container.textContent!
       expect(txt).toMatch(state === "loading" ? /Loading asks/ : /Asks unavailable/)
@@ -149,7 +149,7 @@ describe("SniperStatsBar", () => {
   it("an asks board states how long ago its book was checked, not a bare clock time", () => {
     const nineHoursAgo = new Date(Date.now() - 9 * 3600_000).toISOString()
     const { container } = render(
-      <SniperStatsBar stats={{ total: 463, hot: 0, badge: 0, special: 0, avgDiscount: 0, asks: 463 }} lastRefreshed={nineHoursAgo} feedState="ok" />
+      <SniperStatsBar stats={{ total: 463, hot: 0, avgDiscount: 0, asks: 463 }} lastRefreshed={nineHoursAgo} feedState="ok" />
     )
     expect(container.textContent).toContain("asks checked 9h ago")
     expect(container.textContent).not.toContain("updated")
