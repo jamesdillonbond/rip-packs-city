@@ -12,6 +12,11 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-01 · 8:56 PM PT — 2026 pack opens checked against the chain for All Day, MFL, Pinnacle and Golazos (Cowork cloud; Trevor: "Do we have this type of coverage for every supported collection?")
+- **Result:** all four complete for 2026, compared by pack id: All Day 140,259, MFL 99,080, Pinnacle 29,568 (plus 681 boxes, which are not packs), Golazos 60. No data changed.
+- **Trap recorded:** 3,262 Pinnacle opens went to Pinnacle's own account; leave it out of rankings. Panini, Candy, UFC Strike and Ballerz have no per-collector opens. Detail: `docs/reference/packs.md`, last section.
+- **Revert:** revert this docs commit.
+
 ### 2027-01-01 · 8:18 PM PT — Every page that adds up a wallet says when it is only part-read, and a test makes the next one decide (Cowork cloud; Trevor: "make sure this type of stuff doesn't keep repeating", then yes to the push)
 - **Reported.** @JCRLA77 on X, "Broken": a share card at $25.38 and 2 assets for StacksRuleEverything, 12-31 6:52 AM PT, seconds into the wallet's first read. That card was fixed this morning (`486f449` on) and reads $4,228.20 and 2,194 assets. Feedback #14995, shipped; Trevor is not replying.
 - **Found.** The same defect on pages nobody had posted yet. Reproduced live on a never-read wallet: the Top Collector Report said "200 moments, ≈ $0.00 FMV, 0 of 4 WNBA sets" 15 s in and never re-checked. Also squeeze check, Sets, Analytics, team checklists, challenges, three trade-in boards, Big Weeks, three Pinnacle boards, the UFC binder, the public profile (and what its Share button posts) and the signed-in dashboard, where a new member's totals stopped saying "Indexing…" at the first Moments to land.

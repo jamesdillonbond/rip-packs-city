@@ -426,3 +426,21 @@ Trevor, 11-27 (screenshot of Memphis Grizzlies Leaderboard Reward: Fit Check (Di
 - **The public Flow node serves events by range from block 137,390,146 on**, about 50 to 100 calls a second with no throttling: a free route for anything in 2026 that Dune was wanted for. Before that block, Dune.
 
 Data, method and checks: [topshot-custodial-opens-2026-01-to-05](../research/topshot-custodial-opens-2026-01-to-05/README.md).
+
+### The other collections, 2026, checked against the chain (2027-01-01)
+
+| Collection | Table | 2026 opens (PT year) | Against the chain |
+|---|---|---|---|
+| NFL All Day | `pack_rips` | 140,259 | every pack id matches |
+| MFL | `mfl_pack_opens` | 99,080 | every pack id and opener matches |
+| Disney Pinnacle | `pinnacle_pack_opens` | 29,568 | every pack id matches once 681 boxes are set aside |
+| LaLiga Golazos | `golazos_pack_opens` | 60 | every pack id and opener matches |
+
+Openers were also compared on a sample of 534 All Day and 1,771 Pinnacle opens: all match.
+
+- ⛔ **Leave `0xedf9df96c92f4595` out of any Pinnacle ranking.** 3,262 of the 29,568 are Pinnacle opening packs into its own account (23 in January, 2,244 in March, 995 in May). Counted, it is the year's "top opener". Collectors opened 26,306.
+- **Pinnacle boxes:** bundles since December 14 are `PackNFT`s that open into sealed packs (681 in 2026, 5,293 packs inside). `pinnacle_chain_opened` keeps them with `written_at` NULL. That is by design, not a backlog; the packs inside are counted when opened.
+- **All Day has no hidden custody opens.** Dapper's delivery account sent Moments to collectors only inside pack opens. All Day's own account made 1,666 direct sends, nearly all one or two Moments per wallet; they are not in the totals and carry no pack.
+- **No per-collector opens exist for** Panini (publishes pulled counts, never who opened), Candy (nothing on chain ties a pack to what came out), UFC Strike (no Aptos pack market) or Ballerz (no pack table here).
+- Only 2026 was checked. The Flow node serves events from block 137,390,146 (late December 2025), so earlier years need Dune.
+
