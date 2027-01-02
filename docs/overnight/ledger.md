@@ -12,6 +12,13 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-01 · 10:55 PM PT — The username look-up's fallback layers answer instead of erroring (Cowork cloud; Trevor: "stop asking. See this all the way through")
+
+- **What changed:** migration `20270102065155`: `resolve_topshot_username` (STABLE) no longer INSERTs its seeded, saved and profile hits into the cache, which Postgres refused (0A000), so a name only those layers knew came back as an error.
+- **Why not VOLATILE:** the seeded layer's write replaced the cached username with whatever was typed, so a working version would have put a renamed collector's old name back.
+- **Checked:** rolled-back probe with one cache row removed: before, 0A000; after, the right wallet and nothing written. Every saved and seeded username resolves; anon and authenticated still have no EXECUTE; security drift 0.
+- **Revert:** the three removed statements are in the migration's header. No data change.
+
 ### 2027-01-01 · 10:50 PM PT — A username look-up has the "still reading" note on the first paint too (Cowork cloud; Trevor: "Keep going", then "Yes and stop asking. See this all the way through")
 
 - **What changed:** `GET /api/public/queue-wallet` takes a username RPC has on file (`resolve_topshot_username` only, no live look-up) and `askWalletRead` keeps the answer under its address. Sets, challenges, Big Weeks, Analytics and the UFC binder. A username RPC has never seen still shows its numbers for about a second first, once.
