@@ -12,6 +12,14 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-02 · 9:46 AM PT — ShapBot's block is working; the disk theory rests on a count that is not disk operations; one chart still needs Trevor's Supabase sign-in (Cowork cloud, thread closing; docs only)
+- **ShapBot: done.** It came back overnight and rule `rule_shap_bot_limit_JpLAJM` denied all 12 of its requests (Firewall traffic view, past day, read about 9:45 AM PT). Nothing from it reached the site after the rule went to Deny.
+- **Correction to 01-01 6:11 PM PT.** "Reads averaged 3,648 to 4,197 a second against the 3,600 limit" compares two different things. `ops_db_io_rate` counts 8 KB blocks Postgres asked the operating system for (`pg_stat_database.blks_read`). Some come from the system's memory, and one disk operation can carry several blocks. So it does not show the disk over its operations limit. In data it was 30 to 34 MB/s, against 79 MB/s recorded for Large.
+- **The same count does not separate good hours from bad.** 8:09 to 9:09 PM PT 01-01 and 12:09 to 1:09 AM PT 01-02 both read 4,118 blocks a second, as high as the afternoon, with no startup timeouts. The hour with the 24 startup timeouts (5:09 to 6:09 PM PT) read 3,258. Jobs did run longer in the afternoon: 12,058 to 15,206 busy seconds an hour from 1:09 to 5:09 PM PT, against 9,095 and 10,868 in those two night hours.
+- **Still open.** Whether the burst allowance ran out. A throttled disk also shows a lower count, so this neither proves nor rules it out. Supabase's "Disk IO balance" chart does (0 % means used up); it keeps seven days. Steps: `docs/handoff-2027-01-01-cowork-firewall-and-disk-check.md`, status block. Supabase was signed out in Trevor's Chrome on 01-01 and 01-02.
+- **Scheduled tasks.** This thread created none.
+- **Revert.** Nothing to revert.
+
 ### 2027-01-02 · 12:35 AM PT — Sets reads a wallet nobody has read, instead of an ERROR and an errand (Cowork cloud; Trevor: "Keep going")
 
 - **Found live:** a never-read wallet on `/nba-top-shot/sets` got a red "ERROR: This wallet hasn't been scanned yet. Open it on the Binder tab to start a scan, then come back."

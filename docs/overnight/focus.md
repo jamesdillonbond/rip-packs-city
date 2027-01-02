@@ -4,6 +4,12 @@
 
 **Rewrite rule for whoever edits this next: a focus file STEERS the next night, it is not an archive.** If a section is describing something that shipped more than ~a week ago and is not still a live trap, move it to the ledger and delete it here. A stale steer is worse than no steer.
 
+## STEER — added 2027-01-02 9:46 AM PT (Cowork cloud, ShapBot and disk thread, closing) — ShapBot is blocked on purpose; the disk explanation is not proved
+
+1. **`ShapBot limit` in the Vercel firewall is a Deny, on Trevor's word (01-01).** ShapBot showing as Denied is the rule working, not an outage. ⛔ Do not remove it, and do not read it as leave to add others: the 12-26 steers on the MFL crawl still bind.
+2. **Do not write "the disk is over its 3,600 limit" from `ops_db_io_rate`.** It counts 8 KB blocks, not disk operations (`docs/reference/database.md`, "When several lanes slow down together"; ledger 01-02). If an afternoon spell returns, record its start and end to the minute, so it can be matched to the Disk IO balance chart.
+3. Remove this block once the chart has been read, or on 2027-01-09, when the 01-01 readings are gone.
+
 ## STEER — added 2027-01-01 · 1:00 PM PT (Cowork cloud; Trevor: "keep going until there's nothing left for you to do") — wallet reads now price their rows before they finish; REPORT, do not change
 
 From the first pass after 6:30 AM PT on 2027-01-02, then delete this block. Code: `b3e82c5`, `7bee933`, `552c57e`, live by 12:19 PM PT 01-01. Background: the 01-01 ledger entries. The Pinnacle block that stood here is answered: 186 runs to 8:15 AM PT 01-01, 0 failed, 3.8 minutes in all.
