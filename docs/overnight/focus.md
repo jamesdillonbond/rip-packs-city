@@ -8,6 +8,7 @@
 
 - On the first pass after 2027-01-02: Vercel runtime errors for `account-read/row-older-than-record` since the deploy of "Every page that asks about an unread wallet reads it there". Expected 0 (two timeouts on 01-02 before it; the check now reads 200 rows, not the wallet). Any is a finding.
 - The 01-01 1:00 PM PT wallet-pricing block is answered, clean: `inbox/2027-01-02T1635Z-rpc-daytime-monitor-8-33-am-pt-wallet-pricing-steer-read-out-clean.md` (779 runs, 0 failed, longest 275 s, nothing left unpriced or unfinished).
+- Already looked at, not a finding: one `wallet-backfill` pass ran 311 s at 10:27 AM PT 01-02 (a 25,129-Moment wallet, disk busy). The next pass took over and the wallet finished whole at 10:54. 1 of 872 passes in 24 h was over 290 s, 0 failed.
 - Record for the whole thread: `docs/reference/key-files-and-honesty.md` ("Some rows is not the wallet").
 
 ## STEER — added 2027-01-02 10:43 AM PT (Cowork cloud, ShapBot and disk thread, closing) — ShapBot is blocked on purpose; the afternoon slowdowns are the disk's 3,000 cap
