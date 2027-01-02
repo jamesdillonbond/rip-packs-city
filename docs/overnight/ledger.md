@@ -12,6 +12,10 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-01 · 7:43 PM PT — 2026 pack-opener ranking checked a third time: no number changed (Cowork cloud; Trevor: "Triple check all of this, if you're still coming up with discrepancies")
+
+- Read every Top Shot arrival of 2026 from every sender, compared custody opens with Top Shot's own per-drop opened counters, and put a shuffled control on the earlier pool match. The control showed that match is weak evidence; the counters replace it. Results: `docs/research/topshot-custodial-opens-2026-01-to-05/README.md`, Checks. Docs only.
+
 ### 2027-01-01 · 6:30 PM PT — ShapBot is now blocked outright: the rule went from a 60-a-minute limit to Deny (Cowork cloud with Trevor's Chrome; docs only)
 - **Decision.** Trevor, 6:28 PM PT, offered Deny, a lower limit or the 60-a-minute limit, with Deny recommended: "Do what you think is best". Reason: ShapBot spreads over 19 addresses that nearly all stay under 60 a minute (entry below).
 - **Published about 6:29 PM PT.** Rule `rule_shap_bot_limit_JpLAJM` ("ShapBot limit"): User Agent contains `ShapBot`, action Deny, no rate-limit step. Listed as active; the other five rules are unchanged. Not yet exercised: when ShapBot returns, its requests should show as Denied in the Firewall traffic view.
