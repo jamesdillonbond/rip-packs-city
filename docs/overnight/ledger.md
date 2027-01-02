@@ -12,6 +12,16 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-02 · 12:35 AM PT — Sets reads a wallet nobody has read, instead of an ERROR and an errand (Cowork cloud; Trevor: "Keep going")
+
+- **Found live:** a never-read wallet on `/nba-top-shot/sets` got a red "ERROR: This wallet hasn't been scanned yet. Open it on the Binder tab to start a scan, then come back."
+- **Code:** the set-progress 409 now carries the address, and the page mounts `components/wallet/FirstWalletRead.tsx`: it starts the read (same capped endpoint), looks every 6 s for 5 minutes, and hands over to `WalletReadNote` once Moments land. All five Flow collections. Candy and Aptos answers carry no address and keep their own words.
+- **Challenges:** dropped "open it on the Collection tab first"; the note above it already starts that read.
+- **Numbers catch up during a long read:** every 2.5 minutes, then every 5 (`lib/wallet-search/read-wait.ts`). Live, a page said "0 of 292 sets" four minutes into an 18,785-Moment read, because it re-read only when a collection finished.
+- **Also:** a Sets cost over $1 million reads "$5.0M", not "$5005.2k"; one timing-dependent Transaction History test now counts page requests only.
+- **Confirmed live for the entry below:** Analytics by username showed "Checking that we have read all of this wallet…" with its first numbers, then the note. The UFC binder by username shows the note too.
+- **Revert:** revert the commit "Sets reads a wallet nobody has read". No data change.
+
 ### 2027-01-02 · 1:15 AM PT — Overnight pass: GREEN; Panini price-cut record +724; three focus steers closed (scheduled, cloud)
 - **Data (approved 12-29, focus item 1):** ran `docs/pending-sql/20261229-fmv-restatements-panini-medium-trim.sql` as written. `audit_20261229_panini_medium_trim` 1,832 → 2,556. **Revert:** `DELETE FROM public.fmv_restatements WHERE source = 'audit_20261229_panini_medium_trim';`. Run again tomorrow.
 - **Focus:** deleted the 12-31 9:40 PM PT read-back block (the 11:33 PM PT monitor filing answered all five) and the All Day withheld read (4 drops, was 15); Panini Flawless World Cup Soccer marked done (4 products, all walked).
