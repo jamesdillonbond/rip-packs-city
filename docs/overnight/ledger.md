@@ -12,6 +12,12 @@ Format per item: date · status · what · revert path (if shipped) · target me
 
 > 🧷 Test anchor (kept here on purpose when the 10-08 entry that quoted it was rolled 2026-10-24): git conflict markers such as `<<<<<<<` quoted in prose — `__tests__/ledger-rebase-resolver-marker-check-is-anchored.test.ts` asserts the live ledger still quotes one; never at column 0, so the anchored resolver check does not match.
 
+### 2027-01-01 · 6:35 PM PT — Early-2026 custody packs re-checked against the whole year; two corrections (Cowork cloud; Trevor: "Double check all of this")
+
+- **Confirmed.** Mid-May to December read off Flow too (98,720 block ranges, 0 failed). Ranked from the chain alone, all 20,489 wallets, the top 11 openers of 2026 are the same and in the same order.
+- **Corrected.** 947 of the 951 deliveries labelled "sent by hand" are rewards-store purchases (`kind = 'store'` now). 53 packs opened in custody after May 15, the last on June 24, were missing and are added. Neither changes a binder total: store purchases were already excluded, and the rebuild reads the 53 tonight.
+- **Revert.** In the header of `*_audit_20270101_topshot_custodial_deliveries_store_label_and_late_packs.sql`.
+
 ### 2027-01-01 · 6:11 PM PT — what starts the afternoon slowdowns: no single job, the disk runs over its sustained limit for hours; ShapBot rule and a dashboard check handed to Cowork (Claude Code cloud, docs only)
 - **Trevor, ~6:10 PM PT:** find which background job starts the slowdowns, and hand off what this session cannot do. Handoff: `docs/handoff-2027-01-01-cowork-firewall-and-disk-check.md` (ShapBot rule, Supabase disk chart, two page checks).
 - **Found.** Reads from disk averaged 3,648 to 4,197 a second in each of the five hours to 5:09 PM PT, against the 3,600 this repo records for the Large size. 12:05 to 6:05 PM PT read 533 GB, against 453 and 441 GB on 12-31 and 12-30. About half the extra is page reads of the kind the crawl makes; the largest single item is `refresh_wmc_fmv_changed_sliced`, 25.9 GB against 8.2 and 10.1. The spells at 1:30 and 5:18 PM PT then had a full autovacuum of `panini_card_serials` (1:29 to 1:46) and of `wallet_moments_cache` (5:22 to 5:33) on top. Reads slowed 3 to 4 minutes before each, so the vacuums worsened it and did not start it.

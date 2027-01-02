@@ -6,7 +6,7 @@ Loaded into `public.topshot_custodial_deliveries` (migration `20270101234126`).
 
 - **Range:** blocks 137,650,000 to 151,649,999 (2026-01-01 to 2026-05-15 PT).
 - **Counts:** 333,597 deliveries, 923,284 Moments, 13,312 wallets.
-  - `p` pack 331,160 · `a` Trade-In Auction win 1,475 · `m` sent by hand 951 · `b` bulk transfers 11 (five wallets)
+  - `p` pack 331,160 · `a` Trade-In Auction win 1,475 · `m` rewards-store purchase 947, sent by hand 4 · `b` bulk transfers 11 (five wallets)
 
 ## Files
 
@@ -21,7 +21,8 @@ Loaded into `public.topshot_custodial_deliveries` (migration `20270101234126`).
    `0xb5b717909b9c5ea5`, joined to `TopShot.Deposit` on transaction and Moment id, 250 blocks a call.
 2. Drop every transaction that also emits `PackNFT.Opened` (those are in `pack_rips`).
 3. Read each remaining transaction's script. The standard one-recipient delivery script is a pack. The
-   multi-recipient batches, always a Wednesday about 5 PM PT, are Trade-In Auction wins. The rest are sent by hand.
+   multi-recipient batches, always a Wednesday about 5 PM PT, are Trade-In Auction wins. The rest
+   are purchases from Top Shot's rewards store (947 of 951 match `topshot_store_sales`). In the table those take `kind = 'store'`.
 
 ## Checks
 
@@ -30,6 +31,11 @@ Loaded into `public.topshot_custodial_deliveries` (migration `20270101234126`).
 - One-Moment deliveries are packs: 80 % match a one-Moment pack live that week (Fast Break wins, Top Shot This,
   Chance Hit, quest rewards), and the rest fall on the four Guaranteed Hit drops, whose ~18,300 opens with no
   `PackNFT` leave room for all of them.
+
+- **Re-checked for the whole year the same evening.** Mid-May to December 31: 366,948 packs with a `PackNFT`, and 53 more
+  opened in custody, the last on June 24 (added by migration `20270102022345`). Everything else Dapper delivered was a store purchase,
+  an auction win or a handful of transfers. Ranked from the chain alone, all 20,489 wallets, the top 11 come out the same.
+- One-Moment packs: 80.5 % matched, 16.2 % in the Guaranteed Hit weeks, 3.2 % tied to neither.
 
 ## Limits
 
