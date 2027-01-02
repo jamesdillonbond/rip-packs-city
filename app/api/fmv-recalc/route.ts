@@ -113,6 +113,7 @@ const STEP1A_BUDGET_MS = 90_000
 const HOT_LANE_LIMIT = 150
 const HOT_LANE_BUDGET_MS = 15_000
 const STEP1B_BUDGET_MS = 120_000
+const PRICE_AT_SALE_BUDGET_MS = 8_000
 
 // Disney Pinnacle owns its own FMV table (pinnacle_fmv_snapshots) and edition
 // table (pinnacle_editions). 314 Pinnacle rows pre-dated the split and still
@@ -462,6 +463,27 @@ export async function POST(req: NextRequest) {
       }
       return
     }
+
+    // ── Step 0: keep the price each recent Top Shot sale sold against (2027-01-01) ──
+    // This run deletes today's earlier snapshots when it re-prices, so the price in force at a sale is
+    // gone afterwards and a drop day could not be scored (topshot_price_at_sale, scripts/topshot-gate-read.sql).
+    // It must run BEFORE any write below. A failure never stops pricing; it is recorded beside the count.
+    let priceAtSaleRows: number | null = null
+    let priceAtSaleError: string | null = null
+    try {
+      const { data: kept, error: keptErr } = await rpcWithRetry<number>(
+        supabaseAdmin as never,
+        "capture_topshot_price_at_sale",
+        {},
+        { attempts: 1, baseDelayMs: STEP1_RETRY_BASE_MS, timeoutMs: PRICE_AT_SALE_BUDGET_MS }
+      )
+      if (keptErr) priceAtSaleError = keptErr.message ?? String(keptErr)
+      else if (typeof kept === "number") priceAtSaleRows = kept
+      else priceAtSaleError = "unreadable result"
+    } catch (err) {
+      priceAtSaleError = err instanceof Error ? err.message : String(err)
+    }
+    if (priceAtSaleError) console.warn(`[FMV-RECALC] price-at-sale capture failed: ${priceAtSaleError}`)
 
     // ── Step 1a′: the hot lane (2026-11-12) ──────────────────────────────────
     // A failed or slow read is "no hot editions this run" — the page prices exactly as before, and
@@ -2982,6 +3004,9 @@ export async function POST(req: NextRequest) {
           // 2026-11-12: editions priced from the hot lane on top of the page (count + its own error).
           hot_lane_editions: hotEditionIds.length,
           hot_lane_error: hotLaneError,
+          // 2027-01-01: sales whose price at the sale was kept this run (null = the capture failed).
+          price_at_sale_rows: priceAtSaleRows,
+          price_at_sale_error: priceAtSaleError,
           edition_limit: limit,
           has_more: hasMore,
           wash_trade_filtered: washTradeEditionCount,

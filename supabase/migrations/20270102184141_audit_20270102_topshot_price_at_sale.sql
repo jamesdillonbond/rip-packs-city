@@ -1,10 +1,4 @@
--- PREPARED 2027-01-01, NOT APPLIED. Auto mode blocked the apply; it waits for Trevor's yes.
--- TO SHIP: (1) apply the migration part; (2) save it as supabase/migrations/<applied version>_audit_20270101_topshot_price_at_sale.sql;
--- (3) git apply docs/pending-sql/20270101-topshot-price-at-sale.route-and-pin.patch and set that file name in the drift guard;
--- (4) npm run preflight, ledger, push. Order matters: the function must exist before the route calls it.
--- Tested: the DB test and the route test pass, a planted defect in each was caught. The full preflight has not finished.
---
--- audit_20270101_topshot_price_at_sale
+-- audit_20270102_topshot_price_at_sale
 --
 -- 2027-01-01 (Claude Code cloud, strategy review follow-up; Trevor: "Keep going and do what you can that makes sense").
 -- WHY: the Top Shot gate has a drop-day leg, ">= 70 % within +/-25 % AT the sale" (go-live-2026-09.md section 6 item 5).
@@ -13,8 +7,9 @@
 -- sales were scored against a price that may have been replaced (64.5 % within 25), the other 13 % read 79.3.
 -- WHAT: one row per Top Shot market sale with the price published when it sold. /api/fmv-recalc calls the function at the
 -- START of each run, before that run replaces anything. No new cron job (lane budget, strategy-2026-11-22.md Move 4).
--- COST: the read is ~2.4k buffers, ~50 ms (595 sales, EXPLAIN ANALYZE 2027-01-01). ~3-5k rows a day, kept 180 days.
--- READ IT: the drop-day read at the end of this file. Internal: confidence is never shown to users.
+-- APPROVED: Trevor, 2027-01-02: "Yes, turn on the Top Shot price record".
+-- COST: the read is ~2.4k buffers, ~50 ms; 2.6 s on a cold, busy disk (850 sales, 2027-01-02). The caller stops waiting at 8 s. ~3-5k rows a day, kept 180 days.
+-- READ IT: docs/strategy/topshot-gate-read.sql, query 2. Internal: confidence is never shown to users.
 -- anon-exec: REVOKED (capture_topshot_price_at_sale) -- service_role only, called by /api/fmv-recalc.
 -- REVERT: remove the call in app/api/fmv-recalc/route.ts, then
 --   DROP FUNCTION public.capture_topshot_price_at_sale(); DROP TABLE public.topshot_price_at_sale;
@@ -81,20 +76,3 @@ $function$;
 
 REVOKE EXECUTE ON FUNCTION public.capture_topshot_price_at_sale() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.capture_topshot_price_at_sale() TO service_role;
-
--- ---- Drop-day read (run by hand, not part of the migration) ----
-/*
--- 2. DROP DAY, from topshot_price_at_sale (starts 2027-01-01). ⛔ Never score a past day from fmv_snapshots: it keeps
---    about one row per edition per UTC day, so it answers with the day before's price. `unknown_pct` is the share of
---    sales whose price had already been replaced when it was captured; they are left out. If it is over ~10 the day is
---    not measured. Unpriced sales count as misses in `within_25_of_all`.
--- 2
-SELECT (sold_at AT TIME ZONE 'America/Los_Angeles')::date AS pt_day, count(*) AS sales,
-       round(100.0 * avg(price_replaced::int), 1) AS unknown_pct,
-       round(100.0 * avg((fmv_usd IS NULL OR fmv_usd <= 0)::int) FILTER (WHERE NOT price_replaced), 1) AS unpriced_pct,
-       round(100.0 * avg((abs(fmv_usd / price_usd - 1) <= 0.25)::int) FILTER (WHERE NOT price_replaced AND fmv_usd > 0), 1) AS within_25,
-       round(100.0 * avg((COALESCE(abs(fmv_usd / price_usd - 1) <= 0.25, false))::int) FILTER (WHERE NOT price_replaced), 1) AS within_25_of_all
-  FROM public.topshot_price_at_sale
- WHERE COALESCE(serial_number, 999999) > 25
- GROUP BY 1 ORDER BY 1;
-*/

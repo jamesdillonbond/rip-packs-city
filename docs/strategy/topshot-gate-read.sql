@@ -1,5 +1,5 @@
 -- docs/strategy/topshot-gate-read.sql: the weekly read behind the Top Shot gate (go-live-2026-09.md section 6 item 5).
--- Read-only. ~10-30 s. The drop-day read waits for docs/pending-sql/20270101-topshot-price-at-sale.sql.
+-- Read-only. ~10-30 s. The drop-day read is query 2, from topshot_price_at_sale.
 --
 -- 1. WEEKLY, last 5 PT weeks. `gate` is the gate's own number: share of sales within +/-25 % of the price
 --    published at least a day before (it matches fmv_accuracy_weekly to ~0.2). The columns beside it are context,
@@ -43,3 +43,16 @@ SELECT conf, wk, count(*) AS n,
        round(100.0 * avg((p < 1)::int), 1) AS pct_under_1
   FROM j GROUP BY 1, 2 ORDER BY 1, 2;
 
+-- 2. DROP DAY, from topshot_price_at_sale (starts 2027-01-02 about 11 AM PT, so the first whole PT day is 2027-01-03). ⛔ Never score a past day from fmv_snapshots: it keeps
+--    about one row per edition per UTC day, so it answers with the day before's price. `unknown_pct` is the share of
+--    sales whose price had already been replaced when it was captured; they are left out. If it is over ~10 the day is
+--    not measured. Unpriced sales count as misses in `within_25_of_all`.
+-- 2
+SELECT (sold_at AT TIME ZONE 'America/Los_Angeles')::date AS pt_day, count(*) AS sales,
+       round(100.0 * avg(price_replaced::int), 1) AS unknown_pct,
+       round(100.0 * avg((fmv_usd IS NULL OR fmv_usd <= 0)::int) FILTER (WHERE NOT price_replaced), 1) AS unpriced_pct,
+       round(100.0 * avg((abs(fmv_usd / price_usd - 1) <= 0.25)::int) FILTER (WHERE NOT price_replaced AND fmv_usd > 0), 1) AS within_25,
+       round(100.0 * avg((COALESCE(abs(fmv_usd / price_usd - 1) <= 0.25, false))::int) FILTER (WHERE NOT price_replaced), 1) AS within_25_of_all
+  FROM public.topshot_price_at_sale
+ WHERE COALESCE(serial_number, 999999) > 25
+ GROUP BY 1 ORDER BY 1;

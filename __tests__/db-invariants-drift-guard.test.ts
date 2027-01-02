@@ -3289,6 +3289,12 @@ const PINS = [
     migration: "supabase/migrations/20261216191735_audit_20261216_topshot_ask_only_bid_floor_corroborated_past_3x.sql",
   },
   {
+    // 2027-01-01: the price published when a Top Shot Moment sold, kept before a re-price deletes it.
+    fn: "capture_topshot_price_at_sale",
+    test: "supabase/tests/capture_topshot_price_at_sale.sql",
+    migration: "supabase/migrations/20270102184141_audit_20270102_topshot_price_at_sale.sql",
+  },
+  {
     // 2026-11-04 evening: the weekly FMV accuracy instrument (published price vs the sales that followed it).
     fn: "refresh_fmv_accuracy_weekly",
     test: "supabase/tests/refresh_fmv_accuracy_weekly.sql",
